@@ -27,6 +27,7 @@ import com.valghora.shrimpl.core.download.PageDownloads
 import com.valghora.shrimpl.core.download.PageFileSink
 import com.valghora.shrimpl.core.download.TransferEvent
 import com.valghora.shrimpl.core.profile.allowedOriginRules
+import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.Executors
 import org.json.JSONObject
@@ -96,7 +97,11 @@ class PageDownloadBridge(context: Context, private val controller: DesktopSessio
         }
 
         override fun abandon() {
-            runCatching { stream.close() }
+            try {
+                stream.close()
+            } catch (_: IOException) {
+                // The entry is deleted next either way, so a failed close leaves nothing behind.
+            }
             appContext.contentResolver.delete(uri, null, null)
         }
     }

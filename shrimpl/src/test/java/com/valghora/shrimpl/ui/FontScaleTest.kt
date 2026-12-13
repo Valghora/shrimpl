@@ -61,9 +61,11 @@ class FontScaleTest {
     /** The most lines the name text of [name]'s tile may take. */
     private fun nameLines(name: String): Int {
         val results = mutableListOf<TextLayoutResult>()
-        compose.onAllNodes(hasText(name), useUnmergedTree = true).fetchSemanticsNodes()
-            .first { SemanticsActions.GetTextLayoutResult in it.config }
-            .config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        check(
+            compose.onAllNodes(hasText(name), useUnmergedTree = true).fetchSemanticsNodes()
+                .first { SemanticsActions.GetTextLayoutResult in it.config }
+                .config[SemanticsActions.GetTextLayoutResult].action?.invoke(results) == true,
+        ) { "no text layout for the node" }
         return results.single().layoutInput.maxLines
     }
 

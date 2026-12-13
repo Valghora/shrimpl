@@ -69,6 +69,8 @@ class PaneWidthTest {
 
     /** How many tiles share the first line. */
     private fun tilesAcross(): Int {
+        // Measured once Compose is idle: the last tile existing doesn't mean the grid has its final width.
+        compose.waitForIdle()
         val names = listOf("Example", "Squoosh") + ('a'..'f').map { "Filler$it" }
         val tops = names.mapNotNull { name ->
             compose.onAllNodes(hasText(name) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).fetchSemanticsNodes()

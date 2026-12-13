@@ -51,7 +51,10 @@ val neutralTemplateApk: RegularFile =
 
 android {
     namespace = "com.valghora.shrimpl"
-    compileSdk = 37
+    // API 37.2: Compose 1.13 needs at least 37.1, and `compileSdk = 37` alone picks 37.0.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.valghora.shrimpl"
@@ -186,7 +189,7 @@ dependencies {
 // Robolectric's Android runtime comes through Gradle (cached, retried, the same repositories as every
 // other dependency) and the tests run Robolectric offline against it, so they never download at test
 // time (docs/TESTING.md, "Robolectric").
-val robolectricRuntime: Configuration by configurations.creating
+val robolectricRuntime: Configuration = configurations.create("robolectricRuntime")
 dependencies { robolectricRuntime(libs.robolectric.android.all) { isTransitive = false } }
 val robolectricRuntimeDir = layout.buildDirectory.dir("robolectric-runtime")
 val prepareRobolectricRuntime = tasks.register<Sync>("prepareRobolectricRuntime") {

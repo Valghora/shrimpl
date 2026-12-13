@@ -112,8 +112,10 @@ class HomeListTest {
         // The title's font size, from its text layout (Robolectric's text heights don't follow it).
         fun titleSize(): Float {
             val results = mutableListOf<TextLayoutResult>()
-            compose.onNode(hasText(string(R.string.home_title)) and isHeading()).fetchSemanticsNode()
-                .config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            check(
+                compose.onNode(hasText(string(R.string.home_title)) and isHeading()).fetchSemanticsNode()
+                    .config[SemanticsActions.GetTextLayoutResult].action?.invoke(results) == true,
+            ) { "no text layout for the title" }
             return results.single().layoutInput.style.fontSize.value
         }
         fun settings() = compose.onNode(hasContentDescription(string(R.string.settings_title))).fetchSemanticsNode().boundsInRoot
