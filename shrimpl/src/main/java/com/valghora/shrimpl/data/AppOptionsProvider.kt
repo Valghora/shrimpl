@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
-import androidx.core.os.bundleOf
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
@@ -42,16 +41,15 @@ class AppOptionsProvider : ContentProvider() {
         val context = context ?: return null
         val record = callerRecord(context.container.store.records.value) ?: return null
         val settings = LiveSettings.of(record.profile)
-        return bundleOf(
-            AppOptionsSync.KEY_USER_AGENT_MODE to settings.userAgentMode.name,
-            AppOptionsSync.KEY_LINK_MENU to settings.nativeContextMenu,
-            AppOptionsSync.KEY_KEEP_ALIVE to settings.keepAliveWhenHidden,
-            AppOptionsSync.KEY_PAUSE_POWER_SAVE to settings.pauseOnPowerSave,
-            AppOptionsSync.KEY_AD_BLOCKING to settings.adBlocking.name,
-            AppOptionsSync.KEY_DARK_MODE to settings.darkMode.name,
-            AppOptionsSync.KEY_APP_BANNERS to settings.hideAppBanners,
-        ).apply {
-            // R15.3: the version of each list the level uses; 0 until Shrimpl has a copy.
+        return Bundle().apply {
+            putString(AppOptionsSync.KEY_USER_AGENT_MODE, settings.userAgentMode.name)
+            putBoolean(AppOptionsSync.KEY_LINK_MENU, settings.nativeContextMenu)
+            putBoolean(AppOptionsSync.KEY_KEEP_ALIVE, settings.keepAliveWhenHidden)
+            putBoolean(AppOptionsSync.KEY_PAUSE_POWER_SAVE, settings.pauseOnPowerSave)
+            putString(AppOptionsSync.KEY_AD_BLOCKING, settings.adBlocking.name)
+            putString(AppOptionsSync.KEY_DARK_MODE, settings.darkMode.name)
+            putBoolean(AppOptionsSync.KEY_APP_BANNERS, settings.hideAppBanners)
+            // R15.3: the version of each list the app's settings use; 0 until Shrimpl has a copy.
             FilterList.forSettings(settings.adBlocking, settings.hideAppBanners).forEach { list ->
                 putLong(AppOptionsSync.KEY_LIST_VERSION + list.id, context.container.filterLists.version(list))
             }
@@ -77,7 +75,7 @@ class AppOptionsProvider : ContentProvider() {
     private fun saveOptions(extras: Bundle): Bundle? {
         val context = context ?: return null
         val store = context.container.store
-        val record = callerRecord(store.records.value) ?: return bundleOf(AppOptionsSync.KEY_SAVED to false)
+        val record = callerRecord(store.records.value) ?: return saved(false)
         val desktopSite = extras.flag(AppOptionsSync.KEY_DESKTOP_SITE)
         val linkMenu = extras.flag(AppOptionsSync.KEY_LINK_MENU)
         val adBlocking = extras.getString(AppOptionsSync.KEY_AD_BLOCKING)?.let { name -> AdBlocking.entries.firstOrNull { it.name == name } }
@@ -89,8 +87,11 @@ class AppOptionsProvider : ContentProvider() {
             // its main thread.
             runBlocking { store.save(record.copy(profile = profile, updatedAt = System.currentTimeMillis()), emptyMap()) }
         }
-        return bundleOf(AppOptionsSync.KEY_SAVED to true)
+        return saved(true)
     }
+
+    /** The answer to [saveOptions]: whether this Shrimpl built the caller and saved the change. */
+    private fun saved(value: Boolean) = Bundle().apply { putBoolean(AppOptionsSync.KEY_SAVED, value) }
 
     /** The record of the app calling, if it is one Shrimpl built and still signed with that record's key. */
     private fun callerRecord(records: List<WebAppRecord>): WebAppRecord? {
