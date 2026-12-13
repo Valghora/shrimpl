@@ -609,7 +609,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     go past x.9.9 waits for the owner's decision.
   - Each version is stored as a code, major × 100 + minor × 10 + patch (1.0.0 is 100, 1.2.3 is 123):
     the APK's versionCode, and what Shrimpl compares to offer an Update. Codes only rise, so Shrimpl
-    always installs over itself. The codes are those of the earlier `major.minor` versions (Shrimpl
+    always installs over itself. Shrimpl's code is also written out as `shrimpl.appVersionCode`, for
+    the stores' update checks (F-Droid's reads it from there); the build fails when it isn't the code
+    of `shrimpl.appVersion`. The codes are those of the earlier `major.minor` versions (Shrimpl
     1.1 is 1.0.1, the template's 1.0 is 1.0.0), and the whole-number template versions from
     before (1 to 19) are older than every version since, so their apps are offered an Update once.
   - Recovery (R11.6) reads a web app's template version from its versionName in any of its forms:

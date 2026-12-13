@@ -24,9 +24,9 @@ fdroidserver yet.
   in `gradle/libs.versions.toml`, and publishes it to mavenLocal. Bump the srclib tag whenever that
   version changes. Shevery publishing to Maven Central would remove all of this; its build already has
   an OSSRH repository configured.
-- **Update checks.** F-Droid's checkupdates reads a literal `versionCode`, but Shrimpl computes it from
-  `shrimpl.appVersion` (R11.8), so `UpdateCheckMode: Tags` can't find the code as drafted. Either the
-  build exposes the code somewhere checkupdates can read, or the recipe gets new versions by hand.
+- **Update checks.** F-Droid's checkupdates can't run the build that computes the version code, so it
+  reads `shrimpl.appVersionCode` and `shrimpl.appVersion` from `gradle.properties` (`UpdateCheckData`);
+  the build fails when they disagree (R11.8). With that, each new `v<version>` tag is built on its own.
 - **Toolchain.** F-Droid's buildserver must have what both builds use: AGP 9.4.1, Gradle 9.8.2, Kotlin
   2.4.21 and SDK platform 37 for Shrimpl, and AGP 9.4.0-alpha07 with Gradle 9.7.0-rc-2 for Shevery-API.
   New releases of these reach the buildserver late, which can hold the build back.

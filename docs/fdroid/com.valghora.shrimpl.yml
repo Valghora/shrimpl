@@ -37,5 +37,6 @@ Builds:
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]\.[0-9]$
+UpdateCheckData: gradle.properties|shrimpl\.appVersionCode=(\d+)|gradle.properties|shrimpl\.appVersion=(.+)
 CurrentVersion: 1.2.1
 CurrentVersionCode: 121
