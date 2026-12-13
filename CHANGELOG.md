@@ -1,6 +1,6 @@
 # What's new in Shrimpl
 
-## Unreleased
+## 1.2.5
 
 ### New
 

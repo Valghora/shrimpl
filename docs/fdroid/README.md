@@ -19,9 +19,8 @@ fdroidserver yet.
 
 ## Open items
 
-- **First build.** F-Droid reads the listing from the tag it builds, and no release tag has
-  `fastlane/` yet, so the first build is the next release; the draft's 1.2.2 (code 122) is a placeholder
-  for it.
+- **First build.** F-Droid reads the listing from the tag it builds, so the first build is `v1.2.5`
+  (code 125), the first release with `fastlane/`; the draft builds that tag.
 - **Shevery-API.** It is published only on its own GitHub-hosted Maven repository, which F-Droid
   doesn't allow, so the recipe builds it from source as a srclib, at the tag that matches the version
   in `gradle/libs.versions.toml`, and publishes it to mavenLocal. Bump the srclib tag whenever that
