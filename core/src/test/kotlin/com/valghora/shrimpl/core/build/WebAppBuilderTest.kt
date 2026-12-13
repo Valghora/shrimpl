@@ -168,11 +168,17 @@ class WebAppBuilderTest {
 
     @Test
     fun aapt2BadgingShowsTheWebApp() {
-        val badging = TemplateFixture.aapt2("dump", "badging", build().apk.path) ?: return
+        val apk = build().apk
+        val badging = TemplateFixture.aapt2("dump", "badging", apk.path) ?: return
         assertTrue(badging, badging.contains("package: name='com.valghora.shrimpl.app.example' versionCode='7' versionName='${Versions.webAppVersionName(TemplateFixture.version, 7)}'"))
         assertTrue(badging, badging.contains("application-label:'Example'"))
         assertFalse(badging, badging.contains("android.permission.CAMERA"))
-        assertTrue(badging, badging.contains("icon='res/mipmap-anydpi-v21/ic_launcher.xml'"))
+        // R7.4: the launcher icon is the adaptive icon, at whatever short path the release build gave it.
+        val launcher = ZipFile(apk).use { zip ->
+            val arsc = zip.getInputStream(zip.getEntry(WebAppBuilder.Paths.RESOURCES)).use { it.readBytes() }
+            ResourceTable.files(arsc, "mipmap", setOf("ic_launcher")).getValue("ic_launcher").single()
+        }
+        assertTrue(badging, badging.contains("icon='$launcher'"))
     }
 
     @Test

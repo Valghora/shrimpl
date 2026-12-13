@@ -53,8 +53,10 @@ Java 17 bytecode.
 - **apksig at minSdk 36** signs with scheme v3 (and v2), as for any minSdk from 28.
 - **Certificates.** The JDK has no public certificate builder, so `SigningKeys` DER-encodes the
   X.509 v3 certificate itself (30 years, GeneralizedTime after 2049); identical on Android.
-- **aapt2 37 badging.** The min SDK line is `minSdkVersion:'36'`; adaptive icons in
-  `mipmap-anydpi/` are reported as `mipmap-anydpi-v21/`.
+- **aapt2 37 badging.** The min SDK line is `minSdkVersion:'36'`; the release build's shortened paths
+  show in badging too (`icon='res/E4.xml'`), so a test compares the icon with the file the resource
+  table names for `mipmap/ic_launcher`. Core's aapt2 checks run only with `ANDROID_HOME` set, and skip
+  without it (as in a shell the setup script didn't prepare); CI sets it.
 - **WebView features.** webkit 1.18.0 has `USER_AGENT_METADATA`, `WEB_MESSAGE_LISTENER` and
   `DOCUMENT_START_SCRIPT`. Lint's RequiresFeature doesn't follow `a && b`, or early returns; nest
   the checks.
