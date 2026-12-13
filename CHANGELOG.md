@@ -6,6 +6,10 @@
 
 - **Android 16.** Shrimpl, and the apps it makes, now run on Android 16 as well as Android 17.
 
+### Changed
+
+- Certificate password fields follow your device's "Show passwords" setting.
+
 ## 1.2.0
 
 - Fixed an unintended bug from 1.1.9 that could turn a web app's menus and dialogs purple instead of

@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,7 +23,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.ui.theme.AppShapes
 
@@ -45,57 +47,103 @@ fun AppTextField(
     trailingIcon: (@Composable () -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val colors = MaterialTheme.colorScheme
-    val errorColor = Tone.ERROR.text
-    val fill = if (inDialog) colors.surfaceContainerHighest else colors.surfaceContainer
-    val edge = when {
-        isError -> errorColor
-        focused -> colors.primary
-        else -> Color.Transparent
-    }
     Column(modifier) {
         TextField(
             value = value,
             onValueChange = onValueChange,
-            // The message below is the field's error for accessibility services, read with the field.
-            modifier = Modifier.fillMaxWidth().border(2.dp, edge, shape)
-                .semantics { if (isError && supportingText != null) error(supportingText) },
+            modifier = Modifier.fieldEdge(interaction, shape, isError, supportingText),
             enabled = enabled,
             label = { Text(label) },
             placeholder = placeholder?.let { { Text(it) } },
             leadingIcon = leadingIcon,
             trailingIcon = trailingIcon,
             isError = isError,
-            visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             singleLine = true,
             shape = shape,
             interactionSource = interaction,
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = fill,
-                unfocusedContainerColor = fill,
-                disabledContainerColor = fill,
-                errorContainerColor = fill,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                disabledIndicatorColor = Color.Transparent,
-                errorIndicatorColor = Color.Transparent,
-                errorLabelColor = errorColor,
-                errorCursorColor = errorColor,
-            ),
+            colors = fieldColors(inDialog),
         )
-        supportingText?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isError) errorColor else colors.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp),
-            )
-        }
+        SupportingText(supportingText, isError)
     }
+}
+
+/**
+ * [AppTextField] for a password: Material's secure field, which keeps the text hidden, follows the
+ * system's "show passwords" setting and offers the password keyboard. Its text lives in [state], which
+ * the caller holds, so a password can survive a configuration change without reaching saved state.
+ */
+@Composable
+fun AppSecureTextField(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier = Modifier,
+    inDialog: Boolean = false,
+    shape: Shape = AppShapes.Input,
+    isError: Boolean = false,
+    supportingText: String? = null,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Column(modifier) {
+        SecureTextField(
+            state = state,
+            modifier = Modifier.fieldEdge(interaction, shape, isError, supportingText),
+            label = { Text(label) },
+            isError = isError,
+            shape = shape,
+            colors = fieldColors(inDialog),
+            interactionSource = interaction,
+        )
+        SupportingText(supportingText, isError)
+    }
+}
+
+/**
+ * The full-width field with its edge: primary while focused, red with an error. The message below is
+ * the field's error for accessibility services, read with the field.
+ */
+@Composable
+private fun Modifier.fieldEdge(interaction: MutableInteractionSource, shape: Shape, isError: Boolean, supportingText: String?): Modifier {
+    val focused by interaction.collectIsFocusedAsState()
+    val edge = when {
+        isError -> Tone.ERROR.text
+        focused -> MaterialTheme.colorScheme.primary
+        else -> Color.Transparent
+    }
+    return fillMaxWidth().border(2.dp, edge, shape)
+        .semantics { if (isError && supportingText != null) error(supportingText) }
+}
+
+/** The fill (one step lighter in a dialog) with no indicator line, and the error color for the label and cursor. */
+@Composable
+private fun fieldColors(inDialog: Boolean): TextFieldColors {
+    val colors = MaterialTheme.colorScheme
+    val fill = if (inDialog) colors.surfaceContainerHighest else colors.surfaceContainer
+    val errorColor = Tone.ERROR.text
+    return TextFieldDefaults.colors(
+        focusedContainerColor = fill,
+        unfocusedContainerColor = fill,
+        disabledContainerColor = fill,
+        errorContainerColor = fill,
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        disabledIndicatorColor = Color.Transparent,
+        errorIndicatorColor = Color.Transparent,
+        errorLabelColor = errorColor,
+        errorCursorColor = errorColor,
+    )
+}
+
+@Composable
+private fun SupportingText(text: String?, isError: Boolean) {
+    text ?: return
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (isError) Tone.ERROR.text else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp),
+    )
 }

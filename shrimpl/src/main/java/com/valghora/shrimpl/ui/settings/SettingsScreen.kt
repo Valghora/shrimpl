@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -44,8 +43,6 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -55,7 +52,7 @@ import com.valghora.shrimpl.data.BadgeTheme
 import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.ThemeSetting
-import com.valghora.shrimpl.ui.common.AppTextField
+import com.valghora.shrimpl.ui.common.AppSecureTextField
 import com.valghora.shrimpl.ui.common.DropdownItem
 import com.valghora.shrimpl.ui.common.FormColumnLayout
 import com.valghora.shrimpl.ui.common.NavigationItem
@@ -354,8 +351,8 @@ private fun methodDetail(method: InstallMethod) = when (method) {
  */
 @Composable
 private fun PasswordDialog(model: SettingsViewModel, title: Int, text: Int, confirm: Boolean, onDone: (CharArray) -> Unit, onDismiss: () -> Unit) {
-    val password = model.password
-    val repeat = model.passwordRepeat
+    val password = model.password.text.toString()
+    val repeat = model.passwordRepeat.text.toString()
     DisposableEffect(Unit) { onDispose(model::clearPasswordDrafts) }
     val tooShort = password.length < SettingsViewModel.MIN_PASSWORD
     val mismatch = confirm && repeat != password
@@ -365,26 +362,20 @@ private fun PasswordDialog(model: SettingsViewModel, title: Int, text: Int, conf
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(text))
-                AppTextField(
-                    value = password,
-                    onValueChange = { model.password = it },
+                AppSecureTextField(
+                    state = model.password,
                     label = stringResource(R.string.field_password),
                     supportingText = if (confirm) pluralStringResource(R.plurals.password_min, SettingsViewModel.MIN_PASSWORD, SettingsViewModel.MIN_PASSWORD) else null,
                     inDialog = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 )
                 if (confirm) {
                     val showMismatch = repeat.isNotEmpty() && mismatch
-                    AppTextField(
-                        value = repeat,
-                        onValueChange = { model.passwordRepeat = it },
+                    AppSecureTextField(
+                        state = model.passwordRepeat,
                         label = stringResource(R.string.field_password_repeat),
                         isError = showMismatch,
                         supportingText = if (showMismatch) stringResource(R.string.password_mismatch) else null,
                         inDialog = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     )
                 }
             }
