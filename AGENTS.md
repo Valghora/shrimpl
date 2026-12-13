@@ -53,7 +53,8 @@ same commit, and a deviation gets its row in the same commit.
    (R11.4).
 6. **Versions (R11.8).** Each change merged to develop raises the version of each APK it changes by one
    in its last part (`shrimpl.appVersion`, `shrimpl.templateVersion`; 1.1.9, then 1.2.0); a template
-   change raises both, since Shrimpl bundles the template. A branch raises each version once, by one
+   change raises both, since Shrimpl bundles the template. `shrimpl.appVersionCode` changes with
+   `shrimpl.appVersion` (1.2.0 is 120), or the build fails. A branch raises each version once, by one
    step, however many commits or tweaks it takes. A new major version only on the owner's
    explicit instruction; past x.9.9, ask.
 7. **SDK checks.** minSdk is 37, so never guard APIs at or below 37. Each androidx.webkit call sits
@@ -125,7 +126,9 @@ pushes; it is required only before a merge into `main`.
      before then. The Emulator workflow isn't required here; dispatch it by hand only to try a test.
 - **A merge to main, only when the owner says so** (a release):
   1. On develop, rename `## Unreleased` in `CHANGELOG.md` to `## <version>` (`shrimpl.appVersion`):
-     that section is the release's notes (R12.6), and the Release workflow fails without it.
+     that section is the release's notes (R12.6), and the Release workflow fails without it. Add its
+     summary, at most 500 characters, as
+     `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` for F-Droid (docs/fdroid/README.md).
   2. Dispatch the Android and the Emulator workflow on `develop` (pushes never run CI):
      `gh api -X POST repos/Valghora/shrimpl/actions/workflows/android.yml/dispatches -f ref=develop` and
      `gh api -X POST repos/Valghora/shrimpl/actions/workflows/emulator.yml/dispatches -f ref=develop`.

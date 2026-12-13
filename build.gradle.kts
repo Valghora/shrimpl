@@ -17,5 +17,19 @@ fun versionCodeOf(name: String): Int {
     return major * 100 + minor * 10 + patch
 }
 
-extra["shrimplVersionCode"] = versionCodeOf(providers.gradleProperty("shrimpl.appVersion").get())
+/**
+ * Shrimpl's code, as written in `shrimpl.appVersionCode` (R11.8): F-Droid's update check reads it from
+ * there, as it can't run this build. It must be the code of `shrimpl.appVersion`, so the two never drift.
+ */
+fun appVersionCode(): Int {
+    val name = providers.gradleProperty("shrimpl.appVersion").get()
+    val written = providers.gradleProperty("shrimpl.appVersionCode").get()
+    val code = versionCodeOf(name)
+    require(written == code.toString()) {
+        "gradle.properties: shrimpl.appVersionCode is $written, but shrimpl.appVersion $name has code $code (R11.8)"
+    }
+    return code
+}
+
+extra["shrimplVersionCode"] = appVersionCode()
 extra["templateVersionCode"] = versionCodeOf(providers.gradleProperty("shrimpl.templateVersion").get())
