@@ -151,7 +151,7 @@ private fun NoticeContent(notice: Notice, modifier: Modifier, onDismiss: (() -> 
         if (inline) {
             // One line: icon, text and Dismiss centered on one row, Dismiss's own padding at the end.
             val placedText = text.measure(Constraints(maxWidth = inlineRoom))
-            val inner = maxOf(icon.height, placedText.height, dismiss!!.height)
+            val inner = maxOf(icon.height, placedText.height, dismiss.height)
             val height = inner + INLINE_VERTICAL.roundToPx() * 2
             layout(width, height) {
                 pillBackground.measure(Constraints.fixed(width, height)).place(0, 0)

@@ -1,7 +1,7 @@
 package com.valghora.shrimpl.data
 
 import android.content.Context
-import androidx.core.os.bundleOf
+import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import com.valghora.shrimpl.core.records.AppOptionsSync
 import org.junit.Assert.assertEquals
@@ -23,7 +23,7 @@ class AppOptionsProviderTest {
     @Test
     fun aCallerThatIsntOneOfShrimplsAppsIsTurnedDown() {
         // The test calls as Shrimpl itself, which no record names.
-        val answer = provider.call(AppOptionsSync.METHOD, null, bundleOf(AppOptionsSync.KEY_LINK_MENU to true))
+        val answer = provider.call(AppOptionsSync.METHOD, null, Bundle().apply { putBoolean(AppOptionsSync.KEY_LINK_MENU, true) })
         assertEquals(false, answer?.getBoolean(AppOptionsSync.KEY_SAVED))
         assertEquals(emptyList<Any>(), context.packageManager.getPackagesForUid(android.os.Process.myUid()).orEmpty().filter { it.startsWith("com.valghora.shrimpl.app.") })
     }
@@ -35,7 +35,7 @@ class AppOptionsProviderTest {
 
     @Test
     fun anyOtherCallGetsNoAnswer() {
-        assertNull(provider.call("something_else", null, bundleOf()))
+        assertNull(provider.call("something_else", null, Bundle()))
         assertNull(provider.call(AppOptionsSync.METHOD, null, null))
     }
 }
