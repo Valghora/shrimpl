@@ -1,0 +1,41 @@
+# Draft of fdroiddata's metadata/com.valghora.shrimpl.yml (docs/fdroid/README.md). Untested with
+# fdroidserver; the version below is a placeholder for the first release that has fastlane/.
+Categories:
+  - Internet
+  - System
+License: Apache-2.0
+AuthorName: Alexander Vice
+SourceCode: https://github.com/Valghora/shrimpl
+IssueTracker: https://github.com/Valghora/shrimpl/issues
+Changelog: https://github.com/Valghora/shrimpl/blob/HEAD/CHANGELOG.md
+
+AutoName: Shrimpl
+
+RepoType: git
+Repo: https://github.com/Valghora/shrimpl.git
+
+Builds:
+  - versionName: 1.2.1
+    versionCode: 121
+    commit: v1.2.1
+    subdir: shrimpl
+    srclibs:
+      - SheveryAPI@v14.6.4
+    prebuild:
+      # Build Shevery-API from source: it is published only on its own GitHub-hosted Maven repo,
+      # which F-Droid doesn't allow. Its demo and rish modules (native code) aren't needed.
+      - sed -i -e "/include ':demo'/d" -e "s/, ':rish'//" $$SheveryAPI$$/settings.gradle
+      - gradle -p $$SheveryAPI$$ -PpublishLibrary=true :aidl:publishToMavenLocal :shared:publishToMavenLocal
+        :api:publishToMavenLocal :provider:publishToMavenLocal
+      # Resolve Shevery from mavenLocal instead, and use only the standard Maven Central URL.
+      - sed -i -e 's#maven("https://raw.githubusercontent.com/HmnDev-Tech/Shevery-API/maven")#mavenLocal()#'
+        -e '/maven-central.storage-download.googleapis.com/d' ../settings.gradle.kts
+      # F-Droid signs the release itself; without a release key the build would sign with the debug key.
+      - sed -i -e '/signingConfig = signingConfigs.findByName("release")/d' build.gradle.kts
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9]+\.[0-9]\.[0-9]$
+CurrentVersion: 1.2.1
+CurrentVersionCode: 121

@@ -125,7 +125,9 @@ pushes; it is required only before a merge into `main`.
      before then. The Emulator workflow isn't required here; dispatch it by hand only to try a test.
 - **A merge to main, only when the owner says so** (a release):
   1. On develop, rename `## Unreleased` in `CHANGELOG.md` to `## <version>` (`shrimpl.appVersion`):
-     that section is the release's notes (R12.6), and the Release workflow fails without it.
+     that section is the release's notes (R12.6), and the Release workflow fails without it. Add its
+     summary, at most 500 characters, as
+     `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` for F-Droid (docs/fdroid/README.md).
   2. Dispatch the Android and the Emulator workflow on `develop` (pushes never run CI):
      `gh api -X POST repos/Valghora/shrimpl/actions/workflows/android.yml/dispatches -f ref=develop` and
      `gh api -X POST repos/Valghora/shrimpl/actions/workflows/emulator.yml/dispatches -f ref=develop`.
