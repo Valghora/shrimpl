@@ -13,6 +13,9 @@ fdroidserver yet.
    and fix what they report.
 3. Open a merge request to fdroiddata. A Request For Packaging issue is the alternative, where F-Droid's
    volunteers write the recipe.
+4. Once Shrimpl is listed, add F-Droid's badge to the README, between the GitHub and Obtainium badges:
+   `https://f-droid.org/badge/get-it-on.png`, linking to `https://f-droid.org/packages/com.valghora.shrimpl/`,
+   with the alt text "Get it on F-Droid" and `height="60"` like the others.
 
 ## Open items
 
