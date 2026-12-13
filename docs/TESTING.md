@@ -18,6 +18,11 @@ commit. Toolchain versions and platform findings are in [BUILD_NOTES.md](BUILD_N
 Robolectric runs in the cloud container; the emulator can't (no KVM), so it runs on GitHub's runners
 ("The emulator's environment", below).
 
+Every test runs on API 37 (Robolectric's `sdk=37`, the Android 37 emulator image), while Shrimpl and
+the template run from Android 16 (minSdk 36). The owner chose not to run the tests a second time on
+API 36: lint's NewApi check catches a call that Android 16 lacks, and how the apps behave on Android 16
+is confirmed on the owner's devices.
+
 ## The Emulator workflow
 
 `.github/workflows/emulator.yml` runs by hand only (`workflow_dispatch`); when to run it and what a
@@ -218,6 +223,8 @@ These need hardware, a person, or a service an emulator doesn't have:
   the emulator's windowing is not Googlebook OS's. What snapping does to Shrimpl, a window that shares
   the screen at half its width, is tested with split screen and freeform windows (`WindowSnappingTest`).
 - **TalkBack** itself (reading order, announcements), and how haptics, animation and scrolling *feel*.
+- **Android 16** (minSdk 36): every automated test runs on API 37, so Shrimpl and its apps on Android
+  16, Shevery installs there included, are checked on a device.
 - **Installing a real update** (R14.6): it needs a release published with the release key, and a
   release-signed Shrimpl to install over. `UpdatesCheckTest` covers the check, the checksum and the
   debug-build refusal against a fake GitHub.

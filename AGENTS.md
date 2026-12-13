@@ -57,7 +57,8 @@ same commit, and a deviation gets its row in the same commit.
    `shrimpl.appVersion` (1.2.0 is 120), or the build fails. A branch raises each version once, by one
    step, however many commits or tweaks it takes. A new major version only on the owner's
    explicit instruction; past x.9.9, ask.
-7. **SDK checks.** minSdk is 37, so never guard APIs at or below 37. Each androidx.webkit call sits
+7. **SDK checks.** minSdk is 36 (Android 16), so never guard APIs at or below 36; an API from 37 needs
+   an `SDK_INT` check and a fallback. Each androidx.webkit call sits
    directly inside its own nested `WebViewFeature.isFeatureSupported` check.
 8. **Comments stay true.** Follow the code-comments skill (`.claude/skills/code-comments/SKILL.md`):
    why, not what; no history; requirement IDs in the KDoc of the implementing declaration;

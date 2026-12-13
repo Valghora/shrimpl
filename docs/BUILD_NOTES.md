@@ -6,7 +6,7 @@ docs/TESTING.md; deviations from the specs and from Google's guidance are in doc
 ## Versions
 
 Every version is in `gradle/libs.versions.toml`, each the latest stable when last checked (maven.google.com,
-Maven Central, services.gradle.org). compileSdk, minSdk and targetSdk are 37; the JDK toolchain is 21 with
+Maven Central, services.gradle.org). compileSdk and targetSdk are 37 and minSdk 36 (Android 16); the JDK toolchain is 21 with
 Java 17 bytecode.
 
 ## Lint and native code
@@ -45,10 +45,10 @@ Java 17 bytecode.
   `res/drawable-nodpi-v4/ic_launcher_*.png` and `ic_stat_notify.png` (R7.4).
 - **Binary manifest values.** Typed values as aapt2 writes them: ints `0x10`, booleans `0x12`
   (`-1`/`0`), dimensions `0x05` with integer dp encoded as `value << 8 | 1` (400dp = `0x00019001`).
-- **apksig at minSdk 37** signs with scheme v3 (and v2).
+- **apksig at minSdk 36** signs with scheme v3 (and v2), as for any minSdk from 28.
 - **Certificates.** The JDK has no public certificate builder, so `SigningKeys` DER-encodes the
   X.509 v3 certificate itself (30 years, GeneralizedTime after 2049); identical on Android.
-- **aapt2 37 badging.** The min SDK line is `minSdkVersion:'37'`; adaptive icons in
+- **aapt2 37 badging.** The min SDK line is `minSdkVersion:'36'`; adaptive icons in
   `mipmap-anydpi/` are reported as `mipmap-anydpi-v21/`.
 - **WebView features.** webkit 1.18.0 has `USER_AGENT_METADATA`, `WEB_MESSAGE_LISTENER` and
   `DOCUMENT_START_SCRIPT`. Lint's RequiresFeature doesn't follow `a && b`, or early returns; nest

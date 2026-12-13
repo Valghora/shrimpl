@@ -32,7 +32,7 @@ This file says what the project must be now. Requirement IDs (R0.1, R2.6) are st
 - MUST is mandatory. SHOULD means do it unless there is a technical conflict, and record why in
   docs/DEVIATIONS.md if you don't.
 - Precedence when instructions conflict: R0; then platform correctness (builds, installs and runs on
-  API 37); then this spec and TEMPLATE_SPEC; then Google's guidance (R1.1). Every
+  API 36 and later); then this spec and TEMPLATE_SPEC; then Google's guidance (R1.1). Every
   deviation from the last two is written down.
 - Quoted text ("No apps yet") is the exact user-facing string; `<name>` and the like stand for values.
 - A requirement met outside the Kotlin code ends with a line *Outside code:* saying where.
@@ -486,7 +486,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   and features, launch mode, `<layout>` sizes and the multi-instance flag.
 - R8.3 Assembly replaces `assets/shrimpl/profile.json` and the icon PNGs, keeps every other entry and
   its compression, drops old signatures, and signs with the Shrimpl key using apksig (v2 and v3 as
-  apksig chooses for minSdk 37).
+  apksig chooses for minSdk 36).
 - R8.4 Before installing, verify the signature (`ApkVerifier`) and that the package and label read
   back from the patched manifest are the intended ones; fail with a clear message otherwise.
 - R8.5 Host tests in `:core`, against the real template release APK: package rename, label,

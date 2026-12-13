@@ -22,7 +22,8 @@ docs/SHRIMPL_SPEC.md. Profile fields are written `profile.field`.
   (`optimization { enable = true }`); keep rules only when code genuinely needs them, in
   `src/main/keepRules/*.keep` (there are none).
   *Outside code:* `template/build.gradle.kts` (release optimization).
-- T1.3 SDK checks: minSdk is 37, so no `SDK_INT` guards for APIs at or below 37. androidx.webkit
+- T1.3 SDK checks: minSdk is 36 (Android 16), so no `SDK_INT` guards for APIs at or below 36; an API
+  from 37 is guarded, with a fallback. androidx.webkit
   features are checked at runtime, each call directly inside its own
   `if (WebViewFeature.isFeatureSupported(X))` (nested, never `a && b`: lint's RequiresFeature does not
   follow it).
