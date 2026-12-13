@@ -13,7 +13,10 @@ val templateVersionCode = rootProject.extra["templateVersionCode"] as Int
 android {
     // Fixed for every web app, so the classes keep their names when Shrimpl renames the package (R7.6).
     namespace = "com.valghora.shrimpl.webapp"
-    compileSdk = 37
+    // API 37.2: Compose 1.13 needs at least 37.1, and `compileSdk = 37` alone picks 37.0.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.valghora.shrimpl.template"

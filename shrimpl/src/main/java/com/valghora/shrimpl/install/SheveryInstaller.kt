@@ -102,7 +102,13 @@ class SheveryInstaller(private val context: Context) : Installer {
         } catch (e: RemoteException) {
             InstallResult.Failure("Shevery stopped during the install: ${e.message}", methodUnavailable = true)
         } finally {
-            connection?.let { runCatching { SheveryPrivilege.unbindUserService(args, it, true) } }
+            connection?.let {
+                try {
+                    SheveryPrivilege.unbindUserService(args, it, true)
+                } catch (_: RuntimeException) {
+                    // Shevery throws when it is already gone, and its shell service went with it.
+                }
+            }
         }
     }
 

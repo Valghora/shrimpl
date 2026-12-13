@@ -141,8 +141,9 @@ Why the workflow and the scripts look as they do; each rule fixed a run that wen
 
 Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test`).
 
-- Robolectric 4.17 (September 2026) supports API 37 with the Android 17 runtime
-  `android-all-instrumented:17-robolectric-15733970-i7` (about 240 MB) and needs Java 21, which the
+- Robolectric 4.18.1 supports API 37 with the Android 17 runtime
+  `android-all-instrumented:17-robolectric-16653203-i7` (about 240 MB), the build its
+  `DefaultSdkProvider` names for API 37, and needs Java 21, which the
   build already uses.
 - Robolectric's own downloader fetches that runtime at test time from Maven Central, which answered
   429 (rate limited) here. Gradle fetches it instead (the `robolectricRuntime` configuration and

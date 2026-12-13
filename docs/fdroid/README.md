@@ -20,7 +20,7 @@ fdroidserver yet.
 ## Open items
 
 - **First build.** F-Droid reads the listing from the tag it builds, and no release tag has
-  `fastlane/` yet, so the first build is the next release; the draft's 1.2.1 (code 121) is a placeholder
+  `fastlane/` yet, so the first build is the next release; the draft's 1.2.2 (code 122) is a placeholder
   for it.
 - **Shevery-API.** It is published only on its own GitHub-hosted Maven repository, which F-Droid
   doesn't allow, so the recipe builds it from source as a srclib, at the tag that matches the version
@@ -30,8 +30,8 @@ fdroidserver yet.
 - **Update checks.** F-Droid's checkupdates can't run the build that computes the version code, so it
   reads `shrimpl.appVersionCode` and `shrimpl.appVersion` from `gradle.properties` (`UpdateCheckData`);
   the build fails when they disagree (R11.8). With that, each new `v<version>` tag is built on its own.
-- **Toolchain.** F-Droid's buildserver must have what both builds use: AGP 9.4.1, Gradle 9.8.2, Kotlin
-  2.4.21 and SDK platform 37 for Shrimpl, and AGP 9.4.0-alpha07 with Gradle 9.7.0-rc-2 for Shevery-API.
+- **Toolchain.** F-Droid's buildserver must have what both builds use: AGP 9.5.3, Gradle 9.9.4, Kotlin
+  2.5.0 and SDK platform 37.2 for Shrimpl, and AGP 9.4.0-alpha07 with Gradle 9.7.0-rc-2 for Shevery-API.
   New releases of these reach the buildserver late, which can hold the build back.
 - **Signing.** F-Droid signs its build with its own key, so it can't update a release installed from
   GitHub, or the other way round. Reproducible builds would let F-Droid ship the APK signed with the
