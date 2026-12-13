@@ -17,7 +17,7 @@ android {
 
     defaultConfig {
         applicationId = "com.valghora.shrimpl.template"
-        minSdk = 37
+        minSdk = 36
         targetSdk = 37
         versionCode = templateVersionCode
         versionName = templateVersion

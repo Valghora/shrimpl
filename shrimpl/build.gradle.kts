@@ -55,7 +55,7 @@ android {
 
     defaultConfig {
         applicationId = "com.valghora.shrimpl"
-        minSdk = 37
+        minSdk = 36
         targetSdk = 37
         // R11.8: shrimpl.appVersion, as its code; the code only ever rises, so Shrimpl always updates in place.
         versionCode = rootProject.extra["shrimplVersionCode"] as Int
