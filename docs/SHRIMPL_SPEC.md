@@ -419,9 +419,10 @@ binary translation) on any device.
   apps; an older key keeps its own, CN=Shrimpl web apps), stored as PKCS12 in app-private
   storage; the file's random password is encrypted with an AES key in the Android Keystore.
 - R5.2 Export certificate writes the PKCS12 through the Storage Access Framework, protected by a
-  password the user types twice (at least 8 characters). Import certificate replaces the key after
-  its password, and asks for confirmation when apps exist and the imported certificate differs (they
-  could no longer be updated).
+  password the user types twice (at least 8 characters). Import certificate replaces the key after its
+  password. Password fields hide what is typed, briefly showing each character only when the system
+  setting to show passwords is on, and hold it in memory only, never in saved state. Import asks for confirmation when apps exist and the
+  imported certificate differs (they could no longer be updated).
 - R5.3 After the first app is created without a backup, a one-time prompt explains why to back up,
   with "Back up now" and "Later".
 - R5.4 Settings shows the certificate's SHA-256 fingerprint, with a copy button.

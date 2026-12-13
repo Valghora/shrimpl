@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.ui
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -10,10 +11,12 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.performTextInput
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.WebAppFactory
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.common.AppSecureTextField
 import com.valghora.shrimpl.ui.common.AppTextField
 import com.valghora.shrimpl.ui.common.BuildKind
 import com.valghora.shrimpl.ui.common.BuildSheet
@@ -104,5 +107,23 @@ class AccessibilityTest {
             MaterialTheme { AppTextField(value = "x", onValueChange = {}, label = "Website", isError = true, supportingText = "Not a web address") }
         }
         assertEquals("Not a web address", compose.onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsProperties.Error])
+    }
+
+    /**
+     * R5.2: the certificate password fields are password fields to accessibility services (never read
+     * aloud character by character), keep their error, and hand what is typed to the caller's state.
+     */
+    @Test
+    fun aPasswordFieldIsSecureKeepsItsErrorAndFillsItsState() {
+        val state = TextFieldState()
+        compose.setContent {
+            MaterialTheme { AppSecureTextField(state = state, label = "Password", isError = true, supportingText = "The passwords don't match") }
+        }
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextInput("hunter22")
+        val node = field.fetchSemanticsNode()
+        assertTrue("a password field", node.config.contains(SemanticsProperties.Password))
+        assertEquals("The passwords don't match", node.config[SemanticsProperties.Error])
+        assertEquals("hunter22", state.text.toString())
     }
 }

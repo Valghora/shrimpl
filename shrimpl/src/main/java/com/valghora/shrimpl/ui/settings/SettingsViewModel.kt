@@ -2,9 +2,8 @@ package com.valghora.shrimpl.ui.settings
 
 import android.content.ContentResolver
 import android.net.Uri
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
@@ -79,14 +78,14 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     // The password dialog's text and the password waiting for the export file picker. Held here, not
     // in saved state, so they survive configuration changes but never reach disk.
-    var password by mutableStateOf("")
-    var passwordRepeat by mutableStateOf("")
+    val password = TextFieldState()
+    val passwordRepeat = TextFieldState()
     private var exportPassword: CharArray? = null
 
     /** Forgets the typed passwords once a dialog closes. */
     fun clearPasswordDrafts() {
-        password = ""
-        passwordRepeat = ""
+        password.clearText()
+        passwordRepeat.clearText()
     }
 
     /** Holds the export password while the user picks where to save, wiping any held before. */
