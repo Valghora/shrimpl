@@ -42,12 +42,12 @@ Java 17 bytecode.
 
 ## Platform findings
 
-- **Resource path shortening.** AGP release builds rename resources to short paths, which would
-  leave the icon files without a fixed path; `android.enableResourceOptimizations=false` keeps
-  `res/drawable-nodpi-v4/ic_launcher_*.png` and `ic_stat_notify.png` (R7.4). AGP (9.4 and 9.5) warns
-  that the option is deprecated and will be removed; its only offer is a flag that silences the
-  warning, which the no-suppressions rule forbids, so the warning stays until AGP gives another way to
-  keep those paths.
+- **Resource path shortening.** AGP release builds run `aapt2 optimize --shorten-resource-paths`, so
+  the template's files get short names (`res/drawable-nodpi-v4/ic_launcher_foreground.png` becomes
+  `res/Wn.png`). Resource names stay, so the builder finds the icons through `resources.arsc` (R7.4,
+  `ResourceTable`). `android.enableResourceOptimizations=false` used to keep the full paths; AGP
+  deprecated it, and AGP 9.5.3 has no other switch for path shortening. The table AGP 9.5 writes uses
+  32-bit offsets and full entries; the reader also handles sparse, 16-bit-offset and compact tables.
 - **Binary manifest values.** Typed values as aapt2 writes them: ints `0x10`, booleans `0x12`
   (`-1`/`0`), dimensions `0x05` with integer dp encoded as `value << 8 | 1` (400dp = `0x00019001`).
 - **apksig at minSdk 36** signs with scheme v3 (and v2), as for any minSdk from 28.

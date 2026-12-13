@@ -73,7 +73,6 @@ meets is in docs/SHRIMPL_SPEC.md R1.1 and docs/TEMPLATE_SPEC.md T3 to T6.
 | Guidance | What this project does | Why |
 |---|---|---|
 | Write analysis files under `tmp/` | `tmp/` is ignored by git. | Keeps the skill unchanged without committing its output. |
-| CONFIGURATION.md: full resource optimization | `android.enableResourceOptimizations=false`. | Resource path shortening would move the template's icon files, which Shrimpl replaces by fixed path (BUILD_NOTES.md, R7.4). |
 
 ### jetpack-compose-performance
 

@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.core.records
 
 import com.valghora.shrimpl.core.Versions
+import com.valghora.shrimpl.core.build.BuildException
 import com.valghora.shrimpl.core.build.WebAppBuilder
 import com.valghora.shrimpl.core.profile.ProfileCodec
 import com.valghora.shrimpl.core.profile.ProfileException
@@ -78,8 +79,15 @@ object EmbeddedRecord {
             }
             icons to icons.imageFiles.associateWith { read(DIRECTORY + it) ?: throw RecoveryException("missing icon image $it") }
         } ?: run {
-            val background = read(WebAppBuilder.Paths.ICON_BACKGROUND)
-            val foreground = read(WebAppBuilder.Paths.ICON_FOREGROUND)
+            // The layers' files, wherever the template's release build put them (R7.4); without a
+            // readable resource table there's nothing to draw, so the letter icon stays.
+            val files = try {
+                WebAppBuilder.iconFiles(apk)
+            } catch (_: BuildException) {
+                emptyMap()
+            }
+            val background = files[WebAppBuilder.Icons.BACKGROUND]?.firstNotNullOfOrNull(::read)
+            val foreground = files[WebAppBuilder.Icons.FOREGROUND]?.firstNotNullOfOrNull(::read)
             val drawn = if (background != null && foreground != null) drawnIcon(background, foreground) else null
             if (drawn == null) {
                 IconOptions(IconOptions.Option.WEBSITE, website = letter) to emptyMap()
