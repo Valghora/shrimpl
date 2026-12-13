@@ -47,7 +47,7 @@ abstract class BundleChangelog : DefaultTask() {
 }
 
 val neutralTemplateApk: RegularFile =
-    rootProject.layout.projectDirectory.file("template/build/outputs/apk/release/template-release.apk")
+    rootProject.layout.projectDirectory.file("template/build/outputs/apk/release/template-release-unsigned.apk")
 
 android {
     namespace = "com.valghora.shrimpl"

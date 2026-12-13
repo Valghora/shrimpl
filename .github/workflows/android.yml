@@ -163,10 +163,10 @@ jobs:
       # app built from it) has no native code; Shrimpl's third-party libraries must cover all four ABIs.
       - name: Architecture-neutral APKs
         run: |
-          scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release.apk
+          scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk
           scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/debug/shrimpl-debug.apk
           # Android 15+ devices may use 16 KB memory pages; a library that isn't aligned for them can't load.
-          scripts/check_page_alignment.sh template/build/outputs/apk/release/template-release.apk shrimpl/build/outputs/apk/debug/shrimpl-debug.apk
+          scripts/check_page_alignment.sh template/build/outputs/apk/release/template-release-unsigned.apk shrimpl/build/outputs/apk/debug/shrimpl-debug.apk
 
       # Test and lint reports, to read what failed.
       - name: Upload reports

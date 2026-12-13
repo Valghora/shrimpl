@@ -479,7 +479,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
 ## R8 Building a web app (on the device)
 
 - R8.1 `:shrimpl` bundles the template's release APK, built in the same Gradle invocation, as
-  `assets/template/template.apk`, with its version (R11.4). Shrimpl copies it out once per install
+  `assets/template/template.apk`, with its version (R11.4). It is unsigned: every web app is signed
+  with Shrimpl's key (R8.3), and with no key in it the template is the same whoever builds it, which
+  keeps Shrimpl's own builds reproducible. Shrimpl copies it out once per install
   of itself (an update included), never keyed on the version alone, so a new build of Shrimpl always
   builds web apps from its own template.
 - R8.2 Manifest patching (binary XML, in `:core`): package `com.valghora.shrimpl.app.<appId>` (and
