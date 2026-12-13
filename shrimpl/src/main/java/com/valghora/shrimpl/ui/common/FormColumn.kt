@@ -144,7 +144,7 @@ fun PageTopBar(
     // With one pane on a wide window the page is narrower than the window; the bar moves in with it.
     val onePaneShift = if (inPane) 0.dp else onePaneMargin(paneWidth) - FULL_WIDTH_MARGIN
     val collapsed by remember(scroll, distance, collapsing) {
-        derivedStateOf { if (collapsing && scroll != null) (scroll.value / distance).coerceIn(0f, 1f) else 0f }
+        derivedStateOf { if (collapsing) (scroll.value / distance).coerceIn(0f, 1f) else 0f }
     }
     LargeTitleBar(
         title = title,

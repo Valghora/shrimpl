@@ -53,10 +53,12 @@ same commit, and a deviation gets its row in the same commit.
    (R11.4).
 6. **Versions (R11.8).** Each change merged to develop raises the version of each APK it changes by one
    in its last part (`shrimpl.appVersion`, `shrimpl.templateVersion`; 1.1.9, then 1.2.0); a template
-   change raises both, since Shrimpl bundles the template. A branch raises each version once, by one
+   change raises both, since Shrimpl bundles the template. `shrimpl.appVersionCode` changes with
+   `shrimpl.appVersion` (1.2.0 is 120), or the build fails. A branch raises each version once, by one
    step, however many commits or tweaks it takes. A new major version only on the owner's
    explicit instruction; past x.9.9, ask.
-7. **SDK checks.** minSdk is 37, so never guard APIs at or below 37. Each androidx.webkit call sits
+7. **SDK checks.** minSdk is 36 (Android 16), so never guard APIs at or below 36; an API from 37 needs
+   an `SDK_INT` check and a fallback. Each androidx.webkit call sits
    directly inside its own nested `WebViewFeature.isFeatureSupported` check.
 8. **Comments stay true.** Follow the code-comments skill (`.claude/skills/code-comments/SKILL.md`):
    why, not what; no history; requirement IDs in the KDoc of the implementing declaration;
@@ -109,6 +111,11 @@ pushes; it is required only before a merge into `main`.
 - **Branches (R12.5).** `develop` is where work lands; `main` holds releases. Branch from `develop`
   for new work and offer to merge into `develop` only. Never commit to, merge into or tag `main`
   unless the owner explicitly says so. Commit locally as work is done. Never force-push.
+- **Commit identity (the owner's account, never Claude).** Commit and push as the owner's GitHub
+  account: set git `user.name` to `Alexander Vice` and `user.email` to
+  `27653108+Valghora@users.noreply.github.com` (a fresh cloud session's git defaults to `Claude`, so
+  set this at the start of the session). Never add a `Co-Authored-By: Claude` or `Claude-Session:`
+  trailer to a commit message, or a "Generated with Claude Code" line to a pull request description.
 - **Documentation only:** a branch that changes only docs and Markdown needs no workflow run before
   either merge below; the spec rereading still applies.
 - **Before a merge to develop:**
@@ -120,7 +127,9 @@ pushes; it is required only before a merge into `main`.
      before then. The Emulator workflow isn't required here; dispatch it by hand only to try a test.
 - **A merge to main, only when the owner says so** (a release):
   1. On develop, rename `## Unreleased` in `CHANGELOG.md` to `## <version>` (`shrimpl.appVersion`):
-     that section is the release's notes (R12.6), and the Release workflow fails without it.
+     that section is the release's notes (R12.6), and the Release workflow fails without it. Add its
+     summary, at most 500 characters, as
+     `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` for F-Droid (docs/fdroid/README.md).
   2. Dispatch the Android and the Emulator workflow on `develop` (pushes never run CI):
      `gh api -X POST repos/Valghora/shrimpl/actions/workflows/android.yml/dispatches -f ref=develop` and
      `gh api -X POST repos/Valghora/shrimpl/actions/workflows/emulator.yml/dispatches -f ref=develop`.

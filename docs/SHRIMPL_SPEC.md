@@ -32,7 +32,7 @@ This file says what the project must be now. Requirement IDs (R0.1, R2.6) are st
 - MUST is mandatory. SHOULD means do it unless there is a technical conflict, and record why in
   docs/DEVIATIONS.md if you don't.
 - Precedence when instructions conflict: R0; then platform correctness (builds, installs and runs on
-  API 37); then this spec and TEMPLATE_SPEC; then Google's guidance (R1.1). Every
+  API 36 and later); then this spec and TEMPLATE_SPEC; then Google's guidance (R1.1). Every
   deviation from the last two is written down.
 - Quoted text ("No apps yet") is the exact user-facing string; `<name>` and the like stand for values.
 - A requirement met outside the Kotlin code ends with a line *Outside code:* saying where.
@@ -419,9 +419,10 @@ binary translation) on any device.
   apps; an older key keeps its own, CN=Shrimpl web apps), stored as PKCS12 in app-private
   storage; the file's random password is encrypted with an AES key in the Android Keystore.
 - R5.2 Export certificate writes the PKCS12 through the Storage Access Framework, protected by a
-  password the user types twice (at least 8 characters). Import certificate replaces the key after
-  its password, and asks for confirmation when apps exist and the imported certificate differs (they
-  could no longer be updated).
+  password the user types twice (at least 8 characters). Import certificate replaces the key after its
+  password. Password fields hide what is typed, briefly showing each character only when the system
+  setting to show passwords is on, and hold it in memory only, never in saved state. Import asks for confirmation when apps exist and the
+  imported certificate differs (they could no longer be updated).
 - R5.3 After the first app is created without a backup, a one-time prompt explains why to back up,
   with "Back up now" and "Later".
 - R5.4 Settings shows the certificate's SHA-256 fingerprint, with a copy button.
@@ -465,9 +466,10 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
 - R7.3 The manifest declares the superset of permissions and features (T4.2); code for a disabled
   capability never requests its permission.
 - R7.4 The launcher icon is an adaptive icon whose background, foreground and monochrome layers, and
-  the notification icon, are PNGs at fixed paths (`res/drawable-nodpi-v4/...`), placeholders in the
-  template. Resource path shortening is off (`android.enableResourceOptimizations=false`), checked by
-  a core test.
+  the notification icon, are `nodpi` PNG drawables, placeholders in the template. The release build
+  shortens resource paths (`res/K8.png`), so the builder, and recovery (R11.6), find each icon's file
+  through the APK's resource table (`resources.arsc`) by its resource name; a core test checks that the
+  template's table names all four and that the template has their files.
 - R7.5 `<layout>` sizes, the launch mode and the multi-instance property are manifest values the
   patcher rewrites.
 - R7.6 The template's package is the placeholder `com.valghora.shrimpl.template`; its namespace is
@@ -486,7 +488,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   and features, launch mode, `<layout>` sizes and the multi-instance flag.
 - R8.3 Assembly replaces `assets/shrimpl/profile.json` and the icon PNGs, keeps every other entry and
   its compression, drops old signatures, and signs with the Shrimpl key using apksig (v2 and v3 as
-  apksig chooses for minSdk 37).
+  apksig chooses for minSdk 36).
 - R8.4 Before installing, verify the signature (`ApkVerifier`) and that the package and label read
   back from the patched manifest are the intended ones; fail with a clear message otherwise.
 - R8.5 Host tests in `:core`, against the real template release APK: package rename, label,
@@ -609,7 +611,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     go past x.9.9 waits for the owner's decision.
   - Each version is stored as a code, major × 100 + minor × 10 + patch (1.0.0 is 100, 1.2.3 is 123):
     the APK's versionCode, and what Shrimpl compares to offer an Update. Codes only rise, so Shrimpl
-    always installs over itself. The codes are those of the earlier `major.minor` versions (Shrimpl
+    always installs over itself. Shrimpl's code is also written out as `shrimpl.appVersionCode`, for
+    the stores' update checks (F-Droid's reads it from there); the build fails when it isn't the code
+    of `shrimpl.appVersion`. The codes are those of the earlier `major.minor` versions (Shrimpl
     1.1 is 1.0.1, the template's 1.0 is 1.0.0), and the whole-number template versions from
     before (1 to 19) are older than every version since, so their apps are offered an Update once.
   - Recovery (R11.6) reads a web app's template version from its versionName in any of its forms:

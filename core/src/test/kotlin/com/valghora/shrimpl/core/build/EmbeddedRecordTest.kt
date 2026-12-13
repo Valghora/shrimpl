@@ -93,7 +93,8 @@ class EmbeddedRecordTest {
                 drawn
             }
         }
-        assertEquals(true, layers!!.first > 0 && layers!!.second > 0)
+        val drawnLayers = checkNotNull(layers) { "the icon layers weren't drawn" }
+        assertEquals(true, drawnLayers.first > 0 && drawnLayers.second > 0)
         val icons = recovered.record.iconOptions
         assertEquals(IconOptions.Option.CUSTOM, icons.selected)
         assertEquals(EmbeddedRecord.DRAWN_ORIGIN, icons.custom?.origin)

@@ -61,20 +61,39 @@ object WebAppBuilder {
     const val PACKAGE_PREFIX = "com.valghora.shrimpl.app"
     const val TEMPLATE_PACKAGE = "com.valghora.shrimpl.template"
 
-    /**
-     * Fixed paths inside the template APK (R7.4).
-     *
-     * Invariant: the icon paths stay fixed only because the template's release build turns resource
-     * path shortening off (`android.enableResourceOptimizations=false`, docs/BUILD_NOTES.md "Platform findings").
-     */
+    /** Fixed paths inside the template APK (R7.4); resource files have none, see [Icons]. */
     object Paths {
         const val MANIFEST = "AndroidManifest.xml"
         const val PROFILE = "assets/shrimpl/profile.json"
-        const val ICON_BACKGROUND = "res/drawable-nodpi-v4/ic_launcher_background.png"
-        const val ICON_FOREGROUND = "res/drawable-nodpi-v4/ic_launcher_foreground.png"
-        const val ICON_MONOCHROME = "res/drawable-nodpi-v4/ic_launcher_monochrome.png"
-        const val ICON_NOTIFICATION = "res/drawable-nodpi-v4/ic_stat_notify.png"
-        val REQUIRED = listOf(MANIFEST, PROFILE, ICON_BACKGROUND, ICON_FOREGROUND, ICON_MONOCHROME, ICON_NOTIFICATION)
+        const val RESOURCES = "resources.arsc"
+        val REQUIRED = listOf(MANIFEST, PROFILE, RESOURCES)
+    }
+
+    /**
+     * The template's icon drawables, by resource name (R7.4): the adaptive icon's layers and the
+     * notification icon, PNG placeholders the builder replaces. The release build shortens their file
+     * paths, so [iconFiles] finds them through the resource table.
+     */
+    object Icons {
+        const val BACKGROUND = "ic_launcher_background"
+        const val FOREGROUND = "ic_launcher_foreground"
+        const val MONOCHROME = "ic_launcher_monochrome"
+        const val NOTIFICATION = "ic_stat_notify"
+        val ALL = setOf(BACKGROUND, FOREGROUND, MONOCHROME, NOTIFICATION)
+    }
+
+    /**
+     * The files of [apk]'s [Icons], by resource name, as its resource table names them (R7.4): a
+     * template's, a built web app's (it keeps the template's table) or an installed one's. Throws
+     * [BuildException] when the APK has no readable table.
+     */
+    fun iconFiles(apk: ZipFile): Map<String, List<String>> {
+        val entry = apk.getEntry(Paths.RESOURCES) ?: throw BuildException("The APK has no resource table")
+        return try {
+            ResourceTable.files(apk.getInputStream(entry).use { it.readBytes() }, "drawable", Icons.ALL)
+        } catch (e: ResourceTableException) {
+            throw BuildException("The APK's resource table can't be read: ${e.message}")
+        }
     }
 
     enum class Stage { PATCHING, SIGNING, VERIFYING }
@@ -160,16 +179,16 @@ object WebAppBuilder {
                 },
                 multiInstance = spec.profile.enableMultiWindow,
             )
-            val replacements = buildMap {
-                put(Paths.PROFILE, ProfileCodec.encode(spec.profile).toByteArray(Charsets.UTF_8))
-                spec.icons?.let {
-                    put(Paths.ICON_BACKGROUND, it.background)
-                    put(Paths.ICON_FOREGROUND, it.foreground)
-                    put(Paths.ICON_MONOCHROME, it.monochrome)
-                    put(Paths.ICON_NOTIFICATION, it.notification)
-                }
-            }
-            rewrite(template, unsigned, edits, replacements, spec.extras)
+            val icons = spec.icons?.let {
+                mapOf(
+                    Icons.BACKGROUND to it.background,
+                    Icons.FOREGROUND to it.foreground,
+                    Icons.MONOCHROME to it.monochrome,
+                    Icons.NOTIFICATION to it.notification,
+                )
+            }.orEmpty()
+            val replacements = mapOf(Paths.PROFILE to ProfileCodec.encode(spec.profile).toByteArray(Charsets.UTF_8))
+            rewrite(template, unsigned, edits, replacements, icons, spec.extras)
             checkCancelled()
 
             onStage(Stage.SIGNING)
@@ -198,15 +217,24 @@ object WebAppBuilder {
 
     /**
      * Copies the template with the patched manifest and replaced entries, keeping each entry's
-     * compression, then adds [extras] (replacing any the template already has).
+     * compression, then adds [extras] (replacing any the template already has). [icons] go by
+     * resource name, to whichever files the template's resource table names for them.
      */
-    private fun rewrite(template: File, out: File, edits: ManifestEdits, replacements: Map<String, ByteArray>, extras: Map<String, ByteArray>) {
+    private fun rewrite(
+        template: File,
+        out: File,
+        edits: ManifestEdits,
+        paths: Map<String, ByteArray>,
+        icons: Map<String, ByteArray>,
+        extras: Map<String, ByteArray>,
+    ) {
         ZipFile(template).use { zip ->
             val missing = Paths.REQUIRED.filter { zip.getEntry(it) == null }
             if (missing.isNotEmpty()) throw BuildException("The template is missing ${missing.joinToString()}")
             if (templatePackage(zip) != TEMPLATE_PACKAGE) {
                 throw BuildException("Not the Shrimpl template (package ${templatePackage(zip)})")
             }
+            val replacements = paths + iconReplacements(zip, icons)
             ZipOutputStream(out.outputStream().buffered()).use { zipOut ->
                 for (entry in zip.entries()) {
                     if (V1_SIGNATURE.matches(entry.name) || entry.name in extras) continue
@@ -226,6 +254,17 @@ object WebAppBuilder {
                 }
             }
         }
+    }
+
+    /** Each of [icons] at every file the template names for it; one it doesn't have stops the build. */
+    private fun iconReplacements(zip: ZipFile, icons: Map<String, ByteArray>): Map<String, ByteArray> {
+        if (icons.isEmpty()) return emptyMap()
+        val files = iconFiles(zip)
+        return icons.flatMap { (name, data) ->
+            val paths = files[name].orEmpty().filter { zip.getEntry(it) != null }
+            if (paths.isEmpty()) throw BuildException("The template has no $name icon")
+            paths.map { it to data }
+        }.toMap()
     }
 
     private fun templatePackage(zip: ZipFile): String =

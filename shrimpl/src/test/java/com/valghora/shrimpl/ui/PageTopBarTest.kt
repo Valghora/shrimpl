@@ -57,8 +57,10 @@ class PageTopBarTest {
 
     private fun titleSize(): Float {
         val results = mutableListOf<TextLayoutResult>()
-        compose.onNode(hasText("Settings") and isHeading()).fetchSemanticsNode()
-            .config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        check(
+            compose.onNode(hasText("Settings") and isHeading()).fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult].action?.invoke(results) == true,
+        ) { "no text layout for the title" }
         return results.single().layoutInput.style.fontSize.value
     }
 

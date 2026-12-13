@@ -1,0 +1,1 @@
+Shrimpl and the apps it makes now run on Android 16 as well as Android 17. Certificate password fields follow your device's "Show passwords" setting.
