@@ -1,4 +1,4 @@
-# Draft of fdroiddata's metadata/com.valghora.shrimpl.yml (docs/fdroid/README.md). Untested with
+# Draft of the com.valghora.shrimpl.yml metadata file in fdroiddata (docs/fdroid/README.md). Untested with
 # fdroidserver; the version below is a placeholder for the first release that has fastlane/.
 Categories:
   - Internet
