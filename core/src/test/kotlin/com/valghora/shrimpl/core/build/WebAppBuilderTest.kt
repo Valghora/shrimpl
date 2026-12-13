@@ -49,10 +49,23 @@ class WebAppBuilderTest {
     private fun build(spec: WebAppSpec = WebAppSpec(profile, buildNumber = 7, icons = icons), name: String = "app.apk") =
         WebAppBuilder.build(template, File(tmp, name), spec, key)
 
+    /** The one file of [name] in [apk], as its resource table names it (R7.4). */
+    private fun iconFile(apk: File, name: String): String = ZipFile(apk).use { WebAppBuilder.iconFiles(it).getValue(name).single() }
+
+    /**
+     * R7.4: the template's release build shortens its resource paths, and its resource table still
+     * names each icon's file, which the APK has.
+     */
     @Test
-    fun templateHasStableIconPaths() {
+    fun templateNamesItsIconFilesInItsResourceTable() {
         ZipFile(template).use { zip ->
             WebAppBuilder.Paths.REQUIRED.forEach { assertTrue("$it missing from the template", zip.getEntry(it) != null) }
+            val files = WebAppBuilder.iconFiles(zip)
+            assertEquals(WebAppBuilder.Icons.ALL, files.keys)
+            files.values.flatten().forEach { path ->
+                assertTrue("$path missing from the template", zip.getEntry(path) != null)
+                assertFalse("$path is a full resource path: the release build no longer shortens them", path.startsWith("res/drawable"))
+            }
         }
         assertEquals(TemplateFixture.version, WebAppBuilder.templateVersion(template))
     }
@@ -83,18 +96,18 @@ class WebAppBuilderTest {
     fun replacesProfileAndIcons() {
         val apk = build().apk
         assertEquals(profile, ProfileCodec.decode(TemplateFixture.entry(apk, WebAppBuilder.Paths.PROFILE).decodeToString()))
-        assertArrayEquals(icons.background, TemplateFixture.entry(apk, WebAppBuilder.Paths.ICON_BACKGROUND))
-        assertArrayEquals(icons.foreground, TemplateFixture.entry(apk, WebAppBuilder.Paths.ICON_FOREGROUND))
-        assertArrayEquals(icons.monochrome, TemplateFixture.entry(apk, WebAppBuilder.Paths.ICON_MONOCHROME))
-        assertArrayEquals(icons.notification, TemplateFixture.entry(apk, WebAppBuilder.Paths.ICON_NOTIFICATION))
+        assertArrayEquals(icons.background, TemplateFixture.entry(apk, iconFile(apk, WebAppBuilder.Icons.BACKGROUND)))
+        assertArrayEquals(icons.foreground, TemplateFixture.entry(apk, iconFile(apk, WebAppBuilder.Icons.FOREGROUND)))
+        assertArrayEquals(icons.monochrome, TemplateFixture.entry(apk, iconFile(apk, WebAppBuilder.Icons.MONOCHROME)))
+        assertArrayEquals(icons.notification, TemplateFixture.entry(apk, iconFile(apk, WebAppBuilder.Icons.NOTIFICATION)))
     }
 
     @Test
     fun keepsTemplateIconsWhenNoneGiven() {
         val apk = build(WebAppSpec(profile, 1)).apk
         assertArrayEquals(
-            TemplateFixture.entry(template, WebAppBuilder.Paths.ICON_FOREGROUND),
-            TemplateFixture.entry(apk, WebAppBuilder.Paths.ICON_FOREGROUND),
+            TemplateFixture.entry(template, iconFile(template, WebAppBuilder.Icons.FOREGROUND)),
+            TemplateFixture.entry(apk, iconFile(apk, WebAppBuilder.Icons.FOREGROUND)),
         )
     }
 
@@ -155,11 +168,17 @@ class WebAppBuilderTest {
 
     @Test
     fun aapt2BadgingShowsTheWebApp() {
-        val badging = TemplateFixture.aapt2("dump", "badging", build().apk.path) ?: return
+        val apk = build().apk
+        val badging = TemplateFixture.aapt2("dump", "badging", apk.path) ?: return
         assertTrue(badging, badging.contains("package: name='com.valghora.shrimpl.app.example' versionCode='7' versionName='${Versions.webAppVersionName(TemplateFixture.version, 7)}'"))
         assertTrue(badging, badging.contains("application-label:'Example'"))
         assertFalse(badging, badging.contains("android.permission.CAMERA"))
-        assertTrue(badging, badging.contains("icon='res/mipmap-anydpi-v21/ic_launcher.xml'"))
+        // R7.4: the launcher icon is the adaptive icon, at whatever short path the release build gave it.
+        val launcher = ZipFile(apk).use { zip ->
+            val arsc = zip.getInputStream(zip.getEntry(WebAppBuilder.Paths.RESOURCES)).use { it.readBytes() }
+            ResourceTable.files(arsc, "mipmap", setOf("ic_launcher")).getValue("ic_launcher").single()
+        }
+        assertTrue(badging, badging.contains("icon='$launcher'"))
     }
 
     @Test

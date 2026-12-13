@@ -466,9 +466,10 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
 - R7.3 The manifest declares the superset of permissions and features (T4.2); code for a disabled
   capability never requests its permission.
 - R7.4 The launcher icon is an adaptive icon whose background, foreground and monochrome layers, and
-  the notification icon, are PNGs at fixed paths (`res/drawable-nodpi-v4/...`), placeholders in the
-  template. Resource path shortening is off (`android.enableResourceOptimizations=false`), checked by
-  a core test.
+  the notification icon, are `nodpi` PNG drawables, placeholders in the template. The release build
+  shortens resource paths (`res/K8.png`), so the builder, and recovery (R11.6), find each icon's file
+  through the APK's resource table (`resources.arsc`) by its resource name; a core test checks that the
+  template's table names all four and that the template has their files.
 - R7.5 `<layout>` sizes, the launch mode and the multi-instance property are manifest values the
   patcher rewrites.
 - R7.6 The template's package is the placeholder `com.valghora.shrimpl.template`; its namespace is

@@ -42,19 +42,21 @@ Java 17 bytecode.
 
 ## Platform findings
 
-- **Resource path shortening.** AGP release builds rename resources to short paths, which would
-  leave the icon files without a fixed path; `android.enableResourceOptimizations=false` keeps
-  `res/drawable-nodpi-v4/ic_launcher_*.png` and `ic_stat_notify.png` (R7.4). AGP (9.4 and 9.5) warns
-  that the option is deprecated and will be removed; its only offer is a flag that silences the
-  warning, which the no-suppressions rule forbids, so the warning stays until AGP gives another way to
-  keep those paths.
+- **Resource path shortening.** AGP release builds run `aapt2 optimize --shorten-resource-paths`, so
+  the template's files get short names (`res/drawable-nodpi-v4/ic_launcher_foreground.png` becomes
+  `res/Wn.png`). Resource names stay, so the builder finds the icons through `resources.arsc` (R7.4,
+  `ResourceTable`). `android.enableResourceOptimizations=false` used to keep the full paths; AGP
+  deprecated it, and AGP 9.5.3 has no other switch for path shortening. The table AGP 9.5 writes uses
+  32-bit offsets and full entries; the reader also handles sparse, 16-bit-offset and compact tables.
 - **Binary manifest values.** Typed values as aapt2 writes them: ints `0x10`, booleans `0x12`
   (`-1`/`0`), dimensions `0x05` with integer dp encoded as `value << 8 | 1` (400dp = `0x00019001`).
 - **apksig at minSdk 36** signs with scheme v3 (and v2), as for any minSdk from 28.
 - **Certificates.** The JDK has no public certificate builder, so `SigningKeys` DER-encodes the
   X.509 v3 certificate itself (30 years, GeneralizedTime after 2049); identical on Android.
-- **aapt2 37 badging.** The min SDK line is `minSdkVersion:'36'`; adaptive icons in
-  `mipmap-anydpi/` are reported as `mipmap-anydpi-v21/`.
+- **aapt2 37 badging.** The min SDK line is `minSdkVersion:'36'`; the release build's shortened paths
+  show in badging too (`icon='res/E4.xml'`), so a test compares the icon with the file the resource
+  table names for `mipmap/ic_launcher`. Core's aapt2 checks run only with `ANDROID_HOME` set, and skip
+  without it (as in a shell the setup script didn't prepare); CI sets it.
 - **WebView features.** webkit 1.18.0 has `USER_AGENT_METADATA`, `WEB_MESSAGE_LISTENER` and
   `DOCUMENT_START_SCRIPT`. Lint's RequiresFeature doesn't follow `a && b`, or early returns; nest
   the checks.
