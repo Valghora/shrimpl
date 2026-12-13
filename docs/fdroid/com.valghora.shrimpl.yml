@@ -1,5 +1,5 @@
-# Draft of the com.valghora.shrimpl.yml metadata file in fdroiddata (docs/fdroid/README.md). Untested with
-# fdroidserver; the version below is a placeholder for the first release that has fastlane/.
+# Draft of the com.valghora.shrimpl.yml metadata file in fdroiddata (docs/fdroid/README.md). It passes
+# fdroid lint, checkupdates and a local fdroid build of v1.2.5 (fdroidserver 2.4.6).
 Categories:
   - Internet
   - System
@@ -23,8 +23,12 @@ Builds:
       - SheveryAPI@v14.6.4
     prebuild:
       # Build Shevery-API from source: it is published only on its own GitHub-hosted Maven repo,
-      # which F-Droid doesn't allow. Its demo and rish modules (native code) aren't needed.
-      - sed -i -e "/include ':demo'/d" -e "s/, ':rish'//" $$SheveryAPI$$/settings.gradle
+      # which F-Droid doesn't allow. Its demo, rish (native code) and server-shared modules aren't needed.
+      - sed -i -e "/include ':demo'/d" -e "s/, ':rish'//" -e "/include ':server-shared'/d"
+        $$SheveryAPI$$/settings.gradle
+      # gradlew-fdroid has no checksum for the release candidate Shevery's wrapper pins; build it
+      # with Shrimpl's own Gradle version.
+      - sed -i -e 's#gradle-[0-9.rc-]*-bin.zip#gradle-9.9.4-bin.zip#' $$SheveryAPI$$/gradle/wrapper/gradle-wrapper.properties
       - gradle -p $$SheveryAPI$$ -PpublishLibrary=true :aidl:publishToMavenLocal :shared:publishToMavenLocal
         :api:publishToMavenLocal :provider:publishToMavenLocal
       # Resolve Shevery from mavenLocal instead, and use only the standard Maven Central URL.
@@ -32,6 +36,9 @@ Builds:
         -e '/maven-central.storage-download.googleapis.com/d' ../settings.gradle.kts
       # F-Droid signs the release itself; without a release key the build would sign with the debug key.
       - sed -i -e '/signingConfig = signingConfigs.findByName("release")/d' build.gradle.kts
+      # F-Droid also removes the template's debug signing, so its APK gets the unsigned name. Shrimpl
+      # removes the template's signature and signs each web app itself, so the template needs none.
+      - sed -i -e 's#template-release.apk#template-release-unsigned.apk#' build.gradle.kts
     gradle:
       - yes
 

@@ -2,8 +2,8 @@
 
 Shrimpl's F-Droid listing comes from `fastlane/metadata/android/en-US/` in this repository; its build
 recipe lives in F-Droid's own repository, fdroiddata on GitLab. `com.valghora.shrimpl.yml` and
-`srclibs/SheveryAPI.yml` here are drafts of those two files. Nothing here has been run through
-fdroidserver yet.
+`srclibs/SheveryAPI.yml` here are drafts of those two files. They pass `fdroid lint`, `fdroid
+checkupdates` and a local `fdroid build` of v1.2.5 (fdroidserver 2.4.6, see Testing locally).
 
 ## Submitting
 
@@ -16,6 +16,14 @@ fdroidserver yet.
 4. Once Shrimpl is listed, add F-Droid's badge to the README, between the GitHub and Obtainium badges:
    `https://f-droid.org/badge/get-it-on.png`, linking to `https://f-droid.org/packages/com.valghora.shrimpl/`,
    with the alt text "Get it on F-Droid" and `height="60"` like the others.
+
+## Testing locally
+
+fdroidserver runs from a copy of fdroiddata's layout: `config.yml` with `sdk_path`, `java_paths` (21) and
+`gradle` set to gradlew-fdroid (gitlab.com/fdroid/gradlew-fdroid), fdroiddata's `config/` directory
+(`fdroid lint` checks categories against it), and the two drafts in `metadata/` and `srclibs/`. Then
+`fdroid lint`, `fdroid checkupdates --allow-dirty` and `fdroid build -v -l` with the package name, from
+that directory. The build writes the unsigned APK to `unsigned/`.
 
 ## Open items
 
@@ -30,10 +38,19 @@ fdroidserver yet.
   reads `shrimpl.appVersionCode` and `shrimpl.appVersion` from `gradle.properties` (`UpdateCheckData`);
   the build fails when they disagree (R11.8). With that, each new `v<version>` tag is built on its own.
 - **Toolchain.** F-Droid's buildserver must have what both builds use: AGP 9.5.3, Gradle 9.9.4, Kotlin
-  2.5.0 and SDK platform 37.2 for Shrimpl, and AGP 9.4.0-alpha07 with Gradle 9.7.0-rc-2 for Shevery-API.
-  New releases of these reach the buildserver late, which can hold the build back.
+  2.5.0 and SDK platform 37.2 for Shrimpl, and AGP 9.4.0-alpha07 for Shevery-API. Shevery's wrapper pins
+  Gradle 9.7.0-rc-2, for which gradlew-fdroid has no checksum, so the recipe builds it with 9.9.4; keep
+  that version in step with Shrimpl's wrapper. New releases reach the buildserver late, which can hold
+  the build back.
+- **What the recipe changes.** F-Droid removes every signing config, the template's too, so the template
+  APK is built as `template-release-unsigned.apk` and the recipe points `bundleReleaseTemplate` at that
+  name; Shrimpl removes the template's signature and signs each web app itself (R8), so it needs none.
+  Shevery's `server-shared` module needs a Gradle plugin that isn't on Google's or Maven Central's
+  repositories, and nothing Shrimpl uses depends on it, so the recipe leaves it out.
 - **Signing.** F-Droid signs its build with its own key, so it can't update a release installed from
   GitHub, or the other way round. Reproducible builds would let F-Droid ship the APK signed with the
-  release key instead.
-- **Committed binaries.** `gradle/wrapper/gradle-wrapper.jar` is handled by F-Droid; if its scanner
-  flags `shrimpl/debug.keystore`, add a `scanignore` entry for it (the release build doesn't use it).
+  release key instead. The local build of v1.2.5 matches the published APK in every file but one: the
+  bundled template, which is debug-signed in ours and unsigned in F-Droid's (its contents match).
+  Bundling an unsigned template in Shrimpl's own builds would close that gap.
+- **Committed binaries.** F-Droid removes `gradle/wrapper/gradle-wrapper.jar` itself, and its scanner
+  doesn't flag `shrimpl/debug.keystore`, so the recipe needs no `scanignore`.
