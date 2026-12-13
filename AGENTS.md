@@ -109,6 +109,11 @@ pushes; it is required only before a merge into `main`.
 - **Branches (R12.5).** `develop` is where work lands; `main` holds releases. Branch from `develop`
   for new work and offer to merge into `develop` only. Never commit to, merge into or tag `main`
   unless the owner explicitly says so. Commit locally as work is done. Never force-push.
+- **Commit identity (the owner's account, never Claude).** Commit and push as the owner's GitHub
+  account: set git `user.name` to `Alexander Vice` and `user.email` to
+  `27653108+Valghora@users.noreply.github.com` (a fresh cloud session's git defaults to `Claude`, so
+  set this at the start of the session). Never add a `Co-Authored-By: Claude` or `Claude-Session:`
+  trailer to a commit message, or a "Generated with Claude Code" line to a pull request description.
 - **Documentation only:** a branch that changes only docs and Markdown needs no workflow run before
   either merge below; the spec rereading still applies.
 - **Before a merge to develop:**
