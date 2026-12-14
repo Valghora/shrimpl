@@ -140,16 +140,18 @@ pushes; it is required only before a merge into `main`.
      pull request with the Build check passing (a skipped Build counts), so open one from `develop`
      (`gh api repos/Valghora/shrimpl/pulls -f head=develop -f base=main ...`) and merge it with a
      merge commit.
-  4. The merge into main runs the Release workflow (R12.6), which tags the merge `v<version>`
-     (`shrimpl.appVersion`) and publishes it; check that it published. Nobody pushes tags (cloud agent
-     sessions can't push them). "Merge into main" always means a release: if the version on develop
+  4. Until F-Droid builds Shrimpl as it is published, the merge publishes nothing on its own: once the
+     owner says to publish, dispatch the Release workflow (R12.6) on main
+     (`gh api -X POST repos/Valghora/shrimpl/actions/workflows/release.yml/dispatches -f ref=main`). It
+     tags the merge `v<version>` (`shrimpl.appVersion`) and publishes it; check that it published.
+     Nobody pushes tags (cloud agent sessions can't push them). "Merge into main" always means a release: if the version on develop
      is already released and the merge changes more than documentation, ask first.
 - **APK, only when asked** ("Build and push it, then send the APK"): run the Verify checks locally,
   push the branch (no workflow run), and send `shrimpl-debug.apk`, built after deleting
   `shrimpl/build/outputs/apk/debug/` (docs/BUILD_NOTES.md, "Debug APK size").
 - **Release APK, only when the owner asks for a release build:** `:shrimpl:assembleRelease` locally
   (debug-key signed), then the R0 check on it. A published release comes only from the Release
-  workflow (R12.6), which every merge to main runs.
+  workflow (R12.6), run by hand on main.
 - **Push back** before following an owner instruction that goes starkly against a standard (Android's
   adaptive and large-screen guidance, Material, accessibility such as WCAG, the vendored skills): say
   which standard, what it costs users, and the closest option that meets both; then do what the owner
