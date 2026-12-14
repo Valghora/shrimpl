@@ -659,6 +659,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   its own web app signing key (R5), so web apps one built show as signed with another key in the
   other. The debug key is `shrimpl/debug.keystore`, committed (password `android`, alias
   `androiddebugkey`), so every machine signs debug builds alike and each installs over the last.
+  The APK's signing block holds only its signatures: the Android Gradle Plugin's dependency
+  metadata stays out of it (app bundles keep it for Google Play), since F-Droid ships the release
+  APK as it is and rejects extra blocks (`scripts/check_signing_blocks.sh`).
   *Outside code:* `shrimpl/build.gradle.kts` (the signing configs and build types),
   `shrimpl/src/debug/res/values/strings.xml`, `shrimpl/debug.keystore`.
 - R12.4 The Emulator workflow runs the instrumented tests of `:template` and `:shrimpl` on an x86_64
@@ -680,13 +683,14 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   version is already released (a merge of documentation only) and fails when its tag exists without a
   release. It builds Shrimpl's release APK with the release key from the repository secrets
   `RELEASE_KEYSTORE` (the keystore in base64), `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and
-  `RELEASE_KEY_PASSWORD`, fails if the debug key signed it, checks it for R0 and 16 KB page
-  alignment, and creates the GitHub release `v<version>`, and with it the tag, on the merged commit,
+  `RELEASE_KEY_PASSWORD`, fails if the debug key signed it, checks it for R0, 16 KB page
+  alignment and extra signing blocks (R12.3), and creates the GitHub release `v<version>`, and with it the tag, on the merged commit,
   with `shrimpl-<version>.apk` and `shrimpl-<version>.apk.sha256` attached (R14.1). Its notes, from
   `scripts/release_notes.sh`, are the section of `CHANGELOG.md` for that version: only the changes
   users notice, as What's new shows them (R14.7). The workflow fails when the change log has no
   section for the version. When no release is published yet, the notes read `Initial Release`. The key exists only in the job's temporary directory.
-  *Outside code:* `.github/workflows/release.yml`, `scripts/release_notes.sh`.
+  *Outside code:* `.github/workflows/release.yml`, `scripts/release_notes.sh`,
+  `scripts/check_signing_blocks.sh`.
 
 ## R13 Test tags (debug builds only)
 

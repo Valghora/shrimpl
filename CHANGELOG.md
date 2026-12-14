@@ -1,5 +1,17 @@
 # What's new in Shrimpl
 
+## 1.2.7
+
+### New
+
+- **Android 16.** Shrimpl, and the apps it makes, now run on Android 16 as well as Android 17.
+
+### Changed
+
+- Shrimpl can now come to F-Droid as the same signed app as on GitHub, so installs from either
+  can update each other once it's listed there.
+- Certificate password fields follow your device's "Show passwords" setting.
+
 ## 1.2.6
 
 ### New

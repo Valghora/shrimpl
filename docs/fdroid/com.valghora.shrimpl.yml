@@ -1,6 +1,5 @@
-# Draft of the com.valghora.shrimpl.yml metadata file in fdroiddata (docs/fdroid/README.md). It passes
-# fdroid lint, checkupdates and a local fdroid build of v1.2.5 (fdroidserver 2.4.6); README.md says what
-# changes for the submission.
+# The com.valghora.shrimpl.yml metadata file submitted to fdroiddata (docs/fdroid/README.md), with
+# comments; fdroiddata's copy has none.
 Categories:
   - App Manager
   - Browser
@@ -14,11 +13,12 @@ AutoName: Shrimpl
 
 RepoType: git
 Repo: https://github.com/Valghora/shrimpl.git
+Binaries: https://github.com/Valghora/shrimpl/releases/download/v%v/shrimpl-%v.apk
 
 Builds:
-  - versionName: 1.2.5
-    versionCode: 125
-    commit: a9cbd48766790229e3dd73da6bf1a4a6b3564333
+  - versionName: 1.2.6
+    versionCode: 126
+    commit: d86cdb5bd0ff76b9348cfd1af3d3ab5a10251bce
     subdir: shrimpl
     gradle:
       - yes
@@ -39,12 +39,12 @@ Builds:
         -e '/maven-central.storage-download.googleapis.com/d' ../settings.gradle.kts
       # F-Droid signs the release itself; without a release key the build would sign with the debug key.
       - sed -i -e '/signingConfig = signingConfigs.findByName("release")/d' build.gradle.kts
-      # F-Droid also removes the template's debug signing, so its APK gets the unsigned name. Shrimpl
-      # removes the template's signature and signs each web app itself, so the template needs none.
-      - sed -i -e 's#template-release.apk#template-release-unsigned.apk#' build.gradle.kts
+
+# SHA-256 of the release certificate (CN=Shrimpl): F-Droid ships the release APK when its own build matches it.
+AllowedAPKSigningKeys: 56737529a5fbc77239cbe9ae2e4d35055af9224a57b09e266dec331d402873dd
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]\.[0-9]$
 UpdateCheckData: gradle.properties|shrimpl\.appVersionCode=(\d+)|gradle.properties|shrimpl\.appVersion=(.+)
-CurrentVersion: 1.2.5
-CurrentVersionCode: 125
+CurrentVersion: 1.2.6
+CurrentVersionCode: 126
