@@ -9,9 +9,10 @@ don't have.
 
 Submitted to fdroiddata as merge request fdroid/fdroiddata!62141
 (https://gitlab.com/fdroid/fdroiddata/-/merge_requests/62141), from the public fork
-`Valghora/fdroiddata`, branch `com.valghora.shrimpl`. It builds v1.2.7 with reproducible builds
-(Signing, below); a local `fdroid build` of it matched the published v1.2.7 APK, and `fdroid lint`,
-`fdroid rewritemeta` and `fdroid checkupdates` passed (fdroidserver 2.4.6, see Testing locally).
+`Valghora/fdroiddata`, branch `com.valghora.shrimpl`. It builds v1.2.8 with reproducible builds
+(Signing, below); a local `fdroid build` of it matched the published v1.2.8 APK, and `fdroid lint`
+and the scanner passed (fdroidserver 2.4.6, see Testing locally). v1.2.8 changes only how the APK is
+built, so it was published as a pre-release, which Shrimpl's update check and Obtainium don't offer.
 
 - **Inclusion policy.** F-Droid's Inclusion Policy asks for three months of public development (the
   merge request template still says six). The repository became public on 24 October 2026, so it meets
@@ -68,9 +69,9 @@ downloads the release APK and compares the two.
 - **What the recipe changes.** Shevery's `demo`, `rish` (native code) and `server-shared` modules are
   left out: `server-shared` needs a Gradle plugin that isn't on Google's or Maven Central's
   repositories, and nothing Shrimpl uses depends on any of them. The release `signingConfig` line is
-  removed so the build doesn't fall back to the debug key. The recipe for 1.2.7 also turns the Gradle
-  daemon off, which turned out not to help: R8 9.5.29 itself gave either of two outputs, and 1.2.8
-  builds with an R8 that doesn't (docs/BUILD_NOTES.md, "R8"). The recipe for 1.2.8 drops that line.
+  removed so the build doesn't fall back to the debug key. F-Droid's build of v1.2.7 didn't match the
+  release, as R8 9.5.29 gave either of two outputs; 1.2.8 builds with an R8 that doesn't
+  (docs/BUILD_NOTES.md, "R8").
 - **Update checks.** F-Droid's checkupdates can't run the build that computes the version code, so it
   reads `shrimpl.appVersionCode` and `shrimpl.appVersion` from `gradle.properties` (`UpdateCheckData`);
   the build fails when they disagree (R11.8). With that, each new `v<version>` tag is built on its own.
