@@ -148,6 +148,11 @@ change to its code or resources.
 - **Releases tag themselves.** The cloud sessions' GitHub proxy takes branch pushes but drops tag
   pushes ("unexpected disconnect while reading sideband packet") and refuses writes to the refs API
   (HTTP 403), so the Release workflow creates the tag with its own token (R12.6).
+- **Actions are pinned to full commit hashes**, with the version in a comment, so a moved or
+  hijacked tag can't change what runs (R12.6). To update one, read the commit a tag points to with
+  `git ls-remote --tags https://github.com/<owner>/<repo>.git "refs/tags/vN" "refs/tags/vN^{}"`
+  (the `^{}` line, when present, is the commit of an annotated tag): cloud sessions' `gh api` refuses
+  other owners' repositories (HTTP 403). Change every use of that action in the same commit.
 
 ## Debug signing key
 
