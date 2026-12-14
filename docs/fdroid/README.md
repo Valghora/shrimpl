@@ -14,9 +14,9 @@ Submitted to fdroiddata as merge request fdroid/fdroiddata!62141
 and the scanner passed (fdroidserver 2.4.6, see Testing locally). v1.2.8 changes only how the APK is
 built, so it was published as a pre-release, which Shrimpl's update check and Obtainium don't offer.
 
-- **Inclusion policy.** F-Droid's Inclusion Policy asks for three months of public development (the
-  merge request template still says six). The repository became public on 24 October 2026, so it meets
-  that on 24 January 2027; the merge request says so and offers to wait.
+- **Inclusion policy.** F-Droid's Inclusion Policy asks for six months of public development (as of
+  December 2026; the period has changed before). The repository became public on 24 October 2026, so
+  it meets that on 24 April 2027; the merge request says the policy isn't met yet and offers to wait.
 - **Pipeline.** GitLab created the fork's pipelines with no jobs, as it does for an account not
   verified for shared runners. Following fdroiddata's template, no phone number or card was given, and
   a note on the merge request asks F-Droid to trigger the pipeline.
