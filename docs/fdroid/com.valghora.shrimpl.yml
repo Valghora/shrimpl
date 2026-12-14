@@ -35,9 +35,11 @@ Builds:
       - gradle -p $$SheveryAPI$$ -PpublishLibrary=true :aidl:publishToMavenLocal :shared:publishToMavenLocal
         :api:publishToMavenLocal :provider:publishToMavenLocal
       # Resolve Shevery from mavenLocal instead, and use only the standard Maven Central URL.
-      - sed -i -e 's#maven("https://raw.githubusercontent.com/HmnDev-Tech/Shevery-API/maven")#mavenLocal()#'
+      - sed -i -e 
+        's#maven("https://raw.githubusercontent.com/HmnDev-Tech/Shevery-API/maven")#mavenLocal()#'
         -e '/maven-central.storage-download.googleapis.com/d' ../settings.gradle.kts
-      # F-Droid signs the release itself; without a release key the build would sign with the debug key.
+      # v1.2.8 signed a release with the debug key when it had no release key. Later versions build it
+      # unsigned, and this line matches nothing in them.
       - sed -i -e '/signingConfig = signingConfigs.findByName("release")/d' build.gradle.kts
 
 # SHA-256 of the release certificate (CN=Shrimpl): F-Droid ships the release APK when its own build matches it.
@@ -45,6 +47,7 @@ AllowedAPKSigningKeys: 56737529a5fbc77239cbe9ae2e4d35055af9224a57b09e266dec331d4
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]\.[0-9]$
-UpdateCheckData: gradle.properties|shrimpl\.appVersionCode=(\d+)|gradle.properties|shrimpl\.appVersion=(.+)
+UpdateCheckData: 
+  gradle.properties|shrimpl\.appVersionCode=(\d+)|gradle.properties|shrimpl\.appVersion=(.+)
 CurrentVersion: 1.2.8
 CurrentVersionCode: 128
