@@ -674,12 +674,12 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - New work branches from `develop` and merges back into it once the owner says so and the Android
     workflow (R12.2), run then, is green on the branch's last commit.
   - A merge of `develop` into `main` needs the Android workflow, run on `develop` by hand, and the
-    Emulator workflow (R12.4) green on `develop`. Every merge into main publishes a release of a
-    version not released before (R12.6).
+    Emulator workflow (R12.4) green on `develop`. A release of a version not released before is
+    published from main by hand (R12.6).
   - A change to documentation only (docs and Markdown) needs neither workflow before either merge.
   *Outside code:* the workflow in AGENTS.md.
-- R12.6 The Release workflow publishes a release on each push to `main` (a merge from develop), or when
-  run by hand on main: it names the release after `shrimpl.appVersion`, publishes nothing when that
+- R12.6 The Release workflow publishes a release when run by hand on `main`; until F-Droid builds
+  Shrimpl as it is published (docs/fdroid/README.md), a merge into main doesn't run it. It names the release after `shrimpl.appVersion`, publishes nothing when that
   version is already released (a merge of documentation only) and fails when its tag exists without a
   release. It builds Shrimpl's release APK with the release key from the repository secrets
   `RELEASE_KEYSTORE` (the keystore in base64), `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and

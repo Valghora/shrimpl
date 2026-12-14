@@ -1,12 +1,10 @@
 name: Release
 
-# R12.6: a push to main (a merge from develop) publishes Shrimpl's release APK, signed with the release
-# key, as the release v<version> that Shrimpl's update check reads (R14.1). The workflow creates the
-# tag itself, so nobody pushes one. It can also be run by hand on main.
+# R12.6: run by hand on main, it publishes Shrimpl's release APK, signed with the release key, as the
+# release v<version> that Shrimpl's update check reads (R14.1). The workflow creates the tag itself, so
+# nobody pushes one. Until F-Droid builds Shrimpl as it is published, a merge into main publishes
+# nothing on its own.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
