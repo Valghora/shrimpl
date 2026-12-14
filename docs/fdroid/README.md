@@ -68,9 +68,9 @@ downloads the release APK and compares the two.
 - **What the recipe changes.** Shevery's `demo`, `rish` (native code) and `server-shared` modules are
   left out: `server-shared` needs a Gradle plugin that isn't on Google's or Maven Central's
   repositories, and nothing Shrimpl uses depends on any of them. The release `signingConfig` line is
-  removed so the build doesn't fall back to the debug key. `org.gradle.daemon=false` makes every
-  Gradle run start fresh, as the Release workflow's does, so R8 gives the same output
-  (docs/BUILD_NOTES.md, "R8 and the Gradle daemon").
+  removed so the build doesn't fall back to the debug key. The recipe for 1.2.7 also turns the Gradle
+  daemon off, which turned out not to help: R8 9.5.29 itself gave either of two outputs, and 1.2.8
+  builds with an R8 that doesn't (docs/BUILD_NOTES.md, "R8"). The recipe for 1.2.8 drops that line.
 - **Update checks.** F-Droid's checkupdates can't run the build that computes the version code, so it
   reads `shrimpl.appVersionCode` and `shrimpl.appVersion` from `gradle.properties` (`UpdateCheckData`);
   the build fails when they disagree (R11.8). With that, each new `v<version>` tag is built on its own.

@@ -1,5 +1,7 @@
 [versions]
 agp = "9.5.3"
+# Newer than AGP 9.5.3's own R8 (9.5.29), whose output can differ between runs (docs/BUILD_NOTES.md, "R8").
+r8 = "9.6.1"
 kotlin = "2.5.0"
 coreKtx = "1.19.1"
 appcompat = "1.8.0"
@@ -65,6 +67,7 @@ shevery-api = { group = "com.hamondev.shevery.api", name = "api", version.ref = 
 shevery-provider = { group = "com.hamondev.shevery.api", name = "provider", version.ref = "shevery" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+android-r8 = { group = "com.android.tools", name = "r8", version.ref = "r8" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

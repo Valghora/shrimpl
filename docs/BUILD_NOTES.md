@@ -123,6 +123,17 @@ Both apps use the AGP 9.3+ `optimization { enable = true }` block. Shrimpl's one
 shell service) is in `shrimpl/src/main/keepRules/`; every broad rule comes from a library or AGP's
 defaults (r8-analyzer skill, 2026-11-01).
 
+AGP runs R8 9.6.1 (`r8` in `gradle/libs.versions.toml`, on the root build script's classpath) instead of
+its own 9.5.29, whose output differs from run to run on identical inputs. Run ten times on the same
+inputs (`-Dcom.android.tools.r8.dumpinputtofile`), 9.5.29 typed the last parameter of
+kotlinx.coroutines' `FlowKt__LimitKt.emitAbort` as `Continuation` six times and `ContinuationImpl`
+four, changing `classes.dex` and `baseline.prof`; one R8 thread, a fresh JVM, the Gradle daemon and the
+CPU count made no difference, and 9.5.36 flipped as well. 9.6.1 gave the same output every time. F-Droid
+builds the release again and ships it only when the two match (docs/fdroid/README.md), so 1.2.7 failed
+there. Drop the override once AGP bundles R8 9.6 or later; check any R8 change by running the same dump
+several times. The same R8 shrinks the template, which made its `classes.dex` 15 KB larger with no
+change to its code or resources.
+
 ## CI decisions
 
 - **Lint vital is skipped** (`-x :template:lintVitalRelease`): it checks a subset of what `lintRelease`,
@@ -155,16 +166,6 @@ F-Droid's `check apk` job scans the release APK it ships (reproducible builds) a
 extra signing block 'Dependency metadata'", fdroiddata pipeline, 2026-12-14), so Shrimpl sets
 `dependenciesInfo.includeInApk = false`; app bundles keep it for Google Play. The Release workflow
 checks the release APK with `scripts/check_signing_blocks.sh` (R12.3).
-
-## R8 and the Gradle daemon
-
-R8 9.5.29 (AGP 9.5.3) doesn't always shrink Shrimpl the same way in a Gradle daemon that has built
-something before. A build in a fresh process always gave the published 1.2.7 APK's `classes.dex`; later
-builds in the same daemon typed one parameter of kotlinx.coroutines' `FlowKt__LimitKt.emitAbort` as
-`ContinuationImpl` instead of `Continuation`, which changes `classes.dex` and `baseline.prof`. F-Droid's
-build compiles Shevery-API in the daemon first, so its APK didn't match the release. One R8 thread
-(`android.r8.threadPoolSize=1`) doesn't help; `org.gradle.daemon=false` in F-Droid's recipe does
-(docs/fdroid/README.md). The Release workflow's single Gradle run starts fresh already.
 
 ## Debug APK size
 

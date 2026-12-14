@@ -25,8 +25,8 @@ Builds:
     srclibs:
       - SheveryAPI@v14.6.4
     prebuild:
-      # Every Gradle run in a fresh process: R8's output depends on what the daemon built before, and
-      # only a fresh process matches the release (docs/BUILD_NOTES.md, "R8 and the Gradle daemon").
+      # Turns the Gradle daemon off. It doesn't help, as R8 9.5.29 itself gives either of two
+      # outputs; the recipe for 1.2.8 drops it (docs/BUILD_NOTES.md, "R8").
       - echo org.gradle.daemon=false >> ../gradle.properties
       # Build Shevery-API from source: it is published only on its own GitHub-hosted Maven repo,
       # which F-Droid doesn't allow. Its demo, rish (native code) and server-shared modules aren't needed.
