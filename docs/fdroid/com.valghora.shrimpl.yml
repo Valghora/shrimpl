@@ -1,8 +1,9 @@
 # Draft of the com.valghora.shrimpl.yml metadata file in fdroiddata (docs/fdroid/README.md). It passes
-# fdroid lint, checkupdates and a local fdroid build of v1.2.5 (fdroidserver 2.4.6).
+# fdroid lint, checkupdates and a local fdroid build of v1.2.5 (fdroidserver 2.4.6); README.md says what
+# changes for the submission.
 Categories:
-  - Internet
-  - System
+  - App Manager
+  - Browser
 License: Apache-2.0
 AuthorName: Alexander Vice
 SourceCode: https://github.com/Valghora/shrimpl
@@ -17,8 +18,10 @@ Repo: https://github.com/Valghora/shrimpl.git
 Builds:
   - versionName: 1.2.5
     versionCode: 125
-    commit: v1.2.5
+    commit: a9cbd48766790229e3dd73da6bf1a4a6b3564333
     subdir: shrimpl
+    gradle:
+      - yes
     srclibs:
       - SheveryAPI@v14.6.4
     prebuild:
@@ -39,8 +42,6 @@ Builds:
       # F-Droid also removes the template's debug signing, so its APK gets the unsigned name. Shrimpl
       # removes the template's signature and signs each web app itself, so the template needs none.
       - sed -i -e 's#template-release.apk#template-release-unsigned.apk#' build.gradle.kts
-    gradle:
-      - yes
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]\.[0-9]$
