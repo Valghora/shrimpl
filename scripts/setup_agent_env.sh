@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prepares a cloud or local machine for building and checking Shrimpl, for any coding agent: the
-# Android SDK (API 37) and its tool check, the environment the Verify commands in AGENTS.md use
+# owner's commit identity, the Android SDK (API 37) and its tool check, the environment the Verify commands in AGENTS.md use
 # (ANDROID_HOME, PATH, GRADLE_FLAGS), and a Gradle warm-up. Idempotent.
 #
 #   scripts/setup_agent_env.sh              writes the exports to a marked block in ~/.bashrc
@@ -10,6 +10,11 @@
 # Needs a JDK 21 (Gradle's toolchain for :core) on PATH or in JAVA_HOME.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+# Every commit is the owner's (AGENTS.md, "Commit identity"); a fresh cloud container's git commits
+# as Claude otherwise. Set first, in this repository only, so a later step failing can't skip it.
+git config user.name "Alexander Vice"
+git config user.email "27653108+Valghora@users.noreply.github.com"
 
 java_bin="${JAVA_HOME:+$JAVA_HOME/bin/}java"
 if ! "$java_bin" -version 2>&1 | grep -qE 'version "(2[1-9]|[3-9][0-9])'; then

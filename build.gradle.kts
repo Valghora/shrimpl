@@ -1,3 +1,14 @@
+// R12.3: AGP runs this R8 instead of its own, so a release builds the same everywhere, as F-Droid's
+// reproducible builds need (docs/BUILD_NOTES.md, "R8").
+buildscript {
+    repositories {
+        google()
+    }
+    dependencies {
+        classpath(libs.android.r8)
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.kotlin.jvm) apply false

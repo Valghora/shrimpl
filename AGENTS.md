@@ -113,8 +113,9 @@ pushes; it is required only before a merge into `main`.
   unless the owner explicitly says so. Commit locally as work is done. Never force-push.
 - **Commit identity (the owner's account, never Claude).** Commit and push as the owner's GitHub
   account: set git `user.name` to `Alexander Vice` and `user.email` to
-  `27653108+Valghora@users.noreply.github.com` (a fresh cloud session's git defaults to `Claude`, so
-  set this at the start of the session). Never add a `Co-Authored-By: Claude` or `Claude-Session:`
+  `27653108+Valghora@users.noreply.github.com`. A fresh cloud session's git defaults to `Claude`;
+  `scripts/setup_agent_env.sh` sets the owner's identity in this repository, but check
+  `git config user.name` before the first commit of a session all the same. Never add a `Co-Authored-By: Claude` or `Claude-Session:`
   trailer to a commit message, or a "Generated with Claude Code" line to a pull request description.
 - **Documentation only:** a branch that changes only docs and Markdown needs no workflow run before
   either merge below; the spec rereading still applies.
@@ -140,16 +141,19 @@ pushes; it is required only before a merge into `main`.
      pull request with the Build check passing (a skipped Build counts), so open one from `develop`
      (`gh api repos/Valghora/shrimpl/pulls -f head=develop -f base=main ...`) and merge it with a
      merge commit.
-  4. The merge into main runs the Release workflow (R12.6), which tags the merge `v<version>`
-     (`shrimpl.appVersion`) and publishes it; check that it published. Nobody pushes tags (cloud agent
-     sessions can't push them). "Merge into main" always means a release: if the version on develop
+  4. Until F-Droid builds Shrimpl as it is published, the merge publishes nothing on its own: once the
+     owner says to publish, dispatch the Release workflow (R12.6) on main
+     (`gh api -X POST repos/Valghora/shrimpl/actions/workflows/release.yml/dispatches -f ref=main`;
+     add `-f 'inputs[prerelease]=true'` for a release users shouldn't be offered). It
+     tags the merge `v<version>` (`shrimpl.appVersion`) and publishes it; check that it published.
+     Nobody pushes tags (cloud agent sessions can't push them). "Merge into main" always means a release: if the version on develop
      is already released and the merge changes more than documentation, ask first.
 - **APK, only when asked** ("Build and push it, then send the APK"): run the Verify checks locally,
   push the branch (no workflow run), and send `shrimpl-debug.apk`, built after deleting
   `shrimpl/build/outputs/apk/debug/` (docs/BUILD_NOTES.md, "Debug APK size").
 - **Release APK, only when the owner asks for a release build:** `:shrimpl:assembleRelease` locally
   (debug-key signed), then the R0 check on it. A published release comes only from the Release
-  workflow (R12.6), which every merge to main runs.
+  workflow (R12.6), run by hand on main.
 - **Push back** before following an owner instruction that goes starkly against a standard (Android's
   adaptive and large-screen guidance, Material, accessibility such as WCAG, the vendored skills): say
   which standard, what it costs users, and the closest option that meets both; then do what the owner

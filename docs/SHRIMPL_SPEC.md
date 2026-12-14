@@ -651,7 +651,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   Shrimpl's release APK is built by the Release workflow (R12.6), not here. Test and
   lint reports are uploaded only when a step fails; APKs are never uploaded.
   *Outside code:* `.github/workflows/android.yml`.
-- R12.3 Shrimpl release builds use R8. The Release workflow (R12.6) signs them with the release key,
+- R12.3 Shrimpl release builds use R8, at a version that gives the same output on every run (F-Droid
+  ships the release only when its own build matches it). The Release workflow (R12.6) signs them with the release key,
   passed in `SHRIMPL_RELEASE_KEYSTORE`, `SHRIMPL_RELEASE_STORE_PASSWORD`, `SHRIMPL_RELEASE_KEY_ALIAS`
   and `SHRIMPL_RELEASE_KEY_PASSWORD`; without them, as in local builds, the debug key signs them.
   Debug builds are "Shrimpl Debug", `com.valghora.shrimpl.debug`: the keys differ, so a debug build
@@ -662,8 +663,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   The APK's signing block holds only its signatures: the Android Gradle Plugin's dependency
   metadata stays out of it (app bundles keep it for Google Play), since F-Droid ships the release
   APK as it is and rejects extra blocks (`scripts/check_signing_blocks.sh`).
-  *Outside code:* `shrimpl/build.gradle.kts` (the signing configs and build types),
-  `shrimpl/src/debug/res/values/strings.xml`, `shrimpl/debug.keystore`.
+  *Outside code:* `shrimpl/build.gradle.kts` (the signing configs and build types), `build.gradle.kts`
+  (the R8 version), `shrimpl/src/debug/res/values/strings.xml`, `shrimpl/debug.keystore`.
 - R12.4 The Emulator workflow runs the instrumented tests of `:template` and `:shrimpl` on an x86_64
   Android 37 emulator, by hand. It is required on `develop` before a merge into `main` (R12.5): main
   only receives a commit it passed on, or one that changes only documentation after such a commit. How
@@ -674,12 +675,14 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - New work branches from `develop` and merges back into it once the owner says so and the Android
     workflow (R12.2), run then, is green on the branch's last commit.
   - A merge of `develop` into `main` needs the Android workflow, run on `develop` by hand, and the
-    Emulator workflow (R12.4) green on `develop`. Every merge into main publishes a release of a
-    version not released before (R12.6).
+    Emulator workflow (R12.4) green on `develop`. A release of a version not released before is
+    published from main by hand (R12.6).
   - A change to documentation only (docs and Markdown) needs neither workflow before either merge.
   *Outside code:* the workflow in AGENTS.md.
-- R12.6 The Release workflow publishes a release on each push to `main` (a merge from develop), or when
-  run by hand on main: it names the release after `shrimpl.appVersion`, publishes nothing when that
+- R12.6 The Release workflow publishes a release when run by hand on `main`; until F-Droid builds
+  Shrimpl as it is published (docs/fdroid/README.md), a merge into main doesn't run it. Run as a
+  pre-release, the release reaches no one: `releases/latest` (R14.1) and Obtainium skip it, while
+  F-Droid still downloads its APK by tag. It names the release after `shrimpl.appVersion`, publishes nothing when that
   version is already released (a merge of documentation only) and fails when its tag exists without a
   release. It builds Shrimpl's release APK with the release key from the repository secrets
   `RELEASE_KEYSTORE` (the keystore in base64), `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and

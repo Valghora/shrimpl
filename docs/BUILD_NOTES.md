@@ -123,6 +123,17 @@ Both apps use the AGP 9.3+ `optimization { enable = true }` block. Shrimpl's one
 shell service) is in `shrimpl/src/main/keepRules/`; every broad rule comes from a library or AGP's
 defaults (r8-analyzer skill, 2026-11-01).
 
+AGP runs R8 9.6.1 (`r8` in `gradle/libs.versions.toml`, on the root build script's classpath) instead of
+its own 9.5.29, whose output differs from run to run on identical inputs. Run ten times on the same
+inputs (`-Dcom.android.tools.r8.dumpinputtofile`), 9.5.29 typed the last parameter of
+kotlinx.coroutines' `FlowKt__LimitKt.emitAbort` as `Continuation` six times and `ContinuationImpl`
+four, changing `classes.dex` and `baseline.prof`; one R8 thread, a fresh JVM, the Gradle daemon and the
+CPU count made no difference, and 9.5.36 flipped as well. 9.6.1 gave the same output every time. F-Droid
+builds the release again and ships it only when the two match (docs/fdroid/README.md), so 1.2.7 failed
+there. Drop the override once AGP bundles R8 9.6 or later; check any R8 change by running the same dump
+several times. The same R8 shrinks the template, which made its `classes.dex` 15 KB larger with no
+change to its code or resources.
+
 ## CI decisions
 
 - **Lint vital is skipped** (`-x :template:lintVitalRelease`): it checks a subset of what `lintRelease`,
@@ -130,14 +141,13 @@ defaults (r8-analyzer skill, 2026-11-01).
 - **One Build job, a step per stage.** Parallel jobs would shorten a run to about 6 minutes, but each pays
   about 45 s of setup and rebuilds the template, so in a private repository they cost 1.5 to 2 times the
   runner minutes. Build is skipped for a commit that already passed. `org.gradle.parallel=true` is on.
-- **Shrimpl's release build** (R8, about 3.5 minutes clean) runs only in the Release workflow (a
-  merge into main) or when the owner asks for a release APK; a problem that only shows after
+- **Shrimpl's release build** (R8, about 3.5 minutes clean) runs only in the Release workflow (run
+  by hand on main) or when the owner asks for a release APK; a problem that only shows after
   shrinking is found then. The template's release build runs every time: debug Shrimpl bundles it, and the core tests
   build web apps from it.
 - **Releases tag themselves.** The cloud sessions' GitHub proxy takes branch pushes but drops tag
   pushes ("unexpected disconnect while reading sideband packet") and refuses writes to the refs API
-  (HTTP 403), so the Release workflow runs on pushes to main and creates the tag with its own token
-  (R12.6).
+  (HTTP 403), so the Release workflow creates the tag with its own token (R12.6).
 
 ## Debug signing key
 

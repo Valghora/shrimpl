@@ -1,13 +1,17 @@
 name: Release
 
-# R12.6: a push to main (a merge from develop) publishes Shrimpl's release APK, signed with the release
-# key, as the release v<version> that Shrimpl's update check reads (R14.1). The workflow creates the
-# tag itself, so nobody pushes one. It can also be run by hand on main.
+# R12.6: run by hand on main, it publishes Shrimpl's release APK, signed with the release key, as the
+# release v<version> that Shrimpl's update check reads (R14.1). The workflow creates the tag itself, so
+# nobody pushes one. Until F-Droid builds Shrimpl as it is published, a merge into main publishes
+# nothing on its own. A pre-release reaches no one: Shrimpl's update check (releases/latest) and
+# Obtainium skip it, while F-Droid still downloads its APK by tag.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
+    inputs:
+      prerelease:
+        description: Publish as a pre-release, which update checks skip
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -127,6 +131,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ inputs.prerelease }}
         run: |
           mkdir -p "$RUNNER_TEMP/out"
           apk="shrimpl-$VERSION.apk"
@@ -140,8 +145,10 @@ jobs:
           fi
           # Creates the tag v<version> on this commit too. The notes are the change log's section for
           # this version (R12.6), only what users notice, not GitHub's generated ones.
+          kind=()
+          [[ "$PRERELEASE" == true ]] && kind=(--prerelease --latest=false)
           gh release create "v$VERSION" "$RUNNER_TEMP/out/$apk" "$RUNNER_TEMP/out/$apk.sha256" \
-            --target "$GITHUB_SHA" --title "Shrimpl $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            --target "$GITHUB_SHA" --title "Shrimpl $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${kind[@]}"
 
       - name: Remove the release key
         if: always()

@@ -51,7 +51,6 @@ class PaneWidthTest {
 
     private val density get() = compose.onAllNodes(isRoot()).fetchSemanticsNodes().first().layoutInfo.density.density
 
-    /** Five apps as tiles: Example (installed) first, then the four not installed in name order. */
     /**
      * Launches Shrimpl in a [width] dp window, [sharing] the screen by default (snapped, split screen
      * or a desktop window, as on a Googlebook); false fills it, as on a tablet or unfolded foldable.
@@ -65,12 +64,13 @@ class PaneWidthTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         if (sharing) scenario!!.onActivity { it.onMultiWindowModeChanged(true, it.resources.configuration) }
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists("Fillerf") }
+        // The last tile can exist before the window's final layout has composed its panes, and a busy
+        // machine shows that layout late; every check after launching reads the settled layout.
+        compose.waitForIdle()
     }
 
     /** How many tiles share the first line. */
     private fun tilesAcross(): Int {
-        // Measured once Compose is idle: the last tile existing doesn't mean the grid has its final width.
-        compose.waitForIdle()
         val names = listOf("Example", "Squoosh") + ('a'..'f').map { "Filler$it" }
         val tops = names.mapNotNull { name ->
             compose.onAllNodes(hasText(name) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).fetchSemanticsNodes()
