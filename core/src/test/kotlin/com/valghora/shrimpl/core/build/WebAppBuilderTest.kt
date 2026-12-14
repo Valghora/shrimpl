@@ -70,6 +70,17 @@ class WebAppBuilderTest {
         assertEquals(TemplateFixture.version, WebAppBuilder.templateVersion(template))
     }
 
+    /** R8.1: the bundled template carries no signature, so Shrimpl's build is the same on every machine. */
+    @Test
+    fun templateIsUnsigned() {
+        assertTrue(ApkVerifier.Builder(template).build().verify().signerCertificates.isEmpty())
+        ZipFile(template).use { zip ->
+            val v1 = Regex("""META-INF/(MANIFEST\.MF|[^/]+\.(SF|RSA|DSA|EC))""")
+            val signatures = zip.entries().asSequence().map { it.name }.filter(v1::matches).toList()
+            assertEquals(emptyList<String>(), signatures)
+        }
+    }
+
     @Test
     fun buildsSignedRenamedWebApp() {
         val stages = mutableListOf<WebAppBuilder.Stage>()

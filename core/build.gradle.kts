@@ -27,7 +27,7 @@ dependencies {
 }
 
 // The builder tests patch the real template APK (docs/SHRIMPL_SPEC.md R8.5), so it is built first.
-val templateApk = rootProject.layout.projectDirectory.file("template/build/outputs/apk/release/template-release.apk")
+val templateApk = rootProject.layout.projectDirectory.file("template/build/outputs/apk/release/template-release-unsigned.apk")
 
 tasks.test {
     dependsOn(":template:assembleRelease")

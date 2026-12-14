@@ -9,7 +9,8 @@ plugins {
 val templateVersion = providers.gradleProperty("shrimpl.templateVersion").get()
 val templateVersionCode = rootProject.extra["templateVersionCode"] as Int
 
-// Release builds are signed with the local debug key; Shrimpl re-signs every web app.
+// Release builds stay unsigned: Shrimpl drops a template's signatures and signs every web app itself
+// (R8.1, R8.3), and with no key in it the bundled template is the same on every machine.
 android {
     // Fixed for every web app, so the classes keep their names when Shrimpl renames the package (R7.6).
     namespace = "com.valghora.shrimpl.webapp"
@@ -30,7 +31,6 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
             // R8 code and resource optimization with the optimized default rules (r8-analyzer skill,
             // AGP 9.3+ DSL). The template needs no keep rules of its own.
             optimization {
