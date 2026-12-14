@@ -164,7 +164,11 @@ jobs:
       # As fdroiddata's "fdroid build" job runs it: as the image's vagrant user, from its home.
       - name: fdroid build
         run: |
+          # bsenv sets the build environment, and its own fdroidserver path; ours is the clone above.
+          ours=$fdroidserver
           source /etc/profile.d/bsenv.sh
+          echo "bsenv: home_vagrant=$home_vagrant fdroidserver=$fdroidserver"
+          fdroidserver=$ours
           sdkmanager "platform-tools" "build-tools;31.0.0"
           git -C "$home_vagrant/gradlew-fdroid" pull
           ci=$FD
