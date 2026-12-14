@@ -113,8 +113,9 @@ pushes; it is required only before a merge into `main`.
   unless the owner explicitly says so. Commit locally as work is done. Never force-push.
 - **Commit identity (the owner's account, never Claude).** Commit and push as the owner's GitHub
   account: set git `user.name` to `Alexander Vice` and `user.email` to
-  `27653108+Valghora@users.noreply.github.com` (a fresh cloud session's git defaults to `Claude`, so
-  set this at the start of the session). Never add a `Co-Authored-By: Claude` or `Claude-Session:`
+  `27653108+Valghora@users.noreply.github.com`. A fresh cloud session's git defaults to `Claude`;
+  `scripts/setup_agent_env.sh` sets the owner's identity in this repository, but check
+  `git config user.name` before the first commit of a session all the same. Never add a `Co-Authored-By: Claude` or `Claude-Session:`
   trailer to a commit message, or a "Generated with Claude Code" line to a pull request description.
 - **Documentation only:** a branch that changes only docs and Markdown needs no workflow run before
   either merge below; the spec rereading still applies.
