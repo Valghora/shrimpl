@@ -142,7 +142,8 @@ pushes; it is required only before a merge into `main`.
      merge commit.
   4. Until F-Droid builds Shrimpl as it is published, the merge publishes nothing on its own: once the
      owner says to publish, dispatch the Release workflow (R12.6) on main
-     (`gh api -X POST repos/Valghora/shrimpl/actions/workflows/release.yml/dispatches -f ref=main`). It
+     (`gh api -X POST repos/Valghora/shrimpl/actions/workflows/release.yml/dispatches -f ref=main`;
+     add `-f 'inputs[prerelease]=true'` for a release users shouldn't be offered). It
      tags the merge `v<version>` (`shrimpl.appVersion`) and publishes it; check that it published.
      Nobody pushes tags (cloud agent sessions can't push them). "Merge into main" always means a release: if the version on develop
      is already released and the merge changes more than documentation, ask first.

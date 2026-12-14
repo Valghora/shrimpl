@@ -680,7 +680,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - A change to documentation only (docs and Markdown) needs neither workflow before either merge.
   *Outside code:* the workflow in AGENTS.md.
 - R12.6 The Release workflow publishes a release when run by hand on `main`; until F-Droid builds
-  Shrimpl as it is published (docs/fdroid/README.md), a merge into main doesn't run it. It names the release after `shrimpl.appVersion`, publishes nothing when that
+  Shrimpl as it is published (docs/fdroid/README.md), a merge into main doesn't run it. Run as a
+  pre-release, the release reaches no one: `releases/latest` (R14.1) and Obtainium skip it, while
+  F-Droid still downloads its APK by tag. It names the release after `shrimpl.appVersion`, publishes nothing when that
   version is already released (a merge of documentation only) and fails when its tag exists without a
   release. It builds Shrimpl's release APK with the release key from the repository secrets
   `RELEASE_KEYSTORE` (the keystore in base64), `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and
