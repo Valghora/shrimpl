@@ -5,6 +5,8 @@
 ### Changed
 
 - Shrimpl's own update offers say the update comes from GitHub.
+- Shrimpl no longer checks for its own updates unless you choose how often in Settings.
+- New apps block ads (Standard) and keep Dark mode off by default.
 
 ## 1.2.8
 
