@@ -6,9 +6,6 @@ name: F-Droid
 # lint", "fdroid rewritemeta" and "fdroid build"); read that file when this one needs changing.
 on:
   workflow_dispatch:
-  # TEMPORARY: GitHub dispatches only workflows on the default branch; removed before the merge.
-  push:
-    branches: [ci/fdroid-check]
 
 permissions:
   contents: read
