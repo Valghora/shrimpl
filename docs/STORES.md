@@ -24,19 +24,12 @@ There are no build flavors yet: every feature below is in the one APK. The Play 
 
 | Feature | GitHub, Obtainium, F-Droid | Play | Why |
 |---|---|---|---|
-| Self-updater (R14) | yes | no | Play forbids an app updating itself from anywhere but Play. F-Droid allows it with the user's consent, and the offer must say where the update comes from: it names GitHub. |
+| Self-updater (R14) | yes | no | Play forbids an app updating itself from anywhere but Play. F-Droid allows it with the user's consent: checks are off until the user picks an interval, and each offer names GitHub. |
 | Shevery and Root install methods (R6.1) | yes | no | Silent installs through ADB or superuser fall under Play's device and network abuse policy. |
 | System install method, REQUEST_INSTALL_PACKAGES (R6.1) | yes | to declare | Play allows the permission only for an app whose core purpose is installing apps, declared in the Play Console; building and installing web apps is Shrimpl's purpose. |
 | The template APK in assets (R7) | yes | open question | Play's policy on bundling other APKs in an app's assets may apply. Undecided. |
 | Ad blocking lists (R15) | yes | yes | Lists are downloaded on the device; no APK carries one. Play's policy on interfering with other apps' ads applies to ads in other apps, not to sites in a web app's own WebView, but a reviewer may disagree. |
 | Shevery's API library | yes | no, with Shevery | It comes from Shevery's own Maven repository, which F-Droid builds from source (`docs/fdroid/srclibs/SheveryAPI.yml`). |
-
-## Developer verification
-
-Android's developer verification (phase 1 since 30 September 2026 in Brazil, Indonesia, Singapore and
-Thailand) covers installs from the large stores only; installs from GitHub, Obtainium and F-Droid are
-unaffected. Google plans to extend it to every install source in 2027, which would then cover
-Shrimpl itself and each web app it builds and signs on the device. Neither has a plan yet.
 
 ## Keeping in step
 
