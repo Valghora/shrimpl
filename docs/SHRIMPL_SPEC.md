@@ -753,7 +753,7 @@ Shrimpl finds and installs its own new releases from GitHub, the repository's re
     | before the first check | "Not checked yet" | neutral | Check |
     | checking | "Checking…" | neutral | spinner |
     | no newer release | "Up to date" | green | Check |
-    | a newer release | "Update available" | blue | Update |
+    | a newer release | "Update available on GitHub" | blue | Update |
     | downloading, installing | "Downloading…", "Installing…" | blue | spinner |
     | the check failed | "Update check failed" | red | Retry (checks again) |
     | the update failed | "Update failed" | red | Retry (updates again) |
@@ -765,10 +765,10 @@ Shrimpl finds and installs its own new releases from GitHub, the repository's re
     ("Checks once a day", the default) or 1 week ("Checks once a week").
   - Choosing an interval, or Check, asks for the notification permission when Shrimpl lacks it.
 - R14.4 Home shows an Info notice for a release found and not dismissed: "Shrimpl <version> is
-  available. Update to get the latest fixes and features.", with Update and Dismiss (R3.3), above the
-  apps or above the empty state. Dismiss hides it until a newer release.
+  available on GitHub. Update to get the latest fixes and features.", with Update and Dismiss
+  (R3.3), above the apps or above the empty state. Dismiss hides it until a newer release.
 - R14.5 The background check posts a notification once per release, on an "Updates" channel: "Shrimpl
-  <version> is available", "Select to see what's new", with an Update action. Selecting it opens
+  <version> is available on GitHub", "Select to see what's new", with an Update action. Selecting it opens
   Settings; Update opens Settings and starts the update. Without the notification permission, Home's
   notice and the Settings row still show the release.
 - R14.6 Update downloads the APK and its checksum file, installs the APK with the chosen install method

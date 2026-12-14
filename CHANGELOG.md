@@ -1,5 +1,11 @@
 # What's new in Shrimpl
 
+## Unreleased
+
+### Changed
+
+- Shrimpl's own update offers say the update comes from GitHub.
+
 ## 1.2.8
 
 ### New
