@@ -325,12 +325,11 @@ binary translation) on any device.
       or a screen at least 600 dp across and Mobile otherwise, the rule the template's Auto uses
       (T6.12); an app stored with Auto shows that layout and keeps Auto until its page is saved.
       Context menu (Shrimpl, the default, "Shows Shrimpl's menu on links and images, to copy, open or
-      save them."; Site, "Shows the site's own menu on long press and right-click.", T5.5); Ad blocking (Off, "Loads everything the site asks for", the
-      default; Standard, "Blocks ads with EasyList"; Strict, "Blocks ads and trackers with
+      save them."; Site, "Shows the site's own menu on long press and right-click.", T5.5); Ad blocking (Off, "Loads everything the site asks for";
+      Standard, "Blocks ads with EasyList", the default; Strict, "Blocks ads and trackers with
       EasyList/EasyPrivacy"; T6.19, R15); Hide app banners, a switch, off by default ("Hides
       banners and popups that ask you to use the site's app", T6.22); Dark mode, a switch ("Shows the site dark, using its own dark
-      design where it has one."), which starts as the device's theme is and follows it until set
-      otherwise (T6.21); Run in background; Pause in battery saver.
+      design where it has one."), off for a new app (T6.21); Run in background; Pause in battery saver.
     - **Window:** Allow multiple windows ("Lets the app open in more than one window", off by
       default), default and minimum window size.
     - **Permissions:** Microphone, Camera, Notifications and Location, off by default, with no
@@ -744,8 +743,9 @@ Shrimpl finds and installs its own new releases from GitHub, the repository's re
   release yet), another HTTP status, no connection, or a release without those files is a failed check,
   each with its reason. What a check found survives restarts.
 - R14.2 Background checks run with WorkManager as often as Update check frequency says (every hour, 6
-  hours, 12 hours, day or week; once a day by default), only on a network connection. Disabled stops
-  them, and checks then run only by hand. Android may run one later than due to save battery.
+  hours, 12 hours, day or week), only on a network connection. It is Disabled by default, so Shrimpl
+  asks GitHub nothing until the user picks an interval or selects Check. Disabled stops them, and
+  checks then run only by hand. Android may run one later than due to save battery.
   Changing the setting reschedules at once.
 - R14.3 Settings' About section holds Shrimpl's updates:
   - The version row, titled "Shrimpl <version>" (the installed version, R11.8), shows the update state
@@ -756,22 +756,22 @@ Shrimpl finds and installs its own new releases from GitHub, the repository's re
     | before the first check | "Not checked yet" | neutral | Check |
     | checking | "Checking…" | neutral | spinner |
     | no newer release | "Up to date" | green | Check |
-    | a newer release | "Update available" | blue | Update |
+    | a newer release | "Update available on GitHub" | blue | Update |
     | downloading, installing | "Downloading…", "Installing…" | blue | spinner |
     | the check failed | "Update check failed" | red | Retry (checks again) |
     | the update failed | "Update failed" | red | Retry (updates again) |
 
     The line, in the tone's text color, gives no reasons. Check works whatever the frequency says. The
     button keeps one size in every state, its spinner centred, so it doesn't move. Blue is the Update tone (`ui/common/Notice.kt`).
-  - "Update check frequency", a choice: Disabled ("Never checks for updates automatically"), 1 hour
+  - "Update check frequency", a choice: Disabled ("Never checks for updates automatically", the default), 1 hour
     ("Checks every hour"), 6 hours ("Checks every 6 hours"), 12 hours ("Checks every 12 hours"), 1 day
-    ("Checks once a day", the default) or 1 week ("Checks once a week").
+    ("Checks once a day") or 1 week ("Checks once a week").
   - Choosing an interval, or Check, asks for the notification permission when Shrimpl lacks it.
 - R14.4 Home shows an Info notice for a release found and not dismissed: "Shrimpl <version> is
-  available. Update to get the latest fixes and features.", with Update and Dismiss (R3.3), above the
-  apps or above the empty state. Dismiss hides it until a newer release.
+  available on GitHub. Update to get the latest fixes and features.", with Update and Dismiss
+  (R3.3), above the apps or above the empty state. Dismiss hides it until a newer release.
 - R14.5 The background check posts a notification once per release, on an "Updates" channel: "Shrimpl
-  <version> is available", "Select to see what's new", with an Update action. Selecting it opens
+  <version> is available on GitHub", "Select to see what's new", with an Update action. Selecting it opens
   Settings; Update opens Settings and starts the update. Without the notification permission, Home's
   notice and the Settings row still show the release.
 - R14.6 Update downloads the APK and its checksum file, installs the APK with the chosen install method

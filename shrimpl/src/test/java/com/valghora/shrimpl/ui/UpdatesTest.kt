@@ -52,13 +52,13 @@ class UpdatesTest {
 
     private fun shows(text: String) = compose.onNodeWithText(text, substring = true).performScrollTo().assertExists()
 
-    /** R14.3: About's version row before any check, with Check, and a daily background check. */
+    /** R14.2, R14.3: About's version row before any check, with Check, and no background check. */
     @Test
-    fun aboutShowsTheVersionUncheckedAndDaily() {
+    fun aboutShowsTheVersionUncheckedAndDisabled() {
         settings()
         shows(string(R.string.update_current, BuildConfig.VERSION_NAME))
         shows(string(R.string.update_not_checked))
-        shows(string(R.string.update_frequency_day_detail))
+        shows(string(R.string.update_frequency_disabled_detail))
         compose.onNode(hasText(string(R.string.action_check)) and hasClickAction()).assertIsEnabled()
     }
 

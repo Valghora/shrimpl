@@ -1,5 +1,7 @@
 package com.valghora.shrimpl.core.profile
 
+import com.valghora.shrimpl.core.AdBlocking
+import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.Modifier
 import com.valghora.shrimpl.core.ShortcutSpec
 import com.valghora.shrimpl.core.UaMode
@@ -67,6 +69,17 @@ class ProfileTest {
         )
         assertEquals(minimal, profile)
         assertEquals(Profile.DEFAULT_OAUTH_DOMAINS, profile.oauthDomains)
+    }
+
+    /** R3.3: a new app starts with Standard ad blocking and Dark mode off; a stored profile keeps its own. */
+    @Test
+    fun aNewAppBlocksAdsAndStaysLight() {
+        val new = minimal.forNewApp()
+        assertEquals(AdBlocking.ADS, new.adBlocking)
+        assertEquals(DarkMode.LIGHT, new.darkMode)
+        assertEquals(minimal.copy(adBlocking = new.adBlocking, darkMode = new.darkMode), new)
+        assertEquals(AdBlocking.OFF, minimal.adBlocking)
+        assertEquals(DarkMode.SYSTEM, minimal.darkMode)
     }
 
     @Test

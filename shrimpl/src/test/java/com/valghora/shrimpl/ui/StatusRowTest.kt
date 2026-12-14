@@ -39,7 +39,7 @@ class StatusRowTest {
         "Not checked yet" to "Check",
         "Checking…" to null,
         "Up to date" to "Check",
-        "Update available" to "Update",
+        "Update available on GitHub" to "Update",
         "Downloading…" to null,
         "Update check failed" to "Retry",
         null to "Retry",
