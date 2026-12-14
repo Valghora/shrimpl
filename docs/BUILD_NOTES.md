@@ -157,6 +157,16 @@ extra signing block 'Dependency metadata'", fdroiddata pipeline, 2026-12-14), so
 `dependenciesInfo.includeInApk = false`; app bundles keep it for Google Play. The Release workflow
 checks the release APK with `scripts/check_signing_blocks.sh` (R12.3).
 
+## R8 and the Gradle daemon
+
+R8 9.5.29 (AGP 9.5.3) doesn't always shrink Shrimpl the same way in a Gradle daemon that has built
+something before. A build in a fresh process always gave the published 1.2.7 APK's `classes.dex`; later
+builds in the same daemon typed one parameter of kotlinx.coroutines' `FlowKt__LimitKt.emitAbort` as
+`ContinuationImpl` instead of `Continuation`, which changes `classes.dex` and `baseline.prof`. F-Droid's
+build compiles Shevery-API in the daemon first, so its APK didn't match the release. One R8 thread
+(`android.r8.threadPoolSize=1`) doesn't help; `org.gradle.daemon=false` in F-Droid's recipe does
+(docs/fdroid/README.md). The Release workflow's single Gradle run starts fresh already.
+
 ## Debug APK size
 
 AGP packages debug APKs incrementally and leaves replaced entries' space behind as gaps: after many

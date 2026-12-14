@@ -16,15 +16,18 @@ Repo: https://github.com/Valghora/shrimpl.git
 Binaries: https://github.com/Valghora/shrimpl/releases/download/v%v/shrimpl-%v.apk
 
 Builds:
-  - versionName: 1.2.6
-    versionCode: 126
-    commit: d86cdb5bd0ff76b9348cfd1af3d3ab5a10251bce
+  - versionName: 1.2.7
+    versionCode: 127
+    commit: 51b58fefcd60aa0074523214d52815ba428bf511
     subdir: shrimpl
     gradle:
       - yes
     srclibs:
       - SheveryAPI@v14.6.4
     prebuild:
+      # Every Gradle run in a fresh process: R8's output depends on what the daemon built before, and
+      # only a fresh process matches the release (docs/BUILD_NOTES.md, "R8 and the Gradle daemon").
+      - echo org.gradle.daemon=false >> ../gradle.properties
       # Build Shevery-API from source: it is published only on its own GitHub-hosted Maven repo,
       # which F-Droid doesn't allow. Its demo, rish (native code) and server-shared modules aren't needed.
       - sed -i -e "/include ':demo'/d" -e "s/, ':rish'//" -e "/include ':server-shared'/d"
@@ -46,5 +49,5 @@ AllowedAPKSigningKeys: 56737529a5fbc77239cbe9ae2e4d35055af9224a57b09e266dec331d4
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]\.[0-9]$
 UpdateCheckData: gradle.properties|shrimpl\.appVersionCode=(\d+)|gradle.properties|shrimpl\.appVersion=(.+)
-CurrentVersion: 1.2.6
-CurrentVersionCode: 126
+CurrentVersion: 1.2.7
+CurrentVersionCode: 127
