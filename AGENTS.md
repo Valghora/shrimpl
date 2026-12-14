@@ -11,6 +11,7 @@ form factor; its primary users are on Googlebooks (Android laptops, not Chromebo
 | change any behavior | `docs/SHRIMPL_SPEC.md` (Shrimpl) or `docs/TEMPLATE_SPEC.md` (every web app), and `scripts/spec_map.sh <ID>` for each requirement it touches |
 | change UI | R1.1 of `docs/SHRIMPL_SPEC.md`, the adaptive skill (`.claude/skills/adaptive/SKILL.md` and the reference it names for the feature) and the accessibility skill (`.claude/skills/accessibility/`) |
 | decide anything about windows, panes or sizes | `docs/GOOGLEBOOKS.md`: size for those screens first |
+| add or change a feature a store may police (updates, install methods, permissions, a dependency) | `docs/STORES.md`: what each store allows |
 | depart from a spec, a guideline or a skill | `docs/DEVIATIONS.md`: it may already be decided; if not, it gets a row |
 | write or change tests | `docs/TESTING.md` |
 | touch the build, Gradle or a dependency | `docs/BUILD_NOTES.md` |

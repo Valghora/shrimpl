@@ -1,0 +1,40 @@
+# Stores
+
+Where Shrimpl is published, and what each store allows of it. The method is the
+android-store-distribution skill; this page is how it applies to Shrimpl. F-Droid's recipe and status are in `docs/fdroid/README.md`.
+
+## Channels
+
+| Channel | APK | Updates | State |
+|---|---|---|---|
+| GitHub releases | the Release workflow's signed APK (R12.6) | Shrimpl's own update check (R14) | published |
+| Obtainium | the same APK, from GitHub releases | Obtainium | published |
+| F-Droid | the same APK: F-Droid rebuilds it, checks it matches, and ships the owner's signature (reproducible builds) | F-Droid's client | under review |
+| Google Play | a separate `play` build, through Play App Signing | Play | planned |
+
+GitHub, Obtainium and F-Droid share one signing key and one APK, so an install from any of them
+updates from the others. A Play install is signed by Play's key unless the owner's key is uploaded
+before the first open testing or production release; until then it can't update from, or be
+updated by, the other three.
+
+## Features by store
+
+There are no build flavors yet: every feature below is in the one APK. The Play column is what a
+`play` build would have to drop or change before submission.
+
+| Feature | GitHub, Obtainium, F-Droid | Play | Why |
+|---|---|---|---|
+| Self-updater (R14) | yes | no | Play forbids an app updating itself from anywhere but Play. F-Droid allows it with the user's consent: checks are off until the user picks an interval, and each offer names GitHub. |
+| Shevery and Root install methods (R6.1) | yes | no | Silent installs through ADB or superuser fall under Play's device and network abuse policy. |
+| System install method, REQUEST_INSTALL_PACKAGES (R6.1) | yes | to declare | Play allows the permission only for an app whose core purpose is installing apps, declared in the Play Console; building and installing web apps is Shrimpl's purpose. |
+| The template APK in assets (R7) | yes | open question | Play's policy on bundling other APKs in an app's assets may apply. Undecided. |
+| Ad blocking lists (R15) | yes | yes | Lists are downloaded on the device; no APK carries one. Play's policy on interfering with other apps' ads applies to ads in other apps, not to sites in a web app's own WebView, but a reviewer may disagree. |
+| Shevery's API library | yes | no, with Shevery | It comes from Shevery's own Maven repository, which F-Droid builds from source (`docs/fdroid/srclibs/SheveryAPI.yml`). |
+
+## Keeping in step
+
+- A feature a store forbids goes behind the `store` flavor, not a runtime switch, and this table
+  gets its row in the same commit.
+- A new dependency is checked against F-Droid's trusted repositories (the skill lists them); one
+  from elsewhere needs a srclib in the recipe.
+- A change to the update offer's wording keeps naming its source.
