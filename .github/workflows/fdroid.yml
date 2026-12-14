@@ -1,0 +1,222 @@
+name: F-Droid
+
+# R12.7: run by hand, it builds this commit the way F-Droid will and fails if F-Droid's build would
+# not match ours, so a change that breaks the recipe or reproducibility fails here, before a release
+# rather than on F-Droid's servers after it. It follows fdroiddata's own CI (.gitlab-ci.yml, "fdroid
+# lint", "fdroid rewritemeta" and "fdroid build"); read that file when this one needs changing.
+on:
+  workflow_dispatch:
+  # TEMPORARY: GitHub dispatches only workflows on the default branch; removed before the merge.
+  push:
+    branches: [ci/fdroid-check]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_ID: com.valghora.shrimpl
+  # fdroiddata's checkout, outside this repository's.
+  FD: /tmp/fdroiddata
+
+jobs:
+  apk:
+    name: Our release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANDROID_HOME: /home/runner/android-sdk
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Cache Android SDK
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.ANDROID_HOME }}
+          key: android-sdk-${{ runner.os }}-api37-${{ hashFiles('scripts/setup_android_sdk.sh') }}
+
+      - name: Set up Android SDK and check tools
+        run: scripts/setup_android_sdk.sh
+
+      # Which key signs makes no difference to the comparison, which ignores the signature; a key made
+      # here keeps the release key out of a workflow that publishes nothing.
+      - name: Throwaway key
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.jks" -storepass throwaway \
+            -alias throwaway -keypass throwaway -keyalg RSA -keysize 2048 -validity 1 \
+            -dname "CN=Throwaway" -noprompt
+
+      # As the Release workflow builds it (R12.6), signed through AGP like the published APK.
+      - name: Shrimpl release APK
+        env:
+          SHRIMPL_RELEASE_KEYSTORE: ${{ runner.temp }}/throwaway.jks
+          SHRIMPL_RELEASE_STORE_PASSWORD: throwaway
+          SHRIMPL_RELEASE_KEY_ALIAS: throwaway
+          SHRIMPL_RELEASE_KEY_PASSWORD: throwaway
+        run: ./gradlew --console=plain :shrimpl:assembleRelease
+
+      # Passed to the next job only; deleted after a day.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-apk
+          path: shrimpl/build/outputs/apk/release/shrimpl-release.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  fdroid:
+    name: F-Droid's build
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # F-Droid's build image, as fdroiddata's "fdroid build" job uses it.
+    container:
+      image: registry.gitlab.com/fdroid/fdroidserver:buildserver-trixie
+      options: --user root
+    defaults:
+      run:
+        shell: bash
+    env:
+      ANDROID_HOME: /opt/android-sdk
+      # fdroiddata's configuration reads these; nothing here signs or publishes with them.
+      serverwebroot: /tmp
+      PYTHONUNBUFFERED: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # A recipe line that edits a file this repository changed can stop matching, and sed then
+      # succeeds without doing anything (docs/fdroid/README.md, "Changing the recipe").
+      - name: Recipe edits still apply
+        run: |
+          grep -qF 'maven("https://raw.githubusercontent.com/HmnDev-Tech/Shevery-API/maven")' settings.gradle.kts \
+            || { echo "::error::the recipe's mavenLocal() edit no longer matches settings.gradle.kts"; exit 1; }
+          if grep -qF 'signingConfig = signingConfigs.findByName("release")' shrimpl/build.gradle.kts; then
+            echo "::error::the recipe deletes this line of shrimpl/build.gradle.kts, which would break the build"
+            exit 1
+          fi
+
+      - name: fdroidserver and fdroiddata
+        run: |
+          apt-get update
+          apt-get install -qy --no-install-recommends sudo openjdk-21-jdk-headless apksigcopier git
+          update-alternatives --set java /usr/lib/jvm/java-21-openjdk-amd64/bin/java
+          git clone --depth 1 https://gitlab.com/fdroid/fdroidserver.git /tmp/fdroidserver
+          git clone --depth 1 https://gitlab.com/fdroid/fdroiddata.git "$FD"
+          echo "fdroidserver=/tmp/fdroidserver" >> "$GITHUB_ENV"
+          echo "/tmp/fdroidserver" >> "$GITHUB_PATH"
+          echo "PYTHONPATH=/tmp/fdroidserver:/tmp/fdroidserver/examples" >> "$GITHUB_ENV"
+
+      # The copies here hold comments fdroiddata's don't; without them they are what fdroiddata gets.
+      - name: Recipe as submitted
+        env:
+          RECIPE: docs/fdroid/com.valghora.shrimpl.yml
+          SRCLIB: docs/fdroid/srclibs/SheveryAPI.yml
+        run: |
+          grep -v '^[[:space:]]*#' "$RECIPE" > "$FD/metadata/$APP_ID.yml"
+          grep -v '^[[:space:]]*#' "$SRCLIB" > "$FD/srclibs/$(basename "$SRCLIB")"
+          cp "$FD/metadata/$APP_ID.yml" /tmp/submitted.yml
+
+      - name: fdroid lint and rewritemeta
+        run: |
+          cd "$FD"
+          fdroid lint $APP_ID
+          fdroid rewritemeta $APP_ID
+          if ! diff -u /tmp/submitted.yml metadata/$APP_ID.yml; then
+            echo "::error::fdroid rewritemeta changes the recipe; copy its formatting into docs/fdroid/$APP_ID.yml"
+            exit 1
+          fi
+
+      # The last build entry, moved to this commit and version, without Binaries: this job compares
+      # the two APKs itself, against our throwaway-signed one rather than a published release.
+      - name: Recipe for this commit
+        env:
+          COMMIT: ${{ github.sha }}
+        run: |
+          name=$(sed -n 's/^shrimpl\.appVersion=//p' gradle.properties)
+          code=$(sed -n 's/^shrimpl\.appVersionCode=//p' gradle.properties)
+          cd "$FD"
+          echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
+          python3 - "$name" "$code" <<'EOF'
+          import os, sys
+          from ruamel.yaml import YAML
+          name, code = sys.argv[1], int(sys.argv[2])
+          path = f"metadata/{os.environ['APP_ID']}.yml"
+          yaml = YAML()
+          recipe = yaml.load(open(path))
+          build = recipe["Builds"][-1]
+          build["versionName"], build["versionCode"], build["commit"] = name, code, os.environ["COMMIT"]
+          recipe["Builds"] = [build]
+          recipe["CurrentVersion"], recipe["CurrentVersionCode"] = name, code
+          recipe.pop("Binaries", None)
+          yaml.dump(recipe, open(path, "w"))
+          EOF
+          cat metadata/$APP_ID.yml
+
+      # As fdroiddata's "fdroid build" job runs it: as the image's vagrant user, from its home.
+      - name: fdroid build
+        run: |
+          source /etc/profile.d/bsenv.sh
+          sdkmanager "platform-tools" "build-tools;31.0.0"
+          git -C "$home_vagrant/gradlew-fdroid" pull
+          ci=$FD
+          for d in "$ci/logs" "$ci/tmp" "$ci/unsigned" "$ci/build" "$home_vagrant/.android" "$home_vagrant/.gradle" "$home_vagrant/metadata"; do
+            mkdir -p "$d"
+            chown -R vagrant "$d"
+          done
+          ln -s "$ci/tmp" "$home_vagrant/tmp"
+          ln -s "$ci/srclibs" "$home_vagrant/srclibs"
+          cp -R "$ci/build" "$home_vagrant/build"
+          cp "$ci/metadata/$APP_ID.yml" "$home_vagrant/metadata/"
+          chown -R vagrant "$home_vagrant" "$ci"
+          export GRADLE_USER_HOME=$home_vagrant/.gradle
+          fdroid="sudo --preserve-env --user vagrant
+            env PATH=$fdroidserver:$(sudo --user vagrant -i printenv PATH)
+            env PYTHONPATH=$PYTHONPATH PYTHONUNBUFFERED=true HOME=$home_vagrant serverwebroot=/tmp
+            fdroid"
+          cd "$home_vagrant"
+          ln -s "$ci" "$home_vagrant/fdroiddata"
+          $fdroid fetchsrclibs "$APP_ID:$VERSION_CODE" --verbose
+          rm "$home_vagrant/fdroiddata"
+          (unset CI; $fdroid build --verbose --test --refresh-scanner --on-server --no-tarball "$APP_ID:$VERSION_CODE")
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-apk
+          path: ours
+
+      # F-Droid publishes our signed APK only when this holds for its own build (docs/fdroid/README.md).
+      - name: F-Droid's build matches ours
+        run: |
+          ours=$PWD/ours/shrimpl-release.apk
+          compare=$PWD/.claude/skills/android-store-distribution/scripts/compare_apks.py
+          cd "$FD"
+          theirs="tmp/${APP_ID}_${VERSION_CODE}.apk"
+          fdroid scanner --verbose --exit-code "$theirs"
+          export PATH="$PATH:$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          if ! apksigcopier compare --unsigned "$ours" "$theirs"; then
+            python3 "$compare" "$ours" "$theirs" || true
+            echo "::error::F-Droid's build of this commit doesn't match ours"
+            exit 1
+          fi
+          echo "F-Droid's build matches ours"
+
+      # Both APKs and the build log, to read a mismatch; only when the job fails.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fdroid-build
+          path: |
+            /tmp/fdroiddata/tmp/
+            /tmp/fdroiddata/logs/
+            ours/
+          retention-days: 7
+          if-no-files-found: ignore

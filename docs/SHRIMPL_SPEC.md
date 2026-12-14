@@ -653,7 +653,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
 - R12.3 Shrimpl release builds use R8, at a version that gives the same output on every run (F-Droid
   ships the release only when its own build matches it). The Release workflow (R12.6) signs them with the release key,
   passed in `SHRIMPL_RELEASE_KEYSTORE`, `SHRIMPL_RELEASE_STORE_PASSWORD`, `SHRIMPL_RELEASE_KEY_ALIAS`
-  and `SHRIMPL_RELEASE_KEY_PASSWORD`; without them, as in local builds, the debug key signs them.
+  and `SHRIMPL_RELEASE_KEY_PASSWORD`. Without them a release build is unsigned, as F-Droid builds it;
+  `-Pshrimpl.signWithDebugKey=true` signs a local one with the debug key instead. No build falls back
+  to a key on its own.
   Debug builds are "Shrimpl Debug", `com.valghora.shrimpl.debug`: the keys differ, so a debug build
   can never update a release or take one (R14), and it installs beside a release instead. Each keeps
   its own web app signing key (R5), so web apps one built show as signed with another key in the
@@ -676,7 +678,10 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - A merge of `develop` into `main` needs the Android workflow, run on `develop` by hand, and the
     Emulator workflow (R12.4) green on `develop`. A release of a version not released before is
     published from main by hand (R12.6).
-  - A change to documentation only (docs and Markdown) needs neither workflow before either merge.
+  - A branch that changes Gradle files, dependency versions or the F-Droid recipe also needs the F-Droid
+    workflow (R12.7) green before it merges into `develop`, and a merge into `main` needs it on
+    `develop`.
+  - A change to documentation only (docs and Markdown) needs no workflow before either merge.
   *Outside code:* the workflow in AGENTS.md.
 - R12.6 The Release workflow publishes a release when run by hand on `main`; until F-Droid builds
   Shrimpl as it is published (docs/fdroid/README.md), a merge into main doesn't run it. Run as a
@@ -696,6 +701,15 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   is pinned to a full commit hash. When no release is published yet, the notes read `Initial Release`. The key exists only in the job's temporary directory.
   *Outside code:* `.github/workflows/release.yml`, `scripts/release_notes.sh`,
   `scripts/check_signing_blocks.sh`.
+- R12.7 The F-Droid workflow, run by hand, builds the commit the way F-Droid will and fails when
+  F-Droid's build wouldn't match ours (docs/fdroid/README.md). It builds Shrimpl's release APK as the
+  Release workflow does, signed with a key made for the run; lints the recipe in `docs/fdroid/` with
+  fdroiddata's tools and fails when `fdroid rewritemeta` would change it; checks that the recipe's
+  edits of this repository's files still apply; runs `fdroid build` of the commit in F-Droid's build
+  image, as fdroiddata's CI does; scans F-Droid's APK; and compares the two APKs without their
+  signatures (`apksigcopier compare --unsigned`). Both APKs and the build log are kept for a week only
+  when it fails.
+  *Outside code:* `.github/workflows/fdroid.yml`, `docs/fdroid/`.
 
 ## R13 Test tags (debug builds only)
 

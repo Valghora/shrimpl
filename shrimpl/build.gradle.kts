@@ -67,9 +67,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // R12.3: the Release workflow passes the release key in these variables; without them (local builds)
-    // a release build is signed with the debug key, which a published release never is.
+    // R12.3: the Release workflow passes the release key in these variables. Without them a release
+    // build is unsigned, as F-Droid builds it, unless -Pshrimpl.signWithDebugKey=true asks for the
+    // debug key (a local test build); it never falls back to a key on its own.
     val releaseKeystore = providers.environmentVariable("SHRIMPL_RELEASE_KEYSTORE").orNull
+    val signWithDebugKey = providers.gradleProperty("shrimpl.signWithDebugKey").orNull == "true"
     signingConfigs {
         // R12.3: every machine signs debug builds with this committed key, so a debug build from any
         // session installs over the last one; with each machine's own key, Android refused the update.
@@ -89,6 +91,12 @@ android {
             }
         }
     }
+
+    // Invariant: the release build type sets its signingConfig from this value, never inline. F-Droid's
+    // recipe deletes the inline form that v1.2.8 had (docs/fdroid/README.md), so that line must match
+    // nothing here.
+    val releaseSigning = signingConfigs.findByName("release")
+        ?: signingConfigs.getByName("debug").takeIf { signWithDebugKey }
 
     // R12.3: no dependency metadata in the APK. In an APK it's an encrypted signing block only Google
     // can read, which F-Droid's scanner rejects in the release APK it ships (docs/fdroid/README.md);
@@ -122,7 +130,7 @@ android {
             optimization {
                 enable = true
             }
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = releaseSigning
         }
     }
 
