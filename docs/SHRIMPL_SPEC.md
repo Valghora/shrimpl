@@ -690,8 +690,11 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   alignment and extra signing blocks (R12.3), and creates the GitHub release `v<version>`, and with it the tag, on the merged commit,
   with `shrimpl-<version>.apk` and `shrimpl-<version>.apk.sha256` attached (R14.1). Its notes, from
   `scripts/release_notes.sh`, are the section of `CHANGELOG.md` for that version: only the changes
-  users notice, as What's new shows them (R14.7). The workflow fails when the change log has no
-  section for the version. When no release is published yet, the notes read `Initial Release`. The key exists only in the job's temporary directory.
+  users notice, as What's new shows them (R14.7). Before building, the workflow fails when the change
+  log has no section for the version, or when F-Droid's changelog for the version code
+  (`fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`) is missing, empty or over 500
+  bytes. Only the job that publishes can write to the repository, and every action the workflows use
+  is pinned to a full commit hash. When no release is published yet, the notes read `Initial Release`. The key exists only in the job's temporary directory.
   *Outside code:* `.github/workflows/release.yml`, `scripts/release_notes.sh`,
   `scripts/check_signing_blocks.sh`.
 
