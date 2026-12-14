@@ -148,6 +148,15 @@ the app wasn't installed (found on a device, 2026-11-23). `shrimpl/debug.keystor
 signs every debug build instead (R12.3). It is a debug key (CN=Android Debug), which the Release
 workflow refuses for a release.
 
+## Dependency metadata signing block
+
+A signed release APK from the Android Gradle Plugin carries an extra block in its APK signing block,
+ID `0x504b4453`: the app's dependencies, encrypted with a key only Google holds. Debug APKs don't.
+F-Droid's `check apk` job scans the release APK it ships (reproducible builds) and fails on it ("Found
+extra signing block 'Dependency metadata'", fdroiddata pipeline, 2026-12-14), so Shrimpl sets
+`dependenciesInfo.includeInApk = false`; app bundles keep it for Google Play. The Release workflow
+checks the release APK with `scripts/check_signing_blocks.sh` (R12.3).
+
 ## Debug APK size
 
 AGP packages debug APKs incrementally and leaves replaced entries' space behind as gaps: after many

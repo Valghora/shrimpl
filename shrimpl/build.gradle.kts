@@ -90,6 +90,13 @@ android {
         }
     }
 
+    // R12.3: no dependency metadata in the APK. In an APK it's an encrypted signing block only Google
+    // can read, which F-Droid's scanner rejects in the release APK it ships (docs/fdroid/README.md);
+    // app bundles keep it for Google Play.
+    dependenciesInfo {
+        includeInApk = false
+    }
+
     testOptions {
         // Robolectric runs Shrimpl's Compose screens in unit tests (docs/TESTING.md, "Robolectric").
         unitTests.isIncludeAndroidResources = true
