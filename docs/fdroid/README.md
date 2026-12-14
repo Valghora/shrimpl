@@ -9,8 +9,8 @@ don't have.
 
 Submitted to fdroiddata as merge request fdroid/fdroiddata!62141
 (https://gitlab.com/fdroid/fdroiddata/-/merge_requests/62141), from the public fork
-`Valghora/fdroiddata`, branch `com.valghora.shrimpl`. It builds v1.2.6 with reproducible builds
-(Signing, below); a local `fdroid build` of it matched the published v1.2.6 APK, and `fdroid lint`,
+`Valghora/fdroiddata`, branch `com.valghora.shrimpl`. It builds v1.2.7 with reproducible builds
+(Signing, below); a local `fdroid build` of it matched the published v1.2.7 APK, and `fdroid lint`,
 `fdroid rewritemeta` and `fdroid checkupdates` passed (fdroidserver 2.4.6, see Testing locally).
 
 - **Inclusion policy.** F-Droid's Inclusion Policy asks for three months of public development (the
@@ -68,7 +68,9 @@ downloads the release APK and compares the two.
 - **What the recipe changes.** Shevery's `demo`, `rish` (native code) and `server-shared` modules are
   left out: `server-shared` needs a Gradle plugin that isn't on Google's or Maven Central's
   repositories, and nothing Shrimpl uses depends on any of them. The release `signingConfig` line is
-  removed so the build doesn't fall back to the debug key.
+  removed so the build doesn't fall back to the debug key. `org.gradle.daemon=false` makes every
+  Gradle run start fresh, as the Release workflow's does, so R8 gives the same output
+  (docs/BUILD_NOTES.md, "R8 and the Gradle daemon").
 - **Update checks.** F-Droid's checkupdates can't run the build that computes the version code, so it
   reads `shrimpl.appVersionCode` and `shrimpl.appVersion` from `gradle.properties` (`UpdateCheckData`);
   the build fails when they disagree (R11.8). With that, each new `v<version>` tag is built on its own.
