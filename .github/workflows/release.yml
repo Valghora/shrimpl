@@ -118,6 +118,10 @@ jobs:
           scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/release/shrimpl-release.apk
           scripts/check_page_alignment.sh shrimpl/build/outputs/apk/release/shrimpl-release.apk
 
+      # R12.3: F-Droid ships this APK as it is and rejects extra signing blocks.
+      - name: Signatures only in the signing block
+        run: scripts/check_signing_blocks.sh shrimpl/build/outputs/apk/release/shrimpl-release.apk
+
       # The names Shrimpl's update check looks for (R14.1): shrimpl-<version>.apk and its .sha256.
       - name: Publish the release
         env:
