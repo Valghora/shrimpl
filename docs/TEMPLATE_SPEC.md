@@ -149,6 +149,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   "App options" in the app icon's launcher shortcuts, and first in the context menu (T5.5): on links
   and images, and alone on empty space. The menu never takes a press the page needs.
   - Titled "App options". A bottom sheet in a window narrower than 600 dp, a dialog in a wider one.
+    It follows the device's light or dark theme, whatever the app's Dark mode (T6.21) is.
   - Each option applies at once and is remembered in `SessionPrefs`. A switch has a fixed label and
     no description, since its name says what it does; the whole row toggles it, at least 56 dp tall,
     and accessibility services hear one switch with its label and state. Its label wraps 24 dp before
@@ -349,7 +350,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - One switch, on when the site shows dark. Setting it to what the device shows stores System, so
     the app follows the device again (`DarkMode.of`); otherwise it stores Dark or Light.
   - The app's own theme follows it (AppCompat's local night mode, before any view exists): the
-    header, menus and dialogs, and the page's `prefers-color-scheme`, which WebView takes from the
+    header, menus and dialogs other than App options (T5.8), and the page's `prefers-color-scheme`, which WebView takes from the
     theme. A site with a dark design of its own shows it.
   - A site that stays light is darkened by Dark Reader 4.9.135 (MIT, `assets/darkreader/`, with its
     license), which rewrites the page's colors instead of inverting it. A document-start script on
