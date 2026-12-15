@@ -102,9 +102,6 @@ android {
         }
     }
 
-    // Invariant: the release build type sets its signingConfig from this value, never inline. F-Droid's
-    // recipe deletes the inline form that v1.2.8 had (docs/fdroid/README.md), so that line must match
-    // nothing here.
     val releaseSigning = signingConfigs.findByName("release")
         ?: signingConfigs.getByName("debug").takeIf { signWithDebugKey }
 
