@@ -9,7 +9,7 @@ commit. Toolchain versions and platform findings are in [BUILD_NOTES.md](BUILD_N
 | Layer | Where it runs | When | What it is good at |
 |---|---|---|---|
 | `:core` unit tests (JUnit, JaCoCo, 95 % line coverage) | JVM, in CI and the cloud container | before a merge (by hand) | Pure logic: profiles, the manifest patcher and web app builder (against the real template APK), discovery rules, icons, the page download, file access, share and camera-choice protocols |
-| Shrimpl Robolectric tests (`shrimpl/src/test`) | JVM, in CI and the cloud container | before a merge (by hand) | Compose layout at the nine window sizes, what a state shows, simple interactions, state surviving recreation |
+| Shrimpl Robolectric tests (`shrimpl/src/test`, and per flavor `testStandard`, `testPlay`) | JVM, in CI and the cloud container | before a merge (by hand) | Compose layout at the nine window sizes, what a state shows, simple interactions, state surviving recreation |
 | Template unit test (`template/src/test`) | JVM | before a merge (by hand) | The profile asset |
 | Static checks | CI | before a merge (by hand) | Lint (0 errors), no native code (R0), 16 KB page alignment, and the comment and document checks (`scripts/check_comments.sh`, `scripts/check_docs.py`): references resolve and every requirement is traced |
 | **Emulator tests** (`src/androidTest` in `:template` and `:shrimpl`) | A real Android 37 system image (x86_64, KVM) in the Emulator workflow | by hand, on `develop` before a merge into `main` (R12.5) | What only a real system does: the real WebView and its bridges, real installs, real accessibility checks, real window manager |
@@ -141,6 +141,11 @@ Why the workflow and the scripts look as they do; each rule fixed a run that wen
 
 Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test`).
 
+- Both store flavors (R12.8) run them: `testStandardDebugUnitTest` and `testPlayDebugUnitTest` each
+  run `shrimpl/src/test` with their own tests, in `shrimpl/src/testStandard` (Shevery, root and
+  self-update tests, and what the standard build must have) and `shrimpl/src/testPlay` (what the
+  Google Play build must not contain: classes, manifest entries, Settings rows).
+
 - Robolectric 4.18.1 supports API 37 with the Android 17 runtime
   `android-all-instrumented:17-robolectric-16653203-i7` (about 240 MB), the build its
   `DefaultSdkProvider` names for API 37, and needs Java 21, which the
@@ -175,8 +180,8 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
   (`ComposeUiFlags.isInitialFocusOnFocusableAvailable`) don't help. Tests change values through
   switches and menus instead; dialog drafts surviving recreation are tested on the emulator (`DialogDraftTest`).
 - Coverage: debug builds set `enableUnitTestCoverage`, so
-  `./gradlew :shrimpl:createDebugUnitTestCoverageReport` writes a JaCoCo report of the unit and
-  Robolectric tests to `shrimpl/build/reports/coverage/test/debug/`. JaCoCo has to include classes
+  `./gradlew :shrimpl:createStandardDebugUnitTestCoverageReport` writes a JaCoCo report of the unit and
+  Robolectric tests to `shrimpl/build/reports/coverage/test/standard/debug/` (and likewise for `play`). JaCoCo has to include classes
   without a source location (Robolectric loads the app's classes itself) and leave out `jdk.internal`.
   There is no threshold for Shrimpl; the 95 % rule is for `:core`.
 - Google's Accessibility Test Framework checks for Compose (`enableAccessibilityChecks()` from

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.work.Configuration
+import androidx.work.WorkManager
 import com.valghora.shrimpl.build.WebAppFactory
 import com.valghora.shrimpl.data.AppSettings
 import com.valghora.shrimpl.data.FilterListSchedule
@@ -16,8 +17,8 @@ import com.valghora.shrimpl.data.WebAppStore
 import com.valghora.shrimpl.data.WhatsNew
 import com.valghora.shrimpl.discovery.SiteDiscovery
 import com.valghora.shrimpl.install.Installers
-import com.valghora.shrimpl.update.UpdateSchedule
-import com.valghora.shrimpl.update.Updates
+import com.valghora.shrimpl.store.Store
+import com.valghora.shrimpl.update.SelfUpdates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,7 +41,9 @@ class AppContainer(context: Context) {
     val factory = WebAppFactory(context, store, keys, template)
     val discovery = SiteDiscovery(context)
     val recovery = WebAppRecovery(context, store, settings)
-    val updates = Updates(context, installers, installedCode = BuildConfig.VERSION_CODE, debug = BuildConfig.DEBUG)
+
+    /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8). */
+    val updates: SelfUpdates? = Store.selfUpdates(context, installers)
     val filterLists = FilterListStore(context)
     val whatsNew = WhatsNew(context, settings, BuildConfig.VERSION_CODE)
 
@@ -67,8 +70,17 @@ class AppContainer(context: Context) {
         }
     }
 
-    /** Schedules, or cancels, the background update check from the settings (R14.2). */
-    fun scheduleUpdateChecks() = UpdateSchedule.apply(appContext, settings.updateFrequency.value)
+    /**
+     * Schedules, or cancels, the background update check from the settings (R14.2). A build without
+     * its own updates cancels a check that a standard build it replaced left scheduled (R12.8).
+     */
+    fun scheduleUpdateChecks() {
+        if (updates != null) {
+            updates.schedule(settings.updateFrequency.value)
+        } else {
+            WorkManager.getInstance(appContext).cancelUniqueWork(SelfUpdates.WORK)
+        }
+    }
 }
 
 /**

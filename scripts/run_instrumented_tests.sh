@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs connectedDebugAndroidTest for both modules on the booted emulator (docs/SHRIMPL_SPEC.md R12.4), in
+# Runs the debug instrumented tests of both modules on the booted emulator (docs/SHRIMPL_SPEC.md R12.4), in
 # one Gradle invocation: a second one costs a minute of startup and configuration. --continue lets the second
 # module run when the first fails, so a run shows every failure at once.
 # A module that reports zero tests is run again alone, and fails the job if it still reports none: Gradle
@@ -15,19 +15,21 @@ if [[ -n "${ONLY_TESTS:-}" ]]; then
   filter=("-Pandroid.testInstrumentationRunnerArguments.class=${ONLY_TESTS#*:}")
   echo "::warning::running only ${ONLY_TESTS}; a merge needs the whole suite"
 fi
+# Shrimpl's instrumented tests run on its standard build (R12.8), which has every install method.
+task_of() { if [[ $1 == shrimpl ]]; then echo ":shrimpl:connectedStandardDebugAndroidTest"; else echo ":$1:connectedDebugAndroidTest"; fi; }
 tasks=()
-for module in "${modules[@]}"; do tasks+=(":$module:connectedDebugAndroidTest"); done
+for module in "${modules[@]}"; do tasks+=("$(task_of "$module")"); done
 
 # Prints "tests failures errors" from the <testsuites> total of a module's result files.
 summarize() {
   local tests=0 failures=0 errors=0 xml head
-  for xml in "$1"/build/outputs/androidTest-results/connected/debug/TEST-*.xml; do
-    [[ -f "$xml" ]] || continue
+  # A flavored module writes its results a folder further down, so the files are found at any depth.
+  while IFS= read -r xml; do
     head="$(grep -o -m1 '<testsuites [^>]*>' "$xml" | head -1)"
     tests=$((tests + $(grep -o 'tests="[0-9]*"' <<<"$head" | grep -o '[0-9]*' || echo 0)))
     failures=$((failures + $(grep -o 'failures="[0-9]*"' <<<"$head" | grep -o '[0-9]*' || echo 0)))
     errors=$((errors + $(grep -o 'errors="[0-9]*"' <<<"$head" | grep -o '[0-9]*' || echo 0)))
-  done
+  done < <(find "$1/build/outputs/androidTest-results/connected" -name 'TEST-*.xml' 2>/dev/null)
   echo "$tests $failures $errors"
 }
 
@@ -43,7 +45,7 @@ for module in "${modules[@]}"; do
   echo "[run_instrumented_tests] $module: $tests tests, $failures failures, $errors errors"
   if [[ $tests -eq 0 ]]; then
     echo "::warning::$module reported 0 tests; running it again alone"
-    ./gradlew --console=plain --no-daemon ":$module:connectedDebugAndroidTest" "${filter[@]}" --rerun -x :template:lintVitalRelease
+    ./gradlew --console=plain --no-daemon "$(task_of "$module")" "${filter[@]}" --rerun -x :template:lintVitalRelease
     read -r tests failures errors <<<"$(summarize "$module")"
     echo "[run_instrumented_tests] $module again: $tests tests, $failures failures, $errors errors"
   fi

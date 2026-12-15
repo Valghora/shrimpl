@@ -67,6 +67,16 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // R12.8: one app, built for each store. standard (GitHub, Obtainium, F-Droid) adds Shevery and root
+    // installs and Shrimpl's own updates in src/standard; play leaves them out, since Google Play updates
+    // Shrimpl and its policy allows no other updater. Both keep one app ID and version, signed with the
+    // same key, so either can update the other.
+    flavorDimensions += "store"
+    productFlavors {
+        create("standard") { dimension = "store" }
+        create("play") { dimension = "store" }
+    }
+
     // R12.3: the Release workflow passes the release key in these variables. Without them a release
     // build is unsigned, as F-Droid builds it, unless -Pshrimpl.signWithDebugKey=true asks for the
     // debug key (a local test build); it never falls back to a key on its own.
@@ -111,7 +121,7 @@ android {
     }
 
     buildFeatures {
-        aidl = true // the Shevery shell service (R6.1)
+        aidl = true // the Shevery shell service (R6.1), in the standard build
         buildConfig = true // the version on the settings page
     }
 
@@ -121,12 +131,12 @@ android {
             // it could never update (the keys differ), and the release keeps updating itself (R14).
             applicationIdSuffix = ".debug"
             // Line coverage of the unit and Robolectric tests (testing-setup skill):
-            // :shrimpl:createDebugUnitTestCoverageReport writes build/reports/coverage/test/debug.
+            // :shrimpl:createStandardDebugUnitTestCoverageReport writes build/reports/coverage/test/standard/debug.
             enableUnitTestCoverage = true
         }
         release {
             // R8 code and resource optimization with the optimized default rules (r8-analyzer skill,
-            // AGP 9.3+ DSL); Shrimpl's own keep rules are in src/main/keepRules.
+            // AGP 9.3+ DSL); Shrimpl's own keep rules are in each source set's keepRules folder.
             optimization {
                 enable = true
             }
@@ -180,8 +190,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.shevery.api)
-    implementation(libs.shevery.provider)
+    // Shevery installs (R6.1) are in the standard build only (R12.8).
+    "standardImplementation"(libs.shevery.api)
+    "standardImplementation"(libs.shevery.provider)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(platform(libs.androidx.compose.bom))

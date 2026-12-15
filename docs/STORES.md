@@ -10,7 +10,7 @@ android-store-distribution skill; this page is how it applies to Shrimpl. F-Droi
 | GitHub releases | the Release workflow's signed APK (R12.6) | Shrimpl's own update check (R14) | published |
 | Obtainium | the same APK, from GitHub releases | Obtainium | published |
 | F-Droid | the same APK: F-Droid rebuilds it, checks it matches, and ships the owner's signature (reproducible builds) | F-Droid's client | under review |
-| Google Play | a separate `play` build, through Play App Signing | Play | planned |
+| Google Play | the `play` flavor's build (R12.8), through Play App Signing | Play | planned |
 
 GitHub, Obtainium and F-Droid share one signing key and one APK, so an install from any of them
 updates from the others. A Play install is signed by Play's key unless the owner's key is uploaded
@@ -19,8 +19,10 @@ updated by, the other three.
 
 ## Features by store
 
-There are no build flavors yet: every feature below is in the one APK. The Play column is what a
-`play` build would have to drop or change before submission.
+Shrimpl has two flavors of the `store` dimension (R12.8): `standard`, the APK for GitHub, Obtainium
+and F-Droid, and `play`. A "no" in the Play column is code, manifest entries and libraries the
+`standard` source set holds and the `play` build leaves out; `shrimpl/src/testPlay` checks that they
+stay out.
 
 | Feature | GitHub, Obtainium, F-Droid | Play | Why |
 |---|---|---|---|
@@ -29,7 +31,7 @@ There are no build flavors yet: every feature below is in the one APK. The Play 
 | System install method, REQUEST_INSTALL_PACKAGES (R6.1) | yes | to declare | Play allows the permission only for an app whose core purpose is installing apps, declared in the Play Console; building and installing web apps is Shrimpl's purpose. |
 | The template APK in assets (R7) | yes | open question | Play's policy on bundling other APKs in an app's assets may apply. Undecided. |
 | Ad blocking lists (R15) | yes | yes | Lists are downloaded on the device; no APK carries one. Play's policy on interfering with other apps' ads applies to ads in other apps, not to sites in a web app's own WebView, but a reviewer may disagree. |
-| Shevery's API library | yes | no, with Shevery | It comes from Shevery's own Maven repository, which F-Droid builds from source (`docs/fdroid/srclibs/SheveryAPI.yml`). |
+| Shevery's API library | yes | no, with Shevery | A `standardImplementation` dependency. It comes from Shevery's own Maven repository, which F-Droid builds from source (`docs/fdroid/srclibs/SheveryAPI.yml`). |
 
 ## Keeping in step
 

@@ -234,7 +234,8 @@ binary translation) on any device.
     what failed.
   - With the System install method, Update all first asks: "Android will ask you for permission to
     perform each update. To update your apps without prompts, switch your installation method to
-    Shevery or Root via Settings.", with Cancel and Update all.
+    Shevery or Root via Settings.", with Cancel and Update all. The Google Play build, which has only
+    System, asks "Android will ask you for permission to perform each update" (R12.8).
   - Fix all (R11.7) sits in the same place and works the same way.
 - R2.5 Settings, from the top bar button or Ctrl+,. Descriptions are quoted exactly and follow R1.6.
 
@@ -242,12 +243,12 @@ binary translation) on any device.
   |---|---|---|---|
   | Appearance | Theme | System (default): "Follows the system's light or dark theme"; Light: "Always uses the light theme"; Dark: "Always uses the dark theme" | Light or dark only: every choice uses the wallpaper's dynamic colors (R1.3). |
   | Appearance | Badge theme | Shrimpl (default): "Each status keeps its own pastel color"; Harmony: "Status colors are tinted toward your wallpaper's colors"; Mono: "Every status uses your wallpaper's main color" | Home badges and row buttons (R2.2, R2.6) only, not notices. Shrimpl: each status's fixed pastel and deep shade. Harmony: both run through Material's harmonize with the theme's primary color, the hue turned up to 15 degrees and the tone kept, so 7:1 contrast holds. Mono: the theme's primary container and on-primary-container colors for every status, which the symbols then tell apart. |
-  | Installation | Method | System: "Android asks you to confirm each install"; Shevery: "Installs silently through Shevery"; Root: "Installs silently with root access" (R6.2) | Shevery and Root add the Request Shevery / Request Root item. |
+  | Installation | Method | System: "Android asks you to confirm each install"; Shevery: "Installs silently through Shevery"; Root: "Installs silently with root access" (R6.2) | Shevery and Root add the Request Shevery / Request Root item. The Google Play build has no Installation section (R12.8). |
   | Behavior | Default select action | Edit (default): "Opens the app's settings"; Open: "Opens the app" | What a tap does on an installed app with no pending action, or with Selecting fixes first off. |
   | Behavior | Selecting fixes first | a switch, off by default: "When an app needs an update, fix or reinstall, selecting it does that instead." | On: tapping an installed app with a pending action (Fix or Update) does that action instead, in rows and tiles, and accessibility services hear the tap named after it ("Fix Example"). Off: the Default select action applies, and an app signed with another key still does nothing on a tap. An app that isn't installed ignores the switch (R2.2). |
   | Behavior | Haptic feedback | a switch at the end of the section, on by default: "Vibrates when a long press opens a menu" | On: a long press that opens an app's menu vibrates (R2.1); the system's touch feedback setting still applies. |
   | Signing | | the certificate's SHA-256 fingerprint with a copy button, "Export…" and "Import…" | Export and import the certificate (R5). |
-  | About | "Shrimpl <version>" with the update state, and Update check frequency | R14.3 | Shrimpl's own updates from GitHub (R14). |
+  | About | "Shrimpl <version>" with the update state, and Update check frequency; in the Google Play build the version alone (R12.8) | R14.3 | Shrimpl's own updates from GitHub (R14). |
 
 - R2.6 Tiles: the layout switch shows the apps as tiles instead of rows, and the choice is kept.
   - Tiles flow three across on phones (at least 100 dp wide, 8 dp apart, 12 dp in from the sides),
@@ -428,7 +429,8 @@ binary translation) on any device.
 
 ## R6 Install methods
 
-- R6.1 One `Installer` interface (install, uninstall, availability) with three implementations:
+- R6.1 One `Installer` interface (install, uninstall, availability) with three implementations; the
+  Google Play build has only Session (R12.8):
   - **Session:** `PackageInstaller` sessions; REQUEST_INSTALL_PACKAGES. Sessions ask for
     `USER_ACTION_NOT_REQUIRED`, but Android still asks the user to confirm every install and every
     update (the emulator's `BuildAndInstallTest` taps Update), hence R2.4's warning.
@@ -437,7 +439,9 @@ binary translation) on any device.
     other app can use the shell's permissions through it.
   - **Root:** `su -c pm install -S` with the APK piped in; `pm uninstall` for uninstalls.
 - R6.2 Settings has one Method choice: System (default; every install asks for confirmation),
-  Shevery (silent, through ADB) or Root (silent, through superuser), described in R2.5.
+  Shevery (silent, through ADB) or Root (silent, through superuser), described in R2.5. The Google
+  Play build has only System, so Settings has no Install section, and a method saved by a standard
+  build it replaced becomes System (R12.8).
   - Choosing Shevery or Root shows a Request item (Request Shevery with "Asks Shevery for access",
     or Request Root with no description; button Request). Success turns the button into Success (green); failure shows "Failed to
     acquire root" / "Failed to acquire Shevery" in red and the button becomes Retry (red). The button keeps
@@ -634,8 +638,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
 
 ## R12 Repository, CI and releases
 
-- R12.1 The repository builds exactly two APKs, the template and Shrimpl, from `:core`, `:template`
-  and `:shrimpl`. Developer scripts: `scripts/setup_android_sdk.sh` (SDK and tool check),
+- R12.1 The repository builds exactly two apps, the template and Shrimpl (in a build for each
+  store, R12.8), from `:core`, `:template` and `:shrimpl`. Developer scripts: `scripts/setup_android_sdk.sh` (SDK and tool check),
   `scripts/check_native_code.sh` (R0), and `scripts/dev/` (placeholder icons, Public Suffix List
   refresh).
   *Outside code:* the repository layout and `scripts/`.
@@ -645,8 +649,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   comment and document checks (new lines measured against the branch it comes from, R12.5), then a
   Build job (skipped for a commit whose files already passed Build, as develop's after a merge of a
   branch that passed, and for a change to documentation only, docs/ and Markdown) that tests
-  `:core` with coverage, the template and Shrimpl, lints both apps' release variants to 0 errors, builds the template's release APK and Shrimpl's
-  debug APK, and checks both for R0 and 16 KB page alignment (`scripts/check_page_alignment.sh`).
+  `:core` with coverage, the template and both of Shrimpl's store builds (R12.8), lints both apps'
+  release variants (each of Shrimpl's) to 0 errors, builds the template's release APK and Shrimpl's
+  two debug APKs, and checks them all for R0 and 16 KB page alignment (`scripts/check_page_alignment.sh`).
   Shrimpl's release APK is built by the Release workflow (R12.6), not here. Test and
   lint reports are uploaded only when a step fails; APKs are never uploaded.
   *Outside code:* `.github/workflows/android.yml`.
@@ -666,8 +671,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   APK as it is and rejects extra blocks (`scripts/check_signing_blocks.sh`).
   *Outside code:* `shrimpl/build.gradle.kts` (the signing configs and build types), `build.gradle.kts`
   (the R8 version), `shrimpl/src/debug/res/values/strings.xml`, `shrimpl/debug.keystore`.
-- R12.4 The Emulator workflow runs the instrumented tests of `:template` and `:shrimpl` on an x86_64
-  Android 37 emulator, by hand. It is required on `develop` before a merge into `main` (R12.5): main
+- R12.4 The Emulator workflow runs the instrumented tests of `:template` and `:shrimpl` (its standard
+  build, R12.8) on an x86_64 Android 37 emulator, by hand. It is required on `develop` before a merge into `main` (R12.5): main
   only receives a commit it passed on, or one that changes only documentation after such a commit. How
   it runs and what it covers: docs/TESTING.md.
   *Outside code:* `.github/workflows/emulator.yml`.
@@ -688,7 +693,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   pre-release, the release reaches no one: `releases/latest` (R14.1) and Obtainium skip it, while
   F-Droid still downloads its APK by tag. It names the release after `shrimpl.appVersion`, publishes nothing when that
   version is already released (a merge of documentation only) and fails when its tag exists without a
-  release. It builds Shrimpl's release APK with the release key from the repository secrets
+  release. It builds Shrimpl's standard release APK (R12.8) with the release key from the repository secrets
   `RELEASE_KEYSTORE` (the keystore in base64), `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and
   `RELEASE_KEY_PASSWORD`, fails if the debug key signed it, checks it for R0, 16 KB page
   alignment and extra signing blocks (R12.3), and creates the GitHub release `v<version>`, and with it the tag, on the merged commit,
@@ -711,6 +716,21 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   signatures (`apksigcopier compare --unsigned`). Both APKs and the build log are kept for a week only
   when it fails.
   *Outside code:* `.github/workflows/fdroid.yml`, `docs/fdroid/`.
+- R12.8 Shrimpl is built for each store from one branch, as two Gradle flavors of the `store`
+  dimension (docs/STORES.md): `standard`, for GitHub, Obtainium and F-Droid, and `play`, for Google
+  Play. Both have the same app ID, version and signing key, so either updates the other.
+  - `standard` adds, in its own source set, the Shevery and Root install methods (R6.1) with Shevery's
+    library, permission and provider, and Shrimpl's own updates (R14) with the update notification
+    and its permission. Each flavor's `Store` object implements `StoreFeatures` with what it adds.
+  - `play` adds none of it: Play updates Shrimpl and allows no other updater, and Shrimpl installs
+    only through the system installer there. Settings' About shows only the version, Home never shows
+    an update notice, and Update all's confirmation doesn't suggest switching method. It cancels an
+    update check a standard build it replaced left scheduled.
+  - The Release and F-Droid workflows build `standard`; a Play release isn't built by a workflow yet.
+    Tests in `shrimpl/src/testStandard` and `shrimpl/src/testPlay` pin what each must and must not
+    contain.
+  *Outside code:* `shrimpl/build.gradle.kts` (the flavors and the flavor's dependencies),
+  `shrimpl/src/standard/AndroidManifest.xml`, `shrimpl/src/play/res/values/strings.xml`.
 
 ## R13 Test tags (debug builds only)
 
@@ -749,7 +769,8 @@ Release builds never read tags or test addresses.
 
 ## R14 Shrimpl updates
 
-Shrimpl finds and installs its own new releases from GitHub, the repository's releases (R12).
+Shrimpl finds and installs its own new releases from GitHub, the repository's releases (R12). Only
+the standard build does (R12.8); Google Play updates its build.
 
 - R14.1 A check asks GitHub's API for the latest release (`releases/latest`), as an anonymous client
   named "Shrimpl" that sends nothing about the user. A release is one tagged `v<version>` (R11.8) with

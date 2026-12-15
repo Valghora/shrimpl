@@ -28,7 +28,8 @@ DEFINITION = re.compile(r"^(?:#+\s+|\s*-\s+)([RT]\d+(?:\.\d+)*)\b")
 DOTTED = re.compile(r"\b([RT]\d+(?:\.\d+)+)\b")
 # Text the specs quote that is Android's, not ours, so no resource of ours has it.
 PLATFORM_TEXT = {"Install unknown apps", "Don't allow"}
-STRING_RESOURCES = ["shrimpl/src/main/res/values/strings.xml", "template/src/main/res/values/strings.xml"]
+STRING_RESOURCES = ["shrimpl/src/main/res/values/strings.xml", "shrimpl/src/standard/res/values/strings.xml",
+                    "shrimpl/src/play/res/values/strings.xml", "template/src/main/res/values/strings.xml"]
 # Dates belong in these documents (when a finding was made, a decision taken, a figure researched).
 DATED_DOCS = {"docs/BUILD_NOTES.md", "docs/TODO.md", "docs/GOOGLEBOOKS.md"}
 NARRATION = re.compile(

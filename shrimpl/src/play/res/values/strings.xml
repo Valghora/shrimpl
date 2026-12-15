@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Google Play build's own wording, where the standard build names what it leaves out (R12.8). -->
+<resources>
+    <string name="update_all_text">Android will ask you for permission to perform each update</string>
+</resources>

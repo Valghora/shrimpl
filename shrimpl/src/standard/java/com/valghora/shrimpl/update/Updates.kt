@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.update.Release
 import com.valghora.shrimpl.core.update.Releases
+import com.valghora.shrimpl.core.update.UpdateFrequency
 import com.valghora.shrimpl.install.InstallResult
 import com.valghora.shrimpl.install.Installers
 import java.io.File
@@ -21,35 +22,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** What the latest check found (R14.1). */
-sealed interface UpdateResult {
-    data object UpToDate : UpdateResult
-
-    data class Available(val release: Release) : UpdateResult
-
-    /** [reason] is shown under "Couldn't check for updates" or as the update's failure. */
-    data class Failed(val reason: String) : UpdateResult
-}
-
-/** What Shrimpl is doing about updates right now. */
-enum class UpdateWork { CHECKING, DOWNLOADING, INSTALLING }
-
-/**
- * The update status (R14.3): the latest check's [result] and when it ran ([lastChecked], epoch ms), a
- * check or update in progress ([work]), why the last update didn't install ([installError]), and the
- * version whose Home notice was dismissed.
- */
-data class UpdateStatus(
-    val lastChecked: Long? = null,
-    val result: UpdateResult? = null,
-    val work: UpdateWork? = null,
-    val installError: String? = null,
-    val dismissedCode: Int = 0,
-) {
-    /** The release the Home notice offers: one found and not dismissed (R14.4). */
-    val notice: Release? get() = (result as? UpdateResult.Available)?.release?.takeIf { it.code > dismissedCode }
-}
-
 /**
  * Shrimpl's own updates (docs/SHRIMPL_SPEC.md R14): checks GitHub's latest release, keeps what it
  * found across restarts, and downloads, checks and installs a newer one with the chosen install method.
@@ -62,13 +34,13 @@ class Updates(
     private val installedCode: Int,
     private val debug: Boolean,
     private val fetch: (String) -> Fetched = ::httpGet,
-) {
+) : SelfUpdates {
     private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("shrimpl_updates", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _status = MutableStateFlow(load())
 
-    val status: StateFlow<UpdateStatus> = _status.asStateFlow()
+    override val status: StateFlow<UpdateStatus> = _status.asStateFlow()
 
     /** The version code the background check last notified about, so each release notifies once (R14.5). */
     var notifiedCode: Int
@@ -85,12 +57,12 @@ class Updates(
     }
 
     /** Starts [check] in Shrimpl's own scope, so leaving the screen doesn't stop it. */
-    fun checkNow() {
+    override fun checkNow() {
         scope.launch { check() }
     }
 
     /** Hides [release]'s Home notice until a newer release (R14.4). */
-    fun dismiss(release: Release) {
+    override fun dismiss(release: Release) {
         prefs.edit { putInt(KEY_DISMISSED, release.code) }
         _status.update { it.copy(dismissedCode = release.code) }
     }
@@ -99,7 +71,7 @@ class Updates(
      * Downloads [release], checks it against its published SHA-256, and installs it with the chosen
      * method (R14.6). Shrimpl is replaced when the install succeeds; a failure is kept in [UpdateStatus.installError].
      */
-    fun install(release: Release) {
+    override fun install(release: Release) {
         if (_status.value.work != null) return
         scope.launch {
             val failure = when {
@@ -167,6 +139,8 @@ class Updates(
             Downloaded.Failed(appContext.getString(R.string.update_error_download))
         }
     }
+
+    override fun schedule(frequency: UpdateFrequency) = UpdateSchedule.apply(appContext, frequency)
 
     /** Records a check's [result] at [time]; also how tests put the status in a given state. */
     fun record(result: UpdateResult, time: Long) {

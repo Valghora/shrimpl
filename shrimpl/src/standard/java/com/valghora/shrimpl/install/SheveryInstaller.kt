@@ -10,13 +10,13 @@ import android.os.RemoteException
 import com.valghora.shrimpl.data.InstallMethod
 import java.io.File
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -29,30 +29,35 @@ import com.hamondev.shevery.api.SheveryPrivilege
 class SheveryInstaller(private val context: Context) : Installer {
     override val method = InstallMethod.SHEVERY
 
-    private val _state = MutableStateFlow(currentAvailability())
+    // Live availability: Shevery's binder arrives after app start, and permission can change.
+    private val state = MutableStateFlow(currentAvailability())
 
-    /** Live availability: Shevery's binder arrives after app start, and permission can change. */
-    val state: StateFlow<Availability> = _state.asStateFlow()
-
-    private val _permissionResults = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
-
-    /** The answers to [requestPermission]: true when granted. */
-    val permissionResults: SharedFlow<Boolean> = _permissionResults.asSharedFlow()
+    // The answers to Shevery's permission dialog: true when granted.
+    private val permissionResults = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
 
     init {
-        SheveryPrivilege.addBinderReceivedListenerSticky { _state.value = currentAvailability() }
-        SheveryPrivilege.addBinderDeadListener { _state.value = currentAvailability() }
+        SheveryPrivilege.addBinderReceivedListenerSticky { state.value = currentAvailability() }
+        SheveryPrivilege.addBinderDeadListener { state.value = currentAvailability() }
         SheveryPrivilege.addPermissionResultListener { _, result ->
-            _state.value = currentAvailability()
-            _permissionResults.tryEmit(result == PackageManager.PERMISSION_GRANTED)
+            state.value = currentAvailability()
+            permissionResults.tryEmit(result == PackageManager.PERMISSION_GRANTED)
         }
     }
 
-    override suspend fun availability(): Availability = currentAvailability().also { _state.value = it }
+    override suspend fun availability(): Availability = currentAvailability().also { state.value = it }
 
-    /** Shows Shevery's permission dialog; [state] updates with the answer. */
-    fun requestPermission() {
-        if (SheveryPrivilege.pingBinder()) SheveryPrivilege.requestPermission(PERMISSION_REQUEST)
+    override fun grantedWithoutAsking() = state.value == Availability.AVAILABLE
+
+    /** Shows Shevery's permission dialog when it is running and hasn't granted Shrimpl access yet. */
+    override suspend fun requestAccess(): Boolean = when (availability()) {
+        Availability.AVAILABLE -> true
+        Availability.UNAVAILABLE -> false
+        // Listens before asking, so an answer that comes at once isn't missed.
+        Availability.NEEDS_PERMISSION -> coroutineScope {
+            val answer = async(start = CoroutineStart.UNDISPATCHED) { permissionResults.first() }
+            SheveryPrivilege.requestPermission(PERMISSION_REQUEST)
+            answer.await()
+        }
     }
 
     override suspend fun install(apk: File): InstallResult = withService { service ->

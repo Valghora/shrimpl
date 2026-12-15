@@ -62,8 +62,8 @@ jobs:
       # APKs are built here too: the connected-test tasks would otherwise build them with the emulator running.
       - name: Build the APKs and test APKs
         run: >-
-          ./gradlew --console=plain :template:assembleDebug :shrimpl:assembleDebug
-          :template:assembleDebugAndroidTest :shrimpl:assembleDebugAndroidTest
+          ./gradlew --console=plain :template:assembleDebug :shrimpl:assembleStandardDebug
+          :template:assembleDebugAndroidTest :shrimpl:assembleStandardDebugAndroidTest
           -x :template:lintVitalRelease
 
       - name: Free memory for the emulator

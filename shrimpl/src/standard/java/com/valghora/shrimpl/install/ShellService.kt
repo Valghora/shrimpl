@@ -9,7 +9,7 @@ import kotlin.system.exitProcess
  * Shevery's user service (docs/SHRIMPL_SPEC.md R6.1): Shevery starts this class in its own process
  * as the shell user, so `pm` runs with the shell's install permissions and needs no prompt. Shevery
  * calls the constructor with Shrimpl's own package context, which gives the one caller allowed:
- * Shrimpl itself. R8 must keep that constructor (`src/main/keepRules/shell-service.keep`).
+ * Shrimpl itself. R8 must keep that constructor (`src/standard/keepRules/shell-service.keep`).
  */
 class ShellService(context: Context) : IShellService.Stub() {
     private val shrimplUid = context.applicationInfo.uid

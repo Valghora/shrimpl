@@ -128,12 +128,12 @@ jobs:
           SHRIMPL_RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           SHRIMPL_RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           SHRIMPL_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew --console=plain :shrimpl:assembleRelease
+        run: ./gradlew --console=plain :shrimpl:assembleStandardRelease
 
       # A release signed with the debug key could never update an installed release, so the job stops.
       - name: Signed with the release key
         run: |
-          apk=shrimpl/build/outputs/apk/release/shrimpl-release.apk
+          apk=shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
           certs=$("$apksigner" verify --print-certs "$apk")
           echo "$certs" | grep "certificate DN"
@@ -145,12 +145,12 @@ jobs:
       # R0 and 16 KB page alignment, as in the Android workflow.
       - name: Architecture-neutral APK
         run: |
-          scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/release/shrimpl-release.apk
-          scripts/check_page_alignment.sh shrimpl/build/outputs/apk/release/shrimpl-release.apk
+          scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk
+          scripts/check_page_alignment.sh shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk
 
       # R12.3: F-Droid ships this APK as it is and rejects extra signing blocks.
       - name: Signatures only in the signing block
-        run: scripts/check_signing_blocks.sh shrimpl/build/outputs/apk/release/shrimpl-release.apk
+        run: scripts/check_signing_blocks.sh shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk
 
       # The names Shrimpl's update check looks for (R14.1): shrimpl-<version>.apk and its .sha256.
       - name: Publish the release
@@ -161,7 +161,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/out"
           apk="shrimpl-$VERSION.apk"
-          cp shrimpl/build/outputs/apk/release/shrimpl-release.apk "$RUNNER_TEMP/out/$apk"
+          cp shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk "$RUNNER_TEMP/out/$apk"
           (cd "$RUNNER_TEMP/out" && sha256sum "$apk" > "$apk.sha256")
           # The first published release (none before it on GitHub) needs no change list.
           if [[ "$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=1" --jq length)" == 0 ]]; then

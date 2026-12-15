@@ -28,7 +28,8 @@ import java.util.concurrent.TimeUnit
  */
 class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val updates = applicationContext.container.updates
+        // Only the standard build schedules this worker, and its container always holds Updates.
+        val updates = applicationContext.container.updates as? Updates ?: return Result.success()
         val result = updates.check()
         if (result is UpdateResult.Available && result.release.code > updates.notifiedCode) {
             if (UpdateNotification.show(applicationContext, result.release)) updates.notifiedCode = result.release.code
@@ -39,19 +40,17 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
 
 /** Schedules the background check from Check for updates (R14.2); Disabled stops it. */
 object UpdateSchedule {
-    private const val WORK = "update-check"
-
     fun apply(context: Context, frequency: UpdateFrequency) {
         val work = WorkManager.getInstance(context)
         if (frequency == UpdateFrequency.DISABLED) {
-            work.cancelUniqueWork(WORK)
+            work.cancelUniqueWork(SelfUpdates.WORK)
             return
         }
         val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(frequency.hours, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         // UPDATE keeps the schedule's timing when nothing changed and takes a new frequency when it did.
-        work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
+        work.enqueueUniquePeriodicWork(SelfUpdates.WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 }
 
