@@ -703,7 +703,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   `scripts/check_signing_blocks.sh`.
 - R12.7 The F-Droid workflow, run by hand, builds the commit the way F-Droid will and fails when
   F-Droid's build wouldn't match ours (docs/fdroid/README.md). It builds Shrimpl's release APK as the
-  Release workflow does, signed with a key made for the run; lints the recipe in `docs/fdroid/` with
+  Release workflow does, signed with a key made for the run, and checks it as that workflow does (R0,
+  16 KB page alignment, extra signing blocks); lints the recipe in `docs/fdroid/` with
   fdroiddata's tools and fails when `fdroid rewritemeta` would change it; checks that the recipe's
   edits of this repository's files still apply; runs `fdroid build` of the commit in F-Droid's build
   image, as fdroiddata's CI does; scans F-Droid's APK; and compares the two APKs without their
