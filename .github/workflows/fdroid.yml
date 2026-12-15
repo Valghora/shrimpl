@@ -105,10 +105,6 @@ jobs:
         run: |
           grep -qF 'maven("https://raw.githubusercontent.com/HmnDev-Tech/Shevery-API/maven")' settings.gradle.kts \
             || { echo "::error::the recipe's mavenLocal() edit no longer matches settings.gradle.kts"; exit 1; }
-          if grep -qF 'signingConfig = signingConfigs.findByName("release")' shrimpl/build.gradle.kts; then
-            echo "::error::the recipe deletes this line of shrimpl/build.gradle.kts, which would break the build"
-            exit 1
-          fi
 
       - name: fdroidserver and fdroiddata
         run: |
@@ -160,8 +156,6 @@ jobs:
           recipe = yaml.load(open(path))
           build = recipe["Builds"][-1]
           build["versionName"], build["versionCode"], build["commit"] = name, code, os.environ["COMMIT"]
-          # R12.8: F-Droid builds the standard flavor; Gradle would build every flavor with "yes".
-          build["gradle"] = ["standard"]
           recipe["Builds"] = [build]
           recipe["CurrentVersion"], recipe["CurrentVersionCode"] = name, code
           recipe.pop("Binaries", None)

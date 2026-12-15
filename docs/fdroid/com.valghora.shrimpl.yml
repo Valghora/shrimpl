@@ -16,12 +16,13 @@ Repo: https://github.com/Valghora/shrimpl.git
 Binaries: https://github.com/Valghora/shrimpl/releases/download/v%v/shrimpl-%v.apk
 
 Builds:
-  - versionName: 1.2.8
-    versionCode: 128
-    commit: 64b1e1d5eea24fe62598a67541054e74436f3845
+  - versionName: 1.3.1
+    versionCode: 131
+    commit: 760a94778ec841be0f8a8ebe4da670ec1c8b2473
     subdir: shrimpl
+    # Shrimpl's build for GitHub, Obtainium and F-Droid; "play" is Google Play's (R12.8).
     gradle:
-      - yes
+      - standard
     srclibs:
       - SheveryAPI@v14.6.4
     prebuild:
@@ -38,9 +39,6 @@ Builds:
       - sed -i -e 
         's#maven("https://raw.githubusercontent.com/HmnDev-Tech/Shevery-API/maven")#mavenLocal()#'
         ../settings.gradle.kts
-      # v1.2.8 signed a release with the debug key when it had no release key. Later versions build it
-      # unsigned, and this line matches nothing in them.
-      - sed -i -e '/signingConfig = signingConfigs.findByName("release")/d' build.gradle.kts
 
 # SHA-256 of the release certificate (CN=Shrimpl): F-Droid ships the release APK when its own build matches it.
 AllowedAPKSigningKeys: 56737529a5fbc77239cbe9ae2e4d35055af9224a57b09e266dec331d402873dd
@@ -49,5 +47,5 @@ AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]\.[0-9]$
 UpdateCheckData: 
   gradle.properties|shrimpl\.appVersionCode=(\d+)|gradle.properties|shrimpl\.appVersion=(.+)
-CurrentVersion: 1.2.8
-CurrentVersionCode: 128
+CurrentVersion: 1.3.1
+CurrentVersionCode: 131
