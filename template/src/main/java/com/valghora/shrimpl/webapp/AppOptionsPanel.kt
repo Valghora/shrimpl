@@ -2,12 +2,14 @@ package com.valghora.shrimpl.webapp
 
 import android.app.Dialog
 import android.content.Context
+import android.content.res.Configuration
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.view.ContextThemeWrapper
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
@@ -15,6 +17,7 @@ import androidx.core.view.updatePadding
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -40,7 +43,8 @@ class OptionChoice(
 /**
  * The App options panel (docs/TEMPLATE_SPEC.md T5.8): the app's own options, which apply at once,
  * and Done. A bottom sheet in a compact window, a dialog in a wider one (the window
- * size class, never the device type). Built in code, like the rest of the template's UI (T3.1).
+ * size class, never the device type). Built in code, like the rest of the template's UI (T3.1). It
+ * takes the device's light or dark theme, not the app's Dark mode (T6.21), which is the site's.
  */
 object AppOptionsPanel {
     /** Below this width the panel is a bottom sheet, Material's compact window class. */
@@ -53,10 +57,25 @@ object AppOptionsPanel {
      */
     private const val TEXT_GAP_DP = 24
 
-    /** Shows the panel with [options]. Returns it, to dismiss later. */
-    fun show(context: Context, options: List<PanelOption>): Dialog {
+    /** Shows the panel with [options] over [activity]. Returns it, to dismiss later. */
+    fun show(activity: Context, options: List<PanelOption>): Dialog {
+        val context = deviceThemed(activity)
         val compact = context.resources.configuration.screenWidthDp < SHEET_BELOW_DP
         return if (compact) sheet(context, options) else dialog(context, options)
+    }
+
+    /**
+     * [activity] in the device's light or dark theme with the wallpaper's colors (T5.8): the activity
+     * itself takes the app's Dark mode (AppCompat's local night mode), which can be the opposite. It
+     * wraps the activity, so dialogs still attach to its window.
+     */
+    fun deviceThemed(activity: Context): Context {
+        val night = if (DarkTheme.deviceDark()) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        val override = Configuration().apply {
+            uiMode = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+        }
+        val themed = ContextThemeWrapper(activity, R.style.Theme_Wrapper).apply { applyOverrideConfiguration(override) }
+        return DynamicColors.wrapContextIfAvailable(themed)
     }
 
     private fun dialog(context: Context, options: List<PanelOption>): Dialog {

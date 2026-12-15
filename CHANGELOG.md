@@ -1,5 +1,17 @@
 # What's new in Shrimpl
 
+## 1.3.1
+
+### Changed
+
+- Shrimpl's own update offers say the update comes from GitHub.
+- Shrimpl no longer checks for its own updates unless you choose how often in Settings.
+- New apps block ads (Standard) and keep Dark mode off by default.
+
+### Fixed
+
+- App options in your apps follow your device's light or dark theme, whatever the app's Dark mode is.
+
 ## 1.2.8
 
 ### New

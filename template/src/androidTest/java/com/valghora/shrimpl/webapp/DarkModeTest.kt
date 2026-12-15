@@ -12,6 +12,7 @@ import com.google.android.material.color.MaterialColors
 import com.valghora.shrimpl.core.DarkMode
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,6 +87,40 @@ class DarkModeTest {
                 var actual = 0
                 scenario.onActivity { actual = MaterialColors.getColor(it, primary, 0) }
                 assertEquals("the app's primary color isn't the wallpaper's", "%08X".format(expected), "%08X".format(actual))
+            }
+        }
+    }
+
+    /**
+     * T5.8: App options keeps the device's light or dark theme, with the wallpaper's colors, when the
+     * app's Dark mode is set against the device (found on a device, 2026-12-14).
+     */
+    @Test
+    fun appOptionsFollowsTheDeviceWhateverDarkModeIs() {
+        val deviceDark = DarkTheme.deviceDark()
+        val mode = if (deviceDark) DarkMode.LIGHT else DarkMode.DARK
+        withProfile(WebApp.profile.copy(darkMode = mode)) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                answerPermissionPrompt("^allow$", 5_000)
+                val night = if (deviceDark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+                val config = Configuration(context.resources.configuration).apply {
+                    uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+                }
+                val device = ContextThemeWrapper(context.createConfigurationContext(config), R.style.Theme_Wrapper)
+                val surface = com.google.android.material.R.attr.colorSurfaceContainerHigh
+                val expected = MaterialColors.getColor(DynamicColors.wrapContextIfAvailable(device), surface, 0)
+                var panelNight = false
+                var actual = 0
+                var app = 0
+                scenario.onActivity {
+                    val panel = AppOptionsPanel.deviceThemed(it)
+                    panelNight = panel.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+                    actual = MaterialColors.getColor(panel, surface, 0)
+                    app = MaterialColors.getColor(it, surface, 0)
+                }
+                assertEquals("the panel's theme isn't the device's", deviceDark, panelNight)
+                assertEquals("the panel's surface isn't the device theme's", "%08X".format(expected), "%08X".format(actual))
+                assertNotEquals("the app's own theme didn't follow Dark mode", "%08X".format(expected), "%08X".format(app))
             }
         }
     }

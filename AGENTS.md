@@ -11,9 +11,11 @@ form factor; its primary users are on Googlebooks (Android laptops, not Chromebo
 | change any behavior | `docs/SHRIMPL_SPEC.md` (Shrimpl) or `docs/TEMPLATE_SPEC.md` (every web app), and `scripts/spec_map.sh <ID>` for each requirement it touches |
 | change UI | R1.1 of `docs/SHRIMPL_SPEC.md`, the adaptive skill (`.claude/skills/adaptive/SKILL.md` and the reference it names for the feature) and the accessibility skill (`.claude/skills/accessibility/`) |
 | decide anything about windows, panes or sizes | `docs/GOOGLEBOOKS.md`: size for those screens first |
+| add or change a feature a store may police (updates, install methods, permissions, a dependency) | `docs/STORES.md`: what each store allows |
 | depart from a spec, a guideline or a skill | `docs/DEVIATIONS.md`: it may already be decided; if not, it gets a row |
 | write or change tests | `docs/TESTING.md` |
 | touch the build, Gradle or a dependency | `docs/BUILD_NOTES.md` |
+| change releases, signing, CI, the F-Droid recipe, or anything a store polices | the store distribution skill (`.claude/skills/android-store-distribution/SKILL.md`) |
 | use a vendored skill | `docs/SKILLS.md`: which skill for which work |
 | set up a new machine | `scripts/setup_agent_env.sh` (`.agents/environment.json` points cloud agents to it; Claude Code's session-start hook runs it) |
 
@@ -94,9 +96,11 @@ same commit, and a deviation gets its row in the same commit.
 
 ```bash
 ./gradlew $GRADLE_FLAGS --console=plain :core:check :template:testDebugUnitTest :template:lintRelease \
-  :template:assembleRelease :shrimpl:testDebugUnitTest :shrimpl:lintRelease :shrimpl:assembleDebug
+  :template:assembleRelease :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest \
+  :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug
 scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk
-scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/debug/shrimpl-debug.apk
+scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
+scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
 scripts/check_comments.sh --diff origin/develop
 scripts/check_docs.py --diff origin/develop
 ```
@@ -126,17 +130,20 @@ pushes; it is required only before a merge into `main`.
      (`gh api -X POST repos/Valghora/shrimpl/actions/workflows/android.yml/dispatches -f ref=<branch>`)
      and merge when it is green on the branch's last commit. Pushes never run CI, so don't wait on it
      before then. The Emulator workflow isn't required here; dispatch it by hand only to try a test.
+     A branch that changes Gradle files, dependency versions or the F-Droid recipe also needs the
+     F-Droid workflow (R12.7) green: `.../workflows/fdroid.yml/dispatches -f ref=<branch>`.
 - **A merge to main, only when the owner says so** (a release):
   1. On develop, rename `## Unreleased` in `CHANGELOG.md` to `## <version>` (`shrimpl.appVersion`):
      that section is the release's notes (R12.6), and the Release workflow fails without it. Add its
      summary, at most 500 characters, as
      `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` for F-Droid (docs/fdroid/README.md).
-  2. Dispatch the Android and the Emulator workflow on `develop` (pushes never run CI):
-     `gh api -X POST repos/Valghora/shrimpl/actions/workflows/android.yml/dispatches -f ref=develop` and
-     `gh api -X POST repos/Valghora/shrimpl/actions/workflows/emulator.yml/dispatches -f ref=develop`.
+  2. Dispatch the Android, the Emulator and the F-Droid workflow on `develop` (pushes never run CI):
+     `gh api -X POST repos/Valghora/shrimpl/actions/workflows/android.yml/dispatches -f ref=develop`,
+     `gh api -X POST repos/Valghora/shrimpl/actions/workflows/emulator.yml/dispatches -f ref=develop` and
+     `gh api -X POST repos/Valghora/shrimpl/actions/workflows/fdroid.yml/dispatches -f ref=develop`.
      `docs/TESTING.md` says how to read a failure.
-  3. Merge `develop` into `main` only with both the Android and the Emulator workflow green on
-     `develop`'s last commit; if the commits since the Emulator run changed only docs and Markdown,
+  3. Merge `develop` into `main` only with the Android, the Emulator and the F-Droid workflow green
+     on `develop`'s last commit; if the commits since the Emulator run changed only docs and Markdown,
      the last commit that changed anything else counts for it. Main takes changes only through a
      pull request with the Build check passing (a skipped Build counts), so open one from `develop`
      (`gh api repos/Valghora/shrimpl/pulls -f head=develop -f base=main ...`) and merge it with a
@@ -149,10 +156,12 @@ pushes; it is required only before a merge into `main`.
      Nobody pushes tags (cloud agent sessions can't push them). "Merge into main" always means a release: if the version on develop
      is already released and the merge changes more than documentation, ask first.
 - **APK, only when asked** ("Build and push it, then send the APK"): run the Verify checks locally,
-  push the branch (no workflow run), and send `shrimpl-debug.apk`, built after deleting
-  `shrimpl/build/outputs/apk/debug/` (docs/BUILD_NOTES.md, "Debug APK size").
-- **Release APK, only when the owner asks for a release build:** `:shrimpl:assembleRelease` locally
-  (debug-key signed), then the R0 check on it. A published release comes only from the Release
+  push the branch (no workflow run), and send `shrimpl-standard-debug.apk`, built after deleting
+  `shrimpl/build/outputs/apk/standard/debug/` (docs/BUILD_NOTES.md, "Debug APK size"); the Play
+  build (R12.8) only when the owner asks for it.
+- **Release APK, only when the owner asks for a release build:**
+  `:shrimpl:assembleStandardRelease -Pshrimpl.signWithDebugKey=true` locally (without the property it is
+  unsigned), then the R0 check on it. A published release comes only from the Release
   workflow (R12.6), run by hand on main.
 - **Push back** before following an owner instruction that goes starkly against a standard (Android's
   adaptive and large-screen guidance, Material, accessibility such as WCAG, the vendored skills): say

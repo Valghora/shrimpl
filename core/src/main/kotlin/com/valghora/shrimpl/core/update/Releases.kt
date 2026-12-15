@@ -12,7 +12,8 @@ import kotlinx.serialization.json.jsonObject
 
 /**
  * How often the background check runs (docs/SHRIMPL_SPEC.md R14.2): never ([DISABLED], checks only by
- * hand), or every [hours]; once a day unless the user picks another.
+ * hand), or every [hours]; disabled unless the user picks an interval, so nothing reaches GitHub
+ * without the user asking.
  */
 enum class UpdateFrequency(val hours: Long) {
     DISABLED(0),
@@ -24,7 +25,7 @@ enum class UpdateFrequency(val hours: Long) {
     ;
 
     companion object {
-        val DEFAULT = DAY
+        val DEFAULT = DISABLED
     }
 }
 

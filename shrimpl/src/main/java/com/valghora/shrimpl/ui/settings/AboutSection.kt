@@ -26,10 +26,16 @@ import com.valghora.shrimpl.update.UpdateWork
  * The About section of Settings (docs/SHRIMPL_SPEC.md R14.3): Shrimpl's version, with the latest
  * update check and Check or Update, then Update check frequency: how often the background check runs or
  * Disabled. Choosing an interval or checking by hand asks for the notification permission the update
- * notification needs.
+ * notification needs. A build that a store updates shows the version alone (R12.8).
  */
 @Composable
 fun AboutSection(model: SettingsViewModel) {
+    if (!model.selfUpdates) {
+        SettingsSection(stringResource(R.string.settings_about)) {
+            SettingsItem(stringResource(R.string.update_current, BuildConfig.VERSION_NAME))
+        }
+        return
+    }
     val frequency by model.updateFrequency.collectAsStateWithLifecycle()
     val status by model.updateStatus.collectAsStateWithLifecycle()
     val context = LocalContext.current

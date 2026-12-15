@@ -18,6 +18,7 @@ import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.home.HomeScreen
 import com.valghora.shrimpl.ui.settings.SettingsScreen
 import com.valghora.shrimpl.update.UpdateResult
+import com.valghora.shrimpl.update.Updates
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -37,6 +38,7 @@ class UpdatesTest {
     val compose = createComposeRule()
 
     private val container get() = TestApps.app.container
+    private val updates get() = container.updates as Updates
     private val release = Release("1.9.9", 199, "https://example.com/a.apk", "https://example.com/a.apk.sha256", "https://example.com/r")
 
     @After
@@ -52,13 +54,13 @@ class UpdatesTest {
 
     private fun shows(text: String) = compose.onNodeWithText(text, substring = true).performScrollTo().assertExists()
 
-    /** R14.3: About's version row before any check, with Check, and a daily background check. */
+    /** R14.2, R14.3: About's version row before any check, with Check, and no background check. */
     @Test
-    fun aboutShowsTheVersionUncheckedAndDaily() {
+    fun aboutShowsTheVersionUncheckedAndDisabled() {
         settings()
         shows(string(R.string.update_current, BuildConfig.VERSION_NAME))
         shows(string(R.string.update_not_checked))
-        shows(string(R.string.update_frequency_day_detail))
+        shows(string(R.string.update_frequency_disabled_detail))
         compose.onNode(hasText(string(R.string.action_check)) and hasClickAction()).assertIsEnabled()
     }
 
@@ -84,7 +86,7 @@ class UpdatesTest {
     /** R14.3: a found release is offered with Update. */
     @Test
     fun aFoundReleaseIsOffered() {
-        container.updates.record(UpdateResult.Available(release), System.currentTimeMillis())
+        updates.record(UpdateResult.Available(release), System.currentTimeMillis())
         settings()
         shows(string(R.string.update_available))
         compose.onNode(hasText(string(R.string.action_update)) and hasClickAction()).assertExists()
@@ -93,7 +95,7 @@ class UpdatesTest {
     /** R14.3: up to date, the button checks again. */
     @Test
     fun upToDateOffersCheck() {
-        container.updates.record(UpdateResult.UpToDate, System.currentTimeMillis())
+        updates.record(UpdateResult.UpToDate, System.currentTimeMillis())
         settings()
         shows(string(R.string.update_up_to_date))
         compose.onNode(hasText(string(R.string.action_check)) and hasClickAction()).assertIsEnabled()
@@ -102,7 +104,7 @@ class UpdatesTest {
     /** R14.3: a failed check says so without a reason, and offers Retry. */
     @Test
     fun aFailedCheckOffersRetry() {
-        container.updates.record(UpdateResult.Failed(string(R.string.update_error_unreachable)), System.currentTimeMillis())
+        updates.record(UpdateResult.Failed(string(R.string.update_error_unreachable)), System.currentTimeMillis())
         settings()
         shows(string(R.string.update_failed))
         compose.onNodeWithText(string(R.string.update_error_unreachable), substring = true).assertDoesNotExist()
@@ -112,20 +114,20 @@ class UpdatesTest {
     /** R14.4: Home shows the found release until it is dismissed, and not again for that version. */
     @Test
     fun theHomeNoticeShowsUntilDismissed() {
-        container.updates.record(UpdateResult.Available(release), System.currentTimeMillis())
+        updates.record(UpdateResult.Available(release), System.currentTimeMillis())
         home()
         val notice = string(R.string.update_notice, "1.9.9")
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(notice)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(string(R.string.action_dismiss)).performClick()
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(notice)).fetchSemanticsNodes().isEmpty() }
-        assertEquals(199, container.updates.status.value.dismissedCode)
+        assertEquals(199, updates.status.value.dismissedCode)
     }
 
     /** R14.4: the notice also sits above a list of apps. */
     @Test
     fun theHomeNoticeSitsAboveTheApps() {
         TestApps.save()
-        container.updates.record(UpdateResult.Available(release), System.currentTimeMillis())
+        updates.record(UpdateResult.Available(release), System.currentTimeMillis())
         home()
         compose.awaitHome()
         compose.onNodeWithText(string(R.string.update_notice, "1.9.9")).assertExists()
@@ -134,7 +136,7 @@ class UpdatesTest {
     /** R14.4: up to date, Home shows no notice. */
     @Test
     fun noNoticeWhenUpToDate() {
-        container.updates.record(UpdateResult.UpToDate, System.currentTimeMillis())
+        updates.record(UpdateResult.UpToDate, System.currentTimeMillis())
         home()
         compose.waitForIdle()
         compose.onNodeWithText(string(R.string.update_notice, "1.9.9")).assertDoesNotExist()

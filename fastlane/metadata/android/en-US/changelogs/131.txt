@@ -1,0 +1,1 @@
+Update offers say they come from GitHub, and Shrimpl only checks for its own updates once you choose how often in Settings. New apps block ads (Standard) and keep Dark mode off by default. App options in your apps follow your device's light or dark theme, whatever the app's Dark mode is.

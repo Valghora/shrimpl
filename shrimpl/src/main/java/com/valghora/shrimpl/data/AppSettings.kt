@@ -168,7 +168,7 @@ class AppSettings(context: Context) {
         prefs.getString(KEY_UPDATE_FREQUENCY, null)?.let { runCatching { UpdateFrequency.valueOf(it) }.getOrNull() } ?: UpdateFrequency.DEFAULT,
     )
 
-    /** How often the background check runs, or Disabled (R14.2); once a day unless the user picked another. */
+    /** How often the background check runs, or Disabled (R14.2); Disabled unless the user picked an interval. */
     val updateFrequency: StateFlow<UpdateFrequency> = _updateFrequency.asStateFlow()
 
     /** Saves Check for updates (R14.2); the caller reschedules the background check. */

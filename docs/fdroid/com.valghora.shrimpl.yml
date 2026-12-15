@@ -16,18 +16,15 @@ Repo: https://github.com/Valghora/shrimpl.git
 Binaries: https://github.com/Valghora/shrimpl/releases/download/v%v/shrimpl-%v.apk
 
 Builds:
-  - versionName: 1.2.7
-    versionCode: 127
-    commit: 51b58fefcd60aa0074523214d52815ba428bf511
+  - versionName: 1.2.8
+    versionCode: 128
+    commit: 64b1e1d5eea24fe62598a67541054e74436f3845
     subdir: shrimpl
     gradle:
       - yes
     srclibs:
       - SheveryAPI@v14.6.4
     prebuild:
-      # Turns the Gradle daemon off. It doesn't help, as R8 9.5.29 itself gives either of two
-      # outputs; the recipe for 1.2.8 drops it (docs/BUILD_NOTES.md, "R8").
-      - echo org.gradle.daemon=false >> ../gradle.properties
       # Build Shevery-API from source: it is published only on its own GitHub-hosted Maven repo,
       # which F-Droid doesn't allow. Its demo, rish (native code) and server-shared modules aren't needed.
       - sed -i -e "/include ':demo'/d" -e "s/, ':rish'//" -e "/include ':server-shared'/d"
@@ -37,10 +34,12 @@ Builds:
       - sed -i -e 's#gradle-[0-9.rc-]*-bin.zip#gradle-9.9.4-bin.zip#' $$SheveryAPI$$/gradle/wrapper/gradle-wrapper.properties
       - gradle -p $$SheveryAPI$$ -PpublishLibrary=true :aidl:publishToMavenLocal :shared:publishToMavenLocal
         :api:publishToMavenLocal :provider:publishToMavenLocal
-      # Resolve Shevery from mavenLocal instead, and use only the standard Maven Central URL.
-      - sed -i -e 's#maven("https://raw.githubusercontent.com/HmnDev-Tech/Shevery-API/maven")#mavenLocal()#'
-        -e '/maven-central.storage-download.googleapis.com/d' ../settings.gradle.kts
-      # F-Droid signs the release itself; without a release key the build would sign with the debug key.
+      # Resolve Shevery from mavenLocal instead.
+      - sed -i -e 
+        's#maven("https://raw.githubusercontent.com/HmnDev-Tech/Shevery-API/maven")#mavenLocal()#'
+        ../settings.gradle.kts
+      # v1.2.8 signed a release with the debug key when it had no release key. Later versions build it
+      # unsigned, and this line matches nothing in them.
       - sed -i -e '/signingConfig = signingConfigs.findByName("release")/d' build.gradle.kts
 
 # SHA-256 of the release certificate (CN=Shrimpl): F-Droid ships the release APK when its own build matches it.
@@ -48,6 +47,7 @@ AllowedAPKSigningKeys: 56737529a5fbc77239cbe9ae2e4d35055af9224a57b09e266dec331d4
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]\.[0-9]$
-UpdateCheckData: gradle.properties|shrimpl\.appVersionCode=(\d+)|gradle.properties|shrimpl\.appVersion=(.+)
-CurrentVersion: 1.2.7
-CurrentVersionCode: 127
+UpdateCheckData: 
+  gradle.properties|shrimpl\.appVersionCode=(\d+)|gradle.properties|shrimpl\.appVersion=(.+)
+CurrentVersion: 1.2.8
+CurrentVersionCode: 128

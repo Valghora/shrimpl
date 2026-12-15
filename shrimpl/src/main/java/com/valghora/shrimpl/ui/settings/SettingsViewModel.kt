@@ -15,7 +15,6 @@ import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.SigningKeyStore
 import com.valghora.shrimpl.data.ThemeSetting
-import com.valghora.shrimpl.install.Availability
 import com.valghora.shrimpl.update.UpdateResult
 import com.valghora.shrimpl.update.UpdateStatus
 import java.io.IOException
@@ -35,7 +34,10 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val hapticFeedback: StateFlow<Boolean> = container.settings.hapticFeedback
     val badgeTheme: StateFlow<BadgeTheme> = container.settings.badgeTheme
     val updateFrequency: StateFlow<UpdateFrequency> = container.settings.updateFrequency
-    val updateStatus: StateFlow<UpdateStatus> = container.updates.status
+    val updateStatus: StateFlow<UpdateStatus> = container.updates?.status ?: UpdateStatus.NONE
+
+    /** Whether this build updates itself, so About offers Check and the check frequency (R14.3, R12.8). */
+    val selfUpdates: Boolean = container.updates != null
 
     /** Saves Check for updates and reschedules the background check, or stops it for Disabled (R14.2). */
     fun setUpdateFrequency(frequency: UpdateFrequency) {
@@ -44,24 +46,28 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** Check (R14.3). */
-    fun checkNow() = container.updates.checkNow()
+    fun checkNow() {
+        container.updates?.checkNow()
+    }
 
     /** Update (R14.6): installs the release the latest check found. */
     fun installUpdate() {
-        (updateStatus.value.result as? UpdateResult.Available)?.let { container.updates.install(it.release) }
+        (updateStatus.value.result as? UpdateResult.Available)?.let { container.updates?.install(it.release) }
     }
+
+    /** The install methods this build offers (R6.2, R12.8); Settings shows the choice only when there are two or more. */
+    val installMethods: List<InstallMethod> = container.installers.methods
 
     /** Where a root or Shevery access request stands (the Request Access button's states). */
     enum class Access { NOT_REQUESTED, REQUESTING, GRANTED, FAILED }
 
-    private val _rootAccess = MutableStateFlow(Access.NOT_REQUESTED)
-    val rootAccess: StateFlow<Access> = _rootAccess.asStateFlow()
-
     // Shevery can be checked without a prompt, so a permission granted earlier shows as Success.
-    private val _sheveryAccess = MutableStateFlow(
-        if (container.installers.shevery.state.value == Availability.AVAILABLE) Access.GRANTED else Access.NOT_REQUESTED,
-    )
-    val sheveryAccess: StateFlow<Access> = _sheveryAccess.asStateFlow()
+    private val access = installMethods.associateWith { method ->
+        MutableStateFlow(if (container.installers.of(method).grantedWithoutAsking()) Access.GRANTED else Access.NOT_REQUESTED)
+    }
+
+    /** Where [method]'s access request stands; only for a method in [installMethods]. */
+    fun access(method: InstallMethod): StateFlow<Access> = access.getValue(method)
 
     private val _fingerprint = MutableStateFlow<String?>(null)
 
@@ -103,11 +109,6 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     init {
         loadFingerprint()
-        viewModelScope.launch {
-            container.installers.shevery.permissionResults.collect { granted ->
-                if (_sheveryAccess.value == Access.REQUESTING) _sheveryAccess.value = if (granted) Access.GRANTED else Access.FAILED
-            }
-        }
     }
 
     /** Picks how web apps are installed; root and Shevery access are requested with [requestAccess]. */
@@ -115,24 +116,11 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Asks for root (the root manager's prompt) or Shevery (its permission dialog). */
     fun requestAccess(method: InstallMethod) {
-        when (method) {
-            InstallMethod.SESSION -> Unit
-            InstallMethod.ROOT -> viewModelScope.launch {
-                _rootAccess.value = Access.REQUESTING
-                val granted = container.installers.root.availability() == Availability.AVAILABLE
-                _rootAccess.value = if (granted) Access.GRANTED else Access.FAILED
-            }
-            InstallMethod.SHEVERY -> viewModelScope.launch {
-                val shevery = container.installers.shevery
-                when (shevery.availability()) {
-                    Availability.AVAILABLE -> _sheveryAccess.value = Access.GRANTED
-                    Availability.NEEDS_PERMISSION -> {
-                        _sheveryAccess.value = Access.REQUESTING
-                        shevery.requestPermission()
-                    }
-                    Availability.UNAVAILABLE -> _sheveryAccess.value = Access.FAILED
-                }
-            }
+        val state = access[method] ?: return
+        if (method == InstallMethod.SESSION) return
+        viewModelScope.launch {
+            state.value = Access.REQUESTING
+            state.value = if (container.installers.of(method).requestAccess()) Access.GRANTED else Access.FAILED
         }
     }
 

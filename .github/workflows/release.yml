@@ -13,8 +13,9 @@ on:
         type: boolean
         default: false
 
+# Only the job that publishes may write (it creates the release and its tag).
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}
@@ -32,7 +33,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       publish: ${{ steps.version.outputs.publish }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # shrimpl.appVersion names the release. A version already released (a merge to main that
       # changed only documentation) publishes nothing; a tag of it without a release is a mistake.
@@ -57,27 +58,52 @@ jobs:
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # Both changelogs exist before anything is built: the change log's section is the release's
+      # notes, and F-Droid shows the Fastlane changelog for the version code (docs/fdroid/README.md).
+      - name: Changelogs
+        if: steps.version.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          code=$(sed -n 's/^shrimpl.appVersionCode=//p' gradle.properties)
+          fastlane="fastlane/metadata/android/en-US/changelogs/$code.txt"
+          if ! grep -qx "## $VERSION" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section ## $VERSION"
+            exit 1
+          fi
+          if [[ ! -s "$fastlane" ]]; then
+            echo "::error::$fastlane is missing or empty"
+            exit 1
+          fi
+          # F-Droid's tools count bytes, not characters.
+          if (( $(wc -c < "$fastlane") > 500 )); then
+            echo "::error::$fastlane is over 500 bytes"
+            exit 1
+          fi
+
   release:
     name: Release
     needs: version
     if: needs.version.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       # Full history and tags: the notes list what merged since the previous release.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Cache Android SDK
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.ANDROID_HOME }}
           key: android-sdk-${{ runner.os }}-api37-${{ hashFiles('scripts/setup_android_sdk.sh') }}
@@ -102,12 +128,12 @@ jobs:
           SHRIMPL_RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           SHRIMPL_RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           SHRIMPL_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew --console=plain :shrimpl:assembleRelease
+        run: ./gradlew --console=plain :shrimpl:assembleStandardRelease
 
       # A release signed with the debug key could never update an installed release, so the job stops.
       - name: Signed with the release key
         run: |
-          apk=shrimpl/build/outputs/apk/release/shrimpl-release.apk
+          apk=shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
           certs=$("$apksigner" verify --print-certs "$apk")
           echo "$certs" | grep "certificate DN"
@@ -119,12 +145,12 @@ jobs:
       # R0 and 16 KB page alignment, as in the Android workflow.
       - name: Architecture-neutral APK
         run: |
-          scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/release/shrimpl-release.apk
-          scripts/check_page_alignment.sh shrimpl/build/outputs/apk/release/shrimpl-release.apk
+          scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk
+          scripts/check_page_alignment.sh shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk
 
       # R12.3: F-Droid ships this APK as it is and rejects extra signing blocks.
       - name: Signatures only in the signing block
-        run: scripts/check_signing_blocks.sh shrimpl/build/outputs/apk/release/shrimpl-release.apk
+        run: scripts/check_signing_blocks.sh shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk
 
       # The names Shrimpl's update check looks for (R14.1): shrimpl-<version>.apk and its .sha256.
       - name: Publish the release
@@ -135,7 +161,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/out"
           apk="shrimpl-$VERSION.apk"
-          cp shrimpl/build/outputs/apk/release/shrimpl-release.apk "$RUNNER_TEMP/out/$apk"
+          cp shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk "$RUNNER_TEMP/out/$apk"
           (cd "$RUNNER_TEMP/out" && sha256sum "$apk" > "$apk.sha256")
           # The first published release (none before it on GitHub) needs no change list.
           if [[ "$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=1" --jq length)" == 0 ]]; then
