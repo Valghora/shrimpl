@@ -78,7 +78,9 @@ class MainActivity : ComponentActivity() {
             ACTION_SHOW_UPDATES -> shortcuts.trySend(AppShortcut.SETTINGS)
             ACTION_INSTALL_UPDATE -> {
                 shortcuts.trySend(AppShortcut.SETTINGS)
-                (container.updates.status.value.result as? UpdateResult.Available)?.let { container.updates.install(it.release) }
+                container.updates?.let { updates ->
+                    (updates.status.value.result as? UpdateResult.Available)?.let { updates.install(it.release) }
+                }
             }
         }
     }

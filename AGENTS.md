@@ -96,9 +96,11 @@ same commit, and a deviation gets its row in the same commit.
 
 ```bash
 ./gradlew $GRADLE_FLAGS --console=plain :core:check :template:testDebugUnitTest :template:lintRelease \
-  :template:assembleRelease :shrimpl:testDebugUnitTest :shrimpl:lintRelease :shrimpl:assembleDebug
+  :template:assembleRelease :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest \
+  :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug
 scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk
-scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/debug/shrimpl-debug.apk
+scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
+scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
 scripts/check_comments.sh --diff origin/develop
 scripts/check_docs.py --diff origin/develop
 ```
@@ -154,10 +156,11 @@ pushes; it is required only before a merge into `main`.
      Nobody pushes tags (cloud agent sessions can't push them). "Merge into main" always means a release: if the version on develop
      is already released and the merge changes more than documentation, ask first.
 - **APK, only when asked** ("Build and push it, then send the APK"): run the Verify checks locally,
-  push the branch (no workflow run), and send `shrimpl-debug.apk`, built after deleting
-  `shrimpl/build/outputs/apk/debug/` (docs/BUILD_NOTES.md, "Debug APK size").
+  push the branch (no workflow run), and send `shrimpl-standard-debug.apk`, built after deleting
+  `shrimpl/build/outputs/apk/standard/debug/` (docs/BUILD_NOTES.md, "Debug APK size"); the Play
+  build (R12.8) only when the owner asks for it.
 - **Release APK, only when the owner asks for a release build:**
-  `:shrimpl:assembleRelease -Pshrimpl.signWithDebugKey=true` locally (without the property it is
+  `:shrimpl:assembleStandardRelease -Pshrimpl.signWithDebugKey=true` locally (without the property it is
   unsigned), then the R0 check on it. A published release comes only from the Release
   workflow (R12.6), run by hand on main.
 - **Push back** before following an owner instruction that goes starkly against a standard (Android's

@@ -38,8 +38,10 @@ the same branch of this repository.
    locally); `rewritemeta` must leave both files unchanged.
 3. Keep `commit` a full hash, not a tag: fdroiddata asks for it.
 
-New releases need no change: F-Droid's update check finds each `v<version>` tag and adds its build
-(Update checks, below).
+New releases need no change, with one exception: F-Droid's update check finds each `v<version>` tag
+and adds its build (Update checks, below), copied from the last build entry. From 1.3.1 Shrimpl has a
+build for each store (R12.8), so the first build entry for 1.3.1 or later needs `gradle:` set to
+`standard` instead of `yes`, which would build every flavor; the entries copied from it keep that.
 
 ## The F-Droid workflow
 
@@ -48,9 +50,10 @@ for the commit it runs on: `fdroid lint`, `fdroid rewritemeta` (no changes allow
 `fdroid build` in F-Droid's build image, with the last build entry moved to this commit and version
 and without `Binaries`. It then checks F-Droid's APK with `fdroid scanner` and compares it with our
 release APK, built as the Release workflow builds it but signed with a key made for the run, using
-`apksigcopier compare --unsigned`: F-Droid publishes our signed APK only when that holds. It also
-fails when a recipe line that edits this repository's files would stop matching. Run it on a branch
-that changes Gradle files, dependency versions or the recipe, and on `develop` before a release
+`apksigcopier compare --unsigned`: F-Droid publishes our signed APK only when that holds. The moved
+build entry builds the `standard` flavor (`gradle:` set to `standard`, R12.8), as the next one in
+fdroiddata must. It also fails when a recipe line that edits this repository's files would stop
+matching. Run it on a branch that changes Gradle files, dependency versions or the recipe, and on `develop` before a release
 (R12.5). On a failure, the `fdroid-build` artifact holds both APKs and the build log;
 `.claude/skills/android-store-distribution/scripts/compare_apks.py` lists what differs.
 

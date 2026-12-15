@@ -65,6 +65,7 @@ import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.TooltipIconButton
 import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.theme.AppShapes
+import kotlinx.coroutines.flow.StateFlow
 
 /** Shrimpl's settings page (docs/SHRIMPL_SPEC.md R2.5). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,8 +79,6 @@ fun SettingsScreen(inPane: Boolean, onBack: () -> Unit) {
     val resolveOnTap by model.resolveOnTap.collectAsStateWithLifecycle()
     val hapticFeedback by model.hapticFeedback.collectAsStateWithLifecycle()
     val badgeTheme by model.badgeTheme.collectAsStateWithLifecycle()
-    val rootAccess by model.rootAccess.collectAsStateWithLifecycle()
-    val sheveryAccess by model.sheveryAccess.collectAsStateWithLifecycle()
     val fingerprint by model.fingerprint.collectAsStateWithLifecycle()
     val message by model.message.collectAsStateWithLifecycle()
     val pendingRestore by model.pendingRestore.collectAsStateWithLifecycle()
@@ -167,25 +166,24 @@ fun SettingsScreen(inPane: Boolean, onBack: () -> Unit) {
                     )
                 }
 
-                SettingsSection(stringResource(R.string.settings_install)) {
-                    DropdownItem(
-                        stringResource(R.string.install_method),
-                        method,
-                        listOf(
-                            InstallMethod.SESSION to stringResource(R.string.install_session),
-                            InstallMethod.SHEVERY to stringResource(R.string.install_shevery),
-                            InstallMethod.ROOT to stringResource(R.string.install_root),
-                        ),
-                        model::selectMethod,
-                        summary = stringResource(methodDetail(method)),
-                    )
-                    when (method) {
-                        InstallMethod.SESSION -> Unit
-                        InstallMethod.SHEVERY -> AccessItem(R.string.request_shevery, R.string.request_shevery_detail, R.string.request_shevery_failed, sheveryAccess) {
-                            model.requestAccess(InstallMethod.SHEVERY)
-                        }
-                        InstallMethod.ROOT -> AccessItem(R.string.request_root, null, R.string.request_root_failed, rootAccess) {
-                            model.requestAccess(InstallMethod.ROOT)
+                // R6.2, R12.8: a build with only the system installer has nothing to choose.
+                if (model.installMethods.size > 1) {
+                    SettingsSection(stringResource(R.string.settings_install)) {
+                        DropdownItem(
+                            stringResource(R.string.install_method),
+                            method,
+                            model.installMethods.map { it to stringResource(methodLabel(it)) },
+                            model::selectMethod,
+                            summary = stringResource(methodDetail(method)),
+                        )
+                        when (method) {
+                            InstallMethod.SESSION -> Unit
+                            InstallMethod.SHEVERY -> AccessItem(R.string.request_shevery, R.string.request_shevery_detail, R.string.request_shevery_failed, model.access(method)) {
+                                model.requestAccess(InstallMethod.SHEVERY)
+                            }
+                            InstallMethod.ROOT -> AccessItem(R.string.request_root, null, R.string.request_root_failed, model.access(method)) {
+                                model.requestAccess(InstallMethod.ROOT)
+                            }
                         }
                     }
                 }
@@ -287,7 +285,8 @@ fun SettingsScreen(inPane: Boolean, onBack: () -> Unit) {
  * state, so it doesn't move.
  */
 @Composable
-private fun AccessItem(title: Int, detail: Int?, failed: Int, access: SettingsViewModel.Access, onRequest: () -> Unit) {
+private fun AccessItem(title: Int, detail: Int?, failed: Int, state: StateFlow<SettingsViewModel.Access>, onRequest: () -> Unit) {
+    val access by state.collectAsStateWithLifecycle()
     val (background, content) = when (access) {
         SettingsViewModel.Access.GRANTED -> Tone.SUCCESS.container to Tone.SUCCESS.content
         SettingsViewModel.Access.FAILED -> Tone.ERROR.container to Tone.ERROR.content
@@ -337,6 +336,12 @@ private val CopyIcon: ImageVector = ImageVector.Builder("ContentCopy", 24.dp, 24
         fill = SolidColor(Color.Black),
     )
     .build()
+
+private fun methodLabel(method: InstallMethod) = when (method) {
+    InstallMethod.SESSION -> R.string.install_session
+    InstallMethod.SHEVERY -> R.string.install_shevery
+    InstallMethod.ROOT -> R.string.install_root
+}
 
 private fun methodDetail(method: InstallMethod) = when (method) {
     InstallMethod.SESSION -> R.string.install_session_detail

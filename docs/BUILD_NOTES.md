@@ -120,7 +120,8 @@ Java 17 bytecode.
 ## R8
 
 Both apps use the AGP 9.3+ `optimization { enable = true }` block. Shrimpl's one keep rule (the Shevery
-shell service) is in `shrimpl/src/main/keepRules/`; every broad rule comes from a library or AGP's
+shell service) is in `shrimpl/src/standard/keepRules/`, since only the standard flavor has the service:
+AGP reads each source set's `keepRules` folder, so a flavor's rules apply to its builds alone; every broad rule comes from a library or AGP's
 defaults (r8-analyzer skill, 2026-11-01).
 
 AGP runs R8 9.6.1 (`r8` in `gradle/libs.versions.toml`, on the root build script's classpath) instead of
@@ -176,5 +177,6 @@ checks the release APK with `scripts/check_signing_blocks.sh` (R12.3).
 
 AGP packages debug APKs incrementally and leaves replaced entries' space behind as gaps: after many
 builds in one checkout the APK reached 62 MB for 35 MB of entries. Delete
-`shrimpl/build/outputs/apk/debug/` before `:shrimpl:assembleDebug`. A clean debug APK is about 35 MB,
+`shrimpl/build/outputs/apk/standard/debug/` before `:shrimpl:assembleStandardDebug` (and the `play`
+folder before the Play build's). A clean debug APK is about 35 MB,
 almost all of it unshrunk dex stored uncompressed; the release build shrinks and compresses it.

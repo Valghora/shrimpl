@@ -1,0 +1,60 @@
+package com.valghora.shrimpl.store
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import com.valghora.shrimpl.R
+import com.valghora.shrimpl.data.InstallMethod
+import com.valghora.shrimpl.ui.TestApps
+import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.settings.SettingsScreen
+import com.valghora.shrimpl.update.Updates
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * docs/SHRIMPL_SPEC.md R12.8: the standard build (GitHub, Obtainium, F-Droid) has all three install
+ * methods (R6.1), its own updates (R14), and the manifest entries they need.
+ */
+@Config(qualifiers = "w420dp-h900dp")
+@RunWith(RobolectricTestRunner::class)
+class StandardBuildTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val app get() = TestApps.app
+
+    @Test
+    fun offersEveryInstallMethodAndUpdatesItself() {
+        assertEquals(InstallMethod.entries, app.container.installers.methods)
+        assertTrue(app.container.updates is Updates)
+    }
+
+    @Test
+    fun manifestHasSheveryAndTheUpdateNotification() {
+        val permissions = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
+        assertTrue(SHEVERY_PERMISSION in permissions)
+        assertTrue(Manifest.permission.POST_NOTIFICATIONS in permissions)
+        assertNotNull(app.packageManager.resolveContentProvider("${app.packageName}.shevery", 0))
+    }
+
+    @Test
+    fun settingsOfferTheInstallMethodAndUpdateChecks() {
+        compose.setContent { MaterialTheme { SettingsScreen(inPane = false, onBack = {}) } }
+        compose.onNodeWithText(string(R.string.install_method)).performScrollTo().assertExists()
+        compose.onNodeWithText(string(R.string.update_check)).performScrollTo().assertExists()
+    }
+
+    private companion object {
+        const val SHEVERY_PERMISSION = "com.hamondev.shevery.permission.PRIVILEGED_API"
+    }
+}

@@ -323,15 +323,4 @@
     <string name="update_downloading">Downloading…</string>
     <string name="update_installing">Installing…</string>
     <string name="update_notice">Shrimpl %1$s is available on GitHub. Update to get the latest fixes and features.</string>
-    <string name="update_channel">Updates</string>
-    <string name="update_notification_title">Shrimpl %1$s is available on GitHub</string>
-    <string name="update_notification_text">Select to see what\'s new</string>
-    <string name="update_error_debug">Debug builds can\'t install a release. Install the release APK from GitHub instead.</string>
-    <string name="update_error_unknown_sources">Allow Shrimpl to install apps, then try again</string>
-    <string name="update_error_unreachable">Couldn\'t reach GitHub</string>
-    <string name="update_error_no_release">No release is published yet</string>
-    <string name="update_error_http">GitHub answered with HTTP %1$d</string>
-    <string name="update_error_no_apk">The latest release has no Shrimpl APK</string>
-    <string name="update_error_download">The download failed</string>
-    <string name="update_error_checksum">The download doesn\'t match its checksum</string>
 </resources>

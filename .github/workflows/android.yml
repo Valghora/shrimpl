@@ -146,27 +146,36 @@ jobs:
           ./gradlew --console=plain :template:testDebugUnitTest :template:lintRelease :template:assembleRelease
           -x :template:lintVitalRelease
 
+      # R12.8: both store builds, so each runs the shared tests plus what it alone must (or must not) have.
       - name: Shrimpl tests
-        run: ./gradlew --console=plain :shrimpl:testDebugUnitTest -x :template:lintVitalRelease
+        run: >-
+          ./gradlew --console=plain :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest
+          -x :template:lintVitalRelease
 
       # Release lint covers all of Shrimpl's code: it has no debug-only sources (test tags switch off
       # at run time, R13).
       - name: Shrimpl lint
-        run: ./gradlew --console=plain :shrimpl:lintRelease -x :template:lintVitalRelease
+        run: >-
+          ./gradlew --console=plain :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease
+          -x :template:lintVitalRelease
 
       # Shrimpl is tested as a debug build; its release APK is built by the Release workflow (R12.6).
       # The template's release APK is always built: Shrimpl bundles it in every build.
       - name: Shrimpl APK
-        run: ./gradlew --console=plain :shrimpl:assembleDebug -x :template:lintVitalRelease
+        run: >-
+          ./gradlew --console=plain :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug
+          -x :template:lintVitalRelease
 
       # R0: no APK may need a translation layer on ARM or x86 devices. The template (and so every web
       # app built from it) has no native code; Shrimpl's third-party libraries must cover all four ABIs.
       - name: Architecture-neutral APKs
         run: |
           scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk
-          scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/debug/shrimpl-debug.apk
+          scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
+          scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
           # Android 15+ devices may use 16 KB memory pages; a library that isn't aligned for them can't load.
-          scripts/check_page_alignment.sh template/build/outputs/apk/release/template-release-unsigned.apk shrimpl/build/outputs/apk/debug/shrimpl-debug.apk
+          scripts/check_page_alignment.sh template/build/outputs/apk/release/template-release-unsigned.apk \
+            shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
 
       # Test and lint reports, to read what failed.
       - name: Upload reports

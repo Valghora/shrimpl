@@ -31,13 +31,13 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     val records: StateFlow<List<WebAppRecord>> = container.store.records
 
     /** Shrimpl's update status; its notice shows a found release until dismissed (R14.4). */
-    val updates: StateFlow<UpdateStatus> = container.updates.status
+    val updates: StateFlow<UpdateStatus> = container.updates?.status ?: UpdateStatus.NONE
 
     /** Update on the Home notice (R14.6). */
-    fun installUpdate(release: Release) = container.updates.install(release)
+    fun installUpdate(release: Release) = container.updates?.install(release)
 
     /** Dismiss on the Home notice: hidden until a newer release (R14.4). */
-    fun dismissUpdate(release: Release) = container.updates.dismiss(release)
+    fun dismissUpdate(release: Release) = container.updates?.dismiss(release)
 
     private val _installed = MutableStateFlow<Map<String, InstalledApp>>(emptyMap())
 
