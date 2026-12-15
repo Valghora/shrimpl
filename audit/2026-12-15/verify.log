@@ -1,0 +1,316 @@
+
+Welcome to Gradle 9.9.4!
+
+Here are the highlights of this release:
+ - Performance improvements for Kotlin DSL compilation
+ - Test filtering for non-method JUnit Platform tests
+ - Wrapper settings preserved on upgrade
+ - Predefined groups in the Problems API
+
+For more details see https://docs.gradle.org/9.9.4/release-notes.html
+
+Calculating task graph as no cached configuration is available for tasks: :core:check :template:testDebugUnitTest :template:lintRelease :template:assembleRelease :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug
+Checking the license for package Android SDK Build-Tools 36 in /opt/android-sdk/licenses
+License for package Android SDK Build-Tools 36 accepted.
+Preparing "Install Android SDK Build-Tools 36 v.36.0.0".
+"Install Android SDK Build-Tools 36 v.36.0.0" ready.
+Installing Android SDK Build-Tools 36 in /opt/android-sdk/build-tools/36.0.0
+"Install Android SDK Build-Tools 36 v.36.0.0" complete.
+"Install Android SDK Build-Tools 36 v.36.0.0" finished.
+[=========                              ] 25%                                   
+
+
+
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :template:preBuild UP-TO-DATE
+> Task :template:preReleaseBuild UP-TO-DATE
+> Task :core:processResources NO-SOURCE
+> Task :core:processTestResources
+> Task :template:generateReleaseResources
+> Task :template:packageReleaseResources
+> Task :template:mergeReleaseJniLibFolders
+> Task :template:checkReleaseDuplicateClasses
+> Task :template:processReleaseNavigationResources
+> Task :template:javaPreCompileRelease
+> Task :template:mergeReleaseArtProfile
+> Task :template:mapReleaseSourceSetPaths
+> Task :template:compileReleaseNavigationResources
+> Task :template:checkReleaseAarMetadata
+> Task :template:createReleaseCompatibleScreenManifests
+> Task :template:extractDeepLinksRelease
+> Task :template:parseReleaseLocalResources
+> Task :template:processReleaseMainManifest
+> Task :template:processReleaseManifest
+> Task :template:processReleaseManifestForPackage
+> Task :template:extractProguardFiles
+> Task :template:mergeReleaseStartupProfile
+> Task :template:generateReleaseAssets UP-TO-DATE
+> Task :template:generateReleaseRFile
+> Task :template:extractReleaseVersionControlInfo
+> Task :template:mergeReleaseAssets
+> Task :template:compressReleaseAssets
+> Task :template:writeReleaseAppMetadata
+> Task :template:collectReleaseDependencies
+> Task :template:writeReleaseSigningConfigVersions
+> Task :template:preDebugBuild UP-TO-DATE
+> Task :template:generateDebugResources FROM-CACHE
+> Task :template:packageDebugResources
+> Task :template:processDebugNavigationResources FROM-CACHE
+> Task :template:parseDebugLocalResources FROM-CACHE
+> Task :template:sdkReleaseDependencyData
+> Task :template:generateDebugRFile FROM-CACHE
+> Task :template:javaPreCompileDebug FROM-CACHE
+> Task :template:mapDebugSourceSetPaths
+> Task :template:compileDebugNavigationResources FROM-CACHE
+> Task :template:checkDebugAarMetadata
+> Task :template:createDebugCompatibleScreenManifests
+> Task :template:extractDeepLinksDebug FROM-CACHE
+> Task :template:processDebugMainManifest
+> Task :template:processDebugManifest
+> Task :template:processDebugManifestForPackage
+> Task :template:preDebugUnitTestBuild UP-TO-DATE
+> Task :template:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :shrimpl:preBuild UP-TO-DATE
+> Task :shrimpl:preStandardDebugBuild UP-TO-DATE
+> Task :template:mergeDebugResources
+> Task :template:mergeReleaseResources
+> Task :template:processReleaseResources
+> Task :shrimpl:generateStandardDebugBuildConfig
+> Task :template:processDebugResources
+> Task :shrimpl:generateStandardDebugResources
+> Task :shrimpl:packageStandardDebugResources
+> Task :shrimpl:javaPreCompileStandardDebug FROM-CACHE
+> Task :shrimpl:processStandardDebugNavigationResources
+> Task :shrimpl:checkStandardDebugAarMetadata
+> Task :shrimpl:mapStandardDebugSourceSetPaths
+> Task :shrimpl:compileStandardDebugNavigationResources FROM-CACHE
+> Task :shrimpl:parseStandardDebugLocalResources
+> Task :shrimpl:compileStandardDebugAidl
+> Task :shrimpl:createStandardDebugCompatibleScreenManifests
+> Task :shrimpl:extractDeepLinksStandardDebug
+> Task :shrimpl:generateStandardDebugRFile
+> Task :shrimpl:preStandardDebugUnitTestBuild UP-TO-DATE
+> Task :shrimpl:javaPreCompileStandardDebugUnitTest FROM-CACHE
+> Task :shrimpl:bundleStandardDebugChangelog
+> Task :shrimpl:generateStandardDebugAssets UP-TO-DATE
+> Task :shrimpl:prepareRobolectricRuntime
+> Task :shrimpl:prePlayDebugBuild UP-TO-DATE
+> Task :shrimpl:processStandardDebugMainManifest
+> Task :shrimpl:compilePlayDebugAidl NO-SOURCE
+> Task :shrimpl:processStandardDebugManifest
+> Task :shrimpl:processStandardDebugManifestForPackage
+> Task :shrimpl:generatePlayDebugBuildConfig
+> Task :shrimpl:generatePlayDebugResources
+> Task :shrimpl:packagePlayDebugResources
+> Task :shrimpl:processPlayDebugNavigationResources
+> Task :shrimpl:parsePlayDebugLocalResources
+> Task :shrimpl:generatePlayDebugRFile
+> Task :shrimpl:javaPreCompilePlayDebug FROM-CACHE
+> Task :shrimpl:checkPlayDebugAarMetadata
+> Task :shrimpl:mapPlayDebugSourceSetPaths
+> Task :shrimpl:compilePlayDebugNavigationResources FROM-CACHE
+
+> Task :shrimpl:mergeStandardDebugUnitTestManifest
+/home/user/shrimpl/shrimpl/src/standard/AndroidManifest.xml Warning:
+	meta-data#androidx.work.WorkManagerInitializer was tagged at AndroidManifest.xml:0 to remove other declarations but no other declaration present
+
+> Task :shrimpl:processStandardDebugUnitTestManifest
+> Task :shrimpl:createPlayDebugCompatibleScreenManifests
+> Task :shrimpl:extractDeepLinksPlayDebug FROM-CACHE
+> Task :shrimpl:processPlayDebugMainManifest
+> Task :shrimpl:processPlayDebugManifest
+> Task :shrimpl:processPlayDebugManifestForPackage
+> Task :shrimpl:prePlayDebugUnitTestBuild UP-TO-DATE
+> Task :shrimpl:javaPreCompilePlayDebugUnitTest FROM-CACHE
+> Task :shrimpl:bundlePlayDebugChangelog
+> Task :shrimpl:generatePlayDebugAssets UP-TO-DATE
+
+> Task :shrimpl:mergePlayDebugUnitTestManifest
+/home/user/shrimpl/shrimpl/src/main/AndroidManifest.xml:57:13-60:39 Warning:
+	meta-data#androidx.work.WorkManagerInitializer was tagged at AndroidManifest.xml:57 to remove other declarations but no other declaration present
+
+> Task :shrimpl:processPlayDebugUnitTestManifest
+> Task :shrimpl:preStandardReleaseBuild UP-TO-DATE
+> Task :shrimpl:compileStandardReleaseAidl FROM-CACHE
+> Task :shrimpl:generateStandardReleaseBuildConfig
+> Task :shrimpl:generateStandardReleaseResources
+> Task :shrimpl:packageStandardReleaseResources
+> Task :shrimpl:processStandardReleaseNavigationResources
+> Task :shrimpl:parseStandardReleaseLocalResources
+> Task :shrimpl:generateStandardReleaseRFile FROM-CACHE
+> Task :shrimpl:javaPreCompileStandardRelease FROM-CACHE
+> Task :shrimpl:extractProguardFiles
+> Task :shrimpl:extractDeepLinksStandardRelease
+> Task :shrimpl:processStandardReleaseMainManifest
+> Task :shrimpl:prePlayReleaseBuild UP-TO-DATE
+> Task :shrimpl:compilePlayReleaseAidl NO-SOURCE
+> Task :shrimpl:generatePlayReleaseBuildConfig
+> Task :shrimpl:generatePlayReleaseResources
+> Task :shrimpl:packagePlayReleaseResources
+> Task :shrimpl:processPlayReleaseNavigationResources
+> Task :shrimpl:parsePlayReleaseLocalResources
+> Task :shrimpl:generatePlayReleaseRFile FROM-CACHE
+> Task :shrimpl:javaPreCompilePlayRelease FROM-CACHE
+> Task :shrimpl:extractDeepLinksPlayRelease FROM-CACHE
+> Task :shrimpl:processPlayReleaseMainManifest
+> Task :shrimpl:mergeStandardDebugNativeDebugMetadata NO-SOURCE
+> Task :shrimpl:mergeStandardDebugResources
+> Task :shrimpl:processStandardDebugResources
+> Task :shrimpl:mergePlayDebugResources
+> Task :shrimpl:generateStandardDebugGlobalSynthetics
+> Task :shrimpl:desugarStandardDebugFileDependencies
+> Task :shrimpl:mergeStandardDebugJniLibFolders
+> Task :shrimpl:validateSigningStandardDebug
+> Task :shrimpl:writeStandardDebugAppMetadata
+> Task :shrimpl:writeStandardDebugSigningConfigVersions
+> Task :shrimpl:mergePlayDebugNativeDebugMetadata NO-SOURCE
+> Task :shrimpl:checkStandardDebugDuplicateClasses
+> Task :shrimpl:generatePlayDebugGlobalSynthetics FROM-CACHE
+> Task :shrimpl:checkPlayDebugDuplicateClasses
+> Task :shrimpl:desugarPlayDebugFileDependencies FROM-CACHE
+> Task :shrimpl:processPlayDebugResources
+> Task :core:compileKotlin
+> Task :core:compileJava NO-SOURCE
+> Task :core:classes UP-TO-DATE
+> Task :core:jar
+> Task :shrimpl:mergeExtDexStandardDebug
+> Task :shrimpl:mergeExtDexPlayDebug
+> Task :shrimpl:mergePlayDebugJniLibFolders
+> Task :template:mergeReleaseNativeLibs NO-SOURCE
+> Task :template:stripReleaseDebugSymbols NO-SOURCE
+> Task :template:extractReleaseNativeSymbolTables NO-SOURCE
+> Task :template:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :core:compileTestKotlin
+> Task :core:compileTestJava NO-SOURCE
+> Task :core:testClasses
+> Task :template:compileReleaseKotlin
+> Task :template:compileReleaseJavaWithJavac NO-SOURCE
+> Task :template:mergeReleaseGeneratedProguardFiles
+> Task :template:compressReleaseJavaRes
+> Task :template:expandReleaseArtProfileWildcards
+> Task :template:mergeReleaseJavaResource
+> Task :template:generateReleaseLintVitalReportModel
+> Task :template:generateReleaseLintReportModel
+> Task :template:compileDebugKotlin
+> Task :template:compileDebugJavaWithJavac NO-SOURCE
+> Task :template:bundleDebugClassesToRuntimeJar
+> Task :template:bundleDebugClassesToCompileJar
+> Task :template:compileDebugUnitTestKotlin
+> Task :template:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :template:compressDebugJavaRes FROM-CACHE
+> Task :template:compressDebugUnitTestJavaRes FROM-CACHE
+> Task :template:extractDebugUnitTestJavaRes
+
+> Task :template:testDebugUnitTest
+
+> Task :template:minifyReleaseWithR8
+> Task :template:lintVitalAnalyzeRelease
+> Task :template:lintAnalyzeRelease
+> Task :shrimpl:compileStandardDebugKotlin
+> Task :shrimpl:compileStandardDebugJavaWithJavac
+> Task :shrimpl:bundleStandardDebugClassesToRuntimeJar
+> Task :shrimpl:bundleStandardDebugClassesToCompileJar
+> Task :template:compileReleaseArtProfile
+> Task :template:lintVitalReportRelease SKIPPED
+> Task :template:lintVitalRelease SKIPPED
+> Task :shrimpl:compressStandardDebugJavaRes
+> Task :template:convertShrunkResourcesToBinaryRelease
+> Task :template:optimizeReleaseResources
+> Task :template:packageRelease
+> Task :template:createReleaseApkListingFileRedirect
+> Task :template:assembleRelease
+
+> Task :core:test
+
+> Task :shrimpl:compileStandardDebugUnitTestKotlin
+> Task :shrimpl:compileStandardDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :shrimpl:compressStandardDebugUnitTestJavaRes
+> Task :shrimpl:extractStandardDebugUnitTestJavaRes
+> Task :shrimpl:bundleStandardDebugTemplate
+> Task :shrimpl:mergeStandardDebugAssets
+> Task :shrimpl:packageStandardDebugUnitTestForUnitTest
+> Task :shrimpl:generateStandardDebugUnitTestConfig
+> Task :shrimpl:compilePlayDebugKotlin
+> Task :core:jacocoTestCoverageVerification
+> Task :core:check
+> Task :shrimpl:compressPlayDebugJavaRes FROM-CACHE
+> Task :shrimpl:bundlePlayDebugTemplate
+> Task :shrimpl:mergePlayDebugAssets
+> Task :shrimpl:packagePlayDebugUnitTestForUnitTest
+> Task :shrimpl:compilePlayDebugJavaWithJavac
+> Task :shrimpl:bundlePlayDebugClassesToRuntimeJar
+> Task :shrimpl:bundlePlayDebugClassesToCompileJar
+> Task :shrimpl:compilePlayDebugUnitTestKotlin
+> Task :shrimpl:compilePlayDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :shrimpl:compressPlayDebugUnitTestJavaRes
+> Task :shrimpl:extractPlayDebugUnitTestJavaRes
+> Task :shrimpl:generatePlayDebugUnitTestConfig
+> Task :shrimpl:compileStandardReleaseKotlin
+> Task :shrimpl:compileStandardReleaseJavaWithJavac
+
+> Task :template:lintReportRelease
+Wrote HTML report to file:///home/user/shrimpl/template/build/reports/lint-results-release.html
+Wrote SARIF report to file:///home/user/shrimpl/template/build/reports/lint-results-release.sarif
+
+> Task :template:lintRelease
+> Task :shrimpl:generateStandardReleaseLintReportModel
+> Task :shrimpl:testStandardDebugUnitTest
+
+> Task :shrimpl:compilePlayReleaseKotlin
+
+> Task :shrimpl:testPlayDebugUnitTest
+
+> Task :shrimpl:compilePlayReleaseJavaWithJavac
+> Task :shrimpl:generatePlayReleaseLintReportModel
+> Task :shrimpl:lintAnalyzeStandardRelease
+> Task :shrimpl:lintAnalyzePlayRelease
+
+> Task :shrimpl:lintReportStandardRelease
+Wrote HTML report to file:///home/user/shrimpl/shrimpl/build/reports/lint-results-standardRelease.html
+Wrote SARIF report to file:///home/user/shrimpl/shrimpl/build/reports/lint-results-standardRelease.sarif
+
+> Task :shrimpl:lintStandardRelease
+
+> Task :shrimpl:lintReportPlayRelease
+Wrote HTML report to file:///home/user/shrimpl/shrimpl/build/reports/lint-results-playRelease.html
+Wrote SARIF report to file:///home/user/shrimpl/shrimpl/build/reports/lint-results-playRelease.sarif
+
+> Task :shrimpl:lintPlayRelease
+> Task :shrimpl:compressStandardDebugAssets
+> Task :shrimpl:mergeLibDexStandardDebug
+> Task :shrimpl:mergeStandardDebugJavaResource
+> Task :shrimpl:mergeStandardDebugNativeLibs
+
+> Task :shrimpl:stripStandardDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so. Run with --info option to learn more.
+
+> Task :shrimpl:compressPlayDebugAssets FROM-CACHE
+> Task :shrimpl:mergeLibDexPlayDebug FROM-CACHE
+> Task :shrimpl:mergePlayDebugJavaResource
+> Task :shrimpl:dexBuilderStandardDebug
+> Task :shrimpl:dexBuilderPlayDebug
+> Task :shrimpl:mergeProjectDexStandardDebug
+> Task :shrimpl:mergeProjectDexPlayDebug
+> Task :shrimpl:mergePlayDebugNativeLibs
+
+> Task :shrimpl:stripPlayDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so. Run with --info option to learn more.
+
+> Task :shrimpl:validateSigningPlayDebug
+> Task :shrimpl:writePlayDebugAppMetadata
+> Task :shrimpl:writePlayDebugSigningConfigVersions
+> Task :shrimpl:packageStandardDebug
+> Task :shrimpl:createStandardDebugApkListingFileRedirect
+> Task :shrimpl:assembleStandardDebug
+> Task :shrimpl:packagePlayDebug
+> Task :shrimpl:assemblePlayDebug
+> Task :shrimpl:createPlayDebugApkListingFileRedirect
+
+BUILD SUCCESSFUL in 4m 44s
+212 actionable tasks: 184 executed, 28 from cache
+Configuration cache entry stored.
+
+real	4m44.485s
+user	0m2.089s
+sys	0m0.279s
+GRADLE_EXIT=0
