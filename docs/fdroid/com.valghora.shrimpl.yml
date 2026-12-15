@@ -34,10 +34,10 @@ Builds:
       - sed -i -e 's#gradle-[0-9.rc-]*-bin.zip#gradle-9.9.4-bin.zip#' $$SheveryAPI$$/gradle/wrapper/gradle-wrapper.properties
       - gradle -p $$SheveryAPI$$ -PpublishLibrary=true :aidl:publishToMavenLocal :shared:publishToMavenLocal
         :api:publishToMavenLocal :provider:publishToMavenLocal
-      # Resolve Shevery from mavenLocal instead, and use only the standard Maven Central URL.
+      # Resolve Shevery from mavenLocal instead.
       - sed -i -e 
         's#maven("https://raw.githubusercontent.com/HmnDev-Tech/Shevery-API/maven")#mavenLocal()#'
-        -e '/maven-central.storage-download.googleapis.com/d' ../settings.gradle.kts
+        ../settings.gradle.kts
       # v1.2.8 signed a release with the debug key when it had no release key. Later versions build it
       # unsigned, and this line matches nothing in them.
       - sed -i -e '/signingConfig = signingConfigs.findByName("release")/d' build.gradle.kts

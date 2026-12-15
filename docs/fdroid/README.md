@@ -56,6 +56,10 @@ that changes Gradle files, dependency versions or the recipe, and on `develop` b
 
 ## Testing locally
 
+`fdroid rewritemeta` wraps long lines the way its ruamel.yaml version does, and fdroiddata's CI uses
+Debian's (0.18.10, as F-Droid's build image has it); a newer one wraps differently and isn't a
+guide. In a virtual environment for fdroidserver, install `ruamel.yaml==0.18.10`.
+
 fdroidserver runs from a copy of fdroiddata's layout: `config.yml` with `sdk_path`, `java_paths` (21) and
 `gradle` set to gradlew-fdroid (gitlab.com/fdroid/gradlew-fdroid), fdroiddata's `config/` directory
 (`fdroid lint` checks categories against it), and the two files in `metadata/` and `srclibs/`. Then
@@ -83,10 +87,15 @@ downloads the release APK and compares the two.
   build already has an OSSRH repository configured.
 - **What the recipe changes.** Shevery's `demo`, `rish` (native code) and `server-shared` modules are
   left out: `server-shared` needs a Gradle plugin that isn't on Google's or Maven Central's
-  repositories, and nothing Shrimpl uses depends on any of them. The recipe also deletes the release
+  repositories, and nothing Shrimpl uses depends on any of them. In Shrimpl's own files the recipe
+  changes one thing: `settings.gradle.kts` gets Shevery from mavenLocal instead of its GitHub
+  repository. That can't move into the build behind a switch, since F-Droid's scanner rejects any
+  build file that names a repository outside its list, whether the build uses it or not; Google's
+  Maven Central mirror is on that list, so the recipe leaves it. The recipe also deletes the release
   `signingConfig` line, which in v1.2.8 fell back to the debug key; later versions build unsigned
   without a release key (R12.3), so in them the line matches nothing, and `shrimpl/build.gradle.kts`
-  keeps it that way. F-Droid's build of v1.2.7 didn't match the
+  keeps it that way. The build entry for the next release can leave that line out; v1.2.8's needs
+  it. F-Droid's build of v1.2.7 didn't match the
   release, as R8 9.5.29 gave either of two outputs; 1.2.8 builds with an R8 that doesn't
   (docs/BUILD_NOTES.md, "R8").
 - **Update checks.** F-Droid's checkupdates can't run the build that computes the version code, so it
