@@ -62,6 +62,15 @@ jobs:
           SHRIMPL_RELEASE_KEY_PASSWORD: throwaway
         run: ./gradlew --console=plain :shrimpl:assembleRelease
 
+      # The Release workflow's checks of its APK (R12.6), here before a release rather than at it: AGP
+      # writes the dependency metadata block only when it signs, so only a signed build shows it.
+      - name: Release APK checks
+        run: |
+          apk=shrimpl/build/outputs/apk/release/shrimpl-release.apk
+          scripts/check_signing_blocks.sh "$apk"
+          scripts/check_native_code.sh --all-abis "$apk"
+          scripts/check_page_alignment.sh "$apk"
+
       # Passed to the next job only; deleted after a day.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
