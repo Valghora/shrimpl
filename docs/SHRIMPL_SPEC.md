@@ -530,6 +530,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   CSS custom properties named brand, primary or accent (ranked in `:core`), visible button colors,
   and use of getUserMedia, Notification, Push, WebRTC and geolocation (suggesting microphone,
   camera, notifications and location). At most 20 s in total; on timeout the static result stands.
+  Reading a loaded page has its own 3 s bound, so a page that keeps its renderer busy ends its visit.
+  The three visits share cookies; the search deletes every cookie and all web storage when they end,
+  however it ends.
   WebView exposes no per-request resource type, so request types come from resource timing (`xhr`,
   `fetch`, `script`, ...) and WebSocket hosts aren't seen; the visit's HTTP status is known only when
   it is an error (400 or above).

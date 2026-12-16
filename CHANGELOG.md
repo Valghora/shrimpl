@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- Searching for a site no longer hangs on a page that stays busy, and keeps no cookies or site data afterwards.
 - Only Shrimpl's own update notification can start an update of Shrimpl.
 - After Shrimpl is reinstalled, it asks before rebuilding an app it found but can't tell it made.
 - Your apps take settings and ad blocking lists only from the Shrimpl that made them. Update your apps to get this.
