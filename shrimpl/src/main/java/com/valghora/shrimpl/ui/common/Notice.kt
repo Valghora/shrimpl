@@ -40,7 +40,8 @@ import com.valghora.shrimpl.ui.theme.AppShapes
  *
  * Invariant: each deep shade has at least 7:1 contrast on its pastel, Material's high-contrast
  * target, since these shades don't follow the system's contrast setting. They don't follow the
- * theme either: every status keeps one fixed pair on every wallpaper.
+ * theme either: every status keeps one fixed pair on every wallpaper
+ * (ToneTest.everyStatusShadeMeetsTheHighContrastTarget).
  */
 enum class Tone(private val pastel: Color?, private val deep: Color?) {
     INFO(null, null),

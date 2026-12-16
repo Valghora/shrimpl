@@ -183,7 +183,8 @@ class AppSettings(context: Context) {
         const val KEY_THEME = "theme"
         const val KEY_CLICK_ACTION = "click_action"
         const val KEY_HOME_LAYOUT = "home_layout"
-        // Invariant: the key keeps the switch's old name, so a saved choice survives the rename.
+        // Invariant: the key keeps its first name, so a saved "Selecting fixes first" choice (string
+        // resolve_on_tap) survives the rename (R2.5).
         const val KEY_RESOLVE_ON_CLICK = "resolve_on_click"
         const val KEY_BADGE_THEME = "badge_theme"
         const val KEY_HAPTIC_FEEDBACK = "haptic_feedback"

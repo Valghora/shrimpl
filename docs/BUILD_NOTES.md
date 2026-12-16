@@ -113,7 +113,7 @@ Java 17 bytecode.
 - **UiAutomator swallows interrupts.** A background thread looping over UiAutomator searches never saw
   `Thread.interrupt()` when it arrived mid-search, so `InstallRobot`'s install confirmer outlived its
   test and tapped dialogs in later ones, until a vanishing dialog crashed it inside an unrelated test
-  (`WindowSnappingTest`, 2026-11-14). The confirmer now stops on a flag, `stop()` waits for it, and
+  (`WindowSnappingTest`, 2026-11-14). The confirmer stops on a flag, `stop()` waits for it, and
   tests stop every confirmer in `@After`.
 - **The full-screen confirmation.** The first time an app hides the system bars, Android shows its
   own "Viewing full screen" confirmation, and that window takes focus, so a Back key goes to it, not

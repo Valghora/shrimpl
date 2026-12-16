@@ -66,7 +66,7 @@ class WebAppFactory(
     enum class Stage { RENDERING_ICON, BUILDING, SIGNING, VERIFYING, INSTALLING }
 
     /**
-     * T5.9: this Shrimpl's package and signing certificate, as the app's [BuilderIdentity] entry, so the
+     * This Shrimpl's package and signing certificate (T5.9), as the app's [BuilderIdentity] entry, so the
      * app takes live settings and filter lists from no other provider. Without a certificate (never
      * on a real device) the entry is left out, and the app takes them from nobody.
      */

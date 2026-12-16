@@ -27,8 +27,9 @@ object IconRenderer {
     private const val WHITE = 0xFFFFFFFF.toInt()
 
     /**
-     * @param background and [foreground] are ARGB colors; [letter] is used for monochrome and
-     * notification icons when [source] is an image.
+     * Renders [source] as the adaptive background, foreground and monochrome layers and the
+     * notification icon. [background] and [foreground] are ARGB colors; [letter] stands in for the
+     * monochrome and notification icons when [source] is a raster image.
      */
     fun render(source: IconSource, background: Int, foreground: Int, letter: Char): IconSet {
         val size = IconLayout.LAYER_PX

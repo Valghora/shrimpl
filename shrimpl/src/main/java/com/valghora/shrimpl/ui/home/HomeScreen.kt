@@ -400,7 +400,7 @@ private fun UpdateAllDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> 
 }
 
 /**
- * R2.1: no apps yet. Beside the detail pane ([inPane]) the title spans the whole card, so it lines up
+ * No apps yet (R2.1). Beside the detail pane ([inPane]) the title spans the whole card, so it lines up
  * with the detail pane's text; with one pane the title and pitch are centered together, as one block,
  * between the top bar and the top of the New app button.
  */
@@ -422,7 +422,7 @@ private fun HomeEmptyState(inPane: Boolean, padding: PaddingValues) {
 }
 
 /**
- * R2.4: Fix all (R11.7) and Update all, each for two or more apps, above New app, all the same width.
+ * Fix all (R11.7) and Update all (R2.4), each for two or more apps, above New app, all the same width.
  * Beside the detail pane, New app shows only while the detail holds something else ([showCreateButton]);
  * the empty detail pane has its own.
  */
@@ -620,7 +620,7 @@ private fun Modifier.appGestures(
 )
 
 /**
- * R2.6: a tile in the theme's container color: the icon (56 dp) and the name. A badge on the icon
+ * A tile in the theme's container color (R2.6): the icon (56 dp) and the name. A badge on the icon
  * marks an app that needs something (R2.2's pastels): a red wrench (signed with another key, R11.7), a
  * green up arrow (a template update, R11.4) or a yellow replay (not installed); accessibility services
  * hear it as the tile's state.
@@ -658,11 +658,9 @@ private fun AppTile(
                 StatusBadge(state.icon, state.tone, tileColor, Modifier.align(Alignment.TopEnd))
             }
         }
-        // R2.6: with a larger font size a name may take a second line rather than be cut short; every
-        // tile then keeps two lines' height, so the tiles in a line still match, and a one-line name
-        // sits centred in them. An empty text of that many lines sets the height for the font size.
-        // The line spacing above the first line and below the last is trimmed, so the space under the
-        // name looks like the 16 dp above the icon (found on a device: it looked half again as tall).
+        // With a larger font size a name may take a second line (R2.6); every tile then keeps two lines'
+        // height so the tiles in a line match. Trimming the outer line spacing makes the space under the
+        // name look like the 16 dp above the icon (found on a device, 2026-11-23).
         val nameStyle = MaterialTheme.typography.bodyMedium.copy(
             lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
         )
@@ -774,7 +772,7 @@ private fun Modifier.greyedOut(): Modifier = drawWithContent {
 }
 
 /**
- * R2.2: a small icon-only button (48 x 32 dp, a full 48 dp touch target) with a tooltip naming the
+ * A small icon-only row button (R2.2): 48 x 32 dp in a full 48 dp touch target, with a tooltip naming the
  * action, in its status's pastel with a deep icon: Fix in red, Reinstall in yellow, Update in green.
  * The symbol and colors are [state]'s, as on a tile's badge ([StatusBadge]), so a state looks the same
  * in both layouts. [state] is never [AppState.NONE].

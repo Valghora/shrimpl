@@ -8,7 +8,7 @@
 #   scripts/setup_agent_env.sh <env-file>   appends them to <env-file> instead (Claude Code's
 #                                           CLAUDE_ENV_FILE, from .claude/hooks/session-start.sh)
 #
-# Needs a JDK 21 (Gradle's toolchain for :core) on PATH or in JAVA_HOME.
+# Needs a JDK 21 (the Gradle toolchain of every module) on PATH or in JAVA_HOME.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 

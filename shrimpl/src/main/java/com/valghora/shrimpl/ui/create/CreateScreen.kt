@@ -260,7 +260,7 @@ private fun ActionRow(label: Int, onClick: () -> Unit) {
 }
 
 /**
- * R3.2: the search as a checklist under "Searching…" ("Search failed" once a step has failed): a
+ * The search as a checklist (R3.2) under "Searching…" ("Search failed" once a step has failed): a
  * check for each finished step, the standard spinner on the current one (as in the build sheet),
  * empty circles for the rest. A [failed] step gets a red mark with [message] under it; the steps
  * after it never started.

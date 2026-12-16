@@ -167,7 +167,7 @@ private fun Notes(notes: List<Notice>) {
 }
 
 /**
- * R10.1: one tile per icon option, then the selected option's settings: Glyph and Background color for
+ * One tile per icon option (R10.1), then the selected option's settings: Glyph and Background color for
  * Brand, Fill icon canvas for a website image, Background color for Custom.
  */
 @Composable

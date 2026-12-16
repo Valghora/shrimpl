@@ -134,7 +134,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         return records.filter { it.packageName in installed && signedWithOtherKey(it, key.fingerprint) }.mapTo(mutableSetOf()) { it.appId }
     }
 
-    /** R13: the installed apps as the list shows them; apps tagged missing count as not installed. */
+    /** The installed apps as the list shows them (R13); apps tagged missing count as not installed. */
     private fun shownInstalled(records: List<WebAppRecord>, installed: Map<String, InstalledApp>): Map<String, InstalledApp> {
         val missing = records.filter { TestTag.MISSING in TestMode.tags(it.profile.name) }.mapTo(mutableSetOf()) { it.packageName }
         return if (missing.isEmpty()) installed else installed - missing
@@ -181,7 +181,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     val message: StateFlow<String?> = _message.asStateFlow()
 
     /**
-     * R2.2: uninstalls the web app with [installer] (the method chosen in Settings) and, unless the
+     * Uninstalls the web app (R2.2) with [installer], the method chosen in Settings, and, unless the
      * user chose to [keep] it, removes it from the list. A cancelled or failed uninstall keeps it.
      */
     fun uninstall(record: WebAppRecord, keep: Boolean, installer: Installer = container.installers.preferred()) {
@@ -226,7 +226,7 @@ data class HomeApps(
     /** The apps Fix all fixes (R11.7). */
     val toFix: List<WebAppRecord> = records.filter { it.appId in otherKey }
 
-    /** R2.2: installed apps first, then the rest, each group in the records' name order. */
+    /** Installed apps first (R2.2), then the rest, each group in the records' name order. */
     val byInstalled: Pair<List<WebAppRecord>, List<WebAppRecord>> = records.partition { it.packageName in installed }
 }
 

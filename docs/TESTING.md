@@ -186,8 +186,8 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
   without a source location (Robolectric loads the app's classes itself) and leave out `jdk.internal`.
   There is no threshold for Shrimpl; the 95 % rule is for `:core`.
 - Google's Accessibility Test Framework checks for Compose (`enableAccessibilityChecks()` from
-  `androidx.compose.ui:ui-test-junit4-accessibility` 1.12.1, ATF 4.1.1) don't work under Robolectric:
-  with them enabled, an unlabelled, clickable 10 dp box with near-invisible text passes, whether the
+  `androidx.compose.ui:ui-test-junit4-accessibility` from the Compose BOM; 1.12.1 and ATF 4.1.1 when
+  last checked) don't work under Robolectric: with them enabled, an unlabelled, clickable 10 dp box with near-invisible text passes, whether the
   checks are enabled before or after the content, with Robolectric's native graphics and with its
   accessibility manager switched on. Accessibility is tested with semantics assertions instead
   (docs/DEVIATIONS.md); ATF runs on the emulator (`AccessibilityChecksTest`, with a negative control).

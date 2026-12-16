@@ -36,7 +36,7 @@ class AppOptionsProvider : ContentProvider() {
         else -> null
     }
 
-    /** R11.10: the caller's live settings, or nothing when Shrimpl didn't build it. */
+    /** The caller's live settings (R11.10), or nothing when Shrimpl didn't build it. */
     private fun liveSettings(): Bundle? {
         val context = context ?: return null
         val record = callerRecord(context.container.store.records.value) ?: return null
@@ -57,7 +57,7 @@ class AppOptionsProvider : ContentProvider() {
     }
 
     /**
-     * R15.3: a list's file, read-only, for a caller whose ad blocking uses it. A list is too large for a
+     * A list's file (R15.3), read-only, for a caller whose ad blocking uses it. A list is too large for a
      * [call] answer, which Binder caps near 1 MB.
      */
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
@@ -71,7 +71,7 @@ class AppOptionsProvider : ContentProvider() {
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
-    /** R11.9: saves the panel's changes to the caller's record. */
+    /** Saves the panel's changes to the caller's record (R11.9). */
     private fun saveOptions(extras: Bundle): Bundle? {
         val context = context ?: return null
         val store = context.container.store
