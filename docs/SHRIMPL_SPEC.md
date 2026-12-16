@@ -822,12 +822,15 @@ the standard build does (R12.8); Google Play updates its build.
   (R3.3), above the apps or above the empty state. Dismiss hides it until a newer release.
 - R14.5 The background check posts a notification once per release, on an "Updates" channel: "Shrimpl
   <version> is available on GitHub", "Select to see what's new", with an Update action. Selecting it opens
-  Settings; Update opens Settings and starts the update. Without the notification permission, Home's
-  notice and the Settings row still show the release.
+  Settings; Update opens Settings and starts the update. Update goes through an activity that isn't
+  exported (`UpdateActionActivity`), so no other app can start an update. Without the notification
+  permission, Home's notice and the Settings row still show the release.
 - R14.6 Update downloads the APK and its checksum file, installs the APK with the chosen install method
-  (R6) only when its SHA-256 matches, and Android refuses an APK not signed with Shrimpl's key. Debug
-  builds, signed with another key, refuse with "Debug builds can't install a release. Install the
-  release APK from GitHub instead."
+  (R6) only when its SHA-256 matches, and Android refuses an APK not signed with Shrimpl's key. The APK
+  streams to a file, up to 256 MiB (the release answer and checksum file up to 1 MiB); a larger one
+  fails as a download failure and leaves nothing behind. A check or an update that starts while one runs
+  does nothing. Debug builds, signed with another key, refuse with "Debug builds can't install a
+  release. Install the release APK from GitHub instead."
 - R14.7 What's new: the first time Shrimpl opens after an update, it shows the releases of
   `CHANGELOG.md` (bundled into the APK at build time) newer than the last version whose notes it
   showed, titled "What's new in Shrimpl <version>", with Done. A bottom sheet in a compact window, a

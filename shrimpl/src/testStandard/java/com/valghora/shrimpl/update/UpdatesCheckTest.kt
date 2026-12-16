@@ -3,7 +3,13 @@ package com.valghora.shrimpl.update
 import androidx.test.core.app.ApplicationProvider
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
+import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -13,7 +19,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.shadows.ShadowLooper
 
 /**
- * docs/SHRIMPL_SPEC.md R14.1: what a check makes of GitHub's answers, with a fake GitHub. This build is
+ * docs/SHRIMPL_SPEC.md R14.1, R14.6: what a check and a download make of GitHub's answers, with a fake GitHub. This build is
  * code 102 (1.0.2) here, so 1.0.3 is newer and 1.0.2 isn't.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -26,12 +32,21 @@ class UpdatesCheckTest {
           {"name": "shrimpl-${tag.removePrefix("v")}.apk.sha256", "browser_download_url": "https://example.com/a.apk.sha256"}]}
     """.trimIndent()
 
-    private fun updates(fetch: (String) -> Updates.Fetched) =
-        Updates(app, app.container.installers, installedCode = 102, debug = false, fetch = fetch)
+    /** A fake GitHub's answer to one URL. */
+    private class Fetched(val status: Int, val body: ByteArray)
 
-    private fun check(fetch: (String) -> Updates.Fetched) = runBlocking { updates(fetch).check() }
+    private fun fake(fetch: (String) -> Fetched) = Updates.Fetch { url, read ->
+        val answer = fetch(url)
+        if (answer.status == 200) read(answer.body.inputStream())
+        answer.status
+    }
 
-    private fun ok(body: String) = Updates.Fetched(200, body.toByteArray())
+    private fun updates(fetch: (String) -> Fetched) =
+        Updates(app, app.container.installers, installedCode = 102, debug = false, fetch = fake(fetch))
+
+    private fun check(fetch: (String) -> Fetched) = runBlocking { updates(fetch).check() }
+
+    private fun ok(body: String) = Fetched(200, body.toByteArray())
 
     @Test
     fun aNewerReleaseIsAvailable() {
@@ -47,8 +62,8 @@ class UpdatesCheckTest {
 
     @Test
     fun eachFailureSaysWhy() {
-        assertEquals(UpdateResult.Failed(app.getString(R.string.update_error_no_release)), check { Updates.Fetched(404, ByteArray(0)) })
-        assertEquals(UpdateResult.Failed(app.getString(R.string.update_error_http, 500)), check { Updates.Fetched(500, ByteArray(0)) })
+        assertEquals(UpdateResult.Failed(app.getString(R.string.update_error_no_release)), check { Fetched(404, ByteArray(0)) })
+        assertEquals(UpdateResult.Failed(app.getString(R.string.update_error_http, 500)), check { Fetched(500, ByteArray(0)) })
         assertEquals(UpdateResult.Failed(app.getString(R.string.update_error_unreachable)), check { throw IOException("offline") })
         assertEquals(UpdateResult.Failed(app.getString(R.string.update_error_no_apk)), check { ok("""{"tag_name": "v1.0.3", "assets": []}""") })
     }
@@ -76,7 +91,7 @@ class UpdatesCheckTest {
 
     @Test
     fun aDebugBuildDoesNotInstallARelease() {
-        val updates = Updates(app, app.container.installers, installedCode = 102, debug = true, fetch = { ok(answer("v1.0.3")) })
+        val updates = Updates(app, app.container.installers, installedCode = 102, debug = true, fetch = fake { ok(answer("v1.0.3")) })
         runBlocking { updates.check() }
         updates.install((updates.status.value.result as UpdateResult.Available).release)
         ShadowLooper.idleMainLooper()
@@ -101,5 +116,51 @@ class UpdatesCheckTest {
             Thread.sleep(20)
         }
         assertEquals(app.getString(R.string.update_error_checksum), updates.status.value.installError)
+    }
+
+    @Test
+    fun aCheckWhileAnotherRunsDoesNotLookUpAgain() {
+        val lookups = AtomicInteger()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val updates = updates {
+            lookups.incrementAndGet()
+            entered.countDown()
+            release.await(5, TimeUnit.SECONDS)
+            ok(answer("v1.0.3"))
+        }
+        val first = thread { runBlocking { updates.check() } }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        runBlocking { updates.check() }
+        release.countDown()
+        first.join(5_000)
+        assertEquals(1, lookups.get())
+    }
+
+    @Test
+    fun anOversizedDownloadIsNotKept() {
+        val sums = "0".repeat(64) + "  shrimpl-1.0.3.apk"
+        val endless = object : InputStream() {
+            override fun read(): Int = 0
+
+            override fun read(b: ByteArray, off: Int, len: Int): Int = len
+        }
+        val updates = Updates(app, app.container.installers, installedCode = 102, debug = false, fetch = { url, read ->
+            when {
+                url.endsWith(".sha256") -> read(sums.byteInputStream())
+                url.endsWith(".apk") -> read(endless)
+                else -> read(answer("v1.0.3").byteInputStream())
+            }
+            200
+        })
+        runBlocking { updates.check() }
+        updates.install((updates.status.value.result as UpdateResult.Available).release)
+        val deadline = System.currentTimeMillis() + 20_000
+        while (updates.status.value.installError == null && System.currentTimeMillis() < deadline) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        assertEquals(app.getString(R.string.update_error_download), updates.status.value.installError)
+        assertEquals(emptyList<String>(), File(app.cacheDir, "update").list().orEmpty().toList())
     }
 }
