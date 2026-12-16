@@ -70,6 +70,7 @@ fun EditScreen(appId: String, onBack: () -> Unit) {
     val otherKey by model.otherKey.collectAsStateWithLifecycle()
     val buildState by model.build.state.collectAsStateWithLifecycle()
     val message by model.message.collectAsStateWithLifecycle()
+    val dirty by model.dirty.collectAsStateWithLifecycle()
     var confirmUninstall by rememberSaveable { mutableStateOf(false) }
     var confirmRebuild by rememberSaveable { mutableStateOf(false) }
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -122,7 +123,7 @@ fun EditScreen(appId: String, onBack: () -> Unit) {
                     actions = {
                         // R2.3: Save sits in the bar, before the menu, once something is changed; the page
                         // has no floating button, so the form's column is centred like Settings'.
-                        if (model.dirty) {
+                        if (dirty) {
                             Button(
                                 // R11.10: live settings save at once; anything else asks before the rebuild.
                                 onClick = {

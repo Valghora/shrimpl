@@ -156,9 +156,21 @@ class EditChangesTest {
         assertTrue("on the title's line", save.top < title.bottom && save.bottom > title.top)
     }
 
-    /** The Camera permission switch item. */
+    /** R2.3: undoing a change by hand takes Save away again: nothing differs from the saved app. */
+    @Test
+    fun undoingAChangeHidesSave() {
+        openSquoosh()
+        camera().performScrollTo().performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { saveShown }
+        camera().performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { !saveShown }
+        camera().assertIsOff()
+    }
+
+    /** The Dark mode switch item. */
     private fun darkMode() = compose.onNode(hasText(string(R.string.field_dark_mode)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
 
+    /** The Camera permission switch item. */
     private fun camera() = compose.onNode(hasText(string(R.string.field_camera)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
 
     private companion object {
