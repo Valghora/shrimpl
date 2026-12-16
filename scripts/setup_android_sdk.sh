@@ -4,15 +4,21 @@
 #
 # Env:
 #   ANDROID_HOME   SDK location (default /opt/android-sdk)
-#   API_LEVEL      SDK major to install (default: 37, the modules' compileSdk)
+#
+# The packages are pinned, not "newest available", so every machine and every CI cache holds the same
+# SDK, and the CI cache keys (a hash of this file) change exactly when these lines do.
 set -euo pipefail
 
 CMDLINE_TOOLS_BUILD="16111833"
+CMDLINE_TOOLS_SHA256="0877a1d048fe4a24efe2eff536ca4223f7adeb58648bb81909d33c446918cfa8"
+# The modules' compileSdk (37 with minorApiLevel 2).
+PLATFORM="android-37.2"
+# Ours (zipalign, aapt2 for the checks) and the one AGP builds with by default, which it would
+# otherwise download during the build.
+BUILD_TOOLS=(37.0.0 36.0.0)
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Canonicalize: the android CLI's unzip guard rejects paths containing ".." ("Illegal entry path escaping destination").
 export ANDROID_HOME="$(realpath -m "${ANDROID_HOME:-/opt/android-sdk}")"
-
-API_LEVEL="${API_LEVEL:-37}"
 
 log() { echo "[setup_android_sdk] $*"; }
 
@@ -23,6 +29,7 @@ if [[ ! -x "$ANDROID_CLI" ]]; then
   trap 'rm -rf "$tmp"' EXIT
   curl -fsSL --retry 4 -o "$tmp/clt.zip" \
     "https://dl.google.com/android/repository/commandlinetools-linux-${CMDLINE_TOOLS_BUILD}_latest.zip"
+  echo "$CMDLINE_TOOLS_SHA256  $tmp/clt.zip" | sha256sum -c --quiet -
   unzip -q "$tmp/clt.zip" -d "$tmp/x"
   mkdir -p "$ANDROID_HOME/cmdline-tools"
   rm -rf "$ANDROID_HOME/cmdline-tools/latest"
@@ -31,24 +38,18 @@ fi
 
 sdk() { "$ANDROID_CLI" --sdk="$ANDROID_HOME" sdk "$@" 2>&1 | grep -v '^Picked up JAVA_TOOL_OPTIONS'; }
 
-# Newest stable (no -rc/-beta) platform and build-tools for API_LEVEL.
-installed_platform="$(ls "$ANDROID_HOME/platforms" 2>/dev/null | grep -E "^android-${API_LEVEL}(\.[0-9]+)?$" | sort -V | tail -1 || true)"
-installed_bt="$(ls "$ANDROID_HOME/build-tools" 2>/dev/null | grep -E "^${API_LEVEL}\.[0-9]+\.[0-9]+$" | sort -V | tail -1 || true)"
+missing=()
+[[ -f "$ANDROID_HOME/platforms/$PLATFORM/android.jar" ]] || missing+=("platforms/$PLATFORM")
+for bt in "${BUILD_TOOLS[@]}"; do
+  [[ -d "$ANDROID_HOME/build-tools/$bt" ]] || missing+=("build-tools/$bt")
+done
+[[ -d "$ANDROID_HOME/platform-tools" ]] || missing+=(platform-tools)
 
-if [[ -n "$installed_platform" && -n "$installed_bt" && -d "$ANDROID_HOME/platform-tools" ]]; then
-  log "already installed: platforms/$installed_platform build-tools/$installed_bt platform-tools"
+if (( ${#missing[@]} == 0 )); then
+  log "already installed: platforms/$PLATFORM ${BUILD_TOOLS[*]/#/build-tools/} platform-tools"
 else
-  available="$(sdk list --all | awk '{print $1}')"
-  platform="$(grep -E "^platforms/android-${API_LEVEL}(\.[0-9]+)?$" <<<"$available" | sed 's|platforms/||' | sort -V | tail -1 || true)"
-  bt="$(grep -E "^build-tools/${API_LEVEL}\.[0-9]+\.[0-9]+$" <<<"$available" | sed 's|build-tools/||' | sort -V | tail -1 || true)"
-  if [[ -z "$platform" || -z "$bt" ]]; then
-    echo "ERROR: no stable platform/build-tools found for API $API_LEVEL" >&2
-    exit 1
-  fi
-  log "installing platform-tools platforms/$platform build-tools/$bt"
-  sdk install platform-tools "platforms/$platform" "build-tools/$bt"
-  installed_platform="$platform"
-  installed_bt="$bt"
+  log "installing ${missing[*]}"
+  sdk install "${missing[@]}"
 fi
 
 echo "sdk.dir=$ANDROID_HOME" > "$REPO_ROOT/local.properties"
@@ -57,11 +58,14 @@ echo "sdk.dir=$ANDROID_HOME" > "$REPO_ROOT/local.properties"
 fail=0
 check() { if eval "$2" >/dev/null 2>&1; then printf '  %-28s ok\n' "$1"; else printf '  %-28s MISSING\n' "$1"; fail=1; fi; }
 java_major="$(java -XshowSettings:properties -version 2>&1 | grep -oE 'java.specification.version = [0-9]+' | grep -oE '[0-9]+$' || echo 0)"
-echo "Tool check (API $API_LEVEL):"
-check "JDK 17+ (found $java_major)" "[ $java_major -ge 17 ]"
-check "platforms/$installed_platform" "[ -f '$ANDROID_HOME/platforms/$installed_platform/android.jar' ]"
-check "build-tools/$installed_bt" "[ -d '$ANDROID_HOME/build-tools/$installed_bt' ]"
-check "aapt2" "[ -x '$ANDROID_HOME/build-tools/$installed_bt/aapt2' ]"
+echo "Tool check:"
+# Every module builds with jvmToolchain(21).
+check "JDK 21+ (found $java_major)" "[ $java_major -ge 21 ]"
+check "platforms/$PLATFORM" "[ -f '$ANDROID_HOME/platforms/$PLATFORM/android.jar' ]"
+for bt in "${BUILD_TOOLS[@]}"; do
+  check "build-tools/$bt" "[ -d '$ANDROID_HOME/build-tools/$bt' ]"
+done
+check "aapt2" "[ -x '$ANDROID_HOME/build-tools/${BUILD_TOOLS[0]}/aapt2' ]"
 check "platform-tools (adb)" "[ -x '$ANDROID_HOME/platform-tools/adb' ]"
 check "unzip" "command -v unzip"
 exit $fail

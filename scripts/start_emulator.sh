@@ -36,6 +36,10 @@ fi
 log "installing emulator and $IMAGE"
 yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
 "$SDKMANAGER" --install "emulator" "$IMAGE" 2>&1 | grep -v '^Picked up JAVA_TOOL_OPTIONS' | tail -3
+# Both are whatever is newest (the emulator can't be installed by version), so the log names them: a
+# failure that starts with no change here can then be traced to a new emulator or image.
+revision() { sed -n 's/^Pkg.Revision=//p' "$1/source.properties" 2>/dev/null || echo unknown; }
+log "emulator $(revision "$ANDROID_HOME/emulator"), image $(revision "$ANDROID_HOME/system-images/$(tr ';' '/' <<<"${IMAGE#system-images;}")")"
 
 log "creating the AVD"
 echo no | "$AVDMANAGER" create avd -n ci -k "$IMAGE" -d pixel_6 --force 2>&1 | grep -v '^Picked up JAVA_TOOL_OPTIONS' | tail -2

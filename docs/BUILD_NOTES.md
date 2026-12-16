@@ -9,6 +9,14 @@ Every version is in `gradle/libs.versions.toml`, each the latest stable when las
 Maven Central, services.gradle.org; last checked 2026-12-13). compileSdk is 37.2, targetSdk 37 and minSdk 36 (Android 16); the JDK toolchain is 21 with
 Java 17 bytecode.
 
+Dependabot (`.github/dependabot.yml`) opens one pull request a month into develop for the actions and
+one for the Gradle dependencies, keeping actions pinned to commit hashes. Dependabot can't do what
+rule 6 and the release checks need, so before one merges, on its branch: raise `shrimpl.appVersion`
+(and `shrimpl.appVersionCode`) when an APK changes, run `scripts/check_prerelease_deps.sh`, add an
+`## Unreleased` line only if users would notice, and dispatch the Android and, for Gradle changes, the
+F-Droid workflow. Shevery is left out: its version is also in the F-Droid srclib and the release
+verification metadata ("Dependency verification").
+
 ## Lint and native code
 
 - Lint reports 0 errors for both apps. The warnings it keeps reporting are listed below, and
@@ -29,7 +37,10 @@ Java 17 bytecode.
 ## Toolchain findings
 
 - **SDK setup.** cmdline-tools 16111833 ship the `android` CLI (`android --sdk=$ANDROID_HOME sdk
-  install|list`); `sdkmanager` is deprecated. API 37 platforms have minor versions (android-37.0,
+  install|list`); `sdkmanager` is deprecated. `scripts/setup_android_sdk.sh` pins the packages it
+  installs and checks the cmdline-tools zip's SHA-256: a new platform or build-tools changes that file,
+  and with it the CI cache keys. It also installs build-tools 36.0.0, which AGP 9.5 builds with when
+  no `buildToolsVersion` is set and would otherwise download during the build. API 37 platforms have minor versions (android-37.0,
   37.1, ...); `compileSdk = 37` alone builds against 37.0, so the modules name the minor version
   (`compileSdk { version = release(37) { minorApiLevel = 2 } }`). Compose 1.13 (BOM 2026.12.00)
   needs 37.1 or later: AGP's `checkDebugAarMetadata` fails on 37.0.

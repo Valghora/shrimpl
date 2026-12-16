@@ -85,6 +85,9 @@ Why the workflow and the scripts look as they do; each rule fixed a run that wen
   14 GB free disk) have `/dev/kvm`, also for a private repository. The image is
   `system-images;android-37.2;google_apis_ps16k;x86_64`; every 37.x image has 16 KB pages, so a native
   library that isn't 16 KB aligned can't load (`scripts/check_page_alignment.sh`).
+- **Versions.** The emulator and the image are whatever is newest each run (sdkmanager can't install
+  the emulator by version). `scripts/start_emulator.sh` logs both revisions: when a run fails with no
+  change in the repository, compare them with the last passing run's.
 - **Memory.** The emulator takes 4 GB of the runner's 7: building while it runs killed the runner
   ("AAPT2 daemon unexpectedly exit", then a shutdown signal). Everything, the app APKs included, is
   built first and the Gradle daemons are stopped before it boots.

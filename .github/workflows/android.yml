@@ -48,11 +48,17 @@ jobs:
 
       # R12.2: a change to documentation only (docs/ and Markdown) needs only these checks, not Build.
       # Compared with the pull request's base, or with the branch this one merges into (R12.5).
+      # Values reach the scripts through env, not ${{ }} in the script text: a branch name may hold
+      # characters bash would run.
       - name: Documentation only?
         id: docs
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          case "${{ github.event_name }}/${{ github.ref_name }}" in
-            pull_request/*) base="${{ github.event.pull_request.base.sha }}" ;;
+          case "$EVENT/$REF_NAME" in
+            pull_request/*) base="$PR_BASE" ;;
             */main) base="" ;;
             */develop) base=main ;;
             *) base=develop ;;
@@ -71,8 +77,10 @@ jobs:
       # main for develop itself, none on main.
       - name: Branch to compare against
         id: base
+        env:
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          case "${{ github.ref_name }}" in
+          case "$REF_NAME" in
             main) base="" ;;
             develop) base=main ;;
             *) base=develop ;;
@@ -91,16 +99,22 @@ jobs:
       # (code-comments skill); new comment lines are also checked for narration (history belongs in
       # commit messages).
       - name: Comment references
-        run: scripts/check_comments.sh ${{ steps.base.outputs.diff }}
+        env:
+          DIFF: ${{ steps.base.outputs.diff }}
+        run: scripts/check_comments.sh $DIFF
 
       # Documents: requirement IDs and paths resolve; UI text the specs quote has a string resource.
       - name: Document references
-        run: scripts/check_docs.py ${{ steps.base.outputs.diff }}
+        env:
+          DIFF: ${{ steps.base.outputs.diff }}
+        run: scripts/check_docs.py $DIFF
 
       # AGENTS.md rules 3, 4 and 6: no suppressions or lint baselines, a pure-JVM :core, and a
       # template change raises both versions by one step.
       - name: Project rules
-        run: scripts/check_rules.sh ${{ steps.base.outputs.rules }}
+        env:
+          RULES: ${{ steps.base.outputs.rules }}
+        run: scripts/check_rules.sh $RULES
 
   build:
     name: Build and test
