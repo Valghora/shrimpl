@@ -674,7 +674,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   *Outside code:* `shrimpl/build.gradle.kts` (the signing configs and build types), `build.gradle.kts`
   (the R8 version), `shrimpl/src/debug/res/values/strings.xml`, `shrimpl/debug.keystore`.
 - R12.4 The Emulator workflow runs the instrumented tests of `:template` and `:shrimpl` (its standard
-  build, R12.8) on an x86_64 Android 37 emulator, by hand. It is required on `develop` before a merge into `main` (R12.5): main
+  build, R12.8) on an x86_64 Android 37 emulator, by hand. A full run also installs and launches both
+  minified Shrimpl releases (standard and Play), so a missing keep rule shows before a release. It is required on `develop` before a merge into `main` (R12.5): main
   only receives a commit it passed on, or one that changes only documentation after such a commit. How
   it runs and what it covers: docs/TESTING.md.
   *Outside code:* `.github/workflows/emulator.yml`.

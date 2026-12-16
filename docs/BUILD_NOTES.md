@@ -130,7 +130,8 @@ Java 17 bytecode.
 Both apps use the AGP 9.3+ `optimization { enable = true }` block. Shrimpl's one keep rule (the Shevery
 shell service) is in `shrimpl/src/standard/keepRules/`, since only the standard flavor has the service:
 AGP reads each source set's `keepRules` folder, so a flavor's rules apply to its builds alone; every broad rule comes from a library or AGP's
-defaults (r8-analyzer skill, 2026-11-01).
+defaults (r8-analyzer skill, 2026-11-01). Confirmed 2026-12-16 on AGP 9.5.3: the rule is in
+`shrimpl/build/outputs/mapping/standardRelease/configuration.txt` and not in `playRelease`'s.
 
 AGP runs R8 9.6.1 (`r8` in `gradle/libs.versions.toml`, on the root build script's classpath) instead of
 its own 9.5.29, whose output differs from run to run on identical inputs. Run ten times on the same
@@ -150,9 +151,10 @@ change to its code or resources.
 - **One Build job, a step per stage.** Parallel jobs would shorten a run to about 6 minutes, but each pays
   about 45 s of setup and rebuilds the template, so in a private repository they cost 1.5 to 2 times the
   runner minutes. Build is skipped for a commit that already passed. `org.gradle.parallel=true` is on.
-- **Shrimpl's release build** (R8, about 3.5 minutes clean) runs only in the Release workflow (run
-  by hand on main) or when the owner asks for a release APK; a problem that only shows after
-  shrinking is found then. The template's release build runs every time: debug Shrimpl bundles it, and the core tests
+- **Shrimpl's release build** (R8, about 3.5 minutes clean) stays out of the Android workflow. The
+  Emulator workflow's full run, required before a release, builds both flavors' releases and launches
+  them (`scripts/smoke_release.sh`), so a problem that only shows after shrinking is found before it
+  ships; the Release workflow builds the one it publishes. The template's release build runs every time: debug Shrimpl bundles it, and the core tests
   build web apps from it.
 - **Releases tag themselves.** The cloud sessions' GitHub proxy takes branch pushes but drops tag
   pushes ("unexpected disconnect while reading sideband packet") and refuses writes to the refs API

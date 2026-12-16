@@ -70,6 +70,13 @@ jobs:
           :template:assembleDebugAndroidTest :shrimpl:assembleStandardDebugAndroidTest
           -x :template:lintVitalRelease
 
+      # The minified releases, for the smoke launch below; a run of chosen tests skips them (R8 takes minutes).
+      - name: Build the release APKs
+        if: inputs.tests == ''
+        run: >-
+          ./gradlew --console=plain :shrimpl:assembleStandardRelease :shrimpl:assemblePlayRelease
+          -Pshrimpl.signWithDebugKey=true
+
       - name: Free memory for the emulator
         run: |
           ./gradlew --stop
@@ -85,6 +92,13 @@ jobs:
         env:
           ONLY_TESTS: ${{ inputs.tests }}
         run: scripts/run_instrumented_tests.sh
+
+      # Runs after failed tests as well, so one run reports both.
+      - name: Launch the release APKs
+        if: ${{ !cancelled() && inputs.tests == '' }}
+        run: >-
+          scripts/smoke_release.sh shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk
+          shrimpl/build/outputs/apk/play/release/shrimpl-play-release.apk
 
       - name: Collect emulator evidence
         if: always()
