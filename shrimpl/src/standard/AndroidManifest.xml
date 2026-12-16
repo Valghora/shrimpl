@@ -13,6 +13,14 @@
     </queries>
 
     <application>
+        <!-- The update notification's Update action (R14.5). Not exported: no other app may start an update. -->
+        <activity
+            android:name=".update.UpdateActionActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <!-- Shevery hands its binder to Shrimpl through this provider (R6.1). -->
         <provider
             android:name="com.hamondev.shevery.api.SheveryProvider"
