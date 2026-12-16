@@ -170,9 +170,10 @@ pushes; it is required only before a merge into `main`.
 - **Vendored skills.** Google's android/skills are vendored unchanged in `.claude/skills/`. Use the
   one that matches the work and follow it unless `docs/DEVIATIONS.md` says otherwise. Never edit a
   vendored skill. At the start of each session, check every vendored skill for an upstream update
-  with `scripts/android_skills.sh check` (Claude Code's session-start hook runs it for you). When it
-  prints an "android skills:" note of an update, ask the owner, before other work, whether to check
-  that skill's update against the project. Only on a yes: run `scripts/android_skills.sh update
+  with `scripts/android_skills.sh check` (Claude Code's session-start hook runs it for you and
+  prints one summary line). When it reports an update, raise it with the owner at the start of the
+  session, then carry on with the task unless they say otherwise; they decide whether to check that
+  skill's update against the project. Only on a yes: run `scripts/android_skills.sh update
   <name>`, review the diff against `docs/DEVIATIONS.md`, commit it on its own and report what
   changed. Bring a new upstream skill to the owner with a recommendation before adopting it.
 - **Change log.** A change users notice adds a plain-words line under `## Unreleased` in
