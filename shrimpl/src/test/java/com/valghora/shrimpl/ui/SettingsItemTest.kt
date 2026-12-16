@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -22,7 +25,7 @@ import org.robolectric.annotation.Config
 
 /**
  * R3.3: every description in a section wraps at one line, 24 dp before the section's widest trailing
- * element, so none runs up against a value or switch.
+ * element, so none runs up against a value or switch, and the line moves when that element's width does.
  */
 @Config(qualifiers = "w1280dp-h800dp")
 @RunWith(RobolectricTestRunner::class)
@@ -54,5 +57,26 @@ class SettingsItemTest {
         // Lines end on whole words, so each ends within a word of the line, not short of it.
         assertTrue("the user agent description uses the room up to the line", right(agent) > line - 40f)
         assertTrue("so does the battery saver one, which has more room beside its own switch", right(battery) > line - 40f)
+    }
+
+    @Test
+    fun theLineFollowsATrailingElementThatChangesWidth() {
+        var wide by mutableStateOf(false)
+        compose.setContent {
+            MaterialTheme {
+                SettingsSection("Behavior", Modifier.width(680.dp)) {
+                    SettingsItem("User agent", summary = agent.trim(), trailing = { Spacer(Modifier.size(if (wide) 160.dp else 60.dp, 24.dp).testTag("value")) })
+                    SettingsItem("Pause in battery saver", summary = battery.trim(), trailing = { Switch(false, {}) })
+                }
+            }
+        }
+        compose.waitForIdle()
+        fun right(text: String) = compose.onNodeWithText(text.trim()).fetchSemanticsNode().boundsInRoot.right
+        val before = right(battery)
+        wide = true
+        compose.waitForIdle()
+        val line = compose.onNodeWithTag("value").fetchSemanticsNode().boundsInRoot.left - with(compose.density) { 24.dp.toPx() }
+        assertTrue("the other item's text moved in with the wider value (${right(battery)}, was $before)", right(battery) < before)
+        assertTrue("and ends at the new line (${right(battery)}, line $line)", right(battery) <= line + 1f)
     }
 }
