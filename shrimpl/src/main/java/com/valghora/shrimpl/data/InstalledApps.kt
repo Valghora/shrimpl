@@ -4,19 +4,36 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import android.graphics.drawable.Drawable
+import android.graphics.Bitmap
+import androidx.core.graphics.drawable.toBitmap
 import java.security.MessageDigest
 
-/** What Android says about an installed web app (docs/SHRIMPL_SPEC.md R2.2). */
-data class InstalledApp(val packageName: String, val versionCode: Long, val icon: Drawable)
+/**
+ * What Android says about an installed web app (docs/SHRIMPL_SPEC.md R2.2): its version, when it was
+ * last installed, and its launcher icon already drawn at [InstalledApps.ICON_DP], so Home doesn't draw
+ * it while composing.
+ */
+data class InstalledApp(val packageName: String, val versionCode: Long, val lastUpdated: Long, val icon: Bitmap)
 
 /** Installed web apps, as the package manager reports them. */
 object InstalledApps {
-    /** The installed app [packageName] with its version code and icon, or null when it isn't installed. */
-    fun find(context: Context, packageName: String): InstalledApp? = try {
+    /** The size installed icons are drawn at: the largest Home shows them, a tile's. */
+    const val ICON_DP = 56
+
+    /**
+     * The installed app [packageName], or null when it isn't installed. [previous] is returned as it is
+     * while the package is unchanged (same version and install time), so its icon isn't loaded and
+     * drawn again and Home's rows see an equal value.
+     */
+    fun find(context: Context, packageName: String, previous: InstalledApp? = null): InstalledApp? = try {
         val pm = context.packageManager
         val info = pm.getPackageInfo(packageName, 0)
-        InstalledApp(packageName, info.longVersionCode, pm.getApplicationIcon(packageName))
+        if (previous != null && previous.versionCode == info.longVersionCode && previous.lastUpdated == info.lastUpdateTime) {
+            previous
+        } else {
+            val px = (ICON_DP * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+            InstalledApp(packageName, info.longVersionCode, info.lastUpdateTime, pm.getApplicationIcon(packageName).toBitmap(px, px))
+        }
     } catch (_: PackageManager.NameNotFoundException) {
         null
     }

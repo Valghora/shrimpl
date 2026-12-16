@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- The app list no longer stutters while apps build or update.
 - Shrimpl no longer closes when an install, uninstall, icon pack or website redirect fails, or when its signing key can't be read; it shows what went wrong instead.
 
 ## 1.3.1

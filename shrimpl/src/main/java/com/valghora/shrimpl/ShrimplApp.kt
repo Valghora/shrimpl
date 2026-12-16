@@ -9,6 +9,7 @@ import com.valghora.shrimpl.build.WebAppFactory
 import com.valghora.shrimpl.data.AppSettings
 import com.valghora.shrimpl.data.FilterListSchedule
 import com.valghora.shrimpl.data.FilterListStore
+import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.data.SigningKeyStore
 import com.valghora.shrimpl.data.TemplateProvider
@@ -32,6 +33,9 @@ class AppContainer(context: Context) {
 
     /** Whether [packageName] is installed now; a binder call, so not on the main thread. */
     fun isInstalled(packageName: String) = InstalledApps.isInstalled(appContext, packageName)
+
+    /** The installed app [packageName], reusing [previous] while it is unchanged; off the main thread. */
+    fun installedApp(packageName: String, previous: InstalledApp? = null) = InstalledApps.find(appContext, packageName, previous)
 
     val settings = AppSettings(context)
     val store = WebAppStore(context)

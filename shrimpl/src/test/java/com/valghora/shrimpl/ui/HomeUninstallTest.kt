@@ -35,7 +35,7 @@ class HomeUninstallTest {
         TestApps.save()
         val model = HomeViewModel(TestApps.app.container)
         val installer = FakeInstaller(result)
-        model.uninstall(TestApps.app, TestApps.example, keep, installer)
+        model.uninstall(TestApps.example, keep, installer)
         val removing = result == InstallResult.Success && !keep
         // The view model and the store work off the main looper; run it until the outcome settles.
         val deadline = System.currentTimeMillis() + 5_000

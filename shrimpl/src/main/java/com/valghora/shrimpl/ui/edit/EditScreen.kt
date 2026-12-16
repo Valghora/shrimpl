@@ -84,7 +84,7 @@ fun EditScreen(appId: String, onBack: () -> Unit) {
         onDispose { if (activity?.isChangingConfigurations != true) model.reset() }
     }
     LifecycleResumeEffect(appId) {
-        model.refresh(context)
+        model.refresh()
         onPauseOrDispose {}
     }
     LaunchedEffect(message) {
