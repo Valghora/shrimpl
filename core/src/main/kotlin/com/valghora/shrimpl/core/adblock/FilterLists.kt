@@ -39,7 +39,7 @@ enum class FilterList(val id: String, val url: String, val minRules: Int) {
          * hiding ([CosmeticFilter]), so a list that is mostly hiding, as the app banners list is, counts
          * what it holds.
          */
-        fun countRules(list: String): Int = FilterEngine.countRules(list) + CosmeticFilter.parse(list).ruleCount
+        fun countRules(list: String): Int = ParsedFilters.parse(list).ruleCount
 
         /** The list with [id], or null. */
         fun byId(id: String): FilterList? = entries.firstOrNull { it.id == id }

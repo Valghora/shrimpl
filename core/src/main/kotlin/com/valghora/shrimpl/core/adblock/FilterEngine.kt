@@ -62,43 +62,50 @@ class FilterEngine private constructor(
         val tokens: Set<String>,
     )
 
+    /** Collects network rules line by line ([ParsedFilters] feeds it and [CosmeticFilter.Builder] in one pass). */
+    internal class Builder {
+        private val blockedHosts = mutableListOf<String>()
+        private val allowedHosts = mutableListOf<String>()
+        private val blocking = RuleIndex.Builder()
+        private val exceptions = RuleIndex.Builder()
+        private val popups = RuleIndex.Builder()
+        private val popupExceptions = RuleIndex.Builder()
+        private var count = 0
+
+        fun add(line: String) {
+            when (val parsed = FilterRule.parse(line)) {
+                null -> Unit
+                is FilterRule.Host -> {
+                    (if (parsed.exception) allowedHosts else blockedHosts) += parsed.host
+                    count++
+                }
+                is FilterRule.Pattern -> {
+                    when {
+                        parsed.popup -> (if (parsed.exception) popupExceptions else popups).add(parsed)
+                        else -> (if (parsed.exception) exceptions else blocking).add(parsed)
+                    }
+                    count++
+                }
+            }
+        }
+
+        fun build() = FilterEngine(
+            blockedHosts.distinct().sorted().toTypedArray(),
+            allowedHosts.distinct().sorted().toTypedArray(),
+            blocking.build(),
+            exceptions.build(),
+            popups.build(),
+            popupExceptions.build(),
+            count,
+        )
+    }
+
     companion object {
         /** An engine for the rules in [lists], the text of each list as it was downloaded. */
         fun parse(vararg lists: String): FilterEngine {
-            val blockedHosts = mutableListOf<String>()
-            val allowedHosts = mutableListOf<String>()
-            val blocking = RuleIndex.Builder()
-            val exceptions = RuleIndex.Builder()
-            val popups = RuleIndex.Builder()
-            val popupExceptions = RuleIndex.Builder()
-            var count = 0
-            lists.forEach { list ->
-                list.lineSequence().forEach { line ->
-                    when (val parsed = FilterRule.parse(line)) {
-                        null -> Unit
-                        is FilterRule.Host -> {
-                            (if (parsed.exception) allowedHosts else blockedHosts) += parsed.host
-                            count++
-                        }
-                        is FilterRule.Pattern -> {
-                            when {
-                                parsed.popup -> (if (parsed.exception) popupExceptions else popups).add(parsed)
-                                else -> (if (parsed.exception) exceptions else blocking).add(parsed)
-                            }
-                            count++
-                        }
-                    }
-                }
-            }
-            return FilterEngine(
-                blockedHosts.distinct().sorted().toTypedArray(),
-                allowedHosts.distinct().sorted().toTypedArray(),
-                blocking.build(),
-                exceptions.build(),
-                popups.build(),
-                popupExceptions.build(),
-                count,
-            )
+            val builder = Builder()
+            lists.forEach { list -> list.lineSequence().forEach(builder::add) }
+            return builder.build()
         }
 
         /** The rules [list] holds that this filter applies; Shrimpl checks a download with it. */
