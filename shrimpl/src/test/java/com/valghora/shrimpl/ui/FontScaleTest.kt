@@ -11,6 +11,7 @@ import androidx.test.core.app.ActivityScenario
 import com.valghora.shrimpl.MainActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.data.HomeLayout
+import com.valghora.shrimpl.ui.TestApps.awaitInstalledState
 import com.valghora.shrimpl.ui.TestApps.string
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -48,6 +49,7 @@ class FontScaleTest {
         // Snapped, so sharing the screen: one pane.
         scenario!!.onActivity { it.onMultiWindowModeChanged(true, it.resources.configuration) }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Fillerf")).fetchSemanticsNodes().isNotEmpty() }
+        compose.awaitInstalledState()
     }
 
     private val tile = { name: String -> hasText(name) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) }

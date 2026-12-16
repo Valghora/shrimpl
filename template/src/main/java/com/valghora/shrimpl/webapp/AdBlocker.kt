@@ -12,6 +12,7 @@ import com.valghora.shrimpl.core.UrlClass
 import com.valghora.shrimpl.core.adblock.CosmeticFilter
 import com.valghora.shrimpl.core.adblock.FilterEngine
 import com.valghora.shrimpl.core.adblock.FilterList
+import com.valghora.shrimpl.core.adblock.ParsedFilters
 import com.valghora.shrimpl.core.records.AppOptionsSync
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -119,9 +120,10 @@ object AdBlocker {
         if (!force && engine != null && builtFor == lists) return
         val texts = lists.mapNotNull { list -> listFile(context, list).takeIf { it.exists() }?.readText() }
         if (texts.isEmpty()) return
-        engine = FilterEngine.parse(*texts.toTypedArray())
+        val parsed = ParsedFilters.parse(*texts.toTypedArray())
+        engine = parsed.network
         builtFor = lists
-        publish(hidingScript(CosmeticFilter.parse(*texts.toTypedArray())))
+        publish(hidingScript(parsed.hiding))
         Log.i(WebApp.profile.appId, "Ad blocking: ${engine?.ruleCount} rules from ${lists.joinToString { it.id }}")
     }
 
