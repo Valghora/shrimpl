@@ -1,0 +1,39 @@
+# Releasing
+
+A merge into `main` is a release (R12.5), and happens only when the owner says so. "Merge into main"
+always means a release: if the version on develop is already released and the merge changes more than
+documentation, ask first. Nobody pushes tags: the Release workflow makes them (cloud agent sessions
+can't push them; docs/BUILD_NOTES.md, "CI decisions").
+
+## Steps
+
+1. On develop, rename `## Unreleased` in `CHANGELOG.md` to `## <version>` (`shrimpl.appVersion`): that
+   section is the release's notes (R12.6), and the Release workflow fails without it. Add its summary,
+   at most 500 characters, as `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` for
+   F-Droid (docs/fdroid/README.md).
+2. Dispatch the Android, the Emulator and the F-Droid workflow on `develop` (pushes never run CI):
+
+   ```bash
+   gh api -X POST repos/Valghora/shrimpl/actions/workflows/android.yml/dispatches -f ref=develop
+   gh api -X POST repos/Valghora/shrimpl/actions/workflows/emulator.yml/dispatches -f ref=develop
+   gh api -X POST repos/Valghora/shrimpl/actions/workflows/fdroid.yml/dispatches -f ref=develop
+   ```
+
+   `docs/TESTING.md` says how to read a failure.
+3. Merge `develop` into `main` only with the Android, the Emulator and the F-Droid workflow green on
+   develop's last commit, the Emulator one with `tests` left empty (the whole suite). Main takes
+   changes only through a pull request with the Build check passing, so open one from `develop` once
+   those runs pass (`gh api repos/Valghora/shrimpl/pulls -f head=develop -f base=main ...`): the check
+   looks them up by develop's files, and so does the Release workflow. Merge it with a merge commit.
+4. Until F-Droid builds Shrimpl as it is published, the merge publishes nothing on its own: once the
+   owner says to publish, dispatch the Release workflow (R12.6) on main
+   (`gh api -X POST repos/Valghora/shrimpl/actions/workflows/release.yml/dispatches -f ref=main`; add
+   `-f 'inputs[prerelease]=true'` for a release users shouldn't be offered). It tags the merge
+   `v<version>` (`shrimpl.appVersion`) and publishes it; check that it published.
+
+## A release build without publishing
+
+Only when the owner asks for one: `./gradlew :shrimpl:assembleStandardRelease
+-Pshrimpl.signWithDebugKey=true` (without the property it is unsigned), then the R0 check on it
+(`scripts/check_native_code.sh --all-abis`). A published release comes only from the Release workflow,
+run by hand on main.
