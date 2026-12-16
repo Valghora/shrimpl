@@ -5,8 +5,10 @@ import android.webkit.CookieManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,7 +16,8 @@ import org.junit.runner.RunWith
 
 /**
  * The hidden WebView of discovery (docs/SHRIMPL_SPEC.md R9.3, R9.4) on a real WebView: a page that
- * keeps its renderer busy ends the visit instead of hanging the search, and a search leaves no cookies.
+ * keeps its renderer busy ends the visit instead of hanging the search, two visits can run at once,
+ * and a search leaves no cookies.
  */
 @RunWith(AndroidJUnit4::class)
 class RenderedPassTest {
@@ -30,6 +33,15 @@ class RenderedPassTest {
         assertNull(visit)
         // Load and settle, then the evaluation's own bound: well short of a hang.
         assertTrue(System.currentTimeMillis() - started < 15_000)
+    }
+
+    @Test
+    fun twoVisitsAtOnceBothLoad() = runBlocking {
+        val rendered = RenderedPass(context)
+        val dark = async { rendered.visit(page("<title>Dark</title>"), RenderedPass.Mode.DESKTOP_DARK, timeoutMs = 10_000) }
+        val phone = async { rendered.visit(page("<title>Phone</title>"), RenderedPass.Mode.WEBVIEW, timeoutMs = 10_000) }
+        assertEquals("Dark", dark.await()?.page?.title)
+        assertEquals("Phone", phone.await()?.page?.title)
     }
 
     @Test
