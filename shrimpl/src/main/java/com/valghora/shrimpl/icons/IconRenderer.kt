@@ -62,11 +62,10 @@ object IconRenderer {
     }
 
     /**
-     * Just the adaptive foreground layer ([IconLayout.LAYER_PX] square, transparent around the icon),
-     * as previews draw it over the background color; no PNGs are made.
+     * Just the adaptive foreground layer, [size] px square and transparent around the icon, as previews
+     * draw it over the background color at the size they show it; no PNGs are made.
      */
-    fun foreground(source: IconSource, foreground: Int): Bitmap {
-        val size = IconLayout.LAYER_PX
+    fun foreground(source: IconSource, foreground: Int, size: Int = IconLayout.LAYER_PX): Bitmap {
         val layer = createBitmap(size, size)
         when (source) {
             is IconSource.Glyph -> drawPath(layer, glyphPath(source), viewBoxRect(source), IconLayout.GLYPH_FRACTION, foreground)
