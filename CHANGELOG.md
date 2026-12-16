@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Searching for a site takes less time: Shrimpl reads the site's files and checks its page side by side.
 - Icons of apps that aren't installed show at once when you scroll back to them, and take less memory.
 - Apps that block ads read their lists once when they open, so blocking starts sooner.
 
