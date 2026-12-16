@@ -5,9 +5,17 @@
 #                                             nothing cites
 #   scripts/check_comments.sh --diff <base>   also warn about narration in comment lines added since <base>
 #
-# Exits 1 when a check fails. Settings for another project are the variables below.
+# Exits 1 when a check fails, 2 when <base> isn't a commit here (fetch it first, e.g. git fetch origin develop).
+# Settings for another project are the variables below.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# An unknown base would make the diff check below find nothing and pass, so stop before any check runs.
+if [ "${1:-}" = --diff ]; then
+  base="${2:?usage: $0 --diff <base>}"
+  git rev-parse --verify -q "$base^{commit}" >/dev/null ||
+    { echo "check_comments: unknown base $base; fetch it first (git fetch origin develop)"; exit 2; }
+fi
 
 # ----- Settings -----
 SOURCES=(':(glob)**/src/**/*.kt')
@@ -67,7 +75,6 @@ done
 
 # 5. With --diff: narration in added comment lines (a warning; history belongs in commit messages).
 if [ "${1:-}" = --diff ]; then
-  base="${2:?usage: $0 --diff <base>}"
   git diff -U0 "$base" -- "${SOURCES[@]}" | grep -E '^\+' | grep -vE '^\+\+\+' | grep -E '//|^\+\s*\*' |
     grep -iE "$NARRATION" | sed 's/^/check_comments: warning: narration in an added comment: /' || true
 fi

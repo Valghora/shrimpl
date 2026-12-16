@@ -95,17 +95,22 @@ same commit, and a deviation gets its row in the same commit.
 ## Verify
 
 ```bash
+git fetch -q origin develop
 ./gradlew $GRADLE_FLAGS --console=plain :core:check :template:testDebugUnitTest :template:lintRelease \
   :template:assembleRelease :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest \
   :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug
 scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk
 scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
 scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
+scripts/check_page_alignment.sh template/build/outputs/apk/release/template-release-unsigned.apk \
+  shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
 scripts/check_comments.sh --diff origin/develop
 scripts/check_docs.py --diff origin/develop
 ```
 
-`$GRADLE_FLAGS` comes from `scripts/setup_agent_env.sh`; without it the commands work as well.
+`$GRADLE_FLAGS` comes from `scripts/setup_agent_env.sh`; without it the commands work as well. The
+two `--diff` checks stop with exit 2 when `origin/develop` is missing, which
+the fetch on the first line prevents.
 There is no emulator in cloud agent containers (no KVM, and ARM images can't run on an x86 host).
 Instrumented tests run in CI, in the Emulator workflow, which takes about 14 minutes and doesn't run on
 pushes; it is required only before a merge into `main`.

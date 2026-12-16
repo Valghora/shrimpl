@@ -95,7 +95,8 @@ split the file instead.
    `scripts/spec_map.sh` for the requirement IDs it cites.
 2. **While editing**: update every comment inside the code you touched, including KDoc above it;
    delete any comment that no longer applies. Keep one comment per fact.
-3. **Before committing**: run `scripts/check_comments.sh`, and reread your added comment lines for
+3. **Before committing**: run `scripts/check_comments.sh --diff <base>` (the branch you will merge
+   into, e.g. `origin/develop`; without `--diff` the narration check doesn't run), and reread your added comment lines for
    narration and for claims the code doesn't back.
 
 ## Checks
