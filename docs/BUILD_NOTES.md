@@ -181,7 +181,9 @@ ID `0x504b4453`: the app's dependencies, encrypted with a key only Google holds.
 F-Droid's `check apk` job scans the release APK it ships (reproducible builds) and fails on it ("Found
 extra signing block 'Dependency metadata'", fdroiddata pipeline, 2026-12-14), so Shrimpl sets
 `dependenciesInfo.includeInApk = false`; app bundles keep it for Google Play. The Release workflow
-checks the release APK with `scripts/check_signing_blocks.sh` (R12.3).
+checks the release APK with `scripts/check_signing_blocks.sh` (R12.3). It is stricter than the
+store-distribution skill's `check_signing_blocks.py`, which also allows a source stamp (`0x6DFF800D`):
+Shrimpl's release build adds none, so one in its APK would be unexpected.
 
 ## Debug APK size
 

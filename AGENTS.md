@@ -13,7 +13,7 @@ form factor; its primary users are on Googlebooks (Android laptops, not Chromebo
 | decide anything about windows, panes or sizes | `docs/GOOGLEBOOKS.md`: size for those screens first |
 | add or change a feature a store may police (updates, install methods, permissions, a dependency) | `docs/STORES.md`: what each store allows |
 | depart from a spec, a guideline or a skill | `docs/DEVIATIONS.md`: it may already be decided; if not, it gets a row |
-| write or change tests | `docs/TESTING.md` |
+| write or change tests | `docs/TESTING.md`, and the testing-setup skill (`.claude/skills/testing-setup/SKILL.md`) |
 | touch the build, Gradle or a dependency | `docs/BUILD_NOTES.md` |
 | change releases, signing, CI, the F-Droid recipe, or anything a store polices | the store distribution skill (`.claude/skills/android-store-distribution/SKILL.md`) |
 | use a vendored skill | `docs/SKILLS.md`: which skill for which work |
@@ -189,7 +189,7 @@ pushes; it is required only before a merge into `main`.
   <name>`, review the diff against `docs/DEVIATIONS.md`, commit it on its own and report what
   changed. Bring a new upstream skill to the owner with a recommendation before adopting it.
 - **Change log.** A change users notice adds a plain-words line under `## Unreleased` in
-  `CHANGELOG.md` (New, Changed or Fixed; no requirement IDs), in the same branch. Shrimpl shows it
+  `CHANGELOG.md` (add that heading above the newest version if it is missing) (New, Changed or Fixed; no requirement IDs), in the same branch. Shrimpl shows it
   after an update (R14.7), and the release's notes are that section (R12.6), so it holds only what
   users notice: nothing about the repository, its documents, tests or tooling. A release renames
   `## Unreleased` to its version.

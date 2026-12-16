@@ -116,9 +116,9 @@ check in CI that the lines it edits still exist.
 
 Check by building the release twice from a clean tree (clear the Gradle build cache or run with
 `--no-build-cache`, or the second build just reuses the first's outputs). Compare two unsigned builds
-with `scripts/compare_apks.py`, or sign one (with a throwaway key) and run
+with `<skill_dir>/scripts/compare_apks.py`, or sign one (with a throwaway key) and run
 `apksigcopier compare --unsigned <signed.apk> <unsigned.apk>`; when that fails,
-`scripts/compare_apks.py` lists what differs. Then
+`<skill_dir>/scripts/compare_apks.py` lists what differs. Then
 build once more in a different directory or container, since a path or user name can leak into the
 output. Typical causes, roughly by how often they bite:
 
@@ -165,7 +165,7 @@ fdroid scanner --verbose --exit-code unsigned/<appId>_<versionCode>.apk
 ```
 
 - `fdroid build` reports "...successfully verified" when your signature fits its build; anything else
-  means the two APKs differ. Keep both and run `scripts/compare_apks.py` on them.
+  means the two APKs differ. Keep both and run `<skill_dir>/scripts/compare_apks.py` on them.
 - Delete `unsigned/<appId>_<versionCode>.apk` before rebuilding, or it's reused.
 - Plain `fdroid scanner` exits 0 even when it finds something; use `--exit-code`.
 - A local fdroidserver older than fdroiddata's CI can format `rewritemeta` output differently
@@ -211,7 +211,7 @@ commands change.
    `fdroid build` tries to start a build VM.
 5. Run `fdroid scanner --verbose --exit-code unsigned/<appId>_<versionCode>.apk` and
    `apksigcopier compare --unsigned <your-signed.apk> unsigned/<appId>_<versionCode>.apk`; on failure,
-   `scripts/compare_apks.py` on the same two files shows what differs.
+   `<skill_dir>/scripts/compare_apks.py` on the same two files shows what differs.
 
 It takes about as long as one F-Droid build (roughly ten minutes for a mid-sized app). Make it
 required before a release, and also run it on changes to Gradle files, dependency versions or the

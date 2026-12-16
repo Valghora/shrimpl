@@ -43,6 +43,19 @@ commit.
 | r8-analyzer | `performance/r8-analyzer` | Changing keep rules or minify settings, or checking how much the template (copied into every web app) carries. |
 | jetpack-compose-performance | `jetpack-compose/jetpack-compose-performance` | Writing or reviewing Compose code that is on a hot path: the home list, animations, custom layouts, modifiers. |
 
+### Where skills overlap
+
+Several skills can apply to one change; where they disagree, the one that owns the topic wins:
+
+- **Panes:** navigation-3 owns the back stack and scene wiring; adaptive owns breakpoints and pane
+  rules (as SHRIMPL_SPEC.md R1.1 and DEVIATIONS.md apply them).
+- **UI details:** accessibility owns semantics, contrast and focus; adaptive owns window sizes,
+  pointer and keyboard input, tooltips and shortcuts. Touch targets are 48 dp under both.
+- **Security:** android-intent-security owns incoming intents, links and `PendingIntent`s;
+  android-permissions-security owns manifest permissions, exported components and provider access.
+- **Tests:** testing-setup applies to routine test work too, not only to a new strategy, alongside
+  [TESTING.md](TESTING.md).
+
 ## Other sources
 
 This project's own skills and community references. The project's own skills are written here and
