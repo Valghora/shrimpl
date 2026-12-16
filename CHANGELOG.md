@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Apps that block ads read their lists once when they open, so blocking starts sooner.
+
 ### Fixed
 
 - Your apps take settings and ad blocking lists only from the Shrimpl that made them. Update your apps to get this.
