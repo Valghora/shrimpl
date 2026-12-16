@@ -112,6 +112,7 @@ import com.valghora.shrimpl.ui.common.AppActions
 import com.valghora.shrimpl.ui.common.AppState
 import com.valghora.shrimpl.ui.common.appMenu
 import com.valghora.shrimpl.ui.common.BuildSheet
+import com.valghora.shrimpl.ui.common.RecoveredAppsConfirmation
 import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.ui.common.COLLAPSE_DISTANCE
 import com.valghora.shrimpl.ui.common.LocalBadgeTheme
@@ -321,6 +322,7 @@ fun HomeScreen(
             model.updateAll(outdated)
         }, onDismiss = { confirmUpdateAll = false })
     }
+    RecoveredAppsConfirmation(model.build)
     buildState?.let { state ->
         BuildSheet(
             state = state,

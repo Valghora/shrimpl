@@ -53,6 +53,7 @@ import com.valghora.shrimpl.ui.common.AppActions
 import com.valghora.shrimpl.ui.common.AppState
 import com.valghora.shrimpl.ui.common.appMenu
 import com.valghora.shrimpl.ui.common.BuildSheet
+import com.valghora.shrimpl.ui.common.RecoveredAppsConfirmation
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.TooltipIconButton
@@ -220,6 +221,7 @@ fun EditScreen(appId: String, onBack: () -> Unit) {
             model.uninstall(keep, onBack)
         }, onDismiss = { confirmUninstall = false })
     }
+    RecoveredAppsConfirmation(model.build)
     buildState?.let { state ->
         BuildSheet(
             state = state,
