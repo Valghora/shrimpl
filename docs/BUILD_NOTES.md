@@ -185,6 +185,20 @@ checks the release APK with `scripts/check_signing_blocks.sh` (R12.3). It is str
 store-distribution skill's `check_signing_blocks.py`, which also allows a source stamp (`0x6DFF800D`):
 Shrimpl's release build adds none, so one in its APK would be unexpected.
 
+## Dependency verification
+
+The Shevery artifacts come from a branch of a GitHub repository (`settings.gradle.kts`), which can be
+rewritten, so the Android and Release workflows check them against
+`gradle/release-verification-metadata.xml`: they copy it to `gradle/verification-metadata.xml`, where
+Gradle reads it, before building. Every other group is trusted (a `trusted-artifacts` rule), since
+Google's Maven and Maven Central don't change a published version. It isn't at Gradle's path in the
+repository because F-Droid builds Shevery from source (docs/fdroid/README.md), so its checksums
+differ; local builds don't verify either. After a Shevery update, regenerate it: copy it to
+`gradle/verification-metadata.xml`, delete its `<components>` entries, run
+`./gradlew --write-verification-metadata sha256 :shrimpl:assembleStandardRelease`, check that only
+`com.hamondev.shevery.api` components were written, copy the result back with its comment, and
+delete the copy (git ignores it).
+
 ## Debug APK size
 
 AGP packages debug APKs incrementally and leaves replaced entries' space behind as gaps: after many
