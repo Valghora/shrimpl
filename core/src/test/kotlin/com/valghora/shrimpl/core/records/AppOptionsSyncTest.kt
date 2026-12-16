@@ -7,6 +7,10 @@ import com.valghora.shrimpl.core.profile.Profile
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/**
+ * What App options sends to Shrimpl (R11.9, T5.8): the Desktop site (T6.11) and Context menu (T5.5)
+ * switches, and the live settings (R11.10, T5.9) with ad blocking (T6.19) and dark mode (T6.21).
+ */
 class AppOptionsSyncTest {
     private val profile = Profile(
         name = "Example",

@@ -11,7 +11,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Runs against the real template manifest. */
+/** Manifest patching (R8.2), with the values the profile sets (R7.5), against the real template manifest. */
 class ManifestPatcherTest {
     private val template = TemplateFixture.manifest
     private val original = ManifestPatcher.read(template)

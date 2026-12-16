@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
+/** Test tags in an app's name (R13.1) and test search addresses (R13.3). */
 class TestTagsTest {
     @Test
     fun readsTagsFromTheFirstWord() {

@@ -6,7 +6,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Glyph extraction and PathParser-safe path data. */
+/** Glyph extraction for the Brand icon (R10.1) and PathParser-safe path data for its layers (R10.3). */
 class SvgGlyphTest {
     private fun svg(body: String) = """<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">$body</svg>""".toByteArray()
 

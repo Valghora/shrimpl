@@ -9,7 +9,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The container is usable before [ShrimplApp.onCreate]: Android starts the App options provider first,
+ * The container is usable before [ShrimplApp.onCreate]: Android starts the App options provider (R11.9) first,
  * and a web app's call can reach it in between.
  */
 @RunWith(RobolectricTestRunner::class)
