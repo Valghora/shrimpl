@@ -57,7 +57,7 @@ Workflow C, step 5, so each channel receives only the builds meant for it:
    SHA-256 with a value committed in the workflow); that it has no native code you don't expect
    (transitive AARs can add `.so` files, which affects ABI coverage, 16 KB alignment and
    reproducibility); and that its signing block holds only signatures
-   (`scripts/check_signing_blocks.py`).
+   (`<skill_dir>/scripts/check_signing_blocks.py`).
 4. Create the GitHub release with the APK, its `.sha256` and the notes; tag it.
 5. When Play is set up: build `bundlePlayRelease` signed with the upload key and upload it to the
    internal track.

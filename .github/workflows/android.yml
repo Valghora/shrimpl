@@ -94,6 +94,11 @@ jobs:
             git fetch -q --depth=1 origin "$base"
             echo "diff=--diff origin/$base" >> "$GITHUB_OUTPUT"
           fi
+          # Versions rise one step per branch merged into develop (rule 6), so develop may be several
+          # steps past main: only a work branch is held to one step.
+          if [[ "$base" == develop ]]; then
+            echo "rules=--diff origin/develop" >> "$GITHUB_OUTPUT"
+          fi
 
       # Comments: requirement IDs and doc paths resolve, TODOs are tracked, every requirement is traced
       # (code-comments skill); new comment lines are also checked for narration (history belongs in
@@ -104,6 +109,11 @@ jobs:
       # Documents: requirement IDs and paths resolve; UI text the specs quote has a string resource.
       - name: Document references
         run: scripts/check_docs.py ${{ steps.base.outputs.diff }}
+
+      # AGENTS.md rules 3, 4 and 6: no suppressions or lint baselines, a pure-JVM :core, and a
+      # template change raises both versions by one step.
+      - name: Project rules
+        run: scripts/check_rules.sh ${{ steps.base.outputs.rules }}
 
   build:
     name: Build
@@ -158,6 +168,10 @@ jobs:
         run: >-
           ./gradlew --console=plain :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease
           -x :template:lintVitalRelease
+
+      # Every lint warning is one docs/BUILD_NOTES.md allows, so a new one can't land unnoticed.
+      - name: Lint warnings
+        run: scripts/check_rules.sh --lint
 
       # Shrimpl is tested as a debug build; its release APK is built by the Release workflow (R12.6).
       # The template's release APK is always built: Shrimpl bundles it in every build.

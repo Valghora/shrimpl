@@ -3,7 +3,7 @@ package com.valghora.shrimpl.ui.common
 import androidx.compose.runtime.saveable.Saver
 
 // Savers for UI state that Bundles can't hold directly, so dialogs and drafts survive rotation,
-// folding and window resizing (Tier 3 Config_Changes; adaptive skill step 6.1).
+// folding and window resizing (Tier 3 Config_Changes; adaptive skill step 7.1).
 
 /** Saves a list of strings across recreation. */
 val StringListSaver: Saver<List<String>, ArrayList<String>> = Saver(

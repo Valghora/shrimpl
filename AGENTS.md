@@ -13,11 +13,11 @@ form factor; its primary users are on Googlebooks (Android laptops, not Chromebo
 | decide anything about windows, panes or sizes | `docs/GOOGLEBOOKS.md`: size for those screens first |
 | add or change a feature a store may police (updates, install methods, permissions, a dependency) | `docs/STORES.md`: what each store allows |
 | depart from a spec, a guideline or a skill | `docs/DEVIATIONS.md`: it may already be decided; if not, it gets a row |
-| write or change tests | `docs/TESTING.md` |
+| write or change tests | `docs/TESTING.md`, and the testing-setup skill (`.claude/skills/testing-setup/SKILL.md`) |
 | touch the build, Gradle or a dependency | `docs/BUILD_NOTES.md` |
 | change releases, signing, CI, the F-Droid recipe, or anything a store polices | the store distribution skill (`.claude/skills/android-store-distribution/SKILL.md`) |
 | use a vendored skill | `docs/SKILLS.md`: which skill for which work |
-| set up a new machine | `scripts/setup_agent_env.sh` (`.agents/environment.json` points cloud agents to it; Claude Code's session-start hook runs it) |
+| set up a new machine | `scripts/setup_agent_env.sh` (`.agents/environment.json` points cloud agents to it; Claude Code's session-start hook runs it). It also sets this repository's git identity to the owner's when git would commit as an agent, and installs the git hooks in `.githooks` |
 
 Skills live in `.claude/skills/<name>/SKILL.md`. An agent that doesn't load them on its own reads that
 file whenever this guide or `docs/SKILLS.md` names the skill.
@@ -95,17 +95,24 @@ same commit, and a deviation gets its row in the same commit.
 ## Verify
 
 ```bash
+git fetch -q origin develop
 ./gradlew $GRADLE_FLAGS --console=plain :core:check :template:testDebugUnitTest :template:lintRelease \
   :template:assembleRelease :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest \
   :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug
 scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk
 scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
 scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
+scripts/check_page_alignment.sh template/build/outputs/apk/release/template-release-unsigned.apk \
+  shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
 scripts/check_comments.sh --diff origin/develop
 scripts/check_docs.py --diff origin/develop
+scripts/check_rules.sh --diff origin/develop --lint
 ```
 
-`$GRADLE_FLAGS` comes from `scripts/setup_agent_env.sh`; without it the commands work as well.
+`$GRADLE_FLAGS` comes from `scripts/setup_agent_env.sh`; without it the commands work as well. The
+`--diff` checks stop with exit 2 when `origin/develop` is missing, which the fetch on the first line
+prevents. `check_rules.sh` checks what rules 3, 4 and 6 make mechanical, and that every lint warning
+is one `docs/BUILD_NOTES.md` allows.
 There is no emulator in cloud agent containers (no KVM, and ARM images can't run on an x86 host).
 Instrumented tests run in CI, in the Emulator workflow, which takes about 14 minutes and doesn't run on
 pushes; it is required only before a merge into `main`.
@@ -118,9 +125,14 @@ pushes; it is required only before a merge into `main`.
 - **Commit identity (the owner's account, never Claude).** Commit and push as the owner's GitHub
   account: set git `user.name` to `Alexander Vice` and `user.email` to
   `27653108+Valghora@users.noreply.github.com`. A fresh cloud session's git defaults to `Claude`;
-  `scripts/setup_agent_env.sh` sets the owner's identity in this repository, but check
-  `git config user.name` before the first commit of a session all the same. Never add a `Co-Authored-By: Claude` or `Claude-Session:`
-  trailer to a commit message, or a "Generated with Claude Code" line to a pull request description.
+  `scripts/setup_agent_env.sh` sets the owner's identity in this repository (unless someone has set
+  their own name), but check `git config user.name` before the first commit of a session all the
+  same. Never add a `Co-Authored-By: Claude` or `Claude-Session:` trailer to a commit message, or a
+  "Generated with Claude Code" line to a pull request description. These and the other irreversible
+  git rules have guards: `.githooks/commit-msg` refuses the trailers, `.githooks/pre-push` refuses
+  pushes to main, tags, deleting a branch and force-pushes, and `.claude/settings.json` turns off
+  Claude Code's attribution and denies those commands and `--no-verify`. A guard that refuses is
+  right: never work around one.
 - **Documentation only:** a branch that changes only docs and Markdown needs no workflow run before
   either merge below; the spec rereading still applies.
 - **Before a merge to develop:**
@@ -170,13 +182,14 @@ pushes; it is required only before a merge into `main`.
 - **Vendored skills.** Google's android/skills are vendored unchanged in `.claude/skills/`. Use the
   one that matches the work and follow it unless `docs/DEVIATIONS.md` says otherwise. Never edit a
   vendored skill. At the start of each session, check every vendored skill for an upstream update
-  with `scripts/android_skills.sh check` (Claude Code's session-start hook runs it for you). When it
-  prints an "android skills:" note of an update, ask the owner, before other work, whether to check
-  that skill's update against the project. Only on a yes: run `scripts/android_skills.sh update
+  with `scripts/android_skills.sh check` (Claude Code's session-start hook runs it for you and
+  prints one summary line). When it reports an update, raise it with the owner at the start of the
+  session, then carry on with the task unless they say otherwise; they decide whether to check that
+  skill's update against the project. Only on a yes: run `scripts/android_skills.sh update
   <name>`, review the diff against `docs/DEVIATIONS.md`, commit it on its own and report what
   changed. Bring a new upstream skill to the owner with a recommendation before adopting it.
 - **Change log.** A change users notice adds a plain-words line under `## Unreleased` in
-  `CHANGELOG.md` (New, Changed or Fixed; no requirement IDs), in the same branch. Shrimpl shows it
+  `CHANGELOG.md` (add that heading above the newest version if it is missing) (New, Changed or Fixed; no requirement IDs), in the same branch. Shrimpl shows it
   after an update (R14.7), and the release's notes are that section (R12.6), so it holds only what
   users notice: nothing about the repository, its documents, tests or tooling. A release renames
   `## Unreleased` to its version.
