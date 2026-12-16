@@ -40,23 +40,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           verified=false
-          tree=$(git rev-parse HEAD^{tree})
-          # Recent passing runs of this workflow, as "run-id head-sha" (the Actions API, which the
-          # job's token can read; check runs need a permission it doesn't have).
-          runs=$(gh api "repos/${{ github.repository }}/actions/runs?status=success&per_page=50" \
-            --jq '.workflow_runs[] | select(.name == "${{ github.workflow }}" and .id != ${{ github.run_id }}) | "\(.id) \(.head_sha)"')
-          while read -r run sha; do
-            [[ -n "$run" ]] || continue
-            [[ "$(gh api "repos/${{ github.repository }}/git/commits/$sha" --jq .tree.sha 2>/dev/null)" == "$tree" ]] || continue
-            # A passing run whose Build was skipped (documentation only, or itself verified) proves nothing.
-            built=$(gh api "repos/${{ github.repository }}/actions/runs/$run/jobs" \
-              --jq '[.jobs[] | select(.name == "Build" and .conclusion == "success")] | length' 2>/dev/null) || built=0
-            if [[ "$built" =~ ^[0-9]+$ && "$built" -gt 0 ]]; then
-              echo "::notice::${sha::7} has the same files and passed Build in run $run; skipping Build"
-              verified=true
-              break
-            fi
-          done <<<"$runs"
+          if scripts/verified_tree.sh "$(git rev-parse HEAD^{tree})" android-build; then
+            echo "::notice::a commit with the same files passed Build and test; skipping it"
+            verified=true
+          fi
           echo "verified=$verified" >> "$GITHUB_OUTPUT"
 
       # R12.2: a change to documentation only (docs/ and Markdown) needs only these checks, not Build.
@@ -116,13 +103,18 @@ jobs:
         run: scripts/check_rules.sh ${{ steps.base.outputs.rules }}
 
   build:
-    name: Build
+    name: Build and test
     needs: checks
     if: needs.checks.outputs.verified != 'true' && needs.checks.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The Shevery artifacts must match their recorded checksums, as in the Release workflow
+      # (docs/BUILD_NOTES.md, "Dependency verification"), so a changed artifact shows here first.
+      - name: Dependency verification
+        run: cp gradle/release-verification-metadata.xml gradle/verification-metadata.xml
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -173,6 +165,10 @@ jobs:
       - name: Lint warnings
         run: scripts/check_rules.sh --lint
 
+      # No release build ships a pre-release library pulled in by another library's request.
+      - name: Stable libraries
+        run: scripts/check_prerelease_deps.sh
+
       # Shrimpl is tested as a debug build; its release APK is built by the Release workflow (R12.6).
       # The template's release APK is always built: Shrimpl bundles it in every build.
       - name: Shrimpl APK
@@ -205,3 +201,51 @@ jobs:
             shrimpl/build/reports/
           if-no-files-found: ignore
           retention-days: 1
+
+  # The check main requires (R12.5). It never skips, since GitHub counts a skipped required check as
+  # passing: on a pull request from this repository (develop into main), whose Checks and Build and
+  # test don't run, it requires passing manual runs of the Android, Emulator (whole suite) and F-Droid
+  # workflows on a commit with the same files; elsewhere, it passes when Build and test passed or was
+  # skipped because the files were already verified or only documentation changed.
+  gate:
+    name: Build
+    needs: [checks, build]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CHECKS: ${{ needs.checks.result }}
+          BUILD: ${{ needs.build.result }}
+          ALREADY_VERIFIED: ${{ needs.checks.outputs.verified }}
+          DOCS_ONLY: ${{ needs.checks.outputs.docs_only }}
+        run: |
+          if [[ "$SAME_REPO_PR" == true ]]; then
+            tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$HEAD_SHA" --jq .tree.sha)
+            if [[ "$BASE_REF" == main ]]; then
+              scripts/verified_tree.sh "$tree" android-build emulator-full fdroid ||
+                { echo "::error::dispatch the Android, Emulator and F-Droid workflows on the pull request's branch first (AGENTS.md)"; exit 1; }
+            else
+              scripts/verified_tree.sh "$tree" android-build ||
+                { echo "::error::dispatch the Android workflow on the pull request's branch first (AGENTS.md)"; exit 1; }
+            fi
+            exit 0
+          fi
+          if [[ "$CHECKS" != success ]]; then
+            echo "::error::Checks did not pass ($CHECKS)"
+            exit 1
+          fi
+          if [[ "$ALREADY_VERIFIED" == true || "$DOCS_ONLY" == true ]]; then
+            [[ "$BUILD" == skipped ]] && exit 0
+          fi
+          if [[ "$BUILD" != success ]]; then
+            echo "::error::Build and test did not pass ($BUILD)"
+            exit 1
+          fi

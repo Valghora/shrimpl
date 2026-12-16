@@ -107,6 +107,7 @@ scripts/check_page_alignment.sh template/build/outputs/apk/release/template-rele
 scripts/check_comments.sh --diff origin/develop
 scripts/check_docs.py --diff origin/develop
 scripts/check_rules.sh --diff origin/develop --lint
+scripts/check_prerelease_deps.sh
 ```
 
 `$GRADLE_FLAGS` comes from `scripts/setup_agent_env.sh`; without it the commands work as well. The
@@ -155,9 +156,10 @@ pushes; it is required only before a merge into `main`.
      `gh api -X POST repos/Valghora/shrimpl/actions/workflows/fdroid.yml/dispatches -f ref=develop`.
      `docs/TESTING.md` says how to read a failure.
   3. Merge `develop` into `main` only with the Android, the Emulator and the F-Droid workflow green
-     on `develop`'s last commit; if the commits since the Emulator run changed only docs and Markdown,
-     the last commit that changed anything else counts for it. Main takes changes only through a
-     pull request with the Build check passing (a skipped Build counts), so open one from `develop`
+     on `develop`'s last commit, the Emulator one with `tests` left empty (the whole suite). Main takes
+     changes only through a pull request with the Build check passing, so open one from `develop`
+     once those runs pass: the check looks them up by develop's files, and so does the Release
+     workflow
      (`gh api repos/Valghora/shrimpl/pulls -f head=develop -f base=main ...`) and merge it with a
      merge commit.
   4. Until F-Droid builds Shrimpl as it is published, the merge publishes nothing on its own: once the

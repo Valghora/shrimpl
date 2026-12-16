@@ -17,6 +17,10 @@ on:
         required: false
         default: ""
 
+# The name says whether the whole suite ran: the main gate and the Release workflow accept only a run
+# named "Emulator (full suite)" (scripts/verified_tree.sh).
+run-name: ${{ inputs.tests == '' && 'Emulator (full suite)' || format('Emulator: {0}', inputs.tests) }}
+
 permissions:
   contents: read
   actions: read

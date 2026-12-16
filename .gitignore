@@ -15,3 +15,6 @@ __pycache__/
 !shrimpl/debug.keystore
 # "build" is also a source package name (core/.../build/); keep sources tracked.
 !**/src/**/build/
+
+# Dependency verification, copied into place only by the workflows (docs/BUILD_NOTES.md).
+/gradle/verification-metadata.xml

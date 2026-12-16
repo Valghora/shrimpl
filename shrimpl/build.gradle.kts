@@ -169,6 +169,8 @@ kotlin {
 dependencies {
     implementation(project(":core"))
     implementation(libs.androidx.core.ktx)
+    // Keeps a pre-release from Shevery's requests out of the standard build (gradle/libs.versions.toml).
+    implementation(libs.androidx.annotation)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.work.runtime)

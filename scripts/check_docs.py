@@ -51,6 +51,7 @@ DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b")
 DOCS_AND_SCRIPTS_SELF = {"scripts/check_docs.py", "scripts/check_comments.sh", "scripts/spec_map.sh"}
 NOT_IN_REPOSITORY = {
     "docs/testing.md": "the testing-setup skill's suggested file, which this project doesn't create (docs/DEVIATIONS.md)",
+    "gradle/verification-metadata.xml": "the workflows copy gradle/release-verification-metadata.xml there before building (docs/BUILD_NOTES.md)",
 }
 
 fail = False
