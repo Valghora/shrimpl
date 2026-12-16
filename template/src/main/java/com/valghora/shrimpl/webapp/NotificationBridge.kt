@@ -40,8 +40,7 @@ class NotificationBridge(context: Context, private val controller: DesktopSessio
 
     /** Installs the listener and polyfill before the first load, if the WebView supports both (T7.1); else logs once. */
     fun install(webView: WebView) {
-        // Invariant: each androidx.webkit call sits directly inside its own isFeatureSupported check,
-        // nested, never `a && b`: lint's RequiresFeature check can't follow anything else (T1.3).
+        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                 createChannel()

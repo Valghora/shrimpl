@@ -1,8 +1,10 @@
 package com.valghora.shrimpl.build
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.SystemClock
 import androidx.core.graphics.toColorInt
+import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.data.SigningKeyStore
 import com.valghora.shrimpl.data.TemplateProvider
 import com.valghora.shrimpl.data.WebAppStore
@@ -16,6 +18,7 @@ import com.valghora.shrimpl.core.build.WebAppSpec
 import com.valghora.shrimpl.core.icons.IconException
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.resolvedIconForeground
+import com.valghora.shrimpl.core.records.BuilderIdentity
 import com.valghora.shrimpl.core.records.EmbeddedRecord
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -63,6 +66,20 @@ class WebAppFactory(
     enum class Stage { RENDERING_ICON, BUILDING, SIGNING, VERIFYING, INSTALLING }
 
     /**
+     * T5.9: this Shrimpl's package and signing certificate, as the app's [BuilderIdentity] entry, so the
+     * app takes live settings and filter lists from no other provider. Without a certificate (never
+     * on a real device) the entry is left out, and the app takes them from nobody.
+     */
+    private fun builderIdentity(): Map<String, ByteArray> {
+        val info = context.packageManager.getPackageInfo(
+            context.packageName,
+            PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
+        )
+        val signer = InstalledApps.signerFingerprint(info).ifEmpty { return emptyMap() }
+        return mapOf(BuilderIdentity.ASSET to BuilderIdentity.encode(BuilderIdentity(context.packageName, signer)))
+    }
+
+    /**
      * Builds [request] and installs it with [installer], reporting each stage. The record is
      * saved only after the install succeeds (R11.3); the built APK is deleted either way.
      */
@@ -84,7 +101,8 @@ class WebAppFactory(
                 output.parentFile?.mkdirs()
                 val key = keys.getOrCreate()
                 // R11.6: the icon options travel with the app, so a reinstalled Shrimpl can list it again.
-                val embedded = EmbeddedRecord.entries(request.icons) { file -> request.newImages[file] ?: store.image(profile.appId, file) }
+                val embedded = EmbeddedRecord.entries(request.icons) { file -> request.newImages[file] ?: store.image(profile.appId, file) } +
+                    builderIdentity()
                 WebAppBuilder.build(
                     template = template.file(),
                     output = output,

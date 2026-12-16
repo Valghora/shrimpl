@@ -87,8 +87,7 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
 
     /** Adds the listener and script to [webView] before its first load, if WebView supports both (T6.17). */
     fun install(webView: WebView) {
-        // Invariant: each androidx.webkit call sits directly inside its own isFeatureSupported check,
-        // nested, never `a && b`: lint's RequiresFeature check can't follow anything else (T1.3).
+        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                 WebViewCompat.addWebMessageListener(webView, BRIDGE, WebApp.profile.allowedOriginRules, listener)
@@ -193,7 +192,7 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
             val key = keyFor(Entry(uri, directory = false, tree = null, parent = null))
             picked.put(JSONObject().put("key", key).put("name", displayName(uri)))
         }
-        waiting.reply.postMessage(JSONObject().put("id", waiting.id).put("ok", true).put("handles", picked).toString())
+        send(waiting.reply, JSONObject().put("id", waiting.id).put("ok", true).put("handles", picked).toString())
     }
 
     /** Gives the page a handle for the folder the user picked (T6.18), or an AbortError. */
@@ -208,7 +207,7 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
         val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val key = keyFor(Entry(root, directory = true, tree = tree, parent = null))
         val picked = JSONArray().put(JSONObject().put("key", key).put("name", displayName(root)))
-        waiting.reply.postMessage(JSONObject().put("id", waiting.id).put("ok", true).put("handles", picked).toString())
+        send(waiting.reply, JSONObject().put("id", waiting.id).put("ok", true).put("handles", picked).toString())
     }
 
     /** The key for [entry]'s document: the one it already has, so `isSameEntry` holds, or a new one. */
@@ -428,14 +427,23 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
         null
     }
 
-    /** Reply proxies are used on the main thread. */
+    /** Sends [message] from any thread: it moves to the main thread, the only one reply proxies are used on. */
     private fun post(reply: JavaScriptReplyProxy, message: JSONObject) {
         val text = message.toString()
-        main.post { reply.postMessage(text) }
+        main.post { send(reply, text) }
     }
 
+    /** Rejects request [id] with a DOMException [error]; main thread only, so IO callers wrap it in `main.post`. */
     private fun fail(reply: JavaScriptReplyProxy, id: Int, error: String, message: String) {
-        reply.postMessage(JSONObject().put("id", id).put("ok", false).put("error", error).put("message", message).toString())
+        send(reply, JSONObject().put("id", id).put("ok", false).put("error", error).put("message", message).toString())
+    }
+
+    /** Hands [text] to the page; main thread only. */
+    private fun send(reply: JavaScriptReplyProxy, text: String) {
+        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            reply.postMessage(text)
+        }
     }
 
     private companion object {

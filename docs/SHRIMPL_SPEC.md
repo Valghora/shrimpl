@@ -852,6 +852,8 @@ T6.19, T6.22); no app downloads a list, and no APK carries one.
   answer (R11.10) carries the version of each list the app's level and Hide app banners use (0 before
   Shrimpl's first copy), and `openFile` on `content://<authority>/adblock/<list>` hands the caller a
   read-only file, only of a list its settings use. Lists go by file, since a `call` answer is capped near 1 MB.
+  Each app talks only to the Shrimpl that built it (docs/TEMPLATE_SPEC.md T5.9): the build adds this
+  Shrimpl's package name and signing certificate digest as `assets/shrimpl/builder.json`.
 
 ## Known limitations
 

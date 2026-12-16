@@ -146,6 +146,36 @@ class DesktopSessionControllerTest {
     }
 
     @Test
+    fun anUnchangedZoomIsNotSaved() {
+        val store = FakeZoomStore(300)
+        val c = controller(store)
+        c.zoomIn()
+        c.zoomIn()
+        assertEquals(emptyList<Int>(), store.saves)
+    }
+
+    @Test
+    fun scrollZoomStepsOncePerWholeNotch() {
+        val store = FakeZoomStore()
+        val c = controller(store)
+        assertEquals(null, c.scrollZoom(0.4f))
+        assertEquals(null, c.scrollZoom(0.4f))
+        assertEquals("the third event completes a notch", 110, c.scrollZoom(0.4f))
+        assertEquals("two notches at once", 130, c.scrollZoom(2f))
+        assertEquals(null, c.scrollZoom(-0.5f))
+        assertEquals("a change of direction starts again", 120, c.scrollZoom(-0.6f))
+        assertEquals(listOf(110, 130, 120), store.saves)
+    }
+
+    @Test
+    fun scrollZoomAtTheLimitChangesNothing() {
+        val store = FakeZoomStore(300)
+        val c = controller(store)
+        assertEquals(null, c.scrollZoom(1f))
+        assertEquals(emptyList<Int>(), store.saves)
+    }
+
+    @Test
     fun invalidStoredZoomSnapsToNearestStep() {
         assertEquals(120, controller(FakeZoomStore(123)).textZoom)
         assertEquals(130, controller(FakeZoomStore(125)).textZoom)

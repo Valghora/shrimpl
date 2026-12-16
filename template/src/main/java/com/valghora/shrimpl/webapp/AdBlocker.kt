@@ -16,6 +16,8 @@ import com.valghora.shrimpl.core.records.AppOptionsSync
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
@@ -82,9 +84,10 @@ object AdBlocker {
         val app = context.applicationContext
         io.execute {
             var copied = false
+            val now = System.currentTimeMillis()
             lists().forEach { list ->
                 val offered = versions[list] ?: 0L
-                if (offered > ownVersion(app, list)) copied = copy(app, authority, list, offered) || copied
+                if (takesListVersion(offered, ownVersion(app, list), now)) copied = copy(app, authority, list, offered) || copied
             }
             rebuildIfNeeded(app, force = copied)
         }
@@ -155,6 +158,9 @@ object AdBlocker {
             .replace("\$SITES", siteJson.toString())
     }
 
+    /** The largest list copied from Shrimpl, the most Shrimpl stores itself (R15.2). */
+    private const val MAX_LIST_BYTES = 20L * 1024 * 1024
+
     private const val HIDING_SCRIPT = """
 (() => {
   if (window.__shrimplHiding) return;
@@ -190,7 +196,7 @@ object AdBlocker {
         val uri = Uri.Builder().scheme("content").authority(authority).appendPath(AppOptionsSync.LIST_PATH).appendPath(list.id).build()
         val input = context.contentResolver.openInputStream(uri) ?: throw IOException("no stream")
         val part = File(dir(context), "${list.id}.part")
-        input.use { stream -> part.outputStream().use { stream.copyTo(it) } }
+        input.use { stream -> part.outputStream().use { copyCapped(stream, it) } }
         if (!part.renameTo(listFile(context, list))) throw IOException("could not store ${list.id}")
         File(dir(context), "${list.id}.version").writeText(version.toString())
         true
@@ -202,10 +208,38 @@ object AdBlocker {
         false
     }
 
+    /** Copies [input] to [output], failing past [MAX_LIST_BYTES], the most Shrimpl itself stores (R15.2). */
+    private fun copyCapped(input: InputStream, output: OutputStream) {
+        val buffer = ByteArray(64 * 1024)
+        var total = 0L
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) return
+            total += n
+            if (total > MAX_LIST_BYTES) throw IOException("list larger than ${MAX_LIST_BYTES / 1024 / 1024} MB")
+            output.write(buffer, 0, n)
+        }
+    }
+
     private fun ownVersion(context: Context, list: FilterList): Long =
         File(dir(context), "${list.id}.version").takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() ?: 0L
 
     private fun listFile(context: Context, list: FilterList) = File(dir(context), "${list.id}.txt")
 
     private fun dir(context: Context) = File(context.noBackupFilesDir, "adblock").apply { mkdirs() }
+}
+
+/** How far ahead of this device's clock an offered list version may be; the version is Shrimpl's save time. */
+private const val MAX_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000L
+
+/**
+ * Whether a list Shrimpl [offered] replaces the app's copy at version [own], at time [now] (T5.9, R15.3).
+ * Versions are Shrimpl's save times: one more than [MAX_CLOCK_SKEW_MS] ahead is refused, and an own copy
+ * that far ahead counts as none, so a copy taken from an untrusted provider before the builder check
+ * can't block Shrimpl's lists for good.
+ */
+internal fun takesListVersion(offered: Long, own: Long, now: Long): Boolean {
+    val latest = now + MAX_CLOCK_SKEW_MS
+    val current = if (own > latest) 0L else own
+    return offered in (current + 1)..latest
 }

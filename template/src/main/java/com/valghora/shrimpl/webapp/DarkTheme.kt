@@ -65,8 +65,7 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
     /** Adds the fetch bridge and the script to [webView] before its first load, if WebView supports both. */
     fun install(webView: WebView) {
         this.webView = webView
-        // Invariant: each androidx.webkit call sits directly inside its own isFeatureSupported check,
-        // nested, never `a && b`: lint's RequiresFeature check can't follow anything else (T1.3).
+        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(webView, BRIDGE, WebApp.profile.allowedOriginRules, listener)
         }
@@ -83,7 +82,7 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
         val on = WebApp.profile.darkMode.isOn(deviceDark())
         script?.remove()
         script = null
-        // Invariant: each androidx.webkit call sits directly inside its own isFeatureSupported check (T1.3).
+        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             val source = "(function () {\nvar module = { exports: {} }, exports = module.exports;\n$library\n" +
                 BOOTSTRAP.replace("\$ON", on.toString()) + "\n})();"
@@ -100,7 +99,7 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
 
     private fun post(reply: JavaScriptReplyProxy, message: String) {
         if (webView == null) return
-        // Invariant: each androidx.webkit call sits directly inside its own isFeatureSupported check (T1.3).
+        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             reply.postMessage(message)
         }
