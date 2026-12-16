@@ -162,6 +162,18 @@ androidComponents {
     }
 }
 
+composeCompiler {
+    // :core's immutable models, so the Compose code that takes them can skip (docs/BUILD_NOTES.md,
+    // "Compose stability").
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
+    // -Pshrimpl.composeReports=true writes the Compose compiler's stability reports and metrics to
+    // build/compose-reports (docs/BUILD_NOTES.md, "Compose stability").
+    if (providers.gradleProperty("shrimpl.composeReports").orNull == "true") {
+        reportsDestination.set(layout.buildDirectory.dir("compose-reports"))
+        metricsDestination.set(layout.buildDirectory.dir("compose-reports"))
+    }
+}
+
 kotlin {
     jvmToolchain(21)
 }

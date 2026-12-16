@@ -153,8 +153,8 @@ fun HomeScreen(
     val density = LocalDensity.current
     val store = context.container.store
     val model = viewModel { HomeViewModel(context.container) }
-    val records by model.records.collectAsStateWithLifecycle()
-    val installedApps by model.installed.collectAsStateWithLifecycle()
+    val apps by model.apps.collectAsStateWithLifecycle()
+    val records = apps.records
     val buildState by model.build.state.collectAsStateWithLifecycle()
     val message by model.message.collectAsStateWithLifecycle()
     val clickAction by model.clickAction.collectAsStateWithLifecycle()
@@ -163,17 +163,15 @@ fun HomeScreen(
     val hapticFeedback by model.hapticFeedback.collectAsStateWithLifecycle()
     val badgeTheme by model.badgeTheme.collectAsStateWithLifecycle()
     val method by model.installMethod.collectAsStateWithLifecycle()
-    val signingKey by model.signingKey.collectAsStateWithLifecycle()
     val layout by model.layout.collectAsStateWithLifecycle()
     val tiles = layout == HomeLayout.TILES
-    // R13: test tags are applied here, once; everything below sees the states they name.
-    val installed = model.shownInstalled(records, installedApps)
-    val otherKey = model.otherKey(records, installed, signingKey)
-    val outdated = model.outdated(records, installed, otherKey)
+    val installed = apps.installed
+    val otherKey = apps.otherKey
+    val outdated = apps.outdated
     // R11.7: the notice shows until dismissed, and again when another such app turns up.
     val keyNoticeDismissed by model.keyNoticeDismissed.collectAsStateWithLifecycle()
     val showKeyNotice = otherKey.isNotEmpty() && !keyNoticeDismissed.containsAll(otherKey)
-    val toFix = records.filter { it.appId in otherKey }
+    val toFix = apps.toFix
     var confirmUpdateAll by rememberSaveable { mutableStateOf(false) }
     var confirmUninstall by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
@@ -323,14 +321,14 @@ fun HomeScreen(
                     }
                     // R2.2: uninstalled apps sit at the bottom (in rows, under a "Not installed" label), each
                     // group in name order.
-                    val (present, absent) = records.partition { it.packageName in installed }
+                    val (present, absent) = apps.byInstalled
                     val row: @Composable (WebAppRecord) -> Unit = { record ->
                         val app = installed[record.packageName]
                         AppItem(
                             tile = tiles,
                             record = record,
                             installed = app,
-                            state = AppState.of(record.appId in otherKey, app != null, model.updateAvailable(record)),
+                            state = apps.states[record.appId] ?: AppState.NONE,
                             density = density,
                             loadImage = { file -> store.image(record.appId, file) },
                             selected = record.appId == selected,
