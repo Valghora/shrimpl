@@ -27,6 +27,7 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -89,12 +90,17 @@ class SiteDiscovery(private val context: Context) {
         // At most 20 seconds over three visits; if they fail, the static result stands.
         onStage(Stage.CHECKING_PAGE)
         val rendered = RenderedPass(context)
-        val desktop = rendered.visit(url, RenderedPass.Mode.DESKTOP_LIGHT, DESKTOP_TIMEOUT_MS)
-        if (refused && (desktop == null || (desktop.errorStatus ?: 0) >= HTTP_ERROR)) {
-            throw SearchFailure(Stage.CHECKING_PAGE, context.getString(R.string.search_denied))
+        // The three visits share cookies, so a bot challenge passed once lets the others in; none outlive the search.
+        val (desktop, dark, webview) = try {
+            val desktop = rendered.visit(url, RenderedPass.Mode.DESKTOP_LIGHT, DESKTOP_TIMEOUT_MS)
+            if (refused && (desktop == null || (desktop.errorStatus ?: 0) >= HTTP_ERROR)) {
+                throw SearchFailure(Stage.CHECKING_PAGE, context.getString(R.string.search_denied))
+            }
+            val dark = desktop?.let { rendered.visit(it.finalUrl ?: url, RenderedPass.Mode.DESKTOP_DARK, SECONDARY_TIMEOUT_MS) }
+            Triple(desktop, dark, rendered.visit(url, RenderedPass.Mode.WEBVIEW, SECONDARY_TIMEOUT_MS))
+        } finally {
+            withContext(NonCancellable) { rendered.forget() }
         }
-        val dark = desktop?.let { rendered.visit(it.finalUrl ?: url, RenderedPass.Mode.DESKTOP_DARK, SECONDARY_TIMEOUT_MS) }
-        val webview = rendered.visit(url, RenderedPass.Mode.WEBVIEW, SECONDARY_TIMEOUT_MS)
         val page = desktop?.page ?: staticPage
         if (manifestUrl == null) {
             // Some single-page apps add the manifest link from script.
