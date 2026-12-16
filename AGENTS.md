@@ -17,7 +17,7 @@ form factor; its primary users are on Googlebooks (Android laptops, not Chromebo
 | touch the build, Gradle or a dependency | `docs/BUILD_NOTES.md` |
 | change releases, signing, CI, the F-Droid recipe, or anything a store polices | the store distribution skill (`.claude/skills/android-store-distribution/SKILL.md`) |
 | use a vendored skill | `docs/SKILLS.md`: which skill for which work |
-| set up a new machine | `scripts/setup_agent_env.sh` (`.agents/environment.json` points cloud agents to it; Claude Code's session-start hook runs it). It also sets this repository's git identity to the owner's when git would commit as an agent, and installs the git hooks in `.githooks` |
+| set up a new machine | `scripts/setup_agent_env.sh` (Claude Code's session-start hook runs it; any other agent runs it once per machine). It also sets this repository's git identity to the owner's when git would commit as an agent, and installs the git hooks in `.githooks` |
 
 Skills live in `.claude/skills/<name>/SKILL.md`. An agent that doesn't load them on its own reads that
 file whenever this guide or `docs/SKILLS.md` names the skill.

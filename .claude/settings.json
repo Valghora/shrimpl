@@ -14,7 +14,12 @@
       "Bash(git push --tags:*)",
       "Bash(git push origin --tags:*)",
       "Bash(git tag:*)",
-      "Bash(git config core.hooksPath:*)"
+      "Bash(git config* core.hooksPath *)",
+      "Bash(git config* core.hookspath *)",
+      "Bash(git config* --unset* core.hooksPath*)",
+      "Bash(git config* --unset* core.hookspath*)",
+      "Bash(git -c core.hooksPath*)",
+      "Bash(git -c core.hookspath*)"
     ]
   },
   "hooks": {
