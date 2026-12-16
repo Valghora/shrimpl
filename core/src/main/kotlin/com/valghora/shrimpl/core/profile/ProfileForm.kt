@@ -2,6 +2,7 @@ package com.valghora.shrimpl.core.profile
 
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
+import com.valghora.shrimpl.core.HexColor
 import com.valghora.shrimpl.core.Modifier
 import com.valghora.shrimpl.core.ShortcutSpec
 import com.valghora.shrimpl.core.UaMode
@@ -146,15 +147,7 @@ data class ProfileForm(
         )
 
         /** "#abc", "abc123" or "#ABC123" -> "#ABC123"; anything else is kept for the validator to reject. */
-        fun color(text: String): String {
-            val t = text.trim().removePrefix("#")
-            return when {
-                t.isEmpty() -> ""
-                Regex("[0-9a-fA-F]{3}").matches(t) -> "#" + t.map { "$it$it" }.joinToString("").uppercase()
-                Regex("[0-9a-fA-F]{6}").matches(t) -> "#" + t.uppercase()
-                else -> text.trim()
-            }
-        }
+        fun color(text: String): String = if (text.isBlank()) "" else HexColor.normalize(text) ?: text.trim()
 
         /** "k" -> "KEYCODE_K", "f2" -> "KEYCODE_F2", "keycode_slash" -> "KEYCODE_SLASH"; null if it can't be a key. */
         fun keyName(text: String): String? {

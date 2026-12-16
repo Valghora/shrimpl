@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.core.discovery
 
+import com.valghora.shrimpl.core.HexColor
 import com.valghora.shrimpl.core.profile.AppIds
 import com.valghora.shrimpl.core.profile.Profile
 import kotlinx.serialization.json.JsonObject
@@ -96,7 +97,7 @@ object Colors {
         HEX.matchEntire(v)?.let { m ->
             var h = m.groupValues[1]
             if (h.length == 3 || h.length == 4) {
-                h = h.take(3).map { "$it$it" }.joinToString("")
+                h = HexColor.expand(h.take(3))
             } else if (h.length == 8 && h.substring(6).toInt(16) < 128) {
                 return null
             }
@@ -139,13 +140,17 @@ object Discovery {
         "unsupported browser",
         "please (use|open this in) (a|another|your) (supported )?browser",
         "embedded browsers? (are|is) not supported",
-    )
+    ).map { Regex(it, RegexOption.IGNORE_CASE) }
     /** Google's own refusal of a sign-in in an embedded WebView. */
     private val GOOGLE_REFUSAL_PATTERNS = listOf(
         "disallowed_useragent",
         "couldn.t sign you in",
         "this browser or app may not be secure",
-    )
+    ).map { Regex(it, RegexOption.IGNORE_CASE) }
+
+    /** A Permissions-Policy that turns [feature] off: `feature=()`. */
+    private val POLICY_OFF = listOf("microphone", "camera", "geolocation").associateWith { Regex("$it=\\(\\s*\\)") }
+    private val WHITESPACE = Regex("\\s+")
     private val TITLE_SEPARATOR = Regex("\\s+[|\\-–—:·•]\\s+")
 
     /**
@@ -259,7 +264,7 @@ object Discovery {
         // ----- Capabilities -----
         val signals = d.signals
         val policy = d.headers["permissions-policy"].orEmpty()
-        fun policyAllows(feature: String) = Regex("$feature=\\(\\s*\\)").find(policy) == null && feature in policy
+        fun policyAllows(feature: String) = POLICY_OFF.getValue(feature).find(policy) == null && feature in policy
         val usesMedia = signals["getUserMedia"] == true || signals["webRtc"] == true
         val microphone = Field(
             usesMedia || policyAllows("microphone"),
@@ -282,10 +287,10 @@ object Discovery {
         // ----- WebView compatibility -----
         val webview = evidence.webview
         val blob = listOf(webview.title, webview.text, webview.error).joinToString(" ") { it.orEmpty() }
-        val blocked = WEBVIEW_BLOCK_PATTERNS.filter { Regex(it, RegexOption.IGNORE_CASE).containsMatchIn(blob) }
+        val blocked = WEBVIEW_BLOCK_PATTERNS.filter { it.containsMatchIn(blob) }.map { it.pattern }
         val googleSignIn = Urls.isGoogleHost(startHost) ||
             webview.navigations.any { Urls.hostOf(it) == "accounts.google.com" } ||
-            GOOGLE_REFUSAL_PATTERNS.any { Regex(it, RegexOption.IGNORE_CASE).containsMatchIn(blob) }
+            GOOGLE_REFUSAL_PATTERNS.any { it.containsMatchIn(blob) }
         if (googleSignIn) {
             notes += Note(Note.Level.CAUTION, GOOGLE_SIGN_IN, openInBrowser = start.value)
         } else if ((webview.status ?: 0) >= 400 || blocked.isNotEmpty()) {
@@ -329,7 +334,7 @@ object Discovery {
         if (icon is IconChoice.Glyph && icon.color != null && "simple-icons" in icon.colorSource) {
             return Field(icon.color, icon.colorSource, Confidence.HIGH)
         }
-        val maskIcon = page.links.firstOrNull { "mask-icon" in it.rel.split(Regex("\\s+")) }?.color
+        val maskIcon = page.links.firstOrNull { "mask-icon" in it.rel.split(WHITESPACE) }?.color
         val themeMeta = page.themeColors.firstOrNull { "dark" !in it.media }?.color
         val candidates = buildList {
             add(Field(Colors.parse(maskIcon), "mask-icon color", Confidence.MEDIUM))
