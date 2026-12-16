@@ -122,7 +122,7 @@ private fun Tile(label: String, selected: Boolean, onClick: () -> Unit, preview:
 
 @Composable
 private fun TilePreview(icon: IconRecord, background: String, foreground: String, image: ByteArray?, loadImage: (String) -> ByteArray) {
-    val layers by rememberIconLayers(icon, background, foreground, image, loadImage)
+    val layers by rememberIconLayers(icon, background, foreground, ICON_SIZE, image, loadImage)
     val current = layers
     if (current == null) {
         CircularProgressIndicator(Modifier.size(24.dp))
