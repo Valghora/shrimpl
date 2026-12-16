@@ -14,8 +14,12 @@ import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.ui.home.signedWithOtherKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -24,7 +28,11 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     private val _record = MutableStateFlow(container.store.get(appId))
     val record: StateFlow<WebAppRecord?> = _record.asStateFlow()
 
-    private val _draft = MutableStateFlow(_record.value?.let(::draftOf))
+    /** The record as a draft, made once per record for [dirty] to compare with. */
+    private val savedDraft: StateFlow<WebAppDraft?> = _record.map { it?.let(::draftOf) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, _record.value?.let(::draftOf))
+
+    private val _draft = MutableStateFlow(savedDraft.value)
     val draft: StateFlow<WebAppDraft?> = _draft.asStateFlow()
 
     private val _installed = MutableStateFlow<Boolean?>(null)
@@ -55,7 +63,9 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         }
     }
 
-    val dirty: Boolean get() = _record.value?.let { _draft.value != draftOf(it) } ?: false
+    /** The draft differs from the saved record (R2.3: Save shows only then). */
+    val dirty: StateFlow<Boolean> = combine(savedDraft, _draft) { saved, draft -> saved != null && draft != saved }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     init {
         // R11.9: the app's App options panel can change its record while this page is open. Unedited,
