@@ -11,6 +11,7 @@ import com.valghora.shrimpl.data.WebAppStore
 import com.valghora.shrimpl.icons.IconRenderer
 import com.valghora.shrimpl.install.InstallResult
 import com.valghora.shrimpl.install.Installer
+import com.valghora.shrimpl.core.MinDuration
 import com.valghora.shrimpl.core.build.BuildCancelledException
 import com.valghora.shrimpl.core.build.BuildException
 import com.valghora.shrimpl.core.build.WebAppBuilder
@@ -152,29 +153,24 @@ class WebAppFactory(
 }
 
 /**
- * Keeps each build stage on screen for at least [MIN_STAGE_MS] before showing the next (R3.4), so a
- * fast build reads as a sequence of steps instead of flashing through them. Stages that take longer
- * aren't delayed.
+ * Shows each build stage for at least [MIN_STAGE_MS] before the next (R3.4, [MinDuration]). Stages come
+ * from the build's coroutine ([next]) and from the builder's own thread ([nextBlocking]), one at a time.
  */
 private class StagePacer(private val onStage: (WebAppFactory.Stage) -> Unit) {
-    private var shownAt = 0L
+    private val pacer = MinDuration(MIN_STAGE_MS, SystemClock::elapsedRealtime)
 
-    /** Shows [stage] once the previous stage has been on screen long enough, suspending meanwhile. */
     suspend fun next(stage: WebAppFactory.Stage) {
-        delay(remaining())
+        delay(pacer.remaining())
         show(stage)
     }
 
-    /** As [next], but blocks the calling thread: for stages the builder reports from its own thread. */
     fun nextBlocking(stage: WebAppFactory.Stage) {
-        Thread.sleep(remaining())
+        Thread.sleep(pacer.remaining())
         show(stage)
     }
-
-    private fun remaining(): Long = if (shownAt == 0L) 0L else (shownAt + MIN_STAGE_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
 
     private fun show(stage: WebAppFactory.Stage) {
-        shownAt = SystemClock.elapsedRealtime()
+        pacer.shown()
         onStage(stage)
     }
 
