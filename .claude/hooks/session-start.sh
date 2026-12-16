@@ -18,8 +18,12 @@ case "$skills_status" in
     echo "android skills: check incomplete (exit $skills_status); run scripts/android_skills.sh check later" ;;
 esac
 
-if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
-  exit 0
+if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ]; then
+  scripts/setup_agent_env.sh "${CLAUDE_ENV_FILE:-/dev/null}"
 fi
 
-scripts/setup_agent_env.sh "${CLAUDE_ENV_FILE:-/dev/null}"
+# The git hooks (.githooks) guard commit messages and pushes only when git uses them; the setting
+# lives in .git/config, so a clone that skipped the setup script has none.
+if [ "$(git config --get core.hooksPath || true)" != ".githooks" ]; then
+  echo "git hooks: off in this clone; run scripts/setup_agent_env.sh to turn on .githooks"
+fi
