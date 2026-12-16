@@ -7,11 +7,15 @@ import java.net.URLDecoder
 /**
  * Platform-independent session logic: URL routing, text zoom, key bindings, context menus,
  * the wake state machine, user-agent selection, shortcut validation and color rules (docs/TEMPLATE_SPEC.md T2).
+ *
+ * Threading: everything runs on the main thread except [classify], which WebView's network thread also
+ * calls (T6.19). [classify] reads only the volatile [config], so a change made on the main thread
+ * reaches it; anything else it comes to read must be safe to read from that thread too.
  */
 class DesktopSessionController(
     private val zoomStore: ZoomStore,
     val uaStore: UaStore,
-    private var config: SessionConfig,
+    @Volatile private var config: SessionConfig,
     fontScalePercent: Int = ZOOM_DEFAULT,
     /** Where App options keeps its switches (T5.8); callers that never show the panel keep the default. */
     private val optionStore: OptionStore = UnsavedOptions(),
@@ -64,8 +68,31 @@ class DesktopSessionController(
         return textZoom
     }
 
+    /**
+     * Ctrl + wheel or trackpad scroll by [delta] (AXIS_VSCROLL, positive zooms in): one step per whole
+     * notch, summed across events, since trackpads send many fractional ones. Returns the new zoom when
+     * it changed, else null; a change of direction starts the sum again.
+     */
+    fun scrollZoom(delta: Float): Int? {
+        if (delta == 0f) return null
+        if (scrollSum != 0f && (scrollSum > 0f) != (delta > 0f)) scrollSum = 0f
+        scrollSum += delta
+        val notches = scrollSum.toInt()
+        if (notches == 0) return null
+        scrollSum -= notches
+        val before = textZoom
+        val after = setZoom(textZoom + notches * ZOOM_STEP)
+        return after.takeIf { it != before }
+    }
+
+    /** Scroll toward the next zoom notch not applied yet (see [scrollZoom]). */
+    private var scrollSum = 0f
+
+    /** Sets and saves the zoom; a value that snaps to the current one saves nothing. */
     private fun setZoom(value: Int): Int {
-        textZoom = snapZoom(value)
+        val snapped = snapZoom(value)
+        if (snapped == textZoom) return textZoom
+        textZoom = snapped
         zoomStore.save(textZoom)
         return textZoom
     }

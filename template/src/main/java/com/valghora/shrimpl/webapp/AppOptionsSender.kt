@@ -13,16 +13,17 @@ import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.FilterList
 import com.valghora.shrimpl.core.records.AppOptionsSync
+import com.valghora.shrimpl.core.records.BuilderIdentity
 import com.valghora.shrimpl.core.records.LiveSettings
 import java.util.concurrent.Executors
 
 /**
  * The app's link to the Shrimpl that built it: tells it what the App options panel changed
  * (docs/TEMPLATE_SPEC.md T5.8), so the app's edit page in Shrimpl shows it (docs/SHRIMPL_SPEC.md R11.9),
- * and asks it for the live settings saved there (T5.9, R11.10). The app doesn't know which
- * Shrimpl built it (a release and a debug build can both be installed), so it asks each one, and only
- * the builder saves it: each checks the caller against its own records. Without Shrimpl the choice still
- * holds in the app until its next build.
+ * and asks it for the live settings saved there (T5.9, R11.10). It talks only to the provider of the
+ * Shrimpl named in [WebApp.builder], checked by package and signing certificate, since any app can
+ * declare the same action; Shrimpl in turn checks the caller against its own records. Without Shrimpl
+ * the choice still holds in the app until its next build.
  */
 class AppOptionsSender(private val context: Context) {
     private val io = Executors.newSingleThreadExecutor()
@@ -43,11 +44,7 @@ class AppOptionsSender(private val context: Context) {
             appBanners?.let { putBoolean(AppOptionsSync.KEY_APP_BANNERS, it) }
         }
         io.execute {
-            val providers = context.packageManager.queryIntentContentProviders(
-                Intent(AppOptionsSync.ACTION),
-                PackageManager.ResolveInfoFlags.of(0),
-            )
-            val saved = providers.mapNotNull { it.providerInfo?.authority }.any { authority ->
+            val saved = builderAuthorities().any { authority ->
                 try {
                     context.contentResolver.call(authority, AppOptionsSync.METHOD, null, extras)
                         ?.getBoolean(AppOptionsSync.KEY_SAVED) == true
@@ -74,11 +71,7 @@ class AppOptionsSender(private val context: Context) {
     fun fetch(onAnswer: (Answer) -> Unit) {
         val main = Handler(Looper.getMainLooper())
         io.execute {
-            val providers = context.packageManager.queryIntentContentProviders(
-                Intent(AppOptionsSync.ACTION),
-                PackageManager.ResolveInfoFlags.of(0),
-            )
-            val answer = providers.mapNotNull { it.providerInfo?.authority }.firstNotNullOfOrNull { authority ->
+            val answer = builderAuthorities().firstNotNullOfOrNull { authority ->
                 try {
                     context.contentResolver.call(authority, AppOptionsSync.METHOD_SETTINGS, null, null)?.let { bundle ->
                         liveSettings(bundle)?.let { Answer(it, authority, listVersions(bundle)) }
@@ -92,6 +85,21 @@ class AppOptionsSender(private val context: Context) {
                 }
             }
             if (answer != null) main.post { onAnswer(answer) }
+        }
+    }
+
+    /**
+     * The authorities of the App options providers that belong to [builder] and are still signed with
+     * its certificate; none when the app names no builder.
+     */
+    internal fun builderAuthorities(builder: BuilderIdentity? = WebApp.builder): List<String> {
+        if (builder == null) return emptyList()
+        val digest = builder.digest() ?: return emptyList()
+        val pm = context.packageManager
+        val providers = pm.queryIntentContentProviders(Intent(AppOptionsSync.ACTION), PackageManager.ResolveInfoFlags.of(0))
+            .mapNotNull { it.providerInfo }
+        return trustedAuthorities(providers.map { it.packageName to it.authority }, builder) {
+            pm.hasSigningCertificate(it, digest, PackageManager.CERT_INPUT_SHA256)
         }
     }
 
@@ -119,4 +127,18 @@ class AppOptionsSender(private val context: Context) {
 
     /** Stops the sender's thread once the activity is gone. */
     fun shutdown() = io.shutdown()
+}
+
+/**
+ * The authorities among [providers] (package name to authority) that [builder] serves: in its package,
+ * and [signedByBuilder] for that package. A provider without an authority is skipped.
+ */
+internal fun trustedAuthorities(
+    providers: List<Pair<String, String?>>,
+    builder: BuilderIdentity,
+    signedByBuilder: (String) -> Boolean,
+): List<String> {
+    val candidates = providers.filter { (pkg, authority) -> pkg == builder.packageName && authority != null }
+    if (candidates.isEmpty() || !signedByBuilder(builder.packageName)) return emptyList()
+    return candidates.mapNotNull { it.second }
 }

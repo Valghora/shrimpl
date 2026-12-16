@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- Your apps take settings and ad blocking lists only from the Shrimpl that made them. Update your apps to get this.
+- Zooming an app's text with Ctrl and a trackpad moves one step at a time instead of racing.
+- Your apps no longer close when a page opens a link or starts a download they can't handle.
 - The app list no longer stutters while apps build or update.
 - Shrimpl no longer closes when an install, uninstall, icon pack or website redirect fails, or when its signing key can't be read; it shows what went wrong instead.
 

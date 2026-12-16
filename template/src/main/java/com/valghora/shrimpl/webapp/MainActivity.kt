@@ -498,11 +498,8 @@ class MainActivity : AppCompatActivity() {
         // is WebView's own.
         webView.setOnGenericMotionListener { _, event ->
             if (event.actionMasked != MotionEvent.ACTION_SCROLL || event.metaState and KeyEvent.META_CTRL_ON == 0) return@setOnGenericMotionListener false
-            val scroll = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
-            when {
-                scroll > 0 -> webView.settings.textZoom = controller.zoomIn()
-                scroll < 0 -> webView.settings.textZoom = controller.zoomOut()
-            }
+            // Only a whole notch that changes the zoom lays the page out again.
+            controller.scrollZoom(event.getAxisValue(MotionEvent.AXIS_VSCROLL))?.let { webView.settings.textZoom = it }
             true
         }
         if (WebApp.profile.allowNotifications) NotificationBridge(this, controller).install(webView)
@@ -533,7 +530,7 @@ class MainActivity : AppCompatActivity() {
         hidingScript = null
         val on = WebApp.profile.adBlocking != AdBlocking.OFF || WebApp.profile.hideAppBanners
         val script = AdBlocker.hidingScript?.takeIf { on } ?: return
-        // Invariant: each androidx.webkit call sits directly inside its own isFeatureSupported check (T1.3).
+        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             hidingScript = WebViewCompat.addDocumentStartJavaScript(webView, script, WebApp.profile.allowedOriginRules)
             webView.evaluateJavascript(script, null)
@@ -661,6 +658,9 @@ class MainActivity : AppCompatActivity() {
         intent.addCategory(Intent.CATEGORY_BROWSABLE)
         try {
             startActivity(intent)
+        } catch (_: SecurityException) {
+            // The page named an activity this app may not start, a permission-protected one say.
+            toast(R.string.toast_no_app)
         } catch (_: ActivityNotFoundException) {
             val fallback = intent.getStringExtra(EXTRA_BROWSER_FALLBACK_URL)
             if (fallback != null && isHttpUrl(fallback)) {
@@ -674,10 +674,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Starts [intent], which a page's link built; no app, or one this app may not start, is a toast. */
     private fun startSafely(intent: Intent) {
         try {
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
+            toast(R.string.toast_no_app)
+        } catch (_: SecurityException) {
             toast(R.string.toast_no_app)
         }
     }
@@ -686,12 +689,15 @@ class MainActivity : AppCompatActivity() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
             request.isForMainFrame && routeMainFrame(request.url.toString())
 
-        /** T6.19: on WebView's network thread; reads only what is safe there. */
+        /**
+         * Blocks ads (T6.19), on WebView's network thread: it reads only volatile state there
+         * ([WebApp.profile], [pageHost], AdBlocker's filter) and [DesktopSessionController.classify].
+         */
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
             AdBlocker.intercept(request, controller, pageHost)
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-            url?.let { Uri.parse(it).host }?.let { pageHost = it }
+            url?.toUri()?.host?.let { pageHost = it }
             if (storeWindowArmed) {
                 storeWindowArmed = false
                 storeWindowOpenedAt = SystemClock.elapsedRealtime()
@@ -1163,17 +1169,25 @@ class MainActivity : AppCompatActivity() {
         enqueueDownload(url, view.settings.userAgentString, contentDisposition, mimeType)
     }
 
+    /**
+     * Hands the download to DownloadManager. The page picks the URL and file name, and DownloadManager
+     * throws for ones it won't take (IllegalStateException, SecurityException); that is a toast, not a crash.
+     */
     private fun enqueueDownload(url: String, userAgent: String, contentDisposition: String?, mimeType: String?) {
         val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
-        val request = DownloadManager.Request(url.toUri()).apply {
-            CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
-            addRequestHeader("User-Agent", userAgent)
-            if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
-            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        try {
+            val request = DownloadManager.Request(url.toUri()).apply {
+                CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+                addRequestHeader("User-Agent", userAgent)
+                if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            }
+            getSystemService(DownloadManager::class.java).enqueue(request)
+            toast(R.string.toast_download_started)
+        } catch (_: RuntimeException) {
+            Toast.makeText(this, getString(R.string.toast_save_failed, fileName), Toast.LENGTH_SHORT).show()
         }
-        getSystemService(DownloadManager::class.java).enqueue(request)
-        toast(R.string.toast_download_started)
     }
 
     private fun isHttpUrl(url: String): Boolean {
@@ -1411,7 +1425,7 @@ class MainActivity : AppCompatActivity() {
 
     /** The host of the main page, for ad blocking's `$domain=` rules (T6.19); read on WebView's network thread. */
     @Volatile
-    private var pageHost: String = Uri.parse(WebApp.profile.startUrl).host.orEmpty()
+    private var pageHost: String = WebApp.profile.startUrl.toUri().host.orEmpty()
 
     /**
      * T6.19: service workers' requests go through the same filter; they have no page, so the start
@@ -1420,7 +1434,7 @@ class MainActivity : AppCompatActivity() {
     private fun watchServiceWorkers() {
         ServiceWorkerController.getInstance().setServiceWorkerClient(object : ServiceWorkerClient() {
             override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? =
-                AdBlocker.intercept(request, controller, Uri.parse(WebApp.profile.startUrl).host.orEmpty())
+                AdBlocker.intercept(request, controller, WebApp.profile.startUrl.toUri().host.orEmpty())
         })
     }
 

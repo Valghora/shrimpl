@@ -142,7 +142,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T5.6 Back goes back in the page history while it can (`OnBackPressedCallback` kept in sync in
   `doUpdateVisitedHistory`); full-screen video takes Back first.
 - T5.7 Zoom: pinch zoom on touch (built-in controls, no on-screen buttons), and Ctrl + scroll wheel or
-  trackpad scroll zooms text like Ctrl+= and Ctrl+-. Page text starts at the system font size (font
+  trackpad scroll zooms text like Ctrl+= and Ctrl+-, one step per whole wheel notch (a trackpad's small
+  scrolls add up to one). Page text starts at the system font size (font
   scale 1.3 is a text zoom of 130 %, to the nearest 10 %) and follows it when it changes, until the
   user zooms; their zoom is kept, and Ctrl+0 returns to following the system font size.
 - T5.8 App options: a panel of the app's own options, opened by Ctrl+, (once per press, T2c), by
@@ -179,6 +180,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   in battery saver, ad blocking and Hide app banners (T6.19, T6.22, with any newer list copied) and dark mode (T6.21, reloading
   the page when it changed) apply at once. Without an
   answer the app keeps what it has.
+  - Only the builder answers: Shrimpl puts its package name and the SHA-256 digest of its signing
+    certificate in `assets/shrimpl/builder.json` at build time, and the app sends App options changes
+    to (T5.8), asks for live settings from, and copies lists from (T6.19) only a provider in that
+    package still signed with that certificate. An app without the file talks to no provider.
 ## T6 WebView, routing and media
 
 - T6.1 One function, `applyWebSettings(webView, mode)`, configures every WebView (main, popups, user
@@ -324,7 +329,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     Rules that need a request type WebView doesn't report, `$document` and unknown options are left
     out, so a list only ever blocks less. `$popup` rules and element hiding are T6.20's.
   - The app keeps its own copy of each list in `no_backup/adblock/`, copied from Shrimpl when its
-    live-settings answer (T5.9) names a newer version (docs/SHRIMPL_SPEC.md R15.3). The filter is
+    live-settings answer (T5.9) names a newer version (docs/SHRIMPL_SPEC.md R15.3), no more than a
+    day ahead of the device's clock and no larger than 20 MB (an own copy from further ahead counts as
+    none). The filter is
     built off the main thread; until it exists nothing is blocked. Without Shrimpl the copy stays.
   - Changing the level in App options reloads the page, so it loads as the new level allows.
 - T6.20 Ad popups and element hiding, with T6.19's lists and level.

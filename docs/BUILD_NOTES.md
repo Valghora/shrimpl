@@ -25,8 +25,6 @@ Java 17 bytecode.
 | `:shrimpl` | `SetJavaScriptEnabled` | The hidden discovery WebView must run page scripts, and `@SuppressLint` is allowed only in the template (AGENTS.md rule 3). |
 | `:shrimpl` | `ExportedContentProvider` | `AppOptionsProvider` is exported by design and checks each caller's UID and signer; `InitializationProvider` is a false positive (the merged manifest has `exported="false"`); `SheveryProvider` (standard only) is the Shevery library's. |
 | `:shrimpl` | `UnusedResources` | Play only: `ic_stat_shrimpl` is used by the standard flavor's update notifications. |
-| `:template` | `RequiresFeature` | `JavaScriptReplyProxy.postMessage` in `FileAccessBridge` and `ShareBridge` outside its own `WEB_MESSAGE_LISTENER` check. Safe at run time (a reply proxy exists only once the listener was registered behind the check), but AGENTS.md rule 7 calls for the check: a template change to make. |
-| `:template` | `UseKtx` | `Uri.parse` instead of `toUri` in `MainActivity`: a template change to make. |
 
 ## Toolchain findings
 
