@@ -91,7 +91,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -108,6 +107,7 @@ import com.valghora.shrimpl.ui.common.UninstallDialog
 import com.valghora.shrimpl.ui.common.AppMenu
 import com.valghora.shrimpl.ui.common.AppMenuItem
 import com.valghora.shrimpl.ui.common.BuildSheet
+import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.ui.common.COLLAPSE_DISTANCE
 import com.valghora.shrimpl.ui.common.LocalBadgeTheme
 import com.valghora.shrimpl.ui.common.ReplayIcon
@@ -191,11 +191,14 @@ fun HomeScreen(
         }
     }
 
+    // R2.2: what's installed changes only outside Shrimpl (seen on resume), with the records, or when
+    // a build or uninstall ends, so a running build's stages don't each read every app again.
     LifecycleResumeEffect(Unit) {
-        model.refresh(context)
+        model.refresh()
         onPauseOrDispose {}
     }
-    LaunchedEffect(records, buildState) { model.refresh(context) }
+    val buildRunning = buildState is BuildState.Running
+    LaunchedEffect(records, buildRunning) { if (!buildRunning) model.refresh() }
     LaunchedEffect(message) {
         message?.let {
             snackbar.showSnackbar(it)
@@ -365,7 +368,7 @@ fun HomeScreen(
     confirmUninstall?.let { appId -> records.firstOrNull { it.appId == appId } }?.let { record ->
         UninstallDialog(record.profile.name, onConfirm = { keep ->
             confirmUninstall = null
-            model.uninstall(context, record, keep)
+            model.uninstall(record, keep)
         }, onDismiss = { confirmUninstall = null })
     }
     // The system installer asks for each app, so Update all says so first and can be cancelled.
@@ -679,8 +682,8 @@ private fun StatusBadge(icon: ImageVector, tone: Tone, ring: Color, modifier: Mo
 @Composable
 private fun ItemIcon(record: WebAppRecord, installed: InstalledApp?, loadImage: (String) -> ByteArray, size: Dp = ROW_ICON_SIZE) {
     if (installed != null) {
-        val px = with(LocalDensity.current) { size.roundToPx() }
-        val bitmap = remember(installed, px) { installed.icon.toBitmap(px, px).asImageBitmap() }
+        // Drawn once per install off the main thread (InstalledApps.find); wrapping it is cheap.
+        val bitmap = remember(installed.icon) { installed.icon.asImageBitmap() }
         Image(bitmap, contentDescription = null, modifier = Modifier.size(size))
         return
     }

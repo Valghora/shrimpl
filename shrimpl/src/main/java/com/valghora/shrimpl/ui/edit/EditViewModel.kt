@@ -1,11 +1,10 @@
 package com.valghora.shrimpl.ui.edit
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.build.BuildRequest
-import com.valghora.shrimpl.data.InstalledApps
+import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.install.InstallResult
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.core.records.LiveSettings
@@ -88,15 +87,24 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     /** A stored icon image, by file name. */
     fun storedImage(file: String): ByteArray = container.store.image(appId, file)
 
-    /** Checks whether the app is installed now, off the main thread. */
-    fun refresh(context: Context) {
+    /**
+     * Checks whether the app is installed now, off the main thread. A damaged signing key doesn't
+     * crash the page: the app isn't marked as signed with another key until the key can be read (R5.2).
+     */
+    fun refresh() {
         val record = _record.value ?: return
         viewModelScope.launch {
-            val (found, key) = withContext(Dispatchers.IO) {
-                (InstalledApps.find(context, record.packageName) != null) to container.keys.current()?.fingerprint
+            val (found, otherKey) = withContext(Dispatchers.IO) {
+                val found = container.isInstalled(record.packageName)
+                val otherKey = found && try {
+                    signedWithOtherKey(record, container.keys.current()?.fingerprint)
+                } catch (_: SigningKeyException) {
+                    false
+                }
+                found to otherKey
             }
             _installed.value = found
-            _otherKey.value = found && signedWithOtherKey(record, key)
+            _otherKey.value = otherKey
         }
     }
 

@@ -1,6 +1,5 @@
 package com.valghora.shrimpl.ui.home
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
@@ -14,13 +13,13 @@ import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.HomeLayout
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.InstalledApp
-import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.install.InstallResult
 import com.valghora.shrimpl.install.Installer
 import com.valghora.shrimpl.testing.TestMode
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.update.UpdateStatus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,11 +70,19 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.recovery.runOnce() }
     }
 
-    /** Reads which apps are installed and the current signing key again, off the main thread (R2.2). */
-    fun refresh(context: Context) {
-        viewModelScope.launch {
+    /** The refresh running now; a new one replaces it, so an older one can't publish after it. */
+    private var refreshJob: Job? = null
+
+    /**
+     * Reads which apps are installed and the current signing key again, off the main thread (R2.2).
+     * An app whose package is unchanged keeps its [InstalledApp], icon included.
+     */
+    fun refresh() {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            val previous = _installed.value
             _installed.value = withContext(Dispatchers.IO) {
-                records.value.mapNotNull { InstalledApps.find(context, it.packageName) }.associateBy { it.packageName }
+                records.value.mapNotNull { container.installedApp(it.packageName, previous[it.packageName]) }.associateBy { it.packageName }
             }
             // A damaged key leaves the check Unknown rather than crashing Home on every launch, so
             // Settings stays reachable to restore a backup (R5.2).
@@ -156,7 +163,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      * R2.2: uninstalls the web app with [installer] (the method chosen in Settings) and, unless the
      * user chose to [keep] it, removes it from the list. A cancelled or failed uninstall keeps it.
      */
-    fun uninstall(context: Context, record: WebAppRecord, keep: Boolean, installer: Installer = container.installers.preferred()) {
+    fun uninstall(record: WebAppRecord, keep: Boolean, installer: Installer = container.installers.preferred()) {
         viewModelScope.launch {
             val result = try {
                 installer.uninstall(record.packageName)
@@ -169,7 +176,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             when (result) {
                 InstallResult.Success -> {
                     if (!keep) container.store.delete(record.appId)
-                    refresh(context)
+                    refresh()
                 }
                 InstallResult.NeedsUnknownSources, InstallResult.Cancelled -> Unit
                 is InstallResult.Failure -> _message.value = result.message

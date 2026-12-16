@@ -173,8 +173,9 @@ binary translation) on any device.
   - Right-click or long press opens the same menu as the ⋮ button. A long press vibrates as it opens,
     on rows and tiles alike, unless Haptic feedback is off (R2.5).
 - R2.2 The list and app states.
-  - The list comes from Shrimpl's records (R11) joined with the installed state, re-read on resume.
-    An empty list says "No apps yet".
+  - The list comes from Shrimpl's records (R11) joined with the installed state, re-read on resume,
+    when the records change and when a build or uninstall ends (not at each build stage). An empty
+    list says "No apps yet".
   - Installed apps come first; apps that aren't installed follow under a "Not installed" label (as
     rows; tiles have no label, R2.6). Each group is in name order.
   - Each app is in one state, which sets everything below:
