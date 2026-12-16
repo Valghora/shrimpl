@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Prepares a cloud or local machine for building and checking Shrimpl, for any coding agent: the
-# owner's commit identity, the Android SDK (API 37) and its tool check, the environment the Verify commands in AGENTS.md use
-# (ANDROID_HOME, PATH, GRADLE_FLAGS), and a Gradle warm-up. Idempotent.
+# Prepares a cloud or local machine for building and checking Shrimpl, for any coding agent: this
+# repository's git identity (set to the owner's when git would commit as an agent), the git hooks in
+# .githooks, the Android SDK (API 37) and its tool check, the environment the Verify commands in
+# AGENTS.md use (ANDROID_HOME, PATH, GRADLE_FLAGS), and a Gradle warm-up. Idempotent.
 #
 #   scripts/setup_agent_env.sh              writes the exports to a marked block in ~/.bashrc
 #   scripts/setup_agent_env.sh <env-file>   appends them to <env-file> instead (Claude Code's
@@ -12,9 +13,16 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 # Every commit is the owner's (AGENTS.md, "Commit identity"); a fresh cloud container's git commits
-# as Claude otherwise. Set first, in this repository only, so a later step failing can't skip it.
-git config user.name "Alexander Vice"
-git config user.email "27653108+Valghora@users.noreply.github.com"
+# as Claude otherwise. Set first, in this repository only, so a later step failing can't skip it. A
+# person who has set their own name keeps it, so a contributor's commits aren't attributed to the owner.
+current_name="$(git config user.name || true)"
+if [ -z "$current_name" ] || grep -qi claude <<<"$current_name"; then
+  git config user.name "Alexander Vice"
+  git config user.email "27653108+Valghora@users.noreply.github.com"
+  echo "setup_agent_env: this repository's git identity is now the owner's (AGENTS.md, \"Commit identity\")"
+fi
+# Refuse attribution trailers, pushes to main, tags and force-pushes (AGENTS.md, "Workflow").
+git config core.hooksPath .githooks
 
 java_bin="${JAVA_HOME:+$JAVA_HOME/bin/}java"
 if ! "$java_bin" -version 2>&1 | grep -qE 'version "(2[1-9]|[3-9][0-9])'; then
