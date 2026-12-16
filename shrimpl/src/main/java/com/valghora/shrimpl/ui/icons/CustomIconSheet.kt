@@ -98,15 +98,16 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
     val fileOrigin = stringResource(R.string.icon_source_files)
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { useImage(it, photoOrigin) }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { useImage(it, fileOrigin) }
-    // The pack whose picker is open; saved, since the activity may be recreated while it is.
+    // The package of the pack whose picker is open; saved, since the activity may be recreated while it is.
     var pendingPack by rememberSaveable { mutableStateOf<String?>(null) }
     val pack = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val from = pendingPack ?: return@rememberLauncherForActivityResult
+        val packPackage = pendingPack ?: return@rememberLauncherForActivityResult
         pendingPack = null
+        val from = packs.firstOrNull { it.packageName == packPackage }?.label ?: packPackage
         val data = result.data ?: return@rememberLauncherForActivityResult
         scope.launch {
             // Icon packs keep their own shape, so they are not treated as filling it.
-            val png = withContext(Dispatchers.IO) { packIcon(context, data) }
+            val png = withContext(Dispatchers.IO) { packIcon(context, data, packPackage) }
             if (png == null) {
                 Toast.makeText(context, R.string.icon_unreadable, Toast.LENGTH_SHORT).show()
             } else {
@@ -134,7 +135,7 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
                 }
                 packs.forEach { app ->
                     Source(app.label, onClick = {
-                        pendingPack = app.label
+                        pendingPack = app.packageName
                         pack.launch(Intent(ACTION_PICK_ICON).setPackage(app.packageName))
                     }, tinted = false) {
                         val bitmap = remember(app) { app.icon.toBitmap(144, 144).asImageBitmap() }
@@ -179,9 +180,14 @@ private fun iconPacks(context: Context): List<IconPackApp> {
         .sortedBy { it.label.lowercase() }
 }
 
-/** A picked image as a centered square PNG, or null when it can't be read. */
+/** The largest image file read for an icon; a bigger one is refused rather than read into memory. */
+private const val MAX_IMAGE_BYTES = 20 * 1024 * 1024
+
+/** A picked image as a centered square PNG, or null when it can't be read or is over [MAX_IMAGE_BYTES]. */
 private fun readSquare(context: Context, uri: Uri): ByteArray? = try {
-    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let { IconImages.squarePng(it) }
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        input.readNBytes(MAX_IMAGE_BYTES + 1).takeIf { it.size <= MAX_IMAGE_BYTES }
+    }?.let { IconImages.squarePng(it) }
 } catch (_: IOException) {
     null
 } catch (_: IconException) {
@@ -191,13 +197,20 @@ private fun readSquare(context: Context, uri: Uri): ByteArray? = try {
 }
 
 /**
- * The icon an icon pack handed back, as a square PNG: a bitmap in the "icon" extra, or an image URI.
- * The pack is another app, so only its own content URIs are read: a file URI, or one of Shrimpl's own
- * providers, would be opened with Shrimpl's access (android-intent-security skill).
+ * The icon the pack [packPackage] handed back, as a square PNG, or null when it can't be read: a bitmap
+ * in the "icon" extra, or an image URI. The pack is another app, so only content URIs served by the
+ * pack itself are read: a file URI, or another app's or Shrimpl's own provider, would be opened with
+ * Shrimpl's access (android-intent-security skill).
  */
-private fun packIcon(context: Context, data: Intent): ByteArray? {
-    IntentCompat.getParcelableExtra(data, "icon", Bitmap::class.java)?.let { return IconImages.squarePng(it) }
-    return data.data
-        ?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT && it.authority?.startsWith(context.packageName) == false }
-        ?.let { readSquare(context, it) }
+private fun packIcon(context: Context, data: Intent, packPackage: String): ByteArray? {
+    IntentCompat.getParcelableExtra(data, "icon", Bitmap::class.java)?.let { bitmap ->
+        return try {
+            IconImages.squarePng(bitmap)
+        } catch (_: IconException) {
+            null
+        }
+    }
+    val uri = data.data?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT } ?: return null
+    val owner = uri.authority?.let { context.packageManager.resolveContentProvider(it, PackageManager.ComponentInfoFlags.of(0)) }
+    return if (owner?.packageName == packPackage) readSquare(context, uri) else null
 }

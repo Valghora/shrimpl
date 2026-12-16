@@ -57,6 +57,12 @@ class WebAppRecovery(private val context: Context, private val store: WebAppStor
                     Log.w(TAG, "Skipping ${info.packageName}: ${e.message}")
                 } catch (e: EmbeddedRecord.RecoveryException) {
                     Log.w(TAG, "Skipping ${info.packageName}: ${e.message}")
+                } catch (e: RuntimeException) {
+                    // Recovery runs at every start until it finishes, so one unreadable APK must not
+                    // crash Shrimpl each time it opens.
+                    Log.w(TAG, "Skipping ${info.packageName}", e)
+                } catch (e: OutOfMemoryError) {
+                    Log.w(TAG, "Skipping ${info.packageName}: out of memory", e)
                 }
             }
     }
@@ -70,11 +76,14 @@ class WebAppRecovery(private val context: Context, private val store: WebAppStor
         lastUpdated = info.lastUpdateTime,
     )
 
-    /** The launcher icon's two layers drawn into one square PNG; null when either can't be decoded. */
+    /**
+     * The launcher icon's two layers drawn into one square PNG of at most [MAX_ICON_PX]; null when
+     * either can't be decoded.
+     */
     private fun drawnIcon(background: ByteArray, foreground: ByteArray): ByteArray? {
-        val back = BitmapFactory.decodeByteArray(background, 0, background.size) ?: return null
-        val front = BitmapFactory.decodeByteArray(foreground, 0, foreground.size) ?: return null
-        val size = maxOf(back.width, back.height, front.width, front.height)
+        val back = decodeBounded(background) ?: return null
+        val front = decodeBounded(foreground) ?: return null
+        val size = maxOf(back.width, back.height, front.width, front.height).coerceAtMost(MAX_ICON_PX)
         val out = createBitmap(size, size)
         Canvas(out).apply {
             val bounds = Rect(0, 0, size, size)
@@ -87,7 +96,23 @@ class WebAppRecovery(private val context: Context, private val store: WebAppStor
         }
     }
 
+    /**
+     * [bytes] decoded at the smallest power-of-two scale that keeps it at least [MAX_ICON_PX] across,
+     * so a huge layer in another app's APK can't use up the memory.
+     */
+    private fun decodeBounded(bytes: ByteArray): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_ICON_PX) sample *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+    }
+
     private companion object {
         const val TAG = "Shrimpl"
+
+        /** The largest drawn icon: an adaptive icon's 108 dp at xxxhdpi. */
+        const val MAX_ICON_PX = 432
     }
 }

@@ -18,6 +18,9 @@ object EmbeddedRecord {
     const val ICONS = "assets/shrimpl/icons.json"
     private const val DIRECTORY = "assets/shrimpl/"
 
+    /** The largest entry [recover] reads; the APK is another app's, so its sizes aren't trusted. */
+    const val MAX_ENTRY_BYTES = 4 * 1024 * 1024
+
     /** Marks the icon of an app recovered from its drawn layers (one built before icons.json). */
     const val DRAWN_ORIGIN = "Installed app"
 
@@ -53,7 +56,10 @@ object EmbeddedRecord {
      * foreground layers into one square PNG (null when it can't, leaving the letter icon).
      */
     fun recover(apk: ZipFile, installed: Installed, drawnIcon: (background: ByteArray, foreground: ByteArray) -> ByteArray?): Recovered {
-        fun read(path: String): ByteArray? = apk.getEntry(path)?.let { entry -> apk.getInputStream(entry).use { it.readBytes() } }
+        fun read(path: String): ByteArray? = apk.getEntry(path)?.let { entry ->
+            apk.getInputStream(entry).use { it.readNBytes(MAX_ENTRY_BYTES + 1) }
+                .takeIf { it.size <= MAX_ENTRY_BYTES } ?: throw RecoveryException("$path is larger than ${MAX_ENTRY_BYTES / 1024} KB")
+        }
 
         val profile = try {
             ProfileCodec.decode(read(WebAppBuilder.Paths.PROFILE)?.decodeToString() ?: throw RecoveryException("no profile"))

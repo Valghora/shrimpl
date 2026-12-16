@@ -9,6 +9,8 @@ import android.os.ParcelFileDescriptor
 import android.os.RemoteException
 import com.valghora.shrimpl.data.InstallMethod
 import java.io.File
+import java.io.IOException
+import kotlin.concurrent.thread
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -62,10 +64,15 @@ class SheveryInstaller(private val context: Context) : Installer {
 
     override suspend fun install(apk: File): InstallResult = withService { service ->
         val (read, write) = ParcelFileDescriptor.createPipe()
-        // Write the APK into the pipe while the service reads it into `pm install`.
-        val writer = Thread {
-            ParcelFileDescriptor.AutoCloseOutputStream(write).use { out -> apk.inputStream().use { it.copyTo(out) } }
-        }.apply { start() }
+        // Write the APK into the pipe while the service reads it into `pm install`. When pm stops
+        // reading early the write fails; pm's own result says why, so the write error is dropped.
+        val writer = thread(isDaemon = true, name = "shevery-apk") {
+            try {
+                ParcelFileDescriptor.AutoCloseOutputStream(write).use { out -> apk.inputStream().use { it.copyTo(out) } }
+            } catch (_: IOException) {
+                // The service closed its end of the pipe.
+            }
+        }
         try {
             PmShell.result(service.install(read, apk.length()))
         } finally {

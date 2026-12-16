@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.build.BuildRequest
+import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.core.testing.TestTag
 import com.valghora.shrimpl.core.update.Release
@@ -76,7 +77,16 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             _installed.value = withContext(Dispatchers.IO) {
                 records.value.mapNotNull { InstalledApps.find(context, it.packageName) }.associateBy { it.packageName }
             }
-            _signingKey.value = SigningKeyCheck.Read(withContext(Dispatchers.IO) { container.keys.current()?.fingerprint })
+            // A damaged key leaves the check Unknown rather than crashing Home on every launch, so
+            // Settings stays reachable to restore a backup (R5.2).
+            val key = withContext(Dispatchers.IO) {
+                try {
+                    SigningKeyCheck.Read(container.keys.current()?.fingerprint)
+                } catch (_: SigningKeyException) {
+                    SigningKeyCheck.Unknown
+                }
+            }
+            _signingKey.value = key
         }
     }
 
@@ -148,7 +158,15 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      */
     fun uninstall(context: Context, record: WebAppRecord, keep: Boolean, installer: Installer = container.installers.preferred()) {
         viewModelScope.launch {
-            when (val result = installer.uninstall(record.packageName)) {
+            val result = try {
+                installer.uninstall(record.packageName)
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // viewModelScope has no handler: an installer's exception becomes the message, not a crash.
+                InstallResult.Failure(e.message ?: e.javaClass.simpleName)
+            }
+            when (result) {
                 InstallResult.Success -> {
                     if (!keep) container.store.delete(record.appId)
                     refresh(context)

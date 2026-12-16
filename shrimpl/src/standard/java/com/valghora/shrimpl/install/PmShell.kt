@@ -1,22 +1,54 @@
 package com.valghora.shrimpl.install
 
+import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /** Shared by the shell-based installers: runs `pm`, feeding stdin, and reads its result. */
 internal object PmShell {
-    private const val TIMEOUT_MINUTES = 5L
+    private val TIMEOUT_MS = TimeUnit.MINUTES.toMillis(5)
 
-    /** Output of [command] with [stdin] piped in, as "exit=N" plus output (the shape IShellService returns). */
-    fun run(command: List<String>, stdin: InputStream? = null): String {
+    /** How long the stdin and output threads get to finish once the process has ended. */
+    private const val DRAIN_MS = 5_000L
+
+    /**
+     * Output of [command] with [stdin] piped in, as "exit=N" plus output (the shape IShellService
+     * returns), or "exit=-1" when it runs longer than [timeoutMs]. Stdin and output move on threads of
+     * their own, so a process that writes before it has read everything can't block, and one that
+     * stops reading early is a failed result, not an exception.
+     */
+    fun run(command: List<String>, stdin: InputStream? = null, timeoutMs: Long = TIMEOUT_MS): String {
         val process = ProcessBuilder(command).redirectErrorStream(true).start()
-        stdin?.use { input -> process.outputStream.use { input.copyTo(it) } } ?: process.outputStream.close()
-        val output = process.inputStream.bufferedReader().readText()
-        if (!process.waitFor(TIMEOUT_MINUTES, TimeUnit.MINUTES)) {
+        val feeder = thread(isDaemon = true, name = "pm-stdin") {
+            try {
+                process.outputStream.use { out -> stdin?.use { it.copyTo(out) } }
+            } catch (_: IOException) {
+                // The process closed its stdin, usually by exiting; its exit code and output say why.
+            }
+        }
+        var output = ""
+        val reader = thread(isDaemon = true, name = "pm-output") {
+            output = try {
+                process.inputStream.bufferedReader().use { it.readText() }
+            } catch (_: IOException) {
+                ""
+            }
+        }
+        if (!process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
             process.destroyForcibly()
+            stdin?.closeQuietly()
             return "exit=-1\ntimed out"
         }
+        reader.join(DRAIN_MS)
+        feeder.join(DRAIN_MS)
         return "exit=${process.exitValue()}\n$output"
+    }
+
+    private fun InputStream.closeQuietly() = try {
+        close()
+    } catch (_: IOException) {
+        // Closed only to release a stuck feeder thread.
     }
 
     /** "exit=0\nSuccess" -> Success; anything else -> Failure with pm's message. */
