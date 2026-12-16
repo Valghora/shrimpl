@@ -16,13 +16,17 @@ import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.install.InstallResult
 import com.valghora.shrimpl.install.Installer
 import com.valghora.shrimpl.testing.TestMode
+import com.valghora.shrimpl.ui.common.AppState
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.update.UpdateStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -98,11 +102,32 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /**
+     * What Home shows of its apps, worked out once each time the records, what's installed or the
+     * signing key change, not on each recomposition.
+     */
+    val apps: StateFlow<HomeApps> = combine(records, _installed, _signingKey, ::homeApps)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, homeApps(records.value, _installed.value, _signingKey.value))
+
+    // R13: test tags are applied here, once; everything Home shows sees the states they name.
+    private fun homeApps(records: List<WebAppRecord>, found: Map<String, InstalledApp>, key: SigningKeyCheck): HomeApps {
+        val installed = shownInstalled(records, found)
+        val otherKey = otherKey(records, installed, key)
+        val states = records.associate { it.appId to AppState.of(it.appId in otherKey, it.packageName in installed, updateAvailable(it)) }
+        return HomeApps(
+            records = records,
+            installed = installed,
+            otherKey = otherKey,
+            states = states,
+            outdated = records.filter { states[it.appId] == AppState.UPDATE },
+        )
+    }
+
+    /**
      * The [installed] apps last signed with a key other than Shrimpl's current one (none until the key
      * is read, R11.7): they can't be updated, only uninstalled and rebuilt. An app that isn't installed
      * is left out, since any build installs fresh with the current key.
      */
-    fun otherKey(records: List<WebAppRecord>, installed: Map<String, InstalledApp>, key: SigningKeyCheck): Set<String> {
+    private fun otherKey(records: List<WebAppRecord>, installed: Map<String, InstalledApp>, key: SigningKeyCheck): Set<String> {
         if (key !is SigningKeyCheck.Read) {
             return records.filter { TestTag.CERT in TestMode.tags(it.profile.name) && it.packageName in installed }.mapTo(mutableSetOf()) { it.appId }
         }
@@ -110,13 +135,13 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** R13: the installed apps as the list shows them; apps tagged missing count as not installed. */
-    fun shownInstalled(records: List<WebAppRecord>, installed: Map<String, InstalledApp>): Map<String, InstalledApp> {
+    private fun shownInstalled(records: List<WebAppRecord>, installed: Map<String, InstalledApp>): Map<String, InstalledApp> {
         val missing = records.filter { TestTag.MISSING in TestMode.tags(it.profile.name) }.mapTo(mutableSetOf()) { it.packageName }
         return if (missing.isEmpty()) installed else installed - missing
     }
 
     /** Built with an older template than the bundled one (R11.4), or tagged update (R13). */
-    fun updateAvailable(record: WebAppRecord): Boolean =
+    private fun updateAvailable(record: WebAppRecord): Boolean =
         record.updateAvailable(templateVersion) || TestTag.UPDATE in TestMode.tags(record.profile.name)
 
     /** Fix and Fix all (R11.7): uninstalls [records], then rebuilds them signed with the current key. */
@@ -137,10 +162,6 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     /** The install method; Update all asks first when it is the system installer, which prompts for each app. */
     val installMethod: StateFlow<InstallMethod> = container.settings.installMethod
-
-    /** Installed apps built with an older template than the bundled one (R11.4), except those [otherKey] can't update. */
-    fun outdated(records: List<WebAppRecord>, installed: Map<String, InstalledApp>, otherKey: Set<String>): List<WebAppRecord> =
-        records.filter { updateAvailable(it) && it.packageName in installed && it.appId !in otherKey }
 
     /** Update all (R2.4): rebuilds [records] with the bundled template, one after another. */
     fun updateAll(records: List<WebAppRecord>) {
@@ -188,6 +209,25 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     fun messageShown() {
         _message.value = null
     }
+}
+
+/**
+ * Home's apps and what each needs (R2.2, R11.7). [installed] holds the installed apps by package name,
+ * as the list shows them; [otherKey] the ids of installed apps signed with another key; [states] each
+ * app's [AppState] by id; [outdated] the installed apps a newer bundled template can update (R11.4).
+ */
+data class HomeApps(
+    val records: List<WebAppRecord> = emptyList(),
+    val installed: Map<String, InstalledApp> = emptyMap(),
+    val otherKey: Set<String> = emptySet(),
+    val states: Map<String, AppState> = emptyMap(),
+    val outdated: List<WebAppRecord> = emptyList(),
+) {
+    /** The apps Fix all fixes (R11.7). */
+    val toFix: List<WebAppRecord> = records.filter { it.appId in otherKey }
+
+    /** R2.2: installed apps first, then the rest, each group in the records' name order. */
+    val byInstalled: Pair<List<WebAppRecord>, List<WebAppRecord>> = records.partition { it.packageName in installed }
 }
 
 /** Shrimpl's signing key as Home knows it: not read yet, or read ([fingerprint] null when there is none yet). */

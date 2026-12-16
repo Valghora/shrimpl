@@ -125,6 +125,17 @@ Java 17 bytecode.
   box at the pressed point, kept there after the menu closes so the menu doesn't jump as it fades out
   (found on a device, 2026-11-02).
 
+## Compose stability
+
+`:core` has no Compose compiler and may not import androidx (AGENTS.md rule 4), so Compose can't tell
+that its models are immutable and compared them by instance: a Home refresh recomposed every row and
+tile. `shrimpl/compose-stability.conf` lists the immutable ones (`composeCompiler` in
+`shrimpl/build.gradle.kts`); a class listed there must stay a data class of vals whose collections
+and byte arrays are never changed after it is made. `-Pshrimpl.composeReports=true` writes the
+compiler's reports to `shrimpl/build/compose-reports` (with `--rerun` on the compile task, or an
+incremental build reports only the changed files). On 2026-12-16 the list took `:shrimpl`'s unstable
+composable parameters from 15 to 2.
+
 ## R8
 
 Both apps use the AGP 9.3+ `optimization { enable = true }` block. Shrimpl's one keep rule (the Shevery

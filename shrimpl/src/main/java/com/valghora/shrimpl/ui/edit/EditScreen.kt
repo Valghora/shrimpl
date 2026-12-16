@@ -49,6 +49,9 @@ import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.ui.common.UninstallDialog
 import com.valghora.shrimpl.ui.common.AppMenu
 import com.valghora.shrimpl.ui.common.AppMenuItem
+import com.valghora.shrimpl.ui.common.AppActions
+import com.valghora.shrimpl.ui.common.AppState
+import com.valghora.shrimpl.ui.common.appMenu
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.PageTopBar
@@ -148,23 +151,21 @@ fun EditScreen(appId: String, onBack: () -> Unit) {
                             TooltipIconButton(stringResource(R.string.action_more), { menu = true }) {
                                 Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
                             }
-                            // R2.3: the app's pending action (Fix, Reinstall) comes first, as in the home menus,
-                            // then Open, Rebuild, and Uninstall or Remove. R11.7: an app signed with another key can
-                            // only be fixed or removed.
-                            val actions: List<Pair<Int, () -> Unit>> = buildList {
-                                if (otherKey) {
-                                    add(R.string.action_fix to model::fix)
-                                } else {
-                                    if (installed == false) add(R.string.action_reinstall to model::rebuild)
-                                    if (installed == true) add(R.string.action_open to { InstalledApps.open(context, current.packageName) })
-                                    if (installed != false) add(R.string.action_rebuild to model::rebuild)
-                                }
-                                if (installed == true && !otherKey) {
-                                    add(R.string.action_uninstall to { confirmUninstall = true })
-                                } else {
-                                    add(R.string.action_remove to { model.remove(onBack) })
-                                }
-                            }
+                            // R2.3: the home menu without Edit, and without Update: this page saves a rebuild
+                            // instead. Until the install is checked it offers Rebuild and Remove.
+                            val state = installed?.let { AppState.of(otherKey, it, updateAvailable = false) } ?: AppState.NONE
+                            val actions = appMenu(
+                                state,
+                                installed,
+                                AppActions(
+                                    open = { InstalledApps.open(context, current.packageName) },
+                                    edit = null,
+                                    rebuild = model::rebuild,
+                                    uninstall = { confirmUninstall = true },
+                                    fix = model::fix,
+                                    remove = { model.remove(onBack) },
+                                ),
+                            )
                             AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 actions.forEach { (label, action) ->
                                     AppMenuItem(text = { Text(stringResource(label)) }, onClick = {
