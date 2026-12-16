@@ -10,6 +10,7 @@ import com.valghora.shrimpl.discovery.SearchFailure
 import com.valghora.shrimpl.discovery.SiteDiscovery
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.Notice
+import com.valghora.shrimpl.core.MinDuration
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.core.discovery.Discovery
 import com.valghora.shrimpl.core.discovery.DiscoveryException
@@ -93,21 +94,24 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
             return
         }
         discovery?.cancel()
-        val pacer = StepPacer()
+        // Each search step stays on screen for at least MIN_STEP_MS (R3.2), so none flashes past.
+        val pacer = MinDuration(MIN_STEP_MS, SystemClock::elapsedRealtime)
         discovery = viewModelScope.launch {
             var stage = SiteDiscovery.Stage.FETCHING_PAGE
             try {
                 val found = container.discovery.discover(_url.value) {
                     stage = it
-                    pacer.show { _step.value = Step.Discovering(it) }
+                    delay(pacer.remaining())
+                    pacer.shown()
+                    _step.value = Step.Discovering(it)
                 }
-                pacer.finish()
+                delay(pacer.remaining())
                 apply(found)
             } catch (e: SearchFailure) {
-                pacer.finish()
+                delay(pacer.remaining())
                 _step.value = Step.Failed(e.stage, e.message.orEmpty())
             } catch (e: DiscoveryException) {
-                pacer.finish()
+                delay(pacer.remaining())
                 _step.value = Step.Failed(stage, e.message.orEmpty())
             }
         }
@@ -117,21 +121,6 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
     fun cancelSearch() {
         discovery?.cancel()
         _step.value = Step.EnterUrl
-    }
-
-    /** Each search step stays on screen for at least [MIN_STEP_MS] (R3.2), so none flashes past. */
-    private class StepPacer {
-        private var shownAt = 0L
-
-        private fun remaining() = if (shownAt == 0L) 0L else (shownAt + MIN_STEP_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
-
-        suspend fun show(update: () -> Unit) {
-            delay(remaining())
-            shownAt = SystemClock.elapsedRealtime()
-            update()
-        }
-
-        suspend fun finish() = delay(remaining())
     }
 
     /** Goes back to the address from a failed search, keeping what was typed. */

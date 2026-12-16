@@ -77,10 +77,12 @@ class BuildController(private val container: AppContainer, private val scope: Co
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
     private var job: Job? = null
-    private var lastRequest: BuildRequest? = null
 
     /** Update all's or Fix all's builds not done yet, with what is done so far, to resume after a permission prompt. */
     private var pendingBatch: List<BatchItem>? = null
+
+    /** A single app's build that failed, for Try again and Use system installer; past its uninstall, if it had one. */
+    private var failedItem: BatchItem? = null
     private var batchUpdated = emptyList<String>()
     private var batchFailed = emptyList<Pair<String, String>>()
     private var batchTotal = 0
@@ -144,31 +146,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
      * Builds and installs one app with [installer], or the method
      * chosen in Settings; does nothing while a build runs.
      */
-    fun start(request: BuildRequest, installer: Installer? = null) = afterConfirming(listOf(request)) { startNow(request, installer) }
-
-    private fun startNow(request: BuildRequest, installer: Installer?) {
-        if (job?.isActive == true) return
-        lastRequest = request
-        pendingBatch = null
-        job = scope.launch {
-            val kind = kindOf(request)
-            fun running(stage: WebAppFactory.Stage) = BuildState.Running(stage, request.profile.name, kind)
-            _state.value = running(WebAppFactory.Stage.RENDERING_ICON)
-            val chosen = installer ?: container.installers.preferred()
-            val tags = simulated(request)
-            val outcome = if (tags != null) {
-                simulate(requireNotNull(request.existing), tags, uninstallFirst = false) { stage, _ -> _state.value = running(stage) }
-            } else {
-                container.factory.build(request, chosen) { _state.value = running(it) }
-            }
-            _state.value = when (outcome) {
-                is BuildOutcome.Installed -> BuildState.Done(outcome.record).also { onInstalled(outcome.record) }
-                BuildOutcome.NeedsUnknownSources -> BuildState.NeedsUnknownSources
-                BuildOutcome.Cancelled -> null
-                is BuildOutcome.Failed -> BuildState.Failed(outcome.message, outcome.installMethodUnavailable)
-            }
-        }
-    }
+    fun start(request: BuildRequest, installer: Installer? = null) = startBatch(listOf(BatchItem(request, uninstallFirst = false)), installer)
 
     /**
      * Update all (R2.4): builds [requests] one after another. A failure doesn't stop the rest; the
@@ -184,24 +162,30 @@ class BuildController(private val container: AppContainer, private val scope: Co
      */
     fun startFix(requests: List<BuildRequest>) = startBatch(requests.map { BatchItem(it, uninstallFirst = true) })
 
-    private fun startBatch(items: List<BatchItem>) = afterConfirming(items.map { it.request }) { startBatchNow(items) }
+    /**
+     * One build, Update all and Fix all alike: one app is a batch of one, which ends like a single build.
+     * [installer] replaces the method chosen in Settings.
+     */
+    private fun startBatch(items: List<BatchItem>, installer: Installer? = null) =
+        afterConfirming(items.map { it.request }) { startBatchNow(items, installer) }
 
-    private fun startBatchNow(items: List<BatchItem>) {
+    private fun startBatchNow(items: List<BatchItem>, installer: Installer?) {
         if (job?.isActive == true || items.isEmpty()) return
-        lastRequest = items.singleOrNull()?.request
         batchUpdated = emptyList()
         batchFailed = emptyList()
         batchTotal = items.size
         batchFixing = items.any { it.uninstallFirst }
-        runBatch(items)
+        runBatch(items, installer)
     }
 
-    private fun runBatch(items: List<BatchItem>) {
+    private fun runBatch(items: List<BatchItem>, override: Installer? = null) {
         pendingBatch = items
+        failedItem = null
         job = scope.launch {
-            val installer = container.installers.preferred()
+            val installer = override ?: container.installers.preferred()
             val single = batchTotal == 1
             var lastInstalled: WebAppRecord? = null
+            var offerSystemInstaller = false
             for ((i, item) in items.withIndex()) {
                 val request = item.request
                 val progress = if (single) null else BatchProgress(batchTotal - items.size + i + 1, batchTotal)
@@ -218,6 +202,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
                         InstallResult.NeedsUnknownSources, InstallResult.Cancelled -> break
                         is InstallResult.Failure -> {
                             batchFailed = batchFailed + (request.profile.name to result.message)
+                            if (single) failedItem = item
                             continue
                         }
                     }
@@ -242,14 +227,19 @@ class BuildController(private val container: AppContainer, private val scope: Co
                     }
                     // Cancelling one install stops the run; the rest keep their buttons.
                     BuildOutcome.Cancelled -> break
-                    is BuildOutcome.Failed -> batchFailed = batchFailed + (request.profile.name to outcome.message)
+                    is BuildOutcome.Failed -> {
+                        batchFailed = batchFailed + (request.profile.name to outcome.message)
+                        offerSystemInstaller = outcome.installMethodUnavailable
+                        // Its uninstall, if any, is done: trying again only builds.
+                        if (single) failedItem = item.copy(uninstallFirst = false)
+                    }
                 }
             }
             pendingBatch = null
             _state.value = when {
                 !single -> BuildState.BatchDone(batchUpdated, batchFailed, fixed = batchFixing)
                 lastInstalled != null -> BuildState.Done(lastInstalled)
-                batchFailed.isNotEmpty() -> BuildState.Failed(batchFailed.first().second, offerSystemInstaller = false)
+                batchFailed.isNotEmpty() -> BuildState.Failed(batchFailed.first().second, offerSystemInstaller)
                 else -> null
             }
         }
@@ -303,14 +293,12 @@ class BuildController(private val container: AppContainer, private val scope: Co
         else -> BuildKind.REINSTALL
     }
 
-    /** Runs the last request again (or resumes Update all or Fix all), optionally with the system installer. */
+    /** Builds the app that failed again (or resumes Update all or Fix all), optionally with the system installer. */
     fun retry(withSystemInstaller: Boolean = false) {
-        pendingBatch?.let {
-            if (job?.isActive != true) runBatch(it)
-            return
-        }
-        val request = lastRequest ?: return
-        start(request, if (withSystemInstaller) container.installers.session else null)
+        if (job?.isActive == true) return
+        val installer = if (withSystemInstaller) container.installers.session else null
+        pendingBatch?.let { return runBatch(it, installer) }
+        failedItem?.let { runBatch(listOf(it), installer) }
     }
 
     /** Brings back the system installer's confirmation screen the user left unfinished (R6.5). */
@@ -328,6 +316,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
         }
         job?.cancel()
         pendingBatch = null
+        failedItem = null
         _state.value = null
     }
 
