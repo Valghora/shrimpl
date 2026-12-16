@@ -549,7 +549,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   The selected option's settings show under the tiles.
 - R10.2 Icon packs: installed apps answering the launchers' `org.adw.launcher.icons.ACTION_PICK_ICON`
   request, shown with their own app icon and name. Choosing one opens the pack's own icon picker,
-  which hands back a bitmap (or an image URI); the icon keeps its own shape. Packs that don't answer
+  which hands back a bitmap (or an image URI the pack itself serves; any other URI is ignored); the
+  icon keeps its own shape. Packs that don't answer
   that request aren't listed.
 - R10.3 Rendering: adaptive background and foreground layers at 432x432 px (foreground inside the
   66 % safe zone, or 80 % for maskable images), a monochrome layer (the glyph or letter; a letter for
@@ -585,7 +586,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - On its first start with no records, Shrimpl reads every installed `com.valghora.shrimpl.app.*`
     APK and rebuilds its record: profile, icon options, build number (versionCode), template version
     (versionName) and signer. Apps built before icons.json come back with their drawn launcher icon
-    as a Custom icon.
+    as a Custom icon. An APK that can't be read, or whose entries are too large, is skipped.
   - This search runs once, so apps removed from the list stay removed.
   - Apps signed with another key are handled by R11.7.
 - R11.7 An app last signed with a key other than Shrimpl's current one keeps its record either way.

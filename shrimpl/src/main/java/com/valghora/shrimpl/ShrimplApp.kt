@@ -90,12 +90,14 @@ class AppContainer(context: Context) {
 class ShrimplApp : Application(), Configuration.Provider {
     override val workManagerConfiguration: Configuration get() = Configuration.Builder().build()
 
-    lateinit var container: AppContainer
-        private set
+    /**
+     * Created on first use, not in [onCreate]: Android starts [com.valghora.shrimpl.data.AppOptionsProvider]
+     * before [onCreate], and a web app's call can reach it on a binder thread in between.
+     */
+    val container: AppContainer by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { AppContainer(this) }
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer(this)
         container.scheduleUpdateChecks()
         container.watchFilterLists()
     }

@@ -81,7 +81,7 @@ class Updates(
                     when (val download = withContext(Dispatchers.IO) { download(release) }) {
                         is Downloaded.Ready -> {
                             _status.update { it.copy(work = UpdateWork.INSTALLING) }
-                            when (val result = installers.preferred().install(download.apk)) {
+                            when (val result = installSafely(download.apk)) {
                                 InstallResult.Success, InstallResult.Cancelled -> null
                                 InstallResult.NeedsUnknownSources -> appContext.getString(R.string.update_error_unknown_sources)
                                 is InstallResult.Failure -> result.message
@@ -94,6 +94,16 @@ class Updates(
             // The release stays on offer; the failure shows under it until the next try.
             _status.update { it.copy(work = null, installError = failure) }
         }
+    }
+
+    // This scope has no exception handler, so an installer's exception would end the process: it
+    // becomes the failure shown under the release instead (R14.6).
+    private suspend fun installSafely(apk: java.io.File): InstallResult = try {
+        installers.preferred().install(apk)
+    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        InstallResult.Failure(e.message ?: e.javaClass.simpleName)
     }
 
     private fun lookUp(): UpdateResult {

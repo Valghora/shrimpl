@@ -133,6 +133,15 @@ class EmbeddedRecordTest {
     }
 
     @Test
+    fun anOversizedEntryIsRejected() {
+        val huge = ByteArray(EmbeddedRecord.MAX_ENTRY_BYTES + 1)
+        val apk = build(EmbeddedRecord.entries(options, mapOf(IconOptions.WEBSITE_IMAGE to website, IconOptions.CUSTOM_IMAGE to huge)::getValue))
+        ZipFile(apk).use { zip ->
+            assertThrows(EmbeddedRecord.RecoveryException::class.java) { EmbeddedRecord.recover(zip, installed) { _, _ -> null } }
+        }
+    }
+
+    @Test
     fun extrasStayInsideTheShrimplAssets() {
         listOf("assets/other.json", WebAppBuilder.Paths.PROFILE, "assets/shrimpl/../x").forEach { path ->
             assertThrows(BuildException::class.java) { build(mapOf(path to byteArrayOf(1))) }
