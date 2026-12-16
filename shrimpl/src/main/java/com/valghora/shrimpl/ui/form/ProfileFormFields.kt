@@ -98,7 +98,8 @@ fun ProfileFormFields(
     floatingButton: Boolean = true,
 ) {
     val form = draft.form
-    val result = form.result()
+    // Validating parses every field: once per change to the form, not on every recomposition.
+    val result = remember(form) { form.result() }
     val error = result::errorFor
     // One callback for every section, the same on each recomposition, so a section whose values are
     // unchanged skips; it applies its change to the latest draft.

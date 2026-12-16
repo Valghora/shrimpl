@@ -758,14 +758,16 @@ private const val APP_TILE = "app-tile"
 /** The dimming of an uninstalled app's name and icon: its name keeps 4.5:1 contrast in both themes. */
 private const val GREYED_ALPHA = 0.65f
 
+/** Drawn on the main thread only, so one paint serves every greyed-out icon. */
+private val GREYED_PAINT = Paint().apply {
+    colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+    alpha = GREYED_ALPHA
+}
+
 /** Draws its content without color and dimmed, as Material does for disabled content. */
 private fun Modifier.greyedOut(): Modifier = drawWithContent {
-    val paint = Paint().apply {
-        colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
-        alpha = GREYED_ALPHA
-    }
     drawIntoCanvas { canvas ->
-        canvas.saveLayer(size.toRect(), paint)
+        canvas.saveLayer(size.toRect(), GREYED_PAINT)
         drawContent()
         canvas.restore()
     }

@@ -83,6 +83,11 @@ data class WebsiteIcon(val url: String, val size: Int, val maskable: Boolean, va
 
 /** Picks the best icon: simple-icons glyph > mask-icon glyph > raster > letter (R9.2). */
 object IconChooser {
+    private val WHITESPACE = Regex("\\s+")
+
+    /** A square icon size, "192x192"; group 1 is the side. */
+    private val SQUARE_SIZE = Regex("(\\d+)x\\1")
+
     const val MIN_RASTER_PX = 192
 
     // Where the site's own icons come from; an icon's source starts with one of these.
@@ -119,7 +124,7 @@ object IconChooser {
             }
         }
         for (link in links) {
-            if ("mask-icon" !in link.rel.split(Regex("\\s+"))) continue
+            if ("mask-icon" !in link.rel.split(WHITESPACE)) continue
             val svg = load(link.href, sources) ?: continue
             val glyph = tryGlyph(svg) ?: continue
             return IconChoice.Glyph(
@@ -142,17 +147,17 @@ object IconChooser {
         for (icon in (manifest["icons"] as? JsonArray).orEmpty()) {
             val obj = icon as? JsonObject ?: continue
             val src = obj.string("src")?.takeIf(String::isNotEmpty) ?: continue
-            val sizes = obj.string("sizes").orEmpty().split(Regex("\\s+")).mapNotNull { s ->
-                Regex("(\\d+)x(\\d+)").matchEntire(s)?.takeIf { it.groupValues[1] == it.groupValues[2] }?.groupValues?.get(1)?.toIntOrNull()
+            val sizes = obj.string("sizes").orEmpty().split(WHITESPACE).mapNotNull { s ->
+                SQUARE_SIZE.matchEntire(s)?.groupValues?.get(1)?.toIntOrNull()
             }
-            val purpose = (obj.string("purpose") ?: "any").split(Regex("\\s+"))
+            val purpose = (obj.string("purpose") ?: "any").split(WHITESPACE)
             candidates += WebsiteIcon(Urls.join(manifestUrl, src), sizes.maxOrNull() ?: 0, "maskable" in purpose, MANIFEST_ICON)
         }
         for (link in links) {
-            val rels = link.rel.split(Regex("\\s+"))
+            val rels = link.rel.split(WHITESPACE)
             if ("apple-touch-icon" !in rels && "icon" !in rels) continue
-            val sizes = link.sizes.split(Regex("\\s+")).mapNotNull { s ->
-                Regex("(\\d+)x\\1").matchEntire(s)?.groupValues?.get(1)?.toIntOrNull()
+            val sizes = link.sizes.split(WHITESPACE).mapNotNull { s ->
+                SQUARE_SIZE.matchEntire(s)?.groupValues?.get(1)?.toIntOrNull()
             }
             val source = if ("apple-touch-icon" in rels) APPLE_TOUCH_ICON else ICON_LINK
             candidates += WebsiteIcon(link.href, sizes.maxOrNull() ?: 0, false, source)

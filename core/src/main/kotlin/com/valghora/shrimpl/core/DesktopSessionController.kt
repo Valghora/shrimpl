@@ -305,7 +305,6 @@ class DesktopSessionController(
         private val VERSION_TOKEN = Regex(" Version/\\d+(\\.\\d+)*")
         private val CHROME_VERSION = Regex("Chrome/(\\d[\\d.]*)")
         private val FALLBACK_URL = Regex("S\\.browser_fallback_url=([^;]*)")
-        private val HEX_COLOR = Regex("^#[0-9A-Fa-f]{6}$")
 
         /** Clamps to 50–300 and snaps to the nearest 10; null means "nothing stored". */
         fun snapZoom(value: Int?): Int {
@@ -316,25 +315,11 @@ class DesktopSessionController(
 
         // ----- Colors -----
 
-        /** Returns 0xRRGGBB for a valid "#RRGGBB" string, otherwise null. */
-        fun parseHex(hex: String): Int? = if (HEX_COLOR.matches(hex)) hex.substring(1).toInt(16) else null
+        /** Returns 0xRRGGBB for a valid "#RRGGBB" string, otherwise null ([HexColor.rgb]). */
+        fun parseHex(hex: String): Int? = HexColor.rgb(hex)
 
-        /** True when the WCAG contrast ratio against white is at least the ratio against black. */
-        fun isDarkColor(hex: String): Boolean {
-            val rgb = requireNotNull(parseHex(hex)) { "Invalid color: $hex" }
-            val luminance = relativeLuminance(rgb)
-            val vsWhite = 1.05 / (luminance + 0.05)
-            val vsBlack = (luminance + 0.05) / 0.05
-            return vsWhite >= vsBlack
-        }
-
-        private fun relativeLuminance(rgb: Int): Double {
-            fun channel(shift: Int): Double {
-                val c = ((rgb shr shift) and 0xFF) / 255.0
-                return if (c <= 0.04045) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
-            }
-            return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
-        }
+        /** True when the WCAG contrast ratio against white is at least the ratio against black ([HexColor.isDark]). */
+        fun isDarkColor(hex: String): Boolean = HexColor.isDark(hex)
 
         private fun schemeOf(url: String): String? = SCHEME.find(url)?.groupValues?.get(1)?.lowercase()
 
