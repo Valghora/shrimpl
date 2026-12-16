@@ -106,11 +106,13 @@ import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.ui.common.UninstallDialog
 import com.valghora.shrimpl.ui.common.AppMenu
 import com.valghora.shrimpl.ui.common.AppMenuItem
+import com.valghora.shrimpl.ui.common.AppActions
+import com.valghora.shrimpl.ui.common.AppState
+import com.valghora.shrimpl.ui.common.appMenu
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.ui.common.COLLAPSE_DISTANCE
 import com.valghora.shrimpl.ui.common.LocalBadgeTheme
-import com.valghora.shrimpl.ui.common.ReplayIcon
 import com.valghora.shrimpl.ui.common.CenteredEmptyState
 import com.valghora.shrimpl.ui.common.EmptyStateText
 import com.valghora.shrimpl.ui.common.LargeTitleBar
@@ -123,7 +125,6 @@ import com.valghora.shrimpl.ui.common.NoticeCard
 import com.valghora.shrimpl.ui.common.PitchText
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.TooltipIconButton
-import com.valghora.shrimpl.ui.common.UpdateIcon
 import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.common.asHeading
 import com.valghora.shrimpl.ui.common.badgeColors
@@ -329,20 +330,21 @@ fun HomeScreen(
                             tile = tiles,
                             record = record,
                             installed = app,
+                            state = AppState.of(record.appId in otherKey, app != null, model.updateAvailable(record)),
                             density = density,
                             loadImage = { file -> store.image(record.appId, file) },
-                            updateAvailable = model.updateAvailable(record),
-                            otherKey = record.appId in otherKey,
                             selected = record.appId == selected,
                             clickAction = clickAction,
                             resolveOnTap = resolveOnTap,
                             hapticFeedback = hapticFeedback,
-                            onOpen = { if (app != null) InstalledApps.open(context, record.packageName) else onEdit(record.appId) },
-                            onEdit = { onEdit(record.appId) },
-                            onRebuild = { model.rebuild(record) },
-                            onUninstall = { confirmUninstall = record.appId },
-                            onFix = { model.fix(listOf(record)) },
-                            onRemove = { model.remove(record) },
+                            actions = AppActions(
+                                open = { if (app != null) InstalledApps.open(context, record.packageName) else onEdit(record.appId) },
+                                edit = { onEdit(record.appId) },
+                                rebuild = { model.rebuild(record) },
+                                uninstall = { confirmUninstall = record.appId },
+                                fix = { model.fix(listOf(record)) },
+                                remove = { model.remove(record) },
+                            ),
                         )
                     }
                     val contentType = if (tiles) APP_TILE else APP_ROW
@@ -404,23 +406,15 @@ private fun AppItem(
     tile: Boolean,
     record: WebAppRecord,
     installed: InstalledApp?,
+    state: AppState,
     density: Density,
     loadImage: (String) -> ByteArray,
-    updateAvailable: Boolean,
-    otherKey: Boolean,
     selected: Boolean,
     clickAction: ClickAction,
     resolveOnTap: Boolean,
     hapticFeedback: Boolean,
-    onOpen: () -> Unit,
-    onEdit: () -> Unit,
-    onRebuild: () -> Unit,
-    onUninstall: () -> Unit,
-    onFix: () -> Unit,
-    onRemove: () -> Unit,
+    actions: AppActions,
 ) {
-    // R11.7: installed but signed with another key; it can only be fixed (uninstalled, then rebuilt) or removed.
-    val locked = otherKey
     // The menu opens where the item was pressed.
     // Invariant: the menu keeps its place after it closes, so it doesn't jump while it fades out
     // (found on a device, docs/BUILD_NOTES.md "Compose dropdown menus").
@@ -434,31 +428,25 @@ private fun AppItem(
     val showMenu = { at: Offset -> openMenu(with(density) { DpOffset(at.x.toDp(), at.y.toDp()) }) }
     val haptic = LocalHapticFeedback.current
     val vibrate = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
-    // The action its row button offers (R2.2, R11.7): Fix or Update, with its label.
-    val pending = when {
-        locked -> R.string.action_fix_app to onFix
-        installed != null && updateAvailable -> R.string.action_update_app to onRebuild
-        else -> null
-    }
     // A tap opens or edits the app, as chosen in Settings (R2.5), or with Resolve on tap does its
-    // pending action, unless the app isn't installed. Otherwise an uninstalled app, or one signed with
-    // another key, does nothing on a tap, so it offers no tap to accessibility services either.
-    val resolve = pending?.takeIf { resolveOnTap && installed != null }
+    // pending action (Fix or Update), unless the app isn't installed. Otherwise an uninstalled app, or one
+    // signed with another key, does nothing on a tap, so it offers no tap to accessibility services either.
+    val resolve = state.takeIf { resolveOnTap && installed != null && it != AppState.NONE }
     val onTap = when {
-        resolve != null -> resolve.second
-        locked || installed == null -> null
-        clickAction == ClickAction.EDIT -> onEdit
-        else -> onOpen
+        resolve != null -> actions.pending(resolve)
+        state == AppState.FIX || installed == null -> null
+        clickAction == ClickAction.EDIT -> actions.edit
+        else -> actions.open
     }
-    val tapLabel = resolve?.let { stringResource(it.first, record.profile.name) }
-    val actions = menuActions(locked, installed != null, updateAvailable, onOpen, onEdit, onRebuild, onUninstall, onFix, onRemove)
+    val tapLabel = resolve?.buttonLabel?.let { stringResource(it, record.profile.name) }
+    val menuItems = appMenu(state, installed != null, actions)
     // Invariant: the anchor is an empty box at the pressed point. A dropdown menu opens below its anchor
     // and adds its offset to the anchor's bottom, so offsetting the menu itself put it far below a tile
     // (found on a device, docs/BUILD_NOTES.md "Compose dropdown menus").
     val menu: @Composable () -> Unit = {
         Box(Modifier.offset { IntOffset(menuAt.x.roundToPx(), menuAt.y.roundToPx()) }) {
             AppMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                actions.forEach { (label, action) ->
+                menuItems.forEach { (label, action) ->
                     AppMenuItem(text = { Text(stringResource(label)) }, onClick = {
                         menuOpen = false
                         action()
@@ -467,10 +455,10 @@ private fun AppItem(
             }
         }
     }
-    val status = appStatus(installed == null, locked, updateAvailable)?.let { stringResource(it) }
+    val status = state.status?.let { stringResource(it) }
     if (tile) {
         Box {
-            AppTile(record, installed, loadImage, updateAvailable, locked, selected, Modifier.appGestures(record.appId, onTap, tapLabel, showOptions, hapticFeedback, showMenu, vibrate) { openMenu(DpOffset(16.dp, 64.dp)) })
+            AppTile(record, installed, state, loadImage, selected, Modifier.appGestures(record.appId, onTap, tapLabel, showOptions, hapticFeedback, showMenu, vibrate) { openMenu(DpOffset(16.dp, 64.dp)) })
             menu()
         }
         return
@@ -503,21 +491,14 @@ private fun AppItem(
             Column(Modifier.weight(1f)) {
                 Text(record.profile.name, style = MaterialTheme.typography.titleMedium, modifier = if (greyed) Modifier.alpha(GREYED_ALPHA) else Modifier)
             }
-            // R2.2: a newer template is bundled; Update rebuilds this app with it. R11.7: an app signed
-            // with another key offers Fix (uninstall, then rebuild with the current key).
-            val rowAction = when {
-                locked -> RowAction(R.string.action_fix_app, Icons.Filled.Build, Tone.ERROR, onFix)
-                installed == null -> RowAction(R.string.action_reinstall_app, ReplayIcon, Tone.CAUTION, onRebuild)
-                updateAvailable -> RowAction(R.string.action_update_app, UpdateIcon, Tone.SUCCESS, onRebuild)
-                else -> null
-            }
-            rowAction?.let { RowActionButton(it, record.profile.name) }
+            // R2.2: Fix (R11.7), Reinstall or Update (a newer template is bundled, R11.4), as its state says.
+            actions.pending(state)?.let { RowActionButton(state, it, record.profile.name) }
             val label = stringResource(R.string.action_app_options, record.profile.name)
             var optionsOpen by rememberSaveable { mutableStateOf(false) }
             Box {
                 TooltipIconButton(label, { optionsOpen = true }) { Icon(Icons.Filled.MoreVert, contentDescription = label) }
                 AppMenu(expanded = optionsOpen, onDismissRequest = { optionsOpen = false }) {
-                    actions.forEach { (option, action) ->
+                    menuItems.forEach { (option, action) ->
                         AppMenuItem(text = { Text(stringResource(option)) }, onClick = {
                             optionsOpen = false
                             action()
@@ -536,14 +517,6 @@ private fun AppItem(
  */
 private fun Modifier.statusForAccessibility(status: String?): Modifier =
     if (status == null) this else semantics { stateDescription = status }
-
-/** An app's status (R2.2, R2.6), for accessibility services, in the order its badge or row button picks. */
-private fun appStatus(notInstalled: Boolean, locked: Boolean, updateAvailable: Boolean): Int? = when {
-    notInstalled -> R.string.home_not_installed
-    locked -> R.string.status_fix_required
-    updateAvailable -> R.string.status_update_ready
-    else -> null
-}
 
 /**
  * Right-click (secondary mouse button or two-finger trackpad tap) opens the menu at the pointer;
@@ -607,16 +580,14 @@ private fun Modifier.appGestures(
 private fun AppTile(
     record: WebAppRecord,
     installed: InstalledApp?,
+    state: AppState,
     loadImage: (String) -> ByteArray,
-    updateAvailable: Boolean,
-    locked: Boolean,
     selected: Boolean,
     modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val greyed = installed == null
-    val update = !greyed && !locked && updateAvailable
-    val status = appStatus(greyed, locked, updateAvailable)
+    val status = state.status
     val tileColor = if (selected) colors.surfaceContainerHighest else colors.surfaceContainer
     val nameLines = if (LocalDensity.current.fontScale > 1f) 2 else 1
     Column(
@@ -633,11 +604,9 @@ private fun AppTile(
     ) {
         Box {
             Box(if (greyed) Modifier.greyedOut() else Modifier) { ItemIcon(record, installed, loadImage, TILE_ICON_SIZE) }
-            when {
-                // The badge sits outside the dimmed icon, so a not-installed app's badge keeps its colors.
-                greyed -> StatusBadge(ReplayIcon, Tone.CAUTION, tileColor, Modifier.align(Alignment.TopEnd))
-                locked -> StatusBadge(Icons.Filled.Build, Tone.ERROR, tileColor, Modifier.align(Alignment.TopEnd))
-                update -> StatusBadge(UpdateIcon, Tone.SUCCESS, tileColor, Modifier.align(Alignment.TopEnd))
+            // The badge sits outside the dimmed icon, so a not-installed app's badge keeps its colors.
+            if (state.icon != null && state.tone != null) {
+                StatusBadge(state.icon, state.tone, tileColor, Modifier.align(Alignment.TopEnd))
             }
         }
         // R2.6: with a larger font size a name may take a second line rather than be cut short; every
@@ -756,59 +725,23 @@ private fun Modifier.greyedOut(): Modifier = drawWithContent {
 }
 
 /**
- * An app's ⋮, right-click and long-press menu (R2.1, R2.2, R11.7): its pending action first (Fix,
- * Update or Reinstall), then Open, Edit, Rebuild and Uninstall or Remove, as they apply. An app signed
- * with another key offers only Fix, Edit and Remove.
- */
-private fun menuActions(
-    locked: Boolean,
-    installed: Boolean,
-    updateAvailable: Boolean,
-    onOpen: () -> Unit,
-    onEdit: () -> Unit,
-    onRebuild: () -> Unit,
-    onUninstall: () -> Unit,
-    onFix: () -> Unit,
-    onRemove: () -> Unit,
-): List<Pair<Int, () -> Unit>> = buildList {
-    val pending = when {
-        locked -> R.string.action_fix to onFix
-        !installed -> R.string.action_reinstall to onRebuild
-        updateAvailable -> R.string.action_update to onRebuild
-        else -> null
-    }
-    pending?.let(::add)
-    if (installed && !locked) add(R.string.action_open to onOpen)
-    add(R.string.action_edit to onEdit)
-    if (pending == null) add(R.string.action_rebuild to onRebuild)
-    when {
-        locked || !installed -> add(R.string.action_remove to onRemove)
-        else -> add(R.string.action_uninstall to onUninstall)
-    }
-}
-
-/** A row's action (R2.2): its label (taking the app's name), icon, and whether it is [urgent] (Fix). */
-private class RowAction(val label: Int, val icon: ImageVector, val tone: Tone, val onClick: () -> Unit)
-
-/**
  * R2.2: a small icon-only button (48 x 32 dp, a full 48 dp touch target) with a tooltip naming the
  * action, in its status's pastel with a deep icon: Fix in red, Reinstall in yellow, Update in green.
- *
- * Invariant: each button matches its status's badge on a tile ([AppTile], [StatusBadge]), so a state
- * looks the same in both layouts.
+ * The symbol and colors are [state]'s, as on a tile's badge ([StatusBadge]), so a state looks the same
+ * in both layouts. [state] is never [AppState.NONE].
  */
 @Composable
-private fun RowActionButton(action: RowAction, appName: String) {
-    val label = stringResource(action.label, appName)
-    val badge = badgeColors(action.tone)
+private fun RowActionButton(state: AppState, onClick: () -> Unit, appName: String) {
+    val label = stringResource(checkNotNull(state.buttonLabel), appName)
+    val badge = badgeColors(checkNotNull(state.tone))
     val colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = badge.container, contentColor = badge.content)
     WithTooltip(label) {
         FilledTonalIconButton(
-            onClick = action.onClick,
+            onClick = onClick,
             shape = AppShapes.Control,
             colors = colors,
             modifier = Modifier.size(width = 48.dp, height = 32.dp),
-        ) { Icon(action.icon, contentDescription = label, modifier = Modifier.size(18.dp)) }
+        ) { Icon(checkNotNull(state.icon), contentDescription = label, modifier = Modifier.size(18.dp)) }
     }
 }
 
