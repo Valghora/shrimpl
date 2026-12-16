@@ -73,7 +73,7 @@ class AppContainer(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
-     * R15.2: keeps the list downloads in step with the records. A list some app starts using is fetched
+     * Keeps the list downloads in step with the records (R15.2). A list some app starts using is fetched
      * at once; the daily job runs while any app blocks ads, and stops when none does.
      */
     fun watchFilterLists() {

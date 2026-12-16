@@ -165,7 +165,7 @@ class SiteDiscovery(private val context: Context) {
         throw SearchFailure(Stage.entries[test.stage], context.getString(message))
     }
 
-    /** R3.2: what a failed page load says, by what went wrong. */
+    /** What a failed page load says (R3.2), by what went wrong. */
     private fun loadFailure(e: IOException): Int = when {
         offline() -> R.string.search_offline
         e is UnknownHostException -> R.string.search_not_found
@@ -174,7 +174,7 @@ class SiteDiscovery(private val context: Context) {
         else -> R.string.search_not_loaded
     }
 
-    /** R3.2: what an error status says; null when the page loaded (or for 403, decided later). */
+    /** What an error status says (R3.2); null when the page loaded (or for 403, decided later). */
     private fun httpFailure(status: Int): Int? = when {
         status < HTTP_ERROR || status == HTTP_FORBIDDEN -> null
         status == HTTP_NOT_FOUND -> R.string.search_not_found

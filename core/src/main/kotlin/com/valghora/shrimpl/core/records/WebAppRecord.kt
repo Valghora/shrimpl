@@ -154,7 +154,7 @@ data class WebAppRecord(
     val iconOptions: IconOptions get() = icons ?: IconOptions.legacy(icon, profile.name)
 
     /**
-     * R11.6: a Shrimpl made this app, as far as Shrimpl can tell: it built it, or the APK it was
+     * A Shrimpl made this app (R11.6), as far as Shrimpl can tell: it built it, or the APK it was
      * recovered from is signed with [currentKey], Shrimpl's key's fingerprint (null: none yet), say
      * after the certificate backup was imported (R5.2).
      */

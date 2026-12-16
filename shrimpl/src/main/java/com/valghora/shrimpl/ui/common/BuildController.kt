@@ -94,7 +94,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
     private val _unconfirmed = MutableStateFlow<List<String>>(emptyList())
 
     /**
-     * R11.6: the names of recovered apps Shrimpl can't tell a Shrimpl made, which a build waits on the
+     * The names of recovered apps Shrimpl can't tell a Shrimpl made (R11.6), which a build waits on the
      * user to confirm ([confirmRecovered], [cancelRecovered]); empty when it waits on nothing.
      */
     val unconfirmed: StateFlow<List<String>> = _unconfirmed.asStateFlow()
@@ -106,7 +106,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
     private val confirmed = mutableSetOf<String>()
 
     /**
-     * R11.6: [run]s at once, or, when [requests] rebuild a recovered app Shrimpl can't tell a Shrimpl
+     * [run]s at once (R11.6), or, when [requests] rebuild a recovered app Shrimpl can't tell a Shrimpl
      * made ([WebAppRecord.trusted]), once the user confirms: any app can take a web app's package name,
      * and building it would sign that app's settings with Shrimpl's key.
      */
@@ -256,7 +256,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
     }
 
     /**
-     * R13.2: the test tags of a build that plays back instead of building: an existing app whose name
+     * The test tags of a build that plays back instead of building (R13.2): an existing app whose name
      * has tags and keeps them. Creating an app, or saving one with its tags removed, builds for real.
      */
     private fun simulated(request: BuildRequest): Set<TestTag>? {
@@ -266,8 +266,8 @@ class BuildController(private val container: AppContainer, private val scope: Co
     }
 
     /**
-     * R13.2: walks the sheet for [record] through the stages ([uninstallFirst] adds Uninstalling) at the usual pace
-     * without touching the app or its record, then ends as the [tags] say: "Install unknown apps",
+     * Walks the sheet for [record] through the stages (R13.2), [uninstallFirst] adding Uninstalling, at
+     * the usual pace without touching the app or its record, then ends as the [tags] say: "Install unknown apps",
      * waiting for confirmation (until Cancel), turned down, failed, or installed.
      */
     private suspend fun simulate(
@@ -340,5 +340,5 @@ class BuildController(private val container: AppContainer, private val scope: Co
     }
 }
 
-/** R13: how long each simulated stage shows, as real stages do at least. */
+/** How long each simulated stage shows (R13), as real stages do at least. */
 private const val SIMULATED_STEP_MS = 500L

@@ -11,8 +11,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valghora.shrimpl.R
 
 /**
- * R11.6: asks before [build] rebuilds recovered apps Shrimpl can't tell a Shrimpl made
- * ([BuildController.unconfirmed]); shows nothing while no build waits on that.
+ * Asks before [build] rebuilds recovered apps Shrimpl can't tell a Shrimpl made (R11.6,
+ * [BuildController.unconfirmed]); shows nothing while no build waits on that.
  */
 @Composable
 fun RecoveredAppsConfirmation(build: BuildController) {

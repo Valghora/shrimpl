@@ -125,7 +125,7 @@ object WebAppBuilder {
         return permissions to features
     }
 
-    /** The template's version code: its own versionCode (R11.4, R11.8). */
+    /** Reads the versionCode from [template]'s manifest (R11.4, R11.8); throws [BuildException] when the manifest or the attribute is missing. */
     fun templateVersion(template: File): Int = ZipFile(template).use { zip ->
         val entry = zip.getEntry(Paths.MANIFEST) ?: throw BuildException("The template has no manifest")
         ManifestPatcher.read(zip.getInputStream(entry).use { it.readBytes() }).versionCode
@@ -282,7 +282,7 @@ object WebAppBuilder {
         }
     }
 
-    /** R8.4: the signature verifies with our certificate, and the manifest says what we asked for. */
+    /** The signature verifies with our certificate (R8.4), and the manifest says what we asked for. */
     private fun verify(apk: File, key: SigningKey, edits: ManifestEdits) {
         val result = ApkVerifier.Builder(apk).build().verify()
         if (!result.isVerified) throw BuildException("Signature check failed: ${result.errors.joinToString()}")

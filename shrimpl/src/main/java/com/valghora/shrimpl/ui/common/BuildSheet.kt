@@ -179,7 +179,7 @@ private fun StepRow(label: String, done: Boolean, current: Boolean, reached: Boo
 }
 
 /**
- * R6.5: the system installer is waiting for the user's confirmation. Once Shrimpl is back in front
+ * The system installer is waiting for the user's confirmation (R6.5). Once Shrimpl is back in front
  * (the user left the installer unfinished), offers to show the installer again or cancel the install.
  * The short delay keeps this hidden while the installer's own screen is still opening.
  */
@@ -208,7 +208,7 @@ private fun WaitingForUser(uninstalling: Boolean, onShowInstaller: () -> Unit, o
 
 private const val STALL_MS = 600L
 
-/** R6.3: explains the permission, opens its settings page, and continues on return. */
+/** Explains the permission (R6.3), opens its settings page, and continues on return. */
 @Composable
 private fun UnknownSources(onRetry: () -> Unit, onDone: () -> Unit) {
     val context = LocalContext.current
