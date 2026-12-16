@@ -2,7 +2,8 @@
 # Checks the AGENTS.md non-negotiables a script can see, so they don't rest on an agent's memory.
 #
 #   scripts/check_rules.sh                 fail on suppressions (rule 3), lint baselines and disabled
-#                                          checks (rule 3), and Android dependencies in :core (rule 4)
+#                                          checks (rule 3), Android dependencies in :core (rule 4), and
+#                                          workflows that aren't valid YAML
 #   scripts/check_rules.sh --diff <base>   also fail when a template change since <base> doesn't raise
 #                                          both versions, or a version rises by more than one step (rule 6)
 #   scripts/check_rules.sh --lint          also fail on a lint warning that docs/BUILD_NOTES.md doesn't
@@ -18,7 +19,7 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --diff) base="${2:?usage: $0 [--diff <base>] [--lint]}"; shift 2 ;;
     --lint) lint=true; shift ;;
-    *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 64 ;;
+    *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 64 ;;
   esac
 done
 if [ -n "$base" ]; then
@@ -61,7 +62,18 @@ grep -nE '(androidx|com\.android|com\.google\.android)' core/build.gradle.kts | 
   echo "check_rules: an Android dependency in core/build.gradle.kts (AGENTS.md rule 4): $hit"
 done | grep . && fail=1
 
-# 4. Rule 6, with --diff: a template change raises both versions; a raised version rises by one step.
+# 4. Every workflow parses as YAML: GitHub can't read one that doesn't, records a failed run with no
+# jobs on every push, and refuses to dispatch it. Skipped, with a note, where PyYAML isn't installed.
+if python3 -I -c 'import yaml' 2>/dev/null; then
+  for workflow in .github/workflows/*.yml; do
+    python3 -I -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1]))' "$workflow" 2>/dev/null ||
+      problem "$workflow isn't valid YAML, so GitHub can't run it (quote a value that holds \": \")"
+  done
+else
+  echo "check_rules: note: PyYAML isn't installed, so the workflows' YAML wasn't checked"
+fi
+
+# 5. Rule 6, with --diff: a template change raises both versions; a raised version rises by one step.
 version_at() { git show "$1:gradle.properties" | sed -n "s/^shrimpl\.$2=//p"; }
 version_here() { sed -n "s/^shrimpl\.$1=//p" gradle.properties; }
 # The next version: the last part up by one, carrying at 9 (1.1.9, then 1.2.0).
@@ -93,7 +105,7 @@ if [ -n "$base" ]; then
   fi
 fi
 
-# 5. With --lint: every lint warning is on the allow-list in docs/BUILD_NOTES.md ("Allowed lint
+# 6. With --lint: every lint warning is on the allow-list in docs/BUILD_NOTES.md ("Allowed lint
 # warnings": rows of module and issue ID), so a new one can't land unnoticed. Not a lint baseline:
 # lint still reports every warning, and the list is reviewed like any document.
 if [ "$lint" = true ]; then
@@ -115,6 +127,6 @@ print("\n".join(sorted({i.get("id") for i in ET.parse(sys.argv[1]).getroot().ite
   [ "$found" = 1 ] || problem "no lint XML reports under */build/reports; run the lint tasks first"
 fi
 
-[ "$fail" = 0 ] && echo "check_rules: suppressions, lint settings and :core dependencies are in order" \
+[ "$fail" = 0 ] && echo "check_rules: suppressions, lint settings, :core dependencies and workflows are in order" \
   "${base:+(versions checked against $base)}"
 exit "$fail"
