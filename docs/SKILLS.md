@@ -40,7 +40,7 @@ commit.
 | edge-to-edge | `system/edge-to-edge` | Shrimpl screens with lists, floating buttons, text fields, dialogs or sheets. |
 | navigation-3 | `navigation/navigation-3` | Changing Shrimpl's navigation (`ui/ShrimplNavigation.kt`): destinations, scenes, back stack, results. |
 | anr-audit-and-fix | `performance/anr-audit-and-fix` | Moving work between threads, adding file, network, signing or package manager calls, or reading an ANR trace. |
-| r8-analyzer | `performance/r8-analyzer` | Changing keep rules or minify settings, or checking how much the template (copied into every web app) carries. |
+| r8-analyzer | `performance/r8-analyzer` | Changing keep rules or minify settings, or checking how much the template (copied into every web app) carries. R8 is pinned on the root `build.gradle.kts` buildscript classpath, not in settings. Its tasks: `:template:analyzeReleaseR8Config` (analyze first: every web app carries it), `:shrimpl:analyzeStandardReleaseR8Config` and `:shrimpl:analyzePlayReleaseR8Config`. The keep rules R8 applied are in `<module>/build/outputs/mapping/<variant>/configuration.txt`. |
 | jetpack-compose-performance | `jetpack-compose/jetpack-compose-performance` | Writing or reviewing Compose code that is on a hot path: the home list, animations, custom layouts, modifiers. |
 
 ### Where skills overlap

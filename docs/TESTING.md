@@ -28,7 +28,8 @@ is confirmed on the owner's devices.
 `.github/workflows/emulator.yml` runs by hand only (`workflow_dispatch`); when to run it and what a
 merge needs are in AGENTS.md. It builds the APKs and test APKs, stops Gradle, boots the emulator
 (`scripts/start_emulator.sh`), runs `connectedDebugAndroidTest` for both modules
-(`scripts/run_instrumented_tests.sh`), and uploads `instrumented-results`, kept for one day
+(`scripts/run_instrumented_tests.sh`), then, in a full run, installs and launches the minified standard
+and Play releases, signed with the debug key (`scripts/smoke_release.sh`), and uploads `instrumented-results`, kept for one day
 (`scripts/collect_emulator_artifacts.sh`): the JUnit XML, `emulator-out/logcat.txt`, a screenshot, the UI
 hierarchy, and what failed tests saved (`emulator-out/evidence/`, and in logcat under the tag
 `SHRIMPL_EVIDENCE`).
@@ -218,6 +219,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 | T6.13, T5.6: a playing video (recorded in the page with MediaRecorder and decoded by WebView) goes full screen from a tap, keeps playing, and Back leaves full screen before anything else | `FullScreenVideoTest` |
 | T6.14: Ctrl+P opens Android's print screen; T6.13, T5.3: a page's element goes full screen with the system bars hidden, and Esc leaves it | `PrintAndFullScreenTest` |
 | Accessibility (touch targets, contrast, labels) on the real screens, with a control that must fail | `AccessibilityChecksTest`, `AccessibilityChecksAreLiveTest` |
+| R12.4: both minified releases install and start without a crash (R8 kept what reflection needs) | `scripts/smoke_release.sh` (Emulator workflow, full suite) |
 | 16 KB page alignment of every APK | `scripts/check_page_alignment.sh` (Android workflow) |
 | Only signatures in the release APK's signing block (R12.3) | `scripts/check_signing_blocks.sh` (Release workflow) |
 
