@@ -106,11 +106,13 @@ scripts/check_page_alignment.sh template/build/outputs/apk/release/template-rele
   shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
 scripts/check_comments.sh --diff origin/develop
 scripts/check_docs.py --diff origin/develop
+scripts/check_rules.sh --diff origin/develop --lint
 ```
 
 `$GRADLE_FLAGS` comes from `scripts/setup_agent_env.sh`; without it the commands work as well. The
-two `--diff` checks stop with exit 2 when `origin/develop` is missing, which
-the fetch on the first line prevents.
+`--diff` checks stop with exit 2 when `origin/develop` is missing, which the fetch on the first line
+prevents. `check_rules.sh` checks what rules 3, 4 and 6 make mechanical, and that every lint warning
+is one `docs/BUILD_NOTES.md` allows.
 There is no emulator in cloud agent containers (no KVM, and ARM images can't run on an x86 host).
 Instrumented tests run in CI, in the Emulator workflow, which takes about 14 minutes and doesn't run on
 pushes; it is required only before a merge into `main`.

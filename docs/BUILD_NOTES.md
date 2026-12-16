@@ -11,12 +11,22 @@ Java 17 bytecode.
 
 ## Lint and native code
 
-- Lint reports 0 errors for both apps. `:shrimpl` keeps one warning, `SetJavaScriptEnabled`: the hidden
-  discovery WebView must run page scripts, and `@SuppressLint` is allowed only in the template
-  (AGENTS.md rule 3).
+- Lint reports 0 errors for both apps. The warnings it keeps reporting are listed below, and
+  `scripts/check_rules.sh --lint` (in Verify and CI) fails on any other: fix a new warning, or add a
+  row saying why it stays. This is not a lint baseline: lint still reports every warning.
 - Checked for native code (R0) and found to have none: the Shevery libraries, apksig,
   kotlinx-serialization and the AndroidX libraries the template uses. `scripts/check_native_code.sh`
   enforces R0 on the APKs.
+
+### Allowed lint warnings
+
+| Module | Warning | Why it stays |
+|---|---|---|
+| `:shrimpl` | `SetJavaScriptEnabled` | The hidden discovery WebView must run page scripts, and `@SuppressLint` is allowed only in the template (AGENTS.md rule 3). |
+| `:shrimpl` | `ExportedContentProvider` | `AppOptionsProvider` is exported by design and checks each caller's UID and signer; `InitializationProvider` is a false positive (the merged manifest has `exported="false"`); `SheveryProvider` (standard only) is the Shevery library's. |
+| `:shrimpl` | `UnusedResources` | Play only: `ic_stat_shrimpl` is used by the standard flavor's update notifications. |
+| `:template` | `RequiresFeature` | `JavaScriptReplyProxy.postMessage` in `FileAccessBridge` and `ShareBridge` outside its own `WEB_MESSAGE_LISTENER` check. Safe at run time (a reply proxy exists only once the listener was registered behind the check), but AGENTS.md rule 7 calls for the check: a template change to make. |
+| `:template` | `UseKtx` | `Uri.parse` instead of `toUri` in `MainActivity`: a template change to make. |
 
 ## Toolchain findings
 
