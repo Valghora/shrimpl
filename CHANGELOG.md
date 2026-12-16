@@ -31,39 +31,24 @@
 
 ## 1.2.8
 
-### New
-
-- **Android 16.** Shrimpl, and the apps it makes, now run on Android 16 as well as Android 17.
-
 ### Changed
 
-- Shrimpl can now come to F-Droid as the same signed app as on GitHub, so installs from either
-  can update each other once it's listed there.
-- Certificate password fields follow your device's "Show passwords" setting.
+- No changes you'll notice: Shrimpl's release builds now come out the same every time, which F-Droid
+  needs to offer the same app as GitHub.
 
 ## 1.2.7
 
-### New
-
-- **Android 16.** Shrimpl, and the apps it makes, now run on Android 16 as well as Android 17.
-
 ### Changed
 
-- Shrimpl can now come to F-Droid as the same signed app as on GitHub, so installs from either
-  can update each other once it's listed there.
-- Certificate password fields follow your device's "Show passwords" setting.
+- No changes you'll notice: the release APK no longer carries a list of the libraries it was built
+  with, which F-Droid needs.
 
 ## 1.2.6
 
-### New
-
-- **Android 16.** Shrimpl, and the apps it makes, now run on Android 16 as well as Android 17.
-
 ### Changed
 
 - Shrimpl can now come to F-Droid as the same signed app as on GitHub, so installs from either
   can update each other once it's listed there.
-- Certificate password fields follow your device's "Show passwords" setting.
 
 ## 1.2.5
 
@@ -77,17 +62,21 @@
 
 ## 1.2.0
 
-- Fixed an unintended bug from 1.1.9 that could turn a web app's menus and dialogs purple instead of
-  your Material You colors.
-- Added a 'Hide app banners' option to prevent users in mobile layouts from being pushed to install
-  apps (e.g. Reddit, Twitter, and Instagram).
-- Includes everything from 1.1.9, listed below.
-
 ### New
 
 - **Hide app banners.** A new switch for any web app hides the banners and popups that push the
   site's own app, such as Reddit's, and lets the page scroll again. Turn it on in App options or on
   the edit page.
+
+### Fixed
+
+- Web apps keep your device's Material You colors for their menus and dialogs, where 1.1.9 could turn
+  them purple, also when their dark mode differs from your device's.
+
+## 1.1.9
+
+### New
+
 - **App options in every web app.** Open it with Ctrl+, from the app icon's menu, or from the
   context menu, to change Ad blocking, Desktop site, Dark mode and the Shrimpl context menu without
   leaving the app. Shrimpl remembers what you choose.
@@ -114,7 +103,6 @@
 
 ### Fixed
 
-- Web apps keep your device's Material You colors when their dark mode differs from your device's.
 - Only Shrimpl can use its connection to Shevery.
 - After Shrimpl updates, web apps are always built with the newest template.
 
