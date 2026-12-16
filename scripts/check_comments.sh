@@ -1,8 +1,8 @@
 #!/bin/bash
 # Checks comments against the code-comments skill (.claude/skills/code-comments/SKILL.md).
 #
-#   scripts/check_comments.sh                 fail on broken references, untracked TODOs and requirements
-#                                             nothing cites
+#   scripts/check_comments.sh                 fail on broken references, untracked TODOs, requirements
+#                                             nothing cites and test files that cite no requirement
 #   scripts/check_comments.sh --diff <base>   also warn about narration in comment lines added since <base>
 #
 # Exits 1 when a check fails, 2 when <base> isn't a commit here (fetch it first, e.g. git fetch origin develop).
@@ -19,6 +19,7 @@ fi
 
 # ----- Settings -----
 SOURCES=(':(glob)**/src/**/*.kt')
+TESTS=(':(glob)**/src/test/**/*Test.kt' ':(glob)**/src/androidTest/**/*Test.kt')
 SPECS=(docs/SHRIMPL_SPEC.md docs/TEMPLATE_SPEC.md)
 # A defined requirement: a heading "## R2 ..." or a list item "- R2.6 ...".
 DEFINITION='^(#+[[:space:]]+|[[:space:]]*-[[:space:]]+)[RT][0-9]+(\.[0-9]+)*\b'
@@ -73,11 +74,16 @@ for id in $(grep -E '\.' <<<"$defined"); do
 done
 [ "${#untraced[@]}" -eq 0 ] || problem "not cited in code or tests, and not marked $OUTSIDE_CODE: ${untraced[*]}"
 
-# 5. With --diff: narration in added comment lines (a warning; history belongs in commit messages).
+# 5. Every test file cites a requirement ID, so scripts/spec_map.sh leads from a requirement to its tests.
+while IFS= read -r file; do
+  [ -n "$file" ] && problem "$file cites no requirement ID; name the ones it verifies in its class KDoc"
+done <<<"$(git grep -LE "$DOTTED" -- "${TESTS[@]}" || true)"
+
+# 6. With --diff: narration in added comment lines (a warning; history belongs in commit messages).
 if [ "${1:-}" = --diff ]; then
   git diff -U0 "$base" -- "${SOURCES[@]}" | grep -E '^\+' | grep -vE '^\+\+\+' | grep -E '//|^\+\s*\*' |
     grep -iE "$NARRATION" | sed 's/^/check_comments: warning: narration in an added comment: /' || true
 fi
 
-[ "$fail" = 0 ] && echo "check_comments: references, TODOs and requirement traces are in order"
+[ "$fail" = 0 ] && echo "check_comments: references, TODOs, requirement traces and test citations are in order"
 exit "$fail"

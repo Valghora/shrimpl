@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
+/** The address people type (R9.1, R9.4: http is upgraded) and the rendered pass's desktop user agent (R9.3). */
 class SiteDiscoveryTest {
     @Test
     fun normalizesWhatPeopleType() {

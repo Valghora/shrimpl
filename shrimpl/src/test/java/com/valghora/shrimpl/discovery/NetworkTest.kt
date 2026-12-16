@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
+/** Discovery's network (R9.4): redirects it follows (R9.2) and ones it rejects. */
 class NetworkTest {
     @Test
     fun resolvesRelativeAndAbsoluteRedirects() {

@@ -8,6 +8,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Icon geometry and safe zones (R10.3), and the icon choices a draft offers (R10.1). */
 class IconLayoutTest {
     @Test
     fun glyphFitMatchesTheOldGeneratorSpec() {

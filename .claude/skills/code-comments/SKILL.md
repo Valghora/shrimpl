@@ -104,8 +104,8 @@ split the file instead.
 `scripts/check_comments.sh` runs in CI:
 
 - **Fails** on a requirement ID cited in code that the specs don't define, a `docs/` or `scripts/`
-  path in a comment that doesn't exist, a TODO or FIXME without an ID or issue, and a requirement
-  nothing cites that isn't marked `*Outside code:*`.
+  path in a comment that doesn't exist, a TODO or FIXME without an ID or issue, a requirement
+  nothing cites that isn't marked `*Outside code:*`, and a `*Test.kt` file that cites no ID.
 - **Warns** (with `--diff <base>`) about added comment lines that narrate history.
 
 `scripts/check_docs.py` is its twin for the documents (requirement IDs, links and paths, cited

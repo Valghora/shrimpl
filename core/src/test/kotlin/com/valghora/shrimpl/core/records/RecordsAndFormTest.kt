@@ -20,6 +20,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Records and build numbers (R11.1, R11.3), icon sets (R10.1), and the configuration form (R3.3). */
 class RecordsAndFormTest {
     private val profile = Profile(
         name = "Example",
