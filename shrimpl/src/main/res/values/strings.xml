@@ -143,6 +143,13 @@
         <item quantity="one">Update %1$d app?</item>
         <item quantity="other">Update %1$d apps?</item>
     </plurals>
+    <string name="recovered_title">Rebuild %1$s?</string>
+    <plurals name="recovered_title_many">
+        <item quantity="one">Rebuild %1$d app?</item>
+        <item quantity="other">Rebuild %1$d apps?</item>
+    </plurals>
+    <string name="recovered_text">Shrimpl found %1$s on this device after Shrimpl was reinstalled, but can\'t tell that Shrimpl made it, since any app can take its place. Rebuild it only if you know this app.</string>
+    <string name="recovered_text_many">Shrimpl found these apps on this device after Shrimpl was reinstalled, but can\'t tell that Shrimpl made them, since any app can take their place: %1$s. Rebuild them only if you know these apps.</string>
     <string name="update_all_text">Android will ask you for permission to perform each update. To update your apps without prompts, switch your installation method to Shevery or Root via Settings.</string>
     <string name="build_title_updating">Updating %1$s (%2$d of %3$d)…</string>
     <plurals name="batch_fixed">

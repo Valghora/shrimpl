@@ -12,6 +12,7 @@ import com.valghora.shrimpl.data.FilterListStore
 import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.data.SigningKeyStore
+import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.data.TemplateProvider
 import com.valghora.shrimpl.data.WebAppRecovery
 import com.valghora.shrimpl.data.WebAppStore
@@ -44,7 +45,17 @@ class AppContainer(context: Context) {
     val installers = Installers(context, settings)
     val factory = WebAppFactory(context, store, keys, template)
     val discovery = SiteDiscovery(context)
-    val recovery = WebAppRecovery(context, store, settings)
+    val recovery = WebAppRecovery(context, store, settings, ::currentKeyFingerprint)
+
+    /**
+     * Shrimpl's signing key's fingerprint; null when it has none yet or can't read it (R5.1). Slow
+     * the first time: call off the main thread.
+     */
+    fun currentKeyFingerprint(): String? = try {
+        keys.current()?.fingerprint
+    } catch (_: SigningKeyException) {
+        null
+    }
 
     /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8). */
     val updates: SelfUpdates? = Store.selfUpdates(context, installers)

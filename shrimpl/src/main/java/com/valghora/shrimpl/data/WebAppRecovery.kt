@@ -12,6 +12,7 @@ import android.util.Log
 import androidx.core.graphics.createBitmap
 import com.valghora.shrimpl.core.build.WebAppBuilder
 import com.valghora.shrimpl.core.records.EmbeddedRecord
+import com.valghora.shrimpl.core.records.WebAppRecord
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.zip.ZipFile
@@ -22,8 +23,15 @@ import kotlinx.coroutines.withContext
  * Lists the web apps a previous install of Shrimpl built (docs/SHRIMPL_SPEC.md R11.6). Uninstalling
  * Shrimpl deletes its records, but each web app's APK carries its profile and icon options; on the
  * first start without records, every installed `com.valghora.shrimpl.app.*` package gets its record back.
+ * Any app can take that package name, so a record whose APK isn't signed with [currentKey] (Shrimpl's
+ * key's fingerprint, or null) is kept [WebAppRecord.unverified] until Shrimpl builds it.
  */
-class WebAppRecovery(private val context: Context, private val store: WebAppStore, private val settings: AppSettings) {
+class WebAppRecovery(
+    private val context: Context,
+    private val store: WebAppStore,
+    private val settings: AppSettings,
+    private val currentKey: () -> String?,
+) {
     /** Runs once: only when Shrimpl has no records yet, so apps the user removed from the list stay removed. */
     suspend fun runOnce() = withContext(Dispatchers.IO) {
         if (settings.recoveryDone) return@withContext
@@ -32,6 +40,7 @@ class WebAppRecovery(private val context: Context, private val store: WebAppStor
     }
 
     private suspend fun recoverAll() {
+        val key = currentKey()
         val pm = context.packageManager
         val prefix = WebAppBuilder.PACKAGE_PREFIX + "."
         // Web apps are found through their launcher entry, which Shrimpl's <queries> makes visible.
@@ -52,7 +61,8 @@ class WebAppRecovery(private val context: Context, private val store: WebAppStor
                     val recovered = ZipFile(requireNotNull(info.applicationInfo).sourceDir).use { apk ->
                         EmbeddedRecord.recover(apk, installed(info), ::drawnIcon)
                     }
-                    if (store.get(recovered.record.appId) == null) store.save(recovered.record, recovered.images)
+                    val record = recovered.record.let { it.copy(unverified = it.signerFingerprint != key) }
+                    if (store.get(record.appId) == null) store.save(record, recovered.images)
                 } catch (e: IOException) {
                     Log.w(TAG, "Skipping ${info.packageName}: ${e.message}")
                 } catch (e: EmbeddedRecord.RecoveryException) {

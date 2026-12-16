@@ -17,6 +17,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -90,11 +91,62 @@ class BuildController(private val container: AppContainer, private val scope: Co
     /** Called with the record after each successful install. */
     var onInstalled: (WebAppRecord) -> Unit = {}
 
+    private val _unconfirmed = MutableStateFlow<List<String>>(emptyList())
+
+    /**
+     * R11.6: the names of recovered apps Shrimpl can't tell a Shrimpl made, which a build waits on the
+     * user to confirm ([confirmRecovered], [cancelRecovered]); empty when it waits on nothing.
+     */
+    val unconfirmed: StateFlow<List<String>> = _unconfirmed.asStateFlow()
+
+    /** The build waiting on [unconfirmed]. */
+    private var held: (() -> Unit)? = null
+
+    /** The apps confirmed while this screen is open, so a retry doesn't ask again. */
+    private val confirmed = mutableSetOf<String>()
+
+    /**
+     * R11.6: [run]s at once, or, when [requests] rebuild a recovered app Shrimpl can't tell a Shrimpl
+     * made ([WebAppRecord.trusted]), once the user confirms: any app can take a web app's package name,
+     * and building it would sign that app's settings with Shrimpl's key.
+     */
+    private fun afterConfirming(requests: List<BuildRequest>, run: () -> Unit) {
+        if (job?.isActive == true || held != null) return
+        val recovered = requests.mapNotNull { it.existing }.filter { it.unverified && it.appId !in confirmed }
+        if (recovered.isEmpty()) return run()
+        scope.launch {
+            val key = withContext(Dispatchers.IO) { container.currentKeyFingerprint() }
+            val unconfirmed = recovered.filterNot { it.trusted(key) }
+            if (unconfirmed.isEmpty()) return@launch run()
+            held = {
+                confirmed += unconfirmed.map { it.appId }
+                run()
+            }
+            _unconfirmed.value = unconfirmed.map { it.profile.name }
+        }
+    }
+
+    /** The user confirmed the [unconfirmed] apps: the build goes ahead. */
+    fun confirmRecovered() {
+        val run = held ?: return
+        held = null
+        _unconfirmed.value = emptyList()
+        run()
+    }
+
+    /** The user turned the [unconfirmed] apps down: nothing is built. */
+    fun cancelRecovered() {
+        held = null
+        _unconfirmed.value = emptyList()
+    }
+
     /**
      * Builds and installs one app with [installer], or the method
      * chosen in Settings; does nothing while a build runs.
      */
-    fun start(request: BuildRequest, installer: Installer? = null) {
+    fun start(request: BuildRequest, installer: Installer? = null) = afterConfirming(listOf(request)) { startNow(request, installer) }
+
+    private fun startNow(request: BuildRequest, installer: Installer?) {
         if (job?.isActive == true) return
         lastRequest = request
         pendingBatch = null
@@ -132,7 +184,9 @@ class BuildController(private val container: AppContainer, private val scope: Co
      */
     fun startFix(requests: List<BuildRequest>) = startBatch(requests.map { BatchItem(it, uninstallFirst = true) })
 
-    private fun startBatch(items: List<BatchItem>) {
+    private fun startBatch(items: List<BatchItem>) = afterConfirming(items.map { it.request }) { startBatchNow(items) }
+
+    private fun startBatchNow(items: List<BatchItem>) {
         if (job?.isActive == true || items.isEmpty()) return
         lastRequest = items.singleOrNull()?.request
         batchUpdated = emptyList()

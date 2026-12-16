@@ -589,6 +589,12 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     (versionName) and signer. Apps built before icons.json come back with their drawn launcher icon
     as a Custom icon. An APK that can't be read, or whose entries are too large, is skipped.
   - This search runs once, so apps removed from the list stay removed.
+  - Any app can take a web app's package name, so a recovered record whose APK isn't signed with
+    Shrimpl's current key is unverified until a build installs it (`WebAppRecord.unverified`,
+    `trusted`). The App options provider (R11.9) doesn't answer an unverified app, and any build of
+    one (Reinstall, Fix, Update, Save, the all-apps buttons) first asks "Rebuild <name>?" (or how
+    many apps, when several): Shrimpl found it after it was reinstalled but can't tell a Shrimpl
+    made it. Rebuild goes ahead; Cancel builds nothing.
   - Apps signed with another key are handled by R11.7.
 - R11.7 An app last signed with a key other than Shrimpl's current one keeps its record either way.
   - Installed, it is in the Fix required state (R2.2). Save on the edit page fixes it (R2.3). Update

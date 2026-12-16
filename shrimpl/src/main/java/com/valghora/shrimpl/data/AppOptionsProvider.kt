@@ -93,11 +93,16 @@ class AppOptionsProvider : ContentProvider() {
     /** The answer to [saveOptions]: whether this Shrimpl built the caller and saved the change. */
     private fun saved(value: Boolean) = Bundle().apply { putBoolean(AppOptionsSync.KEY_SAVED, value) }
 
-    /** The record of the app calling, if it is one Shrimpl built and still signed with that record's key. */
+    /**
+     * The record of the app calling, if it is one Shrimpl built (or a recovered one Shrimpl trusts,
+     * R11.6) and still signed with that record's key.
+     */
     private fun callerRecord(records: List<WebAppRecord>): WebAppRecord? {
         val pm = context?.packageManager ?: return null
         val packages = pm.getPackagesForUid(Binder.getCallingUid()).orEmpty().toSet()
         val record = records.firstOrNull { it.packageName in packages } ?: return null
+        val container = context?.container ?: return null
+        if (!record.trusted(container.currentKeyFingerprint())) return null
         val info = try {
             pm.getPackageInfo(record.packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
         } catch (_: PackageManager.NameNotFoundException) {
