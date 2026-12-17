@@ -39,13 +39,16 @@ class PageDriver(private val scenario: ActivityScenario<MainActivity>) {
      * Cancels the start page's load and loads a page of our own at the same origin. Waiting for the start page
      * to finish first took 10 to 20 s of every test; MainActivity has issued its load by the time the
      * scenario is resumed, so stopping it can't be overtaken by a later one.
+     *
+     * The WebView's URL is about:blank unless [atOrigin]: then it reads as the origin's, as after a real
+     * load, for what the app decides by the URL showing (Hide element works on the app's sites alone, T5.10).
      */
-    fun loadTestPage(body: String = "") {
+    fun loadTestPage(body: String = "", atOrigin: Boolean = false) {
         val page = "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head>" +
             "<body><p id=\"marker\">test page</p>$body</body></html>"
         instrumentation.runOnMainSync {
             webView.stopLoading()
-            webView.loadDataWithBaseURL(ORIGIN, page, "text/html", "utf-8", null)
+            webView.loadDataWithBaseURL(ORIGIN, page, "text/html", "utf-8", if (atOrigin) "$ORIGIN/" else null)
         }
         awaitJs("document.getElementById('marker') !== null && location.origin === '$ORIGIN'", "the test page to load at $ORIGIN")
         // Let the swap of the old page for ours finish, then check ours is still the one showing.
@@ -83,10 +86,26 @@ class PageDriver(private val scenario: ActivityScenario<MainActivity>) {
     }
 
     /**
-     * Evaluates [script] in the page and returns its JSON-decoded value as text ("null" for no value), or
-     * null when WebView never answers: it drops the callback of a script that was running when its page
-     * was replaced, so a poll must treat silence as "not yet".
+     * Taps the middle of the element [selector] finds with touch events sent to the WebView, without
+     * waiting for the page to see it: while the Hide element bar shows (T5.10) the app takes the tap, and
+     * the page never does.
      */
+    fun touch(selector: String) {
+        val box = JSONObject(js("JSON.stringify((() => { const r = document.querySelector('$selector').getBoundingClientRect(); " +
+            "return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: window.innerWidth }; })())"))
+        instrumentation.runOnMainSync {
+            val scale = webView.width / box.getDouble("width")
+            val x = (box.getDouble("x") * scale).toFloat()
+            val y = (box.getDouble("y") * scale).toFloat()
+            val start = SystemClock.uptimeMillis()
+            for ((action, at) in listOf(MotionEvent.ACTION_DOWN to start, MotionEvent.ACTION_UP to start + 80)) {
+                val event = MotionEvent.obtain(start, at, action, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+                webView.dispatchTouchEvent(event)
+                event.recycle()
+            }
+        }
+    }
+
     /**
      * Holds a finger on the middle of the element [selector] finds for [holdMs], as a long press: the
      * events go to the WebView as touches, so WebView itself decides what the press is (T5.5).
@@ -113,6 +132,11 @@ class PageDriver(private val scenario: ActivityScenario<MainActivity>) {
         }
     }
 
+    /**
+     * Evaluates [script] in the page and returns its JSON-decoded value as text ("null" for no value), or
+     * null when WebView never answers: it drops the callback of a script that was running when its page
+     * was replaced, so a poll must treat silence as "not yet".
+     */
     fun jsOrNull(script: String, timeoutMs: Long = 15_000): String? {
         val latch = CountDownLatch(1)
         var raw: String? = null

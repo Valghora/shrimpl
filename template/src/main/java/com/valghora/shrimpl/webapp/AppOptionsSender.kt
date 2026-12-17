@@ -12,6 +12,8 @@ import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.FilterList
+import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.adblock.HiddenElements
 import com.valghora.shrimpl.core.records.AppOptionsSync
 import com.valghora.shrimpl.core.records.BuilderIdentity
 import com.valghora.shrimpl.core.records.LiveSettings
@@ -28,18 +30,23 @@ import java.util.concurrent.Executors
 class AppOptionsSender(private val context: Context) {
     private val io = Executors.newSingleThreadExecutor()
 
-    /** Sends the switches that changed; null leaves a setting as it is. Off the main thread, never failing. */
+    /**
+     * Sends the switches that changed, or the whole list of hidden elements (T5.10); null leaves a
+     * setting as it is. Off the main thread, never failing.
+     */
     fun send(
         desktopSite: Boolean? = null,
         adBlocking: AdBlocking? = null,
         darkMode: DarkMode? = null,
         appBanners: Boolean? = null,
+        hiddenElements: List<HiddenElement>? = null,
     ) {
         val extras = bundleOf().apply {
             desktopSite?.let { putBoolean(AppOptionsSync.KEY_DESKTOP_SITE, it) }
             adBlocking?.let { putString(AppOptionsSync.KEY_AD_BLOCKING, it.name) }
             darkMode?.let { putString(AppOptionsSync.KEY_DARK_MODE, it.name) }
             appBanners?.let { putBoolean(AppOptionsSync.KEY_APP_BANNERS, it) }
+            hiddenElements?.let { putString(AppOptionsSync.KEY_HIDDEN_ELEMENTS, HiddenElements.encode(it)) }
         }
         io.execute {
             val saved = builderAuthorities().any { authority ->
@@ -58,8 +65,12 @@ class AppOptionsSender(private val context: Context) {
         }
     }
 
-    /** Shrimpl's answer to [fetch]: the live settings, who answered, and the versions of its lists (R15.3). */
-    class Answer(val settings: LiveSettings, val authority: String, val listVersions: Map<FilterList, Long>)
+    /**
+     * Shrimpl's answer to [fetch]: the live settings, who answered, the versions of its lists (R15.3),
+     * and whether it sent the hidden elements ([hasHiddenElements]); an older Shrimpl doesn't, and
+     * [settings] then hold the app's own.
+     */
+    class Answer(val settings: LiveSettings, val authority: String, val listVersions: Map<FilterList, Long>, val hasHiddenElements: Boolean)
 
     /**
      * Asks the Shrimpl that built this app for its live settings (T5.9) and hands them to [onAnswer]
@@ -72,7 +83,9 @@ class AppOptionsSender(private val context: Context) {
             val answer = builderAuthorities().firstNotNullOfOrNull { authority ->
                 try {
                     context.contentResolver.call(authority, AppOptionsSync.METHOD_SETTINGS, null, null)?.let { bundle ->
-                        liveSettings(bundle)?.let { Answer(it, authority, listVersions(bundle)) }
+                        liveSettings(bundle)?.let {
+                            Answer(it, authority, listVersions(bundle), bundle.containsKey(AppOptionsSync.KEY_HIDDEN_ELEMENTS))
+                        }
                     }
                 } catch (e: SecurityException) {
                     Log.w(WebApp.profile.appId, "Shrimpl at $authority refused live settings: ${e.message}")
@@ -113,9 +126,11 @@ class AppOptionsSender(private val context: Context) {
             pauseOnPowerSave = answer.getBoolean(AppOptionsSync.KEY_PAUSE_POWER_SAVE),
             adBlocking = AdBlocking.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_AD_BLOCKING) } ?: AdBlocking.OFF,
             // A Shrimpl from before dark mode doesn't send it: the app follows the device.
-            darkMode = DarkMode.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_DARK_MODE) } ?: DarkMode.SYSTEM,
+            darkMode = DarkMode.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_DARK_MODE) } ?: DarkMode.LIGHT,
             // An older Shrimpl doesn't send it either: no app banners hidden.
             hideAppBanners = answer.getBoolean(AppOptionsSync.KEY_APP_BANNERS, false),
+            // An older Shrimpl doesn't keep the hidden elements: the app's own stay.
+            hiddenElements = answer.getString(AppOptionsSync.KEY_HIDDEN_ELEMENTS)?.let(HiddenElements::decode) ?: WebApp.profile.hiddenElements,
         )
     }
 

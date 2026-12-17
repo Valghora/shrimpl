@@ -7,6 +7,45 @@
     <string name="context_menu_title">Context menu</string>
     <string name="menu_save_image">Save image</string>
 
+    <!-- Hide element (TEMPLATE_SPEC T5.10): the bar that outlines what will be hidden. -->
+    <string name="menu_hide_element">Hide element</string>
+    <string name="hide_bar_title">Hide this?</string>
+    <string name="hide_larger">Larger</string>
+    <string name="hide_smaller">Smaller</string>
+    <string name="hide_action">Hide</string>
+    <string name="hide_done">Hidden</string>
+    <string name="hide_nothing">Nothing here can be hidden</string>
+    <!-- What an element with no name of its own is called on the bar and the Hidden elements page. -->
+    <string name="hide_kind_image">Image</string>
+    <string name="hide_kind_video">Video</string>
+    <string name="hide_kind_frame">Embedded content</string>
+    <string name="hide_kind_navigation">Navigation</string>
+    <string name="hide_kind_sidebar">Sidebar</string>
+    <string name="hide_kind_header">Header</string>
+    <string name="hide_kind_footer">Footer</string>
+    <string name="hide_kind_dialog">Dialog</string>
+    <string name="hide_kind_form">Form</string>
+    <string name="hide_kind_button">Button</string>
+    <string name="hide_kind_link">Link</string>
+    <string name="hide_kind_element">Page element</string>
+
+    <!-- The Hidden elements page (TEMPLATE_SPEC T5.11), opened from App options. -->
+    <string name="hidden_elements">Hidden elements</string>
+    <string name="hidden_elements_none">None</string>
+    <plurals name="hidden_elements_count">
+        <item quantity="one">%d hidden</item>
+        <item quantity="other">%d hidden</item>
+    </plurals>
+    <string name="hidden_empty">Nothing is hidden. To hide part of a page, right-click it or press and hold it, then select Hide element.</string>
+    <string name="hidden_show_again">Show again</string>
+    <!-- Under an element whose selector matched nothing on the page showing when the page opened. -->
+    <string name="hidden_not_found">Not found on the last page shown</string>
+    <!-- Show again as a screen reader hears it; %1$s is the element's label. -->
+    <string name="hidden_show_again_named">Show again: %1$s</string>
+    <string name="hidden_show_all">Show all again</string>
+    <string name="hidden_show_all_title">Show every hidden element again?</string>
+    <string name="hidden_show_all_confirm">Show all</string>
+
     <string name="shortcut_group_window">Window</string>
     <string name="shortcut_reload">Reload</string>
     <string name="shortcut_zoom_in">Zoom in</string>
@@ -29,6 +68,8 @@
     <string name="option_app_banners">Hide app banners</string>
     <string name="option_dark_mode">Dark mode</string>
     <string name="action_done">Done</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_undo">Undo</string>
 
     <string name="toast_download_started">Downloading…</string>
     <string name="toast_download_unsupported">This file can\'t be downloaded</string>

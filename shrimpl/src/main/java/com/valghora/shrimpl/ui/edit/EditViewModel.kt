@@ -89,6 +89,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
                             adBlocking = saved.profile.adBlocking,
                             darkMode = saved.profile.darkMode,
                             hideAppBanners = saved.profile.hideAppBanners,
+                            hiddenElements = saved.profile.hiddenElements,
                         ),
                     )
                 }

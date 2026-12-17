@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.core
 
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -263,13 +264,15 @@ class DesktopSessionControllerTest {
     fun mapsHitTypesToMenuActions() {
         val c = controller()
         val options = MenuAction.APP_OPTIONS
-        assertEquals(listOf(options, MenuAction.COPY_LINK, MenuAction.OPEN_LINK), c.contextMenuActions(HitType.ANCHOR))
+        val hide = MenuAction.HIDE_ELEMENT
+        assertEquals(listOf(options, MenuAction.COPY_LINK, MenuAction.OPEN_LINK, hide), c.contextMenuActions(HitType.ANCHOR))
         assertEquals(
-            listOf(options, MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE),
+            listOf(options, MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE, hide),
             c.contextMenuActions(HitType.IMAGE_ANCHOR),
         )
-        assertEquals(listOf(options, MenuAction.SAVE_IMAGE), c.contextMenuActions(HitType.IMAGE))
+        assertEquals(listOf(options, MenuAction.SAVE_IMAGE, hide), c.contextMenuActions(HitType.IMAGE))
         assertTrue("no menu, so the page has the press", c.contextMenuActions(HitType.OTHER).isEmpty())
+        assertEquals(listOf(options, hide), c.emptySpaceMenuActions())
     }
 
     // ----- App options (T5.8) -----
@@ -277,32 +280,36 @@ class DesktopSessionControllerTest {
     @Test
     fun appOptionsOfferDesktopSiteOnlyWithTheToggle() {
         val c = controller()
+        val hiding = listOf(AppOption.HIDDEN_ELEMENTS)
         assertEquals(
-            listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DESKTOP_SITE, AppOption.DARK_MODE),
+            listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DESKTOP_SITE, AppOption.DARK_MODE) + hiding,
             c.appOptions(uaToggle = true),
         )
         assertEquals(
-            listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DARK_MODE),
+            listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DARK_MODE) + hiding,
             c.appOptions(uaToggle = false),
         )
     }
 
     @Test
-    fun theDarkModeSwitchFollowsTheDeviceWhenSetToMatchIt() {
-        assertTrue(DarkMode.SYSTEM.isOn(deviceDark = true))
-        assertFalse(DarkMode.SYSTEM.isOn(deviceDark = false))
-        assertTrue(DarkMode.DARK.isOn(deviceDark = false))
-        assertFalse(DarkMode.LIGHT.isOn(deviceDark = true))
-        assertEquals(DarkMode.SYSTEM, DarkMode.of(on = true, deviceDark = true))
-        assertEquals(DarkMode.SYSTEM, DarkMode.of(on = false, deviceDark = false))
-        assertEquals(DarkMode.DARK, DarkMode.of(on = true, deviceDark = false))
-        assertEquals(DarkMode.LIGHT, DarkMode.of(on = false, deviceDark = true))
+    fun theDarkModeSwitchIsOnOnlyForDarkWhateverTheDevice() {
+        assertTrue(DarkMode.DARK.isOn())
+        assertFalse(DarkMode.LIGHT.isOn())
+        assertFalse("an older build's follow-the-device is off", DarkMode.SYSTEM.isOn())
+        assertEquals(DarkMode.DARK, DarkMode.of(on = true))
+        assertEquals(DarkMode.LIGHT, DarkMode.of(on = false))
     }
 
     @Test
     fun aNewBuildForgetsThePanelsChoices() {
         val ua = FakeUaStore(userChoice = UaMode.DESKTOP)
-        val options = UnsavedOptions(optionsBuild = 3, adBlockingChoice = AdBlocking.ADS, darkModeChoice = DarkMode.DARK, appBannersChoice = true)
+        val options = UnsavedOptions(
+            optionsBuild = 3,
+            adBlockingChoice = AdBlocking.ADS,
+            darkModeChoice = DarkMode.DARK,
+            appBannersChoice = true,
+            hiddenElementsChoice = listOf(HiddenElement("#ad", "Ad")),
+        )
         val c = DesktopSessionController(FakeZoomStore(), ua, fixture, optionStore = options)
         c.startBuild(3)
         assertEquals(UaMode.DESKTOP, ua.userChoice)
@@ -312,6 +319,7 @@ class DesktopSessionControllerTest {
         assertNull(options.adBlockingChoice)
         assertNull(options.darkModeChoice)
         assertNull(options.appBannersChoice)
+        assertNull(options.hiddenElementsChoice)
         assertEquals(4L, options.optionsBuild)
     }
 

@@ -147,8 +147,8 @@ class DesktopSessionController(
 
     /**
      * The context menu items for what was pressed (T5.5): App options first, then link actions on links
-     * and Save image on images. Elsewhere there are none, App options included, so the press reaches the
-     * page: text selection and the site's own menu.
+     * and Save image on images, then Hide element (T5.10). Elsewhere there are none, App options
+     * included, so the press reaches the page: text selection and the site's own menu.
      */
     fun contextMenuActions(hit: HitType): List<MenuAction> {
         val actions = when (hit) {
@@ -157,15 +157,19 @@ class DesktopSessionController(
             HitType.IMAGE -> listOf(MenuAction.SAVE_IMAGE)
             HitType.OTHER -> emptyList()
         }
-        return if (actions.isEmpty()) actions else listOf(MenuAction.APP_OPTIONS) + actions
+        return if (actions.isEmpty()) actions else listOf(MenuAction.APP_OPTIONS) + actions + MenuAction.HIDE_ELEMENT
     }
+
+    /** The menu on empty space (T5.5), when the page found nothing under the press: App options and Hide element (T5.10). */
+    fun emptySpaceMenuActions(): List<MenuAction> = listOf(MenuAction.APP_OPTIONS, MenuAction.HIDE_ELEMENT)
 
     // ----- App options (T5.8) -----
 
     /**
      * The options the App options panel shows, in its order: Ad blocking (T6.19), Hide app banners
-     * (T6.22), Desktop site when the profile allows the desktop/mobile toggle ([uaToggle], T6.11), and
-     * Dark mode (T6.21). The context menu (T5.5) is set on Shrimpl's edit page only.
+     * (T6.22), Desktop site when the profile allows the desktop/mobile toggle ([uaToggle], T6.11), Dark
+     * mode (T6.21), then the row that opens the Hidden elements page (T5.11).
+     * The context menu (T5.5) is set on Shrimpl's edit page only.
      */
     fun appOptions(uaToggle: Boolean): List<AppOption> =
         listOfNotNull(
@@ -173,6 +177,7 @@ class DesktopSessionController(
             AppOption.APP_BANNERS,
             AppOption.DESKTOP_SITE.takeIf { uaToggle },
             AppOption.DARK_MODE,
+            AppOption.HIDDEN_ELEMENTS,
         )
 
     /** Pause in battery saver, changed while the app runs (T5.9); the next wake event uses it. */
@@ -191,6 +196,7 @@ class DesktopSessionController(
         optionStore.adBlockingChoice = null
         optionStore.darkModeChoice = null
         optionStore.appBannersChoice = null
+        optionStore.hiddenElementsChoice = null
         optionStore.optionsBuild = build
     }
 

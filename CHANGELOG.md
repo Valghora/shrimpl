@@ -2,8 +2,14 @@
 
 ## Unreleased
 
+### New
+
+- Hide parts of a site you don't want to see: right-click or press and hold, select Hide element, then Hide. App options and the app's edit page list what you hid, so you can show it again. Update your apps to get this.
+
 ### Changed
 
+- Your apps' context menu has no dividers between its items. Update your apps to get this.
+- Your apps' own screens, such as App options and their menus, always follow your device's light or dark theme, and Dark mode changes only the site: off shows it light and on shows it dark, whatever your device's theme. Update your apps to get this.
 - Your apps' App options no longer have the context menu switch: turn Shrimpl's context menu on or off on the app's edit page. Update your apps to get this.
 - With Selecting fixes first on, tapping an app that isn't installed reinstalls it.
 - Searching for a site takes less time: Shrimpl reads the site's files and checks its page side by side.

@@ -2,25 +2,28 @@ package com.valghora.shrimpl.webapp
 
 import android.content.Context
 import android.content.res.Configuration
+import android.os.SystemClock
 import android.view.ContextThemeWrapper
+import android.view.KeyEvent
 import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.valghora.shrimpl.core.DarkMode
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Dark mode (docs/TEMPLATE_SPEC.md T6.21): the page hears the app's theme in `prefers-color-scheme`, a
- * light site gets Dark Reader, and a site with its own dark design is left as it is. How a darkened site
- * looks is confirmed on the owner's devices (docs/TESTING.md).
+ * Dark mode (docs/TEMPLATE_SPEC.md T6.21): the page hears it in `prefers-color-scheme` whatever the
+ * device's theme, which the app's own screens keep (T3.1); a light site gets Dark Reader, and a site
+ * with its own dark design is left as it is. How a darkened site looks is confirmed on the owner's
+ * devices (docs/TESTING.md).
  */
 @RunWith(AndroidJUnit4::class)
 class DarkModeTest {
@@ -65,62 +68,78 @@ class DarkModeTest {
         assertEquals("false", page.js("document.querySelector('style.darkreader') !== null"))
     }
 
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(instrumentation)
+
+    /** Runs [body] with the device's theme [dark], then puts the emulator's back. */
+    private fun withDeviceTheme(dark: Boolean, body: () -> Unit) {
+        val before = device.executeShellCommand("cmd uimode night").trim().substringAfterLast(' ')
+        device.executeShellCommand("cmd uimode night ${if (dark) "yes" else "no"}")
+        try {
+            body()
+        } finally {
+            device.executeShellCommand("cmd uimode night ${before.takeIf { it in setOf("yes", "no", "auto") } ?: "no"}")
+        }
+    }
+
+    /** [attr] in the device's theme ([dark]) with the wallpaper's colors: what the app's own screens show. */
+    private fun deviceColor(dark: Boolean, attr: Int): Int {
+        val night = if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        val config = Configuration(context.resources.configuration).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+        }
+        val themed = ContextThemeWrapper(context.createConfigurationContext(config), R.style.Theme_Wrapper)
+        return MaterialColors.getColor(DynamicColors.wrapContextIfAvailable(themed), attr, 0)
+    }
+
     /**
-     * T3.1: Dark mode set against the device changes the app's night mode, and the app keeps the
-     * wallpaper's colors through it instead of Material's baseline purple (found on a device,
-     * 2026-11-23).
+     * T3.1, T5.8, T6.21: the app's own theme is the device's whatever Dark mode is, with the wallpaper's
+     * colors, and the page hears Dark mode alone; [dark] is the device's theme, Dark mode the opposite.
      */
-    @Test
-    fun aDarkModeAgainstTheDeviceKeepsTheWallpaperColors() {
-        val deviceDark = DarkTheme.deviceDark()
-        val mode = if (deviceDark) DarkMode.LIGHT else DarkMode.DARK
-        withProfile(WebApp.profile.copy(darkMode = mode)) {
+    private fun theAppFollowsTheDeviceAndThePageDarkMode(dark: Boolean) = withDeviceTheme(dark) {
+        withProfile(WebApp.profile.copy(darkMode = if (dark) DarkMode.LIGHT else DarkMode.DARK)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
-                val night = if (deviceDark) Configuration.UI_MODE_NIGHT_NO else Configuration.UI_MODE_NIGHT_YES
-                val config = Configuration(context.resources.configuration).apply {
-                    uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+                val page = PageDriver(scenario).also { it.loadTestPage() }
+                awaitUntil("the app to take the device's theme", 10_000) {
+                    var night = !dark
+                    scenario.onActivity { night = it.resources.configuration.isNightModeActive }
+                    night == dark
                 }
-                val themed = ContextThemeWrapper(context.createConfigurationContext(config), R.style.Theme_Wrapper)
-                val primary = androidx.appcompat.R.attr.colorPrimary
-                val expected = MaterialColors.getColor(DynamicColors.wrapContextIfAvailable(themed), primary, 0)
-                var actual = 0
-                scenario.onActivity { actual = MaterialColors.getColor(it, primary, 0) }
-                assertEquals("the app's primary color isn't the wallpaper's", "%08X".format(expected), "%08X".format(actual))
+                val surface = com.google.android.material.R.attr.colorSurfaceContainerHigh
+                var app = 0
+                scenario.onActivity { app = MaterialColors.getColor(it, surface, 0) }
+                assertEquals("App options' surface isn't the device theme's", "%08X".format(deviceColor(dark, surface)), "%08X".format(app))
+                assertEquals("the page didn't hear Dark mode", (!dark).toString(), page.js("matchMedia('(prefers-color-scheme: dark)').matches"))
             }
         }
     }
 
-    /**
-     * T5.8: App options keeps the device's light or dark theme, with the wallpaper's colors, when the
-     * app's Dark mode is set against the device (found on a device, 2026-12-14).
-     */
     @Test
-    fun appOptionsFollowsTheDeviceWhateverDarkModeIs() {
-        val deviceDark = DarkTheme.deviceDark()
-        val mode = if (deviceDark) DarkMode.LIGHT else DarkMode.DARK
-        withProfile(WebApp.profile.copy(darkMode = mode)) {
+    fun underADarkDeviceThemeWithDarkModeOffTheAppIsDarkAndThePageLight() = theAppFollowsTheDeviceAndThePageDarkMode(dark = true)
+
+    @Test
+    fun underALightDeviceThemeWithDarkModeOnTheAppIsLightAndThePageDark() = theAppFollowsTheDeviceAndThePageDarkMode(dark = false)
+
+    /** T5.8, T6.21: the Dark mode switch of App options reloads the page, which then hears dark. */
+    @Test
+    fun switchingDarkModeOnInAppOptionsTellsThePage() = withDeviceTheme(dark = false) {
+        withProfile(WebApp.profile.copy(darkMode = DarkMode.LIGHT)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
-                val night = if (deviceDark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
-                val config = Configuration(context.resources.configuration).apply {
-                    uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+                val page = PageDriver(scenario).also { it.loadTestPage() }
+                assertEquals("false", page.js("matchMedia('(prefers-color-scheme: dark)').matches"))
+                awaitUntil("the app's window to have focus", 10_000) {
+                    var focused = false
+                    scenario.onActivity { focused = it.hasWindowFocus() }
+                    focused
                 }
-                val device = ContextThemeWrapper(context.createConfigurationContext(config), R.style.Theme_Wrapper)
-                val surface = com.google.android.material.R.attr.colorSurfaceContainerHigh
-                val expected = MaterialColors.getColor(DynamicColors.wrapContextIfAvailable(device), surface, 0)
-                var panelNight = false
-                var actual = 0
-                var app = 0
-                scenario.onActivity {
-                    val panel = AppOptionsPanel.deviceThemed(it)
-                    panelNight = panel.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-                    actual = MaterialColors.getColor(panel, surface, 0)
-                    app = MaterialColors.getColor(it, surface, 0)
-                }
-                assertEquals("the panel's theme isn't the device's", deviceDark, panelNight)
-                assertEquals("the panel's surface isn't the device theme's", "%08X".format(expected), "%08X".format(actual))
-                assertNotEquals("the app's own theme didn't follow Dark mode", "%08X".format(expected), "%08X".format(app))
+                val now = SystemClock.uptimeMillis()
+                val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+                instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COMMA, 0, meta))
+                instrumentation.sendKeySync(KeyEvent(now, now + 50, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_COMMA, 0, meta))
+                tapText(context.getString(R.string.option_dark_mode))
+                page.awaitJs("matchMedia('(prefers-color-scheme: dark)').matches", "the page to hear the dark theme")
             }
         }
     }

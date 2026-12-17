@@ -1,7 +1,5 @@
 package com.valghora.shrimpl.ui.form
 
-import android.content.res.Configuration
-import android.content.res.Resources
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,6 +52,7 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.IconOptions
@@ -119,7 +117,7 @@ fun ProfileFormFields(
             hints["name"], hints["startUrl"], update,
         )
         icon()
-        AppearanceSection(form.headerMode, form.headerColor, error("headerColor"), update)
+        AppearanceSection(form.headerMode, form.headerColor, error("headerColor"), form.hiddenElements, update)
         BehaviorSection(
             form.userAgentMode, form.nativeContextMenu, form.adBlocking, form.hideAppBanners, form.darkMode,
             form.keepAliveWhenHidden, form.pauseOnPowerSave, update,
@@ -289,9 +287,15 @@ private fun PermissionsSection(
     }
 }
 
-/** The Appearance section: the header color, and the custom color when that is chosen. */
+/** The Appearance section: the header color, the custom color when that is chosen, and the hidden elements. */
 @Composable
-private fun AppearanceSection(headerMode: HeaderMode, headerColor: String, headerColorError: String?, update: FormUpdate) {
+private fun AppearanceSection(
+    headerMode: HeaderMode,
+    headerColor: String,
+    headerColorError: String?,
+    hiddenElements: List<HiddenElement>,
+    update: FormUpdate,
+) {
     SettingsSection(stringResource(R.string.section_appearance)) {
         DropdownItem(
             stringResource(R.string.field_header_color),
@@ -314,6 +318,8 @@ private fun AppearanceSection(headerMode: HeaderMode, headerColor: String, heade
             stringResource(R.string.field_custom_header), headerColor, { color -> update { it.copy(headerColor = color) } }, headerColorError,
             enabled = headerMode == HeaderMode.CUSTOM,
         )
+        // T5.10: hidden in the app; the edit page only shows elements again.
+        HiddenElementsItem(hiddenElements) { list -> update { it.copy(hiddenElements = list) } }
     }
 }
 
@@ -375,15 +381,11 @@ private fun BehaviorSection(
             stringResource(R.string.field_app_banners), hideAppBanners, { on -> update { it.copy(hideAppBanners = on) } },
             summary = stringResource(R.string.field_app_banners_detail),
         )
-        // T6.21: one switch; set to match the device, it follows the device again (DarkMode.of).
-        val configuration = LocalConfiguration.current
-        val deviceDark = remember(configuration) {
-            Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        }
+        // T6.21: one switch, for the site alone and apart from the device's theme.
         SwitchItem(
             stringResource(R.string.field_dark_mode),
-            darkMode.isOn(deviceDark),
-            { on -> update { it.copy(darkMode = DarkMode.of(on, deviceDark)) } },
+            darkMode.isOn(),
+            { on -> update { it.copy(darkMode = DarkMode.of(on)) } },
             summary = stringResource(R.string.field_dark_mode_detail),
         )
         SwitchItem(

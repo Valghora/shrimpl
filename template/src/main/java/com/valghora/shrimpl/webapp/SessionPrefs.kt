@@ -8,6 +8,8 @@ import com.valghora.shrimpl.core.OptionStore
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.UaStore
 import com.valghora.shrimpl.core.ZoomStore
+import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.adblock.HiddenElements
 import java.util.UUID
 
 /** ZoomStore, UaStore and OptionStore backed by one private SharedPreferences file (docs/TEMPLATE_SPEC.md T6.1). */
@@ -41,6 +43,10 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
         get() = if (prefs.contains(KEY_APP_BANNERS)) prefs.getBoolean(KEY_APP_BANNERS, false) else null
         set(value) = prefs.edit { if (value == null) remove(KEY_APP_BANNERS) else putBoolean(KEY_APP_BANNERS, value) }
 
+    override var hiddenElementsChoice: List<HiddenElement>?
+        get() = prefs.getString(KEY_HIDDEN_ELEMENTS, null)?.let(HiddenElements::decode)
+        set(value) = prefs.edit { if (value == null) remove(KEY_HIDDEN_ELEMENTS) else putString(KEY_HIDDEN_ELEMENTS, HiddenElements.encode(value)) }
+
     override var optionsBuild: Long?
         get() = if (prefs.contains(KEY_OPTIONS_BUILD)) prefs.getLong(KEY_OPTIONS_BUILD, 0) else null
         set(value) = prefs.edit { if (value == null) remove(KEY_OPTIONS_BUILD) else putLong(KEY_OPTIONS_BUILD, value) }
@@ -48,10 +54,12 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
     /**
      * Forgets what the App options panel chose (T5.9), in one write and only when there is something to
      * forget: it runs each time the app comes to the foreground. [KEY_LINK_MENU] is a choice older builds'
-     * panel could make, removed here like the others.
+     * panel could make, removed here like the others. The hidden elements (T5.10) go only when Shrimpl's
+     * answer carried them ([hiddenElements]): an older Shrimpl's doesn't, and the app keeps its own.
      */
-    fun clearPanelChoices() {
-        val keys = listOf(KEY_UA_CHOICE, KEY_LINK_MENU, KEY_AD_BLOCKING, KEY_DARK_MODE, KEY_APP_BANNERS).filter(prefs::contains)
+    fun clearPanelChoices(hiddenElements: Boolean) {
+        val keys = (listOf(KEY_UA_CHOICE, KEY_LINK_MENU, KEY_AD_BLOCKING, KEY_DARK_MODE, KEY_APP_BANNERS) +
+            listOfNotNull(KEY_HIDDEN_ELEMENTS.takeIf { hiddenElements })).filter(prefs::contains)
         if (keys.isNotEmpty()) prefs.edit { keys.forEach(::remove) }
     }
 
@@ -80,6 +88,7 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
         const val KEY_AD_BLOCKING = "ad_blocking"
         const val KEY_DARK_MODE = "dark_mode"
         const val KEY_APP_BANNERS = "app_banners"
+        const val KEY_HIDDEN_ELEMENTS = "hidden_elements"
         const val KEY_OPTIONS_BUILD = "options_build"
         const val KEY_TEXT_ZOOM = "text_zoom"
         const val KEY_UA_CHOICE = "ua_user_choice"

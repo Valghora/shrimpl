@@ -2,14 +2,12 @@ package com.valghora.shrimpl.webapp
 
 import android.app.Dialog
 import android.content.Context
-import android.content.res.Configuration
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.view.ContextThemeWrapper
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
@@ -17,7 +15,6 @@ import androidx.core.view.updatePadding
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
-import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -40,6 +37,9 @@ class OptionChoice(
     val onChange: (Int) -> Unit,
 ) : PanelOption
 
+/** A row that opens a page of its own: its [title], a [detail] line under it, and what selecting it does. */
+class OptionLink(val title: String, val detail: String, val onClick: () -> Unit) : PanelOption
+
 /**
  * The App options panel (docs/TEMPLATE_SPEC.md T5.8): the app's own options, which apply at once,
  * and Done. A bottom sheet in a compact window, a dialog in a wider one (the window
@@ -59,23 +59,10 @@ object AppOptionsPanel {
 
     /** Shows the panel with [options] over [activity]. Returns it, to dismiss later. */
     fun show(activity: Context, options: List<PanelOption>): Dialog {
-        val context = deviceThemed(activity)
+        // The activity's theme is the device's light or dark one (T5.8): Dark mode changes only the site.
+        val context = activity
         val compact = context.resources.configuration.screenWidthDp < SHEET_BELOW_DP
         return if (compact) sheet(context, options) else dialog(context, options)
-    }
-
-    /**
-     * [activity] in the device's light or dark theme with the wallpaper's colors (T5.8): the activity
-     * itself takes the app's Dark mode (AppCompat's local night mode), which can be the opposite. It
-     * wraps the activity, so dialogs still attach to its window.
-     */
-    fun deviceThemed(activity: Context): Context {
-        val night = if (DarkTheme.deviceDark()) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
-        val override = Configuration().apply {
-            uiMode = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
-        }
-        val themed = ContextThemeWrapper(activity, R.style.Theme_Wrapper).apply { applyOverrideConfiguration(override) }
-        return DynamicColors.wrapContextIfAvailable(themed)
     }
 
     private fun dialog(context: Context, options: List<PanelOption>): Dialog {
@@ -108,7 +95,7 @@ object AppOptionsPanel {
         return sheet
     }
 
-    /** One row per option; every app has at least Ad blocking, Dark mode and the Context menu. */
+    /** One row per option; every app has at least Ad blocking, Dark mode and Hidden elements. */
     private fun body(context: Context, options: List<PanelOption>, insetDp: Int): View =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -117,9 +104,40 @@ object AppOptionsPanel {
                     when (option) {
                         is OptionSwitch -> row(context, option, insetDp)
                         is OptionChoice -> choiceRow(context, option, insetDp)
+                        is OptionLink -> linkRow(context, option, insetDp)
                     },
                 )
             }
+        }
+
+    /**
+     * A row that opens a page: the title and its detail, the whole row a button of at least 56 dp
+     * (accessibility skill), heard as one button named by both.
+     */
+    private fun linkRow(context: Context, option: OptionLink, insetDp: Int): View =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(context, 56)
+            updatePadding(left = dp(context, insetDp), right = dp(context, insetDp), top = dp(context, 8), bottom = dp(context, 8))
+            isFocusable = true
+            isClickable = true
+            background = selectableBackground(context)
+            listOf(
+                text(context, option.title, com.google.android.material.R.attr.textAppearanceBodyLarge),
+                text(context, option.detail, com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true),
+            ).forEach { line ->
+                line.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                addView(line)
+            }
+            contentDescription = "${option.title}, ${option.detail}"
+            setOnClickListener { option.onClick() }
+            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = android.widget.Button::class.java.name
+                }
+            })
         }
 
     /**

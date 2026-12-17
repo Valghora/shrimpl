@@ -237,6 +237,20 @@
     <string name="notice_caution">Caution</string>
     <string name="notice_error">Error</string>
     <string name="field_pause_power_save_detail">Pauses the site while battery saver is on. Saves battery, but notifications don\'t arrive until you open the app again.</string>
+    <!-- Hidden elements (SHRIMPL_SPEC R3.3): what the app hides with Hide element (TEMPLATE_SPEC T5.10). -->
+    <string name="field_hidden_elements">Hidden elements</string>
+    <string name="hidden_elements_none">None</string>
+    <plurals name="hidden_elements_count">
+        <item quantity="one">%d hidden</item>
+        <item quantity="other">%d hidden</item>
+    </plurals>
+    <string name="hidden_elements_empty">Nothing is hidden. To hide part of the site, open the app, right-click it or press and hold it, then select Hide element.</string>
+    <string name="hidden_elements_show_again">Show again</string>
+    <!-- Show again as a screen reader hears it; %1$s is the element's label. -->
+    <string name="hidden_elements_show_again_named">Show again: %1$s</string>
+    <string name="hidden_elements_show_all">Show all again</string>
+    <string name="hidden_elements_show_all_title">Show every hidden element again?</string>
+    <string name="hidden_elements_show_all_confirm">Show all</string>
     <string name="request_root">Request Root</string>
     <string name="request_shevery">Request Shevery</string>
     <string name="request_root_failed">Failed to acquire root</string>
