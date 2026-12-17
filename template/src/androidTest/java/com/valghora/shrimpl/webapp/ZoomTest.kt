@@ -60,7 +60,12 @@ class ZoomTest {
 
     /** Waits for the page's layout width to be [expected] CSS pixels, give or take rounding. */
     private fun PageDriver.awaitWidth(expected: Int, what: String) {
-        awaitJs("Math.abs(innerWidth - $expected) <= 2", what)
+        try {
+            awaitJs("Math.abs(innerWidth - $expected) <= 2", what)
+        } catch (failed: AssertionError) {
+            val state = jsOrNull("innerWidth + ' wide at scale ' + visualViewport.scale + ', ' + devicePixelRatio + ' px each'")
+            throw AssertionError("${failed.message}: expected $expected wide, the page is $state", failed)
+        }
     }
 
     private fun PageDriver.width(): Int = js("innerWidth").toDouble().roundToInt()
