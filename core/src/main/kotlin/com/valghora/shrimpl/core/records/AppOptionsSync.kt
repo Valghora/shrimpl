@@ -3,6 +3,7 @@ package com.valghora.shrimpl.core.records
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.Profile
 
 /**
@@ -87,6 +88,7 @@ data class LiveSettings(
     val adBlocking: AdBlocking = AdBlocking.OFF,
     val darkMode: DarkMode = DarkMode.SYSTEM,
     val hideAppBanners: Boolean = false,
+    val hiddenElements: List<HiddenElement> = emptyList(),
 ) {
     /** [profile] with these settings. */
     fun applyTo(profile: Profile): Profile = profile.copy(
@@ -97,6 +99,7 @@ data class LiveSettings(
         adBlocking = adBlocking,
         darkMode = darkMode,
         hideAppBanners = hideAppBanners,
+        hiddenElements = hiddenElements,
     )
 
     companion object {
@@ -109,6 +112,7 @@ data class LiveSettings(
             profile.adBlocking,
             profile.darkMode,
             profile.hideAppBanners,
+            profile.hiddenElements,
         )
 
         /**

@@ -43,9 +43,11 @@ Constructed with a `ZoomStore`, a `UaStore` and a `SessionConfig` built from the
   numpad +), ZOOM_OUT (Ctrl+- / numpad -), ZOOM_RESET (Ctrl+0 / numpad 0), PRINT (Ctrl+P),
   NEW_WINDOW (`profile.newWindowShortcut`, only with `profile.enableMultiWindow`), or NONE. Modifiers
   must match exactly. RELOAD, PRINT and NEW_WINDOW resolve only when `repeatCount == 0`.
-- d. Context menu actions per hit type, App options first wherever there are any: link → App options,
-  copy link, open link; image link → App options, copy link, open link, save image; image → App
-  options, save image; anything else → none.
+- d. Context menu actions per hit type, App options first and Hide element last wherever there are
+  any: link → App options, copy link, open link, hide element; image link → App options, copy link,
+  open link, save image, hide element; image → App options, save image, hide element; anything else
+  → none. Empty space (T5.5) → App options, hide element. A divider goes before the second item and
+  before Hide element.
 - e. Wake state: awake = interactive and any display on and not (`profile.pauseOnPowerSave` and power
   save). Starts awake; emits SLEEP or WAKE only on change.
 - f. User agent: `resolveUa` (user choice > learned desktop > `profile.userAgentMode`; AUTO is
@@ -124,9 +126,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   while the app's own menu is on, and New window when enabled).
 - T5.5 Context menu (with `profile.nativeContextMenu`, on by default, set on Shrimpl's edit page and
   reaching the app as a live setting, T5.9; App options, T5.8, has no switch for it): App options, then after a divider Copy link, Open
-  in browser and Save image, per T2d. Image links copy the anchor's href (`requestFocusNodeHref`),
-  not the image URL.
-  - On empty space it shows App options alone. Android reports a press on text and on empty space
+  in browser and Save image, per T2d, then after another divider Hide element (T5.10). Image links
+  copy the anchor's href (`requestFocusNodeHref`), not the image URL.
+  - On empty space it shows App options and, after a divider, Hide element. Android reports a press on text and on empty space
     alike, so the page decides (`EmptySpaceMenuBridge`): a document-start script on the internal
     origins hears the `contextmenu` event after the site's own handlers and asks for the menu only
     when the site showed no menu of its own (`preventDefault`) and the press isn't on text, a
@@ -148,8 +150,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   scale 1.3 is a text zoom of 130 %, to the nearest 10 %) and follows it when it changes, until the
   user zooms; their zoom is kept, and Ctrl+0 returns to following the system font size.
 - T5.8 App options: a panel of the app's own options, opened by Ctrl+, (once per press, T2c), by
-  "App options" in the app icon's launcher shortcuts, and first in the context menu (T5.5): on links
-  and images, and alone on empty space. The menu never takes a press the page needs.
+  "App options" in the app icon's launcher shortcuts, and first in the context menu (T5.5): on links,
+  images and empty space. The menu never takes a press the page needs.
   - Titled "App options". A bottom sheet in a window narrower than 600 dp, a dialog in a wider one.
     It follows the device's light or dark theme, whatever the app's Dark mode (T6.21) is.
   - Each option applies at once and is remembered in `SessionPrefs`. A switch has a fixed label and
@@ -161,7 +163,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Its options, in order: Ad blocking, a choice of Off ("Loads everything the site asks for"),
     Standard ("Blocks ads with EasyList") and Strict ("Blocks ads and trackers with
     EasyList/EasyPrivacy", T6.19); Hide app banners (T6.22); Desktop site, when the profile allows the
-    toggle (T6.11); Dark mode (T6.21). All but Desktop site are in every app.
+    toggle (T6.11); Dark mode (T6.21); Hidden elements, a row whose detail is the count ("3 hidden",
+    or "None") and which closes the panel and opens the Hidden elements page (T5.11). All but Desktop
+    site are in every app. The row is one button, at least 56 dp tall, heard with its title and count.
   - Done closes it. There is no Reset: each change is also saved to the app's edit page in Shrimpl
     (docs/SHRIMPL_SPEC.md R11.9), so the edit page always matches the panel.
   - The panel's changes apply in the app at once, and are sent together when it closes: with Done,
@@ -184,6 +188,47 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     certificate in `assets/shrimpl/builder.json` at build time, and the app sends App options changes
     to (T5.8), asks for live settings from, and copies lists from (T6.19) only a provider in that
     package still signed with that certificate. An app without the file talks to no provider.
+- T5.10 Hide element: the context menu's Hide element (T5.5) hides a part of the site on every site of
+  the app (its internal domains), at every ad blocking level, Off included (T6.20).
+  - It outlines the element under the press (`ElementHider`): a page script, run on demand and never
+    at page start, finds it with `elementFromPoint` at the press (in the visual viewport, so pinch zoom
+    counts), or the element in focus when the menu key opened the menu. An element inside an SVG
+    counts as its outermost `svg`; inside a shadow root or a frame from another site, as its host or
+    frame. Only on the app's own sites, and not on the page's `body`; elsewhere a snackbar says
+    "Nothing here can be hidden".
+  - A bar floats at the bottom of the window, on the surface container color with 16 dp corners:
+    "Hide this?" and the element's label (a polite live region), then Larger, Smaller, Cancel and
+    Hide, each at least 48 dp tall; in a window narrower than 600 dp the buttons stack in two rows.
+    Larger outlines the nearest ancestor of another size (never `body`), Smaller goes back down, and
+    each is off where it can't go. Up and Down do Larger and Smaller, Enter hides unless a button of
+    the bar has focus, and Esc or Back cancels; accessibility services hear a pane titled "Hide
+    element". A new page in the main window closes the bar.
+  - The outline is a fixed, click-through box over the element: a 2 dp #0B57D0 border with an 18 %
+    fill and a 1 dp white ring, so it shows on light and dark pages alike, following scrolls and
+    resizes.
+  - The page builds the element's selector, one that matches it alone: a hand-written id (no run of
+    three digits, no mix of letters and digits five long, unique on the page), else a path of tags and
+    up to three classes that don't look generated or like states (`active`, `is-open`, `css-1x2y`),
+    from the element up to the nearest such id or `body`, as short as still unique, with
+    `:nth-of-type()` only where siblings would match too. Without one, Hide is off.
+  - The label is the element's `aria-label`, `alt`, `title` or first text, one line of at most 80
+    characters, else its kind: Image, Video, Embedded content, Navigation, Sidebar, Header, Footer,
+    Dialog, Form, Button, Link or Page element.
+  - Hide adds the element to `profile.hiddenElements` (selector and label; `core/.../adblock/
+    HiddenElements.kt`) and hides it at once; a snackbar says "Hidden", with Undo. The app takes only
+    a selector a list's `##` rule could be (T6.20), at most 1,000 characters; the list keeps at most
+    200, dropping the oldest, and a selector hidden again moves to the end.
+  - The list is a choice like the panel's (T5.8): kept in `SessionPrefs` and applied at once, until
+    Shrimpl answers (T5.9) or a new build carries it.
+- T5.11 Hidden elements page: what Hide element hid, oldest first, opened from App options (T5.8).
+  - Titled "Hidden elements"; a bottom sheet in a window narrower than 600 dp, a dialog in a wider
+    one, in the device's light or dark theme, as App options is.
+  - Each row shows the element's label and Show again, which screen readers hear as "Show again:"
+    and the label. Show all again, after the list, asks "Show every hidden element again?" (Show all,
+    Cancel). Changes apply to the page showing at once, without a reload.
+  - With nothing hidden it says "Nothing is hidden. To hide part of a page, right-click it or press
+    and hold it, then select Hide element.", a polite live region, so it is heard when the last row
+    goes.
 ## T6 WebView, routing and media
 
 - T6.1 One function, `applyWebSettings(webView, mode)`, configures every WebView (main, popups, user
@@ -353,6 +398,11 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Left out: procedural rules (`#?#`, `:has-text()` and the like), scriptlets (`#%#`, `+js()`, and
     Adblock Plus's `#$#` snippets, which have no braces), entity rules (`example.*##`) and site rules
     that also exclude subdomains, so a list only ever hides less.
+  - What the user hid (T5.10) is a stylesheet of its own, at every level, Off included: a
+    document-start script on the main window for the internal domains, installed while anything is
+    hidden, and run on the page showing whenever the list changes, so Undo and Show again apply
+    without a reload. Its selectors go in groups of 200 inside `:is()` as the lists' do; no list's
+    exception (`#@#`, `$generichide`, `$elemhide`) applies to it.
 - T6.21 Dark mode (`profile.darkMode`: System, the default, follows the device's dark theme; Dark and
   Light hold whatever the device does; the Dark mode switch of App options, T5.8, overrides it until
   Shrimpl answers).

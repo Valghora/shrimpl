@@ -5,6 +5,7 @@ import com.valghora.shrimpl.core.HexColor
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.UaStore
 import com.valghora.shrimpl.core.ZoomStore
+import com.valghora.shrimpl.core.adblock.HiddenElements
 import java.net.URI
 import java.net.URISyntaxException
 
@@ -76,6 +77,12 @@ object ProfileValidator {
             }
             newWindowShortcut?.let {
                 if (!KEYCODE.matches(it.key)) error("newWindowShortcut", "key must look like KEYCODE_N")
+            }
+            if (hiddenElements.size > HiddenElements.MAX_COUNT) {
+                error("hiddenElements", "must list at most ${HiddenElements.MAX_COUNT} elements")
+            }
+            hiddenElements.filterNot { HiddenElements.isValid(it.selector) }.forEach {
+                error("hiddenElements", "'${it.selector.take(40)}' is not a selector the app can hide")
             }
         }
         if (errors.none { it.field == "appShortcuts" || it.field == "newWindowShortcut" }) {

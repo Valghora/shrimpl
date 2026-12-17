@@ -40,6 +40,9 @@ class OptionChoice(
     val onChange: (Int) -> Unit,
 ) : PanelOption
 
+/** A row that opens a page of its own: its [title], a [detail] line under it, and what selecting it does. */
+class OptionLink(val title: String, val detail: String, val onClick: () -> Unit) : PanelOption
+
 /**
  * The App options panel (docs/TEMPLATE_SPEC.md T5.8): the app's own options, which apply at once,
  * and Done. A bottom sheet in a compact window, a dialog in a wider one (the window
@@ -108,7 +111,7 @@ object AppOptionsPanel {
         return sheet
     }
 
-    /** One row per option; every app has at least Ad blocking, Dark mode and the Context menu. */
+    /** One row per option; every app has at least Ad blocking, Dark mode and Hidden elements. */
     private fun body(context: Context, options: List<PanelOption>, insetDp: Int): View =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -117,9 +120,40 @@ object AppOptionsPanel {
                     when (option) {
                         is OptionSwitch -> row(context, option, insetDp)
                         is OptionChoice -> choiceRow(context, option, insetDp)
+                        is OptionLink -> linkRow(context, option, insetDp)
                     },
                 )
             }
+        }
+
+    /**
+     * A row that opens a page: the title and its detail, the whole row a button of at least 56 dp
+     * (accessibility skill), heard as one button named by both.
+     */
+    private fun linkRow(context: Context, option: OptionLink, insetDp: Int): View =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(context, 56)
+            updatePadding(left = dp(context, insetDp), right = dp(context, insetDp), top = dp(context, 8), bottom = dp(context, 8))
+            isFocusable = true
+            isClickable = true
+            background = selectableBackground(context)
+            listOf(
+                text(context, option.title, com.google.android.material.R.attr.textAppearanceBodyLarge),
+                text(context, option.detail, com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true),
+            ).forEach { line ->
+                line.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                addView(line)
+            }
+            contentDescription = "${option.title}, ${option.detail}"
+            setOnClickListener { option.onClick() }
+            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = android.widget.Button::class.java.name
+                }
+            })
         }
 
     /**

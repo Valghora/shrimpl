@@ -116,6 +116,8 @@ class AppOptionsSender(private val context: Context) {
             darkMode = DarkMode.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_DARK_MODE) } ?: DarkMode.SYSTEM,
             // An older Shrimpl doesn't send it either: no app banners hidden.
             hideAppBanners = answer.getBoolean(AppOptionsSync.KEY_APP_BANNERS, false),
+            // Shrimpl doesn't keep the hidden elements: the app's own stay.
+            hiddenElements = WebApp.profile.hiddenElements,
         )
     }
 

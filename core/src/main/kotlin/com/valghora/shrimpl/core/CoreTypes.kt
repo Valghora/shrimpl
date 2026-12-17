@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.core
 
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -79,11 +80,14 @@ enum class KeyAction { RELOAD, ZOOM_IN, ZOOM_OUT, ZOOM_RESET, NEW_WINDOW, PRINT,
 /** What a long press or right-click landed on, for the native context menu (T5.5). */
 enum class HitType { ANCHOR, IMAGE_ANCHOR, IMAGE, OTHER }
 
-/** An item of the native context menu (T5.5). */
-enum class MenuAction { APP_OPTIONS, COPY_LINK, OPEN_LINK, SAVE_IMAGE }
+/** An item of the native context menu (T5.5); HIDE_ELEMENT starts Hide element (T5.10). */
+enum class MenuAction { APP_OPTIONS, COPY_LINK, OPEN_LINK, SAVE_IMAGE, HIDE_ELEMENT }
 
-/** A switch of the App options panel (T5.8), in the panel's order. */
-enum class AppOption { AD_BLOCKING, APP_BANNERS, DESKTOP_SITE, DARK_MODE }
+/**
+ * A row of the App options panel (T5.8), in the panel's order: its switches and choices, then
+ * HIDDEN_ELEMENTS, which opens the Hidden elements page (T5.11).
+ */
+enum class AppOption { AD_BLOCKING, APP_BANNERS, DESKTOP_SITE, DARK_MODE, HIDDEN_ELEMENTS }
 
 /** A change of the workspace's wake state (T8.3); NONE when nothing changed. */
 enum class WakeEvent { SLEEP, WAKE, NONE }
@@ -132,6 +136,9 @@ interface OptionStore {
     /** The Hide app banners switch (T6.22). */
     var appBannersChoice: Boolean?
 
+    /** What Hide element (T5.10) and the Hidden elements page (T5.11) left hidden: the whole list. */
+    var hiddenElementsChoice: List<HiddenElement>?
+
     /** The build the panel's choices were made in; a new build brings the settings Shrimpl has now. */
     var optionsBuild: Long?
 }
@@ -142,6 +149,7 @@ class UnsavedOptions(
     override var adBlockingChoice: AdBlocking? = null,
     override var darkModeChoice: DarkMode? = null,
     override var appBannersChoice: Boolean? = null,
+    override var hiddenElementsChoice: List<HiddenElement>? = null,
 ) : OptionStore
 
 /** The config values the controller depends on, injectable so tests can cover every branch. */

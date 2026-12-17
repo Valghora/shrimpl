@@ -94,6 +94,8 @@ import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.UrlClass
 import com.valghora.shrimpl.core.WakeEvent
 import com.valghora.shrimpl.core.adblock.FilterList
+import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.adblock.HiddenElements
 import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.profile.allowedOriginRules
 import com.valghora.shrimpl.core.profile.newWindowShortcutSpec
@@ -237,6 +239,7 @@ class MainActivity : AppCompatActivity() {
         prefs.adBlockingChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(adBlocking = it)) }
         prefs.darkModeChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(darkMode = it)) }
         prefs.appBannersChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hideAppBanners = it)) }
+        prefs.hiddenElementsChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hiddenElements = it)) }
         // T6.21: the app's theme, and with it the page's prefers-color-scheme, before any view exists.
         delegate.localNightMode = DarkTheme.nightModeFor(WebApp.profile.darkMode)
         AdBlocker.start(this)
@@ -367,6 +370,7 @@ class MainActivity : AppCompatActivity() {
         // The panel's dismiss listener runs after this, once the sender has stopped, so its changes go now.
         sendOptionChanges()
         optionsPanel?.dismiss()
+        hiddenPage?.dismiss()
         optionsSender.shutdown() // a change already sent still reaches Shrimpl
         pendingPermissionRequest?.deny()
         pendingPermissionRequest = null
@@ -512,6 +516,8 @@ class MainActivity : AppCompatActivity() {
         AdBlocker.observe(hidingListener)
         installHiding()
         EmptySpaceMenuBridge(controller, ::showEmptySpaceMenu).install(webView)
+        elementHider = ElementHider(this, webView, root, controller, ::onElementHidden) { snackbar(R.string.hide_nothing) }
+        elementHider.installRules(WebApp.profile.hiddenElements)
         darkTheme = DarkTheme(this, controller)
         darkTheme.install(webView)
     }
@@ -700,6 +706,7 @@ class MainActivity : AppCompatActivity() {
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             url?.toUri()?.host?.let { pageHost = it }
+            elementHider.onPageStarted()
             if (storeWindowArmed) {
                 storeWindowArmed = false
                 storeWindowOpenedAt = SystemClock.elapsedRealtime()
@@ -1202,6 +1209,15 @@ class MainActivity : AppCompatActivity() {
     /** The context menu now showing (T5.5), to close with the activity. */
     private var contextPopup: PopupWindow? = null
 
+    /** The menu key is opening the menu (T5.5), so Hide element starts from the element in focus (T5.10). */
+    private var menuFromKey = false
+
+    /** Hide element (T5.10) and the stylesheet of what the user hid (T6.20). */
+    private lateinit var elementHider: ElementHider
+
+    /** The Hidden elements page (T5.11) while it shows. */
+    private var hiddenPage: Dialog? = null
+
     /**
      * Shows the app's context menu (T5.5) for what is at [x], [y] in the WebView (a link, an image), or false
      * when there is nothing for it, so the page has the press: text selection and the site's own menu.
@@ -1217,35 +1233,38 @@ class MainActivity : AppCompatActivity() {
         val actions = controller.contextMenuActions(hit)
         if (actions.isEmpty()) return false
         val extra = result.extra
+        val fromKey = menuFromKey
+        showMenu(x, y, actions) { action -> performMenuAction(action, hit, extra, x, y, fromKey) }
+        return true
+    }
+
+    /**
+     * Shows the menu on empty space (T5.5), with App options and Hide element, when the page found nothing
+     * under the press (EmptySpaceMenuBridge). Only while the app's own menu is on; Site leaves every press to it.
+     */
+    private fun showEmptySpaceMenu(x: Float, y: Float) {
+        if (webView.contextMenuHandler == null || isFinishing) return
+        showMenu(x, y, controller.emptySpaceMenuActions()) { action -> performMenuAction(action, HitType.OTHER, null, x, y, fromKey = false) }
+    }
+
+    /** The menu of [actions] at [x], [y], each group after a divider (T5.5). */
+    private fun showMenu(x: Float, y: Float, actions: List<MenuAction>, perform: (MenuAction) -> Unit) {
         val items = actions.map { action ->
             val (icon, label) = when (action) {
                 MenuAction.APP_OPTIONS -> R.drawable.ic_menu_app_options to R.string.app_options
                 MenuAction.COPY_LINK -> R.drawable.ic_menu_copy_link to R.string.menu_copy_link
                 MenuAction.OPEN_LINK -> R.drawable.ic_menu_open_link to R.string.menu_open_link
                 MenuAction.SAVE_IMAGE -> R.drawable.ic_menu_save_image to R.string.menu_save_image
+                MenuAction.HIDE_ELEMENT -> R.drawable.ic_menu_hide_element to R.string.menu_hide_element
             }
-            // App options is the app's own; a divider sets the page's actions apart from it.
-            ContextMenuPopup.Item(icon, getString(label), dividerBefore = action == actions.getOrNull(1)) {
-                performMenuAction(action, hit, extra)
-            }
+            ContextMenuPopup.Item(icon, getString(label), dividerBefore = controller.dividerBefore(action, actions)) { perform(action) }
         }
         contextPopup?.dismiss()
         contextPopup = ContextMenuPopup.show(webView, x, y, items)
-        return true
     }
 
-    /**
-     * Shows the menu on empty space (T5.5), with App options alone, when the page found nothing under the
-     * press (EmptySpaceMenuBridge). Only while the app's own menu is on; Site leaves every press to it.
-     */
-    private fun showEmptySpaceMenu(x: Float, y: Float) {
-        if (webView.contextMenuHandler == null || isFinishing) return
-        val item = ContextMenuPopup.Item(R.drawable.ic_menu_app_options, getString(R.string.app_options)) { showAppOptions() }
-        contextPopup?.dismiss()
-        contextPopup = ContextMenuPopup.show(webView, x, y, listOf(item))
-    }
-
-    private fun performMenuAction(action: MenuAction, hit: HitType, extra: String?) {
+    /** [x], [y] is where the menu opened, for Hide element (T5.10); [fromKey] when the menu key opened it. */
+    private fun performMenuAction(action: MenuAction, hit: HitType, extra: String?, x: Float, y: Float, fromKey: Boolean) {
         when (action) {
             MenuAction.COPY_LINK -> withLinkUrl(hit, extra) { url ->
                 val clipboard = getSystemService(ClipboardManager::class.java)
@@ -1255,6 +1274,7 @@ class MainActivity : AppCompatActivity() {
             MenuAction.SAVE_IMAGE ->
                 if (extra != null) download(webView, extra, null, null) else toast(R.string.toast_download_unsupported)
             MenuAction.APP_OPTIONS -> showAppOptions()
+            MenuAction.HIDE_ELEMENT -> elementHider.start(x, y, fromKey)
         }
     }
 
@@ -1282,13 +1302,17 @@ class MainActivity : AppCompatActivity() {
             if (event.action == KeyEvent.ACTION_UP) leaveFullscreen(notifyPage = true)
             return true
         }
+        // T5.10: while Hide element's bar shows, its keys are the bar's.
+        if (::elementHider.isInitialized && elementHider.onKey(event)) return true
         // T5.5: the menu key and Shift+F10 open the context menu for the link or image in focus; with
         // nothing there, or the menu left to the site, the key goes on to the page.
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && webView.contextMenuHandler != null &&
-            (event.keyCode == KeyEvent.KEYCODE_MENU || (event.keyCode == KeyEvent.KEYCODE_F10 && event.isShiftPressed)) &&
-            webView.showContextMenu(webView.width / 2f, webView.height / 3f)
+            (event.keyCode == KeyEvent.KEYCODE_MENU || (event.keyCode == KeyEvent.KEYCODE_F10 && event.isShiftPressed))
         ) {
-            return true
+            menuFromKey = true
+            val shown = webView.showContextMenu(webView.width / 2f, webView.height / 3f)
+            menuFromKey = false
+            if (shown) return true
         }
         if (event.action == KeyEvent.ACTION_DOWN) {
             val action = controller.resolveKey(KeyEvent.keyCodeToString(event.keyCode), modifiersOf(event), event.repeatCount)
@@ -1501,6 +1525,10 @@ class MainActivity : AppCompatActivity() {
                     unsentDarkMode = mode
                     applyDarkMode(reload = true)
                 }
+                AppOption.HIDDEN_ELEMENTS -> OptionLink(getString(R.string.hidden_elements), hiddenCount()) {
+                    optionsPanel?.dismiss()
+                    showHiddenElements()
+                }
             }
         }
         optionsPanel = AppOptionsPanel.show(this, options).apply {
@@ -1509,6 +1537,51 @@ class MainActivity : AppCompatActivity() {
                 sendOptionChanges()
             }
         }
+    }
+
+    // ----- Hidden elements (T5.10, T5.11) -----
+
+    /** The Hidden elements row's detail: how many elements are hidden, or None. */
+    private fun hiddenCount(): String {
+        val count = WebApp.profile.hiddenElements.size
+        return if (count == 0) getString(R.string.hidden_elements_none) else resources.getQuantityString(R.plurals.hidden_elements_count, count, count)
+    }
+
+    /** Hide element hid [element] (T5.10): it stays hidden, and Undo shows it again. */
+    private fun onElementHidden(element: HiddenElement) {
+        val before = WebApp.profile.hiddenElements
+        val after = HiddenElements.add(before, element)
+        if (after == before) return
+        changeHiddenElements(after)
+        Snackbar.make(root, R.string.hide_done, Snackbar.LENGTH_LONG)
+            .setAction(R.string.action_undo) { changeHiddenElements(before) }
+            .show()
+    }
+
+    /** Opens the Hidden elements page (T5.11). */
+    private fun showHiddenElements() {
+        hiddenPage?.dismiss()
+        val actions = HiddenElementsPage.Actions(
+            showAgain = { element -> changeHiddenElements(HiddenElements.remove(WebApp.profile.hiddenElements, element.selector)) },
+            showAll = { changeHiddenElements(emptyList()) },
+        )
+        hiddenPage = HiddenElementsPage.show(this, WebApp.profile.hiddenElements, actions).apply {
+            setOnDismissListener { if (hiddenPage === it) hiddenPage = null }
+        }
+    }
+
+    /**
+     * Makes [list] what is hidden (T5.10, T5.11): kept in this build until Shrimpl answers, and applied
+     * to the page showing at once.
+     */
+    private fun changeHiddenElements(list: List<HiddenElement>) {
+        prefs.hiddenElementsChoice = list
+        WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hiddenElements = list))
+        elementHider.installRules(list)
+    }
+
+    private fun snackbar(message: Int) {
+        Snackbar.make(root, message, Snackbar.LENGTH_SHORT).show()
     }
 
     /**
@@ -1551,8 +1624,10 @@ class MainActivity : AppCompatActivity() {
     private fun applyLiveSettings(settings: LiveSettings) {
         if (!webViewAlive) return
         val darkBefore = WebApp.profile.darkMode
+        val hiddenBefore = WebApp.profile.hiddenElements
         WebApp.takeLiveSettings(settings)
-        prefs.clearPanelChoices()
+        prefs.clearPanelChoices(hiddenElements = false)
+        if (settings.hiddenElements != hiddenBefore) elementHider.installRules(settings.hiddenElements)
         controller.pauseOnPowerSave(settings.pauseOnPowerSave)
         applyLinkMenu()
         if (settings.darkMode != darkBefore) applyDarkMode(reload = true)

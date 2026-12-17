@@ -5,6 +5,7 @@ import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.Modifier
 import com.valghora.shrimpl.core.ShortcutSpec
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -53,6 +54,11 @@ data class Profile(
     val darkMode: DarkMode = DarkMode.SYSTEM,
     /** Hide app banners (T6.22); a live setting (R11.10). */
     val hideAppBanners: Boolean = false,
+    /**
+     * What the user hid with Hide element (T5.10), on every site of the app, oldest first; a live
+     * setting (R11.10).
+     */
+    val hiddenElements: List<HiddenElement> = emptyList(),
     val defaultWindowDp: WindowSize = WindowSize(1280, 800),
     val minWindowDp: WindowSize = WindowSize(400, 500),
     /** The site's own shortcuts, listed in the Keyboard Shortcuts Helper; the keys still reach the page. */

@@ -1,0 +1,482 @@
+package com.valghora.shrimpl.webapp
+
+import android.content.res.ColorStateList
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.core.view.updatePadding
+import androidx.webkit.ScriptHandler
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.shape.MaterialShapeDrawable
+import com.google.android.material.shape.ShapeAppearanceModel
+import com.valghora.shrimpl.core.DesktopSessionController
+import com.valghora.shrimpl.core.UrlClass
+import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.adblock.HiddenElements
+import com.valghora.shrimpl.core.profile.allowedOriginRules
+import org.json.JSONException
+import org.json.JSONObject
+
+/**
+ * Hide element (docs/TEMPLATE_SPEC.md T5.10) and the stylesheet that keeps what the user hid hidden
+ * (T6.20). Choosing Hide element outlines the element under the press on the page and shows a bar:
+ * Larger and Smaller step to the parent and back, Hide hands the element to [onHide], Cancel or Back
+ * leaves it. Only the page knows its elements, so a script there finds the element, outlines it and
+ * builds its selector; it runs on demand, never at page start, and the app checks what it returns before
+ * the selector goes into a stylesheet.
+ */
+class ElementHider(
+    private val activity: ComponentActivity,
+    private val webView: android.webkit.WebView,
+    /** The window's content, which the bar floats over, at its bottom. */
+    private val host: FrameLayout,
+    private val controller: DesktopSessionController,
+    /** Hides the element: the activity saves it and says so. */
+    private val onHide: (HiddenElement) -> Unit,
+    /** Tells the user nothing under the press can be hidden. */
+    private val onNothing: () -> Unit,
+) {
+    /** What the page outlines now: its selector, or null when it has no selector that matches it alone. */
+    private class Picked(val selector: String?, val label: String, val larger: Boolean, val smaller: Boolean)
+
+    private var bar: Bar? = null
+    private var picked: Picked? = null
+
+    /** Back leaves Hide element while the bar shows (T5.6). */
+    private val back = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = cancel()
+    }
+
+    init {
+        activity.onBackPressedDispatcher.addCallback(activity, back)
+    }
+
+    /**
+     * Outlines the element at [x], [y] in the WebView's pixels, or, with [fromKey] (the menu key, T5.5),
+     * the element in focus, and shows the bar. Only on the app's own sites: the rules apply there alone.
+     */
+    fun start(x: Float, y: Float, fromKey: Boolean) {
+        if (controller.classify(webView.url.orEmpty()) != UrlClass.INTERNAL) {
+            onNothing()
+            return
+        }
+        run("start($x, $y, ${webView.width}, $fromKey)", starting = true)
+    }
+
+    /** Leaves Hide element: the outline and the bar go. */
+    fun cancel() {
+        if (bar == null) return
+        close()
+        webView.evaluateJavascript("window.__shrimplPicker && window.__shrimplPicker.cancel();", null)
+    }
+
+    /** A new page took the outlined element with it: the bar goes too. */
+    fun onPageStarted() {
+        if (bar != null) close()
+    }
+
+    /**
+     * The bar's keys (T5.10): Up is Larger, Down is Smaller, Esc is Cancel, and Enter is Hide unless a
+     * button of the bar has focus, which Enter then presses. True when the key was the bar's.
+     */
+    fun onKey(event: KeyEvent): Boolean {
+        val shown = bar ?: return false
+        val action: (() -> Unit)? = when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> { { run("larger()") } }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { { run("smaller()") } }
+            KeyEvent.KEYCODE_ESCAPE -> ::cancel
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> if (shown.view.hasFocus()) null else ::hide
+            else -> null
+        }
+        if (action == null) return false
+        if (event.action == KeyEvent.ACTION_UP) action()
+        return true
+    }
+
+    private fun hide() {
+        val selector = picked?.selector ?: return
+        val label = picked?.label.orEmpty()
+        cancel()
+        onHide(HiddenElement(selector, label))
+    }
+
+    /** Calls the page script's [call] and shows what it outlines; a page without a pick leaves the bar. */
+    private fun run(call: String, starting: Boolean = false) {
+        if (!starting && bar == null) return
+        webView.evaluateJavascript("$PICKER_SCRIPT\nwindow.__shrimplPicker.$call") { result ->
+            val next = parse(result)
+            when {
+                next != null -> show(next)
+                starting -> onNothing()
+                else -> cancel()
+            }
+        }
+    }
+
+    /**
+     * The page's answer, or null for none. The page could be any script of the site's, so a selector
+     * that isn't one [HiddenElements] takes counts as none, and the label is cut to size.
+     */
+    private fun parse(result: String?): Picked? {
+        if (result == null || result == "null") return null
+        return try {
+            val answer = JSONObject(result)
+            val selector = if (answer.isNull("selector")) null else answer.getString("selector").takeIf(HiddenElements::isValid)
+            val name = HiddenElements.label(if (answer.isNull("name")) "" else answer.getString("name"))
+            val kind = if (answer.isNull("kind")) "" else answer.getString("kind")
+            Picked(selector, name.ifEmpty { activity.getString(kindLabel(kind)) }, answer.optBoolean("larger"), answer.optBoolean("smaller"))
+        } catch (_: JSONException) {
+            null
+        }
+    }
+
+    private fun show(next: Picked) {
+        picked = next
+        val shown = bar ?: Bar().also {
+            bar = it
+            host.addView(it.view, it.layoutParams())
+            back.isEnabled = true
+            it.hide.requestFocus()
+        }
+        shown.label.text = next.label
+        shown.larger.isEnabled = next.larger
+        shown.smaller.isEnabled = next.smaller
+        shown.hide.isEnabled = next.selector != null
+    }
+
+    private fun close() {
+        bar?.let { host.removeView(it.view) }
+        bar = null
+        picked = null
+        back.isEnabled = false
+        webView.requestFocus()
+    }
+
+    // ----- The user's rules (T6.20) -----
+
+    /** The rules' script on the WebView now, replaced whenever the list changes. */
+    private var rulesScript: ScriptHandler? = null
+
+    /**
+     * Hides [list] on every site of the app from each page's start, and on the page showing now, at once:
+     * a stylesheet apart from the lists' (T6.20), so it applies at every ad blocking level and no list's
+     * exception shows what the user hid.
+     */
+    fun installRules(list: List<HiddenElement>) {
+        rulesScript?.remove()
+        rulesScript = null
+        val script = RULES_SCRIPT.replace("\$CSS", JSONObject.quote(HiddenElements.css(list)))
+        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
+        if (list.isNotEmpty() && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            rulesScript = WebViewCompat.addDocumentStartJavaScript(webView, script, WebApp.profile.allowedOriginRules)
+        }
+        if (controller.classify(webView.url.orEmpty()) == UrlClass.INTERNAL) webView.evaluateJavascript(script, null)
+    }
+
+    /** The bar of T5.10: what is outlined, and Larger, Smaller, Cancel and Hide. */
+    private inner class Bar {
+        private val context = activity
+        private val compact = context.resources.configuration.screenWidthDp < COMPACT_BELOW_DP
+        val label = text(com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        val larger = button(R.string.hide_larger, com.google.android.material.R.attr.materialButtonOutlinedStyle) { run("larger()") }
+        val smaller = button(R.string.hide_smaller, com.google.android.material.R.attr.materialButtonOutlinedStyle) { run("smaller()") }
+        private val cancelButton = button(R.string.action_cancel, androidx.appcompat.R.attr.borderlessButtonStyle) { cancel() }
+        val hide = button(R.string.hide_action, null) { hide() }
+
+        val view: View = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            updatePadding(left = dp(16), right = dp(16), top = dp(12), bottom = dp(8))
+            elevation = dp(3).toFloat()
+            background = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(CORNER_DP).toFloat()).build()).apply {
+                fillColor = ColorStateList.valueOf(MaterialColors.getColor(host, com.google.android.material.R.attr.colorSurfaceContainerHigh))
+            }
+            accessibilityPaneTitle = context.getString(R.string.menu_hide_element)
+            isClickable = true
+            val title = text(com.google.android.material.R.attr.textAppearanceTitleMedium).apply { setText(R.string.hide_bar_title) }
+            val words = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(title)
+                addView(label)
+            }
+            // Compact windows stack the text and two rows of buttons; wider ones keep one row.
+            if (compact) {
+                addView(words)
+                addView(row(larger, smaller, fill = true), wide().apply { topMargin = dp(8) })
+                addView(row(cancelButton, hide, fill = false), wide())
+            } else {
+                addView(
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(16) })
+                        listOf(larger, smaller, cancelButton, hide).forEach { addView(it, gap()) }
+                    },
+                )
+            }
+        }
+
+        fun layoutParams() = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
+            setMargins(dp(12), dp(12), dp(12), dp(12))
+        }
+
+        private fun row(first: View, second: View, fill: Boolean) = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            listOf(first, second).forEach { button ->
+                addView(button, if (fill) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) } else gap())
+            }
+        }
+
+        private fun gap() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) }
+
+        private fun wide() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+        private fun button(text: Int, style: Int?, onClick: () -> Unit) =
+            (if (style == null) MaterialButton(context) else MaterialButton(context, null, style)).apply {
+                setText(text)
+                minHeight = dp(TOUCH_TARGET_DP)
+                setOnClickListener { onClick() }
+            }
+
+        private fun text(appearance: Int, secondary: Boolean = false) = TextView(context).apply {
+            setTextAppearance(TypedValue().also { context.theme.resolveAttribute(appearance, it, true) }.resourceId)
+            setTextColor(
+                MaterialColors.getColor(
+                    host,
+                    if (secondary) com.google.android.material.R.attr.colorOnSurfaceVariant else com.google.android.material.R.attr.colorOnSurface,
+                ),
+            )
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * activity.resources.displayMetrics.density).toInt()
+
+    private companion object {
+        /** Below this width the bar stacks its buttons, Material's compact window class. */
+        const val COMPACT_BELOW_DP = 600
+        const val CORNER_DP = 16
+
+        /** Material's 48 dp touch target (accessibility skill). */
+        const val TOUCH_TARGET_DP = 48
+
+        /** The label for what the page calls an element with no name of its own. */
+        fun kindLabel(kind: String): Int = when (kind) {
+            "image" -> R.string.hide_kind_image
+            "video" -> R.string.hide_kind_video
+            "frame" -> R.string.hide_kind_frame
+            "navigation" -> R.string.hide_kind_navigation
+            "sidebar" -> R.string.hide_kind_sidebar
+            "header" -> R.string.hide_kind_header
+            "footer" -> R.string.hide_kind_footer
+            "dialog" -> R.string.hide_kind_dialog
+            "form" -> R.string.hide_kind_form
+            "button" -> R.string.hide_kind_button
+            "link" -> R.string.hide_kind_link
+            else -> R.string.hide_kind_element
+        }
+
+        /**
+         * Keeps the user's rules (T6.20) in one stylesheet per page, replaced when the list changes, so
+         * Undo and Show again apply without a reload.
+         */
+        const val RULES_SCRIPT = """
+(() => {
+  const css = ${'$'}CSS;
+  let style = window.__shrimplHidden;
+  if (!style) {
+    if (!css) return;
+    style = window.__shrimplHidden = document.createElement('style');
+  }
+  style.textContent = css;
+  if (!style.isConnected) (document.head || document.documentElement).appendChild(style);
+})();
+"""
+
+        /**
+         * The page side of Hide element (T5.10), defined once per page on first use. `start` takes the
+         * element under a point in the WebView's pixels (the visual viewport, so pinch zoom counts) or the
+         * one in focus; `larger` steps to the nearest ancestor of another size, `smaller` back down.
+         * Each returns what the bar needs: a selector that matches the element alone, its name, its kind,
+         * and whether it can grow or shrink. The selector uses a hand-written id where there is one, else
+         * a short path of tags and classes that don't look generated (state classes and hashes change),
+         * with `:nth-of-type` only where siblings would match too.
+         */
+        const val PICKER_SCRIPT = """
+(() => {
+  if (window.__shrimplPicker) return;
+  const STATE = /^(active|current|selected|open|opened|closed|show|shown|hidden|visible|hover|focus|focused|disabled|expanded|collapsed|loading|loaded|(is|has)-.*)$/i;
+  const MIXED = /(?=[A-Za-z]*\d)(?=\d*[A-Za-z])[A-Za-z0-9]{5,}/;
+  const GENERATED = /^(css|sc|jsx|svelte|emotion|tw)-/i;
+  let current = null, stack = [], box = null, frame = 0;
+  const top = (el) => !el || el === document.body || el === document.documentElement;
+  const stable = (name, max) => name.length <= max && /^[A-Za-z][A-Za-z0-9_-]*${'$'}/.test(name) &&
+    !/\d{3,}/.test(name) && !MIXED.test(name) && !GENERATED.test(name);
+  const unique = (selector, el) => {
+    try {
+      const all = document.querySelectorAll(selector);
+      return all.length === 1 && all[0] === el;
+    } catch (e) {
+      return false;
+    }
+  };
+  const idOf = (el) => {
+    if (!el.id || !stable(el.id, 64)) return null;
+    const selector = '#' + CSS.escape(el.id);
+    return document.querySelectorAll(selector).length === 1 ? selector : null;
+  };
+  const step = (el) => {
+    let selector = CSS.escape(el.localName);
+    Array.from(el.classList).filter((c) => stable(c, 40) && !STATE.test(c)).slice(0, 3)
+      .forEach((c) => { selector += '.' + CSS.escape(c); });
+    const parent = el.parentElement;
+    if (!parent) return selector;
+    let index = 0, position = 0, alike = 0;
+    for (const sibling of parent.children) {
+      if (sibling.localName !== el.localName) continue;
+      index++;
+      if (sibling === el) position = index;
+      try { if (sibling.matches(selector)) alike++; } catch (e) { alike++; }
+    }
+    return alike > 1 ? selector + ':nth-of-type(' + position + ')' : selector;
+  };
+  const selectorFor = (el) => {
+    const own = idOf(el);
+    if (own && unique(own, el)) return own;
+    const parts = [];
+    for (let node = el; node && node !== document.documentElement; node = node.parentElement) {
+      if (node === document.body) { parts.unshift('body'); break; }
+      const anchor = node !== el ? idOf(node) : null;
+      if (anchor) { parts.unshift(anchor); break; }
+      parts.unshift(step(node));
+      const selector = parts.join(' > ');
+      if (unique(selector, el)) return selector;
+    }
+    const selector = parts.join(' > ');
+    return unique(selector, el) ? selector : null;
+  };
+  const kindOf = (el) => {
+    const role = el.getAttribute('role') || '';
+    const tag = el.localName;
+    if (tag === 'dialog' || role === 'dialog' || role === 'alertdialog') return 'dialog';
+    if (tag === 'img' || tag === 'picture' || tag === 'svg' || role === 'img') return 'image';
+    if (tag === 'video') return 'video';
+    if (tag === 'iframe' || tag === 'frame' || tag === 'embed' || tag === 'object') return 'frame';
+    if (tag === 'nav' || role === 'navigation') return 'navigation';
+    if (tag === 'aside' || role === 'complementary') return 'sidebar';
+    if (tag === 'header' || role === 'banner') return 'header';
+    if (tag === 'footer' || role === 'contentinfo') return 'footer';
+    if (tag === 'form' || role === 'form') return 'form';
+    if (tag === 'button' || role === 'button') return 'button';
+    if (tag === 'a') return 'link';
+    return 'element';
+  };
+  const nameOf = (el) => {
+    const own = el.getAttribute('aria-label') || el.getAttribute('alt') || el.getAttribute('title') || '';
+    if (own.trim()) return own;
+    return (el.innerText || el.textContent || '').trim().slice(0, 200);
+  };
+  const sameBox = (a, b) => a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;
+  const largerOf = (el) => {
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    for (let node = el.parentElement; !top(node); node = node.parentElement) {
+      if (!sameBox(node.getBoundingClientRect(), rect) || top(node.parentElement)) return node;
+    }
+    return null;
+  };
+  const draw = () => {
+    frame = 0;
+    if (!current || !box) return;
+    const r = current.getBoundingClientRect();
+    box.style.setProperty('left', r.left + 'px', 'important');
+    box.style.setProperty('top', r.top + 'px', 'important');
+    box.style.setProperty('width', r.width + 'px', 'important');
+    box.style.setProperty('height', r.height + 'px', 'important');
+  };
+  const schedule = () => { if (!frame) frame = requestAnimationFrame(draw); };
+  const outline = () => {
+    if (!box) {
+      box = document.createElement('div');
+      box.setAttribute('aria-hidden', 'true');
+      box.style.cssText = 'position:fixed!important;z-index:2147483647!important;pointer-events:none!important;' +
+        'box-sizing:border-box!important;margin:0!important;padding:0!important;display:block!important;' +
+        'border:2px solid #0B57D0!important;border-radius:4px!important;background:rgba(11,87,208,.18)!important;' +
+        'box-shadow:0 0 0 1px #FFFFFF!important;';
+      addEventListener('scroll', schedule, true);
+      addEventListener('resize', schedule);
+    }
+    if (!box.isConnected) document.documentElement.appendChild(box);
+    draw();
+  };
+  const clear = () => {
+    if (box) {
+      box.remove();
+      box = null;
+      removeEventListener('scroll', schedule, true);
+      removeEventListener('resize', schedule);
+    }
+    current = null;
+    stack = [];
+  };
+  const state = () => current && {
+    selector: selectorFor(current),
+    name: nameOf(current),
+    kind: kindOf(current),
+    larger: !!largerOf(current),
+    smaller: stack.length > 0,
+  };
+  window.__shrimplPicker = {
+    start(x, y, width, fromKey) {
+      clear();
+      let el = fromKey ? document.activeElement : null;
+      if (top(el)) {
+        const view = window.visualViewport;
+        const scale = (view ? view.width : innerWidth) / width;
+        el = document.elementFromPoint((view ? view.offsetLeft : 0) + x * scale, (view ? view.offsetTop : 0) + y * scale);
+      }
+      while (el instanceof SVGElement && el.ownerSVGElement) el = el.ownerSVGElement;
+      if (top(el)) return null;
+      current = el;
+      outline();
+      return state();
+    },
+    larger() {
+      const parent = largerOf(current);
+      if (parent) {
+        stack.push(current);
+        current = parent;
+        outline();
+      }
+      return state();
+    },
+    smaller() {
+      if (stack.length) {
+        current = stack.pop();
+        outline();
+      }
+      return state();
+    },
+    cancel() {
+      clear();
+      return null;
+    },
+  };
+})();
+"""
+    }
+}

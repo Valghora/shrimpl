@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### New
+
+- Hide parts of a site you don't want to see: right-click or press and hold, select Hide element, then Hide. App options lists what you hid, so you can show it again. Update your apps to get this.
+
 ### Changed
 
 - Your apps' App options no longer have the context menu switch: turn Shrimpl's context menu on or off on the app's edit page. Update your apps to get this.
