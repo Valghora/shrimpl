@@ -6,7 +6,7 @@ import java.net.URLDecoder
 
 /**
  * Platform-independent session logic: URL routing, text zoom, key bindings, context menus,
- * the wake state machine, user-agent selection, shortcut validation and color rules (docs/TEMPLATE_SPEC.md T2).
+ * the wake state machine, user-agent selection and shortcut validation (docs/TEMPLATE_SPEC.md T2); colors are [HexColor]'s.
  *
  * Threading: everything runs on the main thread except [classify], which WebView's network thread also
  * calls (T6.19). [classify] reads only the volatile [config], so a change made on the main thread
@@ -30,12 +30,26 @@ class DesktopSessionController(
     fun classify(url: String): UrlClass {
         val trimmed = url.trim()
         val scheme = schemeOf(trimmed) ?: return UrlClass.BLOCKED
+        return classifyParsed(scheme) { hostOf(trimmed) }
+    }
+
+    /**
+     * [classify] for a URL already split into [scheme] and [host], as WebView hands each request over
+     * (T6.19), so the network thread doesn't parse it again.
+     */
+    fun classify(scheme: String?, host: String?): UrlClass {
+        val lowerScheme = scheme?.lowercase() ?: return UrlClass.BLOCKED
+        return classifyParsed(lowerScheme) { host?.let(::normalHost) }
+    }
+
+    private inline fun classifyParsed(scheme: String, host: () -> String?): UrlClass {
         if (scheme in PASSTHROUGH_SCHEMES) return UrlClass.PASSTHROUGH
         if (scheme != "http" && scheme != "https") return UrlClass.SPECIAL_SCHEME
-        val host = hostOf(trimmed) ?: return UrlClass.BLOCKED
+        val name = host() ?: return UrlClass.BLOCKED
+        val domains = config.domains
         return when {
-            matchesAny(host, config.internalDomains) -> UrlClass.INTERNAL
-            matchesAny(host, config.oauthDomains) -> UrlClass.OAUTH
+            domains.internal.matches(name) -> UrlClass.INTERNAL
+            domains.oauth.matches(name) -> UrlClass.OAUTH
             else -> UrlClass.EXTERNAL
         }
     }
@@ -313,14 +327,6 @@ class DesktopSessionController(
             return (clamped - ZOOM_MIN + ZOOM_STEP / 2) / ZOOM_STEP * ZOOM_STEP + ZOOM_MIN
         }
 
-        // ----- Colors -----
-
-        /** Returns 0xRRGGBB for a valid "#RRGGBB" string, otherwise null ([HexColor.rgb]). */
-        fun parseHex(hex: String): Int? = HexColor.rgb(hex)
-
-        /** True when the WCAG contrast ratio against white is at least the ratio against black ([HexColor.isDark]). */
-        fun isDarkColor(hex: String): Boolean = HexColor.isDark(hex)
-
         private fun schemeOf(url: String): String? = SCHEME.find(url)?.groupValues?.get(1)?.lowercase()
 
         private fun hostOf(url: String): String? {
@@ -329,11 +335,10 @@ class DesktopSessionController(
             } catch (_: URISyntaxException) {
                 null
             }
-            return host?.lowercase()?.trimEnd('.')?.takeIf { it.isNotEmpty() }
+            return host?.let(::normalHost)
         }
 
-        private fun matchesAny(host: String, domains: List<String>): Boolean =
-            domains.any { host == it || host.endsWith(".$it") }
+        private fun normalHost(host: String): String? = host.lowercase().trimEnd('.').takeIf { it.isNotEmpty() }
 
         private fun intentFallbackUrl(intentUri: String): String? {
             val encoded = FALLBACK_URL.find(intentUri)?.groupValues?.get(1) ?: return null

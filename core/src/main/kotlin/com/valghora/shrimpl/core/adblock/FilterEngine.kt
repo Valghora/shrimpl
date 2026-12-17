@@ -33,6 +33,17 @@ class FilterEngine private constructor(
     fun shouldBlock(url: String, pageHost: String, thirdParty: Boolean): Boolean {
         val lower = url.lowercase()
         val host = hostOf(lower) ?: return false
+        return shouldBlock(url, lower, host, pageHost, thirdParty)
+    }
+
+    /**
+     * [shouldBlock] for a request whose [host] the caller already has, as WebView hands each request
+     * over (T6.19), so the URL isn't parsed again.
+     */
+    fun shouldBlock(url: String, host: String, pageHost: String, thirdParty: Boolean): Boolean =
+        shouldBlock(url, url.lowercase(), host.lowercase(), pageHost, thirdParty)
+
+    private fun shouldBlock(url: String, lower: String, host: String, pageHost: String, thirdParty: Boolean): Boolean {
         val request = Request(url, lower, host, pageHost.lowercase(), thirdParty, tokensOf(lower))
         val blockedByHost = hostListed(blockedHosts, host)
         val important = blocking.important(request)

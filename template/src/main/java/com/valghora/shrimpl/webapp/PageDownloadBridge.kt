@@ -20,13 +20,11 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.toColorInt
 import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.UrlClass
 import com.valghora.shrimpl.core.download.PageDownloads
 import com.valghora.shrimpl.core.download.PageFileSink
 import com.valghora.shrimpl.core.download.TransferEvent
-import com.valghora.shrimpl.core.profile.allowedOriginRules
 import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.Executors
@@ -67,13 +65,7 @@ class PageDownloadBridge(context: Context, private val controller: DesktopSessio
      * without them, page-made downloads keep showing the unsupported toast.
      */
     fun install(webView: WebView) {
-        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                WebViewCompat.addWebMessageListener(webView, BRIDGE, WebApp.profile.allowedOriginRules, listener)
-                WebViewCompat.addDocumentStartJavaScript(webView, SCRIPT, WebApp.profile.allowedOriginRules)
-            }
-        }
+        installBridge(webView, BRIDGE, SCRIPT, listener)
     }
 
     /**
@@ -196,12 +188,7 @@ class PageDownloadBridge(context: Context, private val controller: DesktopSessio
   var next = 0;
   var CHUNK = 524288;
   function post(message) { AndroidDownload.postMessage(JSON.stringify(message)); }
-  function encode(bytes) {
-    var s = '';
-    for (var i = 0; i < bytes.length; i += 32768) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
-    return btoa(s);
-  }
-  window.__shrimplSaveDownload = function (href) {
+""" + JS_ENCODE + """  window.__shrimplSaveDownload = function (href) {
     var id = ++next;
     var entry = pending.get(href) || { name: '' };
     pending.delete(href);

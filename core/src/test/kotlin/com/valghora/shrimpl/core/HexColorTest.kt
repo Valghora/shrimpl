@@ -20,7 +20,9 @@ class HexColorTest {
         assertFalse(HexColor.isValid("#GGGGGG"))
         assertFalse(HexColor.isValid("#1E1F2233"))
         assertEquals(0x1E1F22, HexColor.rgb("#1E1F22"))
+        assertEquals(0xFFFFFF, HexColor.rgb("#ffffff"))
         assertNull(HexColor.rgb("red"))
+        assertNull(HexColor.rgb(""))
     }
 
     @Test
@@ -37,8 +39,10 @@ class HexColorTest {
     @Test
     fun darkIsWhereWhiteContrastsBetter() {
         assertTrue(HexColor.isDark(0x000000))
+        assertTrue(HexColor.isDark("#1E1F22"))
         assertTrue(HexColor.isDark("#5865F2"))
         assertFalse(HexColor.isDark(0xFFFFFF))
+        assertFalse(HexColor.isDark("#FFEB3B"))
         assertFalse(HexColor.isDark("#777777"))
         assertThrows(IllegalArgumentException::class.java) { HexColor.isDark("nope") }
     }

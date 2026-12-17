@@ -30,6 +30,9 @@ enum class FilterList(val id: String, val url: String, val minRules: Int) {
             AdBlocking.ADS_AND_TRACKERS -> listOf(EASYLIST, EASYPRIVACY, WARNINGS)
         }
 
+        /** Whether an app with [level] and Hide app banners [appBanners] uses any list ([forSettings]). */
+        fun anyForSettings(level: AdBlocking, appBanners: Boolean): Boolean = level != AdBlocking.OFF || appBanners
+
         /** The lists an app with [level] and Hide app banners [appBanners] uses, each once. */
         fun forSettings(level: AdBlocking, appBanners: Boolean): List<FilterList> =
             forLevel(level) + listOfNotNull(APP_BANNERS.takeIf { appBanners })

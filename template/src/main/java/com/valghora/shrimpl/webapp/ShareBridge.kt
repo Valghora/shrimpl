@@ -6,10 +6,8 @@ import android.content.Intent
 import android.webkit.WebView
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.UrlClass
-import com.valghora.shrimpl.core.profile.allowedOriginRules
 import com.valghora.shrimpl.core.share.PageShare
 import com.valghora.shrimpl.core.share.ShareContent
 import org.json.JSONObject
@@ -30,13 +28,7 @@ class ShareBridge(private val activity: Activity, private val controller: Deskto
 
     /** Adds the listener and script to [webView] before its first load, if WebView supports both (T6.16). */
     fun install(webView: WebView) {
-        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                WebViewCompat.addWebMessageListener(webView, BRIDGE, WebApp.profile.allowedOriginRules, listener)
-                WebViewCompat.addDocumentStartJavaScript(webView, SCRIPT, WebApp.profile.allowedOriginRules)
-            }
-        }
+        installBridge(webView, BRIDGE, SCRIPT, listener)
     }
 
     /**
@@ -56,10 +48,7 @@ class ShareBridge(private val activity: Activity, private val controller: Deskto
         } catch (_: ActivityNotFoundException) {
             false
         }
-        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            reply.postMessage(JSONObject().put("id", content.id).put("ok", opened).toString())
-        }
+        reply.postToPage(JSONObject().put("id", content.id).put("ok", opened).toString())
     }
 
     private companion object {

@@ -14,10 +14,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.toColorInt
 import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.UrlClass
-import com.valghora.shrimpl.core.profile.allowedOriginRules
 import com.valghora.shrimpl.core.profile.notificationChannelId
 import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONException
@@ -40,14 +38,9 @@ class NotificationBridge(context: Context, private val controller: DesktopSessio
 
     /** Installs the listener and polyfill before the first load, if the WebView supports both (T7.1); else logs once. */
     fun install(webView: WebView) {
-        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                createChannel()
-                WebViewCompat.addWebMessageListener(webView, "AndroidNotify", WebApp.profile.allowedOriginRules, listener)
-                WebViewCompat.addDocumentStartJavaScript(webView, POLYFILL, WebApp.profile.allowedOriginRules)
-                return
-            }
+        if (installBridge(webView, "AndroidNotify", POLYFILL, listener)) {
+            createChannel()
+            return
         }
         if (!unsupportedLogged) {
             unsupportedLogged = true

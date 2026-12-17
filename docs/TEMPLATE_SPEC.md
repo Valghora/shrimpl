@@ -55,7 +55,8 @@ Constructed with a `ZoomStore`, a `UaStore` and a `SessionConfig` built from the
   Store intent: and https URLs) and `toggleTarget`.
 - g. `validateShortcuts()`: key names `KEYCODE_[A-Z0-9_]+`, non-blank labels, and no site shortcut
   or New Window shortcut that collides with a built-in from c.
-- h. `isDarkColor(hex)` (WCAG contrast against white >= against black) and `parseHex`.
+- h. Colors are `HexColor`'s, which Shrimpl's profile form shares: `isDark` (WCAG contrast against
+  white >= against black) and `rgb` (`#RRGGBB` only).
 
 Unit tests cover every branch with a fixed fixture config, including look-alike hosts
 (`notexample.com`, `example.com.evil.example`), user-info tricks and repeated key events.
@@ -291,11 +292,13 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     and the first plain MIME type from `types`, else a generic type so Android adds no extension.
   - One picker at a time; backing out rejects with AbortError.
   - Each picked file gets a handle key for this session (`FileAccessBridge`, main thread). The site
-    reads it with `getFile`, sent in 512 KiB parts with its name, type and modification time.
+    reads it with `getFile`, sent in 512 KiB parts with its name, type and modification time; at most
+    two parts wait to go to the page at once, so a large file isn't held in memory whole.
   - Saving back is silent: `createWritable` gives a WritableStream with `write`, `seek` and `truncate`
     (strings, buffers, Blobs and write commands; `keepExistingData` starts from the file). On close it
     sends the whole content in parts to a temporary file, then replaces the picked file (`wt`, else
-    `w`), so a failed save leaves it as it was.
+    `w`), so a failed save leaves it as it was. A save larger than 1 GiB fails with
+    QuotaExceededError, since its copy sits in the app's cache until then.
   - Permission queries answer "granted".
   - Handles don't survive a restart of the app: a handle the site kept elsewhere fails with
     NotFoundError, and the site asks again.
@@ -369,7 +372,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     colors.
   - Dark Reader reads the site's style sheets; those on other domains it asks the app for through a
     `WebMessageListener` (`AndroidDarkFetch`) on the internal origins, which fetches them off the main
-    thread without cookies, answering only with style sheets and images of at most 4 MB.
+    thread without cookies, answering only with style sheets and images of at most 4 MB, and only from
+    hosts whose addresses are all public (no loopback, private, link-local or carrier-grade NAT
+    address; redirects are checked the same way), so a page can't read the device's or a local
+    network's servers through it.
   - Changing it in App options reloads the page. Following the device, a change of the device's
     theme reaches the page at once, without a reload.
 - T6.22 Hide app banners (`profile.hideAppBanners`, off by default; the switch of App options, T5.8,

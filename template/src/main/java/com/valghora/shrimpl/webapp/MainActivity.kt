@@ -84,6 +84,7 @@ import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.CaptureChoice
 import com.valghora.shrimpl.core.DesktopSessionController
+import com.valghora.shrimpl.core.HexColor
 import com.valghora.shrimpl.core.HitType
 import com.valghora.shrimpl.core.KeyAction
 import com.valghora.shrimpl.core.MenuAction
@@ -92,6 +93,7 @@ import com.valghora.shrimpl.core.PermissionPlan
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.UrlClass
 import com.valghora.shrimpl.core.WakeEvent
+import com.valghora.shrimpl.core.adblock.FilterList
 import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.profile.allowedOriginRules
 import com.valghora.shrimpl.core.profile.newWindowShortcutSpec
@@ -333,7 +335,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * T3.1, T6.21: puts the wallpaper colors back after a night mode change. AppCompat applies a local
+     * Puts the wallpaper colors back after a night mode change (T3.1, T6.21). AppCompat applies a local
      * night mode by setting the theme again and forcing its style over the current one, which drops
      * the dynamic color overlay applied at start, so the app's menus and dialogs fell back to
      * Material's baseline purple whenever Dark mode differed from the device.
@@ -396,7 +398,7 @@ class MainActivity : AppCompatActivity() {
         else -> getColor(android.R.color.system_surface_container_light)
     }
 
-    private fun isDark(color: Int) = DesktopSessionController.isDarkColor("#%06X".format(color and 0xFFFFFF))
+    private fun isDark(color: Int) = HexColor.isDark(color and 0xFFFFFF)
 
     private fun barStyle(color: Int) = if (isDark(color)) SystemBarStyle.dark(TRANSPARENT) else SystemBarStyle.light(TRANSPARENT, TRANSPARENT)
 
@@ -520,7 +522,7 @@ class MainActivity : AppCompatActivity() {
     private val hidingListener: () -> Unit = { installHiding() }
 
     /**
-     * T6.20: swaps the document-start script for the current one, and hides the page already showing,
+     * Swaps the hiding script for the current one (T6.20), and hides the page already showing,
      * which a document-start script only reaches on its next load. Removing it on Off leaves the page
      * as it is until the reload that setting Ad blocking to Off makes.
      */
@@ -528,7 +530,7 @@ class MainActivity : AppCompatActivity() {
         if (!webViewAlive) return
         hidingScript?.remove()
         hidingScript = null
-        val on = WebApp.profile.adBlocking != AdBlocking.OFF || WebApp.profile.hideAppBanners
+        val on = FilterList.anyForSettings(WebApp.profile.adBlocking, WebApp.profile.hideAppBanners)
         val script = AdBlocker.hidingScript?.takeIf { on } ?: return
         // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
@@ -708,7 +710,7 @@ class MainActivity : AppCompatActivity() {
             backCallback.isEnabled = view.canGoBack()
         }
 
-        /** T6.7: the crashed WebView is removed and destroyed, and the activity recreated. */
+        /** Removes and destroys the crashed WebView and recreates the activity (T6.7). */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             Log.w(WebApp.profile.appId, "Renderer gone (crashed=${detail.didCrash()}); recreating")
             destroyMainWebView()
@@ -819,7 +821,7 @@ class MainActivity : AppCompatActivity() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
             request.isForMainFrame && popup.onNavigation(request.url.toString())
 
-        /** T6.19: popups block like the main window, judged against the main page's site. */
+        /** Blocks a popup's requests as the main window's, judged against the main page's site (T6.19). */
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
             AdBlocker.intercept(request, controller, pageHost)
 
@@ -1201,7 +1203,7 @@ class MainActivity : AppCompatActivity() {
     private var contextPopup: PopupWindow? = null
 
     /**
-     * T5.5: the app's context menu for what is at [x], [y] in the WebView (a link, an image), or false
+     * Shows the app's context menu (T5.5) for what is at [x], [y] in the WebView (a link, an image), or false
      * when there is nothing for it, so the page has the press: text selection and the site's own menu.
      */
     private fun showContextMenu(x: Float, y: Float): Boolean {
@@ -1233,7 +1235,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * T5.5: the menu on empty space, with App options alone, when the page found nothing under the
+     * Shows the menu on empty space (T5.5), with App options alone, when the page found nothing under the
      * press (EmptySpaceMenuBridge). Only while the app's own menu is on; Site leaves every press to it.
      */
     private fun showEmptySpaceMenu(x: Float, y: Float) {
@@ -1428,13 +1430,15 @@ class MainActivity : AppCompatActivity() {
     private var pageHost: String = WebApp.profile.startUrl.toUri().host.orEmpty()
 
     /**
-     * T6.19: service workers' requests go through the same filter; they have no page, so the start
+     * Puts service workers' requests through the same filter (T6.19); they have no page, so the start
      * address's host stands in for it. Process-wide, set by whichever window starts first.
      */
     private fun watchServiceWorkers() {
+        // The start URL is fixed for the build (live settings don't change it), so it is parsed once.
+        val startHost = WebApp.profile.startUrl.toUri().host.orEmpty()
         ServiceWorkerController.getInstance().setServiceWorkerClient(object : ServiceWorkerClient() {
             override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? =
-                AdBlocker.intercept(request, controller, WebApp.profile.startUrl.toUri().host.orEmpty())
+                AdBlocker.intercept(request, controller, startHost)
         })
     }
 
@@ -1517,7 +1521,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * T5.5: the template's context menu takes long presses and right-clicks only while it is on;
+     * Gives long presses and right-clicks to the template's context menu only while it is on (T5.5);
      * off, they reach the page, for text selection and the site's own menu.
      */
     private fun applyLinkMenu() {
@@ -1547,7 +1551,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * T5.9: the live settings Shrimpl has now. They already hold what the App options panel chose
+     * Takes the live settings Shrimpl has now (T5.9). They already hold what the App options panel chose
      * (docs/SHRIMPL_SPEC.md R11.9), so the panel's own choices give way to them.
      */
     private fun applyAnswer(answer: AppOptionsSender.Answer) {
@@ -1559,11 +1563,7 @@ class MainActivity : AppCompatActivity() {
         if (!webViewAlive) return
         val darkBefore = WebApp.profile.darkMode
         WebApp.takeLiveSettings(settings)
-        prefs.userChoice = null
-        prefs.linkMenuChoice = null
-        prefs.adBlockingChoice = null
-        prefs.darkModeChoice = null
-        prefs.appBannersChoice = null
+        prefs.clearPanelChoices()
         controller.pauseOnPowerSave(settings.pauseOnPowerSave)
         applyLinkMenu()
         if (settings.darkMode != darkBefore) applyDarkMode(reload = true)
@@ -1578,7 +1578,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * T6.21: the app's theme for the profile's dark mode, then the page's. The theme change reaches this
+     * Sets the app's theme for the profile's dark mode, then the page's (T6.21). The theme change reaches this
      * activity as a configuration change (it handles uiMode), so the header follows too.
      */
     private fun applyDarkMode(reload: Boolean) {
@@ -1586,7 +1586,7 @@ class MainActivity : AppCompatActivity() {
         darkTheme.apply(reload)
     }
 
-    /** T6.11: shows the site as [mode] asks, reloading the start URL when that changes the layout. */
+    /** Shows the site as [mode] asks, reloading the start URL when that changes the layout (T6.11). */
     private fun switchSite(mode: UaMode) {
         if (mode == resolvedMode) return
         resolvedMode = mode
@@ -1646,7 +1646,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * T6.2: writes cookies to disk on [cookieWriter], since `flush()` blocks its caller on file I/O
+     * Writes cookies to disk on [cookieWriter] (T6.2), since `flush()` blocks its caller on file I/O
      * (anr-audit-and-fix skill).
      */
     private fun flushCookies() {
