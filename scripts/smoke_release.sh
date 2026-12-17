@@ -9,7 +9,8 @@
 # Every APK is Shrimpl's release package, so each install replaces the one before.
 set -uo pipefail
 
-export ANDROID_HOME="$(realpath -m "${ANDROID_HOME:-/opt/android-sdk}")"
+ANDROID_HOME="$(realpath -m "${ANDROID_HOME:-/opt/android-sdk}")"
+export ANDROID_HOME
 ADB="$ANDROID_HOME/platform-tools/adb"
 OUT="${EMULATOR_DIR:-$PWD/emulator-out}"
 PACKAGE=com.valghora.shrimpl
@@ -29,7 +30,7 @@ for apk in "$@"; do
   sleep "$SETTLE_SECONDS"
   "$ADB" logcat -d -v threadtime > "$OUT/$name-logcat.txt" 2>&1
   "$ADB" exec-out screencap -p > "$OUT/$name.png" 2>/dev/null
-  if ! "$ADB" shell pidof "$PACKAGE" >/dev/null || "$ADB" logcat -d -b crash | grep -q "Process: $PACKAGE"; then
+  if ! "$ADB" shell pidof "$PACKAGE" >/dev/null || grep -q "Process: $PACKAGE" <<<"$("$ADB" logcat -d -b crash)"; then
     echo "::error::$name crashed or stopped after launch; see $name-logcat.txt in instrumented-results"
     "$ADB" logcat -d -b crash | tail -40
     fail=1

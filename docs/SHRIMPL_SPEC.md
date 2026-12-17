@@ -651,9 +651,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
 ## R12 Repository, CI and releases
 
 - R12.1 The repository builds exactly two apps, the template and Shrimpl (in a build for each
-  store, R12.8), from `:core`, `:template` and `:shrimpl`. Developer scripts: `scripts/setup_android_sdk.sh` (SDK and tool check),
-  `scripts/check_native_code.sh` (R0), and `scripts/dev/` (placeholder icons, Public Suffix List
-  refresh).
+  store, R12.8), from `:core`, `:template` and `:shrimpl`. Developer scripts are in `scripts/`:
+  setup (`scripts/setup_agent_env.sh`, `scripts/setup_android_sdk.sh`), the Verify checks of AGENTS.md
+  and the workflows' helpers.
   *Outside code:* the repository layout and `scripts/`.
 - R12.2 CI (`.github/workflows/android.yml`) runs by hand, never on a push: on a branch when it is
   about to merge into develop, and on develop before a release (R12.5); and on pull requests from
@@ -705,8 +705,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     passed, run by hand, on a commit with the same files, or on one of the 20 commits before it when
     only documentation changed since. A pull request into `develop` needs the Android workflow the same
     way.
-  *Outside code:* the workflow in AGENTS.md, `.github/workflows/android.yml`, `scripts/verified_commit.sh`,
-  `scripts/verified_tree.sh`.
+  *Outside code:* the workflow in AGENTS.md, `.github/workflows/android.yml`, `scripts/verified_commit.sh`.
 - R12.6 The Release workflow publishes a release when run by hand on `main`; until F-Droid builds
   Shrimpl as it is published (docs/fdroid/README.md), a merge into main doesn't run it. Run as a
   pre-release, the release reaches no one: `releases/latest` (R14.1) and Obtainium skip it, while
@@ -726,7 +725,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   artifacts must match their recorded checksums (`gradle/release-verification-metadata.xml`). Only the job that publishes can write to the repository, and every action the workflows use
   is pinned to a full commit hash. When no release is published yet, the notes read `Initial Release`. The key exists only in the job's temporary directory.
   *Outside code:* `.github/workflows/release.yml`, `scripts/release_notes.sh`,
-  `scripts/check_signing_blocks.sh`, `scripts/verified_commit.sh`, `scripts/verified_tree.sh`.
+  `scripts/check_signing_blocks.sh`, `scripts/verified_commit.sh`.
 - R12.7 The F-Droid workflow, run by hand, builds the commit the way F-Droid will and fails when
   F-Droid's build wouldn't match ours (docs/fdroid/README.md). It builds Shrimpl's release APK as the
   Release workflow does, signed with a key made for the run, and checks it as that workflow does (R0,

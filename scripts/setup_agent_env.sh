@@ -25,7 +25,7 @@ fi
 git config core.hooksPath .githooks
 
 java_bin="${JAVA_HOME:+$JAVA_HOME/bin/}java"
-if ! "$java_bin" -version 2>&1 | grep -qE 'version "(2[1-9]|[3-9][0-9])'; then
+if ! grep -qE 'version "(2[1-9]|[3-9][0-9])' <<<"$("$java_bin" -version 2>&1)"; then
   echo "setup_agent_env: Shrimpl needs a JDK 21 or later on PATH or in JAVA_HOME" >&2
   exit 1
 fi
@@ -48,6 +48,11 @@ else
   sed -i '/^# >>> shrimpl setup_agent_env >>>$/,/^# <<< shrimpl setup_agent_env <<<$/d' "$HOME/.bashrc"
   printf '# >>> shrimpl setup_agent_env >>>\n%s\n# <<< shrimpl setup_agent_env <<<\n' "$exports" >> "$HOME/.bashrc"
 fi
+
+# scripts/check_rules.sh runs shellcheck where it is installed; CI's runners have it, cloud containers
+# don't. Best-effort, like the warm-up below.
+command -v shellcheck >/dev/null || python3 -m pip install -q --user shellcheck-py >/dev/null 2>&1 ||
+  echo "setup_agent_env: couldn't install shellcheck; check_rules.sh will skip the scripts" >&2
 
 # Download the Gradle distribution, plugins and the template's dependencies, so they're cached
 # with the machine. Best-effort: a broken work-in-progress build script must not block a session.

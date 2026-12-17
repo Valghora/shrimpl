@@ -221,6 +221,15 @@ differ; local builds don't verify either. After a Shevery update, regenerate it:
 `com.hamondev.shevery.api` components were written, copy the result back with its comment, and
 delete the copy (git ignores it).
 
+## Bundled data
+
+Shrimpl bundles Mozilla's Public Suffix List (`shrimpl/src/main/assets/discovery/public_suffix_list.dat`)
+to tell a site's domains apart. Refresh it now and then, as its own commit that raises Shrimpl's version:
+
+```bash
+curl -fsSL https://publicsuffix.org/list/public_suffix_list.dat -o shrimpl/src/main/assets/discovery/public_suffix_list.dat
+```
+
 ## Debug APK size
 
 AGP packages debug APKs incrementally and leaves replaced entries' space behind as gaps: after many
