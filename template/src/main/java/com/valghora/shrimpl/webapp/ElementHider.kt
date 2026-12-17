@@ -26,7 +26,6 @@ import com.valghora.shrimpl.core.UrlClass
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.adblock.HiddenElements
 import com.valghora.shrimpl.core.profile.allowedOriginRules
-import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -166,27 +165,6 @@ class ElementHider(
         webView.tapHandler = null
         back.isEnabled = false
         webView.requestFocus()
-    }
-
-    /**
-     * Hands [onResult] the selectors of [list] that match nothing on the page showing (T5.11), on the
-     * main thread; none when the page isn't one of the app's own sites, or nothing is hidden.
-     */
-    fun findMissing(list: List<HiddenElement>, onResult: (Set<String>) -> Unit) {
-        if (list.isEmpty() || controller.classify(webView.url.orEmpty()) != UrlClass.INTERNAL) {
-            onResult(emptySet())
-            return
-        }
-        val selectors = JSONArray(list.map { it.selector }).toString()
-        webView.evaluateJavascript(MISSING_SCRIPT.replace("\$SELECTORS", selectors)) { result ->
-            val missing = try {
-                val array = JSONArray(result ?: "[]")
-                (0 until array.length()).map(array::getString).toSet()
-            } catch (_: JSONException) {
-                emptySet()
-            }
-            onResult(missing)
-        }
     }
 
     // ----- The user's rules (T6.20) -----
@@ -329,17 +307,6 @@ class ElementHider(
             "link" -> R.string.hide_kind_link
             else -> R.string.hide_kind_element
         }
-
-        /** The selectors in `${'$'}SELECTORS` that match nothing on the page (T5.11); a broken one counts as missing. */
-        const val MISSING_SCRIPT = """
-(() => ${'$'}SELECTORS.filter((s) => {
-  try {
-    return !document.querySelector(s);
-  } catch (e) {
-    return true;
-  }
-}))();
-"""
 
         /**
          * Keeps the user's rules (T6.20) in one stylesheet per page, replaced when the list changes, so

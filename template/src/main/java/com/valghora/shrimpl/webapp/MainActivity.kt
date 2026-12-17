@@ -1622,16 +1622,11 @@ class MainActivity : AppCompatActivity() {
     /** Opens the Hidden elements page (T5.11), marking what the page showing doesn't have. */
     private fun showHiddenElements() {
         hiddenPage?.dismiss()
-        val list = WebApp.profile.hiddenElements
-        elementHider.findMissing(list) { missing ->
-            if (isFinishing || isDestroyed) return@findMissing
-            val actions = HiddenElementsPage.Actions(
-                showAgain = { element -> changeHiddenElements(HiddenElements.remove(WebApp.profile.hiddenElements, element.selector)) },
-            )
-            hiddenPage?.dismiss()
-            hiddenPage = HiddenElementsPage.show(this, list, missing, actions).apply {
-                setOnDismissListener { if (hiddenPage === it) hiddenPage = null }
-            }
+        val actions = HiddenElementsPage.Actions(
+            showAgain = { element -> changeHiddenElements(HiddenElements.remove(WebApp.profile.hiddenElements, element.selector)) },
+        )
+        hiddenPage = HiddenElementsPage.show(this, WebApp.profile.hiddenElements, actions).apply {
+            setOnDismissListener { if (hiddenPage === it) hiddenPage = null }
         }
     }
 

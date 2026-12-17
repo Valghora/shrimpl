@@ -34,7 +34,6 @@
     <string name="hidden_empty">Nothing is hidden. To hide part of a page, right-click it or press and hold it, then select Hide element.</string>
     <string name="hidden_show_again">Show again</string>
     <!-- Under an element whose selector matched nothing on the page showing when the page opened. -->
-    <string name="hidden_not_found">Not found on the last page shown</string>
     <!-- Show again as a screen reader hears it; %1$s is the element's label. -->
     <string name="hidden_show_again_named">Show again: %1$s</string>
 

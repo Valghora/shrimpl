@@ -158,7 +158,7 @@ class HideElementTest {
     }
 
     @Test
-    fun theHiddenElementsPageMarksWhatThePageLacksAndShowsAnElementAgain() {
+    fun theHiddenElementsPageListsWhatIsHiddenAndShowsAnElementAgain() {
         val hidden = listOf(HiddenElement("#banner", "Banner"), HiddenElement("#gone", "Gone"))
         withProfile(profile(hidden)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -170,7 +170,6 @@ class HideElementTest {
                 tapPanelRow(R.string.hidden_elements)
                 assertTrue("the page didn't open", awaitText("Banner"))
                 assertTrue(awaitText("Gone"))
-                assertEquals("one element isn't on the page", 1, device.findObjects(By.text(context.getString(R.string.hidden_not_found))).size)
 
                 device.findObject(By.desc(context.getString(R.string.hidden_show_again_named, "Banner"))).click()
                 awaitHidden(driver, "banner", hidden = false)

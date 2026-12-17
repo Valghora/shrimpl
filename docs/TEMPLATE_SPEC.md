@@ -250,9 +250,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Titled "Hidden elements"; a bottom sheet in a window narrower than 600 dp, a dialog in a wider
     one, in the app's own theme, as App options is.
   - Each row shows the element's label and an X, a 48 dp icon button with the tooltip "Show again",
-    which shows the element again and which screen readers hear as "Show again:" and the label. When the page opens, it checks each selector against the page showing (one of the
-    app's own sites); one that matches nothing there gets "Not found on the last page shown" under its
-    label, since a site's redesign can leave a selector that no longer matches anything. Changes apply to the page showing at once, without a reload.
+    which shows the element again and which screen readers hear as "Show again:" and the label.
+    Changes apply to the page showing at once, without a reload.
   - With nothing hidden it says "Nothing is hidden. To hide part of a page, right-click it or press
     and hold it, then select Hide element.", a polite live region, so it is heard when the last row
     goes.
