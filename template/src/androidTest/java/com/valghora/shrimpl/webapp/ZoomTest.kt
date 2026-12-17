@@ -18,7 +18,8 @@ import kotlin.math.roundToInt
 
 /**
  * Zoom (docs/TEMPLATE_SPEC.md T5.7): App options' zoom row and Ctrl+=, Ctrl+- and Ctrl+0 zoom a page laid
- * out at the window's width as a desktop browser does, so it reflows; the zoom is kept across launches.
+ * out at the window's width as a desktop browser does, so it reflows; the zoom is kept across launches,
+ * and a zoom change ends a pinch.
  * In a wide overview (desktop on a phone) the page keeps fitting the window and its text zooms instead.
  */
 @RunWith(AndroidJUnit4::class)
@@ -58,6 +59,12 @@ class ZoomTest {
     private fun closePanel() {
         tapText(context.getString(R.string.action_done))
         device.wait(Until.gone(By.text(context.getString(R.string.app_options))), 10_000)
+    }
+
+    private fun webViewIn(view: android.view.View): android.webkit.WebView? = when (view) {
+        is android.webkit.WebView -> view
+        is android.view.ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { webViewIn(view.getChildAt(it)) }
+        else -> null
     }
 
     private fun percent(zoom: Int) = context.getString(R.string.option_zoom_percent, zoom)
@@ -108,15 +115,9 @@ class ZoomTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 val page = PageDriver(scenario).also { it.loadTestPage() }
                 page.awaitWidth((full / 1.25).roundToInt(), "the zoom to be kept after the app closed")
-                // A reloaded page keeps its scale in WebView; zooming out must still shrink it.
-                page.js("window.beforeReload = true; 0")
-                awaitFocus(scenario)
-                pressCtrl(KeyEvent.KEYCODE_R)
-                page.awaitJs(
-                    "window.beforeReload === undefined && document.readyState === 'complete' && document.getElementById('marker') !== null",
-                    "Ctrl+R to reload the page",
-                )
-                page.awaitWidth((full / 1.25).roundToInt(), "the zoom to hold after a reload")
+                // A pinch, like a reload, leaves the page at a scale of its own; zooming out must still shrink it.
+                scenario.onActivity { activity -> webViewIn(activity.window.decorView)?.zoomBy(1.5f) }
+                page.awaitJs("visualViewport.scale > 1.5", "the pinch to magnify the page")
                 openPanel(scenario)
                 tapText(percent(125))
                 assertTrue("the percentage doesn't reset the zoom", awaitText(percent(100)))
