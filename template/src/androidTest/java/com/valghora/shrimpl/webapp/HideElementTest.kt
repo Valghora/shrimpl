@@ -83,7 +83,7 @@ class HideElementTest {
         withProfile(profile()) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
-                val driver = PageDriver(scenario).also { it.loadTestPage(page) }
+                val driver = PageDriver(scenario).also { it.loadTestPage(page, atOrigin = true) }
                 startFromMenu(driver, "#report")
                 tapText(context.getString(R.string.hide_action))
                 awaitHidden(driver, "report")
@@ -102,7 +102,7 @@ class HideElementTest {
         withProfile(profile()) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
-                val driver = PageDriver(scenario).also { it.loadTestPage(page) }
+                val driver = PageDriver(scenario).also { it.loadTestPage(page, atOrigin = true) }
                 startFromMenu(driver, "#offer")
                 tapText(context.getString(R.string.hide_larger))
                 // Larger reached the top: only Smaller goes on from the banner, whose parent is the page's body.
@@ -113,7 +113,7 @@ class HideElementTest {
                 awaitHidden(driver, "banner")
                 assertEquals(listOf("#banner"), SessionPrefs(context).hiddenElementsChoice?.map { it.selector })
 
-                driver.loadTestPage(page)
+                driver.loadTestPage(page, atOrigin = true)
                 assertTrue("the banner showed on the next load", hidden(driver, "banner"))
                 assertTrue("something else was hidden", !hidden(driver, "report"))
             }
@@ -125,7 +125,7 @@ class HideElementTest {
         withProfile(profile()) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
-                val driver = PageDriver(scenario).also { it.loadTestPage(page) }
+                val driver = PageDriver(scenario).also { it.loadTestPage(page, atOrigin = true) }
                 startFromMenu(driver, "#report")
                 assertEquals("the outline isn't on the page", "true", driver.js("document.documentElement.lastElementChild !== document.body"))
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ESCAPE)
@@ -142,7 +142,7 @@ class HideElementTest {
         withProfile(profile()) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
-                val driver = PageDriver(scenario).also { it.loadTestPage(page) }
+                val driver = PageDriver(scenario).also { it.loadTestPage(page, atOrigin = true) }
                 driver.js("window.__clicked = false; document.getElementById('words').addEventListener('click', () => { window.__clicked = true; }); 0")
                 openPanel(scenario)
                 tapPanelRow(R.string.option_pick_element)
@@ -162,7 +162,7 @@ class HideElementTest {
         withProfile(profile(hidden)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
-                val driver = PageDriver(scenario).also { it.loadTestPage(page) }
+                val driver = PageDriver(scenario).also { it.loadTestPage(page, atOrigin = true) }
                 assertTrue("the banner shows", hidden(driver, "banner"))
                 openPanel(scenario)
                 assertTrue(device.hasObject(By.descStartsWith(context.getString(R.string.hidden_elements))))
