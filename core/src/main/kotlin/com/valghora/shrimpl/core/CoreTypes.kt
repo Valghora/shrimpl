@@ -83,7 +83,7 @@ enum class HitType { ANCHOR, IMAGE_ANCHOR, IMAGE, OTHER }
 enum class MenuAction { APP_OPTIONS, COPY_LINK, OPEN_LINK, SAVE_IMAGE }
 
 /** A switch of the App options panel (T5.8), in the panel's order. */
-enum class AppOption { AD_BLOCKING, APP_BANNERS, DESKTOP_SITE, DARK_MODE, LINK_MENU }
+enum class AppOption { AD_BLOCKING, APP_BANNERS, DESKTOP_SITE, DARK_MODE }
 
 /** A change of the workspace's wake state (T8.3); NONE when nothing changed. */
 enum class WakeEvent { SLEEP, WAKE, NONE }
@@ -123,9 +123,6 @@ interface UaStore {
 
 /** What the App options panel's other switches changed (T5.8); null is the profile's setting. */
 interface OptionStore {
-    /** The Context menu switch (T5.5). */
-    var linkMenuChoice: Boolean?
-
     /** The Ad blocking choice (T6.19): the level it set. */
     var adBlockingChoice: AdBlocking?
 
@@ -141,7 +138,6 @@ interface OptionStore {
 
 /** An [OptionStore] that keeps nothing, for sessions without the panel. */
 class UnsavedOptions(
-    override var linkMenuChoice: Boolean? = null,
     override var optionsBuild: Long? = null,
     override var adBlockingChoice: AdBlocking? = null,
     override var darkModeChoice: DarkMode? = null,

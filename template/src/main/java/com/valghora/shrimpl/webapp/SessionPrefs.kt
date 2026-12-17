@@ -29,10 +29,6 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
         get() = prefs.getBoolean(KEY_UA_LEARNED_DESKTOP, false)
         set(value) = prefs.edit { putBoolean(KEY_UA_LEARNED_DESKTOP, value) }
 
-    override var linkMenuChoice: Boolean?
-        get() = if (prefs.contains(KEY_LINK_MENU)) prefs.getBoolean(KEY_LINK_MENU, false) else null
-        set(value) = prefs.edit { if (value == null) remove(KEY_LINK_MENU) else putBoolean(KEY_LINK_MENU, value) }
-
     override var adBlockingChoice: AdBlocking?
         get() = prefs.getString(KEY_AD_BLOCKING, null)?.let { name -> AdBlocking.entries.firstOrNull { it.name == name } }
         set(value) = prefs.edit { if (value == null) remove(KEY_AD_BLOCKING) else putString(KEY_AD_BLOCKING, value.name) }
@@ -51,7 +47,8 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
 
     /**
      * Forgets what the App options panel chose (T5.9), in one write and only when there is something to
-     * forget: it runs each time the app comes to the foreground.
+     * forget: it runs each time the app comes to the foreground. [KEY_LINK_MENU] is a choice older builds'
+     * panel could make, removed here like the others.
      */
     fun clearPanelChoices() {
         val keys = listOf(KEY_UA_CHOICE, KEY_LINK_MENU, KEY_AD_BLOCKING, KEY_DARK_MODE, KEY_APP_BANNERS).filter(prefs::contains)

@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Your apps' App options no longer have the context menu switch: turn Shrimpl's context menu on or off on the app's edit page. Update your apps to get this.
 - With Selecting fixes first on, tapping an app that isn't installed reinstalls it.
 - Searching for a site takes less time: Shrimpl reads the site's files and checks its page side by side.
 - Icons of apps that aren't installed show at once when you scroll back to them, and take less memory.
