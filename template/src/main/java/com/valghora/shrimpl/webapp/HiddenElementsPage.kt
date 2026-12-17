@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
+import androidx.core.view.isNotEmpty
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
@@ -89,7 +90,7 @@ object HiddenElementsPage {
             isVisible = list.isNotEmpty()
         }
         fun emptied() {
-            if (rows.childCount > 0) return
+            if (rows.isNotEmpty()) return
             empty.isVisible = true
             showAll.isVisible = false
         }

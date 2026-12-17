@@ -12,9 +12,9 @@ import org.junit.runner.RunWith
 
 /**
  * The context menu (docs/TEMPLATE_SPEC.md T5.5): a long press on a link opens the app's own menu with
- * App options first and the link's actions after it, App options opens the panel (T5.8), a long press
- * on empty space opens the menu with App options alone, and a long press on plain text opens nothing,
- * so the page keeps it for text selection.
+ * App options first, the link's actions after it and Hide element (T5.10) last, App options opens the
+ * panel (T5.8), a long press on empty space opens the menu with App options and Hide element, and a
+ * long press on plain text opens nothing, so the page keeps it for text selection.
  */
 @RunWith(AndroidJUnit4::class)
 class ContextMenuTest {
@@ -36,6 +36,8 @@ class ContextMenuTest {
                 val options = device.findObject(By.text(context.getString(R.string.app_options)))
                 val copy = device.findObject(By.text(context.getString(R.string.menu_copy_link)))
                 assertTrue("App options isn't above the link's actions", options.visibleBounds.top < copy.visibleBounds.top)
+                val hide = device.findObject(By.text(context.getString(R.string.menu_hide_element)))
+                assertTrue("Hide element isn't below the link's actions", hide.visibleBounds.top > copy.visibleBounds.top)
                 // As wide as its longest item, within Material's 280 dp: not stretched to the screen's edge.
                 val maxWidth = (280 * context.resources.displayMetrics.density).toInt()
                 assertTrue("the menu is ${options.visibleBounds.width()} px wide", options.visibleBounds.width() <= maxWidth)
@@ -58,12 +60,13 @@ class ContextMenuTest {
     }
 
     @Test
-    fun aLongPressOnEmptySpaceOpensTheMenuWithAppOptionsAlone() {
+    fun aLongPressOnEmptySpaceOpensTheMenuWithAppOptionsAndHideElement() {
         withProfile(WebApp.profile.copy(nativeContextMenu = true)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 PageDriver(scenario).also { it.loadTestPage(page) }.longPress("#blank")
                 assertTrue("no menu on empty space", awaitText(context.getString(R.string.app_options)))
+                assertTrue("no Hide element on empty space", device.hasObject(By.text(context.getString(R.string.menu_hide_element))))
                 assertFalse("link actions on empty space", device.hasObject(By.text(context.getString(R.string.menu_copy_link))))
                 device.pressBack()
             }

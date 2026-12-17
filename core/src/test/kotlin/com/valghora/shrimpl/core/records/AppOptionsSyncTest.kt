@@ -3,13 +3,15 @@ package com.valghora.shrimpl.core.records
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.Profile
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
  * What App options sends to Shrimpl (R11.9, T5.8): the Desktop site (T6.11) and Context menu (T5.5)
- * switches, and the live settings (R11.10, T5.9) with ad blocking (T6.19) and dark mode (T6.21).
+ * switches, the hidden elements (T5.10), and the live settings (R11.10, T5.9) with ad blocking (T6.19)
+ * and dark mode (T6.21).
  */
 class AppOptionsSyncTest {
     private val profile = Profile(
@@ -73,5 +75,17 @@ class AppOptionsSyncTest {
         assertEquals(UaMode.MOBILE, com.valghora.shrimpl.core.profile.ProfileForm.from(auto, largeOrPc = false).userAgentMode)
         val chosen = profile.copy(userAgentMode = UaMode.MOBILE)
         assertEquals(UaMode.MOBILE, com.valghora.shrimpl.core.profile.ProfileForm.from(chosen, largeOrPc = true).userAgentMode)
+    }
+
+    @Test
+    fun hiddenElementsReplaceTheListAndAreALiveSetting() {
+        val list = listOf(HiddenElement("#banner", "Banner"), HiddenElement(".promo", "Promo"))
+        val withList = profile.copy(hiddenElements = list)
+        assertEquals(list, AppOptionsSync.apply(profile, null, null, hiddenElements = list).hiddenElements)
+        assertEquals(emptyList<HiddenElement>(), AppOptionsSync.apply(withList, null, null, hiddenElements = emptyList()).hiddenElements)
+        assertEquals("a list not sent leaves the record's", list, AppOptionsSync.apply(withList, null, null).hiddenElements)
+        assertEquals(false, LiveSettings.needsRebuild(profile, withList))
+        assertEquals(list, LiveSettings.of(withList).hiddenElements)
+        assertEquals(withList, LiveSettings.of(withList).applyTo(profile))
     }
 }

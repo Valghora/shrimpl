@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.core
 
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -263,13 +264,25 @@ class DesktopSessionControllerTest {
     fun mapsHitTypesToMenuActions() {
         val c = controller()
         val options = MenuAction.APP_OPTIONS
-        assertEquals(listOf(options, MenuAction.COPY_LINK, MenuAction.OPEN_LINK), c.contextMenuActions(HitType.ANCHOR))
+        val hide = MenuAction.HIDE_ELEMENT
+        assertEquals(listOf(options, MenuAction.COPY_LINK, MenuAction.OPEN_LINK, hide), c.contextMenuActions(HitType.ANCHOR))
         assertEquals(
-            listOf(options, MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE),
+            listOf(options, MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE, hide),
             c.contextMenuActions(HitType.IMAGE_ANCHOR),
         )
-        assertEquals(listOf(options, MenuAction.SAVE_IMAGE), c.contextMenuActions(HitType.IMAGE))
+        assertEquals(listOf(options, MenuAction.SAVE_IMAGE, hide), c.contextMenuActions(HitType.IMAGE))
         assertTrue("no menu, so the page has the press", c.contextMenuActions(HitType.OTHER).isEmpty())
+        assertEquals(listOf(options, hide), c.emptySpaceMenuActions())
+    }
+
+    @Test
+    fun dividersSetThePagesActionsAndHideElementApart() {
+        val c = controller()
+        val link = c.contextMenuActions(HitType.ANCHOR)
+        assertEquals(listOf(false, true, false, true), link.map { c.dividerBefore(it, link) })
+        val empty = c.emptySpaceMenuActions()
+        assertEquals(listOf(false, true), empty.map { c.dividerBefore(it, empty) })
+        assertFalse("an action not in the menu has no divider", c.dividerBefore(MenuAction.SAVE_IMAGE, link))
     }
 
     // ----- App options (T5.8) -----
@@ -277,12 +290,13 @@ class DesktopSessionControllerTest {
     @Test
     fun appOptionsOfferDesktopSiteOnlyWithTheToggle() {
         val c = controller()
+        val hiding = listOf(AppOption.PICK_ELEMENT, AppOption.HIDDEN_ELEMENTS)
         assertEquals(
-            listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DESKTOP_SITE, AppOption.DARK_MODE),
+            listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DESKTOP_SITE, AppOption.DARK_MODE) + hiding,
             c.appOptions(uaToggle = true),
         )
         assertEquals(
-            listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DARK_MODE),
+            listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DARK_MODE) + hiding,
             c.appOptions(uaToggle = false),
         )
     }
@@ -302,7 +316,13 @@ class DesktopSessionControllerTest {
     @Test
     fun aNewBuildForgetsThePanelsChoices() {
         val ua = FakeUaStore(userChoice = UaMode.DESKTOP)
-        val options = UnsavedOptions(optionsBuild = 3, adBlockingChoice = AdBlocking.ADS, darkModeChoice = DarkMode.DARK, appBannersChoice = true)
+        val options = UnsavedOptions(
+            optionsBuild = 3,
+            adBlockingChoice = AdBlocking.ADS,
+            darkModeChoice = DarkMode.DARK,
+            appBannersChoice = true,
+            hiddenElementsChoice = listOf(HiddenElement("#ad", "Ad")),
+        )
         val c = DesktopSessionController(FakeZoomStore(), ua, fixture, optionStore = options)
         c.startBuild(3)
         assertEquals(UaMode.DESKTOP, ua.userChoice)
@@ -312,6 +332,7 @@ class DesktopSessionControllerTest {
         assertNull(options.adBlockingChoice)
         assertNull(options.darkModeChoice)
         assertNull(options.appBannersChoice)
+        assertNull(options.hiddenElementsChoice)
         assertEquals(4L, options.optionsBuild)
     }
 

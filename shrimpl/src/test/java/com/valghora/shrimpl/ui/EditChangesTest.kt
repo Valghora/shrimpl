@@ -14,8 +14,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import com.valghora.shrimpl.MainActivity
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -125,6 +127,42 @@ class EditChangesTest {
         darkMode().performClick()
         darkMode().assertIsOn()
         assertTrue("the change waits for Save", saveShown)
+    }
+
+    /**
+     * R3.3, T5.10: Hidden elements in Behavior counts what the app hides, lists it, and Show again takes
+     * one off, a change that waits for Save.
+     */
+    @Test
+    fun hiddenElementsCanBeShownAgain() {
+        val hidden = listOf(HiddenElement("#banner", "Banner"), HiddenElement(".promo", "Promo"))
+        runBlocking { TestApps.app.container.store.save(TestApps.squoosh.copy(profile = TestApps.squoosh.profile.copy(hiddenElements = hidden)), emptyMap()) }
+        openSquoosh()
+        compose.onNode(hasText(string(R.string.field_hidden_elements))).performScrollTo()
+        assertTrue(exists(TestApps.app.resources.getQuantityString(R.plurals.hidden_elements_count, 2, 2)))
+        compose.onNode(hasClickAction() and hasText(string(R.string.field_hidden_elements))).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists("Banner") }
+        assertTrue(exists("Promo"))
+
+        compose.onNodeWithContentDescription(string(R.string.hidden_elements_show_again_named, "Banner")).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { !exists("Banner") }
+        assertTrue(exists("Promo"))
+        compose.onNode(hasClickAction() and hasText(string(R.string.action_done))).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(TestApps.app.resources.getQuantityString(R.plurals.hidden_elements_count, 1, 1)) }
+        assertTrue("the change waits for Save", saveShown)
+    }
+
+    /** R3.3: with nothing hidden, the item says None and its dialog says how to hide something in the app. */
+    @Test
+    fun withNothingHiddenTheItemSaysHowToHide() {
+        openSquoosh()
+        compose.onNode(hasText(string(R.string.field_hidden_elements))).performScrollTo()
+        assertTrue(exists(string(R.string.hidden_elements_none)))
+        compose.onNode(hasClickAction() and hasText(string(R.string.field_hidden_elements))).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.hidden_elements_empty)) }
+        assertFalse("Show all again with nothing hidden", exists(string(R.string.hidden_elements_show_all)))
+        compose.onNode(hasClickAction() and hasText(string(R.string.action_done))).performClick()
+        assertFalse("opening the item made a change", saveShown)
     }
 
     /** R2.3, R11.10: a change that needs a rebuild asks first; Cancel keeps the change unsaved. */

@@ -3,6 +3,7 @@ package com.valghora.shrimpl.core.records
 import com.valghora.shrimpl.core.Modifier
 import com.valghora.shrimpl.core.ShortcutSpec
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.discovery.Confidence
 import com.valghora.shrimpl.core.discovery.IconChoice
 import com.valghora.shrimpl.core.icons.IconSource
@@ -202,6 +203,15 @@ class RecordsAndFormTest {
         val result = form.result()
         assertEquals(emptyList<Any>(), result.errors)
         assertEquals(profile, result.profile)
+    }
+
+    @Test
+    fun theFormCarriesAndShowsAgainHiddenElements() {
+        val hidden = listOf(HiddenElement("#banner", "Banner"), HiddenElement(".promo", "Promo"))
+        val form = ProfileForm.from(profile.copy(hiddenElements = hidden))
+        assertEquals(hidden, form.hiddenElements)
+        assertEquals(hidden, form.result().profile?.hiddenElements)
+        assertEquals(hidden.drop(1), form.copy(hiddenElements = hidden.drop(1)).result().profile?.hiddenElements)
     }
 
     @Test
