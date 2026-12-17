@@ -11,7 +11,8 @@
 #   EMULATOR_DIR    where logs go (default ./emulator-out)
 set -euo pipefail
 
-export ANDROID_HOME="$(realpath -m "${ANDROID_HOME:-/opt/android-sdk}")"
+ANDROID_HOME="$(realpath -m "${ANDROID_HOME:-/opt/android-sdk}")"
+export ANDROID_HOME
 IMAGE="${EMULATOR_IMAGE:-system-images;android-37.2;google_apis_ps16k;x86_64}"
 OUT="${EMULATOR_DIR:-$PWD/emulator-out}"
 SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"

@@ -40,7 +40,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           verified=false
-          if scripts/verified_tree.sh "$(git rev-parse HEAD^{tree})" android-build; then
+          if scripts/verified_commit.sh --exact "$(git rev-parse HEAD)" android-build; then
             echo "::notice::a commit with the same files passed Build and test; skipping it"
             verified=true
           fi

@@ -18,7 +18,8 @@ PLATFORM="android-37.2"
 BUILD_TOOLS=(37.0.0 36.0.0)
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Canonicalize: the android CLI's unzip guard rejects paths containing ".." ("Illegal entry path escaping destination").
-export ANDROID_HOME="$(realpath -m "${ANDROID_HOME:-/opt/android-sdk}")"
+ANDROID_HOME="$(realpath -m "${ANDROID_HOME:-/opt/android-sdk}")"
+export ANDROID_HOME
 
 log() { echo "[setup_android_sdk] $*"; }
 
