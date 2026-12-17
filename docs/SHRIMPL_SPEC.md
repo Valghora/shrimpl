@@ -321,7 +321,9 @@ binary translation) on any device.
       for Brand, Fill icon canvas for a Website image, Background color for Custom.
     - **Appearance:** Header color (System, "Matches the system's light or dark theme"; Dynamic,
       "Uses the site's own colors", the default, T3.3; Custom, "Uses the color you choose below") and
-      Custom header color (disabled unless Custom); last, Hidden elements, what the app hides with
+      Custom header color (disabled unless Custom); Dark mode, a switch ("Shows the site dark, using
+      its own dark design where it has one."), off for a new app and apart from the device's theme
+      (T6.21); last, Hidden elements, what the app hides with
       Hide element (T5.10), its count as the summary ("3 hidden", or "None"), opening a dialog that
       lists each element's label with Show again (heard as "Show again:" and the label), Show all
       again after a confirmation ("Show every hidden element again?"; Show all, Cancel), and Done;
@@ -335,8 +337,7 @@ binary translation) on any device.
       save them."; Site, "Shows the site's own menu on long press and right-click.", T5.5); Ad blocking (Off, "Loads everything the site asks for";
       Standard, "Blocks ads with EasyList", the default; Strict, "Blocks ads and trackers with
       EasyList/EasyPrivacy"; T6.19, R15); Hide app banners, a switch, off by default ("Hides
-      banners and popups that ask you to use the site's app", T6.22); Dark mode, a switch ("Shows the site dark, using its own dark
-      design where it has one."), off for a new app and apart from the device's theme (T6.21); Run in background; Pause in battery saver.
+      banners and popups that ask you to use the site's app", T6.22); Run in background; Pause in battery saver.
     - **Window:** Allow multiple windows ("Lets the app open in more than one window", off by
       default), default and minimum window size.
     - **Permissions:** Microphone, Camera, Notifications and Location, off by default, with no

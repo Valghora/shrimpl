@@ -8,6 +8,7 @@
 
 ### Changed
 
+- On an app's edit page, Dark mode is under Header color, in Appearance.
 - Your apps' context menu has no dividers between its items. Update your apps to get this.
 - Your apps' own screens, such as App options and their menus, always follow your device's light or dark theme, and Dark mode changes only the site: off shows it light and on shows it dark, whatever your device's theme. Update your apps to get this.
 - Your apps' App options no longer have the context menu switch: turn Shrimpl's context menu on or off on the app's edit page. Update your apps to get this.
