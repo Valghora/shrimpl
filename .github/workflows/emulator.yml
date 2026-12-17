@@ -23,7 +23,6 @@ run-name: "${{ inputs.tests == '' && 'Emulator (full suite)' || format('Emulator
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
