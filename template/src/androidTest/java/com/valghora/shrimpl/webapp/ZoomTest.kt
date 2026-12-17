@@ -29,9 +29,16 @@ class ZoomTest {
     private val context = instrumentation.targetContext
 
     /** Every test starts at 100 %: the zoom is kept across launches, and a failed test may leave one. */
+    /**
+     * Each test starts at 100 % and with the profile's own layout: a Site layout choice another test left
+     * (AppOptionsTest) would otherwise override it, and the overview test would get the window-width layout.
+     */
     @Before
-    fun startAtTheDefaultZoom() {
-        SessionPrefs(context).clear()
+    fun startAtTheDefaultZoomAndLayout() {
+        SessionPrefs(context).apply {
+            clear()
+            userChoice = null
+        }
     }
 
     private fun pressCtrl(keyCode: Int) {
