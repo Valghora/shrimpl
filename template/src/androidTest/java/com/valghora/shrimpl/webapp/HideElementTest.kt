@@ -22,9 +22,9 @@ import org.junit.runner.RunWith
  * Hide element (docs/TEMPLATE_SPEC.md T5.10), the Hidden elements page (T5.11) and the stylesheet of
  * what the user hid (T6.20), in the real activity and WebView: the context menu's Hide element hides
  * the pressed element and Undo shows it again, Larger hides its parent, which stays hidden on the next
- * page load with ad blocking Off, Esc leaves the bar, a tap while it shows outlines another element
- * the page never hears of, and the page marks an element the page lacks and
- * shows one again.
+ * page load with ad blocking Off, an element alone in a slot hides the slot with it, Esc leaves the
+ * bar, a tap while it shows outlines another element the page never hears of, and the Hidden elements
+ * page shows one again.
  */
 @RunWith(AndroidJUnit4::class)
 class HideElementTest {
@@ -121,6 +121,27 @@ class HideElementTest {
         }
     }
 
+    /** An ad alone in a padded slot that keeps its height: picking the ad picks the slot, so no gap stays. */
+    @Test
+    fun anElementAloneInASlotHidesTheSlotAndLeavesNoGap() {
+        val slotted = "<div id=\"column\"><div id=\"slot\" style=\"min-height:250px;padding:16px\">" +
+            "<div id=\"ad\" style=\"height:90px;font-size:24px\">Sponsored</div></div>" +
+            "<p id=\"story\" style=\"font-size:24px\">The story goes on</p></div>"
+        withProfile(profile()) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                answerPermissionPrompt("^allow$", 5_000)
+                val driver = PageDriver(scenario).also { it.loadTestPage(slotted, atOrigin = true) }
+                startFromMenu(driver, "#ad")
+                assertTrue("Smaller can't step back in to the ad", device.findObject(By.text(context.getString(R.string.hide_smaller)))?.isEnabled == true)
+                tapText(context.getString(R.string.hide_action))
+                awaitHidden(driver, "slot")
+                assertEquals(listOf("#slot"), SessionPrefs(context).hiddenElementsChoice?.map { it.selector })
+                assertTrue("the story was hidden too", !hidden(driver, "story"))
+                assertEquals("a gap stayed above the story", "true", driver.js("document.getElementById('story').getBoundingClientRect().top < 120"))
+            }
+        }
+    }
+
     @Test
     fun escLeavesTheBarAndItsOutline() {
         withProfile(profile()) {
@@ -158,7 +179,7 @@ class HideElementTest {
     }
 
     @Test
-    fun theHiddenElementsPageMarksWhatThePageLacksAndShowsAnElementAgain() {
+    fun theHiddenElementsPageListsWhatIsHiddenAndShowsAnElementAgain() {
         val hidden = listOf(HiddenElement("#banner", "Banner"), HiddenElement("#gone", "Gone"))
         withProfile(profile(hidden)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -170,7 +191,6 @@ class HideElementTest {
                 tapPanelRow(R.string.hidden_elements)
                 assertTrue("the page didn't open", awaitText("Banner"))
                 assertTrue(awaitText("Gone"))
-                assertEquals("one element isn't on the page", 1, device.findObjects(By.text(context.getString(R.string.hidden_not_found))).size)
 
                 device.findObject(By.desc(context.getString(R.string.hidden_show_again_named, "Banner"))).click()
                 awaitHidden(driver, "banner", hidden = false)

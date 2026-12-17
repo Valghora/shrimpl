@@ -80,7 +80,17 @@ enum class MenuAction { APP_OPTIONS, COPY_LINK, OPEN_LINK, SAVE_IMAGE, HIDE_ELEM
  * A row of the App options panel (T5.8), in the panel's order: its switches and choices, then
  * HIDDEN_ELEMENTS, which opens the Hidden elements page (T5.11).
  */
-enum class AppOption { AD_BLOCKING, APP_BANNERS, DESKTOP_SITE, DARK_MODE, HIDDEN_ELEMENTS }
+enum class AppOption(val group: AppOptionGroup) {
+    SITE_LAYOUT(AppOptionGroup.PAGE),
+    ZOOM(AppOptionGroup.PAGE),
+    DARK_MODE(AppOptionGroup.PAGE),
+    AD_BLOCKING(AppOptionGroup.BLOCKING),
+    APP_BANNERS(AppOptionGroup.BLOCKING),
+    HIDDEN_ELEMENTS(AppOptionGroup.BLOCKING),
+}
+
+/** The App options panel's sections (T5.8): how the page shows, then what it blocks. */
+enum class AppOptionGroup { PAGE, BLOCKING }
 
 /** A change of the workspace's wake state (T8.3); NONE when nothing changed. */
 enum class WakeEvent { SLEEP, WAKE, NONE }
@@ -98,14 +108,14 @@ enum class UaReason(val label: String) {
 /** The user agent mode in effect and why it was chosen. */
 data class UaResolution(val mode: UaMode, val reason: UaReason)
 
-/** Where the text zoom the user picked is kept between launches; null from [load] means none. */
+/** Where the page zoom the user picked (T5.7) is kept between launches; null from [load] means none. */
 interface ZoomStore {
     /** The saved zoom in percent, or null if the user never zoomed. */
     fun load(): Int?
     /** Saves the zoom in percent. */
     fun save(value: Int)
 
-    /** Forgets the saved zoom, so text follows the system font size again. */
+    /** Forgets the saved zoom, back to 100 %. */
     fun clear() {}
 }
 

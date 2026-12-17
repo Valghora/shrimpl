@@ -117,9 +117,9 @@ fun ProfileFormFields(
             hints["name"], hints["startUrl"], update,
         )
         icon()
-        AppearanceSection(form.headerMode, form.headerColor, error("headerColor"), form.hiddenElements, update)
+        AppearanceSection(form.headerMode, form.headerColor, error("headerColor"), form.darkMode, form.hiddenElements, update)
         BehaviorSection(
-            form.userAgentMode, form.nativeContextMenu, form.adBlocking, form.hideAppBanners, form.darkMode,
+            form.userAgentMode, form.nativeContextMenu, form.adBlocking, form.hideAppBanners,
             form.keepAliveWhenHidden, form.pauseOnPowerSave, update,
         )
         WindowSection(
@@ -287,12 +287,13 @@ private fun PermissionsSection(
     }
 }
 
-/** The Appearance section: the header color, the custom color when that is chosen, and the hidden elements. */
+/** The Appearance section: the header color, the custom color when that is chosen, dark mode, and the hidden elements. */
 @Composable
 private fun AppearanceSection(
     headerMode: HeaderMode,
     headerColor: String,
     headerColorError: String?,
+    darkMode: DarkMode,
     hiddenElements: List<HiddenElement>,
     update: FormUpdate,
 ) {
@@ -318,14 +319,21 @@ private fun AppearanceSection(
             stringResource(R.string.field_custom_header), headerColor, { color -> update { it.copy(headerColor = color) } }, headerColorError,
             enabled = headerMode == HeaderMode.CUSTOM,
         )
+        // T6.21: one switch, for the site alone and apart from the device's theme.
+        SwitchItem(
+            stringResource(R.string.field_dark_mode),
+            darkMode.isOn(),
+            { on -> update { it.copy(darkMode = DarkMode.of(on)) } },
+            summary = stringResource(R.string.field_dark_mode_detail),
+        )
         // T5.10: hidden in the app; the edit page only shows elements again.
         HiddenElementsItem(hiddenElements) { list -> update { it.copy(hiddenElements = list) } }
     }
 }
 
 /**
- * The Behavior section: the user agent, the native context menu, ad blocking, app banners, dark mode,
- * running while hidden, and pausing in battery saver.
+ * The Behavior section: the user agent, the native context menu, ad blocking, app banners, running
+ * while hidden, and pausing in battery saver.
  */
 @Composable
 private fun BehaviorSection(
@@ -333,7 +341,6 @@ private fun BehaviorSection(
     nativeContextMenu: Boolean,
     adBlocking: AdBlocking,
     hideAppBanners: Boolean,
-    darkMode: DarkMode,
     keepAliveWhenHidden: Boolean,
     pauseOnPowerSave: Boolean,
     update: FormUpdate,
@@ -380,13 +387,6 @@ private fun BehaviorSection(
         SwitchItem(
             stringResource(R.string.field_app_banners), hideAppBanners, { on -> update { it.copy(hideAppBanners = on) } },
             summary = stringResource(R.string.field_app_banners_detail),
-        )
-        // T6.21: one switch, for the site alone and apart from the device's theme.
-        SwitchItem(
-            stringResource(R.string.field_dark_mode),
-            darkMode.isOn(),
-            { on -> update { it.copy(darkMode = DarkMode.of(on)) } },
-            summary = stringResource(R.string.field_dark_mode_detail),
         )
         SwitchItem(
             stringResource(R.string.field_keep_alive), keepAliveWhenHidden, { on -> update { it.copy(keepAliveWhenHidden = on) } },

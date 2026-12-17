@@ -46,4 +46,12 @@ class HexColorTest {
         assertFalse(HexColor.isDark("#777777"))
         assertThrows(IllegalArgumentException::class.java) { HexColor.isDark("nope") }
     }
+
+    @Test
+    fun contrastIsTheWcagRatioEitherWayRound() {
+        assertEquals(21.0, HexColor.contrast(0x000000, 0xFFFFFF), 0.01)
+        assertEquals(21.0, HexColor.contrast(0xFFFFFF, 0x000000), 0.01)
+        assertEquals(1.0, HexColor.contrast(0x1B5E9E, 0x1B5E9E), 0.001)
+        assertEquals(6.7, HexColor.contrast(0x1B5E9E, 0xFFFFFF), 0.1)
+    }
 }

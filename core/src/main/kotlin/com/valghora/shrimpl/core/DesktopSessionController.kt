@@ -3,9 +3,10 @@ package com.valghora.shrimpl.core
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLDecoder
+import kotlin.math.abs
 
 /**
- * Platform-independent session logic: URL routing, text zoom, key bindings, context menus,
+ * Platform-independent session logic: URL routing, zoom, key bindings, context menus,
  * the wake state machine, user-agent selection and shortcut validation (docs/TEMPLATE_SPEC.md T2); colors are [HexColor]'s.
  *
  * Threading: everything runs on the main thread except [classify], which WebView's network thread also
@@ -54,36 +55,46 @@ class DesktopSessionController(
         }
     }
 
-    // ----- Text zoom -----
+    // ----- Zoom -----
 
-    /** The system font size as a text zoom: what page text follows until the user zooms (T5.7). */
-    private var fontScaleZoom = fontScalePercent
+    /** The system font size as a text zoom (T5.7), to the nearest 10 %: page text always follows it. */
+    private var fontScaleZoom = snapFontScale(fontScalePercent)
 
-    var textZoom: Int = snapZoom(zoomStore.load() ?: fontScaleZoom)
+    /** The page zoom the user picked (T5.7), one of [ZOOM_LEVELS]; 100 until they zoom. */
+    var zoom: Int = snapZoom(zoomStore.load())
         private set
 
-    /** Zooms page text in by one step and saves it; returns the new zoom in percent. */
-    fun zoomIn(): Int = setZoom(textZoom + ZOOM_STEP)
+    /** Whether [zoomIn] and [zoomOut] would change [zoom]; at a limit, they don't. */
+    val canZoomIn: Boolean get() = zoom < ZOOM_LEVELS.last()
+    val canZoomOut: Boolean get() = zoom > ZOOM_LEVELS.first()
 
-    /** Zooms page text out by one step and saves it; returns the new zoom in percent. */
-    fun zoomOut(): Int = setZoom(textZoom - ZOOM_STEP)
+    /**
+     * The text zoom for a page laid out in a window-width viewport, or in a wide overview ([overview],
+     * desktop on a small screen, T6.1): the window-width page zooms whole, by its scale (T5.7), so its
+     * text follows only the font size; the overview can't, so its text takes the zoom as well.
+     */
+    fun textZoom(overview: Boolean): Int = if (overview) (fontScaleZoom * zoom + 50) / 100 else fontScaleZoom
 
-    /** Back to the system font size, which text then follows again. */
+    /** Zooms in to the next level and saves it; returns the new zoom in percent. */
+    fun zoomIn(): Int = setZoom(ZOOM_LEVELS.firstOrNull { it > zoom } ?: zoom)
+
+    /** Zooms out to the level before and saves it; returns the new zoom in percent. */
+    fun zoomOut(): Int = setZoom(ZOOM_LEVELS.lastOrNull { it < zoom } ?: zoom)
+
+    /** Back to 100 %, which is then not saved, so a later default holds. */
     fun resetZoom(): Int {
         zoomStore.clear()
-        textZoom = snapZoom(fontScaleZoom)
-        return textZoom
+        zoom = ZOOM_DEFAULT
+        return zoom
     }
 
-    /** The system font size changed to [percent]; text follows it unless the user zoomed. */
-    fun fontScaleChanged(percent: Int): Int {
-        fontScaleZoom = percent
-        if (zoomStore.load() == null) textZoom = snapZoom(percent)
-        return textZoom
+    /** The system font size changed to [percent], which page text follows (T5.7). */
+    fun fontScaleChanged(percent: Int) {
+        fontScaleZoom = snapFontScale(percent)
     }
 
     /**
-     * Ctrl + wheel or trackpad scroll by [delta] (AXIS_VSCROLL, positive zooms in): one step per whole
+     * Ctrl + wheel or trackpad scroll by [delta] (AXIS_VSCROLL, positive zooms in): one level per whole
      * notch, summed across events, since trackpads send many fractional ones. Returns the new zoom when
      * it changed, else null; a change of direction starts the sum again.
      */
@@ -94,21 +105,21 @@ class DesktopSessionController(
         val notches = scrollSum.toInt()
         if (notches == 0) return null
         scrollSum -= notches
-        val before = textZoom
-        val after = setZoom(textZoom + notches * ZOOM_STEP)
+        val before = zoom
+        val index = (ZOOM_LEVELS.indexOf(zoom) + notches).coerceIn(0, ZOOM_LEVELS.lastIndex)
+        val after = setZoom(ZOOM_LEVELS[index])
         return after.takeIf { it != before }
     }
 
     /** Scroll toward the next zoom notch not applied yet (see [scrollZoom]). */
     private var scrollSum = 0f
 
-    /** Sets and saves the zoom; a value that snaps to the current one saves nothing. */
+    /** Sets and saves [value], a level; the current zoom again saves nothing. */
     private fun setZoom(value: Int): Int {
-        val snapped = snapZoom(value)
-        if (snapped == textZoom) return textZoom
-        textZoom = snapped
-        zoomStore.save(textZoom)
-        return textZoom
+        if (value == zoom) return zoom
+        zoom = value
+        zoomStore.save(zoom)
+        return zoom
     }
 
     // ----- Key resolution -----
@@ -166,17 +177,19 @@ class DesktopSessionController(
     // ----- App options (T5.8) -----
 
     /**
-     * The options the App options panel shows, in its order: Ad blocking (T6.19), Hide app banners
-     * (T6.22), Desktop site when the profile allows the desktop/mobile toggle ([uaToggle], T6.11), Dark
-     * mode (T6.21), then the row that opens the Hidden elements page (T5.11).
+     * The options the App options panel shows, in its order: in Page, Site layout when the profile
+     * allows the desktop/mobile toggle ([uaToggle], T6.11), Zoom (T5.7) and Dark mode (T6.21); in
+     * Blocking, Ad blocking (T6.19), Hide app banners (T6.22) and the row that opens the Hidden elements
+     * page (T5.11).
      * The context menu (T5.5) is set on Shrimpl's edit page only.
      */
     fun appOptions(uaToggle: Boolean): List<AppOption> =
         listOfNotNull(
+            AppOption.SITE_LAYOUT.takeIf { uaToggle },
+            AppOption.ZOOM,
+            AppOption.DARK_MODE,
             AppOption.AD_BLOCKING,
             AppOption.APP_BANNERS,
-            AppOption.DESKTOP_SITE.takeIf { uaToggle },
-            AppOption.DARK_MODE,
             AppOption.HIDDEN_ELEMENTS,
         )
 
@@ -299,10 +312,10 @@ class DesktopSessionController(
     }
 
     companion object {
-        const val ZOOM_MIN = 50
-        const val ZOOM_MAX = 300
-        const val ZOOM_STEP = 10
         const val ZOOM_DEFAULT = 100
+
+        /** The page zoom levels (T5.7), a desktop browser's from 50 to 300 %. */
+        val ZOOM_LEVELS = listOf(50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300)
 
         private val PASSTHROUGH_SCHEMES = setOf("about", "blob", "data", "javascript")
         private val SCHEME = Regex("^([A-Za-z][A-Za-z0-9+.-]*):")
@@ -315,12 +328,14 @@ class DesktopSessionController(
         private val CHROME_VERSION = Regex("Chrome/(\\d[\\d.]*)")
         private val FALLBACK_URL = Regex("S\\.browser_fallback_url=([^;]*)")
 
-        /** Clamps to 50–300 and snaps to the nearest 10; null means "nothing stored". */
+        /** The zoom level nearest [value], the lower on a tie; null, nothing stored, is 100 %. */
         fun snapZoom(value: Int?): Int {
             if (value == null) return ZOOM_DEFAULT
-            val clamped = value.coerceIn(ZOOM_MIN, ZOOM_MAX)
-            return (clamped - ZOOM_MIN + ZOOM_STEP / 2) / ZOOM_STEP * ZOOM_STEP + ZOOM_MIN
+            return ZOOM_LEVELS.minBy { abs(it - value) }
         }
+
+        /** A font scale in percent to the nearest 10 %, from 50 to 300. */
+        private fun snapFontScale(percent: Int): Int = ((percent.coerceIn(50, 300) + 5) / 10) * 10
 
         private fun schemeOf(url: String): String? = SCHEME.find(url)?.groupValues?.get(1)?.lowercase()
 

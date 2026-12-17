@@ -31,23 +31,15 @@
 
     <!-- The Hidden elements page (TEMPLATE_SPEC T5.11), opened from App options. -->
     <string name="hidden_elements">Hidden elements</string>
-    <string name="hidden_elements_none">None</string>
-    <plurals name="hidden_elements_count">
-        <item quantity="one">%d hidden</item>
-        <item quantity="other">%d hidden</item>
-    </plurals>
     <string name="hidden_empty">Nothing is hidden. To hide part of a page, right-click it or press and hold it, then select Hide element.</string>
     <string name="hidden_show_again">Show again</string>
     <!-- Under an element whose selector matched nothing on the page showing when the page opened. -->
-    <string name="hidden_not_found">Not found on the last page shown</string>
     <!-- Show again as a screen reader hears it; %1$s is the element's label. -->
     <string name="hidden_show_again_named">Show again: %1$s</string>
-    <string name="hidden_show_all">Show all again</string>
-    <string name="hidden_show_all_title">Show every hidden element again?</string>
-    <string name="hidden_show_all_confirm">Show all</string>
 
     <string name="shortcut_group_window">Window</string>
     <string name="shortcut_reload">Reload</string>
+    <string name="shortcut_stop_loading">Stop loading</string>
     <string name="shortcut_zoom_in">Zoom in</string>
     <string name="shortcut_zoom_out">Zoom out</string>
     <string name="shortcut_zoom_reset">Reset zoom</string>
@@ -56,15 +48,26 @@
 
     <!-- App options (TEMPLATE_SPEC T5.8). Switches have no description: their names say what they do. -->
     <string name="app_options">App options</string>
-    <string name="option_desktop_site">Desktop site</string>
+    <string name="page_loading">Loading</string>
+    <string name="options_hint_touch">Press and hold anywhere for App options</string>
+    <string name="options_hint_keyboard">Right-click or press Ctrl+, for App options</string>
+    <string name="options_hint_open">Open</string>
+    <string name="options_hint_close">Close</string>
+    <!-- Site layout is a menu, as on Shrimpl's edit page: its description says what the selected layout does (R1.6). -->
+    <string name="option_site_layout">Site layout</string>
+    <string name="option_site_layout_desktop">Desktop</string>
+    <string name="option_site_layout_mobile">Mobile</string>
+    <!-- Zoom (TEMPLATE_SPEC T5.7): zoom out, the zoom, which resets it, and zoom in. -->
+    <string name="option_section_page">Page</string>
+    <string name="option_section_blocking">Blocking</string>
+    <string name="option_zoom">Zoom</string>
+    <string name="option_zoom_percent">%1$d%%</string>
+    <string name="option_zoom_reset">Reset to 100%</string>
     <!-- Ad blocking is a choice: its description says what the selected level does (R1.6). -->
     <string name="option_ad_blocking">Ad blocking</string>
     <string name="option_ad_blocking_off">Off</string>
     <string name="option_ad_blocking_standard">Standard</string>
     <string name="option_ad_blocking_strict">Strict</string>
-    <string name="option_ad_blocking_off_detail">Loads everything the site asks for</string>
-    <string name="option_ad_blocking_standard_detail">Blocks ads with EasyList</string>
-    <string name="option_ad_blocking_strict_detail">Blocks ads and trackers with EasyList/EasyPrivacy</string>
     <string name="option_app_banners">Hide app banners</string>
     <string name="option_dark_mode">Dark mode</string>
     <string name="action_done">Done</string>

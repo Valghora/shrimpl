@@ -119,11 +119,18 @@ class EditChangesTest {
         assertTrue("the change waits for Save", saveShown)
     }
 
-    /** R3.3, T6.21: Dark mode is off for an app that never set it, and turning it on waits for Save. */
+    /**
+     * R3.3, T6.21: Dark mode, in Appearance between Custom header color and Hidden elements, is off for an
+     * app that never set it, and turning it on waits for Save.
+     */
     @Test
     fun darkModeStartsOff() {
         openSquoosh()
         darkMode().performScrollTo().assertIsOff()
+        val top = { text: String -> compose.onNode(hasText(text)).getUnclippedBoundsInRoot().top }
+        val item = top(string(R.string.field_dark_mode))
+        assertTrue("not after Custom header color", item > top(string(R.string.field_custom_header)))
+        assertTrue("not before Hidden elements", item < top(string(R.string.field_hidden_elements)))
         assertTrue(exists(string(R.string.field_dark_mode_detail)))
         darkMode().performClick()
         darkMode().assertIsOn()

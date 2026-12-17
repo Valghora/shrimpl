@@ -22,8 +22,7 @@ import com.valghora.shrimpl.core.adblock.HiddenElement
 
 /**
  * The Hidden elements page (docs/TEMPLATE_SPEC.md T5.11), opened from App options: what Hide element
- * (T5.10) hid, oldest first, each with Show again, and Show all again after a confirmation, with a
- * mark on each element the page showing doesn't have, whose selector may no longer match the site.
+ * (T5.10) hid, oldest first, each with an X that shows it again.
  * Changes apply at once. A bottom sheet in a compact window, a dialog in a wider one, in the device's theme, as
  * the panel it opens from (T5.8).
  */
@@ -31,17 +30,16 @@ object HiddenElementsPage {
     /** Below this width the page is a bottom sheet, Material's compact window class. */
     private const val SHEET_BELOW_DP = 600
 
-    /** What the page does: show one element again, or all of them. */
-    class Actions(val showAgain: (HiddenElement) -> Unit, val showAll: () -> Unit)
+    /** What the page does: show an element again. */
+    class Actions(val showAgain: (HiddenElement) -> Unit)
 
     /**
-     * Shows the page for [list] over [activity], marking the selectors in [missing]. Returns it, to
-     * dismiss later.
+     * Shows the page for [list] over [activity]. Returns it, to dismiss later.
      */
-    fun show(activity: Context, list: List<HiddenElement>, missing: Set<String>, actions: Actions): Dialog {
+    fun show(activity: Context, list: List<HiddenElement>, actions: Actions): Dialog {
         val context = activity
         val compact = context.resources.configuration.screenWidthDp < SHEET_BELOW_DP
-        val body = body(context, list, missing, actions)
+        val body = body(context, list, actions)
         return if (compact) sheet(context, body) else dialog(context, body)
     }
 
@@ -75,10 +73,10 @@ object HiddenElementsPage {
     }
 
     /**
-     * The rows, the empty state, and Show all again. A row goes as soon as its element shows again; the
+     * The rows and the empty state. A row goes as soon as its element shows again; the
      * last one leaves the empty state, which says how to hide something.
      */
-    private fun body(context: Context, list: List<HiddenElement>, missing: Set<String>, actions: Actions): View {
+    private fun body(context: Context, list: List<HiddenElement>, actions: Actions): View {
         val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val empty = text(context, context.getString(R.string.hidden_empty), com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
             updatePadding(left = dp(context, 24), right = dp(context, 24), top = dp(context, 8), bottom = dp(context, 8))
@@ -86,48 +84,30 @@ object HiddenElementsPage {
             // Heard when the last row goes and it shows.
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        val showAll = button(context, R.string.hidden_show_all, com.google.android.material.R.attr.materialButtonOutlinedStyle) {}.apply {
-            isVisible = list.isNotEmpty()
-        }
         fun emptied() {
             if (rows.isNotEmpty()) return
             empty.isVisible = true
-            showAll.isVisible = false
         }
         list.forEach { element ->
-            rows.addView(row(context, element, element.selector in missing) { row ->
+            rows.addView(row(context, element) { row ->
                 rows.removeView(row)
                 actions.showAgain(element)
                 emptied()
             })
         }
-        showAll.setOnClickListener {
-            MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.hidden_show_all_title)
-                .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(R.string.hidden_show_all_confirm) { _, _ ->
-                    rows.removeAllViews()
-                    actions.showAll()
-                    emptied()
-                }
-                .show()
-        }
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(empty)
             addView(rows)
-            addView(showAll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                marginStart = dp(context, 24)
-                topMargin = dp(context, 8)
-            })
         }
     }
 
     /**
-     * One hidden element: its label, under it "Not found on the last page shown" when [missing], and Show
-     * again, which names the element for a screen reader.
+     * One hidden element: its label and an X
+     * that shows it again: a 48 dp icon button with the tooltip "Show again", which names the element for
+     * a screen reader (accessibility skill).
      */
-    private fun row(context: Context, element: HiddenElement, missing: Boolean, onShowAgain: (View) -> Unit): View {
+    private fun row(context: Context, element: HiddenElement, onShowAgain: (View) -> Unit): View {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -138,16 +118,12 @@ object HiddenElementsPage {
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
         }
-        val words = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(label)
-            if (missing) {
-                addView(text(context, context.getString(R.string.hidden_not_found), com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true))
-            }
-        }
-        row.addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(context, 16) })
-        row.addView(button(context, R.string.hidden_show_again, androidx.appcompat.R.attr.borderlessButtonStyle) { onShowAgain(row) }.apply {
+        row.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(context, 16) })
+        row.addView(MaterialButton(context, null, com.google.android.material.R.attr.materialIconButtonStyle).apply {
+            setIconResource(R.drawable.ic_close)
             contentDescription = context.getString(R.string.hidden_show_again_named, element.label)
+            tooltipText = context.getString(R.string.hidden_show_again)
+            setOnClickListener { onShowAgain(row) }
         })
         return row
     }

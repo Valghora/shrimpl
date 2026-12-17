@@ -4,10 +4,16 @@
 
 ### New
 
+- A thin bar along the top of your apps shows that a page is loading. Press Esc to stop it. Update your apps to get this.
+- Each app tells you once how to open App options: press and hold anywhere, or right-click or press Ctrl+, with a keyboard or mouse. Update your apps to get this.
+- Zoom a site in or out from App options, or with Ctrl+plus, Ctrl+minus and Ctrl+0. The whole page zooms and rearranges itself as in a desktop browser, and the app keeps your zoom. Pinch still magnifies for a moment. Update your apps to get this.
 - Hide parts of a site you don't want to see: right-click or press and hold, select Hide element, then Hide. App options and the app's edit page list what you hid, so you can show it again. Update your apps to get this.
 
 ### Changed
 
+- Your apps' App options look like the app's edit page, in two groups: Page (Site layout, Zoom, Dark mode) and Blocking (Ad blocking, Hide app banners, Hidden elements). Ad blocking is a menu, and the options have no descriptions under them. Update your apps to get this.
+- Your apps' App options start with Site layout, a menu of Desktop and Mobile like the one on the app's edit page, in place of the Desktop site switch. Update your apps to get this.
+- On an app's edit page, Dark mode is under Header color, in Appearance.
 - Your apps' context menu has no dividers between its items. Update your apps to get this.
 - Your apps' own screens, such as App options and their menus, always follow your device's light or dark theme, and Dark mode changes only the site: off shows it light and on shows it dark, whatever your device's theme. Update your apps to get this.
 - Your apps' App options no longer have the context menu switch: turn Shrimpl's context menu on or off on the app's edit page. Update your apps to get this.

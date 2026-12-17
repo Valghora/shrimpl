@@ -26,7 +26,6 @@ import com.valghora.shrimpl.core.UrlClass
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.adblock.HiddenElements
 import com.valghora.shrimpl.core.profile.allowedOriginRules
-import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -166,27 +165,6 @@ class ElementHider(
         webView.tapHandler = null
         back.isEnabled = false
         webView.requestFocus()
-    }
-
-    /**
-     * Hands [onResult] the selectors of [list] that match nothing on the page showing (T5.11), on the
-     * main thread; none when the page isn't one of the app's own sites, or nothing is hidden.
-     */
-    fun findMissing(list: List<HiddenElement>, onResult: (Set<String>) -> Unit) {
-        if (list.isEmpty() || controller.classify(webView.url.orEmpty()) != UrlClass.INTERNAL) {
-            onResult(emptySet())
-            return
-        }
-        val selectors = JSONArray(list.map { it.selector }).toString()
-        webView.evaluateJavascript(MISSING_SCRIPT.replace("\$SELECTORS", selectors)) { result ->
-            val missing = try {
-                val array = JSONArray(result ?: "[]")
-                (0 until array.length()).map(array::getString).toSet()
-            } catch (_: JSONException) {
-                emptySet()
-            }
-            onResult(missing)
-        }
     }
 
     // ----- The user's rules (T6.20) -----
@@ -330,17 +308,6 @@ class ElementHider(
             else -> R.string.hide_kind_element
         }
 
-        /** The selectors in `${'$'}SELECTORS` that match nothing on the page (T5.11); a broken one counts as missing. */
-        const val MISSING_SCRIPT = """
-(() => ${'$'}SELECTORS.filter((s) => {
-  try {
-    return !document.querySelector(s);
-  } catch (e) {
-    return true;
-  }
-}))();
-"""
-
         /**
          * Keeps the user's rules (T6.20) in one stylesheet per page, replaced when the list changes, so
          * Undo and Show again apply without a reload.
@@ -363,7 +330,9 @@ class ElementHider(
          * element under a point in the WebView's pixels (the visual viewport, so pinch zoom counts) or the
          * one in focus; `at` moves the outline to the element under a later tap, and keeps it where
          * nothing there can be hidden; `larger` steps to the nearest ancestor of another size, `smaller`
-         * back down.
+         * back down. `start` and `at` take the outermost box that holds nothing else that shows (an ad's
+         * slot, a padded wrapper), so hiding it leaves no empty space; it stops below the page's main
+         * areas (`main`, a child of the body, or a box over half the window), and `smaller` steps back in.
          * Each returns what the bar needs: a selector that matches the element alone, its name, its kind,
          * and whether it can grow or shrink. The selector uses a hand-written id where there is one, else
          * a short path of tags and classes that don't look generated (state classes and hashes change),
@@ -452,6 +421,31 @@ class ElementHider(
     }
     return null;
   };
+  const shows = (node) => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent.trim() !== '';
+    if (node.nodeType !== Node.ELEMENT_NODE || node === box) return false;
+    const r = node.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return false;
+    const style = getComputedStyle(node);
+    return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+  };
+  const area = (el) => el.localName === 'main' || el.getAttribute('role') === 'main' || top(el.parentElement) ||
+    (() => { const r = el.getBoundingClientRect(); return r.width * r.height > innerWidth * innerHeight / 2; })();
+  const wrapped = (el) => {
+    const steps = [];
+    let node = el;
+    for (let parent = node.parentElement; !top(parent) && !area(parent); parent = parent.parentElement) {
+      if (Array.from(parent.childNodes).some((child) => child !== node && shows(child))) break;
+      if (!sameBox(parent.getBoundingClientRect(), node.getBoundingClientRect())) steps.push(node);
+      node = parent;
+    }
+    return { node, steps };
+  };
+  const pick = (target) => {
+    current = target.node;
+    stack = target.steps;
+    outline();
+  };
   const draw = () => {
     frame = 0;
     if (!current || !box) return;
@@ -505,17 +499,14 @@ class ElementHider(
       clear();
       const el = fromKey && !top(document.activeElement) ? document.activeElement : under(x, y, width);
       if (top(el)) return null;
-      current = el;
-      outline();
+      pick(wrapped(el));
       return state();
     },
     at(x, y, width) {
       const el = under(x, y, width);
-      if (!top(el) && el !== current) {
-        current = el;
-        stack = [];
-        outline();
-      }
+      if (top(el)) return state();
+      const target = wrapped(el);
+      if (target.node !== current) pick(target);
       return state();
     },
     larger() {

@@ -39,6 +39,12 @@ object HexColor {
     /** As [isDark] for a `#RRGGBB` [hex]; throws [IllegalArgumentException] for anything else. */
     fun isDark(hex: String): Boolean = isDark(requireNotNull(rgb(hex)) { "Invalid color: $hex" })
 
+    /** The WCAG contrast ratio of two colors (0xRRGGBB), from 1 (the same) to 21 (black on white). */
+    fun contrast(a: Int, b: Int): Double {
+        val (light, dark) = listOf(relativeLuminance(a), relativeLuminance(b)).sortedDescending()
+        return (light + 0.05) / (dark + 0.05)
+    }
+
     private fun relativeLuminance(rgb: Int): Double {
         fun channel(shift: Int): Double {
             val c = ((rgb shr shift) and 0xFF) / 255.0

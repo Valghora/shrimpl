@@ -22,6 +22,15 @@ import org.json.JSONTokener
 class PageDriver(private val scenario: ActivityScenario<MainActivity>) {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
+    init {
+        // The App options hint (T5.8) shows on each launch until it is dealt with, and would sit over
+        // every test's page: deal with it as the user would, so it goes and never shows again here.
+        // OptionsHintTest clears this to see it. Through reflection, as production code has no test hook.
+        scenario.onActivity { activity ->
+            MainActivity::class.java.getDeclaredMethod("optionsHintSeen").apply { isAccessible = true }.invoke(activity)
+        }
+    }
+
     private fun findWebView(view: View): WebView? {
         if (view is WebView) return view
         if (view is ViewGroup) for (i in 0 until view.childCount) findWebView(view.getChildAt(i))?.let { return it }
