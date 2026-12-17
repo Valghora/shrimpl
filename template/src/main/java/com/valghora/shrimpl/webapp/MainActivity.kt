@@ -107,6 +107,7 @@ import java.util.Collections
 import java.util.WeakHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -336,7 +337,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (webViewAlive) webView.settings.textZoom = controller.fontScaleChanged(fontScalePercent())
+        controller.fontScaleChanged(fontScalePercent())
+        if (webViewAlive) applyZoom(webView)
         val newNightMode = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
         if (newNightMode != nightMode) {
             nightMode = newNightMode
@@ -484,12 +486,15 @@ class MainActivity : AppCompatActivity() {
         }
         applyLinkMenu()
         onBackPressedDispatcher.addCallback(this, backCallback)
-        // Ctrl + mouse wheel (or trackpad scroll) zooms like Ctrl +/- (Tier 2 Content_Zoom); pinch zoom
-        // is WebView's own.
+        // Ctrl + mouse wheel (or trackpad scroll) zooms like Ctrl +/- (T5.7, Tier 2 Content_Zoom); pinch
+        // zoom is WebView's own.
         webView.setOnGenericMotionListener { _, event ->
             if (event.actionMasked != MotionEvent.ACTION_SCROLL || event.metaState and KeyEvent.META_CTRL_ON == 0) return@setOnGenericMotionListener false
             // Only a whole notch that changes the zoom lays the page out again.
-            controller.scrollZoom(event.getAxisValue(MotionEvent.AXIS_VSCROLL))?.let { webView.settings.textZoom = it }
+            controller.scrollZoom(event.getAxisValue(MotionEvent.AXIS_VSCROLL))?.let { zoom ->
+                applyZoom(webView)
+                settleScale(webView, zoom)
+            }
             true
         }
         if (WebApp.profile.allowNotifications) NotificationBridge(this, controller).install(webView)
@@ -543,7 +548,6 @@ class MainActivity : AppCompatActivity() {
         settings.setSupportZoom(true)
         settings.builtInZoomControls = true
         settings.displayZoomControls = false
-        settings.textZoom = controller.textZoom
 
         settings.userAgentString = controller.buildUserAgent(
             WebSettings.getDefaultUserAgent(this),
@@ -586,6 +590,22 @@ class MainActivity : AppCompatActivity() {
             settings.useWideViewPort = false
             settings.loadWithOverviewMode = false
         }
+        applyZoom(webView)
+    }
+
+    /**
+     * Zooms [webView] to the zoom the user picked (T5.7). A page laid out at the window's width zooms
+     * whole, as in a desktop browser: its scale sets how many CSS pixels the window is wide, so the page
+     * reflows and its media queries answer, and its text follows only the system font size. A wide
+     * overview (desktop on a small screen, T6.1) keeps fitting the page to the window, so there the zoom
+     * goes to the text. Pinch zoom stays WebView's own, on top of the zoom, until the next page.
+     */
+    private fun applyZoom(webView: WebView) {
+        val overview = webView.settings.useWideViewPort
+        webView.settings.textZoom = controller.textZoom(overview)
+        // 0 is WebView's default scale: the fit to the window of the overview.
+        val scale = if (overview) 0 else (resources.displayMetrics.density * controller.zoom).roundToInt()
+        webView.setInitialScale(scale)
     }
 
     private fun configureCookies(view: WebView) {
@@ -1308,12 +1328,46 @@ class MainActivity : AppCompatActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    /** Zooms out (-1), back to 100 % (0) or in (1) and applies it (T5.7); returns the new zoom. */
+    private fun zoom(direction: Int): Int {
+        val zoom = when {
+            direction < 0 -> controller.zoomOut()
+            direction > 0 -> controller.zoomIn()
+            else -> controller.resetZoom()
+        }
+        applyZoom(webView)
+        settleScale(webView, zoom)
+        return zoom
+    }
+
+    /**
+     * Brings [webView]'s visual scale to [zoom] (T5.7) once the page has laid out at the new width, up to
+     * [tries] times 50 ms. A page that was reloaded keeps the scale it had, so a zoom out would otherwise
+     * leave it magnified; this also ends a pinch zoom, as a zoom change starts the page afresh. A page
+     * that never reaches the width (one wider than the window) gets the scale when the tries run out.
+     */
+    private fun settleScale(webView: WebView, zoom: Int, tries: Int = 20) {
+        if (!webViewAlive || webView.settings.useWideViewPort) return
+        webView.evaluateJavascript("innerWidth + ',' + visualViewport.scale") { answer ->
+            if (!webViewAlive || zoom != controller.zoom) return@evaluateJavascript
+            val values = answer.trim('"').split(',').map { it.toFloatOrNull() ?: 0f }
+            val width = values.getOrElse(0) { 0f }
+            val scale = values.getOrElse(1) { 0f }
+            val target = zoom / 100f
+            val laidOut = abs(width - webView.width / resources.displayMetrics.density / target) <= 2f
+            when {
+                !laidOut && tries > 0 -> webView.postDelayed({ settleScale(webView, zoom, tries - 1) }, 50)
+                scale > 0f && abs(scale / target - 1f) > 0.01f -> webView.zoomBy(target / scale)
+            }
+        }
+    }
+
     private fun performKeyAction(action: KeyAction) {
         when (action) {
             KeyAction.RELOAD -> webView.reload()
-            KeyAction.ZOOM_IN -> webView.settings.textZoom = controller.zoomIn()
-            KeyAction.ZOOM_OUT -> webView.settings.textZoom = controller.zoomOut()
-            KeyAction.ZOOM_RESET -> webView.settings.textZoom = controller.resetZoom()
+            KeyAction.ZOOM_IN -> zoom(1)
+            KeyAction.ZOOM_OUT -> zoom(-1)
+            KeyAction.ZOOM_RESET -> zoom(0)
             // T4.5: another window in its own task; the manifest's launch mode allows several.
             KeyAction.NEW_WINDOW -> startActivity(
                 Intent(this, MainActivity::class.java)
@@ -1483,14 +1537,18 @@ class MainActivity : AppCompatActivity() {
                     // Requests the page already made stay; reloading shows the page as the new level loads it.
                     webView.reload()
                 }
-                AppOption.DESKTOP_SITE -> OptionSwitch(
-                    getString(R.string.option_desktop_site),
-                    resolvedMode == UaMode.DESKTOP,
-                ) { on ->
-                    prefs.userChoice = if (on) UaMode.DESKTOP else UaMode.MOBILE
-                    switchSite(if (on) UaMode.DESKTOP else UaMode.MOBILE)
-                    unsentDesktopSite = on
+                AppOption.SITE_LAYOUT -> OptionMenu(
+                    getString(R.string.option_site_layout),
+                    listOf(R.string.option_site_layout_desktop, R.string.option_site_layout_mobile).map(::getString),
+                    listOf(R.string.option_site_layout_desktop_detail, R.string.option_site_layout_mobile_detail).map(::getString),
+                    SITE_LAYOUTS.indexOf(resolvedMode),
+                ) { index ->
+                    val mode = SITE_LAYOUTS[index]
+                    prefs.userChoice = mode
+                    switchSite(mode)
+                    unsentDesktopSite = mode == UaMode.DESKTOP
                 }
+                AppOption.ZOOM -> OptionZoom(getString(R.string.option_zoom), controller.zoom, ::zoom)
                 AppOption.APP_BANNERS -> OptionSwitch(getString(R.string.option_app_banners), WebApp.profile.hideAppBanners) { on ->
                     prefs.appBannersChoice = on
                     WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hideAppBanners = on))
@@ -1741,6 +1799,8 @@ class MainActivity : AppCompatActivity() {
 
         /** The Ad blocking choice's segments, in order (T5.8): Off, Standard, Strict. */
         val AD_BLOCKING_LEVELS = listOf(AdBlocking.OFF, AdBlocking.ADS, AdBlocking.ADS_AND_TRACKERS)
+        /** Site layout's values in App options, in the order Shrimpl's edit page lists them (T5.8). */
+        val SITE_LAYOUTS = listOf(UaMode.DESKTOP, UaMode.MOBILE)
         const val WAKE_SCRIPT =
             "window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'));"
     }

@@ -6,18 +6,24 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.widget.ListPopupWindow
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.updatePadding
+import androidx.core.widget.TextViewCompat
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonGroup
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.shape.AbsoluteCornerSize
+import com.valghora.shrimpl.core.DesktopSessionController
 
 /** One row of the App options panel (T5.8). */
 sealed interface PanelOption
@@ -39,6 +45,25 @@ class OptionChoice(
 
 /** A row that opens a page of its own: its [title], a [detail] line under it, and what selecting it does. */
 class OptionLink(val title: String, val detail: String, val onClick: () -> Unit) : PanelOption
+
+/**
+ * A choice from a menu, as on Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): [labels] name the values,
+ * [descriptions] say what each does (the row describes the selected one, R1.6), and [onChange] gets
+ * the new index.
+ */
+class OptionMenu(
+    val title: String,
+    val labels: List<String>,
+    val descriptions: List<String>,
+    val selected: Int,
+    val onChange: (Int) -> Unit,
+) : PanelOption
+
+/**
+ * The page zoom (T5.7): zoom out, the zoom in percent, which resets it, and zoom in. [zoom] is the zoom
+ * now; [change] zooms out (-1), resets (0) or zooms in (1), and returns the new zoom.
+ */
+class OptionZoom(val title: String, val zoom: Int, val change: (Int) -> Int) : PanelOption
 
 /**
  * The App options panel (docs/TEMPLATE_SPEC.md T5.8): the app's own options, which apply at once,
@@ -95,7 +120,7 @@ object AppOptionsPanel {
         return sheet
     }
 
-    /** One row per option; every app has at least Ad blocking, Dark mode and Hidden elements. */
+    /** One row per option; every app has at least Zoom, Ad blocking, Dark mode and Hidden elements. */
     private fun body(context: Context, options: List<PanelOption>, insetDp: Int): View =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -105,6 +130,8 @@ object AppOptionsPanel {
                         is OptionSwitch -> row(context, option, insetDp)
                         is OptionChoice -> choiceRow(context, option, insetDp)
                         is OptionLink -> linkRow(context, option, insetDp)
+                        is OptionMenu -> menuRow(context, option, insetDp)
+                        is OptionZoom -> zoomRow(context, option, insetDp)
                     },
                 )
             }
@@ -178,6 +205,144 @@ object AppOptionsPanel {
             addView(title)
             addView(description)
             addView(group, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(context, 12) })
+        }
+    }
+
+    /**
+     * A menu row: the title and the selected value's description, then the value and a down arrow at the
+     * end, as Shrimpl's edit page shows a choice. The whole row opens the menu, at least 56 dp tall, and
+     * accessibility services hear one drop-down list named by the title, the value and its description.
+     * The menu marks the selected value with a check, and a choice applies at once.
+     */
+    private fun menuRow(context: Context, option: OptionMenu, insetDp: Int): View {
+        var selected = option.selected
+        val title = text(context, option.title, com.google.android.material.R.attr.textAppearanceBodyLarge)
+        val description = text(context, option.descriptions[selected], com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true)
+        val value = text(context, option.labels[selected], com.google.android.material.R.attr.textAppearanceBodyLarge).apply {
+            setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_arrow_drop_down, 0)
+            compoundDrawablePadding = dp(context, 8)
+            TextViewCompat.setCompoundDrawableTintList(this, textColors)
+        }
+        listOf(title, description, value).forEach { it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(context, 56)
+            updatePadding(left = dp(context, insetDp), right = dp(context, insetDp), top = dp(context, 8), bottom = dp(context, 8))
+            isFocusable = true
+            isClickable = true
+            background = selectableBackground(context)
+            addView(
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(title)
+                    addView(description)
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(context, TEXT_GAP_DP) },
+            )
+            addView(value)
+            val describe = { contentDescription = "${option.title}, ${option.labels[selected]}, ${option.descriptions[selected]}" }
+            describe()
+            setOnClickListener {
+                menu(context, value, option.labels, selected) { index ->
+                    if (index == selected) return@menu
+                    selected = index
+                    value.text = option.labels[index]
+                    description.text = option.descriptions[index]
+                    describe()
+                    option.onChange(index)
+                }
+            }
+            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = android.widget.Spinner::class.java.name
+                }
+            })
+        }
+    }
+
+    /** The menu of [labels] at [anchor]'s end, the [selected] one checked; [onPick] gets the index picked. */
+    private fun menu(context: Context, anchor: View, labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
+        val popup = ListPopupWindow(context)
+        popup.anchorView = anchor
+        popup.isModal = true
+        popup.setContentWidth(dp(context, 200))
+        popup.setDropDownGravity(Gravity.END)
+        popup.setAdapter(object : ArrayAdapter<String>(context, android.R.layout.simple_list_item_1, labels) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
+                (super.getView(position, convertView, parent) as TextView).apply {
+                    minHeight = dp(context, 48)
+                    setTextAppearance(resolve(context, com.google.android.material.R.attr.textAppearanceBodyLarge))
+                    setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface))
+                    val check = if (position == selected) R.drawable.ic_check else 0
+                    setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, check, 0)
+                    TextViewCompat.setCompoundDrawableTintList(this, textColors)
+                    isSelected = position == selected
+                }
+        })
+        popup.setOnItemClickListener { _, _, position, _ ->
+            popup.dismiss()
+            onPick(position)
+        }
+        popup.show()
+    }
+
+    /**
+     * The zoom row: the title, then a connected group of zoom out, the zoom in percent and zoom in, each
+     * 48 dp (accessibility skill). The percentage resets to 100 %; each button has a tooltip and is heard
+     * by what it does, and the percentage is a polite live region, so a change is heard. A button that
+     * can't change the zoom further is disabled.
+     */
+    private fun zoomRow(context: Context, option: OptionZoom, insetDp: Int): View {
+        val title = text(context, option.title, com.google.android.material.R.attr.textAppearanceBodyLarge)
+        fun button(icon: Int, label: String) =
+            MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                minHeight = dp(context, 48)
+                minWidth = dp(context, 56)
+                minimumWidth = dp(context, 56)
+                insetTop = 0
+                insetBottom = 0
+                if (icon != 0) {
+                    setIconResource(icon)
+                    iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+                    iconPadding = 0
+                }
+                contentDescription = label
+                tooltipText = label
+            }
+        val zoomOut = button(R.drawable.ic_zoom_out, context.getString(R.string.shortcut_zoom_out))
+        val zoomIn = button(R.drawable.ic_zoom_in, context.getString(R.string.shortcut_zoom_in))
+        val reset = button(0, context.getString(R.string.option_zoom_reset)).apply {
+            minWidth = dp(context, 80)
+            minimumWidth = dp(context, 80)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        val show = { zoom: Int ->
+            val percent = context.getString(R.string.option_zoom_percent, zoom)
+            reset.text = percent
+            reset.contentDescription = "${option.title} $percent, ${context.getString(R.string.option_zoom_reset)}"
+            zoomOut.isEnabled = zoom > DesktopSessionController.ZOOM_LEVELS.first()
+            zoomIn.isEnabled = zoom < DesktopSessionController.ZOOM_LEVELS.last()
+        }
+        show(option.zoom)
+        zoomOut.setOnClickListener { show(option.change(-1)) }
+        reset.setOnClickListener { show(option.change(0)) }
+        zoomIn.setOnClickListener { show(option.change(1)) }
+        val group = MaterialButtonGroup(context).apply {
+            spacing = dp(context, 2)
+            innerCornerSize = AbsoluteCornerSize(dp(context, 8).toFloat())
+            addView(zoomOut)
+            addView(reset)
+            addView(zoomIn)
+        }
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(context, 56)
+            updatePadding(left = dp(context, insetDp), right = dp(context, insetDp), top = dp(context, 8), bottom = dp(context, 8))
+            addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(context, TEXT_GAP_DP) })
+            addView(group)
         }
     }
 

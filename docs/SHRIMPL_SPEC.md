@@ -642,7 +642,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - Recovery (R11.6) reads a web app's template version from its versionName in any of its forms:
     `1.0.0.12` (template 1.0.0, build 12), `1.0.12` (a `major.minor` template) or `19.12`.
 - R11.9 App options changes (docs/TEMPLATE_SPEC.md T5.8) reach the app's record, so its edit page
-  shows them: Desktop site on sets the user agent to Desktop and off to Mobile, Ad blocking sets that level, and Hide app banners and Dark mode set theirs. Hide element and the app's Hidden elements page (T5.10, T5.11) send the whole list of hidden elements at once, which replaces the record's; only entries the app could have made are kept (the checks of T5.10). A web app sends them to Shrimpl's exported App options provider, which
+  shows them: Site layout sets the user agent to Desktop or Mobile, Ad blocking sets that level, and Hide app banners and Dark mode set theirs. Hide element and the app's Hidden elements page (T5.10, T5.11) send the whole list of hidden elements at once, which replaces the record's; only entries the app could have made are kept (the checks of T5.10). A web app sends them to Shrimpl's exported App options provider, which
   also takes a Context menu change, which only apps from template 1.1.5 or older send. It
   saves a change only for the caller itself: a package of one of its records, signed with the key
   that record names. An edit page that is open takes the new settings at once; with edits of its own,

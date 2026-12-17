@@ -17,11 +17,11 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
 
     private val prefs = context.getSharedPreferences("${WebApp.profile.appId}_session", Context.MODE_PRIVATE)
 
-    override fun load(): Int? = if (prefs.contains(KEY_TEXT_ZOOM)) prefs.getInt(KEY_TEXT_ZOOM, 0) else null
+    override fun load(): Int? = if (prefs.contains(KEY_ZOOM)) prefs.getInt(KEY_ZOOM, 0) else null
 
-    override fun save(value: Int) = prefs.edit { putInt(KEY_TEXT_ZOOM, value) }
+    override fun save(value: Int) = prefs.edit { putInt(KEY_ZOOM, value) }
 
-    override fun clear() = prefs.edit { remove(KEY_TEXT_ZOOM) }
+    override fun clear() = prefs.edit { remove(KEY_ZOOM) }
 
     override var userChoice: UaMode?
         get() = prefs.getString(KEY_UA_CHOICE, null)?.let { name -> UaMode.entries.firstOrNull { it.name == name } }
@@ -90,7 +90,8 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
         const val KEY_APP_BANNERS = "app_banners"
         const val KEY_HIDDEN_ELEMENTS = "hidden_elements"
         const val KEY_OPTIONS_BUILD = "options_build"
-        const val KEY_TEXT_ZOOM = "text_zoom"
+        /** The page zoom (T5.7). Older builds kept a text zoom here, which becomes the nearest zoom level. */
+        const val KEY_ZOOM = "text_zoom"
         const val KEY_UA_CHOICE = "ua_user_choice"
         const val KEY_UA_LEARNED_DESKTOP = "ua_learned_desktop"
     }

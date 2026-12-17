@@ -122,44 +122,58 @@ class DesktopSessionControllerTest {
         assertEquals(UrlClass.BLOCKED, c.classify("https:///path-only"))
     }
 
-    // ----- Text zoom -----
+    // ----- Zoom -----
 
     @Test
     fun zoomDefaultsAndSteps() {
         val store = FakeZoomStore()
         val c = controller(store)
-        assertEquals(100, c.textZoom)
+        assertEquals(100, c.zoom)
         assertEquals(110, c.zoomIn())
+        assertEquals(125, c.zoomIn())
+        assertEquals(110, c.zoomOut())
         assertEquals(100, c.zoomOut())
         assertEquals(90, c.zoomOut())
         assertEquals(100, c.resetZoom())
-        assertEquals(listOf(110, 100, 90), store.saves)
+        assertEquals(listOf(110, 125, 110, 100, 90), store.saves)
         assertEquals("reset forgets the zoom", null, store.stored)
     }
 
     @Test
-    fun textFollowsTheSystemFontSizeUntilTheUserZooms() {
-        val store = FakeZoomStore()
-        val c = DesktopSessionController(store, FakeUaStore(), fixture, fontScalePercent = 130)
-        assertEquals("starts at the font size", 130, c.textZoom)
-        assertEquals("follows a change", 150, c.fontScaleChanged(150))
-        assertEquals("115 % snaps to the nearest step", 120, c.fontScaleChanged(115))
-        assertEquals(130, c.zoomIn())
-        assertEquals("a zoom the user chose wins", 130, c.fontScaleChanged(200))
-        assertEquals("reset goes back to the font size", 200, c.resetZoom())
-        assertEquals("and follows it again", 100, c.fontScaleChanged(100))
+    fun theZoomLevelsAreADesktopBrowsers() {
+        val c = controller(FakeZoomStore(50))
+        val levels = mutableListOf(c.zoom)
+        while (c.canZoomIn) levels += c.zoomIn()
+        assertEquals(listOf(50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300), levels)
     }
 
     @Test
-    fun aSavedZoomWinsOverTheFontSize() {
-        assertEquals(90, DesktopSessionController(FakeZoomStore(90), FakeUaStore(), fixture, fontScalePercent = 150).textZoom)
+    fun textFollowsTheSystemFontSizeAndTheZoomOnlyInAnOverview() {
+        val c = DesktopSessionController(FakeZoomStore(), FakeUaStore(), fixture, fontScalePercent = 130)
+        assertEquals("starts at the font size", 130, c.textZoom(overview = false))
+        c.fontScaleChanged(115)
+        assertEquals("115 % snaps to the nearest 10", 120, c.textZoom(overview = false))
+        c.zoomIn()
+        c.zoomIn()
+        assertEquals("a window-width page zooms whole, not its text", 120, c.textZoom(overview = false))
+        assertEquals("an overview zooms its text", 150, c.textZoom(overview = true))
+        c.fontScaleChanged(200)
+        assertEquals("the font size still counts after a zoom", 250, c.textZoom(overview = true))
     }
 
     @Test
-    fun zoomClampsAtBounds() {
+    fun aSavedZoomIsKept() {
+        assertEquals(150, DesktopSessionController(FakeZoomStore(150), FakeUaStore(), fixture, fontScalePercent = 200).zoom)
+    }
+
+    @Test
+    fun zoomStopsAtTheLimits() {
         val high = controller(FakeZoomStore(300))
+        assertFalse(high.canZoomIn)
+        assertTrue(high.canZoomOut)
         assertEquals(300, high.zoomIn())
         val low = controller(FakeZoomStore(50))
+        assertFalse(low.canZoomOut)
         assertEquals(50, low.zoomOut())
     }
 
@@ -173,16 +187,17 @@ class DesktopSessionControllerTest {
     }
 
     @Test
-    fun scrollZoomStepsOncePerWholeNotch() {
+    fun scrollZoomStepsOneLevelPerWholeNotch() {
         val store = FakeZoomStore()
         val c = controller(store)
         assertEquals(null, c.scrollZoom(0.4f))
         assertEquals(null, c.scrollZoom(0.4f))
         assertEquals("the third event completes a notch", 110, c.scrollZoom(0.4f))
-        assertEquals("two notches at once", 130, c.scrollZoom(2f))
+        assertEquals("two notches at once", 150, c.scrollZoom(2f))
         assertEquals(null, c.scrollZoom(-0.5f))
-        assertEquals("a change of direction starts again", 120, c.scrollZoom(-0.6f))
-        assertEquals(listOf(110, 130, 120), store.saves)
+        assertEquals("a change of direction starts again", 125, c.scrollZoom(-0.6f))
+        assertEquals("past the limit stops at it", 50, c.scrollZoom(-20f))
+        assertEquals(listOf(110, 150, 125, 50), store.saves)
     }
 
     @Test
@@ -194,11 +209,11 @@ class DesktopSessionControllerTest {
     }
 
     @Test
-    fun invalidStoredZoomSnapsToNearestStep() {
-        assertEquals(120, controller(FakeZoomStore(123)).textZoom)
-        assertEquals(130, controller(FakeZoomStore(125)).textZoom)
-        assertEquals(300, controller(FakeZoomStore(1000)).textZoom)
-        assertEquals(50, controller(FakeZoomStore(-5)).textZoom)
+    fun aStoredZoomSnapsToTheNearestLevel() {
+        assertEquals(125, controller(FakeZoomStore(120)).zoom)
+        assertEquals("a tie takes the lower", 67, controller(FakeZoomStore(71)).zoom)
+        assertEquals(300, controller(FakeZoomStore(1000)).zoom)
+        assertEquals(50, controller(FakeZoomStore(-5)).zoom)
         assertEquals(100, DesktopSessionController.snapZoom(null))
     }
 
@@ -278,15 +293,15 @@ class DesktopSessionControllerTest {
     // ----- App options (T5.8) -----
 
     @Test
-    fun appOptionsOfferDesktopSiteOnlyWithTheToggle() {
+    fun appOptionsOfferSiteLayoutFirstOnlyWithTheToggle() {
         val c = controller()
-        val hiding = listOf(AppOption.HIDDEN_ELEMENTS)
+        val rest = listOf(AppOption.ZOOM, AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DARK_MODE, AppOption.HIDDEN_ELEMENTS)
         assertEquals(
-            listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DESKTOP_SITE, AppOption.DARK_MODE) + hiding,
+            listOf(AppOption.SITE_LAYOUT) + rest,
             c.appOptions(uaToggle = true),
         )
         assertEquals(
-            listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DARK_MODE) + hiding,
+            rest,
             c.appOptions(uaToggle = false),
         )
     }

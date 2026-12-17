@@ -16,8 +16,8 @@ import org.junit.runner.RunWith
 import java.util.regex.Pattern
 
 /**
- * The App options panel (docs/TEMPLATE_SPEC.md T5.8): Ctrl+, opens it, its Desktop site switch (T6.11)
- * keeps what was chosen, and it has no context menu switch (T5.5 is set on Shrimpl's edit page). Saving
+ * The App options panel (docs/TEMPLATE_SPEC.md T5.8): Ctrl+, opens it, its Site layout menu (T6.11)
+ * comes first and keeps what was chosen, and it has no context menu switch (T5.5 is set on Shrimpl's edit page). Saving
  * the choice to Shrimpl's edit page (docs/SHRIMPL_SPEC.md R11.9) needs Shrimpl's own build of the app,
  * so it isn't tested here.
  */
@@ -34,11 +34,25 @@ class AppOptionsTest {
         instrumentation.sendKeySync(KeyEvent(now, now + 50, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_COMMA, 0, meta))
     }
 
-    /** The Desktop site row, which accessibility services hear as one switch (T5.8). */
-    private fun desktopSiteRow(): UiObject2 =
-        requireNotNull(device.wait(Until.findObject(By.descStartsWith(context.getString(R.string.option_desktop_site)).checkable(true)), 10_000)) {
-            "the Desktop site switch isn't on screen"
+    /** The Site layout row, which accessibility services hear as one drop-down list named by its value (T5.8). */
+    private fun siteLayoutRow(): UiObject2 =
+        requireNotNull(device.wait(Until.findObject(By.descStartsWith(context.getString(R.string.option_site_layout))), 10_000)) {
+            "the Site layout row isn't on screen"
         }
+
+    private val desktop get() = context.getString(R.string.option_site_layout_desktop)
+    private val mobile get() = context.getString(R.string.option_site_layout_mobile)
+
+    /** The layout the Site layout row shows: Desktop or Mobile. */
+    private fun siteLayout(): String = if (siteLayoutRow().contentDescription.contains(", $desktop,")) desktop else mobile
+
+    /** Picks [layout] from the Site layout menu, and waits for the row to show it. */
+    private fun pickSiteLayout(layout: String) {
+        siteLayoutRow().click()
+        requireNotNull(device.wait(Until.findObject(By.text(layout).clazz(android.widget.TextView::class.java)), 10_000)) { "the menu has no $layout" }
+        device.findObjects(By.text(layout)).last().click()
+        awaitUntil("Site layout to show $layout", 10_000) { siteLayout() == layout }
+    }
 
     /**
      * Ctrl+, goes to the focused window, so the press waits until the app's window has focus again: just
@@ -60,42 +74,45 @@ class AppOptionsTest {
     }
 
     @Test
-    fun ctrlCommaOpensTheDesktopSiteSwitchAndItsChoiceIsKept() {
+    fun ctrlCommaOpensSiteLayoutFirstAndItsChoiceIsKept() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000) // The notification prompt of a fresh launch (T7.5), if it shows.
             PageDriver(scenario).loadTestPage()
             openPanel(scenario)
-            val startedOn = desktopSiteRow().isChecked
-            desktopSiteRow().click()
-            awaitUntil("the switch to change", 10_000) { desktopSiteRow().isChecked != startedOn }
+            val zoom = requireNotNull(device.findObject(By.text(context.getString(R.string.option_zoom))))
+            assertTrue("Site layout isn't above Zoom", siteLayoutRow().visibleBounds.top < zoom.visibleBounds.top)
+            val started = siteLayout()
+            val other = if (started == desktop) mobile else desktop
+            val detail = if (other == desktop) R.string.option_site_layout_desktop_detail else R.string.option_site_layout_mobile_detail
+            pickSiteLayout(other)
+            assertTrue("the description didn't follow the choice", awaitText(context.getString(detail)))
             closePanel()
 
             openPanel(scenario)
-            assertEquals("the choice wasn't kept", !startedOn, desktopSiteRow().isChecked)
-            desktopSiteRow().click() // Back as it was, for the next test.
-            awaitUntil("the switch to change back", 10_000) { desktopSiteRow().isChecked == startedOn }
+            assertEquals("the choice wasn't kept", other, siteLayout())
+            pickSiteLayout(started) // Back as it was, for the next test.
             closePanel()
         }
     }
 
     @Test
-    fun withoutTheToggleThePanelHasNoDesktopSiteAndNoContextMenuSwitch() {
+    fun withoutTheToggleThePanelHasNoSiteLayoutAndNoContextMenuSwitch() {
         withProfile(WebApp.profile.copy(uaUserToggle = false)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 PageDriver(scenario).loadTestPage()
                 openPanel(scenario)
                 assertTrue("Dark mode is missing", device.wait(Until.hasObject(By.descStartsWith(context.getString(R.string.option_dark_mode))), 10_000))
-                assertTrue("Desktop site shows without the toggle", !device.hasObject(By.descStartsWith(context.getString(R.string.option_desktop_site))))
+                assertTrue("Site layout shows without the toggle", !device.hasObject(By.descStartsWith(context.getString(R.string.option_site_layout))))
                 assertTrue("a context menu switch shows", !device.hasObject(By.desc(Pattern.compile("(?i).*context menu.*")).checkable(true)))
                 closePanel()
             }
         }
     }
 
-    /** T5.8: Ad blocking comes first, as a segmented choice whose description names the selected level. */
+    /** T5.8: Ad blocking comes after Zoom, as a segmented choice whose description names the selected level. */
     @Test
-    fun adBlockingIsASegmentedChoiceAtTheTop() {
+    fun adBlockingIsASegmentedChoiceAfterZoom() {
         withProfile(WebApp.profile.copy(uaUserToggle = false, adBlocking = com.valghora.shrimpl.core.AdBlocking.OFF)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
@@ -103,6 +120,8 @@ class AppOptionsTest {
                 openPanel(scenario)
                 val title = requireNotNull(device.findObject(By.text(context.getString(R.string.option_ad_blocking))))
                 val dark = requireNotNull(device.findObject(By.descStartsWith(context.getString(R.string.option_dark_mode)).checkable(true)))
+                val zoom = requireNotNull(device.findObject(By.text(context.getString(R.string.option_zoom))))
+                assertTrue("Ad blocking isn't below Zoom", zoom.visibleBounds.top < title.visibleBounds.top)
                 assertTrue("Ad blocking isn't above Dark mode", title.visibleBounds.top < dark.visibleBounds.top)
                 assertTrue(awaitText(context.getString(R.string.option_ad_blocking_off_detail)))
                 tapText(context.getString(R.string.option_ad_blocking_standard))
