@@ -120,9 +120,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T5.2 Drag and drop: on drop, `requestDragAndDropPermissions(event)`; the WebView still handles it.
 - T5.3 Keys: `dispatchKeyEvent` resolves key-down events through T2c and consumes only built-ins;
   every other key, site shortcuts included, reaches the page unchanged. Esc first leaves full-screen
-  video (T6.13).
+  video (T6.13), then stops a page that is loading (T6.23).
 - T5.4 The Keyboard Shortcuts Helper lists two groups: the site's shortcuts (titled `profile.name`)
-  and Window (Reload, Zoom in, Zoom out, Reset zoom, Print, App options, Context menu (Shift+F10)
+  and Window (Reload, Stop loading (Esc), Zoom in, Zoom out, Reset zoom, Print, App options, Context menu (Shift+F10)
   while the app's own menu is on, and New window when enabled).
 - T5.5 Context menu (with `profile.nativeContextMenu`, on by default, set on Shrimpl's edit page and
   reaching the app as a live setting, T5.9; App options, T5.8, has no switch for it): App options, then Copy link, Open
@@ -475,6 +475,19 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Script rules (`#%#`) and extended selectors (`#?#`) are left out (T6.20), so an overlay that only
     those reach, such as one inside a shadow root, still shows.
   - Changing it in App options reloads the page.
+
+- T6.23 Loading bar: a 3 dp determinate bar along the top of the page (`LoadingBar`), drawn over it so
+  the page never moves, while the main window loads a page (a popup's loads don't count).
+  - It shows as soon as WebView reports progress under 100 %, starting with a sliver filled, fills as
+    the progress grows (never moving back within a load), and at 100 %, when the page has loaded or
+    the load stopped, fills and fades out.
+  - Its color is the header color (T3) where that has 3:1 contrast (WCAG 1.4.11) with the page's top
+    color, the page's own once known (T3's dynamic colors), else white, or #121212 with Dark mode on
+    (T6.21); elsewhere the device's accent (`system_accent1_600`, or `_200` on a dark page). The track
+    behind it is the same color at 24 %.
+  - Accessibility services hear "Loading" once when it shows (a polite live region).
+  - Esc stops a load in progress, as in a desktop browser (T5.3); when nothing is loading, Esc goes to
+    the page.
 
 ## T7 Notifications (with `profile.allowNotifications`)
 

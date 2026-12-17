@@ -137,6 +137,10 @@ class MainActivity : AppCompatActivity() {
     /** Dark mode for the main window (T6.21). */
     private lateinit var darkTheme: DarkTheme
     private lateinit var root: FrameLayout
+    private lateinit var loadingBar: LoadingBar
+
+    /** Esc stopped a load (T6.23), so its release is the app's too. */
+    private var escStoppedLoad = false
     private lateinit var webView: DesktopWebView
     private lateinit var workspaceMonitor: WorkspaceMonitor
 
@@ -266,6 +270,8 @@ class MainActivity : AppCompatActivity() {
         webView = DesktopWebView(DarkTheme.siteContext(this))
         root = FrameLayout(this)
         root.addView(webView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        loadingBar = LoadingBar(this)
+        root.addView(loadingBar.view)
         setContentView(root)
         webViewAlive = true
 
@@ -402,6 +408,7 @@ class MainActivity : AppCompatActivity() {
     private fun onPageColors(top: Int, bottom: Int) {
         if (pageColors == top to bottom) return
         pageColors = top to bottom
+        tintLoadingBar()
         if (!hasCaptionBar) fadeBarsTo(top, bottom)
     }
 
@@ -431,6 +438,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * The loading bar (T6.23) takes the header color where it contrasts with the page's top: the page's
+     * own color once known, else white, or near black with Dark mode on. Elsewhere it takes the device's
+     * accent, in the shade that suits that page.
+     */
+    private fun tintLoadingBar() {
+        val under = pageColors?.first ?: if (WebApp.profile.darkMode.isOn()) PAGE_DARK else PAGE_LIGHT
+        val accent = getColor(if (isDark(under)) android.R.color.system_accent1_200 else android.R.color.system_accent1_600)
+        loadingBar.tint(currentHeaderColor(), under, accent)
+    }
+
     private fun applyHeaderColors() {
         barsAnimator?.let {
             barsAnimator = null
@@ -450,6 +468,7 @@ class MainActivity : AppCompatActivity() {
         barsBackground.bottom = bottom
         barsBackground.invalidateSelf()
         webView.setBackgroundColor(color)
+        tintLoadingBar()
 
         val mask = WindowInsetsController.APPEARANCE_TRANSPARENT_CAPTION_BAR_BACKGROUND or
             WindowInsetsController.APPEARANCE_LIGHT_CAPTION_BARS
@@ -725,6 +744,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
+            loadingBar.finished()
             offerOptionsHint()
         }
 
@@ -856,6 +876,17 @@ class MainActivity : AppCompatActivity() {
     // ----- Chrome client: popups, permissions, file chooser (T6.4–T6.6) -----
 
     private inner class AppChromeClient(private val popup: Popup?) : WebChromeClient() {
+
+        /** The main window's loads drive the loading bar (T6.23); a popup's don't. */
+        override fun onProgressChanged(view: WebView, newProgress: Int) {
+            if (popup != null) return
+            if (newProgress < 100) {
+                loadingBar.started()
+                loadingBar.progress(newProgress)
+            } else {
+                loadingBar.finished()
+            }
+        }
 
         override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
             val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
@@ -1315,6 +1346,20 @@ class MainActivity : AppCompatActivity() {
         }
         // T5.10: while Hide element's bar shows, its keys are the bar's.
         if (::elementHider.isInitialized && elementHider.onKey(event)) return true
+        // T6.23: Esc stops a load in progress, as in a desktop browser; otherwise it goes to the page. Its
+        // release is kept from the page too, which never saw the press.
+        if (event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && ::loadingBar.isInitialized && loadingBar.isShowing) {
+                escStoppedLoad = true
+                webView.stopLoading()
+                loadingBar.finished()
+                return true
+            }
+            if (event.action == KeyEvent.ACTION_UP && escStoppedLoad) {
+                escStoppedLoad = false
+                return true
+            }
+        }
         // T5.5: the menu key and Shift+F10 open the context menu for the link or image in focus; with
         // nothing there, or the menu left to the site, the key goes on to the page.
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && webView.contextMenuHandler != null &&
@@ -1482,6 +1527,7 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.shortcut_group_window),
             listOf(
                 KeyboardShortcutInfo(getString(R.string.shortcut_reload), KeyEvent.KEYCODE_R, KeyEvent.META_CTRL_ON),
+                KeyboardShortcutInfo(getString(R.string.shortcut_stop_loading), KeyEvent.KEYCODE_ESCAPE, 0),
                 KeyboardShortcutInfo(getString(R.string.shortcut_zoom_in), KeyEvent.KEYCODE_EQUALS, KeyEvent.META_CTRL_ON),
                 KeyboardShortcutInfo(getString(R.string.shortcut_zoom_out), KeyEvent.KEYCODE_MINUS, KeyEvent.META_CTRL_ON),
                 KeyboardShortcutInfo(getString(R.string.shortcut_zoom_reset), KeyEvent.KEYCODE_0, KeyEvent.META_CTRL_ON),
@@ -1865,6 +1911,9 @@ class MainActivity : AppCompatActivity() {
         const val MATCH_PARENT = ViewGroup.LayoutParams.MATCH_PARENT
         const val TRANSPARENT = android.graphics.Color.TRANSPARENT
         const val BAR_FADE_MS = 250L
+        /** The page color the loading bar (T6.23) assumes before the page's own is known. */
+        const val PAGE_LIGHT = 0xFFFFFF
+        const val PAGE_DARK = 0x121212
         const val STATE_WEBVIEW = "webview_state"
         const val SHORTCUT_APP_OPTIONS = "app_options"
         const val EXTRA_APP_OPTIONS = "app_options"

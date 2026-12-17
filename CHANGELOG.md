@@ -4,6 +4,7 @@
 
 ### New
 
+- A thin bar along the top of your apps shows that a page is loading. Press Esc to stop it. Update your apps to get this.
 - Each app tells you once how to open App options: press and hold anywhere, or right-click or press Ctrl+, with a keyboard or mouse. Update your apps to get this.
 - Zoom a site in or out from App options, or with Ctrl+plus, Ctrl+minus and Ctrl+0. The whole page zooms and rearranges itself as in a desktop browser, and the app keeps your zoom. Pinch still magnifies for a moment. Update your apps to get this.
 - Hide parts of a site you don't want to see: right-click or press and hold, select Hide element, then Hide. App options and the app's edit page list what you hid, so you can show it again. Update your apps to get this.

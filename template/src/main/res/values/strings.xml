@@ -39,6 +39,7 @@
 
     <string name="shortcut_group_window">Window</string>
     <string name="shortcut_reload">Reload</string>
+    <string name="shortcut_stop_loading">Stop loading</string>
     <string name="shortcut_zoom_in">Zoom in</string>
     <string name="shortcut_zoom_out">Zoom out</string>
     <string name="shortcut_zoom_reset">Reset zoom</string>
@@ -47,6 +48,7 @@
 
     <!-- App options (TEMPLATE_SPEC T5.8). Switches have no description: their names say what they do. -->
     <string name="app_options">App options</string>
+    <string name="page_loading">Loading</string>
     <string name="options_hint_touch">Press and hold anywhere for App options</string>
     <string name="options_hint_keyboard">Right-click or press Ctrl+, for App options</string>
     <string name="options_hint_open">Open</string>
