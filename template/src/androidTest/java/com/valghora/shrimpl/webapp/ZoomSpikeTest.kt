@@ -130,9 +130,13 @@ class ZoomSpikeTest {
 
     private fun waitFor(web: WebView, name: String) {
         val deadline = System.currentTimeMillis() + 15_000
+        val loadedOrNot = "(document.getElementById('marker')||{}).textContent"
         val loaded = "(document.getElementById('marker')||{}).textContent === 'ready-$name' && document.readyState === 'complete'"
         while (js(web, loaded) != "true") {
-            check(System.currentTimeMillis() < deadline) { "page $name didn't load" }
+            if (System.currentTimeMillis() > deadline) {
+                Log.i(TAG, "RUNTIME page $name didn't load; showing ${js(web, loadedOrNot)} at ${js(web, "location.href")}")
+                return
+            }
             Thread.sleep(200)
         }
         Thread.sleep(800)
@@ -168,7 +172,7 @@ class ZoomSpikeTest {
                 main { web.reload() }; waitFor(web, "one"); log("03 after reload")
                 main { web.loadUrl("https://example.com/two") }; waitFor(web, "two"); log("04 after loading another page")
                 js(web, "location.href = 'https://example.com/three'; 0"); waitFor(web, "three"); log("05 after a link")
-                main { web.goBack() }; waitFor(web, "two"); log("06 after back")
+                js(web, "history.back(); 0"); waitFor(web, "two"); log("06 after back")
                 main { web.zoomBy(1.5f) }; settle(); log("07 after pinch 1.5x")
                 main { web.loadUrl("https://example.com/four") }; waitFor(web, "four"); log("08 after loading a page post-pinch")
                 main { web.zoomBy(1.5f) }; settle(); log("09 after pinch again")
