@@ -87,7 +87,8 @@ class PageDriver(private val scenario: ActivityScenario<MainActivity>) {
 
     /**
      * Taps the middle of the element [selector] finds with touch events sent to the WebView, without
-     * waiting for the page to see it: in pick mode (T5.10) the app takes the tap, and the page never does.
+     * waiting for the page to see it: while the Hide element bar shows (T5.10) the app takes the tap, and
+     * the page never does.
      */
     fun touch(selector: String) {
         val box = JSONObject(js("JSON.stringify((() => { const r = document.querySelector('$selector').getBoundingClientRect(); " +

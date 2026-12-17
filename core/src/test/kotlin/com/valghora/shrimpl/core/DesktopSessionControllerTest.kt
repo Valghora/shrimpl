@@ -290,7 +290,7 @@ class DesktopSessionControllerTest {
     @Test
     fun appOptionsOfferDesktopSiteOnlyWithTheToggle() {
         val c = controller()
-        val hiding = listOf(AppOption.PICK_ELEMENT, AppOption.HIDDEN_ELEMENTS)
+        val hiding = listOf(AppOption.HIDDEN_ELEMENTS)
         assertEquals(
             listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DESKTOP_SITE, AppOption.DARK_MODE) + hiding,
             c.appOptions(uaToggle = true),

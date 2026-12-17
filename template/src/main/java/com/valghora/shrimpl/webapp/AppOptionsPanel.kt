@@ -73,7 +73,7 @@ object AppOptionsPanel {
      * wraps the activity, so dialogs still attach to its window.
      */
     fun deviceThemed(activity: Context): Context {
-        val night = if (DarkTheme.deviceDark()) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        val night = if (DarkTheme.deviceDark(activity)) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
         val override = Configuration().apply {
             uiMode = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
         }

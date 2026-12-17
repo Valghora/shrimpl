@@ -1517,17 +1517,13 @@ class MainActivity : AppCompatActivity() {
                 }
                 AppOption.DARK_MODE -> OptionSwitch(
                     getString(R.string.option_dark_mode),
-                    WebApp.profile.darkMode.isOn(DarkTheme.deviceDark()),
+                    WebApp.profile.darkMode.isOn(DarkTheme.deviceDark(this)),
                 ) { on ->
-                    val mode = DarkMode.of(on, DarkTheme.deviceDark())
+                    val mode = DarkMode.of(on, DarkTheme.deviceDark(this))
                     prefs.darkModeChoice = mode
                     WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(darkMode = mode))
                     unsentDarkMode = mode
                     applyDarkMode(reload = true)
-                }
-                AppOption.PICK_ELEMENT -> OptionLink(getString(R.string.option_pick_element), getString(R.string.option_pick_element_detail)) {
-                    optionsPanel?.dismiss()
-                    elementHider.pick()
                 }
                 AppOption.HIDDEN_ELEMENTS -> OptionLink(getString(R.string.hidden_elements), hiddenCount()) {
                     optionsPanel?.dismiss()

@@ -163,11 +163,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Its options, in order: Ad blocking, a choice of Off ("Loads everything the site asks for"),
     Standard ("Blocks ads with EasyList") and Strict ("Blocks ads and trackers with
     EasyList/EasyPrivacy", T6.19); Hide app banners (T6.22); Desktop site, when the profile allows the
-    toggle (T6.11); Dark mode (T6.21); Pick an element to hide ("Outlines the next part of the page you
-    select"), which closes the panel and starts pick mode (T5.10); Hidden elements, whose detail is the
-    count ("3 hidden", or "None") and which closes the panel and opens the Hidden elements page
-    (T5.11). All but Desktop site are in every app. These two rows are buttons, at least 56 dp tall,
-    each heard with its title and detail.
+    toggle (T6.11); Dark mode (T6.21); Hidden elements, whose detail is the count ("3 hidden", or "None")
+    and which closes the panel and opens the Hidden elements page (T5.11). All but Desktop site are in
+    every app. Hidden elements is a button, at least 56 dp tall, heard with its title and detail.
   - Done closes it. There is no Reset: each change is also saved to the app's edit page in Shrimpl
     (docs/SHRIMPL_SPEC.md R11.9), so the edit page always matches the panel.
   - The panel's changes apply in the app at once, and are sent together when it closes: with Done,
@@ -191,27 +189,27 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     certificate in `assets/shrimpl/builder.json` at build time, and the app sends App options changes
     to (T5.8), asks for live settings from, and copies lists from (T6.19) only a provider in that
     package still signed with that certificate. An app without the file talks to no provider.
-- T5.10 Hide element: the context menu's Hide element (T5.5), or pick mode, hides a part of the site
+- T5.10 Hide element: the context menu's Hide element (T5.5) hides a part of the site
   on every site of the app (its internal domains), at every ad blocking level, Off included (T6.20).
-  - Pick mode, from App options (T5.8), reaches what the context menu can't, such as text, whose long
-    press selects it: the bar says "Select part of the page to hide", with Cancel, and the next tap or
-    click on the page (`DesktopWebView.tapHandler`) outlines the element under it instead of reaching
-    the page. A press that moves past the touch slop, or a second finger, goes to the page with its
-    held-back down event, so the page still scrolls and zooms. A tap on nothing that can be hidden
-    says so and keeps waiting; Esc or Back cancels, and the arrow keys still scroll.
   - It outlines the element under the press (`ElementHider`): a page script, run on demand and never
     at page start, finds it with `elementFromPoint` at the press (in the visual viewport, so pinch zoom
     counts), or the element in focus when the menu key opened the menu. An element inside an SVG
     counts as its outermost `svg`; inside a shadow root or a frame from another site, as its host or
     frame. Only on the app's own sites, and not on the page's `body`; elsewhere a snackbar says
     "Nothing here can be hidden".
-  - A bar floats at the bottom of the window, on the surface container color with 16 dp corners:
+  - A bar floats at the bottom of the window, in the device's light or dark theme as App options is,
+    on the surface container color with 16 dp corners:
     "Hide this?" and the element's label (a polite live region), then Larger, Smaller, Cancel and
     Hide, each at least 48 dp tall; in a window narrower than 600 dp the buttons stack in two rows.
     Larger outlines the nearest ancestor of another size (never `body`), Smaller goes back down, and
     each is off where it can't go. Up and Down do Larger and Smaller, Enter hides unless a button of
     the bar has focus, and Esc or Back cancels; accessibility services hear a pane titled "Hide
     element". A new page in the main window closes the bar.
+  - While the bar shows, a tap or click on the page (`DesktopWebView.tapHandler`) outlines the element
+    under it instead of reaching the page, so another element can be chosen, such as text, whose long
+    press selects it; a tap on nothing that can be hidden keeps the outline. A press that moves past
+    the touch slop, or a second finger, goes to the page with its held-back down event, so the page
+    still scrolls and zooms.
   - The outline is a fixed, click-through box over the element: a 2 dp #0B57D0 border with an 18 %
     fill and a 1 dp white ring, so it shows on light and dark pages alike, following scrolls and
     resizes.

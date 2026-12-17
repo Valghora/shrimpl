@@ -85,10 +85,9 @@ enum class MenuAction { APP_OPTIONS, COPY_LINK, OPEN_LINK, SAVE_IMAGE, HIDE_ELEM
 
 /**
  * A row of the App options panel (T5.8), in the panel's order: its switches and choices, then
- * PICK_ELEMENT, which starts pick mode (T5.10), and HIDDEN_ELEMENTS, which opens the Hidden elements
- * page (T5.11).
+ * HIDDEN_ELEMENTS, which opens the Hidden elements page (T5.11).
  */
-enum class AppOption { AD_BLOCKING, APP_BANNERS, DESKTOP_SITE, DARK_MODE, PICK_ELEMENT, HIDDEN_ELEMENTS }
+enum class AppOption { AD_BLOCKING, APP_BANNERS, DESKTOP_SITE, DARK_MODE, HIDDEN_ELEMENTS }
 
 /** A change of the workspace's wake state (T8.3); NONE when nothing changed. */
 enum class WakeEvent { SLEEP, WAKE, NONE }

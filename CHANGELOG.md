@@ -23,6 +23,7 @@
 - Only Shrimpl's own update notification can start an update of Shrimpl.
 - After Shrimpl is reinstalled, it asks before rebuilding an app it found but can't tell it made.
 - Your apps take settings and ad blocking lists only from the Shrimpl that made them. Update your apps to get this.
+- Your apps' App options and Dark mode switch follow your device's dark theme, which some devices reported as light. Update your apps to get this.
 - Zooming an app's text with Ctrl and a trackpad moves one step at a time instead of racing.
 - Your apps no longer close when a page opens a link or starts a download they can't handle.
 - The app list no longer stutters while apps build or update.

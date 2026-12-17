@@ -22,8 +22,9 @@ import org.junit.runner.RunWith
  * Hide element (docs/TEMPLATE_SPEC.md T5.10), the Hidden elements page (T5.11) and the stylesheet of
  * what the user hid (T6.20), in the real activity and WebView: the context menu's Hide element hides
  * the pressed element and Undo shows it again, Larger hides its parent, which stays hidden on the next
- * page load with ad blocking Off, Esc leaves the bar, pick mode takes a tap the page never sees, and
- * the page marks an element the page lacks and shows one again.
+ * page load with ad blocking Off, Esc leaves the bar, a tap while it shows outlines another element
+ * the page never hears of, and the page marks an element the page lacks and
+ * shows one again.
  */
 @RunWith(AndroidJUnit4::class)
 class HideElementTest {
@@ -138,19 +139,19 @@ class HideElementTest {
     }
 
     @Test
-    fun pickModeHidesTextAndThePageNeverSeesTheTap() {
+    fun aTapWhileTheBarShowsOutlinesAnotherElementAndThePageNeverSeesIt() {
         withProfile(profile()) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 val driver = PageDriver(scenario).also { it.loadTestPage(page, atOrigin = true) }
                 driver.js("window.__clicked = false; document.getElementById('words').addEventListener('click', () => { window.__clicked = true; }); 0")
-                openPanel(scenario)
-                tapPanelRow(R.string.option_pick_element)
-                assertTrue("pick mode didn't start", awaitText(context.getString(R.string.hide_pick_prompt)))
+                startFromMenu(driver, "#report")
                 driver.touch("#words")
-                assertTrue("the tap didn't outline the text", awaitText(context.getString(R.string.hide_bar_title)))
+                assertTrue("the tap didn't outline the text", awaitText("Plain words to hide"))
                 tapText(context.getString(R.string.hide_action))
                 awaitHidden(driver, "words")
+                assertTrue("the first element was hidden too", !hidden(driver, "report"))
+                assertEquals(listOf("#words"), SessionPrefs(context).hiddenElementsChoice?.map { it.selector })
                 assertEquals("the page saw the tap", "false", driver.js("window.__clicked"))
             }
         }

@@ -30,8 +30,8 @@ class DesktopWebView @JvmOverloads constructor(
     private var lastDownY = 0f
 
     /**
-     * Takes the next tap or click instead of the page, at a point in this view (pick mode, T5.10), or
-     * null when the page has them all. A drag or a pinch still reaches the page, so it scrolls and zooms.
+     * Takes taps and clicks instead of the page, at a point in this view, while the Hide element bar
+     * shows (T5.10), so one outlines another element; null when the page has them all. A drag or a pinch still reaches the page, so it scrolls and zooms.
      */
     var tapHandler: ((x: Float, y: Float) -> Unit)? = null
         set(value) {
@@ -41,10 +41,10 @@ class DesktopWebView @JvmOverloads constructor(
             passing = false
         }
 
-    /** The press pick mode holds back until it knows whether it is a tap or a drag. */
+    /** The press held back until it is known to be a tap or a drag. */
     private var heldDown: MotionEvent? = null
 
-    /** Pick mode handed the gesture under way to the page: it moved too far or a second finger came down. */
+    /** The gesture under way went to the page: it moved too far or a second finger came down. */
     private var passing = false
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -55,14 +55,14 @@ class DesktopWebView @JvmOverloads constructor(
             lastDownY = event.y
         }
         val tap = tapHandler ?: return super.dispatchTouchEvent(event)
-        return dispatchPick(event, tap)
+        return dispatchTap(event, tap)
     }
 
     /**
-     * Pick mode (T5.10): a press goes to the page only once it turns into a drag or a pinch, with its
+     * With [tapHandler] (T5.10): a press goes to the page only once it turns into a drag or a pinch, with its
      * held-back down event first; one that lifts where it started is a tap, which the page never sees.
      */
-    private fun dispatchPick(event: MotionEvent, tap: (Float, Float) -> Unit): Boolean {
+    private fun dispatchTap(event: MotionEvent, tap: (Float, Float) -> Unit): Boolean {
         if (passing) {
             val handled = super.dispatchTouchEvent(event)
             if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) passing = false

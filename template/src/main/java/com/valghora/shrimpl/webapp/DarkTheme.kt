@@ -1,8 +1,7 @@
 package com.valghora.shrimpl.webapp
 
 import android.content.Context
-import android.content.res.Configuration
-import android.content.res.Resources
+import android.content.ContextWrapper
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
@@ -81,7 +80,7 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
      */
     fun apply(reload: Boolean) {
         val view = webView ?: return
-        val on = WebApp.profile.darkMode.isOn(deviceDark())
+        val on = WebApp.profile.darkMode.isOn(deviceDark(context))
         script?.remove()
         script = null
         // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
@@ -181,9 +180,17 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
         private const val MAX_REDIRECTS = 5
         private val REDIRECTS = setOf(301, 302, 303, 307, 308)
 
-        /** Whether the device's own theme is dark now, whatever this app's theme is. */
-        fun deviceDark(): Boolean =
-            Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        /**
+         * Whether the device's own theme is dark now, whatever this app's Dark mode is. It reads the
+         * configuration the system gave [context]'s window, in the innermost base context: AppCompat's
+         * local night mode (the app's Dark mode) wraps that one and leaves it as it is. The system's own
+         * `Resources.getSystem()` reported light under a dark device theme (found on a device, 2026-12-17).
+         */
+        fun deviceDark(context: Context): Boolean {
+            var base = context
+            while (base is ContextWrapper) base = base.baseContext ?: break
+            return base.resources.configuration.isNightModeActive
+        }
 
         /** The app theme's night mode for [mode]: the device's for SYSTEM. */
         fun nightModeFor(mode: DarkMode): Int = when (mode) {

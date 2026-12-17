@@ -7,12 +7,15 @@ import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.valghora.shrimpl.core.DarkMode
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,7 +75,7 @@ class DarkModeTest {
      */
     @Test
     fun aDarkModeAgainstTheDeviceKeepsTheWallpaperColors() {
-        val deviceDark = DarkTheme.deviceDark()
+        val deviceDark = DarkTheme.deviceDark(context)
         val mode = if (deviceDark) DarkMode.LIGHT else DarkMode.DARK
         withProfile(WebApp.profile.copy(darkMode = mode)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -97,7 +100,7 @@ class DarkModeTest {
      */
     @Test
     fun appOptionsFollowsTheDeviceWhateverDarkModeIs() {
-        val deviceDark = DarkTheme.deviceDark()
+        val deviceDark = DarkTheme.deviceDark(context)
         val mode = if (deviceDark) DarkMode.LIGHT else DarkMode.DARK
         withProfile(WebApp.profile.copy(darkMode = mode)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -122,6 +125,40 @@ class DarkModeTest {
                 assertEquals("the panel's surface isn't the device theme's", "%08X".format(expected), "%08X".format(actual))
                 assertNotEquals("the app's own theme didn't follow Dark mode", "%08X".format(expected), "%08X".format(app))
             }
+        }
+    }
+
+    /**
+     * T5.8: under a dark device theme, App options is dark while the app's Dark mode is off. The device's
+     * theme comes from the window's configuration: the system's own resources reported light under a
+     * dark device theme (found on a device, 2026-12-17).
+     */
+    @Test
+    fun appOptionsIsDarkUnderADarkDeviceThemeWithDarkModeOff() {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val before = device.executeShellCommand("cmd uimode night").trim().substringAfterLast(' ')
+        device.executeShellCommand("cmd uimode night yes")
+        try {
+            withProfile(WebApp.profile.copy(darkMode = DarkMode.LIGHT)) {
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    answerPermissionPrompt("^allow$", 5_000)
+                    awaitUntil("the app to see the device's dark theme", 10_000) {
+                        var dark = false
+                        scenario.onActivity { dark = DarkTheme.deviceDark(it) }
+                        dark
+                    }
+                    var panelNight = false
+                    var appNight = true
+                    scenario.onActivity {
+                        panelNight = AppOptionsPanel.deviceThemed(it).resources.configuration.isNightModeActive
+                        appNight = it.resources.configuration.isNightModeActive
+                    }
+                    assertTrue("App options isn't in the device's dark theme", panelNight)
+                    assertFalse("the app's own theme didn't keep Dark mode off", appNight)
+                }
+            }
+        } finally {
+            device.executeShellCommand("cmd uimode night ${before.takeIf { it in setOf("yes", "no", "auto") } ?: "no"}")
         }
     }
 

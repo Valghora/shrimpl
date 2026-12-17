@@ -32,7 +32,7 @@ import org.json.JSONObject
 
 /**
  * Hide element (docs/TEMPLATE_SPEC.md T5.10) and the stylesheet that keeps what the user hid hidden
- * (T6.20). Choosing Hide element, or picking an element in pick mode, outlines the element on the page
+ * (T6.20). Choosing Hide element outlines the element on the page
  * and shows a bar: Larger and Smaller step to the parent and back, Hide hands the element to [onHide],
  * Cancel or Back leaves it. Only the page knows its elements, so a script there finds the element, outlines it and
  * builds its selector; it runs on demand, never at page start, and the app checks what it returns before
@@ -55,9 +55,6 @@ class ElementHider(
     private var bar: Bar? = null
     private var picked: Picked? = null
 
-    /** Pick mode (T5.10): the bar waits for a tap on the page. */
-    private var picking = false
-
     /** Back leaves Hide element while the bar shows (T5.6). */
     private val back = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = cancel()
@@ -79,21 +76,6 @@ class ElementHider(
         run("start($x, $y, ${webView.width}, $fromKey)", starting = true)
     }
 
-    /**
-     * Pick mode (T5.10), from App options: the next tap or click on the page outlines the element under
-     * it instead of reaching the page, and the bar asks for it meanwhile. Only on the app's own sites.
-     */
-    fun pick() {
-        if (controller.classify(webView.url.orEmpty()) != UrlClass.INTERNAL) {
-            onNothing()
-            return
-        }
-        cancel()
-        picking = true
-        webView.tapHandler = { x, y -> run("start($x, $y, ${webView.width}, false)", starting = true) }
-        showBar().showPicking()
-    }
-
     /** Leaves Hide element: the outline and the bar go. */
     fun cancel() {
         if (bar == null) return
@@ -112,8 +94,6 @@ class ElementHider(
      */
     fun onKey(event: KeyEvent): Boolean {
         val shown = bar ?: return false
-        // Pick mode waits for a tap: only Esc is its own, and the arrow keys still scroll the page.
-        if (picking && event.keyCode != KeyEvent.KEYCODE_ESCAPE) return false
         val action: (() -> Unit)? = when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> { { run("larger()") } }
             KeyEvent.KEYCODE_DPAD_DOWN -> { { run("smaller()") } }
@@ -134,8 +114,8 @@ class ElementHider(
     }
 
     /**
-     * Calls the page script's [call] and shows what it outlines. When [starting] finds nothing, pick mode
-     * waits for another tap; otherwise a page without a pick leaves Hide element.
+     * Calls the page script's [call] and shows what it outlines. When [starting] finds nothing, the user
+     * hears so from [onNothing]; later, a page without a pick leaves Hide element.
      */
     private fun run(call: String, starting: Boolean = false) {
         if (!starting && bar == null) return
@@ -168,8 +148,8 @@ class ElementHider(
 
     private fun show(next: Picked) {
         picked = next
-        picking = false
-        webView.tapHandler = null
+        // While the bar shows, a tap on the page outlines what is under it instead; a drag still scrolls.
+        webView.tapHandler = { x, y -> run("at($x, $y, ${webView.width})") }
         showBar().showPicked(next)
     }
 
@@ -183,7 +163,6 @@ class ElementHider(
         bar?.let { host.removeView(it.view) }
         bar = null
         picked = null
-        picking = false
         webView.tapHandler = null
         back.isEnabled = false
         webView.requestFocus()
@@ -231,9 +210,10 @@ class ElementHider(
         if (controller.classify(webView.url.orEmpty()) == UrlClass.INTERNAL) webView.evaluateJavascript(script, null)
     }
 
-    /** The bar of T5.10: what is outlined, and Larger, Smaller, Cancel and Hide; in pick mode, a prompt and Cancel. */
+    /** The bar of T5.10: what is outlined, and Larger, Smaller, Cancel and Hide. */
     private inner class Bar {
-        private val context = activity
+        /** The device's light or dark theme, as App options has (T5.8), whatever the app's Dark mode is. */
+        private val context = AppOptionsPanel.deviceThemed(activity)
         private val compact = context.resources.configuration.screenWidthDp < COMPACT_BELOW_DP
         val label = text(com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
             maxLines = 2
@@ -251,7 +231,7 @@ class ElementHider(
             updatePadding(left = dp(16), right = dp(16), top = dp(12), bottom = dp(8))
             elevation = dp(3).toFloat()
             background = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(CORNER_DP).toFloat()).build()).apply {
-                fillColor = ColorStateList.valueOf(MaterialColors.getColor(host, com.google.android.material.R.attr.colorSurfaceContainerHigh))
+                fillColor = ColorStateList.valueOf(MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceContainerHigh, 0))
             }
             accessibilityPaneTitle = context.getString(R.string.menu_hide_element)
             isClickable = true
@@ -277,17 +257,9 @@ class ElementHider(
             }
         }
 
-        /** Pick mode: the prompt, and Cancel alone. */
-        fun showPicking() {
-            title.setText(R.string.hide_pick_prompt)
-            label.isVisible = false
-            listOf(larger, smaller, hide).forEach { it.isVisible = false }
-            cancelButton.requestFocus()
-        }
-
         /** An outlined element: its label, and the buttons that can act on it. */
         fun showPicked(next: Picked) {
-            val first = !hide.isVisible || title.text.isEmpty()
+            val first = title.text.isEmpty()
             title.setText(R.string.hide_bar_title)
             label.text = next.label
             label.isVisible = true
@@ -325,8 +297,9 @@ class ElementHider(
             setTextAppearance(TypedValue().also { context.theme.resolveAttribute(appearance, it, true) }.resourceId)
             setTextColor(
                 MaterialColors.getColor(
-                    host,
+                    context,
                     if (secondary) com.google.android.material.R.attr.colorOnSurfaceVariant else com.google.android.material.R.attr.colorOnSurface,
+                    0,
                 ),
             )
         }
@@ -389,7 +362,9 @@ class ElementHider(
         /**
          * The page side of Hide element (T5.10), defined once per page on first use. `start` takes the
          * element under a point in the WebView's pixels (the visual viewport, so pinch zoom counts) or the
-         * one in focus; `larger` steps to the nearest ancestor of another size, `smaller` back down.
+         * one in focus; `at` moves the outline to the element under a later tap, and keeps it where
+         * nothing there can be hidden; `larger` steps to the nearest ancestor of another size, `smaller`
+         * back down.
          * Each returns what the bar needs: a selector that matches the element alone, its name, its kind,
          * and whether it can grow or shrink. The selector uses a hand-written id where there is one, else
          * a short path of tags and classes that don't look generated (state classes and hashes change),
@@ -512,6 +487,13 @@ class ElementHider(
     current = null;
     stack = [];
   };
+  const under = (x, y, width) => {
+    const view = window.visualViewport;
+    const scale = (view ? view.width : innerWidth) / width;
+    let el = document.elementFromPoint((view ? view.offsetLeft : 0) + x * scale, (view ? view.offsetTop : 0) + y * scale);
+    while (el instanceof SVGElement && el.ownerSVGElement) el = el.ownerSVGElement;
+    return el;
+  };
   const state = () => current && {
     selector: selectorFor(current),
     name: nameOf(current),
@@ -522,16 +504,19 @@ class ElementHider(
   window.__shrimplPicker = {
     start(x, y, width, fromKey) {
       clear();
-      let el = fromKey ? document.activeElement : null;
-      if (top(el)) {
-        const view = window.visualViewport;
-        const scale = (view ? view.width : innerWidth) / width;
-        el = document.elementFromPoint((view ? view.offsetLeft : 0) + x * scale, (view ? view.offsetTop : 0) + y * scale);
-      }
-      while (el instanceof SVGElement && el.ownerSVGElement) el = el.ownerSVGElement;
+      const el = fromKey && !top(document.activeElement) ? document.activeElement : under(x, y, width);
       if (top(el)) return null;
       current = el;
       outline();
+      return state();
+    },
+    at(x, y, width) {
+      const el = under(x, y, width);
+      if (!top(el) && el !== current) {
+        current = el;
+        stack = [];
+        outline();
+      }
       return state();
     },
     larger() {

@@ -222,12 +222,12 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 | T6.13, T5.6: a playing video (recorded in the page with MediaRecorder and decoded by WebView) goes full screen from a tap, keeps playing, and Back leaves full screen before anything else | `FullScreenVideoTest` |
 | T6.14: Ctrl+P opens Android's print screen; T6.13, T5.3: a page's element goes full screen with the system bars hidden, and Esc leaves it | `PrintAndFullScreenTest` |
 | T5.5: a long press on a link opens the app's own menu with App options first and Hide element last; on empty space, App options and Hide element; on plain text, nothing | `ContextMenuTest` |
-| T5.10, T5.11, T6.20: Hide element hides the pressed element and Undo shows it again; Larger hides the parent, which stays hidden on the next load with ad blocking Off; Esc leaves the bar and its outline; pick mode hides text and the page never sees the tap; the Hidden elements page marks an element the page lacks and shows one again | `HideElementTest` |
+| T5.10, T5.11, T6.20: Hide element hides the pressed element and Undo shows it again; Larger hides the parent, which stays hidden on the next load with ad blocking Off; Esc leaves the bar and its outline; a tap while the bar shows outlines another element and the page never sees it; the Hidden elements page marks an element the page lacks and shows one again | `HideElementTest` |
 | T5.8: Ctrl+, opens the App options panel, its Desktop site switch keeps what was chosen, and it has no context menu switch | `AppOptionsTest` |
 | T5.9: the app uses only the App options provider of the builder named in the APK, signed with its certificate; another app declaring the action is ignored | `BuilderTrustProviderTest` |
 | T5.9: clearing the panel's choices forgets them all, an older build's context menu choice included, and keeps the rest of the session; the hidden elements go only with an answer that carried them | `SessionPrefsTest` |
 | T6.19: a request matching the app's ad list gets the empty 403, and an allowed one goes out | `AdBlockingTest` |
-| T6.21: the page hears the app's theme, a light site gets Dark Reader, a site with its own dark design is left alone | `DarkModeTest` |
+| T6.21: the page hears the app's theme, a light site gets Dark Reader, a site with its own dark design is left alone; T5.8: App options keeps the device's theme against Dark mode, and is dark under a dark device theme with Dark mode off | `DarkModeTest` |
 | R9.3, R9.4: discovery's hidden WebView ends a visit whose page keeps the renderer busy, runs two visits at once, and leaves no cookies | `RenderedPassTest` |
 | Accessibility (touch targets, contrast, labels) on the real screens, with a control that must fail | `AccessibilityChecksTest`, `AccessibilityChecksAreLiveTest` |
 | R12.4: both minified releases install and start without a crash (R8 kept what reflection needs) | `scripts/smoke_release.sh` (Emulator workflow, full suite) |
