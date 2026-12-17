@@ -82,6 +82,9 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
         val view = webView ?: return
         val on = WebApp.profile.darkMode.isOn()
         siteTheme(view.context.theme, on)
+        // WebView reads its context's theme for `prefers-color-scheme` on a configuration change, not on a
+        // reload: the change the theme just had is passed on to it as one.
+        view.dispatchConfigurationChanged(view.resources.configuration)
         script?.remove()
         script = null
         // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).

@@ -147,7 +147,13 @@ class DarkModeTest {
                 device.waitForIdle()
                 val row = By.desc(context.getString(R.string.option_dark_mode)).checkable(true)
                 requireNotNull(device.wait(Until.findObject(row), 10_000)) { "the Dark mode switch isn't on screen" }.click()
-                page.awaitJs("matchMedia('(prefers-color-scheme: dark)').matches", "the page to hear the dark theme")
+                try {
+                    page.awaitJs("matchMedia('(prefers-color-scheme: dark)').matches", "the page to hear the dark theme")
+                } catch (e: AssertionError) {
+                    // What the page and the app had then, to tell a switch that didn't take from a page that missed it.
+                    val state = page.js("JSON.stringify([location.href, document.readyState, typeof window.__shrimplDark, document.body ? document.body.innerHTML.length : -1])")
+                    throw AssertionError("${e.message}; Dark mode is ${WebApp.profile.darkMode}; the page: $state", e)
+                }
             }
         }
     }
