@@ -44,6 +44,8 @@ import com.valghora.shrimpl.ui.theme.AppShapes
  * The icon choice (docs/SHRIMPL_SPEC.md R10.1): one preview tile per option (Brand, Website, Custom),
  * the selected one ringed. An empty Custom tile shows a plus. [onCustom] is called for the Custom tile
  * when it has no icon yet or is already selected (to pick another); otherwise a tap selects.
+ * [storedVersion] tells a saved record's images apart in the preview cache: their file names repeat
+ * from app to app and from save to save.
  */
 @Composable
 fun IconTiles(
@@ -51,6 +53,7 @@ fun IconTiles(
     background: String,
     foreground: String,
     newImages: Map<String, ByteArray>,
+    storedVersion: Any?,
     loadImage: (String) -> ByteArray,
     onSelect: (IconOptions.Option) -> Unit,
     onCustom: () -> Unit,
@@ -79,7 +82,7 @@ fun IconTiles(
                     if (icon == null) {
                         EmptyCustom()
                     } else {
-                        TilePreview(icon, background, foreground, icon.image?.let(newImages::get), loadImage)
+                        TilePreview(icon, background, foreground, icon.image?.let(newImages::get) ?: storedVersion, loadImage)
                     }
                 }
             }
@@ -121,8 +124,8 @@ private fun Tile(label: String, selected: Boolean, onClick: () -> Unit, preview:
 }
 
 @Composable
-private fun TilePreview(icon: IconRecord, background: String, foreground: String, image: ByteArray?, loadImage: (String) -> ByteArray) {
-    val layers by rememberIconLayers(icon, background, foreground, ICON_SIZE, image, loadImage)
+private fun TilePreview(icon: IconRecord, background: String, foreground: String, version: Any?, loadImage: (String) -> ByteArray) {
+    val layers by rememberIconLayers(icon, background, foreground, ICON_SIZE, version, loadImage)
     val current = layers
     if (current == null) {
         CircularProgressIndicator(Modifier.size(24.dp))

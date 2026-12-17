@@ -85,13 +85,14 @@ jobs:
           fi
 
       # Nothing reaches users unverified: the Android, Emulator (whole suite) and F-Droid workflows passed
-      # on a commit with these files, normally develop's last commit before it merged (AGENTS.md).
+      # on a commit with these files, normally develop's last commit before it merged (AGENTS.md), or on
+      # a recent one with the same code when only documentation changed since.
       - name: Verified before release
         if: steps.version.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          scripts/verified_tree.sh "$(git rev-parse HEAD^{tree})" android-build emulator-full fdroid ||
+          scripts/verified_commit.sh "$GITHUB_SHA" android-build emulator-full fdroid ||
             { echo "::error::dispatch the Android, Emulator and F-Droid workflows on develop and merge only once they pass"; exit 1; }
 
   release:

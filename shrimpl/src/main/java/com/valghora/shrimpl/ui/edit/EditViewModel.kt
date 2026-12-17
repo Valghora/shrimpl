@@ -6,12 +6,14 @@ import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.install.InstallResult
+import com.valghora.shrimpl.install.Installer
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.core.records.LiveSettings
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.ui.home.signedWithOtherKey
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -195,12 +197,26 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     /**
      * Uninstalls the app with the chosen method (R2.3) and, unless the user chose to [keep] it,
      * removes it from the list and leaves the page ([onRemoved]). A cancelled or failed uninstall keeps it.
+     * Once gone, the app is no longer signed with another key, so its state is Reinstall, not Fix (R11.7).
      */
-    fun uninstall(keep: Boolean, onRemoved: () -> Unit) {
+    fun uninstall(keep: Boolean, onRemoved: () -> Unit, installer: Installer = container.installers.preferred()) {
         val record = _record.value ?: return
         viewModelScope.launch {
-            when (val result = container.installers.preferred().uninstall(record.packageName)) {
-                InstallResult.Success -> if (keep) _installed.value = false else remove(onRemoved)
+            val result = try {
+                installer.uninstall(record.packageName)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // viewModelScope has no handler: an installer's exception becomes the message, not a crash.
+                InstallResult.Failure(e.message ?: e.javaClass.simpleName)
+            }
+            when (result) {
+                InstallResult.Success -> if (keep) {
+                    _installed.value = false
+                    _otherKey.value = false
+                } else {
+                    remove(onRemoved)
+                }
                 InstallResult.NeedsUnknownSources, InstallResult.Cancelled -> Unit
                 is InstallResult.Failure -> _message.value = result.message
             }

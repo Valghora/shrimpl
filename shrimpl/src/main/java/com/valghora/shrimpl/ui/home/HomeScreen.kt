@@ -703,7 +703,7 @@ private fun ItemIcon(record: WebAppRecord, installed: InstalledApp?, loadImage: 
         Image(bitmap, contentDescription = null, modifier = Modifier.size(size))
         return
     }
-    val layers by rememberIconLayers(record.icon, record.profile.iconBackground, record.profile.resolvedIconForeground, size, record.updatedAt, loadImage)
+    val layers by rememberIconLayers(record.icon, record.profile.iconBackground, record.profile.resolvedIconForeground, size, record.appId to record.updatedAt, loadImage)
     // The icon's space is kept while its layers load, so a row or tile doesn't grow when they arrive.
     Box(Modifier.size(size)) { layers?.let { AdaptiveIcon(it, CircleShape, size) } }
 }

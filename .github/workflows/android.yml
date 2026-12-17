@@ -242,12 +242,11 @@ jobs:
           DOCS_ONLY: ${{ needs.checks.outputs.docs_only }}
         run: |
           if [[ "$SAME_REPO_PR" == true ]]; then
-            tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$HEAD_SHA" --jq .tree.sha)
             if [[ "$BASE_REF" == main ]]; then
-              scripts/verified_tree.sh "$tree" android-build emulator-full fdroid ||
+              scripts/verified_commit.sh "$HEAD_SHA" android-build emulator-full fdroid ||
                 { echo "::error::dispatch the Android, Emulator and F-Droid workflows on the pull request's branch first (AGENTS.md)"; exit 1; }
             else
-              scripts/verified_tree.sh "$tree" android-build ||
+              scripts/verified_commit.sh "$HEAD_SHA" android-build ||
                 { echo "::error::dispatch the Android workflow on the pull request's branch first (AGENTS.md)"; exit 1; }
             fi
             exit 0

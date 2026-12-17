@@ -50,7 +50,11 @@ fun rememberIconLayers(
     val pixels = with(LocalDensity.current) { (size * 1.5f).roundToPx() }
     val key = IconLayersCache.Key(icon, background, foreground, version, pixels)
     return produceState(IconLayersCache.get(key), key) {
-        if (value != null) return@produceState
+        // produceState keeps its value when the key changes: the earlier icon shows until this one is drawn.
+        IconLayersCache.get(key)?.let {
+            value = it
+            return@produceState
+        }
         value = runCatching {
             val source = withContext(Dispatchers.IO) { icon.toSource(loadImage) }
             withContext(Dispatchers.Default) {
@@ -67,7 +71,7 @@ fun rememberIconLayers(
  * few icons again and again. Bounded by the bytes of the bitmaps it holds.
  */
 object IconLayersCache {
-    /** What a drawing depends on; [version] is compared as given (a save time, or an image's bytes by identity). */
+    /** What a drawing depends on; [version] is compared as given (an app and its save time, or an image's bytes by identity). */
     data class Key(val icon: IconRecord, val background: String, val foreground: String, val version: Any?, val pixels: Int)
 
     private const val MAX_BYTES = 8 * 1024 * 1024

@@ -143,13 +143,16 @@ class RenderedPass(private val context: Context) {
     /**
      * Deletes the cookies and web storage the visits left (R9.4: no cookies kept), so a site searched
      * once can't recognize the user in a later search. Discovery is Shrimpl's only WebView, so this
-     * clears nothing else.
+     * clears nothing else. The removal's callback needs the main thread; the flush blocks on disk, so it
+     * runs on IO.
      */
-    suspend fun forget() = withContext(Dispatchers.Main) {
-        WebStorage.getInstance().deleteAllData()
-        val cookies = CookieManager.getInstance()
-        suspendCancellableCoroutine { continuation -> cookies.removeAllCookies { if (continuation.isActive) continuation.resume(Unit) } }
-        cookies.flush()
+    suspend fun forget() {
+        withContext(Dispatchers.Main) {
+            WebStorage.getInstance().deleteAllData()
+            val cookies = CookieManager.getInstance()
+            suspendCancellableCoroutine { continuation -> cookies.removeAllCookies { if (continuation.isActive) continuation.resume(Unit) } }
+        }
+        withContext(Dispatchers.IO) { CookieManager.getInstance().flush() }
     }
 
     private fun configure(webView: WebView, mode: Mode) {
