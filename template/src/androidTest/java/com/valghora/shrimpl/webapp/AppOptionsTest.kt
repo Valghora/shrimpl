@@ -13,11 +13,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.regex.Pattern
 
 /**
- * The App options panel (docs/TEMPLATE_SPEC.md T5.8): Ctrl+, opens it, and its Desktop site (T6.11)
- * and Context menu (T5.5) switches keep what was chosen. Saving the choice to Shrimpl's edit
- * page (docs/SHRIMPL_SPEC.md R11.9) needs Shrimpl's own build of the app, so it isn't tested here.
+ * The App options panel (docs/TEMPLATE_SPEC.md T5.8): Ctrl+, opens it, its Desktop site switch (T6.11)
+ * keeps what was chosen, and it has no context menu switch (T5.5 is set on Shrimpl's edit page). Saving
+ * the choice to Shrimpl's edit page (docs/SHRIMPL_SPEC.md R11.9) needs Shrimpl's own build of the app,
+ * so it isn't tested here.
  */
 @RunWith(AndroidJUnit4::class)
 class AppOptionsTest {
@@ -76,29 +78,16 @@ class AppOptionsTest {
         }
     }
 
-    /** The Context menu row (T5.5), which every app's panel has. */
-    private fun linkMenuRow(): UiObject2 =
-        requireNotNull(device.wait(Until.findObject(By.descStartsWith(context.getString(R.string.option_link_menu)).checkable(true)), 10_000)) {
-            "the Context menu switch isn't on screen"
-        }
-
     @Test
-    fun theLinkMenuSwitchIsInEveryAppAndItsChoiceIsKept() {
+    fun withoutTheToggleThePanelHasNoDesktopSiteAndNoContextMenuSwitch() {
         withProfile(WebApp.profile.copy(uaUserToggle = false)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 PageDriver(scenario).loadTestPage()
                 openPanel(scenario)
+                assertTrue("Dark mode is missing", device.wait(Until.hasObject(By.descStartsWith(context.getString(R.string.option_dark_mode))), 10_000))
                 assertTrue("Desktop site shows without the toggle", !device.hasObject(By.descStartsWith(context.getString(R.string.option_desktop_site))))
-                val startedOn = linkMenuRow().isChecked
-                linkMenuRow().click()
-                awaitUntil("the switch to change", 10_000) { linkMenuRow().isChecked != startedOn }
-                closePanel()
-
-                openPanel(scenario)
-                assertEquals("the choice wasn't kept", !startedOn, linkMenuRow().isChecked)
-                linkMenuRow().click()
-                awaitUntil("the switch to change back", 10_000) { linkMenuRow().isChecked == startedOn }
+                assertTrue("a context menu switch shows", !device.hasObject(By.desc(Pattern.compile("(?i).*context menu.*")).checkable(true)))
                 closePanel()
             }
         }

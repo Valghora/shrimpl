@@ -278,11 +278,11 @@ class DesktopSessionControllerTest {
     fun appOptionsOfferDesktopSiteOnlyWithTheToggle() {
         val c = controller()
         assertEquals(
-            listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DESKTOP_SITE, AppOption.DARK_MODE, AppOption.LINK_MENU),
+            listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DESKTOP_SITE, AppOption.DARK_MODE),
             c.appOptions(uaToggle = true),
         )
         assertEquals(
-            listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DARK_MODE, AppOption.LINK_MENU),
+            listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DARK_MODE),
             c.appOptions(uaToggle = false),
         )
     }
@@ -300,27 +300,15 @@ class DesktopSessionControllerTest {
     }
 
     @Test
-    fun theLinkMenuChoiceOverridesTheProfile() {
-        val c = DesktopSessionController(FakeZoomStore(), FakeUaStore(), fixture, optionStore = UnsavedOptions())
-        assertTrue(c.linkMenuOn(profileDefault = true))
-        assertFalse(c.linkMenuOn(profileDefault = false))
-        c.chooseLinkMenu(true)
-        assertTrue(c.linkMenuOn(profileDefault = false))
-        c.chooseLinkMenu(false)
-        assertFalse(c.linkMenuOn(profileDefault = true))
-    }
-
-    @Test
     fun aNewBuildForgetsThePanelsChoices() {
         val ua = FakeUaStore(userChoice = UaMode.DESKTOP)
-        val options = UnsavedOptions(linkMenuChoice = true, optionsBuild = 3, adBlockingChoice = AdBlocking.ADS, darkModeChoice = DarkMode.DARK, appBannersChoice = true)
+        val options = UnsavedOptions(optionsBuild = 3, adBlockingChoice = AdBlocking.ADS, darkModeChoice = DarkMode.DARK, appBannersChoice = true)
         val c = DesktopSessionController(FakeZoomStore(), ua, fixture, optionStore = options)
         c.startBuild(3)
         assertEquals(UaMode.DESKTOP, ua.userChoice)
-        assertEquals(true, options.linkMenuChoice)
+        assertEquals(AdBlocking.ADS, options.adBlockingChoice)
         c.startBuild(4)
         assertNull(ua.userChoice)
-        assertNull(options.linkMenuChoice)
         assertNull(options.adBlockingChoice)
         assertNull(options.darkModeChoice)
         assertNull(options.appBannersChoice)

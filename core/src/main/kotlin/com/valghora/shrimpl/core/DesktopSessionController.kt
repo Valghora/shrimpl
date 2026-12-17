@@ -164,9 +164,8 @@ class DesktopSessionController(
 
     /**
      * The options the App options panel shows, in its order: Ad blocking (T6.19), Hide app banners
-     * (T6.22), Desktop site when the
-     * profile allows the desktop/mobile toggle ([uaToggle], T6.11), Dark mode (T6.21) and the Context
-     * menu (T5.5).
+     * (T6.22), Desktop site when the profile allows the desktop/mobile toggle ([uaToggle], T6.11), and
+     * Dark mode (T6.21). The context menu (T5.5) is set on Shrimpl's edit page only.
      */
     fun appOptions(uaToggle: Boolean): List<AppOption> =
         listOfNotNull(
@@ -174,20 +173,11 @@ class DesktopSessionController(
             AppOption.APP_BANNERS,
             AppOption.DESKTOP_SITE.takeIf { uaToggle },
             AppOption.DARK_MODE,
-            AppOption.LINK_MENU,
         )
-
-    /** Whether the template's context menu is on (T5.5): the panel's choice, else [profileDefault]. */
-    fun linkMenuOn(profileDefault: Boolean): Boolean = optionStore.linkMenuChoice ?: profileDefault
 
     /** Pause in battery saver, changed while the app runs (T5.9); the next wake event uses it. */
     fun pauseOnPowerSave(on: Boolean) {
         config = config.copy(pauseOnPowerSave = on)
-    }
-
-    /** The Context menu switch (T5.8). */
-    fun chooseLinkMenu(on: Boolean) {
-        optionStore.linkMenuChoice = on
     }
 
     /**
@@ -198,7 +188,6 @@ class DesktopSessionController(
     fun startBuild(build: Long) {
         if (optionStore.optionsBuild == build) return
         uaStore.userChoice = null
-        optionStore.linkMenuChoice = null
         optionStore.adBlockingChoice = null
         optionStore.darkModeChoice = null
         optionStore.appBannersChoice = null

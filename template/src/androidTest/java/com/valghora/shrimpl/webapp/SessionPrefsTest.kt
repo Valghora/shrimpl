@@ -9,6 +9,7 @@ import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -16,8 +17,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The App options panel's choices give way to the live settings (T5.9): clearing them forgets all five
- * and leaves the rest of the session (zoom, learned desktop mode) alone.
+ * The App options panel's choices give way to the live settings (T5.9): clearing them forgets all four,
+ * and the context menu choice older builds' panel made, and leaves the rest of the session (zoom,
+ * learned desktop mode) alone.
  */
 @RunWith(AndroidJUnit4::class)
 class SessionPrefsTest {
@@ -32,10 +34,10 @@ class SessionPrefsTest {
     }
 
     @Test
-    fun clearingThePanelChoicesForgetsAllFiveAndKeepsTheRest() {
+    fun clearingThePanelChoicesForgetsThemAllAndKeepsTheRest() {
         val prefs = SessionPrefs(context)
+        context.getSharedPreferences(file, Context.MODE_PRIVATE).edit().putBoolean(OLD_LINK_MENU, false).commit()
         prefs.userChoice = UaMode.DESKTOP
-        prefs.linkMenuChoice = false
         prefs.adBlockingChoice = AdBlocking.ADS
         prefs.darkModeChoice = DarkMode.DARK
         prefs.appBannersChoice = true
@@ -45,7 +47,7 @@ class SessionPrefsTest {
         prefs.clearPanelChoices()
 
         assertNull(prefs.userChoice)
-        assertNull(prefs.linkMenuChoice)
+        assertFalse(context.getSharedPreferences(file, Context.MODE_PRIVATE).contains(OLD_LINK_MENU))
         assertNull(prefs.adBlockingChoice)
         assertNull(prefs.darkModeChoice)
         assertNull(prefs.appBannersChoice)
@@ -68,5 +70,10 @@ class SessionPrefsTest {
         }
 
         assertEquals(emptyList<String?>(), changed)
+    }
+
+    private companion object {
+        /** The key under which older builds kept the panel's context menu choice. */
+        const val OLD_LINK_MENU = "link_menu"
     }
 }

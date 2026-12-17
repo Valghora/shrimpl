@@ -1448,7 +1448,6 @@ class MainActivity : AppCompatActivity() {
 
     /** What the open panel changed, sent to Shrimpl once it closes (T5.8); null is unchanged. */
     private var unsentDesktopSite: Boolean? = null
-    private var unsentLinkMenu: Boolean? = null
     private var unsentAdBlocking: AdBlocking? = null
     private var unsentDarkMode: DarkMode? = null
     private var unsentAppBanners: Boolean? = null
@@ -1502,14 +1501,6 @@ class MainActivity : AppCompatActivity() {
                     unsentDarkMode = mode
                     applyDarkMode(reload = true)
                 }
-                AppOption.LINK_MENU -> OptionSwitch(
-                    getString(R.string.option_link_menu),
-                    controller.linkMenuOn(WebApp.profile.nativeContextMenu),
-                ) { on ->
-                    controller.chooseLinkMenu(on)
-                    applyLinkMenu()
-                    unsentLinkMenu = on
-                }
             }
         }
         optionsPanel = AppOptionsPanel.show(this, options).apply {
@@ -1521,11 +1512,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Gives long presses and right-clicks to the template's context menu only while it is on (T5.5);
-     * off, they reach the page, for text selection and the site's own menu.
+     * Gives long presses and right-clicks to the template's context menu only while it is on (T5.5), as
+     * set on Shrimpl's edit page; off, they reach the page, for text selection and the site's own menu.
      */
     private fun applyLinkMenu() {
-        webView.contextMenuHandler = if (controller.linkMenuOn(WebApp.profile.nativeContextMenu)) ::showContextMenu else null
+        webView.contextMenuHandler = if (WebApp.profile.nativeContextMenu) ::showContextMenu else null
     }
 
     /**
@@ -1534,17 +1525,15 @@ class MainActivity : AppCompatActivity() {
      * that already applies here.
      */
     private fun sendOptionChanges() {
-        val unsent = listOf(unsentDesktopSite, unsentLinkMenu, unsentAdBlocking, unsentDarkMode, unsentAppBanners)
+        val unsent = listOf(unsentDesktopSite, unsentAdBlocking, unsentDarkMode, unsentAppBanners)
         if (unsent.all { it == null }) return
         optionsSender.send(
             desktopSite = unsentDesktopSite,
-            linkMenu = unsentLinkMenu,
             adBlocking = unsentAdBlocking,
             darkMode = unsentDarkMode,
             appBanners = unsentAppBanners,
         )
         unsentDesktopSite = null
-        unsentLinkMenu = null
         unsentAdBlocking = null
         unsentDarkMode = null
         unsentAppBanners = null

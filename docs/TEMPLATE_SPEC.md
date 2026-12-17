@@ -122,8 +122,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T5.4 The Keyboard Shortcuts Helper lists two groups: the site's shortcuts (titled `profile.name`)
   and Window (Reload, Zoom in, Zoom out, Reset zoom, Print, App options, Context menu (Shift+F10)
   while the app's own menu is on, and New window when enabled).
-- T5.5 Context menu (with `profile.nativeContextMenu`, on by default, or the Context menu switch of
-  App options, T5.8, which overrides it at once): App options, then after a divider Copy link, Open
+- T5.5 Context menu (with `profile.nativeContextMenu`, on by default, set on Shrimpl's edit page and
+  reaching the app as a live setting, T5.9; App options, T5.8, has no switch for it): App options, then after a divider Copy link, Open
   in browser and Save image, per T2d. Image links copy the anchor's href (`requestFocusNodeHref`),
   not the image URL.
   - On empty space it shows App options alone. Android reports a press on text and on empty space
@@ -161,8 +161,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Its options, in order: Ad blocking, a choice of Off ("Loads everything the site asks for"),
     Standard ("Blocks ads with EasyList") and Strict ("Blocks ads and trackers with
     EasyList/EasyPrivacy", T6.19); Hide app banners (T6.22); Desktop site, when the profile allows the
-    toggle (T6.11); Dark mode (T6.21); Shrimpl context menu (T5.5). All but Desktop site are in every
-    app.
+    toggle (T6.11); Dark mode (T6.21). All but Desktop site are in every app.
   - Done closes it. There is no Reset: each change is also saved to the app's edit page in Shrimpl
     (docs/SHRIMPL_SPEC.md R11.9), so the edit page always matches the panel.
   - The panel's changes apply in the app at once, and are sent together when it closes: with Done,
