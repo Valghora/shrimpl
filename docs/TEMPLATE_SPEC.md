@@ -152,7 +152,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     across, T6.1) zooms whole, as in a desktop browser: its scale (`setInitialScale`) makes the window
     fewer CSS pixels wide, so the page reflows and its media queries answer. Once the page has laid
     out at the new width, its visual scale is set to the zoom, since WebView keeps a reloaded page's
-    scale.
+    scale. Changes apply one at a time, since WebView drops a scale set while the page lays out the
+    one before; a scale the page never lays out is set once more.
   - A wide overview (Desktop on a smaller screen, T6.1) keeps fitting the page to the window, so
     there the zoom goes to the text zoom instead.
   - Page text follows the system font size (font scale 1.3 is a text zoom of 130 %, to the nearest

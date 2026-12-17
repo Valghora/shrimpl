@@ -491,10 +491,7 @@ class MainActivity : AppCompatActivity() {
         webView.setOnGenericMotionListener { _, event ->
             if (event.actionMasked != MotionEvent.ACTION_SCROLL || event.metaState and KeyEvent.META_CTRL_ON == 0) return@setOnGenericMotionListener false
             // Only a whole notch that changes the zoom lays the page out again.
-            controller.scrollZoom(event.getAxisValue(MotionEvent.AXIS_VSCROLL))?.let { zoom ->
-                applyZoom(webView)
-                settleScale(webView, zoom)
-            }
+            controller.scrollZoom(event.getAxisValue(MotionEvent.AXIS_VSCROLL))?.let { zoomChanged() }
             true
         }
         if (WebApp.profile.allowNotifications) NotificationBridge(this, controller).install(webView)
@@ -1335,31 +1332,61 @@ class MainActivity : AppCompatActivity() {
             direction > 0 -> controller.zoomIn()
             else -> controller.resetZoom()
         }
-        applyZoom(webView)
-        settleScale(webView, zoom)
+        zoomChanged()
         return zoom
     }
 
+    /** Whether a zoom is being laid out (T5.7), until [settleScale] finds the page at its width. */
+    private var zoomLayingOut = false
+
     /**
-     * Brings [webView]'s visual scale to [zoom] (T5.7) once the page has laid out at the new width, up to
-     * [tries] times 50 ms. A page that was reloaded keeps the scale it had, so a zoom out would otherwise
-     * leave it magnified; this also ends a pinch zoom, as a zoom change starts the page afresh. A page
-     * that never reaches the width (one wider than the window) gets the scale when the tries run out.
+     * Applies the controller's zoom to the page showing (T5.7), one change at a time: WebView drops a
+     * scale set while the page is still laying out the one before (found on the emulator, 2026-12-17), so
+     * a change that comes meanwhile waits for [settleScale].
      */
-    private fun settleScale(webView: WebView, zoom: Int, tries: Int = 20) {
-        if (!webViewAlive || webView.settings.useWideViewPort) return
+    private fun zoomChanged() {
+        if (zoomLayingOut) return
+        zoomLayingOut = true
+        applyZoom(webView)
+        settleScale(webView, controller.zoom)
+    }
+
+    /**
+     * Waits, up to [tries] times 50 ms, for the page to lay out at [zoom]'s width, then brings its visual
+     * scale to [zoom] (T5.7): a page that was reloaded keeps the scale it had, so a zoom out would
+     * otherwise leave it magnified, and a zoom change also ends a pinch zoom. A zoom the page never lays
+     * out is set once more; a page wider than the window never reaches the width and gets the scale when
+     * the tries run out. Then a zoom that came meanwhile is applied.
+     */
+    private fun settleScale(webView: WebView, zoom: Int, tries: Int = 20, again: Boolean = true) {
+        if (!webViewAlive) return
+        if (webView.settings.useWideViewPort) return zoomSettled(zoom)
         webView.evaluateJavascript("innerWidth + ',' + visualViewport.scale") { answer ->
-            if (!webViewAlive || zoom != controller.zoom) return@evaluateJavascript
+            if (!webViewAlive) return@evaluateJavascript
             val values = answer.trim('"').split(',').map { it.toFloatOrNull() ?: 0f }
             val width = values.getOrElse(0) { 0f }
             val scale = values.getOrElse(1) { 0f }
             val target = zoom / 100f
             val laidOut = abs(width - webView.width / resources.displayMetrics.density / target) <= 2f
             when {
-                !laidOut && tries > 0 -> webView.postDelayed({ settleScale(webView, zoom, tries - 1) }, 50)
-                scale > 0f && abs(scale / target - 1f) > 0.01f -> webView.zoomBy(target / scale)
+                !laidOut && tries > 0 -> webView.postDelayed({ settleScale(webView, zoom, tries - 1, again) }, 50)
+                !laidOut && again -> {
+                    webView.setInitialScale(0)
+                    applyZoom(webView)
+                    webView.postDelayed({ settleScale(webView, zoom, again = false) }, 50)
+                }
+                else -> {
+                    if (scale > 0f && abs(scale / target - 1f) > 0.01f) webView.zoomBy(target / scale)
+                    zoomSettled(zoom)
+                }
             }
         }
+    }
+
+    /** [zoom] is laid out: a later change waiting for it goes next. */
+    private fun zoomSettled(zoom: Int) {
+        zoomLayingOut = false
+        if (controller.zoom != zoom) zoomChanged()
     }
 
     private fun performKeyAction(action: KeyAction) {

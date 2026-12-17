@@ -10,6 +10,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.valghora.shrimpl.core.UaMode
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
@@ -26,11 +27,18 @@ class ZoomTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val context = instrumentation.targetContext
 
+    /** Every test starts at 100 %: the zoom is kept across launches, and a failed test may leave one. */
+    @Before
+    fun startAtTheDefaultZoom() {
+        SessionPrefs(context).clear()
+    }
+
     private fun pressCtrl(keyCode: Int) {
         val now = SystemClock.uptimeMillis()
         val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
         instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, meta))
         instrumentation.sendKeySync(KeyEvent(now, now + 50, KeyEvent.ACTION_UP, keyCode, 0, meta))
+        instrumentation.waitForIdleSync()
     }
 
     private fun awaitFocus(scenario: ActivityScenario<MainActivity>) {
