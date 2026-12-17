@@ -14,6 +14,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.hardware.input.InputManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -27,6 +28,8 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
 import android.view.DragEvent
+import android.view.Gravity
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
 import android.view.KeyboardShortcutInfo
@@ -51,6 +54,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.PopupWindow
+import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
@@ -76,13 +80,14 @@ import androidx.webkit.UserAgentMetadata
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.AppOptionGroup
-import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.CaptureChoice
+import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.HexColor
 import com.valghora.shrimpl.core.HitType
@@ -717,6 +722,10 @@ class MainActivity : AppCompatActivity() {
 
         override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
             backCallback.isEnabled = view.canGoBack()
+        }
+
+        override fun onPageFinished(view: WebView, url: String?) {
+            offerOptionsHint()
         }
 
         /** Removes and destroys the crashed WebView and recreates the activity (T6.7). */
@@ -1545,6 +1554,7 @@ class MainActivity : AppCompatActivity() {
     /** Opens the App options panel (T5.8) with the options this app has, replacing one already open. */
     private fun showAppOptions() {
         optionsPanel?.dismiss()
+        optionsHintSeen()
         val options = controller.appOptions(uaToggleEnabled).map { option ->
             option to when (option) {
                 AppOption.AD_BLOCKING -> OptionMenu(
@@ -1619,7 +1629,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** Opens the Hidden elements page (T5.11), marking what the page showing doesn't have. */
+    /** Opens the Hidden elements page (T5.11). */
     private fun showHiddenElements() {
         hiddenPage?.dismiss()
         val actions = HiddenElementsPage.Actions(
@@ -1640,6 +1650,64 @@ class MainActivity : AppCompatActivity() {
         WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hiddenElements = list))
         elementHider.installRules(list)
         optionsSender.send(hiddenElements = list)
+    }
+
+    // ----- App options hint (T5.8) -----
+
+    /** The hint showing now, if any; null once it is gone. */
+    private var optionsHint: Snackbar? = null
+
+    /** The hint is offered once per launch at most, after the first page loads. */
+    private var optionsHintOffered = false
+
+    /**
+     * Shows the App options hint once per app, after its first page loads: a snackbar that stays until
+     * Open, its close button, a swipe or the panel opened another way. Its words follow the input in use:
+     * right-click and Ctrl+, with a keyboard or mouse, press and hold otherwise.
+     */
+    private fun offerOptionsHint() {
+        if (optionsHintOffered || prefs.optionsHintSeen || isFinishing || isDestroyed) return
+        optionsHintOffered = true
+        val message = if (hasKeyboardOrMouse()) R.string.options_hint_keyboard else R.string.options_hint_touch
+        val snackbar = Snackbar.make(root, message, Snackbar.LENGTH_INDEFINITE)
+            .setAction(R.string.options_hint_open) { showAppOptions() }
+        val content = (snackbar.view as ViewGroup).getChildAt(0) as ViewGroup
+        val messageView = content.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
+        content.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialIconButtonStyle).apply {
+            setIconResource(R.drawable.ic_close)
+            iconTint = messageView.textColors
+            contentDescription = getString(R.string.options_hint_close)
+            tooltipText = contentDescription
+            setOnClickListener {
+                optionsHintSeen()
+                snackbar.dismiss()
+            }
+        })
+        // A wide window shows it at the bottom start, as Material places a snackbar there.
+        (snackbar.view.layoutParams as? FrameLayout.LayoutParams)?.let { it.gravity = Gravity.BOTTOM or Gravity.START }
+        snackbar.addCallback(object : Snackbar.Callback() {
+            override fun onDismissed(transientBottomBar: Snackbar, event: Int) {
+                if (event == DISMISS_EVENT_SWIPE) optionsHintSeen()
+                if (optionsHint === transientBottomBar) optionsHint = null
+            }
+        })
+        optionsHint = snackbar
+        snackbar.show()
+    }
+
+    /** The hint was dealt with: it goes, and never shows again in this app. */
+    private fun optionsHintSeen() {
+        if (!prefs.optionsHintSeen) prefs.optionsHintSeen = true
+        optionsHint?.dismiss()
+    }
+
+    /** Whether a hardware keyboard or a mouse or touchpad is connected, so right-click and Ctrl+, work. */
+    private fun hasKeyboardOrMouse(): Boolean {
+        if (resources.configuration.keyboard == Configuration.KEYBOARD_QWERTY) return true
+        val input = getSystemService(InputManager::class.java)
+        return input.inputDeviceIds.any { id ->
+            input.getInputDevice(id)?.let { !it.isVirtual && (it.supportsSource(InputDevice.SOURCE_MOUSE) || it.supportsSource(InputDevice.SOURCE_TOUCHPAD)) } == true
+        }
     }
 
     private fun snackbar(message: Int) {

@@ -183,6 +183,13 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     (T6.22); Hidden elements, with a chevron, which closes the panel and opens the Hidden elements
     page (T5.11). All but Site layout are in every app. Zoom is the app's own and isn't sent to
     Shrimpl. Hidden elements is a button, heard with its title.
+  - A hint makes it known: once per app, after its first page loads, a snackbar says "Press and hold
+    anywhere for App options", or with a hardware keyboard, mouse or touchpad "Right-click or press
+    Ctrl+, for App options", with Open, which opens the panel, and a close button (a 48 dp icon button
+    with the tooltip "Close"). It stays until Open, the close button, a swipe, or the panel opened any
+    other way; then it never shows again in that app (kept in `SessionPrefs`, which a new build keeps).
+    Another snackbar replacing it leaves it to show on the next launch. In a wide window it sits at the
+    bottom start. Apps built before it show it once too.
   - Done closes it. There is no Reset: each change is also saved to the app's edit page in Shrimpl
     (docs/SHRIMPL_SPEC.md R11.9), so the edit page always matches the panel.
   - The panel's changes apply in the app at once, and are sent together when it closes: with Done,
