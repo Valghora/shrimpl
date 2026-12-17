@@ -3,7 +3,9 @@ package com.valghora.shrimpl.webapp
 import android.content.Context
 import android.util.AttributeSet
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.webkit.WebView
+import kotlin.math.hypot
 
 /**
  * WebView whose visibility follows the workspace wake state instead of the window (docs/TEMPLATE_SPEC.md T8.2):
@@ -27,12 +29,73 @@ class DesktopWebView @JvmOverloads constructor(
     private var lastDownX = 0f
     private var lastDownY = 0f
 
+    /**
+     * Takes the next tap or click instead of the page, at a point in this view (pick mode, T5.10), or
+     * null when the page has them all. A drag or a pinch still reaches the page, so it scrolls and zooms.
+     */
+    var tapHandler: ((x: Float, y: Float) -> Unit)? = null
+        set(value) {
+            field = value
+            heldDown?.recycle()
+            heldDown = null
+            passing = false
+        }
+
+    /** The press pick mode holds back until it knows whether it is a tap or a drag. */
+    private var heldDown: MotionEvent? = null
+
+    /** Pick mode handed the gesture under way to the page: it moved too far or a second finger came down. */
+    private var passing = false
+
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             lastDownX = event.x
             lastDownY = event.y
         }
-        return super.dispatchTouchEvent(event)
+        val tap = tapHandler ?: return super.dispatchTouchEvent(event)
+        return dispatchPick(event, tap)
+    }
+
+    /**
+     * Pick mode (T5.10): a press goes to the page only once it turns into a drag or a pinch, with its
+     * held-back down event first; one that lifts where it started is a tap, which the page never sees.
+     */
+    private fun dispatchPick(event: MotionEvent, tap: (Float, Float) -> Unit): Boolean {
+        if (passing) {
+            val handled = super.dispatchTouchEvent(event)
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) passing = false
+            return handled
+        }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                heldDown?.recycle()
+                heldDown = MotionEvent.obtain(event)
+            }
+            MotionEvent.ACTION_MOVE, MotionEvent.ACTION_POINTER_DOWN -> {
+                val down = heldDown ?: return true
+                val moved = hypot(event.x - down.x, event.y - down.y) > touchSlop
+                if (moved || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+                    passing = true
+                    heldDown = null
+                    super.dispatchTouchEvent(down)
+                    down.recycle()
+                    return super.dispatchTouchEvent(event)
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                val down = heldDown ?: return true
+                heldDown = null
+                down.recycle()
+                tap(event.x, event.y)
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                heldDown?.recycle()
+                heldDown = null
+            }
+        }
+        return true
     }
 
     // A long press, a right-click and the menu key all come here, as they would to a registered menu.

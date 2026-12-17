@@ -12,6 +12,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
@@ -25,20 +26,21 @@ import com.valghora.shrimpl.core.UrlClass
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.adblock.HiddenElements
 import com.valghora.shrimpl.core.profile.allowedOriginRules
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
 /**
  * Hide element (docs/TEMPLATE_SPEC.md T5.10) and the stylesheet that keeps what the user hid hidden
- * (T6.20). Choosing Hide element outlines the element under the press on the page and shows a bar:
- * Larger and Smaller step to the parent and back, Hide hands the element to [onHide], Cancel or Back
- * leaves it. Only the page knows its elements, so a script there finds the element, outlines it and
+ * (T6.20). Choosing Hide element, or picking an element in pick mode, outlines the element on the page
+ * and shows a bar: Larger and Smaller step to the parent and back, Hide hands the element to [onHide],
+ * Cancel or Back leaves it. Only the page knows its elements, so a script there finds the element, outlines it and
  * builds its selector; it runs on demand, never at page start, and the app checks what it returns before
  * the selector goes into a stylesheet.
  */
 class ElementHider(
     private val activity: ComponentActivity,
-    private val webView: android.webkit.WebView,
+    private val webView: DesktopWebView,
     /** The window's content, which the bar floats over, at its bottom. */
     private val host: FrameLayout,
     private val controller: DesktopSessionController,
@@ -52,6 +54,9 @@ class ElementHider(
 
     private var bar: Bar? = null
     private var picked: Picked? = null
+
+    /** Pick mode (T5.10): the bar waits for a tap on the page. */
+    private var picking = false
 
     /** Back leaves Hide element while the bar shows (T5.6). */
     private val back = object : OnBackPressedCallback(false) {
@@ -74,6 +79,21 @@ class ElementHider(
         run("start($x, $y, ${webView.width}, $fromKey)", starting = true)
     }
 
+    /**
+     * Pick mode (T5.10), from App options: the next tap or click on the page outlines the element under
+     * it instead of reaching the page, and the bar asks for it meanwhile. Only on the app's own sites.
+     */
+    fun pick() {
+        if (controller.classify(webView.url.orEmpty()) != UrlClass.INTERNAL) {
+            onNothing()
+            return
+        }
+        cancel()
+        picking = true
+        webView.tapHandler = { x, y -> run("start($x, $y, ${webView.width}, false)", starting = true) }
+        showBar().showPicking()
+    }
+
     /** Leaves Hide element: the outline and the bar go. */
     fun cancel() {
         if (bar == null) return
@@ -92,6 +112,8 @@ class ElementHider(
      */
     fun onKey(event: KeyEvent): Boolean {
         val shown = bar ?: return false
+        // Pick mode waits for a tap: only Esc is its own, and the arrow keys still scroll the page.
+        if (picking && event.keyCode != KeyEvent.KEYCODE_ESCAPE) return false
         val action: (() -> Unit)? = when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> { { run("larger()") } }
             KeyEvent.KEYCODE_DPAD_DOWN -> { { run("smaller()") } }
@@ -111,7 +133,10 @@ class ElementHider(
         onHide(HiddenElement(selector, label))
     }
 
-    /** Calls the page script's [call] and shows what it outlines; a page without a pick leaves the bar. */
+    /**
+     * Calls the page script's [call] and shows what it outlines. When [starting] finds nothing, pick mode
+     * waits for another tap; otherwise a page without a pick leaves Hide element.
+     */
     private fun run(call: String, starting: Boolean = false) {
         if (!starting && bar == null) return
         webView.evaluateJavascript("$PICKER_SCRIPT\nwindow.__shrimplPicker.$call") { result ->
@@ -143,24 +168,46 @@ class ElementHider(
 
     private fun show(next: Picked) {
         picked = next
-        val shown = bar ?: Bar().also {
-            bar = it
-            host.addView(it.view, it.layoutParams())
-            back.isEnabled = true
-            it.hide.requestFocus()
-        }
-        shown.label.text = next.label
-        shown.larger.isEnabled = next.larger
-        shown.smaller.isEnabled = next.smaller
-        shown.hide.isEnabled = next.selector != null
+        picking = false
+        webView.tapHandler = null
+        showBar().showPicked(next)
+    }
+
+    private fun showBar(): Bar = bar ?: Bar().also {
+        bar = it
+        host.addView(it.view, it.layoutParams())
+        back.isEnabled = true
     }
 
     private fun close() {
         bar?.let { host.removeView(it.view) }
         bar = null
         picked = null
+        picking = false
+        webView.tapHandler = null
         back.isEnabled = false
         webView.requestFocus()
+    }
+
+    /**
+     * Hands [onResult] the selectors of [list] that match nothing on the page showing (T5.11), on the
+     * main thread; none when the page isn't one of the app's own sites, or nothing is hidden.
+     */
+    fun findMissing(list: List<HiddenElement>, onResult: (Set<String>) -> Unit) {
+        if (list.isEmpty() || controller.classify(webView.url.orEmpty()) != UrlClass.INTERNAL) {
+            onResult(emptySet())
+            return
+        }
+        val selectors = JSONArray(list.map { it.selector }).toString()
+        webView.evaluateJavascript(MISSING_SCRIPT.replace("\$SELECTORS", selectors)) { result ->
+            val missing = try {
+                val array = JSONArray(result ?: "[]")
+                (0 until array.length()).map(array::getString).toSet()
+            } catch (_: JSONException) {
+                emptySet()
+            }
+            onResult(missing)
+        }
     }
 
     // ----- The user's rules (T6.20) -----
@@ -184,7 +231,7 @@ class ElementHider(
         if (controller.classify(webView.url.orEmpty()) == UrlClass.INTERNAL) webView.evaluateJavascript(script, null)
     }
 
-    /** The bar of T5.10: what is outlined, and Larger, Smaller, Cancel and Hide. */
+    /** The bar of T5.10: what is outlined, and Larger, Smaller, Cancel and Hide; in pick mode, a prompt and Cancel. */
     private inner class Bar {
         private val context = activity
         private val compact = context.resources.configuration.screenWidthDp < COMPACT_BELOW_DP
@@ -193,6 +240,7 @@ class ElementHider(
             ellipsize = TextUtils.TruncateAt.END
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
+        private val title = text(com.google.android.material.R.attr.textAppearanceTitleMedium)
         val larger = button(R.string.hide_larger, com.google.android.material.R.attr.materialButtonOutlinedStyle) { run("larger()") }
         val smaller = button(R.string.hide_smaller, com.google.android.material.R.attr.materialButtonOutlinedStyle) { run("smaller()") }
         private val cancelButton = button(R.string.action_cancel, androidx.appcompat.R.attr.borderlessButtonStyle) { cancel() }
@@ -207,7 +255,6 @@ class ElementHider(
             }
             accessibilityPaneTitle = context.getString(R.string.menu_hide_element)
             isClickable = true
-            val title = text(com.google.android.material.R.attr.textAppearanceTitleMedium).apply { setText(R.string.hide_bar_title) }
             val words = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(title)
@@ -228,6 +275,27 @@ class ElementHider(
                     },
                 )
             }
+        }
+
+        /** Pick mode: the prompt, and Cancel alone. */
+        fun showPicking() {
+            title.setText(R.string.hide_pick_prompt)
+            label.isVisible = false
+            listOf(larger, smaller, hide).forEach { it.isVisible = false }
+            cancelButton.requestFocus()
+        }
+
+        /** An outlined element: its label, and the buttons that can act on it. */
+        fun showPicked(next: Picked) {
+            val first = !hide.isVisible || title.text.isEmpty()
+            title.setText(R.string.hide_bar_title)
+            label.text = next.label
+            label.isVisible = true
+            listOf(larger, smaller, hide).forEach { it.isVisible = true }
+            larger.isEnabled = next.larger
+            smaller.isEnabled = next.smaller
+            hide.isEnabled = next.selector != null
+            if (first) hide.requestFocus()
         }
 
         fun layoutParams() = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
@@ -289,6 +357,17 @@ class ElementHider(
             "link" -> R.string.hide_kind_link
             else -> R.string.hide_kind_element
         }
+
+        /** The selectors in `${'$'}SELECTORS` that match nothing on the page (T5.11); a broken one counts as missing. */
+        const val MISSING_SCRIPT = """
+(() => ${'$'}SELECTORS.filter((s) => {
+  try {
+    return !document.querySelector(s);
+  } catch (e) {
+    return true;
+  }
+}))();
+"""
 
         /**
          * Keeps the user's rules (T6.20) in one stylesheet per page, replaced when the list changes, so

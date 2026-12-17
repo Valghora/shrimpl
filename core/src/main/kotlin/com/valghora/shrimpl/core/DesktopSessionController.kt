@@ -177,8 +177,8 @@ class DesktopSessionController(
     /**
      * The options the App options panel shows, in its order: Ad blocking (T6.19), Hide app banners
      * (T6.22), Desktop site when the profile allows the desktop/mobile toggle ([uaToggle], T6.11), Dark
-     * mode (T6.21), and the row that opens the Hidden elements page (T5.11). The context menu (T5.5) is
-     * set on Shrimpl's edit page only.
+     * mode (T6.21), then the rows that start pick mode (T5.10) and open the Hidden elements page (T5.11).
+     * The context menu (T5.5) is set on Shrimpl's edit page only.
      */
     fun appOptions(uaToggle: Boolean): List<AppOption> =
         listOfNotNull(
@@ -186,6 +186,7 @@ class DesktopSessionController(
             AppOption.APP_BANNERS,
             AppOption.DESKTOP_SITE.takeIf { uaToggle },
             AppOption.DARK_MODE,
+            AppOption.PICK_ELEMENT,
             AppOption.HIDDEN_ELEMENTS,
         )
 

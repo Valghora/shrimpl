@@ -15,6 +15,10 @@
     <string name="hide_action">Hide</string>
     <string name="hide_done">Hidden</string>
     <string name="hide_nothing">Nothing here can be hidden</string>
+    <!-- Pick mode: App options' row, and the bar while it waits for a tap. -->
+    <string name="option_pick_element">Pick an element to hide</string>
+    <string name="option_pick_element_detail">Outlines the next part of the page you select</string>
+    <string name="hide_pick_prompt">Select part of the page to hide</string>
     <!-- What an element with no name of its own is called on the bar and the Hidden elements page. -->
     <string name="hide_kind_image">Image</string>
     <string name="hide_kind_video">Video</string>
@@ -38,6 +42,8 @@
     </plurals>
     <string name="hidden_empty">Nothing is hidden. To hide part of a page, right-click it or press and hold it, then select Hide element.</string>
     <string name="hidden_show_again">Show again</string>
+    <!-- Under an element whose selector matched nothing on the page showing when the page opened. -->
+    <string name="hidden_not_found">Not found on the last page shown</string>
     <!-- Show again as a screen reader hears it; %1$s is the element's label. -->
     <string name="hidden_show_again_named">Show again: %1$s</string>
     <string name="hidden_show_all">Show all again</string>

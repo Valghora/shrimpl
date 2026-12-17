@@ -163,9 +163,11 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Its options, in order: Ad blocking, a choice of Off ("Loads everything the site asks for"),
     Standard ("Blocks ads with EasyList") and Strict ("Blocks ads and trackers with
     EasyList/EasyPrivacy", T6.19); Hide app banners (T6.22); Desktop site, when the profile allows the
-    toggle (T6.11); Dark mode (T6.21); Hidden elements, a row whose detail is the count ("3 hidden",
-    or "None") and which closes the panel and opens the Hidden elements page (T5.11). All but Desktop
-    site are in every app. The row is one button, at least 56 dp tall, heard with its title and count.
+    toggle (T6.11); Dark mode (T6.21); Pick an element to hide ("Outlines the next part of the page you
+    select"), which closes the panel and starts pick mode (T5.10); Hidden elements, whose detail is the
+    count ("3 hidden", or "None") and which closes the panel and opens the Hidden elements page
+    (T5.11). All but Desktop site are in every app. These two rows are buttons, at least 56 dp tall,
+    each heard with its title and detail.
   - Done closes it. There is no Reset: each change is also saved to the app's edit page in Shrimpl
     (docs/SHRIMPL_SPEC.md R11.9), so the edit page always matches the panel.
   - The panel's changes apply in the app at once, and are sent together when it closes: with Done,
@@ -189,8 +191,14 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     certificate in `assets/shrimpl/builder.json` at build time, and the app sends App options changes
     to (T5.8), asks for live settings from, and copies lists from (T6.19) only a provider in that
     package still signed with that certificate. An app without the file talks to no provider.
-- T5.10 Hide element: the context menu's Hide element (T5.5) hides a part of the site on every site of
-  the app (its internal domains), at every ad blocking level, Off included (T6.20).
+- T5.10 Hide element: the context menu's Hide element (T5.5), or pick mode, hides a part of the site
+  on every site of the app (its internal domains), at every ad blocking level, Off included (T6.20).
+  - Pick mode, from App options (T5.8), reaches what the context menu can't, such as text, whose long
+    press selects it: the bar says "Select part of the page to hide", with Cancel, and the next tap or
+    click on the page (`DesktopWebView.tapHandler`) outlines the element under it instead of reaching
+    the page. A press that moves past the touch slop, or a second finger, goes to the page with its
+    held-back down event, so the page still scrolls and zooms. A tap on nothing that can be hidden
+    says so and keeps waiting; Esc or Back cancels, and the arrow keys still scroll.
   - It outlines the element under the press (`ElementHider`): a page script, run on demand and never
     at page start, finds it with `elementFromPoint` at the press (in the visual viewport, so pinch zoom
     counts), or the element in focus when the menu key opened the menu. An element inside an SVG
@@ -228,7 +236,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Titled "Hidden elements"; a bottom sheet in a window narrower than 600 dp, a dialog in a wider
     one, in the device's light or dark theme, as App options is.
   - Each row shows the element's label and Show again, which screen readers hear as "Show again:"
-    and the label. Show all again, after the list, asks "Show every hidden element again?" (Show all,
+    and the label. When the page opens, it checks each selector against the page showing (one of the
+    app's own sites); one that matches nothing there gets "Not found on the last page shown" under its
+    label, since a site's redesign can leave a selector that no longer matches anything. Show all again, after the list, asks "Show every hidden element again?" (Show all,
     Cancel). Changes apply to the page showing at once, without a reload.
   - With nothing hidden it says "Nothing is hidden. To hide part of a page, right-click it or press
     and hold it, then select Hide element.", a polite live region, so it is heard when the last row

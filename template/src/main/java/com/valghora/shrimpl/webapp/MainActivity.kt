@@ -1525,6 +1525,10 @@ class MainActivity : AppCompatActivity() {
                     unsentDarkMode = mode
                     applyDarkMode(reload = true)
                 }
+                AppOption.PICK_ELEMENT -> OptionLink(getString(R.string.option_pick_element), getString(R.string.option_pick_element_detail)) {
+                    optionsPanel?.dismiss()
+                    elementHider.pick()
+                }
                 AppOption.HIDDEN_ELEMENTS -> OptionLink(getString(R.string.hidden_elements), hiddenCount()) {
                     optionsPanel?.dismiss()
                     showHiddenElements()
@@ -1558,15 +1562,20 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** Opens the Hidden elements page (T5.11). */
+    /** Opens the Hidden elements page (T5.11), marking what the page showing doesn't have. */
     private fun showHiddenElements() {
         hiddenPage?.dismiss()
-        val actions = HiddenElementsPage.Actions(
-            showAgain = { element -> changeHiddenElements(HiddenElements.remove(WebApp.profile.hiddenElements, element.selector)) },
-            showAll = { changeHiddenElements(emptyList()) },
-        )
-        hiddenPage = HiddenElementsPage.show(this, WebApp.profile.hiddenElements, actions).apply {
-            setOnDismissListener { if (hiddenPage === it) hiddenPage = null }
+        val list = WebApp.profile.hiddenElements
+        elementHider.findMissing(list) { missing ->
+            if (isFinishing || isDestroyed) return@findMissing
+            val actions = HiddenElementsPage.Actions(
+                showAgain = { element -> changeHiddenElements(HiddenElements.remove(WebApp.profile.hiddenElements, element.selector)) },
+                showAll = { changeHiddenElements(emptyList()) },
+            )
+            hiddenPage?.dismiss()
+            hiddenPage = HiddenElementsPage.show(this, list, missing, actions).apply {
+                setOnDismissListener { if (hiddenPage === it) hiddenPage = null }
+            }
         }
     }
 
