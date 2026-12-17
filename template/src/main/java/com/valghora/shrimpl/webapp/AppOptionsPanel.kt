@@ -2,6 +2,7 @@ package com.valghora.shrimpl.webapp
 
 import android.app.Dialog
 import android.content.Context
+import android.content.res.ColorStateList
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -17,12 +18,14 @@ import androidx.core.view.updatePadding
 import androidx.core.widget.TextViewCompat
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.button.MaterialButtonGroup
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.shape.AbsoluteCornerSize
+import com.google.android.material.shape.CornerSize
+import com.google.android.material.shape.RelativeCornerSize
+import com.google.android.material.shape.ShapeAppearanceModel
 import com.valghora.shrimpl.core.DesktopSessionController
 
 /** One row of the App options panel (T5.8). */
@@ -289,7 +292,7 @@ object AppOptionsPanel {
     }
 
     /**
-     * The zoom row: the title, then a connected group of zoom out, the zoom in percent and zoom in, each
+     * The zoom row: the title, then a row of zoom out, the zoom in percent and zoom in, each
      * 48 dp (accessibility skill). The percentage resets to 100 %; each button has a tooltip and is heard
      * by what it does, and the percentage is a polite live region, so a change is heard. A button that
      * can't change the zoom further is disabled.
@@ -303,6 +306,8 @@ object AppOptionsPanel {
                 minimumWidth = dp(context, 56)
                 insetTop = 0
                 insetBottom = 0
+                maxLines = 1
+                updatePadding(left = dp(context, 12), right = dp(context, 12))
                 if (icon != 0) {
                     setIconResource(icon)
                     iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
@@ -317,6 +322,10 @@ object AppOptionsPanel {
             minWidth = dp(context, 80)
             minimumWidth = dp(context, 80)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            // The selected segment's colors, as Ad blocking's selected level shows, without being a toggle.
+            val selected = intArrayOf(android.R.attr.state_checked, android.R.attr.state_enabled)
+            backgroundTintList?.let { backgroundTintList = ColorStateList.valueOf(it.getColorForState(selected, it.defaultColor)) }
+            setTextColor(textColors.getColorForState(selected, textColors.defaultColor))
         }
         val show = { zoom: Int ->
             val percent = context.getString(R.string.option_zoom_percent, zoom)
@@ -329,12 +338,25 @@ object AppOptionsPanel {
         zoomOut.setOnClickListener { show(option.change(-1)) }
         reset.setOnClickListener { show(option.change(0)) }
         zoomIn.setOnClickListener { show(option.change(1)) }
-        val group = MaterialButtonGroup(context).apply {
-            spacing = dp(context, 2)
-            innerCornerSize = AbsoluteCornerSize(dp(context, 8).toFloat())
-            addView(zoomOut)
-            addView(reset)
-            addView(zoomIn)
+        // A plain row, not a MaterialButtonGroup: the group widens a pressed button and squeezes the
+        // one beside it, which clipped the percentage. The ends are round, the inner corners 8 dp.
+        val round = RelativeCornerSize(0.5f)
+        val inner = AbsoluteCornerSize(dp(context, 8).toFloat())
+        val start = if (context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) inner to round else round to inner
+        fun shape(left: CornerSize, right: CornerSize) = ShapeAppearanceModel.builder()
+            .setTopLeftCornerSize(left).setBottomLeftCornerSize(left)
+            .setTopRightCornerSize(right).setBottomRightCornerSize(right)
+            .build()
+        zoomOut.shapeAppearanceModel = shape(start.first, start.second)
+        reset.shapeAppearanceModel = shape(inner, inner)
+        zoomIn.shapeAppearanceModel = shape(start.second, start.first)
+        val group = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            listOf(zoomOut, reset, zoomIn).forEachIndexed { index, button ->
+                addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    if (index > 0) marginStart = dp(context, 2)
+                })
+            }
         }
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL

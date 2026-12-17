@@ -174,9 +174,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     its label and the selected value's description, then the value and a down arrow at the end; the
     whole row, at least 56 dp tall, opens a menu that checks the selected value, and accessibility
     services hear one drop-down list with the label, value and description. The zoom row has its
-    label, then a connected group of Zoom out, the zoom in percent ("125%") and Zoom in, each 48 dp
-    tall with a tooltip; the percentage resets to 100 % ("Reset to 100%") and is a polite live
-    region, and a button that can't zoom further is disabled.
+    label, then a row of Zoom out, the zoom in percent ("125%", on one line, in the colors of a
+    choice's selected segment) and Zoom in, each 48 dp tall with a tooltip, the row's ends round;
+    the percentage resets to 100 % ("Reset to 100%") and is a polite live region, and a button that
+    can't zoom further is disabled.
   - Its options, in order: Site layout, when the profile allows the toggle (T6.11), a menu of Desktop
     ("Asks for the site's desktop layout") and Mobile ("Asks for the site's mobile layout"), as on
     Shrimpl's edit page; Zoom (T5.7); Ad blocking, a choice of Off ("Loads everything the site asks
