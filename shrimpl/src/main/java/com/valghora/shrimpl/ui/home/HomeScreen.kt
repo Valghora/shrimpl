@@ -478,9 +478,9 @@ private fun AppItem(
     val haptic = LocalHapticFeedback.current
     val vibrate = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
     // A tap opens or edits the app, as chosen in Settings (R2.5), or with Resolve on tap does its
-    // pending action (Fix or Update), unless the app isn't installed. Otherwise an uninstalled app, or one
-    // signed with another key, does nothing on a tap, so it offers no tap to accessibility services either.
-    val resolve = state.takeIf { resolveOnTap && installed != null && it != AppState.NONE }
+    // pending action (Fix, Update or Reinstall). Otherwise an uninstalled app, or one signed with another
+    // key, does nothing on a tap, so it offers no tap to accessibility services either.
+    val resolve = state.takeIf { resolveOnTap && it != AppState.NONE && (installed != null || it == AppState.REINSTALL) }
     val onTap = when {
         resolve != null -> actions.pending(resolve)
         state == AppState.FIX || installed == null -> null

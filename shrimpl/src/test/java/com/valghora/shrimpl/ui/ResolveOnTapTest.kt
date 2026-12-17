@@ -27,8 +27,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Resolve on tap (docs/SHRIMPL_SPEC.md R2.5): on, tapping an installed app with a pending action does
- * it; an app that isn't installed ignores the switch.
+ * Resolve on tap (docs/SHRIMPL_SPEC.md R2.2, R2.5): on, tapping an app with a pending action does it,
+ * Reinstall included; off, an app that isn't installed does nothing on a tap.
  * With [TestApps], Example needs a fix and Squoosh a rebuild.
  */
 @Config(qualifiers = "w420dp-h900dp")
@@ -39,9 +39,9 @@ class ResolveOnTapTest {
 
     private val settings get() = TestApps.app.container.settings
 
-    private fun home(layout: HomeLayout) {
+    private fun home(layout: HomeLayout, resolveOnTap: Boolean = true) {
         TestApps.save()
-        settings.setResolveOnTap(true)
+        settings.setResolveOnTap(resolveOnTap)
         settings.setHomeLayout(layout)
         compose.setContent {
             MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onEdit = {}) }
@@ -60,10 +60,16 @@ class ResolveOnTapTest {
     }
 
     @Test
-    fun anAppThatIsNotInstalledIgnoresTheSwitch() {
+    fun anAppThatIsNotInstalledIsReinstalledOnATap() {
         home(HomeLayout.LIST)
         compose.awaitHome()
-        // Squoosh isn't installed and would need a rebuild; a tap still does nothing.
+        assertEquals(string(R.string.action_reinstall_app, "Squoosh"), tapLabel("Squoosh"))
+    }
+
+    @Test
+    fun withTheSwitchOffAnAppThatIsNotInstalledOffersNoTap() {
+        home(HomeLayout.LIST, resolveOnTap = false)
+        compose.awaitHome()
         assertEquals(null, tapLabel("Squoosh"))
         assertTrue("no tap is offered", compose.onAllNodes(hasText("Squoosh") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick)).fetchSemanticsNodes().isEmpty())
     }
