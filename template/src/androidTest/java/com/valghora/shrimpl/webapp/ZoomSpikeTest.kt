@@ -4,11 +4,15 @@ import android.content.res.Configuration
 import android.util.Log
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.ByteArrayInputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
@@ -110,6 +114,73 @@ class ZoomSpikeTest {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /** Serves every example.com address itself, so reload, links and back work without a network. */
+    private inner class Served : WebViewClient() {
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+            if (request.url.host != "example.com") return null
+            val name = request.url.path.orEmpty().trim('/').ifEmpty { "one" }
+            val html = responsive + body.replace("WIDE", "10").replace("ready", "ready-$name")
+            return WebResourceResponse("text/html", "utf-8", ByteArrayInputStream(html.toByteArray()))
+        }
+    }
+
+    private fun waitFor(web: WebView, name: String) {
+        val deadline = System.currentTimeMillis() + 15_000
+        val loaded = "(document.getElementById('marker')||{}).textContent === 'ready-$name' && document.readyState === 'complete'"
+        while (js(web, loaded) != "true") {
+            check(System.currentTimeMillis() < deadline) { "page $name didn't load" }
+            Thread.sleep(200)
+        }
+        Thread.sleep(800)
+    }
+
+    @Test
+    fun runtimeInitialScaleWithReloadNavigationAndPinch() {
+        withProfile(WebApp.profile) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                answerPermissionPrompt("^allow$", 5_000)
+                val density = instrumentation.targetContext.resources.displayMetrics.density
+                var view: WebView? = null
+                scenario.onActivity { activity ->
+                    val web = WebView(activity)
+                    web.settings.javaScriptEnabled = true
+                    web.settings.setSupportZoom(true)
+                    web.settings.builtInZoomControls = true
+                    web.settings.displayZoomControls = false
+                    web.settings.useWideViewPort = false
+                    web.webViewClient = Served()
+                    activity.findViewById<FrameLayout>(android.R.id.content)
+                        .addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                    web.loadUrl("https://example.com/one")
+                    view = web
+                }
+                val web = checkNotNull(view)
+                fun main(block: () -> Unit) = instrumentation.runOnMainSync(block)
+                fun log(step: String) = Log.i(TAG, "RUNTIME $step ${js(web, probe) ?: "no answer"}")
+                fun scale(percent: Int) = main { web.setInitialScale((density * percent).toInt()) }
+                fun settle() = Thread.sleep(1500)
+                waitFor(web, "one"); log("01 loaded at default")
+                scale(150); settle(); log("02 setInitialScale 150 at runtime, no reload")
+                main { web.reload() }; waitFor(web, "one"); log("03 after reload")
+                main { web.loadUrl("https://example.com/two") }; waitFor(web, "two"); log("04 after loading another page")
+                js(web, "location.href = 'https://example.com/three'; 0"); waitFor(web, "three"); log("05 after a link")
+                main { web.goBack() }; waitFor(web, "two"); log("06 after back")
+                main { web.zoomBy(1.5f) }; settle(); log("07 after pinch 1.5x")
+                main { web.loadUrl("https://example.com/four") }; waitFor(web, "four"); log("08 after loading a page post-pinch")
+                main { web.zoomBy(1.5f) }; settle(); log("09 after pinch again")
+                main { web.reload() }; waitFor(web, "four"); log("10 after reload post-pinch")
+                scale(200); settle(); log("11 setInitialScale 200 at runtime, no reload")
+                main { web.zoomBy(1.0f) }; settle(); log("12 after zoomBy 1.0")
+                main { web.reload() }; waitFor(web, "four"); log("13 after reload at 200")
+                scale(100); main { web.reload() }; waitFor(web, "four"); log("14 setInitialScale 100 and reload")
+                scale(0); main { web.reload() }; waitFor(web, "four"); log("15 setInitialScale 0 (default) and reload")
+                scale(150); main { web.zoomBy(1.0001f) }; settle(); log("16 setInitialScale 150 then a tiny zoomBy")
+                main { web.layoutParams = web.layoutParams.apply { height = web.height - 1 } }; settle(); log("17 after a 1 px resize")
+                main { (web.parent as ViewGroup).removeView(web); web.destroy() }
             }
         }
     }
