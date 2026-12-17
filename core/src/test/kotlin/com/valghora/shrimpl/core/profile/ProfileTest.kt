@@ -81,7 +81,7 @@ class ProfileTest {
         assertEquals(DarkMode.LIGHT, new.darkMode)
         assertEquals(minimal.copy(adBlocking = new.adBlocking, darkMode = new.darkMode), new)
         assertEquals(AdBlocking.OFF, minimal.adBlocking)
-        assertEquals(DarkMode.SYSTEM, minimal.darkMode)
+        assertEquals(DarkMode.LIGHT, minimal.darkMode)
     }
 
     @Test

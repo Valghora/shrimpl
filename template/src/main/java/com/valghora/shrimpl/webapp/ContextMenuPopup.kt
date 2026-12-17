@@ -22,8 +22,8 @@ import com.google.android.material.shape.ShapeAppearanceModel
  * the pointer or finger, for right-click and long press alike, and keeps inside the window.
  */
 object ContextMenuPopup {
-    /** One item: its icon, label and action; [dividerBefore] starts a new group. */
-    class Item(val icon: Int, val label: String, val dividerBefore: Boolean = false, val onClick: () -> Unit)
+    /** One item: its icon, label and action. The menu has no dividers (T5.5). */
+    class Item(val icon: Int, val label: String, val onClick: () -> Unit)
 
     private const val CORNER_DP = 16
     private const val ITEM_CORNER_DP = 12
@@ -50,17 +50,7 @@ object ContextMenuPopup {
             updatePadding(top = dp(4), bottom = dp(4))
             accessibilityPaneTitle = context.getString(R.string.context_menu_title)
         }
-        items.forEach { item ->
-            if (item.dividerBefore) {
-                list.addView(
-                    View(context).apply { setBackgroundColor(MaterialColors.getColor(anchor, com.google.android.material.R.attr.colorOutlineVariant)) },
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
-                        setMargins(dp(12), dp(4), dp(12), dp(4))
-                    },
-                )
-            }
-            list.addView(row(anchor, item, ::dp) { popup.dismiss() })
-        }
+        items.forEach { item -> list.addView(row(anchor, item, ::dp) { popup.dismiss() }) }
 
         val shape = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(CORNER_DP).toFloat()).build()).apply {
             fillColor = ColorStateList.valueOf(MaterialColors.getColor(anchor, com.google.android.material.R.attr.colorSurfaceContainer))
@@ -74,9 +64,8 @@ object ContextMenuPopup {
             height = ViewGroup.LayoutParams.WRAP_CONTENT
         }
 
-        // The menu is as wide as its longest item. Measured unbounded first: given the window's width
-        // to wrap within, the divider, a plain View, would take all of it and stretch the menu to the
-        // screen's edge (found on a device, 2026-11-23).
+        // The menu is as wide as its longest item: measured unbounded, so nothing in it can take the
+        // window's width and stretch the menu to the screen's edge.
         list.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         popup.width = list.measuredWidth.coerceAtMost(dp(MAX_WIDTH_DP))
 

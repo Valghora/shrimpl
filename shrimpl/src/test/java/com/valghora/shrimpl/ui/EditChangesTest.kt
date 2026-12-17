@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -118,9 +119,9 @@ class EditChangesTest {
         assertTrue("the change waits for Save", saveShown)
     }
 
-    /** R3.3, T6.21: Dark mode follows the device at first (light under Robolectric), and turning it on waits for Save. */
+    /** R3.3, T6.21: Dark mode is off for an app that never set it, and turning it on waits for Save. */
     @Test
-    fun darkModeStartsAsTheDeviceIs() {
+    fun darkModeStartsOff() {
         openSquoosh()
         darkMode().performScrollTo().assertIsOff()
         assertTrue(exists(string(R.string.field_dark_mode_detail)))
@@ -130,8 +131,8 @@ class EditChangesTest {
     }
 
     /**
-     * R3.3, T5.10: Hidden elements in Behavior counts what the app hides, lists it, and Show again takes
-     * one off, a change that waits for Save.
+     * R3.3, T5.10: Hidden elements, last in Appearance, counts what the app hides, lists it, and Show
+     * again takes one off, a change that waits for Save.
      */
     @Test
     fun hiddenElementsCanBeShownAgain() {
@@ -152,11 +153,18 @@ class EditChangesTest {
         assertTrue("the change waits for Save", saveShown)
     }
 
-    /** R3.3: with nothing hidden, the item says None and its dialog says how to hide something in the app. */
+    /**
+     * R3.3: Hidden elements is the last item of Appearance, before Behavior; with nothing hidden, it says
+     * None and its dialog says how to hide something in the app.
+     */
     @Test
     fun withNothingHiddenTheItemSaysHowToHide() {
         openSquoosh()
         compose.onNode(hasText(string(R.string.field_hidden_elements))).performScrollTo()
+        val top = { text: String -> compose.onNode(hasText(text)).getUnclippedBoundsInRoot().top }
+        val item = top(string(R.string.field_hidden_elements))
+        assertTrue("not after Custom header color", item > top(string(R.string.field_custom_header)))
+        assertTrue("not before Behavior", item < top(string(R.string.section_browser)))
         assertTrue(exists(string(R.string.hidden_elements_none)))
         compose.onNode(hasClickAction() and hasText(string(R.string.field_hidden_elements))).performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.hidden_elements_empty)) }

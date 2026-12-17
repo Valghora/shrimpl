@@ -76,7 +76,6 @@ import androidx.webkit.UserAgentMetadata
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.valghora.shrimpl.core.AdBlocking
@@ -240,8 +239,6 @@ class MainActivity : AppCompatActivity() {
         prefs.darkModeChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(darkMode = it)) }
         prefs.appBannersChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hideAppBanners = it)) }
         prefs.hiddenElementsChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hiddenElements = it)) }
-        // T6.21: the app's theme, and with it the page's prefers-color-scheme, before any view exists.
-        delegate.localNightMode = DarkTheme.nightModeFor(WebApp.profile.darkMode)
         AdBlocker.start(this)
         watchServiceWorkers()
         pageDownloads = PageDownloadBridge(this, controller)
@@ -259,7 +256,7 @@ class MainActivity : AppCompatActivity() {
         )
         resolvedMode = resolution.mode
 
-        webView = DesktopWebView(this)
+        webView = DesktopWebView(DarkTheme.siteContext(this))
         root = FrameLayout(this)
         root.addView(webView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         setContentView(root)
@@ -337,17 +334,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * Puts the wallpaper colors back after a night mode change (T3.1, T6.21). AppCompat applies a local
-     * night mode by setting the theme again and forcing its style over the current one, which drops
-     * the dynamic color overlay applied at start, so the app's menus and dialogs fell back to
-     * Material's baseline purple whenever Dark mode differed from the device.
-     */
-    override fun onNightModeChanged(mode: Int) {
-        super.onNightModeChanged(mode)
-        DynamicColors.applyToActivityIfAvailable(this)
-    }
-
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (webViewAlive) webView.settings.textZoom = controller.fontScaleChanged(fontScalePercent())
@@ -355,8 +341,6 @@ class MainActivity : AppCompatActivity() {
         if (newNightMode != nightMode) {
             nightMode = newNightMode
             applyHeaderColors()
-            // T6.21: following the device, the page turns dark or light with it, without a reload.
-            if (webViewAlive && WebApp.profile.darkMode == DarkMode.SYSTEM) darkTheme.apply(reload = false)
         }
     }
 
@@ -1247,7 +1231,7 @@ class MainActivity : AppCompatActivity() {
         showMenu(x, y, controller.emptySpaceMenuActions()) { action -> performMenuAction(action, HitType.OTHER, null, x, y, fromKey = false) }
     }
 
-    /** The menu of [actions] at [x], [y], each group after a divider (T5.5). */
+    /** The menu of [actions] at [x], [y] (T5.5). */
     private fun showMenu(x: Float, y: Float, actions: List<MenuAction>, perform: (MenuAction) -> Unit) {
         val items = actions.map { action ->
             val (icon, label) = when (action) {
@@ -1257,7 +1241,7 @@ class MainActivity : AppCompatActivity() {
                 MenuAction.SAVE_IMAGE -> R.drawable.ic_menu_save_image to R.string.menu_save_image
                 MenuAction.HIDE_ELEMENT -> R.drawable.ic_menu_hide_element to R.string.menu_hide_element
             }
-            ContextMenuPopup.Item(icon, getString(label), dividerBefore = controller.dividerBefore(action, actions)) { perform(action) }
+            ContextMenuPopup.Item(icon, getString(label)) { perform(action) }
         }
         contextPopup?.dismiss()
         contextPopup = ContextMenuPopup.show(webView, x, y, items)
@@ -1517,9 +1501,9 @@ class MainActivity : AppCompatActivity() {
                 }
                 AppOption.DARK_MODE -> OptionSwitch(
                     getString(R.string.option_dark_mode),
-                    WebApp.profile.darkMode.isOn(DarkTheme.deviceDark(this)),
+                    WebApp.profile.darkMode.isOn(),
                 ) { on ->
-                    val mode = DarkMode.of(on, DarkTheme.deviceDark(this))
+                    val mode = DarkMode.of(on)
                     prefs.darkModeChoice = mode
                     WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(darkMode = mode))
                     unsentDarkMode = mode
@@ -1649,12 +1633,8 @@ class MainActivity : AppCompatActivity() {
         switchSite(mode)
     }
 
-    /**
-     * Sets the app's theme for the profile's dark mode, then the page's (T6.21). The theme change reaches this
-     * activity as a configuration change (it handles uiMode), so the header follows too.
-     */
+    /** Shows the site dark or light for the profile's Dark mode (T6.21); the app's own theme stays the device's. */
     private fun applyDarkMode(reload: Boolean) {
-        delegate.localNightMode = DarkTheme.nightModeFor(WebApp.profile.darkMode)
         darkTheme.apply(reload)
     }
 

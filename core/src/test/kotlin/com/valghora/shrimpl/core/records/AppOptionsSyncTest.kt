@@ -58,9 +58,9 @@ class AppOptionsSyncTest {
     fun thePanelSetsTheAdBlockingLevelAndDarkModeLive() {
         assertEquals(AdBlocking.ADS, AppOptionsSync.apply(profile, null, null, AdBlocking.ADS).adBlocking)
         assertEquals(DarkMode.DARK, AppOptionsSync.apply(profile, null, null, darkMode = DarkMode.DARK).darkMode)
-        assertEquals(DarkMode.SYSTEM, AppOptionsSync.apply(profile, null, null).darkMode)
+        assertEquals(DarkMode.LIGHT, AppOptionsSync.apply(profile, null, null).darkMode)
         assertEquals(false, LiveSettings.needsRebuild(profile, profile.copy(adBlocking = AdBlocking.ADS_AND_TRACKERS)))
-        assertEquals(false, LiveSettings.needsRebuild(profile, profile.copy(darkMode = DarkMode.LIGHT)))
+        assertEquals(false, LiveSettings.needsRebuild(profile, profile.copy(darkMode = DarkMode.DARK)))
         assertEquals(true, AppOptionsSync.apply(profile, null, null, appBanners = true).hideAppBanners)
         assertEquals(false, AppOptionsSync.apply(profile, null, null).hideAppBanners)
         assertEquals(false, LiveSettings.needsRebuild(profile, profile.copy(hideAppBanners = true)))

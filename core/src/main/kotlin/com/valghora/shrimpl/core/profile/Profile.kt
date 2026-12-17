@@ -51,7 +51,7 @@ data class Profile(
     /** Network ad blocking (T6.19); a live setting (R11.10). */
     val adBlocking: AdBlocking = AdBlocking.OFF,
     /** Dark mode (T6.21); a live setting (R11.10). */
-    val darkMode: DarkMode = DarkMode.SYSTEM,
+    val darkMode: DarkMode = DarkMode.LIGHT,
     /** Hide app banners (T6.22); a live setting (R11.10). */
     val hideAppBanners: Boolean = false,
     /**

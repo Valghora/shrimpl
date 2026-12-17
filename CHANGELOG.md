@@ -8,6 +8,8 @@
 
 ### Changed
 
+- Your apps' context menu has no dividers between its items. Update your apps to get this.
+- Your apps' own screens, such as App options and their menus, always follow your device's light or dark theme, and Dark mode changes only the site: off shows it light and on shows it dark, whatever your device's theme. Update your apps to get this.
 - Your apps' App options no longer have the context menu switch: turn Shrimpl's context menu on or off on the app's edit page. Update your apps to get this.
 - With Selecting fixes first on, tapping an app that isn't installed reinstalls it.
 - Searching for a site takes less time: Shrimpl reads the site's files and checks its page side by side.
@@ -23,7 +25,6 @@
 - Only Shrimpl's own update notification can start an update of Shrimpl.
 - After Shrimpl is reinstalled, it asks before rebuilding an app it found but can't tell it made.
 - Your apps take settings and ad blocking lists only from the Shrimpl that made them. Update your apps to get this.
-- Your apps' App options and Dark mode switch follow your device's dark theme, which some devices reported as light. Update your apps to get this.
 - Zooming an app's text with Ctrl and a trackpad moves one step at a time instead of racing.
 - Your apps no longer close when a page opens a link or starts a download they can't handle.
 - The app list no longer stutters while apps build or update.

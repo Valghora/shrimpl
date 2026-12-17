@@ -97,7 +97,7 @@ data class LiveSettings(
     val keepAliveWhenHidden: Boolean,
     val pauseOnPowerSave: Boolean,
     val adBlocking: AdBlocking = AdBlocking.OFF,
-    val darkMode: DarkMode = DarkMode.SYSTEM,
+    val darkMode: DarkMode = DarkMode.LIGHT,
     val hideAppBanners: Boolean = false,
     val hiddenElements: List<HiddenElement> = emptyList(),
 ) {

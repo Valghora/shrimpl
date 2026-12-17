@@ -46,8 +46,7 @@ Constructed with a `ZoomStore`, a `UaStore` and a `SessionConfig` built from the
 - d. Context menu actions per hit type, App options first and Hide element last wherever there are
   any: link → App options, copy link, open link, hide element; image link → App options, copy link,
   open link, save image, hide element; image → App options, save image, hide element; anything else
-  → none. Empty space (T5.5) → App options, hide element. A divider goes before the second item and
-  before Hide element.
+  → none. Empty space (T5.5) → App options, hide element. The menu has no dividers.
 - e. Wake state: awake = interactive and any display on and not (`profile.pauseOnPowerSave` and power
   save). Starts awake; emits SLEEP or WAKE only on change.
 - f. User agent: `resolveUa` (user choice > learned desktop > `profile.userAgentMode`; AUTO is
@@ -68,8 +67,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T3.1 The UI is built in code: a root `FrameLayout` holding one `DesktopWebView` (MATCH_PARENT). No
   action bar, toolbar or XML layout. The theme is `Theme.Wrapper` (Material3 DayNight NoActionBar)
   with the user's dynamic colors (`DynamicColors`), so the template's menus, dialogs, snackbars and
-  App options panel follow the user's Material theme, as Shrimpl does. They are applied again after
-  every night mode change (Dark mode, T6.21), which resets the theme to its own colors.
+  App options panel follow the user's Material theme, as Shrimpl does. The app's own theme always
+  follows the device's light or dark theme; Dark mode (T6.21) changes only the site.
 - T3.2 Edge to edge: system bar styles follow the header colors (dark or light icons as each color
   needs); the root pads for system bars, caption bar, display cutout and IME insets, and consumes them.
 - T3.3 Header colors, from `profile.headerMode`:
@@ -125,10 +124,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   and Window (Reload, Zoom in, Zoom out, Reset zoom, Print, App options, Context menu (Shift+F10)
   while the app's own menu is on, and New window when enabled).
 - T5.5 Context menu (with `profile.nativeContextMenu`, on by default, set on Shrimpl's edit page and
-  reaching the app as a live setting, T5.9; App options, T5.8, has no switch for it): App options, then after a divider Copy link, Open
-  in browser and Save image, per T2d, then after another divider Hide element (T5.10). Image links
+  reaching the app as a live setting, T5.9; App options, T5.8, has no switch for it): App options, then Copy link, Open
+  in browser and Save image, per T2d, then Hide element (T5.10), with no dividers. Image links
   copy the anchor's href (`requestFocusNodeHref`), not the image URL.
-  - On empty space it shows App options and, after a divider, Hide element. Android reports a press on text and on empty space
+  - On empty space it shows App options and Hide element. Android reports a press on text and on empty space
     alike, so the page decides (`EmptySpaceMenuBridge`): a document-start script on the internal
     origins hears the `contextmenu` event after the site's own handlers and asks for the menu only
     when the site showed no menu of its own (`preventDefault`) and the press isn't on text, a
@@ -153,7 +152,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   "App options" in the app icon's launcher shortcuts, and first in the context menu (T5.5): on links,
   images and empty space. The menu never takes a press the page needs.
   - Titled "App options". A bottom sheet in a window narrower than 600 dp, a dialog in a wider one.
-    It follows the device's light or dark theme, whatever the app's Dark mode (T6.21) is.
+    It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is.
   - Each option applies at once and is remembered in `SessionPrefs`. A switch has a fixed label and
     no description, since its name says what it does; the whole row toggles it, at least 56 dp tall,
     and accessibility services hear one switch with its label and state. Its label wraps 24 dp before
@@ -197,8 +196,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     counts as its outermost `svg`; inside a shadow root or a frame from another site, as its host or
     frame. Only on the app's own sites, and not on the page's `body`; elsewhere a snackbar says
     "Nothing here can be hidden".
-  - A bar floats at the bottom of the window, in the device's light or dark theme as App options is,
-    on the surface container color with 16 dp corners:
+  - A bar floats at the bottom of the window, on the surface container color with 16 dp corners:
     "Hide this?" and the element's label (a polite live region), then Larger, Smaller, Cancel and
     Hide, each at least 48 dp tall; in a window narrower than 600 dp the buttons stack in two rows.
     Larger outlines the nearest ancestor of another size (never `body`), Smaller goes back down, and
@@ -232,7 +230,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     without it, from an older Shrimpl, leaves the app's own list and its choice in place.
 - T5.11 Hidden elements page: what Hide element hid, oldest first, opened from App options (T5.8).
   - Titled "Hidden elements"; a bottom sheet in a window narrower than 600 dp, a dialog in a wider
-    one, in the device's light or dark theme, as App options is.
+    one, in the app's own theme, as App options is.
   - Each row shows the element's label and Show again, which screen readers hear as "Show again:"
     and the label. When the page opens, it checks each selector against the page showing (one of the
     app's own sites); one that matches nothing there gets "Not found on the last page shown" under its
@@ -415,14 +413,15 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     hidden, and run on the page showing whenever the list changes, so Undo and Show again apply
     without a reload. Its selectors go in groups of 200 inside `:is()` as the lists' do; no list's
     exception (`#@#`, `$generichide`, `$elemhide`) applies to it.
-- T6.21 Dark mode (`profile.darkMode`: System, the default, follows the device's dark theme; Dark and
-  Light hold whatever the device does; the Dark mode switch of App options, T5.8, overrides it until
-  Shrimpl answers).
-  - One switch, on when the site shows dark. Setting it to what the device shows stores System, so
-    the app follows the device again (`DarkMode.of`); otherwise it stores Dark or Light.
-  - The app's own theme follows it (AppCompat's local night mode, before any view exists): the
-    header, menus and dialogs other than App options (T5.8), and the page's `prefers-color-scheme`, which WebView takes from the
-    theme. A site with a dark design of its own shows it.
+- T6.21 Dark mode (`profile.darkMode`: Light, the default, or Dark; the Dark mode switch of App
+  options, T5.8, overrides it until Shrimpl answers), for the site alone and apart from the device's
+  theme, which the app's own screens follow (T3.1).
+  - One switch, on for Dark (`DarkMode.of`). System, which older builds stored to follow the device,
+    counts as off.
+  - The page's `prefers-color-scheme` says dark when it is on and light when it is off, whatever the
+    device's theme. WebView takes it from its context's theme, so the WebView has a context of its
+    own (`DarkTheme.siteContext`) whose `isLightTheme` Dark mode sets. A site with a dark design of
+    its own shows it.
   - A site that stays light is darkened by Dark Reader 4.9.135 (MIT, `assets/darkreader/`, with its
     license), which rewrites the page's colors instead of inverting it. A document-start script on
     the main window's top frame, for the internal origins, holds the library inside a function, so
@@ -437,8 +436,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     hosts whose addresses are all public (no loopback, private, link-local or carrier-grade NAT
     address; redirects are checked the same way), so a page can't read the device's or a local
     network's servers through it.
-  - Changing it in App options reloads the page. Following the device, a change of the device's
-    theme reaches the page at once, without a reload.
+  - Changing it in App options reloads the page. A change of the device's theme leaves the page as
+    it is.
 - T6.22 Hide app banners (`profile.hideAppBanners`, off by default; the switch of App options, T5.8,
   overrides it until Shrimpl answers): AdGuard's Mobile App Banners filter, which hides the banners and
   overlays that ask to use a site's app, and with its style rules undoes the scroll lock they leave.

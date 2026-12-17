@@ -1,18 +1,17 @@
 package com.valghora.shrimpl.webapp
 
 import android.content.Context
-import android.content.ContextWrapper
+import android.content.res.Resources
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
 import android.util.Log
+import android.view.ContextThemeWrapper
 import android.webkit.WebView
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.PublicAddress
 import com.valghora.shrimpl.core.UrlClass
@@ -28,9 +27,10 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Dark mode (docs/TEMPLATE_SPEC.md T6.21). The app's own theme turns dark or light with it, which is
- * also what the page's `prefers-color-scheme` reports, so a site with a dark design of its own shows it.
- * A site that stays light is darkened by Dark Reader (MIT, `assets/darkreader/`), which rewrites the
+ * Dark mode (docs/TEMPLATE_SPEC.md T6.21), for the site alone: the app's own screens keep the device's
+ * light or dark theme. WebView reports its context's theme as the page's `prefers-color-scheme`, so the
+ * WebView gets a context of its own ([siteContext]) whose theme says light or dark as Dark mode does,
+ * and a site with a dark design of its own shows it. A site that stays light is darkened by Dark Reader (MIT, `assets/darkreader/`), which rewrites the
  * page's colors rather than inverting it, so images and video keep theirs.
  *
  * Dark Reader runs in the page and reads the site's style sheets to rewrite them; those on other
@@ -80,7 +80,8 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
      */
     fun apply(reload: Boolean) {
         val view = webView ?: return
-        val on = WebApp.profile.darkMode.isOn(deviceDark(context))
+        val on = WebApp.profile.darkMode.isOn()
+        siteTheme(view.context.theme, on)
         script?.remove()
         script = null
         // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
@@ -181,23 +182,16 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
         private val REDIRECTS = setOf(301, 302, 303, 307, 308)
 
         /**
-         * Whether the device's own theme is dark now, whatever this app's Dark mode is. It reads the
-         * configuration the system gave [context]'s window, in the innermost base context: AppCompat's
-         * local night mode (the app's Dark mode) wraps that one and leaves it as it is. The system's own
-         * `Resources.getSystem()` reported light under a dark device theme (found on a device, 2026-12-17).
+         * The context to build the WebView with: [activity], whose theme follows the device, under a
+         * theme of the WebView's own that says light or dark as the profile's Dark mode does (T6.21).
+         * [apply] changes it with Dark mode.
          */
-        fun deviceDark(context: Context): Boolean {
-            var base = context
-            while (base is ContextWrapper) base = base.baseContext ?: break
-            return base.resources.configuration.isNightModeActive
-        }
+        fun siteContext(activity: Context): Context =
+            ContextThemeWrapper(activity, R.style.Theme_Wrapper).also { siteTheme(it.theme, WebApp.profile.darkMode.isOn()) }
 
-        /** The app theme's night mode for [mode]: the device's for SYSTEM. */
-        fun nightModeFor(mode: DarkMode): Int = when (mode) {
-            DarkMode.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-            DarkMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES
-            DarkMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
-        }
+        /** Sets [theme]'s `isLightTheme`, which WebView reports to the page as `prefers-color-scheme`. */
+        private fun siteTheme(theme: Resources.Theme, dark: Boolean) =
+            theme.applyStyle(if (dark) R.style.ThemeOverlay_Wrapper_SiteDark else R.style.ThemeOverlay_Wrapper_SiteLight, true)
 
         /**
          * Runs after the library, in the same function, so `DarkReader` stays out of the page's globals.

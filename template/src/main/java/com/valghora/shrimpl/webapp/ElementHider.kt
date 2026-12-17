@@ -212,8 +212,7 @@ class ElementHider(
 
     /** The bar of T5.10: what is outlined, and Larger, Smaller, Cancel and Hide. */
     private inner class Bar {
-        /** The device's light or dark theme, as App options has (T5.8), whatever the app's Dark mode is. */
-        private val context = AppOptionsPanel.deviceThemed(activity)
+        private val context = activity
         private val compact = context.resources.configuration.screenWidthDp < COMPACT_BELOW_DP
         val label = text(com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
             maxLines = 2

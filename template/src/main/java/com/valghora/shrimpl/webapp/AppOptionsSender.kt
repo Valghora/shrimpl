@@ -126,7 +126,7 @@ class AppOptionsSender(private val context: Context) {
             pauseOnPowerSave = answer.getBoolean(AppOptionsSync.KEY_PAUSE_POWER_SAVE),
             adBlocking = AdBlocking.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_AD_BLOCKING) } ?: AdBlocking.OFF,
             // A Shrimpl from before dark mode doesn't send it: the app follows the device.
-            darkMode = DarkMode.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_DARK_MODE) } ?: DarkMode.SYSTEM,
+            darkMode = DarkMode.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_DARK_MODE) } ?: DarkMode.LIGHT,
             // An older Shrimpl doesn't send it either: no app banners hidden.
             hideAppBanners = answer.getBoolean(AppOptionsSync.KEY_APP_BANNERS, false),
             // An older Shrimpl doesn't keep the hidden elements: the app's own stay.

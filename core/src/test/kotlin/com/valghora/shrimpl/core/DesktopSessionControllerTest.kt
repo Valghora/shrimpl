@@ -275,16 +275,6 @@ class DesktopSessionControllerTest {
         assertEquals(listOf(options, hide), c.emptySpaceMenuActions())
     }
 
-    @Test
-    fun dividersSetThePagesActionsAndHideElementApart() {
-        val c = controller()
-        val link = c.contextMenuActions(HitType.ANCHOR)
-        assertEquals(listOf(false, true, false, true), link.map { c.dividerBefore(it, link) })
-        val empty = c.emptySpaceMenuActions()
-        assertEquals(listOf(false, true), empty.map { c.dividerBefore(it, empty) })
-        assertFalse("an action not in the menu has no divider", c.dividerBefore(MenuAction.SAVE_IMAGE, link))
-    }
-
     // ----- App options (T5.8) -----
 
     @Test
@@ -302,15 +292,12 @@ class DesktopSessionControllerTest {
     }
 
     @Test
-    fun theDarkModeSwitchFollowsTheDeviceWhenSetToMatchIt() {
-        assertTrue(DarkMode.SYSTEM.isOn(deviceDark = true))
-        assertFalse(DarkMode.SYSTEM.isOn(deviceDark = false))
-        assertTrue(DarkMode.DARK.isOn(deviceDark = false))
-        assertFalse(DarkMode.LIGHT.isOn(deviceDark = true))
-        assertEquals(DarkMode.SYSTEM, DarkMode.of(on = true, deviceDark = true))
-        assertEquals(DarkMode.SYSTEM, DarkMode.of(on = false, deviceDark = false))
-        assertEquals(DarkMode.DARK, DarkMode.of(on = true, deviceDark = false))
-        assertEquals(DarkMode.LIGHT, DarkMode.of(on = false, deviceDark = true))
+    fun theDarkModeSwitchIsOnOnlyForDarkWhateverTheDevice() {
+        assertTrue(DarkMode.DARK.isOn())
+        assertFalse(DarkMode.LIGHT.isOn())
+        assertFalse("an older build's follow-the-device is off", DarkMode.SYSTEM.isOn())
+        assertEquals(DarkMode.DARK, DarkMode.of(on = true))
+        assertEquals(DarkMode.LIGHT, DarkMode.of(on = false))
     }
 
     @Test

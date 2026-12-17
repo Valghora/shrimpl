@@ -163,15 +163,6 @@ class DesktopSessionController(
     /** The menu on empty space (T5.5), when the page found nothing under the press: App options and Hide element (T5.10). */
     fun emptySpaceMenuActions(): List<MenuAction> = listOf(MenuAction.APP_OPTIONS, MenuAction.HIDE_ELEMENT)
 
-    /**
-     * Whether a divider goes before [action] in [actions] (T5.5): one sets the page's actions apart from
-     * App options, and one sets Hide element apart from them, so each group reads as its own.
-     */
-    fun dividerBefore(action: MenuAction, actions: List<MenuAction>): Boolean {
-        val index = actions.indexOf(action)
-        return index > 0 && (index == 1 || action == MenuAction.HIDE_ELEMENT)
-    }
-
     // ----- App options (T5.8) -----
 
     /**

@@ -25,9 +25,10 @@ enum class AdBlocking {
 }
 
 /**
- * Dark mode for a web app (docs/TEMPLATE_SPEC.md T6.21): SYSTEM follows the device's dark theme; DARK
- * and LIGHT hold whatever the device does. People see one switch: [isOn] is what it shows, and [of]
- * is what flipping it stores, so switching it to match the device follows the device again.
+ * Dark mode for a web app's site (docs/TEMPLATE_SPEC.md T6.21), apart from the device's theme, which
+ * the app's own screens follow: DARK shows the site dark and LIGHT shows it light, whatever the device
+ * does. SYSTEM, which older builds stored to follow the device, now counts as off. People see one
+ * switch: [isOn] is what it shows, and [of] is what flipping it stores.
  */
 @Serializable
 enum class DarkMode {
@@ -36,20 +37,12 @@ enum class DarkMode {
     @SerialName("light") LIGHT,
     ;
 
-    /** Whether the site shows dark, on a device whose theme is dark when [deviceDark]. */
-    fun isOn(deviceDark: Boolean): Boolean = when (this) {
-        SYSTEM -> deviceDark
-        DARK -> true
-        LIGHT -> false
-    }
+    /** Whether the site shows dark. */
+    fun isOn(): Boolean = this == DARK
 
     companion object {
-        /** The mode the switch stores when set to [on]: SYSTEM where that is what the device shows anyway. */
-        fun of(on: Boolean, deviceDark: Boolean): DarkMode = when {
-            on == deviceDark -> SYSTEM
-            on -> DARK
-            else -> LIGHT
-        }
+        /** The mode the switch stores when set to [on]. */
+        fun of(on: Boolean): DarkMode = if (on) DARK else LIGHT
     }
 }
 

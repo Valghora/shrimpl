@@ -39,7 +39,7 @@ object HiddenElementsPage {
      * dismiss later.
      */
     fun show(activity: Context, list: List<HiddenElement>, missing: Set<String>, actions: Actions): Dialog {
-        val context = AppOptionsPanel.deviceThemed(activity)
+        val context = activity
         val compact = context.resources.configuration.screenWidthDp < SHEET_BELOW_DP
         val body = body(context, list, missing, actions)
         return if (compact) sheet(context, body) else dialog(context, body)
