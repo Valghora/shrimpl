@@ -221,6 +221,11 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     counts as its outermost `svg`; inside a shadow root or a frame from another site, as its host or
     frame. Only on the app's own sites, and not on the page's `body`; elsewhere a snackbar says
     "Nothing here can be hidden".
+  - It then outlines the outermost box that holds nothing else that shows (no text, and no other
+    element with a size that isn't hidden), such as an ad's slot that keeps its height or a padded
+    wrapper, so hiding it leaves no empty space. It stops below the page's main areas: a `main`
+    element (or role), a child of `body`, or a box larger than half the window. Smaller steps back in
+    to the element pressed. A later tap (below) picks the same way.
   - A bar floats at the bottom of the window, on the surface container color with 16 dp corners:
     "Hide this?" and the element's label (a polite live region), then Larger, Smaller, Cancel and
     Hide, each at least 48 dp tall; in a window narrower than 600 dp the buttons stack in two rows.
