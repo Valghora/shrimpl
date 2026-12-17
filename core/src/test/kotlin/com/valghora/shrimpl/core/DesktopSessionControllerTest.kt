@@ -295,7 +295,7 @@ class DesktopSessionControllerTest {
     @Test
     fun appOptionsOfferSiteLayoutFirstOnlyWithTheToggle() {
         val c = controller()
-        val rest = listOf(AppOption.ZOOM, AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DARK_MODE, AppOption.HIDDEN_ELEMENTS)
+        val rest = listOf(AppOption.ZOOM, AppOption.DARK_MODE, AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.HIDDEN_ELEMENTS)
         assertEquals(
             listOf(AppOption.SITE_LAYOUT) + rest,
             c.appOptions(uaToggle = true),
@@ -303,6 +303,11 @@ class DesktopSessionControllerTest {
         assertEquals(
             rest,
             c.appOptions(uaToggle = false),
+        )
+        assertEquals(
+            "Page, then Blocking",
+            listOf(AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.BLOCKING, AppOptionGroup.BLOCKING, AppOptionGroup.BLOCKING),
+            c.appOptions(uaToggle = true).map { it.group },
         )
     }
 

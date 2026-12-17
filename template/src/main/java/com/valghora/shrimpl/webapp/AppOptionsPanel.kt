@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.ListPopupWindow
@@ -15,16 +16,15 @@ import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.updatePadding
+import androidx.core.widget.NestedScrollView
 import androidx.core.widget.TextViewCompat
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
-import com.google.android.material.shape.AbsoluteCornerSize
-import com.google.android.material.shape.CornerSize
-import com.google.android.material.shape.RelativeCornerSize
+import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
 import com.valghora.shrimpl.core.DesktopSessionController
 
@@ -33,18 +33,6 @@ sealed interface PanelOption
 
 /** A switch: its fixed [title], which says what it does without a description, its state, and what a change does. */
 class OptionSwitch(val title: String, val checked: Boolean, val onChange: (Boolean) -> Unit) : PanelOption
-
-/**
- * A choice of a few values in a segmented button: [labels] name them, [descriptions] say what each does
- * (the row describes the selected value, docs/SHRIMPL_SPEC.md R1.6), and [onChange] gets the new index.
- */
-class OptionChoice(
-    val title: String,
-    val labels: List<String>,
-    val descriptions: List<String>,
-    val selected: Int,
-    val onChange: (Int) -> Unit,
-) : PanelOption
 
 /** A row that opens a page of its own: its [title], a [detail] line under it, and what selecting it does. */
 class OptionLink(val title: String, val detail: String, val onClick: () -> Unit) : PanelOption
@@ -68,49 +56,62 @@ class OptionMenu(
  */
 class OptionZoom(val title: String, val zoom: Int, val change: (Int) -> Int) : PanelOption
 
+/** A group of the panel's rows under its [title], as Shrimpl's edit page groups its items. */
+class OptionSection(val title: String, val options: List<PanelOption>)
+
 /**
  * The App options panel (docs/TEMPLATE_SPEC.md T5.8): the app's own options, which apply at once,
  * and Done. A bottom sheet in a compact window, a dialog in a wider one (the window
  * size class, never the device type). Built in code, like the rest of the template's UI (T3.1). It
  * takes the device's light or dark theme, not the app's Dark mode (T6.21), which is the site's.
+ *
+ * It looks like Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): each section's heading, then its rows
+ * as one group of rounded items, the group's outer corners round and the inner ones small; each row a
+ * title, maybe a line under it, and its control at the end.
  */
 object AppOptionsPanel {
     /** Below this width the panel is a bottom sheet, Material's compact window class. */
     private const val SHEET_BELOW_DP = 600
 
     /**
-     * The space between a row's text and its switch, as in Shrimpl's settings (the wrap line of
-     * docs/SHRIMPL_SPEC.md R3.3), so a label wraps well clear of the switch. Every row's switch is the
-     * same width, so the panel's text has one right edge.
+     * The space between a row's text and its control, as in Shrimpl's settings (the wrap line of
+     * docs/SHRIMPL_SPEC.md R3.3), so a label wraps well clear of the control.
      */
     private const val TEXT_GAP_DP = 24
 
-    /** Shows the panel with [options] over [activity]. Returns it, to dismiss later. */
-    fun show(activity: Context, options: List<PanelOption>): Dialog {
+    /** The edit page's item shape: 20 dp outer corners, 4 dp inner ones, 3 dp between items. */
+    private const val OUTER_RADIUS_DP = 20
+    private const val INNER_RADIUS_DP = 4
+    private const val ITEM_GAP_DP = 3
+
+    /** Shows the panel with [sections] over [activity]. Returns it, to dismiss later. */
+    fun show(activity: Context, sections: List<OptionSection>): Dialog {
         // The activity's theme is the device's light or dark one (T5.8): Dark mode changes only the site.
         val context = activity
         val compact = context.resources.configuration.screenWidthDp < SHEET_BELOW_DP
-        return if (compact) sheet(context, options) else dialog(context, options)
+        return if (compact) sheet(context, sections) else dialog(context, sections)
     }
 
-    private fun dialog(context: Context, options: List<PanelOption>): Dialog {
+    private fun dialog(context: Context, sections: List<OptionSection>): Dialog {
+        // A dialog sits on a higher surface than a sheet, so its items take the highest one.
+        val body = body(context, sections, com.google.android.material.R.attr.colorSurfaceContainerHighest)
         val builder = MaterialAlertDialogBuilder(context)
             .setTitle(R.string.app_options)
-            .setView(body(context, options, insetDp = 24))
+            .setView(NestedScrollView(context).apply { addView(body) })
             .setPositiveButton(R.string.action_done, null)
         return builder.show()
     }
 
-    private fun sheet(context: Context, options: List<PanelOption>): Dialog {
+    private fun sheet(context: Context, sections: List<OptionSection>): Dialog {
         val sheet = BottomSheetDialog(context)
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             updatePadding(top = dp(context, 8), bottom = dp(context, 16))
             addView(text(context, context.getString(R.string.app_options), com.google.android.material.R.attr.textAppearanceHeadlineSmall).apply {
-                updatePadding(left = dp(context, 24), right = dp(context, 24), bottom = dp(context, 8))
+                updatePadding(left = dp(context, 24), right = dp(context, 24))
                 ViewCompat.setAccessibilityHeading(this, true)
             })
-            addView(body(context, options, insetDp = 24))
+            addView(body(context, sections, com.google.android.material.R.attr.colorSurfaceContainer))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 updatePadding(left = dp(context, 12), right = dp(context, 12), top = dp(context, 8))
@@ -118,135 +119,138 @@ object AppOptionsPanel {
                 addView(textButton(context, R.string.action_done) { sheet.dismiss() })
             })
         }
-        sheet.setContentView(content)
+        sheet.setContentView(NestedScrollView(context).apply { addView(content) })
+        // Open at full height, so every option shows without dragging the sheet up first.
+        sheet.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        sheet.behavior.skipCollapsed = true
         sheet.show()
         return sheet
     }
 
-    /** One row per option; every app has at least Zoom, Ad blocking, Dark mode and Hidden elements. */
-    private fun body(context: Context, options: List<PanelOption>, insetDp: Int): View =
+    /** Each section: its heading, then its rows as one group, in [itemColor] (an attribute). */
+    private fun body(context: Context, sections: List<OptionSection>, itemColor: Int): View =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            options.forEach { option ->
-                addView(
-                    when (option) {
-                        is OptionSwitch -> row(context, option, insetDp)
-                        is OptionChoice -> choiceRow(context, option, insetDp)
-                        is OptionLink -> linkRow(context, option, insetDp)
-                        is OptionMenu -> menuRow(context, option, insetDp)
-                        is OptionZoom -> zoomRow(context, option, insetDp)
-                    },
-                )
-            }
-        }
-
-    /**
-     * A row that opens a page: the title and its detail, the whole row a button of at least 56 dp
-     * (accessibility skill), heard as one button named by both.
-     */
-    private fun linkRow(context: Context, option: OptionLink, insetDp: Int): View =
-        LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(context, 56)
-            updatePadding(left = dp(context, insetDp), right = dp(context, insetDp), top = dp(context, 8), bottom = dp(context, 8))
-            isFocusable = true
-            isClickable = true
-            background = selectableBackground(context)
-            listOf(
-                text(context, option.title, com.google.android.material.R.attr.textAppearanceBodyLarge),
-                text(context, option.detail, com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true),
-            ).forEach { line ->
-                line.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                addView(line)
-            }
-            contentDescription = "${option.title}, ${option.detail}"
-            setOnClickListener { option.onClick() }
-            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
-                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
-                    super.onInitializeAccessibilityNodeInfo(host, info)
-                    info.className = android.widget.Button::class.java.name
+            updatePadding(left = dp(context, 16), right = dp(context, 16))
+            sections.filter { it.options.isNotEmpty() }.forEach { section ->
+                addView(text(context, section.title, com.google.android.material.R.attr.textAppearanceTitleSmall).apply {
+                    setTextColor(MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary))
+                    updatePadding(left = dp(context, 4), top = dp(context, 24), bottom = dp(context, 12))
+                    ViewCompat.setAccessibilityHeading(this, true)
+                })
+                section.options.forEachIndexed { index, option ->
+                    val row = when (option) {
+                        is OptionSwitch -> switchRow(context, option)
+                        is OptionLink -> linkRow(context, option)
+                        is OptionMenu -> menuRow(context, option)
+                        is OptionZoom -> zoomRow(context, option)
+                    }
+                    row.background = itemShape(context, itemColor, first = index == 0, last = index == section.options.lastIndex)
+                    // The row's ripple stays inside its rounded shape.
+                    row.clipToOutline = true
+                    addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        if (index > 0) topMargin = dp(context, ITEM_GAP_DP)
+                    })
                 }
-            })
+            }
         }
 
+    /** An item's background: [first] and [last] round its outer corners, as the edit page's groups do. */
+    private fun itemShape(context: Context, colorAttr: Int, first: Boolean, last: Boolean): MaterialShapeDrawable {
+        val outer = dp(context, OUTER_RADIUS_DP).toFloat()
+        val inner = dp(context, INNER_RADIUS_DP).toFloat()
+        val top = if (first) outer else inner
+        val bottom = if (last) outer else inner
+        val shape = ShapeAppearanceModel.builder()
+            .setTopLeftCornerSize(top).setTopRightCornerSize(top)
+            .setBottomLeftCornerSize(bottom).setBottomRightCornerSize(bottom)
+            .build()
+        return MaterialShapeDrawable(shape).apply {
+            fillColor = ColorStateList.valueOf(MaterialColors.getColor(context, colorAttr, 0))
+        }
+    }
+
     /**
-     * A choice row: the title, the selected value's description and a full-width segmented button below
-     * them, 48 dp tall (accessibility skill). Each segment is a toggle button that says whether it is
-     * selected; the description is a live region, so a screen reader reads what the new value does.
+     * An item's row, as on the edit page: [title], an optional [line] under it, and [trailing] at the
+     * end, at least 72 dp tall. The text wraps [TEXT_GAP_DP] before the control.
      */
-    private fun choiceRow(context: Context, option: OptionChoice, insetDp: Int): View {
-        val description = text(context, option.descriptions[option.selected], com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }
-        val title = text(context, option.title, com.google.android.material.R.attr.textAppearanceBodyLarge)
-        val group = MaterialButtonToggleGroup(context).apply {
-            isSingleSelection = true
-            isSelectionRequired = true
-            contentDescription = option.title
-        }
-        option.labels.forEachIndexed { index, label ->
-            group.addView(
-                MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                    id = View.generateViewId()
-                    text = label
-                    minHeight = dp(context, 48)
+    private fun row(context: Context, title: String, line: TextView?, trailing: View?): LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(context, 72)
+            updatePadding(left = dp(context, 20), right = dp(context, 20), top = dp(context, 14), bottom = dp(context, 14))
+            addView(
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(text(context, title, com.google.android.material.R.attr.textAppearanceTitleMedium))
+                    line?.let { addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(context, 2) }) }
                 },
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (trailing != null) marginEnd = dp(context, TEXT_GAP_DP) },
             )
-            if (index == option.selected) group.check(group.getChildAt(index).id)
+            trailing?.let(::addView)
         }
-        group.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
-            val index = (0 until group.childCount).first { group.getChildAt(it).id == checkedId }
-            description.text = option.descriptions[index]
-            option.onChange(index)
+
+    /** A secondary line under a row's title. */
+    private fun line(context: Context, value: String) =
+        text(context, value, com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true)
+
+    /**
+     * Makes the whole [row] one control: the row is the target, and accessibility services hear one
+     * [className] named by the row's description; [info] adds its state.
+     */
+    private fun oneControl(row: View, className: String, onClick: () -> Unit, info: (AccessibilityNodeInfoCompat) -> Unit = {}) {
+        row.isFocusable = true
+        row.isClickable = true
+        row.foreground = selectableBackground(row.context)
+        (row as ViewGroup).forEachDescendant { it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        row.setOnClickListener { onClick() }
+        ViewCompat.setAccessibilityDelegate(row, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, node: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, node)
+                node.className = className
+                info(node)
+            }
+        })
+    }
+
+    private fun ViewGroup.forEachDescendant(action: (View) -> Unit) {
+        for (index in 0 until childCount) {
+            val child = getChildAt(index)
+            action(child)
+            if (child is ViewGroup) child.forEachDescendant(action)
         }
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            updatePadding(left = dp(context, insetDp), right = dp(context, insetDp), top = dp(context, 12), bottom = dp(context, 12))
-            addView(title)
-            addView(description)
-            addView(group, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(context, 12) })
+    }
+
+    /**
+     * A row that opens a page: the title, its detail and a chevron, the whole row a button heard by both.
+     */
+    private fun linkRow(context: Context, option: OptionLink): View {
+        val chevron = ImageView(context).apply { setImageResource(R.drawable.ic_chevron_right) }
+        return row(context, option.title, line(context, option.detail), chevron).apply {
+            contentDescription = "${option.title}, ${option.detail}"
+            oneControl(this, android.widget.Button::class.java.name, option.onClick)
         }
     }
 
     /**
      * A menu row: the title and the selected value's description, then the value and a down arrow at the
-     * end, as Shrimpl's edit page shows a choice. The whole row opens the menu, at least 56 dp tall, and
-     * accessibility services hear one drop-down list named by the title, the value and its description.
-     * The menu marks the selected value with a check, and a choice applies at once.
+     * end, as Shrimpl's edit page shows a choice. The whole row opens the menu, and accessibility services
+     * hear one drop-down list named by the title, the value and its description. The menu marks the
+     * selected value with a check, and a choice applies at once.
      */
-    private fun menuRow(context: Context, option: OptionMenu, insetDp: Int): View {
+    private fun menuRow(context: Context, option: OptionMenu): View {
         var selected = option.selected
-        val title = text(context, option.title, com.google.android.material.R.attr.textAppearanceBodyLarge)
-        val description = text(context, option.descriptions[selected], com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true)
+        val description = line(context, option.descriptions[selected])
         val value = text(context, option.labels[selected], com.google.android.material.R.attr.textAppearanceBodyLarge).apply {
             setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_arrow_drop_down, 0)
             compoundDrawablePadding = dp(context, 8)
             TextViewCompat.setCompoundDrawableTintList(this, textColors)
         }
-        listOf(title, description, value).forEach { it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(context, 56)
-            updatePadding(left = dp(context, insetDp), right = dp(context, insetDp), top = dp(context, 8), bottom = dp(context, 8))
-            isFocusable = true
-            isClickable = true
-            background = selectableBackground(context)
-            addView(
-                LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    addView(title)
-                    addView(description)
-                },
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(context, TEXT_GAP_DP) },
-            )
-            addView(value)
+        return row(context, option.title, description, value).apply {
             val describe = { contentDescription = "${option.title}, ${option.labels[selected]}, ${option.descriptions[selected]}" }
             describe()
-            setOnClickListener {
+            oneControl(this, android.widget.Spinner::class.java.name, {
                 menu(context, value, option.labels, selected) { index ->
                     if (index == selected) return@menu
                     selected = index
@@ -254,12 +258,6 @@ object AppOptionsPanel {
                     description.text = option.descriptions[index]
                     describe()
                     option.onChange(index)
-                }
-            }
-            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
-                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
-                    super.onInitializeAccessibilityNodeInfo(host, info)
-                    info.className = android.widget.Spinner::class.java.name
                 }
             })
         }
@@ -292,40 +290,37 @@ object AppOptionsPanel {
     }
 
     /**
-     * The zoom row: the title, then a row of zoom out, the zoom in percent and zoom in, each
-     * 48 dp (accessibility skill). The percentage resets to 100 %; each button has a tooltip and is heard
-     * by what it does, and the percentage is a polite live region, so a change is heard. A button that
-     * can't change the zoom further is disabled.
+     * The zoom row: the title, then zoom out, the zoom in percent and zoom in, each a 48 dp target
+     * (accessibility skill): two tonal round buttons with the percentage between them. Tapping the
+     * percentage resets the zoom to 100 %; each has a tooltip and is heard by what it does, and the
+     * percentage is a polite live region, so a change is heard. A button that can't change the zoom
+     * further is disabled.
      */
-    private fun zoomRow(context: Context, option: OptionZoom, insetDp: Int): View {
-        val title = text(context, option.title, com.google.android.material.R.attr.textAppearanceBodyLarge)
+    private fun zoomRow(context: Context, option: OptionZoom): View {
         fun button(icon: Int, label: String) =
-            MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                minHeight = dp(context, 48)
-                minWidth = dp(context, 56)
-                minimumWidth = dp(context, 56)
-                insetTop = 0
-                insetBottom = 0
-                maxLines = 1
-                updatePadding(left = dp(context, 12), right = dp(context, 12))
-                if (icon != 0) {
-                    setIconResource(icon)
-                    iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
-                    iconPadding = 0
-                }
+            MaterialButton(context, null, com.google.android.material.R.attr.materialIconButtonFilledTonalStyle).apply {
+                setIconResource(icon)
                 contentDescription = label
                 tooltipText = label
             }
         val zoomOut = button(R.drawable.ic_zoom_out, context.getString(R.string.shortcut_zoom_out))
         val zoomIn = button(R.drawable.ic_zoom_in, context.getString(R.string.shortcut_zoom_in))
-        val reset = button(0, context.getString(R.string.option_zoom_reset)).apply {
-            minWidth = dp(context, 80)
-            minimumWidth = dp(context, 80)
+        val reset = text(context, "", com.google.android.material.R.attr.textAppearanceTitleMedium).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            minWidth = dp(context, 64)
+            minHeight = dp(context, 48)
+            isClickable = true
+            isFocusable = true
+            background = selectableBackground(context)
+            tooltipText = context.getString(R.string.option_zoom_reset)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            // The selected segment's colors, as Ad blocking's selected level shows, without being a toggle.
-            val selected = intArrayOf(android.R.attr.state_checked, android.R.attr.state_enabled)
-            backgroundTintList?.let { backgroundTintList = ColorStateList.valueOf(it.getColorForState(selected, it.defaultColor)) }
-            setTextColor(textColors.getColorForState(selected, textColors.defaultColor))
+            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = android.widget.Button::class.java.name
+                }
+            })
         }
         val show = { zoom: Int ->
             val percent = context.getString(R.string.option_zoom_percent, zoom)
@@ -338,73 +333,38 @@ object AppOptionsPanel {
         zoomOut.setOnClickListener { show(option.change(-1)) }
         reset.setOnClickListener { show(option.change(0)) }
         zoomIn.setOnClickListener { show(option.change(1)) }
-        // A plain row, not a MaterialButtonGroup: the group widens a pressed button and squeezes the
-        // one beside it, which clipped the percentage. The ends are round, the inner corners 8 dp.
-        val round = RelativeCornerSize(0.5f)
-        val inner = AbsoluteCornerSize(dp(context, 8).toFloat())
-        val start = if (context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) inner to round else round to inner
-        fun shape(left: CornerSize, right: CornerSize) = ShapeAppearanceModel.builder()
-            .setTopLeftCornerSize(left).setBottomLeftCornerSize(left)
-            .setTopRightCornerSize(right).setBottomRightCornerSize(right)
-            .build()
-        zoomOut.shapeAppearanceModel = shape(start.first, start.second)
-        reset.shapeAppearanceModel = shape(inner, inner)
-        zoomIn.shapeAppearanceModel = shape(start.second, start.first)
-        val group = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            listOf(zoomOut, reset, zoomIn).forEachIndexed { index, button ->
-                addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    if (index > 0) marginStart = dp(context, 2)
-                })
-            }
-        }
-        return LinearLayout(context).apply {
+        val controls = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(context, 56)
-            updatePadding(left = dp(context, insetDp), right = dp(context, insetDp), top = dp(context, 8), bottom = dp(context, 8))
-            addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(context, TEXT_GAP_DP) })
-            addView(group)
+            addView(zoomOut)
+            addView(reset)
+            addView(zoomIn)
         }
+        return row(context, option.title, null, controls)
     }
 
     /**
-     * A switch row: the whole row toggles, a target of at least 56 dp, and accessibility services hear
-     * one switch named by its title, with its state (accessibility skill).
+     * A switch row: the whole row toggles, and accessibility services hear one switch named by its
+     * title, with its state (accessibility skill).
      */
-    private fun row(context: Context, option: OptionSwitch, insetDp: Int): View {
+    private fun switchRow(context: Context, option: OptionSwitch): View {
         val switch = MaterialSwitch(context).apply {
             isChecked = option.checked
             isClickable = false
             isFocusable = false
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        val title = text(context, option.title, com.google.android.material.R.attr.textAppearanceBodyLarge)
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(context, 56)
-            updatePadding(left = dp(context, insetDp), right = dp(context, insetDp), top = dp(context, 8), bottom = dp(context, 8))
-            isFocusable = true
-            background = selectableBackground(context)
-            addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(context, TEXT_GAP_DP) })
-            addView(switch)
+        return row(context, option.title, null, switch).apply {
             contentDescription = option.title
-            setOnClickListener {
+            oneControl(this, android.widget.Switch::class.java.name, {
                 switch.isChecked = !switch.isChecked
                 option.onChange(switch.isChecked)
                 sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED)
+            }) { info ->
+                info.isCheckable = true
+                info.setChecked(
+                    if (switch.isChecked) AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE else AccessibilityNodeInfoCompat.CHECKED_STATE_FALSE,
+                )
             }
-            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
-                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
-                    super.onInitializeAccessibilityNodeInfo(host, info)
-                    info.className = android.widget.Switch::class.java.name
-                    info.isCheckable = true
-                    info.setChecked(
-                        if (switch.isChecked) AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE else AccessibilityNodeInfoCompat.CHECKED_STATE_FALSE,
-                    )
-                }
-            })
         }
     }
 

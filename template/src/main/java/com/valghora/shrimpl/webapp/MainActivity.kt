@@ -80,6 +80,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.AppOption
+import com.valghora.shrimpl.core.AppOptionGroup
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.CaptureChoice
 import com.valghora.shrimpl.core.DesktopSessionController
@@ -1545,8 +1546,8 @@ class MainActivity : AppCompatActivity() {
     private fun showAppOptions() {
         optionsPanel?.dismiss()
         val options = controller.appOptions(uaToggleEnabled).map { option ->
-            when (option) {
-                AppOption.AD_BLOCKING -> OptionChoice(
+            option to when (option) {
+                AppOption.AD_BLOCKING -> OptionMenu(
                     getString(R.string.option_ad_blocking),
                     listOf(R.string.option_ad_blocking_off, R.string.option_ad_blocking_standard, R.string.option_ad_blocking_strict).map(::getString),
                     listOf(
@@ -1600,7 +1601,10 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        optionsPanel = AppOptionsPanel.show(this, options).apply {
+        val sections = AppOptionGroup.entries.map { group ->
+            OptionSection(getString(SECTION_TITLES.getValue(group)), options.filter { it.first.group == group }.map { it.second })
+        }
+        optionsPanel = AppOptionsPanel.show(this, sections).apply {
             setOnDismissListener {
                 if (optionsPanel === it) optionsPanel = null
                 sendOptionChanges()
@@ -1824,10 +1828,16 @@ class MainActivity : AppCompatActivity() {
         const val STORE_REDIRECT_WINDOW_MS = 10_000L
         const val POPUP_FRACTION = 0.9f
 
-        /** The Ad blocking choice's segments, in order (T5.8): Off, Standard, Strict. */
+        /** The Ad blocking menu's values, in order (T5.8): Off, Standard, Strict. */
         val AD_BLOCKING_LEVELS = listOf(AdBlocking.OFF, AdBlocking.ADS, AdBlocking.ADS_AND_TRACKERS)
         /** Site layout's values in App options, in the order Shrimpl's edit page lists them (T5.8). */
         val SITE_LAYOUTS = listOf(UaMode.DESKTOP, UaMode.MOBILE)
+
+        /** The App options panel's section headings (T5.8). */
+        private val SECTION_TITLES = mapOf(
+            AppOptionGroup.PAGE to R.string.option_section_page,
+            AppOptionGroup.BLOCKING to R.string.option_section_blocking,
+        )
         const val WAKE_SCRIPT =
             "window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'));"
     }

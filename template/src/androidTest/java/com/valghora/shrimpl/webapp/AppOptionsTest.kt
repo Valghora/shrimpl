@@ -47,12 +47,7 @@ class AppOptionsTest {
     private fun siteLayout(): String = if (siteLayoutRow().contentDescription.contains(", $desktop,")) desktop else mobile
 
     /** Picks [layout] from the Site layout menu, and waits for the row to show it. */
-    private fun pickSiteLayout(layout: String) {
-        siteLayoutRow().click()
-        requireNotNull(device.wait(Until.findObject(By.text(layout).clazz(android.widget.TextView::class.java)), 10_000)) { "the menu has no $layout" }
-        device.findObjects(By.text(layout)).last().click()
-        awaitUntil("Site layout to show $layout", 10_000) { siteLayout() == layout }
-    }
+    private fun pickSiteLayout(layout: String) = pickFromMenu(context.getString(R.string.option_site_layout), layout)
 
     /**
      * Ctrl+, goes to the focused window, so the press waits until the app's window has focus again: just
@@ -110,24 +105,41 @@ class AppOptionsTest {
         }
     }
 
-    /** T5.8: Ad blocking comes after Zoom, as a segmented choice whose description names the selected level. */
+    /** A menu row (T5.8), which accessibility services hear as one drop-down list named by [title]. */
+    private fun menuRow(title: String): UiObject2 =
+        requireNotNull(device.wait(Until.findObject(By.descStartsWith("$title, ")), 10_000)) { "the $title row isn't on screen" }
+
+    /** Picks [label] from the menu of the row named [title], and waits for the row to say it. */
+    private fun pickFromMenu(title: String, label: String) {
+        menuRow(title).click()
+        requireNotNull(device.wait(Until.findObject(By.text(label).clazz(android.widget.TextView::class.java)), 10_000)) { "the menu has no $label" }
+        device.findObjects(By.text(label)).last().click()
+        awaitUntil("$title to show $label", 10_000) { menuRow(title).contentDescription.startsWith("$title, $label, ") }
+    }
+
+    /**
+     * T5.8: the panel is grouped, Page (with Zoom and Dark mode) above Blocking, and Ad blocking opens
+     * Blocking as a menu whose description names the selected level.
+     */
     @Test
-    fun adBlockingIsASegmentedChoiceAfterZoom() {
+    fun adBlockingIsAMenuThatOpensBlockingUnderPage() {
         withProfile(WebApp.profile.copy(uaUserToggle = false, adBlocking = com.valghora.shrimpl.core.AdBlocking.OFF)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 PageDriver(scenario).loadTestPage()
                 openPanel(scenario)
-                val title = requireNotNull(device.findObject(By.text(context.getString(R.string.option_ad_blocking))))
-                val dark = requireNotNull(device.findObject(By.descStartsWith(context.getString(R.string.option_dark_mode)).checkable(true)))
+                val adBlocking = context.getString(R.string.option_ad_blocking)
+                val page = requireNotNull(device.findObject(By.text(context.getString(R.string.option_section_page))))
                 val zoom = requireNotNull(device.findObject(By.text(context.getString(R.string.option_zoom))))
-                assertTrue("Ad blocking isn't below Zoom", zoom.visibleBounds.top < title.visibleBounds.top)
-                assertTrue("Ad blocking isn't above Dark mode", title.visibleBounds.top < dark.visibleBounds.top)
-                assertTrue(awaitText(context.getString(R.string.option_ad_blocking_off_detail)))
-                tapText(context.getString(R.string.option_ad_blocking_standard))
+                val dark = requireNotNull(device.findObject(By.descStartsWith(context.getString(R.string.option_dark_mode)).checkable(true)))
+                val blocking = requireNotNull(device.findObject(By.text(context.getString(R.string.option_section_blocking))))
+                val tops = listOf(page, zoom, dark, blocking, menuRow(adBlocking)).map { it.visibleBounds.top }
+                assertEquals("not Page, Zoom, Dark mode, Blocking, Ad blocking from the top", tops.sorted(), tops)
+                assertTrue(menuRow(adBlocking).contentDescription.endsWith(context.getString(R.string.option_ad_blocking_off_detail)))
+                val standard = context.getString(R.string.option_ad_blocking_standard)
+                pickFromMenu(adBlocking, standard)
                 assertTrue("the description didn't follow the choice", awaitText(context.getString(R.string.option_ad_blocking_standard_detail)))
-                tapText(context.getString(R.string.option_ad_blocking_off)) // Back as it was, for the next test.
-                assertTrue(awaitText(context.getString(R.string.option_ad_blocking_off_detail)))
+                pickFromMenu(adBlocking, context.getString(R.string.option_ad_blocking_off)) // Back as it was, for the next test.
                 closePanel()
             }
         }

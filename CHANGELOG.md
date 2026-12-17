@@ -9,6 +9,7 @@
 
 ### Changed
 
+- Your apps' App options look like the app's edit page, in two groups: Page (Site layout, Zoom, Dark mode) and Blocking (Ad blocking, Hide app banners, Hidden elements). Ad blocking is a menu. Update your apps to get this.
 - Your apps' App options start with Site layout, a menu of Desktop and Mobile like the one on the app's edit page, in place of the Desktop site switch. Update your apps to get this.
 - On an app's edit page, Dark mode is under Header color, in Appearance.
 - Your apps' context menu has no dividers between its items. Update your apps to get this.

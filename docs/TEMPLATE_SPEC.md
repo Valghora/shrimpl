@@ -165,27 +165,29 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   images and empty space. The menu never takes a press the page needs.
   - Titled "App options". A bottom sheet in a window narrower than 600 dp, a dialog in a wider one.
     It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is.
+  - It looks like Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): each section has a heading (in the
+    primary color, heard as a heading), then its rows as one group of items 3 dp apart, the group's
+    outer corners 20 dp and the inner ones 4 dp, each row at least 72 dp tall with its title and
+    maybe a line under it, and its control 24 dp after the text. As a bottom sheet it opens at full
+    height, and it scrolls when it doesn't fit.
   - Each option applies at once and is remembered in `SessionPrefs`. A switch has a fixed label and
-    no description, since its name says what it does; the whole row toggles it, at least 56 dp tall,
-    and accessibility services hear one switch with its label and state. Its label wraps 24 dp before
-    the switch, as Shrimpl's settings items do. A choice has its
-    label, the selected value's description (a polite live region) and a full-width segmented
-    button below them, each segment 48 dp tall. A menu, as Shrimpl's edit page shows a choice, has
-    its label and the selected value's description, then the value and a down arrow at the end; the
-    whole row, at least 56 dp tall, opens a menu that checks the selected value, and accessibility
-    services hear one drop-down list with the label, value and description. The zoom row has its
-    label, then a row of Zoom out, the zoom in percent ("125%", on one line, in the colors of a
-    choice's selected segment) and Zoom in, each 48 dp tall with a tooltip, the row's ends round;
-    the percentage resets to 100 % ("Reset to 100%") and is a polite live region, and a button that
-    can't zoom further is disabled.
-  - Its options, in order: Site layout, when the profile allows the toggle (T6.11), a menu of Desktop
-    ("Asks for the site's desktop layout") and Mobile ("Asks for the site's mobile layout"), as on
-    Shrimpl's edit page; Zoom (T5.7); Ad blocking, a choice of Off ("Loads everything the site asks
-    for"), Standard ("Blocks ads with EasyList") and Strict ("Blocks ads and trackers with
-    EasyList/EasyPrivacy", T6.19); Hide app banners (T6.22); Dark mode (T6.21); Hidden elements, whose
-    detail is the count ("3 hidden", or "None") and which closes the panel and opens the Hidden
-    elements page (T5.11). All but Site layout are in every app. Zoom is the app's own and isn't sent
-    to Shrimpl. Hidden elements is a button, at least 56 dp tall, heard with its title and detail.
+    no description, since its name says what it does; the whole row toggles it, and accessibility
+    services hear one switch with its label and state. A menu, as Shrimpl's edit page shows a
+    choice, has its label and the selected value's description, then the value and a down arrow at
+    the end; the whole row opens a menu that checks the selected value, and accessibility services
+    hear one drop-down list with the label, value and description. The zoom row has its label, then
+    Zoom out, the zoom in percent ("125%", on one line) and Zoom in, the buttons round and tonal, each
+    a 48 dp target with a tooltip; the percentage resets to 100 % ("Reset to 100%") and is a polite
+    live region, and a button that can't zoom further is disabled.
+  - Its sections and options, in order. Page: Site layout, when the profile allows the toggle
+    (T6.11), a menu of Desktop ("Asks for the site's desktop layout") and Mobile ("Asks for the site's
+    mobile layout"), as on Shrimpl's edit page; Zoom (T5.7); Dark mode (T6.21). Blocking: Ad blocking,
+    a menu of Off ("Loads everything the site asks for"), Standard ("Blocks ads with EasyList") and
+    Strict ("Blocks ads and trackers with EasyList/EasyPrivacy", T6.19); Hide app banners (T6.22);
+    Hidden elements, whose detail is the count ("3 hidden", or "None") and a chevron, and which closes
+    the panel and opens the Hidden elements page (T5.11). All but Site layout are in every app. Zoom
+    is the app's own and isn't sent to Shrimpl. Hidden elements is a button, heard with its title and
+    detail.
   - Done closes it. There is no Reset: each change is also saved to the app's edit page in Shrimpl
     (docs/SHRIMPL_SPEC.md R11.9), so the edit page always matches the panel.
   - The panel's changes apply in the app at once, and are sent together when it closes: with Done,

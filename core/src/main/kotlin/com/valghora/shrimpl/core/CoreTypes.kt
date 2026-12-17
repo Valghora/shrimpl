@@ -80,7 +80,17 @@ enum class MenuAction { APP_OPTIONS, COPY_LINK, OPEN_LINK, SAVE_IMAGE, HIDE_ELEM
  * A row of the App options panel (T5.8), in the panel's order: its switches and choices, then
  * HIDDEN_ELEMENTS, which opens the Hidden elements page (T5.11).
  */
-enum class AppOption { SITE_LAYOUT, ZOOM, AD_BLOCKING, APP_BANNERS, DARK_MODE, HIDDEN_ELEMENTS }
+enum class AppOption(val group: AppOptionGroup) {
+    SITE_LAYOUT(AppOptionGroup.PAGE),
+    ZOOM(AppOptionGroup.PAGE),
+    DARK_MODE(AppOptionGroup.PAGE),
+    AD_BLOCKING(AppOptionGroup.BLOCKING),
+    APP_BANNERS(AppOptionGroup.BLOCKING),
+    HIDDEN_ELEMENTS(AppOptionGroup.BLOCKING),
+}
+
+/** The App options panel's sections (T5.8): how the page shows, then what it blocks. */
+enum class AppOptionGroup { PAGE, BLOCKING }
 
 /** A change of the workspace's wake state (T8.3); NONE when nothing changed. */
 enum class WakeEvent { SLEEP, WAKE, NONE }
