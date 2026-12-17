@@ -91,6 +91,10 @@ verification metadata ("Dependency verification").
   hence the app's fetch bridge. WebView reports `prefers-color-scheme` from the theme's
   `isLightTheme`, so AppCompat's local night mode sets it; to update it later, update the copy with
   its license and `shrimpl.templateVersion`.
+- **`prefers-color-scheme` after a theme change (2026-12-17).** WebView 149 reads its context's
+  `isLightTheme` again on a configuration change, not on a reload: changing the theme and reloading
+  left the page on the old scheme until the app restarted (DarkModeTest found it). `DarkTheme.apply`
+  passes the theme change on with `dispatchConfigurationChanged` before the reload.
 - **Package visibility.** `<queries>` (launcher apps, icon packs, Shevery) instead of
   `QUERY_ALL_PACKAGES` (R6.1): narrower, and enough, since every web app has a launcher entry.
 - **Network state.** `ACCESS_NETWORK_STATE` (a normal permission) lets discovery tell "No internet
