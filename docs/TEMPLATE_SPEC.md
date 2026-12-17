@@ -167,27 +167,22 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is.
   - It looks like Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): each section has a heading (in the
     primary color, heard as a heading), then its rows as one group of items 3 dp apart, the group's
-    outer corners 20 dp and the inner ones 4 dp, each row at least 72 dp tall with its title and
-    maybe a line under it, and its control 24 dp after the text. As a bottom sheet it opens at full
-    height, and it scrolls when it doesn't fit.
-  - Each option applies at once and is remembered in `SessionPrefs`. A switch has a fixed label and
-    no description, since its name says what it does; the whole row toggles it, and accessibility
-    services hear one switch with its label and state. A menu, as Shrimpl's edit page shows a
-    choice, has its label and the selected value's description, then the value and a down arrow at
-    the end; the whole row opens a menu that checks the selected value, and accessibility services
-    hear one drop-down list with the label, value and description. The zoom row has its label, then
-    Zoom out, the zoom in percent ("125%", on one line) and Zoom in, the buttons round and tonal, each
-    a 48 dp target with a tooltip; the percentage resets to 100 % ("Reset to 100%") and is a polite
-    live region, and a button that can't zoom further is disabled.
+    outer corners 20 dp and the inner ones 4 dp, each row at least 72 dp tall with its title and its
+    control 24 dp after it. No row has a description. As a bottom sheet it opens at full height, and
+    it scrolls when it doesn't fit.
+  - Each option applies at once and is remembered in `SessionPrefs`. A switch has a fixed label; the
+    whole row toggles it, and accessibility services hear one switch with its label and state. A menu
+    has its label, then the value and a down arrow at the end; the whole row opens a menu that checks
+    the selected value, and accessibility services hear one drop-down list with the label and value.
+    The zoom row has its label, then Zoom out, the zoom in percent ("125%", on one line) and Zoom in,
+    the buttons round and tonal, each a 48 dp target with a tooltip; the percentage resets to 100 %
+    ("Reset to 100%") and is a polite live region, and a button that can't zoom further is disabled.
   - Its sections and options, in order. Page: Site layout, when the profile allows the toggle
-    (T6.11), a menu of Desktop ("Asks for the site's desktop layout") and Mobile ("Asks for the site's
-    mobile layout"), as on Shrimpl's edit page; Zoom (T5.7); Dark mode (T6.21). Blocking: Ad blocking,
-    a menu of Off ("Loads everything the site asks for"), Standard ("Blocks ads with EasyList") and
-    Strict ("Blocks ads and trackers with EasyList/EasyPrivacy", T6.19); Hide app banners (T6.22);
-    Hidden elements, whose detail is the count ("3 hidden", or "None") and a chevron, and which closes
-    the panel and opens the Hidden elements page (T5.11). All but Site layout are in every app. Zoom
-    is the app's own and isn't sent to Shrimpl. Hidden elements is a button, heard with its title and
-    detail.
+    (T6.11), a menu of Desktop and Mobile; Zoom (T5.7); Dark mode (T6.21). Blocking: Ad blocking, a
+    menu of Off, Standard (EasyList) and Strict (EasyList and EasyPrivacy, T6.19); Hide app banners
+    (T6.22); Hidden elements, with a chevron, which closes the panel and opens the Hidden elements
+    page (T5.11). All but Site layout are in every app. Zoom is the app's own and isn't sent to
+    Shrimpl. Hidden elements is a button, heard with its title.
   - Done closes it. There is no Reset: each change is also saved to the app's edit page in Shrimpl
     (docs/SHRIMPL_SPEC.md R11.9), so the edit page always matches the panel.
   - The panel's changes apply in the app at once, and are sent together when it closes: with Done,
@@ -254,11 +249,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T5.11 Hidden elements page: what Hide element hid, oldest first, opened from App options (T5.8).
   - Titled "Hidden elements"; a bottom sheet in a window narrower than 600 dp, a dialog in a wider
     one, in the app's own theme, as App options is.
-  - Each row shows the element's label and Show again, which screen readers hear as "Show again:"
-    and the label. When the page opens, it checks each selector against the page showing (one of the
+  - Each row shows the element's label and an X, a 48 dp icon button with the tooltip "Show again",
+    which shows the element again and which screen readers hear as "Show again:" and the label. When the page opens, it checks each selector against the page showing (one of the
     app's own sites); one that matches nothing there gets "Not found on the last page shown" under its
-    label, since a site's redesign can leave a selector that no longer matches anything. Show all again, after the list, asks "Show every hidden element again?" (Show all,
-    Cancel). Changes apply to the page showing at once, without a reload.
+    label, since a site's redesign can leave a selector that no longer matches anything. Changes apply to the page showing at once, without a reload.
   - With nothing hidden it says "Nothing is hidden. To hide part of a page, right-click it or press
     and hold it, then select Hide element.", a polite live region, so it is heard when the last row
     goes.

@@ -34,18 +34,16 @@ sealed interface PanelOption
 /** A switch: its fixed [title], which says what it does without a description, its state, and what a change does. */
 class OptionSwitch(val title: String, val checked: Boolean, val onChange: (Boolean) -> Unit) : PanelOption
 
-/** A row that opens a page of its own: its [title], a [detail] line under it, and what selecting it does. */
-class OptionLink(val title: String, val detail: String, val onClick: () -> Unit) : PanelOption
+/** A row that opens a page of its own: its [title] and what selecting it does. */
+class OptionLink(val title: String, val onClick: () -> Unit) : PanelOption
 
 /**
- * A choice from a menu, as on Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): [labels] name the values,
- * [descriptions] say what each does (the row describes the selected one, R1.6), and [onChange] gets
- * the new index.
+ * A choice from a menu, as on Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3) but without a description
+ * of the selected value: [labels] name the values, and [onChange] gets the new index.
  */
 class OptionMenu(
     val title: String,
     val labels: List<String>,
-    val descriptions: List<String>,
     val selected: Int,
     val onChange: (Int) -> Unit,
 ) : PanelOption
@@ -67,7 +65,7 @@ class OptionSection(val title: String, val options: List<PanelOption>)
  *
  * It looks like Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): each section's heading, then its rows
  * as one group of rounded items, the group's outer corners round and the inner ones small; each row a
- * title, maybe a line under it, and its control at the end.
+ * title and its control at the end.
  */
 object AppOptionsPanel {
     /** Below this width the panel is a bottom sheet, Material's compact window class. */
@@ -171,29 +169,21 @@ object AppOptionsPanel {
     }
 
     /**
-     * An item's row, as on the edit page: [title], an optional [line] under it, and [trailing] at the
-     * end, at least 72 dp tall. The text wraps [TEXT_GAP_DP] before the control.
+     * An item's row, as on the edit page: [title] and [trailing] at the end, at least 72 dp tall. The
+     * title wraps [TEXT_GAP_DP] before the control.
      */
-    private fun row(context: Context, title: String, line: TextView?, trailing: View?): LinearLayout =
+    private fun row(context: Context, title: String, trailing: View?): LinearLayout =
         LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(context, 72)
             updatePadding(left = dp(context, 20), right = dp(context, 20), top = dp(context, 14), bottom = dp(context, 14))
             addView(
-                LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    addView(text(context, title, com.google.android.material.R.attr.textAppearanceTitleMedium))
-                    line?.let { addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(context, 2) }) }
-                },
+                text(context, title, com.google.android.material.R.attr.textAppearanceTitleMedium),
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (trailing != null) marginEnd = dp(context, TEXT_GAP_DP) },
             )
             trailing?.let(::addView)
         }
-
-    /** A secondary line under a row's title. */
-    private fun line(context: Context, value: String) =
-        text(context, value, com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true)
 
     /**
      * Makes the whole [row] one control: the row is the target, and accessibility services hear one
@@ -222,40 +212,35 @@ object AppOptionsPanel {
         }
     }
 
-    /**
-     * A row that opens a page: the title, its detail and a chevron, the whole row a button heard by both.
-     */
+    /** A row that opens a page: the title and a chevron, the whole row a button heard by its title. */
     private fun linkRow(context: Context, option: OptionLink): View {
         val chevron = ImageView(context).apply { setImageResource(R.drawable.ic_chevron_right) }
-        return row(context, option.title, line(context, option.detail), chevron).apply {
-            contentDescription = "${option.title}, ${option.detail}"
+        return row(context, option.title, chevron).apply {
+            contentDescription = option.title
             oneControl(this, android.widget.Button::class.java.name, option.onClick)
         }
     }
 
     /**
-     * A menu row: the title and the selected value's description, then the value and a down arrow at the
-     * end, as Shrimpl's edit page shows a choice. The whole row opens the menu, and accessibility services
-     * hear one drop-down list named by the title, the value and its description. The menu marks the
-     * selected value with a check, and a choice applies at once.
+     * A menu row: the title, then the value and a down arrow at the end. The whole row opens the menu,
+     * and accessibility services hear one drop-down list named by the title and the value. The menu marks
+     * the selected value with a check, and a choice applies at once.
      */
     private fun menuRow(context: Context, option: OptionMenu): View {
         var selected = option.selected
-        val description = line(context, option.descriptions[selected])
         val value = text(context, option.labels[selected], com.google.android.material.R.attr.textAppearanceBodyLarge).apply {
             setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_arrow_drop_down, 0)
             compoundDrawablePadding = dp(context, 8)
             TextViewCompat.setCompoundDrawableTintList(this, textColors)
         }
-        return row(context, option.title, description, value).apply {
-            val describe = { contentDescription = "${option.title}, ${option.labels[selected]}, ${option.descriptions[selected]}" }
+        return row(context, option.title, value).apply {
+            val describe = { contentDescription = "${option.title}, ${option.labels[selected]}" }
             describe()
             oneControl(this, android.widget.Spinner::class.java.name, {
                 menu(context, value, option.labels, selected) { index ->
                     if (index == selected) return@menu
                     selected = index
                     value.text = option.labels[index]
-                    description.text = option.descriptions[index]
                     describe()
                     option.onChange(index)
                 }
@@ -340,7 +325,7 @@ object AppOptionsPanel {
             addView(reset)
             addView(zoomIn)
         }
-        return row(context, option.title, null, controls)
+        return row(context, option.title, controls)
     }
 
     /**
@@ -353,7 +338,7 @@ object AppOptionsPanel {
             isClickable = false
             isFocusable = false
         }
-        return row(context, option.title, null, switch).apply {
+        return row(context, option.title, switch).apply {
             contentDescription = option.title
             oneControl(this, android.widget.Switch::class.java.name, {
                 switch.isChecked = !switch.isChecked

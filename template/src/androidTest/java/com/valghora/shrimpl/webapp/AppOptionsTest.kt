@@ -44,7 +44,7 @@ class AppOptionsTest {
     private val mobile get() = context.getString(R.string.option_site_layout_mobile)
 
     /** The layout the Site layout row shows: Desktop or Mobile. */
-    private fun siteLayout(): String = if (siteLayoutRow().contentDescription.contains(", $desktop,")) desktop else mobile
+    private fun siteLayout(): String = if (siteLayoutRow().contentDescription.endsWith(", $desktop")) desktop else mobile
 
     /** Picks [layout] from the Site layout menu, and waits for the row to show it. */
     private fun pickSiteLayout(layout: String) = pickFromMenu(context.getString(R.string.option_site_layout), layout)
@@ -78,9 +78,7 @@ class AppOptionsTest {
             assertTrue("Site layout isn't above Zoom", siteLayoutRow().visibleBounds.top < zoom.visibleBounds.top)
             val started = siteLayout()
             val other = if (started == desktop) mobile else desktop
-            val detail = if (other == desktop) R.string.option_site_layout_desktop_detail else R.string.option_site_layout_mobile_detail
             pickSiteLayout(other)
-            assertTrue("the description didn't follow the choice", awaitText(context.getString(detail)))
             closePanel()
 
             openPanel(scenario)
@@ -114,12 +112,12 @@ class AppOptionsTest {
         menuRow(title).click()
         requireNotNull(device.wait(Until.findObject(By.text(label).clazz(android.widget.TextView::class.java)), 10_000)) { "the menu has no $label" }
         device.findObjects(By.text(label)).last().click()
-        awaitUntil("$title to show $label", 10_000) { menuRow(title).contentDescription.startsWith("$title, $label, ") }
+        awaitUntil("$title to show $label", 10_000) { menuRow(title).contentDescription == "$title, $label" }
     }
 
     /**
      * T5.8: the panel is grouped, Page (with Zoom and Dark mode) above Blocking, and Ad blocking opens
-     * Blocking as a menu whose description names the selected level.
+     * Blocking as a menu that shows the selected level and no description.
      */
     @Test
     fun adBlockingIsAMenuThatOpensBlockingUnderPage() {
@@ -135,11 +133,11 @@ class AppOptionsTest {
                 val blocking = requireNotNull(device.findObject(By.text(context.getString(R.string.option_section_blocking))))
                 val tops = listOf(page, zoom, dark, blocking, menuRow(adBlocking)).map { it.visibleBounds.top }
                 assertEquals("not Page, Zoom, Dark mode, Blocking, Ad blocking from the top", tops.sorted(), tops)
-                assertTrue(menuRow(adBlocking).contentDescription.endsWith(context.getString(R.string.option_ad_blocking_off_detail)))
-                val standard = context.getString(R.string.option_ad_blocking_standard)
-                pickFromMenu(adBlocking, standard)
-                assertTrue("the description didn't follow the choice", awaitText(context.getString(R.string.option_ad_blocking_standard_detail)))
-                pickFromMenu(adBlocking, context.getString(R.string.option_ad_blocking_off)) // Back as it was, for the next test.
+                val off = context.getString(R.string.option_ad_blocking_off)
+                assertEquals("$adBlocking, $off", menuRow(adBlocking).contentDescription)
+                assertTrue("a row shows a description", !device.hasObject(By.textStartsWith("Loads everything")))
+                pickFromMenu(adBlocking, context.getString(R.string.option_ad_blocking_standard))
+                pickFromMenu(adBlocking, off) // Back as it was, for the next test.
                 closePanel()
             }
         }

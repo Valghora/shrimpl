@@ -1550,11 +1550,6 @@ class MainActivity : AppCompatActivity() {
                 AppOption.AD_BLOCKING -> OptionMenu(
                     getString(R.string.option_ad_blocking),
                     listOf(R.string.option_ad_blocking_off, R.string.option_ad_blocking_standard, R.string.option_ad_blocking_strict).map(::getString),
-                    listOf(
-                        R.string.option_ad_blocking_off_detail,
-                        R.string.option_ad_blocking_standard_detail,
-                        R.string.option_ad_blocking_strict_detail,
-                    ).map(::getString),
                     AD_BLOCKING_LEVELS.indexOf(WebApp.profile.adBlocking),
                 ) { index ->
                     val level = AD_BLOCKING_LEVELS[index]
@@ -1568,7 +1563,6 @@ class MainActivity : AppCompatActivity() {
                 AppOption.SITE_LAYOUT -> OptionMenu(
                     getString(R.string.option_site_layout),
                     listOf(R.string.option_site_layout_desktop, R.string.option_site_layout_mobile).map(::getString),
-                    listOf(R.string.option_site_layout_desktop_detail, R.string.option_site_layout_mobile_detail).map(::getString),
                     SITE_LAYOUTS.indexOf(resolvedMode),
                 ) { index ->
                     val mode = SITE_LAYOUTS[index]
@@ -1595,7 +1589,7 @@ class MainActivity : AppCompatActivity() {
                     unsentDarkMode = mode
                     applyDarkMode(reload = true)
                 }
-                AppOption.HIDDEN_ELEMENTS -> OptionLink(getString(R.string.hidden_elements), hiddenCount()) {
+                AppOption.HIDDEN_ELEMENTS -> OptionLink(getString(R.string.hidden_elements)) {
                     optionsPanel?.dismiss()
                     showHiddenElements()
                 }
@@ -1613,12 +1607,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ----- Hidden elements (T5.10, T5.11) -----
-
-    /** The Hidden elements row's detail: how many elements are hidden, or None. */
-    private fun hiddenCount(): String {
-        val count = WebApp.profile.hiddenElements.size
-        return if (count == 0) getString(R.string.hidden_elements_none) else resources.getQuantityString(R.plurals.hidden_elements_count, count, count)
-    }
 
     /** Hide element hid [element] (T5.10): it stays hidden, and Undo shows it again. */
     private fun onElementHidden(element: HiddenElement) {
@@ -1639,7 +1627,6 @@ class MainActivity : AppCompatActivity() {
             if (isFinishing || isDestroyed) return@findMissing
             val actions = HiddenElementsPage.Actions(
                 showAgain = { element -> changeHiddenElements(HiddenElements.remove(WebApp.profile.hiddenElements, element.selector)) },
-                showAll = { changeHiddenElements(emptyList()) },
             )
             hiddenPage?.dismiss()
             hiddenPage = HiddenElementsPage.show(this, list, missing, actions).apply {
