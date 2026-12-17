@@ -156,4 +156,17 @@ data class SessionConfig(
     val enableMultiWindow: Boolean,
     val appShortcuts: List<ShortcutSpec>,
     val newWindowShortcut: ShortcutSpec?,
-)
+) {
+    /** The domain lists, ready for the per-request checks; built once per config, not per request. */
+    internal val domains = SessionDomains(DomainSet(internalDomains), DomainSet(oauthDomains))
+}
+
+internal class SessionDomains(val internal: DomainSet, val oauth: DomainSet)
+
+/** Domains a host belongs to when it is one of them or a subdomain of one. */
+internal class DomainSet(domains: List<String>) {
+    private val names = domains.toTypedArray()
+    private val suffixes = Array(names.size) { ".${names[it]}" }
+
+    fun matches(host: String): Boolean = names.indices.any { host == names[it] || host.endsWith(suffixes[it]) }
+}

@@ -58,7 +58,7 @@ object AdBlocker {
      * open, so logins and payments keep working.
      */
     fun blocksPopup(url: String, controller: DesktopSessionController, pageHost: String): Boolean {
-        val filter = engine?.takeIf { lists().isNotEmpty() } ?: return false
+        val filter = engine?.takeIf { blocking() } ?: return false
         val kind = controller.classify(url)
         if (kind == UrlClass.OAUTH) return false
         return filter.shouldBlockPopup(url, pageHost, thirdParty = kind != UrlClass.INTERNAL)
@@ -70,6 +70,12 @@ object AdBlocker {
 
     /** The lists the profile's ad blocking level and Hide app banners use now. */
     private fun lists(): List<FilterList> = FilterList.forSettings(WebApp.profile.adBlocking, WebApp.profile.hideAppBanners)
+
+    /**
+     * Whether the profile uses any list now: [engine] may still be the one built for the settings
+     * before. Builds no list, since every request asks.
+     */
+    private fun blocking(): Boolean = WebApp.profile.let { FilterList.anyForSettings(it.adBlocking, it.hideAppBanners) }
 
     /** Builds the filter from the app's own copies for the profile's settings, when it isn't built yet. */
     fun start(context: Context) {
@@ -101,11 +107,13 @@ object AdBlocker {
      */
     fun intercept(request: WebResourceRequest, controller: DesktopSessionController, pageHost: String): WebResourceResponse? {
         if (request.isForMainFrame) return null
-        val filter = engine?.takeIf { lists().isNotEmpty() } ?: return null
-        val url = request.url.toString()
-        val kind = controller.classify(url)
+        val filter = engine?.takeIf { blocking() } ?: return null
+        // WebView has parsed the URL already: its parts go on as they are.
+        val uri = request.url
+        val kind = controller.classify(uri.scheme, uri.host)
         if (kind == UrlClass.OAUTH) return null
-        if (!filter.shouldBlock(url, pageHost, thirdParty = kind != UrlClass.INTERNAL)) return null
+        val host = uri.host ?: return null
+        if (!filter.shouldBlock(uri.toString(), host, pageHost, thirdParty = kind != UrlClass.INTERNAL)) return null
         return WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
     }
 
@@ -133,7 +141,7 @@ object AdBlocker {
     }
 
     /**
-     * T6.20: the document-start script that hides ad slots. It carries the generic selectors and those
+     * The document-start script that hides ad slots (T6.20). It carries the generic selectors and those
      * of the app's own domains, and on each page picks what applies to its host: a domain's own rules,
      * none of the generic ones where the list turns them off for the site, and none at all for
      * `$elemhide`. Selectors go in groups inside `:is()`, whose selector list is forgiving, so one that

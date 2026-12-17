@@ -9,19 +9,21 @@ import android.util.Base64
 import android.util.Log
 import android.webkit.WebView
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.net.toUri
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.DesktopSessionController
+import com.valghora.shrimpl.core.PublicAddress
 import com.valghora.shrimpl.core.UrlClass
 import com.valghora.shrimpl.core.profile.allowedOriginRules
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URL
+import java.net.UnknownHostException
 import java.util.concurrent.Executors
 import org.json.JSONException
 import org.json.JSONObject
@@ -99,51 +101,75 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
 
     private fun post(reply: JavaScriptReplyProxy, message: String) {
         if (webView == null) return
-        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            reply.postMessage(message)
-        }
+        reply.postToPage(message)
     }
 
     /**
      * A style sheet or image Dark Reader asked for: its type and bytes, or null. This reads past CORS, so
-     * it is kept to what Dark Reader needs: only the app's own pages ask, without cookies, only style
-     * sheets and images come back, and at most [MAX_BYTES].
+     * it is kept to what Dark Reader needs: only the app's own pages ask, without cookies, only from
+     * public addresses (redirects included), only style sheets and images come back, and at most
+     * [MAX_BYTES].
      */
     private fun fetch(url: String): Pair<String, ByteArray>? {
-        val scheme = url.toUri().scheme
-        if (scheme != "https" && scheme != "http") return null
-        val connection = try {
-            URL(url).openConnection() as HttpURLConnection
-        } catch (e: IOException) {
-            Log.w(WebApp.profile.appId, "Dark mode couldn't open $url: ${e.message}")
-            return null
-        }
-        return try {
-            connection.connectTimeout = TIMEOUT_MS
-            connection.readTimeout = TIMEOUT_MS
-            connection.useCaches = true
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
-            val type = connection.contentType.orEmpty()
-            if (!type.startsWith("text/css") && !type.startsWith("image/")) return null
-            if (connection.contentLengthLong > MAX_BYTES) return null
-            val body = ByteArrayOutputStream()
-            connection.inputStream.use { input ->
-                val buffer = ByteArray(BUFFER)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    body.write(buffer, 0, read)
-                    if (body.size() > MAX_BYTES) return null
-                }
+        var location = url
+        repeat(MAX_REDIRECTS + 1) {
+            val connection = try {
+                val target = URL(location)
+                if (!public(target)) return null
+                target.openConnection() as HttpURLConnection
+            } catch (e: IOException) {
+                Log.w(WebApp.profile.appId, "Dark mode couldn't open $location: ${e.message}")
+                return null
             }
-            type to body.toByteArray()
-        } catch (e: IOException) {
-            Log.w(WebApp.profile.appId, "Dark mode couldn't fetch $url: ${e.message}")
-            null
-        } finally {
-            connection.disconnect()
+            try {
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = TIMEOUT_MS
+                connection.readTimeout = TIMEOUT_MS
+                connection.useCaches = true
+                val code = connection.responseCode
+                if (code in REDIRECTS) {
+                    location = URL(connection.url, connection.getHeaderField("Location") ?: return null).toString()
+                    return@repeat
+                }
+                if (code != HttpURLConnection.HTTP_OK) return null
+                return read(connection)
+            } catch (e: IOException) {
+                Log.w(WebApp.profile.appId, "Dark mode couldn't fetch $location: ${e.message}")
+                return null
+            } finally {
+                connection.disconnect()
+            }
         }
+        return null
+    }
+
+    /** The body of a style sheet or image of at most [MAX_BYTES], or null. */
+    private fun read(connection: HttpURLConnection): Pair<String, ByteArray>? {
+        val type = connection.contentType.orEmpty()
+        if (!type.startsWith("text/css") && !type.startsWith("image/")) return null
+        if (connection.contentLengthLong > MAX_BYTES) return null
+        val body = ByteArrayOutputStream()
+        connection.inputStream.use { input ->
+            val buffer = ByteArray(BUFFER)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                body.write(buffer, 0, read)
+                if (body.size() > MAX_BYTES) return null
+            }
+        }
+        return type to body.toByteArray()
+    }
+
+    /** Whether [url] is http or https on a host whose every address is public; resolving it blocks. */
+    private fun public(url: URL): Boolean {
+        if (url.protocol != "https" && url.protocol != "http") return false
+        val addresses = try {
+            InetAddress.getAllByName(url.host)
+        } catch (_: UnknownHostException) {
+            return false
+        }
+        return addresses.all(PublicAddress::isPublic)
     }
 
     companion object {
@@ -152,6 +178,8 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
         private const val TIMEOUT_MS = 10_000
         private const val MAX_BYTES = 4L * 1024 * 1024
         private const val BUFFER = 16 * 1024
+        private const val MAX_REDIRECTS = 5
+        private val REDIRECTS = setOf(301, 302, 303, 307, 308)
 
         /** Whether the device's own theme is dark now, whatever this app's theme is. */
         fun deviceDark(): Boolean =

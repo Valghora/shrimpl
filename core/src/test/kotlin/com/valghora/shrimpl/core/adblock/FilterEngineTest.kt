@@ -15,6 +15,20 @@ class FilterEngineTest {
     private fun FilterEngine.blocks(url: String, thirdParty: Boolean = true, pageHost: String = page) =
         shouldBlock(url, pageHost, thirdParty)
 
+    /** T6.19: with the host WebView already parsed, a request is decided as from its URL alone. */
+    @Test
+    fun aGivenHostDecidesAsTheUrlDoes() {
+        val e = engine("||ads.tracker.test^", "@@||ads.tracker.test/ok/", "/banner/*\$third-party")
+        listOf(
+            "https://ads.tracker.test/pixel.gif", "https://ads.tracker.test/ok/x", "https://cdn.example/banner/1.png",
+            "https://tracker.test/x.js", "HTTPS://ADS.TRACKER.TEST/X",
+        ).forEach { url ->
+            val host = java.net.URI(url).host
+            assertEquals(url, e.blocks(url), e.shouldBlock(url, host, page, thirdParty = true))
+        }
+        assertTrue(e.shouldBlock("https://ads.tracker.test/x", "ADS.tracker.test", page, thirdParty = true))
+    }
+
     @Test
     fun hostRulesBlockTheHostAndItsSubdomainsOnly() {
         val e = engine("||ads.tracker.test^")
@@ -190,6 +204,16 @@ class FilterListsTest {
         assertEquals(listOf(FilterList.APP_BANNERS), FilterList.forSettings(off, appBanners = true))
         assertEquals(listOf(FilterList.EASYLIST, FilterList.WARNINGS, FilterList.APP_BANNERS), FilterList.forSettings(ads, appBanners = true))
         assertEquals(FilterList.forLevel(ads), FilterList.forSettings(ads, appBanners = false))
+    }
+
+    /** T6.19: whether any list is in use agrees with the lists themselves, for every setting. */
+    @Test
+    fun anyForSettingsAgreesWithTheLists() {
+        com.valghora.shrimpl.core.AdBlocking.entries.forEach { level ->
+            listOf(false, true).forEach { banners ->
+                assertEquals("$level $banners", FilterList.forSettings(level, banners).isNotEmpty(), FilterList.anyForSettings(level, banners))
+            }
+        }
     }
 
     /** R15.2: hiding rules count too, since the app banners list is mostly hiding. */

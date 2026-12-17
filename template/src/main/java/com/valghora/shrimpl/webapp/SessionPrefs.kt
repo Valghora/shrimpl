@@ -49,6 +49,15 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
         get() = if (prefs.contains(KEY_OPTIONS_BUILD)) prefs.getLong(KEY_OPTIONS_BUILD, 0) else null
         set(value) = prefs.edit { if (value == null) remove(KEY_OPTIONS_BUILD) else putLong(KEY_OPTIONS_BUILD, value) }
 
+    /**
+     * Forgets what the App options panel chose (T5.9), in one write and only when there is something to
+     * forget: it runs each time the app comes to the foreground.
+     */
+    fun clearPanelChoices() {
+        val keys = listOf(KEY_UA_CHOICE, KEY_LINK_MENU, KEY_AD_BLOCKING, KEY_DARK_MODE, KEY_APP_BANNERS).filter(prefs::contains)
+        if (keys.isNotEmpty()) prefs.edit { keys.forEach(::remove) }
+    }
+
     /** A random token the App options shortcut carries, so only that shortcut opens the panel (T5.8). */
     val shortcutToken: String
         get() = prefs.getString(KEY_TOGGLE_TOKEN, null) ?: UUID.randomUUID().toString().also { token ->

@@ -16,12 +16,10 @@ import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.UrlClass
 import com.valghora.shrimpl.core.files.FileAccess
 import com.valghora.shrimpl.core.files.FileRequest
-import com.valghora.shrimpl.core.profile.allowedOriginRules
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -29,6 +27,7 @@ import java.io.OutputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.Semaphore
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -62,6 +61,9 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
     private val writesDir = File(activity.cacheDir, WRITES_DIR)
     private val failedWrites = mutableSetOf<Int>()
 
+    /** Writes that grew past [MAX_WRITE_BYTES]; their staged parts are already deleted. IO thread only. */
+    private val oversizedWrites = mutableSetOf<Int>()
+
     /** The picker the page is waiting on; one at a time, as in a browser. */
     private class Pending(val id: Int, val reply: JavaScriptReplyProxy)
 
@@ -87,13 +89,7 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
 
     /** Adds the listener and script to [webView] before its first load, if WebView supports both (T6.17). */
     fun install(webView: WebView) {
-        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                WebViewCompat.addWebMessageListener(webView, BRIDGE, WebApp.profile.allowedOriginRules, listener)
-                WebViewCompat.addDocumentStartJavaScript(webView, SCRIPT, WebApp.profile.allowedOriginRules)
-            }
-        }
+        installBridge(webView, BRIDGE, SCRIPT, listener)
     }
 
     /** Stops the pickers' result delivery and the IO thread; the activity is going away. */
@@ -192,7 +188,7 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
             val key = keyFor(Entry(uri, directory = false, tree = null, parent = null))
             picked.put(JSONObject().put("key", key).put("name", displayName(uri)))
         }
-        send(waiting.reply, JSONObject().put("id", waiting.id).put("ok", true).put("handles", picked).toString())
+        waiting.reply.postToPage(JSONObject().put("id", waiting.id).put("ok", true).put("handles", picked).toString())
     }
 
     /** Gives the page a handle for the folder the user picked (T6.18), or an AbortError. */
@@ -207,7 +203,7 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
         val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val key = keyFor(Entry(root, directory = true, tree = tree, parent = null))
         val picked = JSONArray().put(JSONObject().put("key", key).put("name", displayName(root)))
-        send(waiting.reply, JSONObject().put("id", waiting.id).put("ok", true).put("handles", picked).toString())
+        waiting.reply.postToPage(JSONObject().put("id", waiting.id).put("ok", true).put("handles", picked).toString())
     }
 
     /** The key for [entry]'s document: the one it already has, so `isSameEntry` holds, or a new one. */
@@ -347,7 +343,10 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
         post(reply, JSONObject().put("id", request.id).put("ok", true).put("name", displayName(uri)))
     }
 
-    /** Sends the file in 512 KiB parts after its details, as the page builds a File from them. */
+    /**
+     * Sends the file in 512 KiB parts after its details, as the page builds a File from them. At most
+     * [READ_AHEAD] parts wait for the main thread at a time, so a large file isn't held in memory whole.
+     */
     private fun read(id: Int, uri: Uri, reply: JavaScriptReplyProxy) {
         try {
             val resolver = activity.contentResolver
@@ -359,12 +358,18 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
                 .put("lastModified", lastModified(uri))
             post(reply, meta)
             val stream = resolver.openInputStream(uri) ?: throw FileNotFoundException(uri.toString())
+            val waiting = Semaphore(READ_AHEAD)
             stream.use { input ->
                 val buffer = ByteArray(CHUNK)
                 while (true) {
                     val count = input.readNBytes(buffer, 0, CHUNK)
                     if (count <= 0) break
-                    post(reply, JSONObject().put("id", id).put("t", "chunk").put("data", Base64.encodeToString(buffer, 0, count, Base64.NO_WRAP)))
+                    val part = JSONObject().put("id", id).put("t", "chunk").put("data", Base64.encodeToString(buffer, 0, count, Base64.NO_WRAP)).toString()
+                    waiting.acquire()
+                    main.post {
+                        reply.postToPage(part)
+                        waiting.release()
+                    }
                 }
             }
             post(reply, JSONObject().put("id", id).put("t", "end"))
@@ -372,13 +377,22 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
             main.post { fail(reply, id, "NotReadableError", e.message ?: "The file can't be read") }
         } catch (_: SecurityException) {
             main.post { fail(reply, id, "NotAllowedError", "Access to the file was lost; pick it again") }
+        } catch (_: InterruptedException) {
+            // Only a thread being shut down is interrupted: the page gets no more parts.
         }
     }
 
+    /** Adds a part to write [id]'s staged copy; one that would pass [MAX_WRITE_BYTES] fails the write. */
     private fun append(id: Int, bytes: ByteArray) {
-        if (id in failedWrites) return
+        if (id in failedWrites || id in oversizedWrites) return
+        val staged = File(writesDir, id.toString())
+        if (staged.length() + bytes.size > MAX_WRITE_BYTES) {
+            oversizedWrites += id
+            staged.delete()
+            return
+        }
         try {
-            File(writesDir, id.toString()).appendBytes(bytes)
+            staged.appendBytes(bytes)
         } catch (_: IOException) {
             failedWrites += id
         }
@@ -388,6 +402,11 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
     private fun commit(id: Int, uri: Uri, reply: JavaScriptReplyProxy) {
         val staged = File(writesDir, id.toString())
         try {
+            if (oversizedWrites.remove(id)) {
+                failedWrites.remove(id)
+                main.post { fail(reply, id, "QuotaExceededError", "The file is larger than 1 GB, the most an app can save at once") }
+                return
+            }
             if (failedWrites.remove(id)) throw IOException("Part of the file didn't arrive")
             openForReplace(uri).use { output -> if (staged.exists()) staged.inputStream().use { it.copyTo(output) } }
             post(reply, JSONObject().put("id", id).put("ok", true))
@@ -430,20 +449,12 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
     /** Sends [message] from any thread: it moves to the main thread, the only one reply proxies are used on. */
     private fun post(reply: JavaScriptReplyProxy, message: JSONObject) {
         val text = message.toString()
-        main.post { send(reply, text) }
+        main.post { reply.postToPage(text) }
     }
 
     /** Rejects request [id] with a DOMException [error]; main thread only, so IO callers wrap it in `main.post`. */
     private fun fail(reply: JavaScriptReplyProxy, id: Int, error: String, message: String) {
-        send(reply, JSONObject().put("id", id).put("ok", false).put("error", error).put("message", message).toString())
-    }
-
-    /** Hands [text] to the page; main thread only. */
-    private fun send(reply: JavaScriptReplyProxy, text: String) {
-        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            reply.postMessage(text)
-        }
+        reply.postToPage(JSONObject().put("id", id).put("ok", false).put("error", error).put("message", message).toString())
     }
 
     private companion object {
@@ -453,6 +464,12 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
         const val KEY_FOLDER = "file-access-folder"
         const val WRITES_DIR = "file-writes"
         const val CHUNK = 512 * 1024
+
+        /** Parts of a read that may wait for the main thread at once. */
+        const val READ_AHEAD = 2
+
+        /** The largest save (T6.17): its staged copy sits in the app's cache until the page closes it. */
+        const val MAX_WRITE_BYTES = 1L shl 30
 
         /**
          * `showOpenFilePicker`, `showSaveFilePicker` and `showDirectoryPicker`. File handles: `getFile`
@@ -485,12 +502,7 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
     for (var i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
     return bytes;
   }
-  function encode(bytes) {
-    var s = '';
-    for (var i = 0; i < bytes.length; i += 32768) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
-    return btoa(s);
-  }
-  AndroidFiles.onmessage = function (event) {
+""" + JS_ENCODE + """  AndroidFiles.onmessage = function (event) {
     var m = JSON.parse(event.data);
     var w = waiting.get(m.id);
     if (!w) return;

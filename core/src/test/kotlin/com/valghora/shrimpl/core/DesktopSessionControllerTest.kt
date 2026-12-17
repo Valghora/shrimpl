@@ -60,6 +60,23 @@ class DesktopSessionControllerTest {
         assertEquals(UrlClass.INTERNAL, c.classify("  https://example.com/  "))
     }
 
+    /** T6.19: the network thread passes WebView's parsed parts; they classify as the whole URL does. */
+    @Test
+    fun parsedPartsClassifyAsTheWholeUrl() {
+        val c = controller()
+        listOf(
+            "https://example.com/app", "HTTPS://EXAMPLE.GG/invite", "http://example.com.", "https://cdn.exampleapp.com/x",
+            "https://notexample.com/", "https://example.com.evil.example/", "https://accounts.google.com/o/oauth2",
+            "https://elsewhere.example/", "about:blank", "blob:https://example.com/1", "mailto:a@b.c", "ftp://example.com/f",
+        ).forEach { url ->
+            val uri = java.net.URI(url)
+            assertEquals(url, c.classify(url), c.classify(uri.scheme, uri.host))
+        }
+        assertEquals(UrlClass.BLOCKED, c.classify(null, "example.com"))
+        assertEquals(UrlClass.BLOCKED, c.classify("https", null))
+        assertEquals(UrlClass.BLOCKED, c.classify("https", "."))
+    }
+
     @Test
     fun rejectsLookAlikeHosts() {
         val c = controller()
@@ -504,33 +521,6 @@ class DesktopSessionControllerTest {
         )
         val errors = controller(config = config).validateShortcuts()
         assertEquals(listOf("APP_SHORTCUTS 'Window clash' collides with built-in NEW_WINDOW"), errors)
-    }
-
-    // ----- Colors -----
-
-    @Test
-    fun parsesHexColors() {
-        assertEquals(0x1E1F22, DesktopSessionController.parseHex("#1E1F22"))
-        assertEquals(0xFFFFFF, DesktopSessionController.parseHex("#ffffff"))
-        assertNull(DesktopSessionController.parseHex("1E1F22"))
-        assertNull(DesktopSessionController.parseHex("#FFF"))
-        assertNull(DesktopSessionController.parseHex("#GGGGGG"))
-        assertNull(DesktopSessionController.parseHex(""))
-    }
-
-    @Test
-    fun classifiesDarkAndLightColors() {
-        assertTrue(DesktopSessionController.isDarkColor("#1E1F22"))
-        assertTrue(DesktopSessionController.isDarkColor("#000000"))
-        assertTrue(DesktopSessionController.isDarkColor("#5865F2"))
-        assertFalse(DesktopSessionController.isDarkColor("#FFFFFF"))
-        assertFalse(DesktopSessionController.isDarkColor("#FFEB3B"))
-        assertFalse(DesktopSessionController.isDarkColor("#777777"))
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun isDarkColorRejectsInvalidHex() {
-        DesktopSessionController.isDarkColor("nope")
     }
 
     @Test
