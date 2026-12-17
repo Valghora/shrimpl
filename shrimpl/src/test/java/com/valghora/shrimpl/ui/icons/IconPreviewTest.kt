@@ -1,12 +1,19 @@
 package com.valghora.shrimpl.ui.icons
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
+import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
@@ -41,5 +48,43 @@ class IconPreviewTest {
         assertEquals(with(checkNotNull(density)) { 72.dp.roundToPx() }, first.foreground.width)
         val key = IconLayersCache.Key(icon, "#3367D6", "", 1L, first.foreground.width)
         assertSame(first, IconLayersCache.get(key))
+    }
+
+    /** Saved images share file names across apps and saves; the tiles' previews are told apart by [storedVersion]. */
+    @Test
+    fun aStoredImageIsDrawnAgainForAnotherAppOrSave() {
+        val png = ByteArrayOutputStream().also { out ->
+            Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }.toByteArray()
+        val website = IconRecord.image(maskable = false, origin = "Website", file = "icon.png")
+        var version: Any? by mutableStateOf("first.app" to 1L)
+        var reads = 0
+        var density: Density? = null
+        compose.setContent {
+            density = LocalDensity.current
+            IconTiles(
+                icons = IconOptions(selected = IconOptions.Option.WEBSITE, website = website),
+                background = "#FFFFFF",
+                foreground = "",
+                newImages = emptyMap(),
+                storedVersion = version,
+                loadImage = { reads++; png },
+                onSelect = {},
+                onCustom = {},
+            )
+        }
+        val pixels = with(checkNotNull(density)) { 90.dp.roundToPx() } // 1.5 times the tile's 60 dp icon
+        fun cached(v: Any?) = IconLayersCache.get(IconLayersCache.Key(website, "#FFFFFF", "", v, pixels))
+        compose.waitUntil(5_000) { cached("first.app" to 1L) != null }
+
+        version = "second.app" to 1L
+        compose.waitForIdle()
+        compose.waitUntil(5_000) { cached("second.app" to 1L) != null }
+        version = "second.app" to 2L
+        compose.waitForIdle()
+        compose.waitUntil(5_000) { cached("second.app" to 2L) != null }
+
+        assertEquals(3, reads)
+        assertNotNull(cached("first.app" to 1L))
     }
 }

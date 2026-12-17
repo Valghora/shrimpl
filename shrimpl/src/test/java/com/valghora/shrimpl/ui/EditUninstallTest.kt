@@ -1,0 +1,64 @@
+package com.valghora.shrimpl.ui
+
+import android.os.Looper
+import com.valghora.shrimpl.data.InstallMethod
+import com.valghora.shrimpl.install.Availability
+import com.valghora.shrimpl.install.InstallResult
+import com.valghora.shrimpl.install.Installer
+import com.valghora.shrimpl.ui.edit.EditViewModel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.io.File
+
+/**
+ * docs/SHRIMPL_SPEC.md R2.3: the edit page's uninstall. An installer that throws shows a message instead
+ * of crashing Shrimpl, and an app the user keeps is shown as not installed and not signed with another key.
+ */
+@RunWith(RobolectricTestRunner::class)
+class EditUninstallTest {
+    private class FakeInstaller(private val uninstall: () -> InstallResult) : Installer {
+        override val method = InstallMethod.SESSION
+        override suspend fun availability() = Availability.AVAILABLE
+        override suspend fun install(apk: File) = InstallResult.Success
+        override suspend fun uninstall(packageName: String): InstallResult = uninstall()
+    }
+
+    private fun settle(done: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!done() && System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(20)
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun anInstallerThatThrowsBecomesAMessage() {
+        TestApps.save()
+        val model = EditViewModel(TestApps.app.container, TestApps.example.appId)
+        var removed = false
+        model.uninstall(keep = false, onRemoved = { removed = true }, installer = FakeInstaller { error("installer gone") })
+        settle { model.message.value != null }
+        assertEquals("installer gone", model.message.value)
+        assertFalse(removed)
+        assertNotNull(TestApps.app.container.store.get(TestApps.example.appId))
+    }
+
+    @Test
+    fun aKeptAppIsShownAsNotInstalled() {
+        TestApps.save()
+        val model = EditViewModel(TestApps.app.container, TestApps.example.appId)
+        var removed = false
+        model.uninstall(keep = true, onRemoved = { removed = true }, installer = FakeInstaller { InstallResult.Success })
+        settle { model.installed.value == false }
+        assertEquals(false, model.installed.value)
+        assertFalse(model.otherKey.value)
+        assertFalse(removed)
+        assertNotNull(TestApps.app.container.store.get(TestApps.example.appId))
+    }
+}

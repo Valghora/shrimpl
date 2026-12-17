@@ -193,6 +193,7 @@ fun EditScreen(appId: String, onBack: () -> Unit) {
                         else -> emptyList()
                     },
                     storedImage = model::storedImage,
+                    storedVersion = record?.let { it.appId to it.updatedAt },
                     bottomInset = padding.calculateBottomPadding(),
                     scrollState = scroll,
                     floatingButton = false,

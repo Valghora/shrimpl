@@ -221,6 +221,13 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 | R1.1: a window sharing the screen shows two panes only from 1000 dp: split screen on half the Dell's screen (about 849 dp, as snapped) shows one, freeform windows of 956 dp (a 2880 px Googlebook snapped) and 1100 dp show one and two | `WindowSnappingTest` |
 | T6.13, T5.6: a playing video (recorded in the page with MediaRecorder and decoded by WebView) goes full screen from a tap, keeps playing, and Back leaves full screen before anything else | `FullScreenVideoTest` |
 | T6.14: Ctrl+P opens Android's print screen; T6.13, T5.3: a page's element goes full screen with the system bars hidden, and Esc leaves it | `PrintAndFullScreenTest` |
+| T5.5: a long press on a link opens the app's own menu with App options first; on empty space, App options alone; on plain text, nothing | `ContextMenuTest` |
+| T5.8: Ctrl+, opens the App options panel, and its Desktop site and Context menu switches keep what was chosen | `AppOptionsTest` |
+| T5.9: the app uses only the App options provider of the builder named in the APK, signed with its certificate; another app declaring the action is ignored | `BuilderTrustProviderTest` |
+| T5.9: clearing the panel's choices forgets all five and keeps the rest of the session | `SessionPrefsTest` |
+| T6.19: a request matching the app's ad list gets the empty 403, and an allowed one goes out | `AdBlockingTest` |
+| T6.21: the page hears the app's theme, a light site gets Dark Reader, a site with its own dark design is left alone | `DarkModeTest` |
+| R9.3, R9.4: discovery's hidden WebView ends a visit whose page keeps the renderer busy, runs two visits at once, and leaves no cookies | `RenderedPassTest` |
 | Accessibility (touch targets, contrast, labels) on the real screens, with a control that must fail | `AccessibilityChecksTest`, `AccessibilityChecksAreLiveTest` |
 | R12.4: both minified releases install and start without a crash (R8 kept what reflection needs) | `scripts/smoke_release.sh` (Emulator workflow, full suite) |
 | 16 KB page alignment of every APK | `scripts/check_page_alignment.sh` (Android workflow) |

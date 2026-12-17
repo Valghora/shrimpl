@@ -84,6 +84,8 @@ import com.valghora.shrimpl.ui.icons.IconTiles
  * Wide enough (R3.5), the sections form the settings column ([FormColumnLayout]), which a
  * [floatingButton] (Create) never covers. [bottomInset] (the navigation
  * bar) is added inside the scroll, so the form scrolls behind the bar and ends above it.
+ * [storedVersion] names the saved record [storedImage] reads from (Edit), so icon previews of
+ * another app or an earlier save aren't reused.
  */
 @Composable
 fun ProfileFormFields(
@@ -93,6 +95,7 @@ fun ProfileFormFields(
     notes: List<Notice>,
     storedImage: ((String) -> ByteArray)?,
     modifier: Modifier = Modifier,
+    storedVersion: Any? = null,
     bottomInset: Dp = 0.dp,
     scrollState: ScrollState = rememberScrollState(),
     floatingButton: Boolean = true,
@@ -108,7 +111,7 @@ fun ProfileFormFields(
     val update: FormUpdate = remember { { change -> latestOnChange(latestDraft.withForm(change(latestDraft.form))) } }
     // Images not yet saved are in the draft; the rest are read from the stored record.
     val loadImage: (String) -> ByteArray = { file -> draft.newImages[file] ?: requireNotNull(storedImage) { "no image $file" }(file) }
-    val icon: @Composable () -> Unit = { IconSection(draft, onChange, loadImage, result::errorFor, hints) }
+    val icon: @Composable () -> Unit = { IconSection(draft, onChange, loadImage, storedVersion, result::errorFor, hints) }
     val sections: @Composable () -> Unit = {
         Notes(notes)
         IdentitySection(
@@ -176,6 +179,7 @@ private fun IconSection(
     draft: WebAppDraft,
     onChange: (WebAppDraft) -> Unit,
     loadImage: (String) -> ByteArray,
+    storedVersion: Any?,
     error: (String) -> String?,
     hints: Map<String, String>,
 ) {
@@ -189,6 +193,7 @@ private fun IconSection(
             background = form.iconBackground,
             foreground = form.iconForeground,
             newImages = draft.newImages,
+            storedVersion = storedVersion,
             loadImage = loadImage,
             onSelect = { onChange(draft.select(it)) },
             onCustom = { picking = true },
