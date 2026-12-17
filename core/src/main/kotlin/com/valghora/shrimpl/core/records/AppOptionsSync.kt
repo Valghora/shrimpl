@@ -35,6 +35,12 @@ object AppOptionsSync {
     /** The Hide app banners switch (T6.22), and [LiveSettings.hideAppBanners]. */
     const val KEY_APP_BANNERS = "app_banners"
 
+    /**
+     * What Hide element left hidden (T5.10), and [LiveSettings.hiddenElements]: the whole list, as
+     * [com.valghora.shrimpl.core.adblock.HiddenElements.encode] writes it.
+     */
+    const val KEY_HIDDEN_ELEMENTS = "hidden_elements"
+
     /** The path, under the provider's authority, of a list's file (R15.3), followed by the list's id. */
     const val LIST_PATH = "adblock"
 
@@ -53,7 +59,10 @@ object AppOptionsSync {
     /** [LiveSettings.pauseOnPowerSave]. */
     const val KEY_PAUSE_POWER_SAVE = "pause_power_save"
 
-    /** [profile] with the panel's switches applied; a null switch leaves its setting as it is. */
+    /**
+     * [profile] with the panel's switches and the hidden elements applied; a null leaves its setting as
+     * it is.
+     */
     fun apply(
         profile: Profile,
         desktopSite: Boolean?,
@@ -61,6 +70,7 @@ object AppOptionsSync {
         adBlocking: AdBlocking? = null,
         darkMode: DarkMode? = null,
         appBanners: Boolean? = null,
+        hiddenElements: List<HiddenElement>? = null,
     ): Profile = profile.copy(
         userAgentMode = when (desktopSite) {
             true -> UaMode.DESKTOP
@@ -71,6 +81,7 @@ object AppOptionsSync {
         adBlocking = adBlocking ?: profile.adBlocking,
         darkMode = darkMode ?: profile.darkMode,
         hideAppBanners = appBanners ?: profile.hideAppBanners,
+        hiddenElements = hiddenElements ?: profile.hiddenElements,
     )
 }
 

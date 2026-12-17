@@ -181,8 +181,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   asks the Shrimpl that built it for its live settings, on the same thread that sends App options
   changes, so a change just sent is read back. An answer replaces those settings in the profile and
   the panel's own choices; a new layout reloads the start URL, and the context menu, Pause
-  in battery saver, ad blocking and Hide app banners (T6.19, T6.22, with any newer list copied) and dark mode (T6.21, reloading
-  the page when it changed) apply at once. Without an
+  in battery saver, ad blocking and Hide app banners (T6.19, T6.22, with any newer list copied), the
+  hidden elements (T5.10, without a reload) and dark mode (T6.21, reloading the page when it changed)
+  apply at once. Without an
   answer the app keeps what it has.
   - Only the builder answers: Shrimpl puts its package name and the SHA-256 digest of its signing
     certificate in `assets/shrimpl/builder.json` at build time, and the app sends App options changes
@@ -219,7 +220,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     a selector a list's `##` rule could be (T6.20), at most 1,000 characters; the list keeps at most
     200, dropping the oldest, and a selector hidden again moves to the end.
   - The list is a choice like the panel's (T5.8): kept in `SessionPrefs` and applied at once, until
-    Shrimpl answers (T5.9) or a new build carries it.
+    Shrimpl answers (T5.9) or a new build carries it. Each change (a hide, Undo, Show again) sends the
+    whole list to the builder's App options provider at once, so the app's edit page shows it
+    (docs/SHRIMPL_SPEC.md R11.9) and a rebuild keeps it. Live settings carry it back; an answer
+    without it, from an older Shrimpl, leaves the app's own list and its choice in place.
 - T5.11 Hidden elements page: what Hide element hid, oldest first, opened from App options (T5.8).
   - Titled "Hidden elements"; a bottom sheet in a window narrower than 600 dp, a dialog in a wider
     one, in the device's light or dark theme, as App options is.

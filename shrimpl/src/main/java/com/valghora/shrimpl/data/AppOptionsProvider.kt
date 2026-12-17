@@ -12,6 +12,7 @@ import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.adblock.FilterList
+import com.valghora.shrimpl.core.adblock.HiddenElements
 import com.valghora.shrimpl.core.records.AppOptionsSync
 import com.valghora.shrimpl.core.records.LiveSettings
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -49,6 +50,7 @@ class AppOptionsProvider : ContentProvider() {
             putString(AppOptionsSync.KEY_AD_BLOCKING, settings.adBlocking.name)
             putString(AppOptionsSync.KEY_DARK_MODE, settings.darkMode.name)
             putBoolean(AppOptionsSync.KEY_APP_BANNERS, settings.hideAppBanners)
+            putString(AppOptionsSync.KEY_HIDDEN_ELEMENTS, HiddenElements.encode(settings.hiddenElements))
             // R15.3: the version of each list the app's settings use; 0 until Shrimpl has a copy.
             FilterList.forSettings(settings.adBlocking, settings.hideAppBanners).forEach { list ->
                 putLong(AppOptionsSync.KEY_LIST_VERSION + list.id, context.container.filterLists.version(list))
@@ -81,7 +83,9 @@ class AppOptionsProvider : ContentProvider() {
         val adBlocking = extras.getString(AppOptionsSync.KEY_AD_BLOCKING)?.let { name -> AdBlocking.entries.firstOrNull { it.name == name } }
         val darkMode = extras.getString(AppOptionsSync.KEY_DARK_MODE)?.let { name -> DarkMode.entries.firstOrNull { it.name == name } }
         val appBanners = extras.flag(AppOptionsSync.KEY_APP_BANNERS)
-        val profile = AppOptionsSync.apply(record.profile, desktopSite, linkMenu, adBlocking, darkMode, appBanners)
+        // T5.10: decode keeps only entries the app could have made, so a caller can't store anything else.
+        val hiddenElements = extras.getString(AppOptionsSync.KEY_HIDDEN_ELEMENTS)?.let(HiddenElements::decode)
+        val profile = AppOptionsSync.apply(record.profile, desktopSite, linkMenu, adBlocking, darkMode, appBanners, hiddenElements)
         if (profile != record.profile) {
             // A binder thread: blocking it for one small atomic write is fine, and the web app waits off
             // its main thread.

@@ -55,6 +55,7 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.IconOptions
@@ -121,7 +122,7 @@ fun ProfileFormFields(
         icon()
         AppearanceSection(form.headerMode, form.headerColor, error("headerColor"), update)
         BehaviorSection(
-            form.userAgentMode, form.nativeContextMenu, form.adBlocking, form.hideAppBanners, form.darkMode,
+            form.userAgentMode, form.nativeContextMenu, form.adBlocking, form.hideAppBanners, form.hiddenElements, form.darkMode,
             form.keepAliveWhenHidden, form.pauseOnPowerSave, update,
         )
         WindowSection(
@@ -318,8 +319,8 @@ private fun AppearanceSection(headerMode: HeaderMode, headerColor: String, heade
 }
 
 /**
- * The Behavior section: the user agent, the native context menu, ad blocking, app banners, dark mode,
- * running while hidden, and pausing in battery saver.
+ * The Behavior section: the user agent, the native context menu, ad blocking, app banners, hidden
+ * elements, dark mode, running while hidden, and pausing in battery saver.
  */
 @Composable
 private fun BehaviorSection(
@@ -327,6 +328,7 @@ private fun BehaviorSection(
     nativeContextMenu: Boolean,
     adBlocking: AdBlocking,
     hideAppBanners: Boolean,
+    hiddenElements: List<HiddenElement>,
     darkMode: DarkMode,
     keepAliveWhenHidden: Boolean,
     pauseOnPowerSave: Boolean,
@@ -375,6 +377,8 @@ private fun BehaviorSection(
             stringResource(R.string.field_app_banners), hideAppBanners, { on -> update { it.copy(hideAppBanners = on) } },
             summary = stringResource(R.string.field_app_banners_detail),
         )
+        // T5.10: hidden in the app; the edit page only shows elements again.
+        HiddenElementsItem(hiddenElements) { list -> update { it.copy(hiddenElements = list) } }
         // T6.21: one switch; set to match the device, it follows the device again (DarkMode.of).
         val configuration = LocalConfiguration.current
         val deviceDark = remember(configuration) {

@@ -6,6 +6,7 @@ import com.valghora.shrimpl.core.HexColor
 import com.valghora.shrimpl.core.Modifier
 import com.valghora.shrimpl.core.ShortcutSpec
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.adblock.HiddenElement
 
 /** One keyboard shortcut as typed in the form: a label, a key ("K", "F2", "KEYCODE_SLASH") and modifiers. */
 data class ShortcutRow(val label: String = "", val key: String = "", val modifiers: Set<Modifier> = setOf(Modifier.CTRL))
@@ -37,6 +38,8 @@ data class ProfileForm(
     val adBlocking: AdBlocking,
     val darkMode: DarkMode,
     val hideAppBanners: Boolean,
+    /** What the app hides (T5.10): the edit page can show elements again, never add one. */
+    val hiddenElements: List<HiddenElement>,
     val defaultWidth: String,
     val defaultHeight: String,
     val minWidth: String,
@@ -86,6 +89,7 @@ data class ProfileForm(
             adBlocking = adBlocking,
             darkMode = darkMode,
             hideAppBanners = hideAppBanners,
+            hiddenElements = hiddenElements,
             defaultWindowDp = WindowSize(
                 dimension("defaultWindowDp", defaultWidth, base.defaultWindowDp.width),
                 dimension("defaultWindowDp", defaultHeight, base.defaultWindowDp.height),
@@ -138,6 +142,7 @@ data class ProfileForm(
             adBlocking = profile.adBlocking,
             darkMode = profile.darkMode,
             hideAppBanners = profile.hideAppBanners,
+            hiddenElements = profile.hiddenElements,
             defaultWidth = profile.defaultWindowDp.width.toString(),
             defaultHeight = profile.defaultWindowDp.height.toString(),
             minWidth = profile.minWindowDp.width.toString(),

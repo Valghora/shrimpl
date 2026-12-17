@@ -4,7 +4,7 @@
 
 ### New
 
-- Hide parts of a site you don't want to see: right-click or press and hold, select Hide element, then Hide. App options lists what you hid, so you can show it again. Update your apps to get this.
+- Hide parts of a site you don't want to see: right-click or press and hold, select Hide element, then Hide. App options and the app's edit page list what you hid, so you can show it again. Update your apps to get this.
 
 ### Changed
 

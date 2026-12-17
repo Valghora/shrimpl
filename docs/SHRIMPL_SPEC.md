@@ -330,7 +330,12 @@ binary translation) on any device.
       save them."; Site, "Shows the site's own menu on long press and right-click.", T5.5); Ad blocking (Off, "Loads everything the site asks for";
       Standard, "Blocks ads with EasyList", the default; Strict, "Blocks ads and trackers with
       EasyList/EasyPrivacy"; T6.19, R15); Hide app banners, a switch, off by default ("Hides
-      banners and popups that ask you to use the site's app", T6.22); Dark mode, a switch ("Shows the site dark, using its own dark
+      banners and popups that ask you to use the site's app", T6.22); Hidden elements, what the app
+      hides with Hide element (T5.10), its count as the summary ("3 hidden", or "None"), opening a
+      dialog that lists each element's label with Show again (heard as "Show again:" and the label),
+      Show all again after a confirmation ("Show every hidden element again?"; Show all, Cancel), and
+      Done; with nothing hidden it says how to hide something in the app. Elements are hidden only in
+      the app; the page shows them again, and like any change, that waits for Save; Dark mode, a switch ("Shows the site dark, using its own dark
       design where it has one."), off for a new app (T6.21); Run in background; Pause in battery saver.
     - **Window:** Allow multiple windows ("Lets the app open in more than one window", off by
       default), default and minimum window size.
@@ -636,14 +641,14 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - Recovery (R11.6) reads a web app's template version from its versionName in any of its forms:
     `1.0.0.12` (template 1.0.0, build 12), `1.0.12` (a `major.minor` template) or `19.12`.
 - R11.9 App options changes (docs/TEMPLATE_SPEC.md T5.8) reach the app's record, so its edit page
-  shows them: Desktop site on sets the user agent to Desktop and off to Mobile, Ad blocking sets that level, and Hide app banners and Dark mode set theirs. A web app sends them to Shrimpl's exported App options provider, which
+  shows them: Desktop site on sets the user agent to Desktop and off to Mobile, Ad blocking sets that level, and Hide app banners and Dark mode set theirs. Hide element and the app's Hidden elements page (T5.10, T5.11) send the whole list of hidden elements at once, which replaces the record's; only entries the app could have made are kept (the checks of T5.10). A web app sends them to Shrimpl's exported App options provider, which
   also takes a Context menu change, which only apps from template 1.1.5 or older send. It
   saves a change only for the caller itself: a package of one of its records, signed with the key
   that record names. An edit page that is open takes the new settings at once; with edits of its own,
   it takes only the panel's settings. The change applies in the app already, so saving it needs no
   rebuild.
 - R11.10 Live settings: the Behavior section (Site layout, Context menu, Ad blocking, Hide app
-  banners, Dark mode, Run in background, Pause in battery saver) reaches an installed app without a rebuild. Save stores them in the record
+  banners, Hidden elements, Dark mode, Run in background, Pause in battery saver) reaches an installed app without a rebuild. Save stores them in the record
   (R2.3); the app asks the same provider for them whenever it comes to the front (docs/TEMPLATE_SPEC.md
   T5.9), and the provider answers only the caller about itself, as in R11.9. Everything else (identity,
   icon, header color, window, permissions, shortcuts) is in the APK and needs a rebuild.

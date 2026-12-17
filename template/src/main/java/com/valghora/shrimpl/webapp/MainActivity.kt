@@ -1571,13 +1571,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Makes [list] what is hidden (T5.10, T5.11): kept in this build until Shrimpl answers, and applied
-     * to the page showing at once.
+     * Makes [list] what is hidden (T5.10, T5.11): applied to the page showing at once, kept in this build
+     * until Shrimpl answers, and sent to Shrimpl at once, so the edit page and a rebuild keep it
+     * (docs/SHRIMPL_SPEC.md R11.9).
      */
     private fun changeHiddenElements(list: List<HiddenElement>) {
         prefs.hiddenElementsChoice = list
         WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hiddenElements = list))
         elementHider.installRules(list)
+        optionsSender.send(hiddenElements = list)
     }
 
     private fun snackbar(message: Int) {
@@ -1617,16 +1619,17 @@ class MainActivity : AppCompatActivity() {
      * (docs/SHRIMPL_SPEC.md R11.9), so the panel's own choices give way to them.
      */
     private fun applyAnswer(answer: AppOptionsSender.Answer) {
-        applyLiveSettings(answer.settings)
+        applyLiveSettings(answer.settings, answer.hasHiddenElements)
         AdBlocker.update(this, answer.authority, answer.listVersions)
     }
 
-    private fun applyLiveSettings(settings: LiveSettings) {
+    /** [hiddenElements]: the settings came with Shrimpl's hidden elements, which replace the app's own (T5.10). */
+    private fun applyLiveSettings(settings: LiveSettings, hiddenElements: Boolean) {
         if (!webViewAlive) return
         val darkBefore = WebApp.profile.darkMode
         val hiddenBefore = WebApp.profile.hiddenElements
         WebApp.takeLiveSettings(settings)
-        prefs.clearPanelChoices(hiddenElements = false)
+        prefs.clearPanelChoices(hiddenElements)
         if (settings.hiddenElements != hiddenBefore) elementHider.installRules(settings.hiddenElements)
         controller.pauseOnPowerSave(settings.pauseOnPowerSave)
         applyLinkMenu()
