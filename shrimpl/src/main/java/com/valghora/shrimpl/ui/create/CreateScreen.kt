@@ -43,11 +43,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.WindowInsetsRulers
 import androidx.compose.ui.platform.LocalContext
@@ -94,7 +100,18 @@ fun CreateScreen(onClose: () -> Unit, onBackUpKey: () -> Unit) {
     val reviewing = step == CreateViewModel.Step.Review
     BackHandler(enabled = reviewing) { model.backToUrl() }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // The page itself can hold keyboard focus: a search disables the address field, and focus that
+    // falls out of the page goes to the first control of the window, in the other pane, whose tooltip
+    // then opens (R1.1). A search parks focus here first; only then is the page focusable, so it is
+    // never a Tab stop of its own.
+    val pageFocus = remember { FocusRequester() }
+    var parked by remember { mutableStateOf(false) }
+    val page = Modifier.fillMaxSize()
+        .focusRequester(pageFocus)
+        .onFocusChanged { if (!it.isFocused) parked = false }
+        .focusProperties { canFocus = parked }
+        .focusTarget()
+    BoxWithConstraints(page) {
         val paneWidth = maxWidth
         val scroll = rememberScrollState()
         Scaffold(
@@ -147,7 +164,11 @@ fun CreateScreen(onClose: () -> Unit, onBackUpKey: () -> Unit) {
                     )
                 }
             } else {
-                UrlStep(model, step, padding)
+                UrlStep(model, step, padding, onSearch = {
+                    parked = true
+                    pageFocus.requestFocus()
+                    model.search()
+                })
             }
         }
     }
@@ -199,7 +220,7 @@ fun CreateScreen(onClose: () -> Unit, onBackUpKey: () -> Unit) {
 }
 
 @Composable
-private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, padding: PaddingValues) {
+private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, padding: PaddingValues, onSearch: () -> Unit) {
     val url by model.url.collectAsStateWithLifecycle()
     val invalid by model.urlInvalid.collectAsStateWithLifecycle()
     val busy = step is CreateViewModel.Step.Discovering || step is CreateViewModel.Step.Continuing
@@ -224,7 +245,7 @@ private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, padding:
                     isError = invalid,
                     supportingText = if (invalid) stringResource(R.string.search_invalid_url) else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { model.search() }),
+                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                     modifier = Modifier.weight(1f),
                 )
                 // After a failed search the same button retries it, until the address is edited.
@@ -232,7 +253,7 @@ private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, padding:
                 val label = stringResource(if (retry) R.string.action_retry else R.string.action_search)
                 WithTooltip(label) {
                     FilledTonalIconButton(
-                        onClick = model::search,
+                        onClick = onSearch,
                         enabled = !busy && url.isNotBlank(),
                         shape = AppShapes.Control,
                         modifier = Modifier.size(FIELD_HEIGHT),
