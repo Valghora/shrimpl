@@ -31,7 +31,7 @@
 
     <!-- The Hidden elements page (TEMPLATE_SPEC T5.11), opened from App options. -->
     <string name="hidden_elements">Hidden elements</string>
-    <string name="hidden_empty">Nothing is hidden. To hide part of a page, right-click it or touch &amp; hold it, then select Hide element.</string>
+    <string name="hidden_empty">Nothing is hidden. To hide part of a page, right-click or long-press it, then select Hide element.</string>
     <string name="hidden_show_again">Show again</string>
     <!-- Under an element whose selector matched nothing on the page showing when the page opened. -->
     <!-- Show again as a screen reader hears it; %1$s is the element's label. -->
@@ -50,7 +50,7 @@
     <string name="app_options">App options</string>
     <string name="page_loading">Loading</string>
     <string name="options_hint_label">Hint:</string>
-    <string name="options_hint">Right-click or touch &amp; hold to access live App options from the context menu.</string>
+    <string name="options_hint">Right-click or long-press to access live App options from the context menu.</string>
     <string name="options_hint_okay">Okay</string>
     <!-- Site layout is a menu, as on Shrimpl's edit page: its description says what the selected layout does (R1.6). -->
     <string name="option_site_layout">Site layout</string>

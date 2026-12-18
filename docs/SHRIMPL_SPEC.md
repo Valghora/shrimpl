@@ -78,12 +78,12 @@ binary translation) on any device.
     - layout from window size classes and the pane rules below, never device type;
     - state survives configuration changes and process death: user input, open dialogs and menus,
       and the back stack are kept in saved state or a ViewModel;
-    - 48 dp touch targets; every icon-only button has a tooltip, on hover, touch & hold and focus,
+    - 48 dp touch targets; every icon-only button has a tooltip, on hover, long-press and focus,
       that names its keyboard shortcut where it has one (Settings (Ctrl+,)); it opens above the
       button, or below it where above would reach under the status bar or a desktop window's
       caption bar; a control that is disabled or goes away while focused (the address field during
       a search) leaves keyboard focus on its page, never on another pane's button;
-    - a right-click menu on apps, the same as their touch & hold menu;
+    - a right-click menu on apps, the same as their long-press menu;
     - app-wide keyboard shortcuts, Ctrl+N new app and Ctrl+, settings (Ctrl alone, key repeat
       ignored), listed in the Keyboard Shortcuts Helper; Tab moves between controls, and Esc
       closes dialogs and menus without acting as Back;
@@ -178,7 +178,7 @@ binary translation) on any device.
     button, which opens the app's menu.
   - Build numbers are never shown.
   - A tap does what the app's state says (R2.2).
-  - Right-click or touch & hold opens the same menu as the ⋮ button. Touch & hold vibrates as it opens,
+  - Right-click or long-press opens the same menu as the ⋮ button. A long-press vibrates as it opens,
     on rows and tiles alike, unless Haptic feedback is off (R2.5).
 - R2.2 The list and app states.
   - The list comes from Shrimpl's records (R11) joined with the installed state, re-read on resume,
@@ -195,7 +195,7 @@ binary translation) on any device.
     | Not installed | a record whose app isn't installed | Reinstall: Material's "replay", yellow | yellow "replay" | "Not installed" | nothing, and no tap is offered to accessibility services (with Selecting fixes first: Reinstall) | Reinstall, Edit, Remove |
     | Installed | none of the above | none | none | none | the Default select action (R2.5) | Open, Edit, Rebuild, Uninstall |
 
-  - The ⋮ menu, the right-click menu and the touch & hold menu ("Show options") offer the same actions.
+  - The ⋮ menu, the right-click menu and the long-press menu ("Show options") offer the same actions.
     The pending action is always first; Rebuild appears only when there is none.
   - Uninstall, here and on the edit page (R2.3), asks once: "Uninstall <name>?", "The app and its
     data will be completely removed from your device. You can select the box below to keep <name>
@@ -256,7 +256,7 @@ binary translation) on any device.
   | Installation | Method | System: "Android asks you to confirm each install"; Shevery: "Installs silently through Shevery"; Root: "Installs silently with root access" (R6.2) | Shevery and Root add the Request Shevery / Request Root item. The Google Play build has no Installation section (R12.8). |
   | Behavior | Default select action | Edit (default): "Opens the app's settings"; Open: "Opens the app" | What a tap does on an installed app with no pending action, or with Selecting fixes first off. |
   | Behavior | Selecting fixes first | a switch, off by default: "When an app needs an update, fix or reinstall, selecting it does that instead." | On: tapping an app with a pending action (Fix, Update or Reinstall) does that action instead, in rows and tiles, and accessibility services hear the tap named after it ("Fix Example"). Off: the Default select action applies, and an app signed with another key or not installed still does nothing on a tap (R2.2). |
-  | Behavior | Haptic feedback | a switch at the end of the section, on by default: "Vibrates when touch & hold opens a menu" | On: a touch & hold that opens an app's menu vibrates (R2.1); the system's touch feedback setting still applies. |
+  | Behavior | Haptic feedback | a switch at the end of the section, on by default: "Vibrates when a long-press opens a menu" | On: a long-press that opens an app's menu vibrates (R2.1); the system's touch feedback setting still applies. |
   | Signing | | the certificate's SHA-256 fingerprint with a copy button, "Export…" and "Import…" | Export and import the certificate (R5). |
   | About | "Shrimpl <version>" with the update state, and Update check frequency; in the Google Play build the version alone (R12.8) | R14.3 | Shrimpl's own updates from GitHub (R14). |
 
@@ -277,8 +277,8 @@ binary translation) on any device.
     marks an app with a pending action, in the row buttons' colors (R2.2). The Not installed badge
     sits outside the dimmed icon, so it keeps its colors. Accessibility services skip the badge.
   - Uninstalled apps follow the installed ones in the same grid, greyed out as in rows.
-  - Tiles have no ⋮ button or row buttons: a tap does what it does on a row, and right-click or touch
-    & hold opens the row's menu (R2.2).
+  - Tiles have no ⋮ button or row buttons: a tap does what it does on a row, and right-click or
+    long-press opens the row's menu (R2.2).
   - In two panes the selected tile takes the highest container color.
 
 ## R3 Configuration page
@@ -345,7 +345,7 @@ binary translation) on any device.
       or a screen at least 600 dp across and Mobile otherwise, the rule the template's Auto uses
       (T6.12); an app stored with Auto shows that layout and keeps Auto until its page is saved.
       Context menu (Shrimpl, the default, "Shows Shrimpl's menu on links and images, to copy, open or
-      save them."; Site, "Shows the site's own menu on right-click and touch & hold.", T5.5); Ad blocking (Off, "Loads everything the site asks for";
+      save them."; Site, "Shows the site's own menu on right-click and long-press.", T5.5); Ad blocking (Off, "Loads everything the site asks for";
       Standard, "Blocks ads with EasyList", the default; Strict, "Blocks ads and trackers with
       EasyList/EasyPrivacy"; T6.19, R15); Hide app banners, a switch, on for a new app ("Hides
       banners and popups that ask you to use the site's app", T6.22); Stay connected, a switch, off by
