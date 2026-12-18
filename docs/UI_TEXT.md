@@ -12,7 +12,10 @@ Rules for the text and colors of Shrimpl's screens. Settings wording is specifie
   is two or more sentences.
 - Settings wording follows R1.6: a switch's label and description stay fixed (the description says
   what it does when on); a choice describes the selected value; descriptions start with a
-  present-tense verb; "select", not "tap" or "click".
+  present-tense verb.
+- All text says "select", not "tap" or "click", whatever the input: settings, notifications, hints
+  and the change log alike. "Right-click" and "long-press" are the exception, as they name the
+  gesture that opens a menu.
 - Gestures that open a menu are "right-click" and "long-press", hyphenated as a verb and a noun: not
   "long press", "touch & hold" or "press and hold".
 - Keep commas few: prefer two short sentences to one long one, and drop a clause before adding a
