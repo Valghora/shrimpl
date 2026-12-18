@@ -186,9 +186,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     page (T5.11). All but Site layout are in every app. Zoom is the app's own and isn't sent to
     Shrimpl. Hidden elements is a button, heard with its title.
   - A hint makes it known: once per app, after its first page loads, a rounded Material card floating
-    over the top of the page (`OptionsHintBanner`), 8 dp in from the top and sides, in the device's
-    theme only (never the site's or the header's colors): "Hint" as a title in the theme's primary
-    color, "Right-click or long-press to access live App options from the context menu." below it,
+    over the top of the page (`OptionsHintBanner`), 8 dp in from the top and sides and at most 720 dp
+    wide, centred, in the device's theme only (never the site's or the header's colors): "Hint" as a
+    title in the theme's primary color, "Right-click or long-press to access live App options from the context menu." below it,
     and Okay. Screen readers hear it once, as it appears, with the title as a heading. It
     stays until Okay or the panel opened any other way; then it never shows again in that app (kept
     in `SessionPrefs`, which a new build keeps). Apps built before it show it once too.

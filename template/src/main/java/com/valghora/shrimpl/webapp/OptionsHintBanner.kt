@@ -24,7 +24,14 @@ class OptionsHintBanner(
     private val root: FrameLayout,
     private val onOkay: () -> Unit,
 ) {
-    private val view: LinearLayout = LinearLayout(context).apply {
+    // At most MAX_WIDTH_DP wide and centred, as Shrimpl's settings column is; measured each time, since
+    // the window resizes without recreating the activity.
+    private val view: LinearLayout = object : LinearLayout(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val width = MeasureSpec.getSize(widthMeasureSpec).coerceAtMost(dp(MAX_WIDTH_DP))
+            super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.getMode(widthMeasureSpec)), heightMeasureSpec)
+        }
+    }.apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPaddingRelative(dp(START_DP), dp(VERTICAL_DP), dp(END_DP), dp(VERTICAL_DP))
@@ -48,10 +55,17 @@ class OptionsHintBanner(
     /** Whether the banner is in the window. */
     val isShowing: Boolean get() = view.parent != null
 
-    /** Floats the banner [MARGIN_DP] in from the top and sides of the area below the system bars. */
+    /**
+     * Floats the banner [MARGIN_DP] in from the top and sides of the area below the system bars, centred
+     * once the window is wider than [MAX_WIDTH_DP].
+     */
     fun show() {
         if (isShowing) return
-        val params = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP)
+        val params = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+        )
             .apply { setMargins(dp(MARGIN_DP), dp(MARGIN_DP), dp(MARGIN_DP), 0) }
         root.addView(view, params)
     }
@@ -89,6 +103,7 @@ class OptionsHintBanner(
 
     private companion object {
         const val MARGIN_DP = 8
+        const val MAX_WIDTH_DP = 720
         const val CORNER_DP = 16
         const val ELEVATION_DP = 3
         const val START_DP = 16
