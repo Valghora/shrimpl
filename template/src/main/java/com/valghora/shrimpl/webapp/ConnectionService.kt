@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.IBinder
+import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -25,9 +26,11 @@ class ConnectionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val types = foregroundTypes(this)
         try {
-            startForeground(NOTIFICATION_ID, notification(), foregroundTypes(this))
+            startForeground(NOTIFICATION_ID, notification(), types)
             inForeground = true
+            runningTypes = types
         } catch (e: ForegroundServiceStartNotAllowedException) {
             stopUnstarted(e)
         } catch (e: SecurityException) {
@@ -40,6 +43,7 @@ class ConnectionService : Service() {
 
     override fun onDestroy() {
         inForeground = false
+        runningTypes = 0
         super.onDestroy()
     }
 
@@ -48,7 +52,11 @@ class ConnectionService : Service() {
         stopSelf()
     }
 
-    /** Quiet and ongoing; tapping it brings the app to the front. Hidden when notifications are off. */
+    /**
+     * Quiet and ongoing; tapping it brings the app to the front, and Hide opens Android's settings for
+     * its channel, since only the user can hide a foreground service's notification for good. Hidden
+     * when notifications are off.
+     */
     private fun notification() = NotificationCompat.Builder(this, CHANNEL)
         .setSmallIcon(R.drawable.ic_stat_notify)
         .setColor(WebApp.profile.iconBackground.toColorInt())
@@ -58,6 +66,7 @@ class ConnectionService : Service() {
         .setOngoing(true)
         .setShowWhen(false)
         .setSilent(true)
+        .addAction(0, getString(R.string.action_hide_notification), channelSettingsIntent())
         .setContentIntent(launchIntent())
         .build()
         .also { createChannel() }
@@ -68,6 +77,14 @@ class ConnectionService : Service() {
             .addCategory(Intent.CATEGORY_LAUNCHER)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private fun channelSettingsIntent(): PendingIntent {
+        val settings = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return PendingIntent.getActivity(this, 1, settings, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     private fun createChannel() {
@@ -86,15 +103,21 @@ class ConnectionService : Service() {
         var inForeground = false
             private set
 
+        /** The types the service last started with; 0 while it isn't running. */
+        @Volatile
+        private var runningTypes = 0
+
         /** The tasks, one per window, that hold the service; touched on the main thread only. */
         private val holders = mutableSetOf<Int>()
 
         /**
          * Starts the service for the window of [task], which is now visible, or refreshes its types after
-         * a permission changed: Android allows both only while the app is in front (T8.5).
+         * a permission changed: Android allows both only while the app is in front (T8.5). A running
+         * service with the same types is left alone, so a notification the user swiped away stays away.
          */
         fun hold(context: Context, task: Int) {
             holders += task
+            if (inForeground && runningTypes == foregroundTypes(context)) return
             try {
                 context.startForegroundService(Intent(context, ConnectionService::class.java))
             } catch (e: ForegroundServiceStartNotAllowedException) {

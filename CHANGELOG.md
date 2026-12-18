@@ -4,7 +4,7 @@
 
 ### New
 
-- Stay connected, on an app's edit page, keeps chat apps such as Discord and Telegram, calls and audio going while the app's window is hidden. The app shows a notification while it runs. Pause when the screen is off, under it, decides whether it keeps going with the screen off or the lid closed. Rebuild the app to turn it on.
+- Stay connected, on an app's edit page, keeps chat apps such as Discord and Telegram, calls and audio going while the app's window is hidden. The app shows a notification while it runs; swipe it away, or select Hide to turn it off for good. Pause when the screen is off, under it, decides whether it keeps going with the screen off or the lid closed. Rebuild the app to turn it on.
 
 ### Changed
 

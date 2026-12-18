@@ -83,6 +83,8 @@
     <!-- Stay connected's ongoing notification (TEMPLATE_SPEC T8.5); its title is the app's name. -->
     <string name="notification_connected">Staying connected</string>
     <string name="channel_connection">Stay connected</string>
+    <!-- Opens Android's settings for the Stay connected notifications, where the user turns them off. -->
+    <string name="action_hide_notification">Hide</string>
     <string name="toast_no_app">No app can open this link</string>
 
     <!-- A page asks for a permission Android holds back (TEMPLATE_SPEC T6.5). %1$s is the page's host,
