@@ -78,7 +78,10 @@ binary translation) on any device.
     - state survives configuration changes and process death: user input, open dialogs and menus,
       and the back stack are kept in saved state or a ViewModel;
     - 48 dp touch targets; every icon-only button has a tooltip, on hover, long press and focus,
-      that names its keyboard shortcut where it has one (Settings (Ctrl+,));
+      that names its keyboard shortcut where it has one (Settings (Ctrl+,)); it opens above the
+      button, or below it where above would reach under the status bar or a desktop window's
+      caption bar; a control that is disabled or goes away while focused (the address field during
+      a search) leaves keyboard focus on its page, never on another pane's button;
     - a right-click menu on apps, the same as their long-press menu;
     - app-wide keyboard shortcuts, Ctrl+N new app and Ctrl+, settings (Ctrl alone, key repeat
       ignored), listed in the Keyboard Shortcuts Helper; Tab moves between controls, and Esc
