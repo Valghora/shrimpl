@@ -349,10 +349,10 @@ binary translation) on any device.
       Standard, "Blocks ads with EasyList", the default; Strict, "Blocks ads and trackers with
       EasyList/EasyPrivacy"; T6.19, R15); Hide app banners, a switch, on for a new app ("Hides
       banners and popups that ask you to use the site's app", T6.22); Stay connected, a switch, off by
-      default ("Keeps the site connected while hidden, with a notification, for chat, calls and
-      audio", T8.5); Pause when the screen is off, a switch greyed out unless Stay connected is on (R1.6),
-      on by default ("Pauses the site when every screen is off, such as when the lid closes with no
-      monitor connected", T8.3); Pause in battery saver, a switch, on for a new app. An existing app
+      default ("Keeps chat, calls and audio going while the app is hidden. Shows a
+      notification.", T8.5); Pause when the screen is off, a switch greyed out unless Stay connected is on (R1.6),
+      on by default ("Pauses the site when every screen is off. A closed lid with a monitor
+      connected keeps it running.", T8.3); Pause in battery saver, a switch, on for a new app. An existing app
       keeps the values it has.
     - **Window:** Allow multiple windows ("Lets the app open in more than one window", off by
       default), default and minimum window size.

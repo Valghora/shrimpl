@@ -15,6 +15,8 @@ Rules for the text and colors of Shrimpl's screens. Settings wording is specifie
   present-tense verb; "select", not "tap" or "click".
 - Gestures that open a menu are "right-click" and "long-press", hyphenated as a verb and a noun: not
   "long press", "touch & hold" or "press and hold".
+- Keep commas few: prefer two short sentences to one long one, and drop a clause before adding a
+  third comma. This holds for the change log too, which Shrimpl shows after an update.
 
 ## Color
 

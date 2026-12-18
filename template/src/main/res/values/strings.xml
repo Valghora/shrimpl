@@ -31,7 +31,7 @@
 
     <!-- The Hidden elements page (TEMPLATE_SPEC T5.11), opened from App options. -->
     <string name="hidden_elements">Hidden elements</string>
-    <string name="hidden_empty">Nothing is hidden. To hide part of a page, right-click or long-press it, then select Hide element.</string>
+    <string name="hidden_empty">Nothing is hidden. To hide part of a page, right-click or long-press it. Then select Hide element.</string>
     <string name="hidden_show_again">Show again</string>
     <!-- Under an element whose selector matched nothing on the page showing when the page opened. -->
     <!-- Show again as a screen reader hears it; %1$s is the element's label. -->

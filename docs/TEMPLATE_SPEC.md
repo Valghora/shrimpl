@@ -269,7 +269,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     which shows the element again and which screen readers hear as "Show again:" and the label.
     Changes apply to the page showing at once, without a reload.
   - With nothing hidden it says "Nothing is hidden. To hide part of a page, right-click or
-    long-press it, then select Hide element.", a polite live region, so it is heard when the last row
+    long-press it. Then select Hide element.", a polite live region, so it is heard when the last row
     goes.
 ## T6 WebView, routing and media
 

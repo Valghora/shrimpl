@@ -4,20 +4,20 @@
 
 ### New
 
-- Stay connected, on an app's edit page, keeps chat apps such as Discord and Telegram, calls and audio going while the app's window is hidden. The app shows a notification while it runs; swipe it away, or select Hide to turn it off for good. Pause when the screen is off, under it, decides whether it keeps going with the screen off or the lid closed. Rebuild the app to turn it on.
+- Stay connected keeps chat apps such as Discord and Telegram going while the app is hidden. Calls and audio keep going too. Turn it on in an app's edit page and rebuild the app. The app shows a notification while it runs. Swipe it away or select Hide to turn it off for good. Pause when the screen is off decides what happens when the screen turns off or the lid closes.
 
 ### Changed
 
 - New apps start with Hide app banners and Pause in battery saver on.
-- On an app's edit page, a setting that depends on one above it stays in view, greyed out, and says what to turn on first.
+- On an app's edit page, a setting that depends on one above it stays in view but greyed out. It says what to turn on first.
 - Your apps' loading bar is thicker and always stands out from the site's header. Update your apps to get this.
-- The hint on how to open App options is now a banner across the top of each app, in your device's theme, so it no longer covers the site. Update your apps to get this.
+- The hint on how to open App options is now a banner across the top of each app. It follows your device's theme and no longer covers the site. Update your apps to get this.
 - Shrimpl and your apps say "long-press" for the gesture that opens a menu.
-- Stay connected replaces Run in background, which couldn't keep a hidden app running: Android pauses a hidden app within seconds. Apps that had it on now pause when hidden, as Android made them do anyway.
+- Stay connected replaces Run in background, which couldn't keep a hidden app running. Android pauses a hidden app within seconds. Apps that had Run in background on now pause when hidden.
 
 ### Fixed
 
-- A site that loses its connection while its app is hidden reconnects as soon as you return to the app. Update your apps to get this.
+- A site that loses its connection while its app is hidden reconnects as soon as you return to it. Update your apps to get this.
 - Switches show their checkmark when on with a monochrome wallpaper theme.
 
 ## 1.5.5
