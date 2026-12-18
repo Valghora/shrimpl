@@ -137,6 +137,7 @@ pushes; it is required only before a merge into `main`.
   push the branch (no workflow run), and send `shrimpl-standard-debug.apk`, built after deleting
   `shrimpl/build/outputs/apk/standard/debug/` (docs/BUILD_NOTES.md, "Debug APK size"); the Play
   build (R12.8) only when the owner asks for it.
+- **Mockups.** Every mockup of a screen shows it in both the light and the dark theme, side by side.
 - **Push back** before following an owner instruction that goes starkly against a standard (Android's
   adaptive and large-screen guidance, Material, accessibility such as WCAG, the vendored skills): say
   which standard, what it costs users, and the closest option that meets both; then do what the owner
