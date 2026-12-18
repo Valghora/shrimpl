@@ -9,18 +9,16 @@ don't have.
 
 Submitted to fdroiddata as merge request fdroid/fdroiddata!62141
 (https://gitlab.com/fdroid/fdroiddata/-/merge_requests/62141), from the public fork
-`Valghora/fdroiddata`, branch `com.valghora.shrimpl`. It builds v1.3.1, the `standard` flavor
+`Valghora/fdroiddata`, branch `com.valghora.shrimpl`. It builds v1.5.5, the `standard` flavor
 (R12.8), with reproducible builds (Signing, below); the F-Droid workflow's build of that release's
-commit matched our release APK, and `fdroid lint` and the scanner passed. v1.3.1 is published as a
-pre-release, which Shrimpl's update check and Obtainium don't offer, so that it reaches users only
-when F-Droid lists it.
+commit matched our release APK, and `fdroid lint` and the scanner passed. v1.5.5 is a full release.
 
 - **Inclusion policy.** F-Droid's Inclusion Policy asks for six months of public development (as of
   December 2026; the period has changed before). The repository became public on 24 October 2026, so
   it meets that on 24 April 2027; the merge request says the policy isn't met yet and offers to wait.
-- **Pipeline.** GitLab created the fork's pipelines with no jobs, as it does for an account not
-  verified for shared runners. Following fdroiddata's template, no phone number or card was given, and
-  a note on the merge request asks F-Droid to trigger the pipeline.
+- **Pipeline.** The merge request's pipelines run in the fork on GitLab's shared runners: each push to
+  the branch starts one, and the merge request's Run pipeline starts another. A branch pipeline started
+  by hand runs only fdroiddata's general checks, without the build.
 - **Once Shrimpl is listed,** add F-Droid's badge to the README, between the GitHub and Obtainium
   badges: `https://f-droid.org/badge/get-it-on.png`, linking to
   `https://f-droid.org/packages/com.valghora.shrimpl/`, with the alt text "Get it on F-Droid" and
