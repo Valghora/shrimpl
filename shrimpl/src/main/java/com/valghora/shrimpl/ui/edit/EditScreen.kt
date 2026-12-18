@@ -75,6 +75,7 @@ fun EditScreen(appId: String, onBack: () -> Unit) {
     val buildState by model.build.state.collectAsStateWithLifecycle()
     val message by model.message.collectAsStateWithLifecycle()
     val dirty by model.dirty.collectAsStateWithLifecycle()
+    val removed by model.removed.collectAsStateWithLifecycle()
     var confirmUninstall by rememberSaveable { mutableStateOf(false) }
     var confirmRebuild by rememberSaveable { mutableStateOf(false) }
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -91,6 +92,11 @@ fun EditScreen(appId: String, onBack: () -> Unit) {
     LifecycleResumeEffect(appId) {
         model.refresh()
         onPauseOrDispose {}
+    }
+    // R2.3: an app that leaves the list while its page is open (uninstalled or removed from home)
+    // takes its page with it.
+    LaunchedEffect(removed) {
+        if (removed) onBack()
     }
     LaunchedEffect(message) {
         message?.let {

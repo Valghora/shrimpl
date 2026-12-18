@@ -6,9 +6,11 @@ import com.valghora.shrimpl.install.Availability
 import com.valghora.shrimpl.install.InstallResult
 import com.valghora.shrimpl.install.Installer
 import com.valghora.shrimpl.ui.edit.EditViewModel
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -17,7 +19,8 @@ import java.io.File
 
 /**
  * docs/SHRIMPL_SPEC.md R2.3: the edit page's uninstall. An installer that throws shows a message instead
- * of crashing Shrimpl, and an app the user keeps is shown as not installed and not signed with another key.
+ * of crashing Shrimpl, and an app the user keeps is shown as not installed and not signed with another key;
+ * an app that leaves the list from anywhere closes its page.
  */
 @RunWith(RobolectricTestRunner::class)
 class EditUninstallTest {
@@ -60,5 +63,15 @@ class EditUninstallTest {
         assertFalse(model.otherKey.value)
         assertFalse(removed)
         assertNotNull(TestApps.app.container.store.get(TestApps.example.appId))
+    }
+
+    @Test
+    fun anAppThatLeavesTheListClosesItsPage() {
+        TestApps.save()
+        val model = EditViewModel(TestApps.app.container, TestApps.example.appId)
+        assertFalse(model.removed.value)
+        runBlocking { TestApps.app.container.store.delete(TestApps.example.appId) }
+        settle { model.removed.value }
+        assertTrue("the page didn't close", model.removed.value)
     }
 }
