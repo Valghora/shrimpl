@@ -16,7 +16,7 @@ import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.data.TemplateProvider
 import com.valghora.shrimpl.data.WebAppRecovery
 import com.valghora.shrimpl.data.WebAppStore
-import com.valghora.shrimpl.data.WhatsNew
+import com.valghora.shrimpl.data.ChangelogNotes
 import com.valghora.shrimpl.discovery.SiteDiscovery
 import com.valghora.shrimpl.install.Installers
 import com.valghora.shrimpl.store.Store
@@ -60,7 +60,7 @@ class AppContainer(context: Context) {
     /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8). */
     val updates: SelfUpdates? = Store.selfUpdates(context, installers)
     val filterLists = FilterListStore(context)
-    val whatsNew = WhatsNew(context, settings, BuildConfig.VERSION_CODE)
+    val changelogNotes = ChangelogNotes(context, settings, BuildConfig.VERSION_CODE)
 
     /**
      * Whether this device is a PC or has a screen at least 600 dp across: the template's rule for the

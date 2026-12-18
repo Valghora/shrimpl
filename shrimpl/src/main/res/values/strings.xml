@@ -11,7 +11,14 @@
     <string name="action_continue">Continue</string>
     <string name="action_create">Create</string>
     <string name="action_done">Done</string>
-    <string name="whats_new_title">What\'s new in Shrimpl %1$s</string>
+    <string name="changelog_title">Changelog</string>
+    <!-- A release's card in the Changelog; the version is Shrimpl's. -->
+    <string name="changelog_version">Shrimpl %1$s</string>
+    <!-- What screen readers hear of a Changelog card's state. -->
+    <string name="state_expanded">Expanded</string>
+    <string name="state_collapsed">Collapsed</string>
+    <string name="about_changelog">Changelog</string>
+    <string name="about_changelog_detail">Shows what changed in each version</string>
     <string name="action_edit">Edit</string>
     <string name="action_export_key">Export…</string>
     <string name="action_later">Later</string>

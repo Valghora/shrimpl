@@ -258,7 +258,7 @@ binary translation) on any device.
   | Behavior | Selecting fixes first | a switch, off by default: "When an app needs an update, fix or reinstall, selecting it does that instead." | On: tapping an app with a pending action (Fix, Update or Reinstall) does that action instead, in rows and tiles, and accessibility services hear the tap named after it ("Fix Example"). Off: the Default select action applies, and an app signed with another key or not installed still does nothing on a tap (R2.2). |
   | Behavior | Haptic feedback | a switch at the end of the section, on by default: "Vibrates when a long-press opens a menu" | On: a long-press that opens an app's menu vibrates (R2.1); the system's touch feedback setting still applies. |
   | Signing | | the certificate's SHA-256 fingerprint with a copy button, "Export…" and "Import…" | Export and import the certificate (R5). |
-  | About | "Shrimpl <version>" with the update state, and Update check frequency; in the Google Play build the version alone (R12.8) | R14.3 | Shrimpl's own updates from GitHub (R14). |
+  | About | "Shrimpl <version>" with the update state, Update check frequency and Changelog; in the Google Play build the version and Changelog alone (R12.8) | R14.3 | Shrimpl's own updates from GitHub (R14). |
 
 - R2.6 Tiles: the layout switch shows the apps as tiles instead of rows, and the choice is kept.
   - Tiles flow three across on phones (at least 100 dp wide, 8 dp apart, 12 dp in from the sides),
@@ -751,7 +751,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   alignment and extra signing blocks (R12.3), and creates the GitHub release `v<version>`, and with it the tag, on the merged commit,
   with `shrimpl-<version>.apk` and `shrimpl-<version>.apk.sha256` attached (R14.1). Its notes, from
   `scripts/release_notes.sh`, are the section of `CHANGELOG.md` for that version: only the changes
-  users notice, as What's new shows them (R14.7). Before building, the workflow fails when the change
+  users notice, as the Changelog shows them (R14.7). Before building, the workflow fails when the change
   log has no section for the version, when F-Droid's changelog for the version code
   (`fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`) is missing, empty or over 500
   bytes, or when no passing Android, Emulator (whole suite) and F-Droid runs, by hand, exist for a
@@ -857,11 +857,13 @@ the standard build does (R12.8); Google Play updates its build.
     ("Checks every hour"), 6 hours ("Checks every 6 hours"), 12 hours ("Checks every 12 hours"), 1 day
     ("Checks once a day") or 1 week ("Checks once a week").
   - Choosing an interval, or Check, asks for the notification permission when Shrimpl lacks it.
+  - "Changelog" ("Shows what changed in each version"), last, in every build, the Google Play one too:
+    selecting it opens the Changelog (R14.7).
 - R14.4 Home shows an Info notice for a release found and not dismissed: "Shrimpl <version> is
   available on GitHub. Update to get the latest fixes and features.", with Update and Dismiss
   (R3.3), above the apps or above the empty state. Dismiss hides it until a newer release.
 - R14.5 The background check posts a notification once per release, on an "Updates" channel: "Shrimpl
-  <version> is available on GitHub", "Select to see what's new", with an Update action. Selecting it opens
+  <version> is available on GitHub", "Select to see it in Settings", with an Update action. Selecting it opens
   Settings; Update opens Settings and starts the update. Update goes through an activity that isn't
   exported (`UpdateActionActivity`), so no other app can start an update. Without the notification
   permission, Home's notice and the Settings row still show the release.
@@ -871,13 +873,18 @@ the standard build does (R12.8); Google Play updates its build.
   fails as a download failure and leaves nothing behind. A check or an update that starts while one runs
   does nothing. Debug builds, signed with another key, refuse with "Debug builds can't install a
   release. Install the release APK from GitHub instead."
-- R14.7 What's new: the first time Shrimpl opens after an update, it shows the releases of
-  `CHANGELOG.md` (bundled into the APK at build time) newer than the last version whose notes it
-  showed, titled "What's new in Shrimpl <version>", with Done. A bottom sheet in a compact window, a
-  dialog in a wider one (R1.1); with several releases, each has its own heading. It shows once per
-  update: Done or dismissing records the version. A first install shows nothing (Android's first
-  install and last update times are equal) and starts from its own version; an update from a version
-  before this feature shows the newest release. `## Unreleased` counts as the installed version.
+- R14.7 Changelog: the releases of `CHANGELOG.md` (bundled into the APK at build time), titled
+  "Changelog", with Done. A bottom sheet in a compact window, a dialog in a wider one (R1.1). Every
+  release is listed, newest first, each in a card titled "Shrimpl <version>" (`## Unreleased` takes the
+  installed version) that opens to its notes under their headings. The newest card opens first, and
+  opening one closes the one that was open; the open card takes the higher container color. A card's
+  header is a 56 dp button that screen readers hear as expanded or collapsed. It shows by itself the
+  first time Shrimpl opens after an update that brought releases newer than the last version whose
+  notes it showed, once per update: Done or dismissing records the version. About's Changelog row
+  (R14.3) opens it at any time, and closing it there records nothing. A first install doesn't show it
+  (Android's first install and last update times are equal) and starts from its own version; an
+  update from a version before this feature counts the newest release as new. `## Unreleased` counts
+  as the installed version.
 
 ## R15 Ad blocking lists
 

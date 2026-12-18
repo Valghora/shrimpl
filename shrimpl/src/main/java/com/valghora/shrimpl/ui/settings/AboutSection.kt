@@ -7,12 +7,19 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valghora.shrimpl.BuildConfig
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.update.UpdateFrequency
+import com.valghora.shrimpl.data.ChangelogNotes
+import com.valghora.shrimpl.ui.common.ChangelogSheet
 import com.valghora.shrimpl.ui.common.DropdownItem
 import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.SettingsSection
@@ -25,14 +32,16 @@ import com.valghora.shrimpl.update.UpdateWork
 /**
  * The About section of Settings (docs/SHRIMPL_SPEC.md R14.3): Shrimpl's version, with the latest
  * update check and Check or Update, then Update check frequency: how often the background check runs or
- * Disabled. Choosing an interval or checking by hand asks for the notification permission the update
- * notification needs. A build that a store updates shows the version alone (R12.8).
+ * Disabled, then Changelog, which opens the Changelog (R14.7). Choosing an interval or checking by hand
+ * asks for the notification permission the update notification needs. A build that a store updates
+ * shows the version and Changelog alone (R12.8).
  */
 @Composable
 fun AboutSection(model: SettingsViewModel) {
     if (!model.selfUpdates) {
         SettingsSection(stringResource(R.string.settings_about)) {
             SettingsItem(stringResource(R.string.update_current, BuildConfig.VERSION_NAME))
+            ChangelogItem()
         }
         return
     }
@@ -64,6 +73,24 @@ fun AboutSection(model: SettingsViewModel) {
             },
             summary = stringResource(frequency.detail()),
         )
+        ChangelogItem()
+    }
+}
+
+/** Changelog (R14.3, R14.7): opens the Changelog at any time; closing it changes nothing. */
+@Composable
+private fun ChangelogItem() {
+    var showing by rememberSaveable { mutableStateOf(false) }
+    SettingsItem(
+        stringResource(R.string.about_changelog),
+        summary = stringResource(R.string.about_changelog_detail),
+        role = Role.Button,
+        onClick = { showing = true },
+    )
+    if (showing) {
+        val context = LocalContext.current
+        val releases = remember { ChangelogNotes.releases(context) }
+        ChangelogSheet(releases, BuildConfig.VERSION_NAME) { showing = false }
     }
 }
 
