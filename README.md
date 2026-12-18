@@ -36,7 +36,7 @@ Shrimpl is a PWA generator and manager. Provide a website and it will pick a nam
 <summary>More themes</summary>
 
 | Red | Yellow | Green |
-|---|---|---|
+|---|---|
 | <img src="docs/screenshots/edit-telegram-red.png" alt="Red theme" width="280"> | <img src="docs/screenshots/edit-telegram-yellow.png" alt="Yellow theme" width="280"> | <img src="docs/screenshots/edit-telegram-green.png" alt="Green theme" width="280"> |
 
 </details>
@@ -68,6 +68,24 @@ Shrimpl puts you back in control:
 - **Sideloaded:** some certified devices will warn about or block installs from outside an app store.
 - **Personal use:** don't publish apps of other people's services.
 
+## Permissions
+
+Shrimpl asks for as little as it can. It has no accounts, analytics or ads, and nothing it does is sent anywhere except the sites you make apps for and, in the GitHub and F-Droid build, GitHub's release page when it checks for its own updates.
+
+- **Internet** (`INTERNET`): loading a site's page, web manifest and icons when you search for it, downloading ad blocking lists, and checking for Shrimpl updates.
+- **Network state** (`ACCESS_NETWORK_STATE`): showing the right message when a search fails, and waiting for a connection before refreshing ad blocking lists.
+- **Install apps** (`REQUEST_INSTALL_PACKAGES`): installing and updating your apps through Android's installer, which asks you to confirm each one. Android also asks you once to allow "Install unknown apps" for Shrimpl.
+- **Uninstall apps** (`REQUEST_DELETE_PACKAGES`): uninstalling an app you choose, after Android asks you to confirm.
+- **Notifications** (`POST_NOTIFICATIONS`): telling you when a new version of Shrimpl is available. Android asks before Shrimpl can show one.
+- **Shevery** (`PRIVILEGED_API`): installing and updating apps without a confirmation prompt each time. Shevery asks you to allow it.
+- **Run in the background** (`WAKE_LOCK`, `FOREGROUND_SERVICE`, `RECEIVE_BOOT_COMPLETED`): refreshing ad blocking lists once a day, and Shrimpl's own update check, keeping those schedules after a restart. Nothing else runs in the background.
+
+Root installs ask your root manager (such as Magisk) for access when you choose that install method; they need no Android permission. The Google Play build has no notifications, Shevery or root installs, and no self-updater.
+
+### The apps Shrimpl builds
+
+Each app asks only for what its site needs, such as camera, microphone, location or notifications. Shrimpl suggests these when you create the app, and you can change them on the app's edit page. Android still asks you before an app uses any of them, and the site must ask too, as it would in a browser.
+
 ## Credits and license
 
 Shrimpl is licensed under the [Apache License 2.0](LICENSE) and was co-developed with Claude.
@@ -96,20 +114,14 @@ Shrimpl isn't affiliated with Google or with any of the sites people make apps f
 - `core/`: pure-JVM logic, unit tested with a 95% line-coverage rule. For the web app: URL routing, zoom, keys, user agent, wake state, ad blocking (`adblock`), downloads, file access and sharing. For Shrimpl: the profile model and validator, discovery rules, icons, the app records, update checks, and the builder that patches the template's manifest (package, label, versions, permissions, window sizes), replaces the profile and icons, and signs with apksig.
 - `shrimpl/`: the manager app in Compose (Material 3, Navigation 3 with a list-detail layout on wide windows): discovery (a page fetch plus a hidden WebView), the icon renderer, the record store, the signing key in the Android Keystore, and the installers. It has two flavors ([docs/STORES.md](docs/STORES.md)): `standard` (GitHub releases and F-Droid) adds the self-updater and the Shevery and Root installers; `play` (Google Play) installs through the system installer only.
 
-### Build and test
+### How to build
 
 You need JDK 21, an Android SDK with platform `android-37.2` and build-tools 37.0.0 and 36.0.0, and network access to `raw.githubusercontent.com` (Shevery's Maven repository). `scripts/setup_android_sdk.sh` installs the SDK packages (into `ANDROID_HOME`, default `/opt/android-sdk`) and checks the tools.
 
 ```bash
 scripts/setup_android_sdk.sh
-./gradlew :shrimpl:assembleStandardDebug          # shrimpl/build/outputs/apk/standard/debug/
-./gradlew :core:check :template:testDebugUnitTest :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest
+./gradlew :shrimpl:assembleStandardDebug   # GitHub and F-Droid build: shrimpl/build/outputs/apk/standard/debug/
+./gradlew :shrimpl:assemblePlayDebug       # Google Play build: shrimpl/build/outputs/apk/play/debug/
 ```
 
-Work lands on `develop`; `main` holds releases. Before you change something, read:
-
-- [AGENTS.md](AGENTS.md): the project's rules and the full set of checks ("Verify"), for people and coding agents alike.
-- [docs/SHRIMPL_SPEC.md](docs/SHRIMPL_SPEC.md) and [docs/TEMPLATE_SPEC.md](docs/TEMPLATE_SPEC.md): what Shrimpl and every web app do.
-- [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md): toolchain findings and known build problems.
-- [docs/TESTING.md](docs/TESTING.md): Robolectric and emulator tests, and how to read a failure.
-- [docs/RELEASING.md](docs/RELEASING.md): how a release is made.
+A debug build installs beside a release as "Shrimpl Debug", with its own signing key, so apps one builds can't be updated by the other.
