@@ -329,6 +329,7 @@ fun HomeScreen(
             onCancel = model.build::cancel,
             onShowInstaller = model.build::showInstaller,
             onRetry = model.build::retry,
+            onFix = model.build::fixFailed,
             onOpen = { InstalledApps.open(context, it) },
             onDone = model.build::dismiss,
         )

@@ -88,6 +88,7 @@ class AccessibilityTest {
                     onCancel = {},
                     onShowInstaller = {},
                     onRetry = {},
+                    onFix = {},
                     onOpen = {},
                     onDone = {},
                 )

@@ -376,6 +376,13 @@ binary translation) on any device.
   - On success: Open and Done, with no build number (build numbers are internal, R11.3). A new app
     from the Create app page instead drops the user back on the app list, after the one-time backup
     prompt (R5.3).
+  - When Android refuses the install because the installed copy is signed with another key (every
+    install method passes on the code `INSTALL_FAILED_UPDATE_INCOMPATIBLE`), the failure reads "Can't
+    update this app" and explains, in place of Android's message, that a different Shrimpl install
+    created the app: import that certificate in Settings (R5.2), or select Fix (R11.7) to uninstall
+    and rebuild it, keeping its settings but not its site data. Fix shows only when Shrimpl has the
+    app's record; without it the text says to uninstall the app and create it again. Try again isn't
+    offered, since it would fail the same way.
 - R3.5 The page layout, shared by the configuration page, the edit page and Settings (R2.5): one
   column and one top bar from the same code, so the pages always match.
   - Beside the list (two panes) the column is at most 720 dp wide, so a description beside a value
