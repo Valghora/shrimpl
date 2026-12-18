@@ -72,15 +72,13 @@ Shrimpl puts you back in control:
 
 Shrimpl asks for as little as it can. It has no accounts, analytics or ads, and nothing it does is sent anywhere except the sites you make apps for and, in the GitHub and F-Droid build, GitHub's release page when it checks for its own updates.
 
-| Permission | What it's used for |
-|---|---|
-| Internet (`INTERNET`) | Loading a site's page, web manifest and icons when you search for it, downloading ad blocking lists, and checking for Shrimpl updates |
-| Network state (`ACCESS_NETWORK_STATE`) | Showing the right message when a search fails, and waiting for a connection before refreshing ad blocking lists |
-| Install apps (`REQUEST_INSTALL_PACKAGES`) | Installing and updating your apps through Android's installer, which asks you to confirm each one. Android also asks you once to allow "Install unknown apps" for Shrimpl |
-| Uninstall apps (`REQUEST_DELETE_PACKAGES`) | Uninstalling an app you choose, after Android asks you to confirm |
-| Notifications (`POST_NOTIFICATIONS`) | Telling you when a new version of Shrimpl is available. Android asks before Shrimpl can show one |
-| Shevery (`PRIVILEGED_API`) | Installing and updating apps without a confirmation prompt each time. Shevery asks you to allow it |
-| Run in the background (`WAKE_LOCK`, `FOREGROUND_SERVICE`, `RECEIVE_BOOT_COMPLETED`) | Refreshing ad blocking lists once a day, and Shrimpl's own update check, keeping those schedules after a restart. Nothing else runs in the background |
+- **Internet** (`INTERNET`): loading a site's page, web manifest and icons when you search for it, downloading ad blocking lists, and checking for Shrimpl updates.
+- **Network state** (`ACCESS_NETWORK_STATE`): showing the right message when a search fails, and waiting for a connection before refreshing ad blocking lists.
+- **Install apps** (`REQUEST_INSTALL_PACKAGES`): installing and updating your apps through Android's installer, which asks you to confirm each one. Android also asks you once to allow "Install unknown apps" for Shrimpl.
+- **Uninstall apps** (`REQUEST_DELETE_PACKAGES`): uninstalling an app you choose, after Android asks you to confirm.
+- **Notifications** (`POST_NOTIFICATIONS`): telling you when a new version of Shrimpl is available. Android asks before Shrimpl can show one.
+- **Shevery** (`PRIVILEGED_API`): installing and updating apps without a confirmation prompt each time. Shevery asks you to allow it.
+- **Run in the background** (`WAKE_LOCK`, `FOREGROUND_SERVICE`, `RECEIVE_BOOT_COMPLETED`): refreshing ad blocking lists once a day, and Shrimpl's own update check, keeping those schedules after a restart. Nothing else runs in the background.
 
 Root installs ask your root manager (such as Magisk) for access when you choose that install method; they need no Android permission. The Google Play build has no notifications, Shevery or root installs, and no self-updater.
 
