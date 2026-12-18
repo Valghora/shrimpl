@@ -226,6 +226,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 | T5.8: Ctrl+, opens the App options panel, its Site layout menu comes first and keeps what was chosen, Page (Zoom, Dark mode) comes before Blocking, Ad blocking is a menu, and it has no context menu switch | `AppOptionsTest` |
 | T5.8: the App options hint shows after the first page loads, Open opens the panel, and once opened or closed it doesn't show again | `OptionsHintTest` |
 | T6.23: the loading bar shows while a page loads, and Esc stops the load | `LoadingBarTest` |
+| T8.2, T8.4, T8.5: with Stay connected the service runs in the foreground while the window is open, hidden too, and stops when it closes, its notification has Hide, and a hidden page knows it is hidden and keeps running; without it no service starts and the page pauses and runs again when shown; a page shown again gets the online event | `StayConnectedTest`, `AppOptionsTest` |
 | T5.7: the zoom row reflows a window-width page (narrower layout, media queries answer), the zoom is kept after the app closes, and the percentage resets it and ends a pinch; Ctrl+= and Ctrl+0 zoom a page that asks not to be scaled; in a wide overview the text grows and the page keeps its width | `ZoomTest` |
 | T5.9: the app uses only the App options provider of the builder named in the APK, signed with its certificate; another app declaring the action is ignored | `BuilderTrustProviderTest` |
 | T5.9: clearing the panel's choices forgets them all, an older build's context menu choice included, and keeps the rest of the session; the hidden elements go only with an answer that carried them | `SessionPrefsTest` |
@@ -252,6 +253,10 @@ These need hardware, a person, or a service an emulator doesn't have:
   release-signed Shrimpl to install over. `UpdatesCheckTest` covers the check, the checksum and the
   debug-build refusal against a fake GitHub.
 - **Sign-in flows** that block embedded WebViews (Google, others), and background push (not possible).
+- **Stay connected on a real device** (T8.5): the instrumented test process keeps an emulator app from
+  being frozen, so whether a hidden app keeps a chat, a call or audio going, that Android freezes it
+  without Stay connected, and that closing the lid with a monitor connected doesn't pause it (T8.1),
+  are checked on the owner's Googlebook.
 - **Cameras, microphones and location** with real hardware (the emulator has virtual ones).
 - **Performance** on real silicon: cold start, a long home list.
 - **How it looks**: the owner is the only judge of spacing, color and polish. A mock-up comes first.

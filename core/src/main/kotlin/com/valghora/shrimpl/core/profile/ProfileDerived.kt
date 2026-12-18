@@ -38,6 +38,7 @@ fun Profile.sessionConfig() = SessionConfig(
     internalDomains = internalDomains,
     oauthDomains = oauthDomains,
     pauseOnPowerSave = pauseOnPowerSave,
+    runWithScreenOff = stayConnected && !pauseWhenScreenOff,
     enableMultiWindow = enableMultiWindow,
     appShortcuts = appShortcuts,
     newWindowShortcut = newWindowShortcutSpec,

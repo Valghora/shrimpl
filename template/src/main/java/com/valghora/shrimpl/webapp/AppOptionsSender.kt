@@ -116,13 +116,14 @@ class AppOptionsSender(private val context: Context) {
 
     /** The settings in Shrimpl's answer, or null when it isn't complete. */
     private fun liveSettings(answer: Bundle): LiveSettings? {
-        val keys = listOf(AppOptionsSync.KEY_LINK_MENU, AppOptionsSync.KEY_KEEP_ALIVE, AppOptionsSync.KEY_PAUSE_POWER_SAVE)
+        val keys = listOf(AppOptionsSync.KEY_LINK_MENU, AppOptionsSync.KEY_PAUSE_POWER_SAVE)
         if (!keys.all(answer::containsKey)) return null
         val mode = UaMode.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_USER_AGENT_MODE) } ?: return null
         return LiveSettings(
             userAgentMode = mode,
             nativeContextMenu = answer.getBoolean(AppOptionsSync.KEY_LINK_MENU),
-            keepAliveWhenHidden = answer.getBoolean(AppOptionsSync.KEY_KEEP_ALIVE),
+            // A Shrimpl from before Stay connected doesn't send it: the app keeps its own.
+            pauseWhenScreenOff = answer.getBoolean(AppOptionsSync.KEY_PAUSE_SCREEN_OFF, WebApp.profile.pauseWhenScreenOff),
             pauseOnPowerSave = answer.getBoolean(AppOptionsSync.KEY_PAUSE_POWER_SAVE),
             adBlocking = AdBlocking.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_AD_BLOCKING) } ?: AdBlocking.OFF,
             // A Shrimpl from before dark mode doesn't send it: the app follows the device.

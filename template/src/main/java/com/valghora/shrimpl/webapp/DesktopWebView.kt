@@ -8,9 +8,8 @@ import android.webkit.WebView
 import kotlin.math.hypot
 
 /**
- * WebView whose visibility follows the workspace wake state instead of the window (docs/TEMPLATE_SPEC.md T8.2):
- * asleep reports GONE so rendering stops; awake with KEEP_ALIVE_WHEN_HIDDEN reports VISIBLE
- * so the page keeps running while minimized or covered.
+ * WebView that also reports itself hidden while the workspace sleeps (docs/TEMPLATE_SPEC.md T8.2), so
+ * rendering stops; awake, the page sees the window's own visibility, so a site knows when it is hidden.
  */
 class DesktopWebView @JvmOverloads constructor(
     context: Context,
@@ -115,10 +114,6 @@ class DesktopWebView @JvmOverloads constructor(
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
-        when {
-            !awake -> super.onWindowVisibilityChanged(GONE)
-            WebApp.profile.keepAliveWhenHidden -> super.onWindowVisibilityChanged(VISIBLE)
-            else -> super.onWindowVisibilityChanged(visibility)
-        }
+        super.onWindowVisibilityChanged(if (awake) visibility else GONE)
     }
 }

@@ -143,13 +143,10 @@ class AppOptionsTest {
         }
     }
 
-    /**
-     * T8.4, T5.9: with Run in background off, the page pauses while the app is hidden and runs again when
-     * it comes back, whatever the live settings say by then.
-     */
+    /** T8.4: without Stay connected, the page pauses while the app is hidden and runs again when it comes back. */
     @Test
-    fun aPageHiddenWithoutRunInBackgroundRunsAgainWhenShown() {
-        withProfile(WebApp.profile.copy(keepAliveWhenHidden = false)) {
+    fun aPageHiddenWithoutStayConnectedRunsAgainWhenShown() {
+        withProfile(WebApp.profile.copy(stayConnected = false)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 val page = PageDriver(scenario).also { it.loadTestPage() }

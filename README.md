@@ -86,6 +86,8 @@ Root installs ask your root manager (such as Magisk) for access when you choose 
 
 Each app asks only for what its site needs, such as camera, microphone, location or notifications. Shrimpl suggests these when you create the app, and you can change them on the app's edit page. Android still asks you before an app uses any of them, and the site must ask too, as it would in a browser.
 
+An app with Stay connected turned on also gets permission to run a foreground service (`FOREGROUND_SERVICE`, with its special use, microphone and camera types), so it keeps chats, calls and audio going while its window is hidden. It shows a notification while it runs.
+
 ## Credits and license
 
 Shrimpl is licensed under the [Apache License 2.0](LICENSE) and was co-developed with Claude.

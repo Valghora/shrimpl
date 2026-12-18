@@ -45,7 +45,13 @@ data class Profile(
     val allowLocation: Boolean = false,
     val allowProtectedMedia: Boolean = false,
     val enableMultiWindow: Boolean = false,
-    val keepAliveWhenHidden: Boolean = true,
+    /**
+     * Stay connected (T8.5): a foreground service keeps the app running while it is open, so a hidden
+     * window keeps its connections; the builder keeps its permissions only when on (R7.3).
+     */
+    val stayConnected: Boolean = false,
+    /** With [stayConnected], the page still pauses when every display is off (T8.3); a live setting (R11.10). */
+    val pauseWhenScreenOff: Boolean = true,
     val pauseOnPowerSave: Boolean = false,
     val nativeContextMenu: Boolean = true,
     /** Network ad blocking (T6.19); a live setting (R11.10). */
@@ -67,11 +73,12 @@ data class Profile(
     val newWindowShortcut: KeyCombo? = null,
 ) {
     /**
-     * This profile as a new app starts (docs/SHRIMPL_SPEC.md R3.3): Standard ad blocking and Dark mode
-     * off. Kept apart from the field defaults, which stored profiles written before those fields
+     * This profile as a new app starts (docs/SHRIMPL_SPEC.md R3.3): Standard ad blocking, Dark mode
+     * off, Hide app banners on and Pause in battery saver on. Kept apart from the field defaults, which stored profiles written before those fields
      * existed decode with, so an existing app never changes on its own.
      */
-    fun forNewApp(): Profile = copy(adBlocking = AdBlocking.ADS, darkMode = DarkMode.LIGHT)
+    fun forNewApp(): Profile =
+        copy(adBlocking = AdBlocking.ADS, darkMode = DarkMode.LIGHT, hideAppBanners = true, pauseOnPowerSave = true)
 
     companion object {
         const val SCHEMA_VERSION = 1

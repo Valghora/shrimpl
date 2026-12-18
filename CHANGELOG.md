@@ -1,5 +1,22 @@
 # What's new in Shrimpl
 
+## Unreleased
+
+### New
+
+- Stay connected, on an app's edit page, keeps chat apps such as Discord and Telegram, calls and audio going while the app's window is hidden. The app shows a notification while it runs; swipe it away, or select Hide to turn it off for good. Pause when the screen is off, under it, decides whether it keeps going with the screen off or the lid closed. Rebuild the app to turn it on.
+
+### Changed
+
+- New apps start with Hide app banners and Pause in battery saver on.
+- On an app's edit page, a setting that depends on one above it stays in view, greyed out, and says what to turn on first.
+- Stay connected replaces Run in background, which couldn't keep a hidden app running: Android pauses a hidden app within seconds. Apps that had it on now pause when hidden, as Android made them do anyway.
+
+### Fixed
+
+- A site that loses its connection while its app is hidden reconnects as soon as you return to the app. Update your apps to get this.
+- Switches show their checkmark when on with a monochrome wallpaper theme.
+
 ## 1.5.5
 
 ### New

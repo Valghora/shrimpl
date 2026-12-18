@@ -41,8 +41,9 @@ class AppOptionsSyncTest {
 
     @Test
     fun onlyChangesOutsideTheLiveSettingsNeedARebuild() {
-        val live = profile.copy(userAgentMode = UaMode.DESKTOP, nativeContextMenu = true, keepAliveWhenHidden = false, pauseOnPowerSave = true)
+        val live = profile.copy(userAgentMode = UaMode.DESKTOP, nativeContextMenu = true, pauseWhenScreenOff = false, pauseOnPowerSave = true)
         assertEquals(false, LiveSettings.needsRebuild(profile, live))
+        assertEquals("Stay connected changes the manifest", true, LiveSettings.needsRebuild(profile, profile.copy(stayConnected = true)))
         assertEquals(false, LiveSettings.needsRebuild(profile, profile))
         assertEquals(true, LiveSettings.needsRebuild(profile, profile.copy(name = "Example 2")))
         assertEquals(true, LiveSettings.needsRebuild(profile, live.copy(headerColor = "#000000")))
@@ -50,7 +51,7 @@ class AppOptionsSyncTest {
 
     @Test
     fun liveSettingsRoundTripThroughAProfile() {
-        val settings = LiveSettings(UaMode.MOBILE, nativeContextMenu = true, keepAliveWhenHidden = false, pauseOnPowerSave = true)
+        val settings = LiveSettings(UaMode.MOBILE, nativeContextMenu = true, pauseWhenScreenOff = false, pauseOnPowerSave = true)
         assertEquals(settings, LiveSettings.of(settings.applyTo(profile)))
     }
 

@@ -321,18 +321,24 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        // T8.4: only what onStop paused. Run in background can change while the app is hidden (T5.9), so
-        // the setting now doesn't say whether the page was paused.
+        // T8.4: only what onStop paused.
         // Invariant: lifecycle methods never call pauseTimers() or resumeTimers(); they are process-wide (T8.4).
         if (pausedWhileHidden && webViewAlive) webView.onResume()
         pausedWhileHidden = false
+        // T8.5: Android lets the app start its foreground service only while a window shows.
+        if (WebApp.profile.stayConnected) ConnectionService.hold(this, taskId)
+        // T8.4: Android may have frozen the app while it was hidden, and a site that thinks it never left
+        // would wait for its next heartbeat to find its connection gone.
+        if (hiddenSinceStop && webViewAlive && controller.isAwake) webView.evaluateJavascript(WAKE_SCRIPT, null)
+        hiddenSinceStop = false
         optionsSender.fetch(::applyAnswer)
     }
 
     override fun onStop() {
         super.onStop()
         flushCookies()
-        if (!WebApp.profile.keepAliveWhenHidden && webViewAlive) {
+        hiddenSinceStop = true
+        if (!WebApp.profile.stayConnected && webViewAlive) {
             webView.onPause()
             pausedWhileHidden = true
         }
@@ -377,6 +383,8 @@ class MainActivity : AppCompatActivity() {
         pendingChooser = null
         if (::fileAccess.isInitialized) fileAccess.release()
         if (::darkTheme.isInitialized) darkTheme.release()
+        // T8.5: a window recreated for a configuration change keeps its task, and the service with it.
+        if (!isChangingConfigurations) ConnectionService.release(this, taskId)
         destroyMainWebView()
         super.onDestroy()
     }
@@ -1031,6 +1039,9 @@ class MainActivity : AppCompatActivity() {
         pendingPermissionRequest = null
         prefs.clearAsked(pendingPermissionResources.mapNotNull(::runtimePermissionFor).filter(::isGranted))
         grantPermittedResources(request, pendingPermissionResources)
+        // T8.5: a call just allowed keeps the microphone or camera when hidden; Android adds the type
+        // only while the window shows.
+        if (WebApp.profile.stayConnected) ConnectionService.hold(this, taskId)
     }
 
     /** Answers the waiting location request: precise or approximate, whichever the user allowed. */
@@ -1587,8 +1598,11 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    /** Whether onStop paused the page (T8.4), so onStart resumes it whatever the setting is by then. */
+    /** Whether onStop paused the page (T8.4), so onStart resumes only what it paused. */
     private var pausedWhileHidden = false
+
+    /** The window was hidden since the last onStart, so the page gets the wake events when it shows (T8.4). */
+    private var hiddenSinceStop = false
     private lateinit var optionsSender: AppOptionsSender
 
     /** What the open panel changed, sent to Shrimpl once it closes (T5.8); null is unchanged. */
@@ -1806,6 +1820,7 @@ class MainActivity : AppCompatActivity() {
         prefs.clearPanelChoices(hiddenElements)
         if (settings.hiddenElements != hiddenBefore) elementHider.installRules(settings.hiddenElements)
         controller.pauseOnPowerSave(settings.pauseOnPowerSave)
+        controller.runWithScreenOff(WebApp.profile.sessionConfig().runWithScreenOff)
         applyLinkMenu()
         if (settings.darkMode != darkBefore) applyDarkMode(reload = true)
         val mode = controller.resolveUa(

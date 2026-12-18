@@ -37,7 +37,8 @@ This file says what the project must be now. Requirement IDs (R0.1, R2.6) are st
 - Quoted text ("No apps yet") is the exact user-facing string; `<name>` and the like stand for values.
 - A requirement met outside the Kotlin code ends with a line *Outside code:* saying where.
 - Non-goals: Play Store distribution, analytics, crash reporting, cloud sync or accounts, push
-  delivery while a web app isn't running, foreground services, building web apps on a computer, and
+  delivery while a web app isn't running, foreground services other than a web app's Stay connected
+  (docs/TEMPLATE_SPEC.md T8.5), building web apps on a computer, and
   evading sites' WebView sign-in blocks.
 
 ## R0 Architecture neutrality (first and foremost)
@@ -147,8 +148,12 @@ binary translation) on any device.
 - R1.6 Settings wording, on the web app form (R3.3) and in Settings (R2.5):
   - A switch has a fixed label naming what it controls and a fixed description of what it does when
     on; the switch shows the state, and accessibility services announce it. The description says what
-    off does only when that isn't simply "it doesn't happen".
+    off does only when that isn't simply "it doesn't happen". Its check, when on, is drawn in the
+    track's color, so it shows on the thumb under every wallpaper theme, monochrome included.
   - A choice (dropdown or list) shows a description of the selected value.
+  - A setting that applies only while one above it is in a given state always shows, greyed out and
+    not selectable while that setting isn't, and its description then says what to change above
+    ("Turn on Stay connected to use this", "Set Header color to Custom to use this").
   - Descriptions start with a present-tense verb and no subject (Keeps, Opens), say what changes
     for the user, and use "app" and plain words, not internals such as the user agent or ADB.
   - "Select" is the pointing verb, since Googlebooks have touch and a trackpad; labels are sentence
@@ -327,7 +332,7 @@ binary translation) on any device.
       for Brand, Fill icon canvas for a Website image, Background color for Custom.
     - **Appearance:** Header color (System, "Matches the system's light or dark theme"; Dynamic,
       "Uses the site's own colors", the default, T3.3; Custom, "Uses the color you choose below") and
-      Custom header color (disabled unless Custom); Dark mode, a switch ("Shows the site dark, using
+      Custom header color (greyed out unless Custom, R1.6); Dark mode, a switch ("Shows the site dark, using
       its own dark design where it has one."), off for a new app and apart from the device's theme
       (T6.21); last, Hidden elements, what the app hides with
       Hide element (T5.10), its count as the summary ("3 hidden", or "None"), opening a dialog that
@@ -342,8 +347,13 @@ binary translation) on any device.
       Context menu (Shrimpl, the default, "Shows Shrimpl's menu on links and images, to copy, open or
       save them."; Site, "Shows the site's own menu on long press and right-click.", T5.5); Ad blocking (Off, "Loads everything the site asks for";
       Standard, "Blocks ads with EasyList", the default; Strict, "Blocks ads and trackers with
-      EasyList/EasyPrivacy"; T6.19, R15); Hide app banners, a switch, off by default ("Hides
-      banners and popups that ask you to use the site's app", T6.22); Run in background; Pause in battery saver.
+      EasyList/EasyPrivacy"; T6.19, R15); Hide app banners, a switch, on for a new app ("Hides
+      banners and popups that ask you to use the site's app", T6.22); Stay connected, a switch, off by
+      default ("Keeps the site connected while hidden, with a notification, for chat, calls and
+      audio", T8.5); Pause when the screen is off, a switch greyed out unless Stay connected is on (R1.6),
+      on by default ("Pauses the site when every screen is off, such as when the lid closes with no
+      monitor connected", T8.3); Pause in battery saver, a switch, on for a new app. An existing app
+      keeps the values it has.
     - **Window:** Allow multiple windows ("Lets the app open in more than one window", off by
       default), default and minimum window size.
     - **Permissions:** Microphone, Camera, Notifications and Location, off by default, with no
@@ -487,7 +497,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
 - R7.2 Labels come from the patched manifest (application label) and the profile (task description,
   notification channel, the site's shortcut group).
 - R7.3 The manifest declares the superset of permissions and features (T4.2); code for a disabled
-  capability never requests its permission.
+  capability never requests its permission. Stay connected's foreground service permissions (T8.5)
+  count as a capability: the builder keeps them only with Stay connected on, and the microphone and
+  camera service types only when the profile also allows that device.
 - R7.4 The launcher icon is an adaptive icon whose background, foreground and monochrome layers, and
   the notification icon, are `nodpi` PNG drawables, placeholders in the template. The release build
   shortens resource paths (`res/K8.png`), so the builder, and recovery (R11.6), find each icon's file
@@ -662,7 +674,10 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   it takes only the panel's settings. The change applies in the app already, so saving it needs no
   rebuild.
 - R11.10 Live settings: the Behavior section (Site layout, Context menu, Ad blocking, Hide app
-  banners, Hidden elements, Dark mode, Run in background, Pause in battery saver) reaches an installed app without a rebuild. Save stores them in the record
+  banners, Hidden elements, Dark mode, Pause when the screen is off, Pause in battery saver) reaches an
+  installed app without a rebuild; Stay connected, which changes the manifest (R7.3), needs one. Apps
+  built before Stay connected require the old Run in background value in the answer, so it is sent as
+  off and those apps pause when hidden. Save stores them in the record
   (R2.3); the app asks the same provider for them whenever it comes to the front (docs/TEMPLATE_SPEC.md
   T5.9), and the provider answers only the caller about itself, as in R11.9. Everything else (identity,
   icon, header color, window, permissions, shortcuts) is in the APK and needs a rebuild.
