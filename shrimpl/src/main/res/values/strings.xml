@@ -18,7 +18,7 @@
     <string name="state_expanded">Expanded</string>
     <string name="state_collapsed">Collapsed</string>
     <string name="about_changelog">Changelog</string>
-    <string name="about_changelog_detail">Shows what changed in each version</string>
+    <string name="about_changelog_detail">Shows what changed in the last several releases</string>
     <string name="action_edit">Edit</string>
     <string name="action_export_key">Export…</string>
     <string name="action_later">Later</string>

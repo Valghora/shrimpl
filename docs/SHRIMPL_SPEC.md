@@ -857,7 +857,7 @@ the standard build does (R12.8); Google Play updates its build.
     ("Checks every hour"), 6 hours ("Checks every 6 hours"), 12 hours ("Checks every 12 hours"), 1 day
     ("Checks once a day") or 1 week ("Checks once a week").
   - Choosing an interval, or Check, asks for the notification permission when Shrimpl lacks it.
-  - "Changelog" ("Shows what changed in each version"), last, in every build, the Google Play one too:
+  - "Changelog" ("Shows what changed in the last several releases"), last, in every build, the Google Play one too:
     selecting it opens the Changelog (R14.7).
 - R14.4 Home shows an Info notice for a release found and not dismissed: "Shrimpl <version> is
   available on GitHub. Update to get the latest fixes and features.", with Update and Dismiss
