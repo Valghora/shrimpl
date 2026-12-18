@@ -225,6 +225,7 @@ binary translation) on any device.
   - Changes not saved are discarded on leaving the page; recreating the window (rotation, resize)
     keeps them.
   - Its back arrow leaves the page, in two panes too.
+  - The page closes when its app leaves the list while it is open, from home or anywhere else.
 - R2.4 New app, Update all.
   - "New app" opens the configuration page (R3), titled "Create app". Its tooltip names Ctrl+N.
   - New app, Create and Update all share one design: a filled button with Control corners (R1.5)
