@@ -44,7 +44,7 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.update.Changelog
 
 /**
- * The Changelog (docs/SHRIMPL_SPEC.md R14.7): every release, newest first, each in a card that opens to
+ * The Changelog (docs/SHRIMPL_SPEC.md R14.7): the [releases] given, newest first, each in a card that opens to
  * its notes. The newest opens first, and opening one closes the one that was open. Unreleased notes
  * are titled with the installed [version]. A bottom sheet in a compact window, a dialog in a wider one,
  * by the window size class (R1.1); Done or dismissing calls [onDone].

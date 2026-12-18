@@ -31,7 +31,7 @@ class ChangelogNotes(private val context: Context, private val settings: AppSett
             settings.setNotesSeen(versionCode)
             return false
         }
-        return Changelog.since(releases(context), seen, versionCode).isNotEmpty()
+        return Changelog.since(all(context), seen, versionCode).isNotEmpty()
     }
 
     /** Android records an install's first and last update times alike until the app is updated. */
@@ -43,8 +43,13 @@ class ChangelogNotes(private val context: Context, private val settings: AppSett
     companion object {
         private const val ASSET = "CHANGELOG.md"
 
-        /** Every release in the bundled change log, newest first; none if it can't be read. */
-        fun releases(context: Context): List<Changelog.Release> = try {
+        /** How many releases the Changelog lists. */
+        const val SHOWN = 5
+
+        /** The newest [SHOWN] releases in the bundled change log, newest first; none if it can't be read. */
+        fun releases(context: Context): List<Changelog.Release> = all(context).take(SHOWN)
+
+        private fun all(context: Context): List<Changelog.Release> = try {
             Changelog.parse(context.assets.open(ASSET).bufferedReader().use { it.readText() })
         } catch (_: IOException) {
             emptyList()

@@ -26,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * The Changelog (docs/SHRIMPL_SPEC.md R14.7): an update shows it by itself until Done, a first install
- * doesn't, and the sheet lists every release in a card with the newest open and one open at a time.
+ * doesn't, and the sheet lists the five newest releases in cards with the newest open and one open at a time.
  */
 @RunWith(RobolectricTestRunner::class)
 class ChangelogNotesTest {
@@ -62,8 +62,8 @@ class ChangelogNotesTest {
     }
 
     @Test
-    fun theBundledChangeLogHasEveryRelease() {
-        assertTrue("the bundled change log has releases", ChangelogNotes.releases(app).size > 1)
+    fun theChangelogListsTheFiveNewestReleases() {
+        assertEquals(ChangelogNotes.SHOWN, ChangelogNotes.releases(app).size)
     }
 
     @Test
