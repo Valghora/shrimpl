@@ -318,6 +318,7 @@ private fun AppearanceSection(
         ColorItem(
             stringResource(R.string.field_custom_header), headerColor, { color -> update { it.copy(headerColor = color) } }, headerColorError,
             enabled = headerMode == HeaderMode.CUSTOM,
+            disabledSummary = stringResource(R.string.field_custom_header_needs),
         )
         // T6.21: one switch, for the site alone and apart from the device's theme.
         SwitchItem(
@@ -394,14 +395,13 @@ private fun BehaviorSection(
             stringResource(R.string.field_stay_connected), stayConnected, { on -> update { it.copy(stayConnected = on) } },
             summary = stringResource(R.string.field_stay_connected_detail),
         )
-        // Without Stay connected a hidden app is paused anyway, so the screen turning off changes nothing.
-        if (stayConnected) {
-            SwitchItem(
-                stringResource(R.string.field_pause_screen_off), pauseWhenScreenOff,
-                { on -> update { it.copy(pauseWhenScreenOff = on) } },
-                summary = stringResource(R.string.field_pause_screen_off_detail),
-            )
-        }
+        // R1.6: without Stay connected a hidden app is paused anyway, so this waits, greyed, for it.
+        SwitchItem(
+            stringResource(R.string.field_pause_screen_off), pauseWhenScreenOff,
+            { on -> update { it.copy(pauseWhenScreenOff = on) } },
+            summary = stringResource(if (stayConnected) R.string.field_pause_screen_off_detail else R.string.field_pause_screen_off_needs),
+            enabled = stayConnected,
+        )
         SwitchItem(
             stringResource(R.string.field_pause_power_save), pauseOnPowerSave, { on -> update { it.copy(pauseOnPowerSave = on) } },
             summary = stringResource(R.string.field_pause_power_save_detail),
@@ -463,11 +463,17 @@ private fun ColorItem(
     hint: String? = null,
     emptyLabel: String? = null,
     enabled: Boolean = true,
+    /** What a disabled item says in place of its value: what to change above to use it (R1.6). */
+    disabledSummary: String? = null,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     SettingsItem(
         title = title,
-        summary = if (value.isEmpty()) emptyLabel else ProfileForm.color(value),
+        summary = when {
+            !enabled && disabledSummary != null -> disabledSummary
+            value.isEmpty() -> emptyLabel
+            else -> ProfileForm.color(value)
+        },
         error = error,
         hint = hint,
         enabled = enabled,

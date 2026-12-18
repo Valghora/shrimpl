@@ -151,6 +151,9 @@ binary translation) on any device.
     off does only when that isn't simply "it doesn't happen". Its check, when on, is drawn in the
     track's color, so it shows on the thumb under every wallpaper theme, monochrome included.
   - A choice (dropdown or list) shows a description of the selected value.
+  - A setting that applies only while one above it is in a given state always shows, greyed out and
+    not selectable while that setting isn't, and its description then says what to change above
+    ("Turn on Stay connected to use this", "Set Header color to Custom to use this").
   - Descriptions start with a present-tense verb and no subject (Keeps, Opens), say what changes
     for the user, and use "app" and plain words, not internals such as the user agent or ADB.
   - "Select" is the pointing verb, since Googlebooks have touch and a trackpad; labels are sentence
@@ -329,7 +332,7 @@ binary translation) on any device.
       for Brand, Fill icon canvas for a Website image, Background color for Custom.
     - **Appearance:** Header color (System, "Matches the system's light or dark theme"; Dynamic,
       "Uses the site's own colors", the default, T3.3; Custom, "Uses the color you choose below") and
-      Custom header color (disabled unless Custom); Dark mode, a switch ("Shows the site dark, using
+      Custom header color (greyed out unless Custom, R1.6); Dark mode, a switch ("Shows the site dark, using
       its own dark design where it has one."), off for a new app and apart from the device's theme
       (T6.21); last, Hidden elements, what the app hides with
       Hide element (T5.10), its count as the summary ("3 hidden", or "None"), opening a dialog that
@@ -344,12 +347,13 @@ binary translation) on any device.
       Context menu (Shrimpl, the default, "Shows Shrimpl's menu on links and images, to copy, open or
       save them."; Site, "Shows the site's own menu on long press and right-click.", T5.5); Ad blocking (Off, "Loads everything the site asks for";
       Standard, "Blocks ads with EasyList", the default; Strict, "Blocks ads and trackers with
-      EasyList/EasyPrivacy"; T6.19, R15); Hide app banners, a switch, off by default ("Hides
+      EasyList/EasyPrivacy"; T6.19, R15); Hide app banners, a switch, on for a new app ("Hides
       banners and popups that ask you to use the site's app", T6.22); Stay connected, a switch, off by
       default ("Keeps the site connected while hidden, with a notification, for chat, calls and
-      audio", T8.5); Pause when the screen is off, a switch shown only while Stay connected is on, on by
-      default ("Pauses the site when every screen is off, such as when the lid closes with no monitor
-      connected", T8.3); Pause in battery saver.
+      audio", T8.5); Pause when the screen is off, a switch greyed out unless Stay connected is on (R1.6),
+      on by default ("Pauses the site when every screen is off, such as when the lid closes with no
+      monitor connected", T8.3); Pause in battery saver, a switch, on for a new app. An existing app
+      keeps the values it has.
     - **Window:** Allow multiple windows ("Lets the app open in more than one window", off by
       default), default and minimum window size.
     - **Permissions:** Microphone, Camera, Notifications and Location, off by default, with no

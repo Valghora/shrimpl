@@ -214,6 +214,8 @@
     <string name="field_auto_contrast">Auto (black or white)</string>
     <string name="section_browser">Behavior</string>
     <string name="field_stay_connected_detail">Keeps the site connected while hidden, with a notification, for chat, calls and audio</string>
+    <string name="field_pause_screen_off_needs">Turn on Stay connected to use this</string>
+    <string name="field_custom_header_needs">Set Header color to Custom to use this</string>
     <string name="field_pause_screen_off_detail">Pauses the site when every screen is off, such as when the lid closes with no monitor connected</string>
     <string name="section_window">Window</string>
     <string name="window_size">%1$s × %2$s dp</string>

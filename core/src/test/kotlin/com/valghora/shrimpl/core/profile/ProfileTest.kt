@@ -73,15 +73,22 @@ class ProfileTest {
         assertEquals(Profile.DEFAULT_OAUTH_DOMAINS, profile.oauthDomains)
     }
 
-    /** R3.3: a new app starts with Standard ad blocking and Dark mode off; a stored profile keeps its own. */
+    /**
+     * R3.3: a new app starts with Standard ad blocking, Dark mode off, Hide app banners on and Pause in
+     * battery saver on; a stored profile keeps its own.
+     */
     @Test
-    fun aNewAppBlocksAdsAndStaysLight() {
+    fun aNewAppBlocksAdsAndBannersAndPausesInBatterySaver() {
         val new = minimal.forNewApp()
         assertEquals(AdBlocking.ADS, new.adBlocking)
         assertEquals(DarkMode.LIGHT, new.darkMode)
-        assertEquals(minimal.copy(adBlocking = new.adBlocking, darkMode = new.darkMode), new)
+        assertTrue(new.hideAppBanners)
+        assertTrue(new.pauseOnPowerSave)
+        assertEquals(minimal.copy(adBlocking = new.adBlocking, darkMode = new.darkMode, hideAppBanners = true, pauseOnPowerSave = true), new)
         assertEquals(AdBlocking.OFF, minimal.adBlocking)
         assertEquals(DarkMode.LIGHT, minimal.darkMode)
+        assertFalse(minimal.hideAppBanners)
+        assertFalse(minimal.pauseOnPowerSave)
     }
 
     @Test

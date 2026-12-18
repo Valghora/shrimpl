@@ -2,6 +2,8 @@ package com.valghora.shrimpl.ui
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -120,22 +122,33 @@ class EditChangesTest {
     }
 
     /**
-     * R3.3, T8.5: Stay connected is a switch in Behavior, off by default; Pause when the screen is off
-     * shows only once it is on, and is on.
+     * R1.6, R3.3, T8.5: Stay connected is a switch in Behavior, off by default; Pause when the screen is
+     * off, on, is greyed out until it is on, and says so.
      */
     @Test
-    fun pauseWhenTheScreenIsOffShowsOnlyWithStayConnected() {
+    fun pauseWhenTheScreenIsOffWaitsForStayConnected() {
         openSquoosh()
         val toggle = { label: Int -> compose.onNode(hasText(string(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)) }
         val stay = toggle(R.string.field_stay_connected)
+        val pause = toggle(R.string.field_pause_screen_off)
         stay.performScrollTo().assertIsOff()
         assertTrue(exists(string(R.string.field_stay_connected_detail)))
-        assertFalse("shown without Stay connected", exists(string(R.string.field_pause_screen_off)))
+        pause.performScrollTo().assertIsOn().assertIsNotEnabled()
+        assertTrue(exists(string(R.string.field_pause_screen_off_needs)))
         stay.performClick()
         stay.assertIsOn()
-        toggle(R.string.field_pause_screen_off).performScrollTo().assertIsOn()
+        pause.assertIsEnabled()
         assertTrue(exists(string(R.string.field_pause_screen_off_detail)))
+        assertFalse(exists(string(R.string.field_pause_screen_off_needs)))
         assertTrue("the change waits for Save", saveShown)
+    }
+
+    /** R1.6: Custom header color is greyed out unless Header color is Custom, and says what to set. */
+    @Test
+    fun customHeaderColorSaysWhatToSetAbove() {
+        openSquoosh()
+        compose.onNode(hasText(string(R.string.field_custom_header))).performScrollTo()
+        assertTrue(exists(string(R.string.field_custom_header_needs)))
     }
 
     /**

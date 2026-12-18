@@ -73,11 +73,12 @@ data class Profile(
     val newWindowShortcut: KeyCombo? = null,
 ) {
     /**
-     * This profile as a new app starts (docs/SHRIMPL_SPEC.md R3.3): Standard ad blocking and Dark mode
-     * off. Kept apart from the field defaults, which stored profiles written before those fields
+     * This profile as a new app starts (docs/SHRIMPL_SPEC.md R3.3): Standard ad blocking, Dark mode
+     * off, Hide app banners on and Pause in battery saver on. Kept apart from the field defaults, which stored profiles written before those fields
      * existed decode with, so an existing app never changes on its own.
      */
-    fun forNewApp(): Profile = copy(adBlocking = AdBlocking.ADS, darkMode = DarkMode.LIGHT)
+    fun forNewApp(): Profile =
+        copy(adBlocking = AdBlocking.ADS, darkMode = DarkMode.LIGHT, hideAppBanners = true, pauseOnPowerSave = true)
 
     companion object {
         const val SCHEMA_VERSION = 1

@@ -8,6 +8,8 @@
 
 ### Changed
 
+- New apps start with Hide app banners and Pause in battery saver on.
+- On an app's edit page, a setting that depends on one above it stays in view, greyed out, and says what to turn on first.
 - Stay connected replaces Run in background, which couldn't keep a hidden app running: Android pauses a hidden app within seconds. Apps that had it on now pause when hidden, as Android made them do anyway.
 
 ### Fixed
