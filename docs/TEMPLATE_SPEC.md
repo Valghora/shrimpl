@@ -539,10 +539,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     permission and the runtime one (docs/SHRIMPL_SPEC.md R7.3). A start Android refuses is logged and
     the app runs as without Stay connected.
   - Its notification, on a channel of minimum importance named "Stay connected": the app's icon in
-    `profile.iconBackground`, `profile.name` as title, "Staying connected", ongoing and silent;
-    tapping it brings the app to the front. Its Hide button opens Android's settings for that
-    channel, since only the user can hide it for good; with the channel or notifications off,
-    Android hides it and the service still runs.
+    `profile.iconBackground`, no title (Android's header names the app), "Staying connected in the
+    background. Select to hide.", ongoing and silent, with no buttons. Selecting it opens Android's
+    settings for that channel, since only the user can hide it for good. With the channel or
+    notifications off, Android hides it and the service still runs.
   - A window that shows again doesn't post it again unless its types changed, so a notification
     the user swiped away stays away until the app closes or a call adds the microphone or camera.
 
