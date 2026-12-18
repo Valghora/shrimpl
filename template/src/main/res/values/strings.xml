@@ -52,6 +52,9 @@
     <string name="options_hint_touch">Press and hold anywhere for App options</string>
     <string name="options_hint_keyboard">Right-click or press Ctrl+, for App options</string>
     <string name="options_hint_open">Open</string>
+    <string name="options_hint_label">Hint:</string>
+    <string name="options_hint">Right-click or long-press to access live App options from the context menu.</string>
+    <string name="options_hint_okay">Okay</string>
     <string name="options_hint_close">Close</string>
     <!-- Site layout is a menu, as on Shrimpl's edit page: its description says what the selected layout does (R1.6). -->
     <string name="option_site_layout">Site layout</string>
