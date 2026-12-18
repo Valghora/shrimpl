@@ -233,10 +233,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     wrapper, so hiding it leaves no empty space. It stops below the page's main areas: a `main`
     element (or role), a child of `body`, or a box larger than half the window. Smaller steps back in
     to the element pressed. A later tap (below) picks the same way.
-  - A bar floats at the bottom of the window, at most 720 dp wide and centred, on the surface
-    container color with 16 dp corners:
-    "Hide this?" and the element's label (a polite live region), then Larger, Smaller, Cancel and
-    Hide, each at least 48 dp tall; in a window narrower than 600 dp the buttons stack in two rows.
+  - A bar floats at the bottom of the window, at most 600 dp wide and centred as snackbars are
+    (T3.1), on the surface container color with 16 dp corners: "Hide this?" and the element's label
+    (a polite live region), then a row of Larger and Smaller (outlined buttons) and a row of Cancel
+    and Hide (text buttons), each at least 48 dp tall.
     Larger outlines the nearest ancestor of another size (never `body`), Smaller goes back down, and
     each is off where it can't go. Up and Down do Larger and Smaller, Enter hides unless a button of
     the bar has focus, and Esc or Back cancels; accessibility services hear a pane titled "Hide

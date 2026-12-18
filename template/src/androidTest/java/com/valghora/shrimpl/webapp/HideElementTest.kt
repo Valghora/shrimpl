@@ -91,7 +91,7 @@ class HideElementTest {
     }
 
     @Test
-    fun theBarIsAtMost720DpWideAndCentred() {
+    fun theBarIsAtMost600DpWideAndCentred() {
         withProfile(profile()) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
@@ -101,7 +101,7 @@ class HideElementTest {
                     val view = requireNotNull(bar(activity.window.decorView)) { "no bar" }
                     val parent = view.parent as View
                     val density = activity.resources.displayMetrics.density
-                    assertTrue("the bar is ${view.width} px wide", view.width <= (720 * density).toInt())
+                    assertTrue("the bar is ${view.width} px wide", view.width <= (600 * density).toInt())
                     val centre = (view.left + view.right) / 2
                     assertTrue("the bar isn't centred", kotlin.math.abs(centre - parent.width / 2) <= 1)
                 }

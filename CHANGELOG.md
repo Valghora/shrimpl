@@ -13,6 +13,7 @@
 - Your apps' loading bar is thicker and always stands out from the site's header. Update your apps to get this.
 - The hint on how to open App options is now a card at the top of each app. It follows your device's theme. Update your apps to get this.
 - Messages at the bottom of your apps are no wider than Shrimpl's and sit in the middle on wide windows. Update your apps to get this.
+- The Hide element bar is no wider than those messages, and Hide is a plain text button. Update your apps to get this.
 - Shrimpl and your apps say "long-press" for the gesture that opens a menu.
 - What's new is now the Changelog. It lists the last five versions, each in its own card, with the newest open. Open it any time from Settings, under About.
 - Stay connected replaces Run in background, which couldn't keep a hidden app running. Android pauses a hidden app within seconds. Apps that had Run in background on now pause when hidden.

@@ -205,7 +205,6 @@ class ElementHider(
     /** The bar of T5.10: what is outlined, and Larger, Smaller, Cancel and Hide. */
     private inner class Bar {
         private val context = activity
-        private val compact = context.resources.configuration.screenWidthDp < COMPACT_BELOW_DP
         val label = text(com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
@@ -215,10 +214,10 @@ class ElementHider(
         val larger = button(R.string.hide_larger, com.google.android.material.R.attr.materialButtonOutlinedStyle) { run("larger()") }
         val smaller = button(R.string.hide_smaller, com.google.android.material.R.attr.materialButtonOutlinedStyle) { run("smaller()") }
         private val cancelButton = button(R.string.action_cancel, androidx.appcompat.R.attr.borderlessButtonStyle) { cancel() }
-        val hide = button(R.string.hide_action, null) { hide() }
+        val hide = button(R.string.hide_action, androidx.appcompat.R.attr.borderlessButtonStyle) { hide() }
 
-        // At most MAX_WIDTH_DP wide, centred, so on a wide window the buttons stay near the words;
-        // measured each time, since the window resizes without recreating the activity.
+        // At most MAX_WIDTH_DP wide and centred, as snackbars are, so on a wide window the buttons stay
+        // near the words; measured each time, since the window resizes without recreating the activity.
         val view: View = object : LinearLayout(context) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val width = MeasureSpec.getSize(widthMeasureSpec).coerceAtMost(dp(MAX_WIDTH_DP))
@@ -238,21 +237,11 @@ class ElementHider(
                 addView(title)
                 addView(label)
             }
-            // Compact windows stack the text and two rows of buttons; wider ones keep one row.
-            if (compact) {
-                addView(words)
-                addView(row(larger, smaller, fill = true), wide().apply { topMargin = dp(8) })
-                addView(row(cancelButton, hide, fill = false), wide())
-            } else {
-                addView(
-                    LinearLayout(context).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(16) })
-                        listOf(larger, smaller, cancelButton, hide).forEach { addView(it, gap()) }
-                    },
-                )
-            }
+            // The text, then Larger and Smaller, then Cancel and Hide: at 600 dp one row would leave the
+            // words too little room.
+            addView(words)
+            addView(row(larger, smaller, fill = true), wide().apply { topMargin = dp(8) })
+            addView(row(cancelButton, hide, fill = false), wide())
         }
 
         /** An outlined element: its label, and the buttons that can act on it. */
@@ -297,8 +286,8 @@ class ElementHider(
 
         private fun wide() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
-        private fun button(text: Int, style: Int?, onClick: () -> Unit) =
-            (if (style == null) MaterialButton(context) else MaterialButton(context, null, style)).apply {
+        private fun button(text: Int, style: Int, onClick: () -> Unit) =
+            MaterialButton(context, null, style).apply {
                 setText(text)
                 minHeight = dp(TOUCH_TARGET_DP)
                 setOnClickListener { onClick() }
@@ -319,12 +308,10 @@ class ElementHider(
     private fun dp(value: Int): Int = (value * activity.resources.displayMetrics.density).toInt()
 
     private companion object {
-        /** Below this width the bar stacks its buttons, Material's compact window class. */
-        const val COMPACT_BELOW_DP = 600
         const val CORNER_DP = 16
 
-        /** The bar's widest: room for the words and the four buttons, no wider. */
-        const val MAX_WIDTH_DP = 720
+        /** The bar's widest, the same as the app's snackbars (T3.1). */
+        const val MAX_WIDTH_DP = 600
 
         /** Material's 48 dp touch target (accessibility skill). */
         const val TOUCH_TARGET_DP = 48
