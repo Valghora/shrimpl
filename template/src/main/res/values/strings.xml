@@ -15,6 +15,7 @@
     <string name="hide_action">Hide</string>
     <string name="hide_done">Hidden</string>
     <string name="hide_nothing">Nothing here can be hidden</string>
+    <string name="hide_select">Select part of the page to hide it.</string>
     <!-- What an element with no name of its own is called on the bar and the Hidden elements page. -->
     <string name="hide_kind_image">Image</string>
     <string name="hide_kind_video">Video</string>

@@ -45,7 +45,7 @@ class ElementHider(
     private val controller: DesktopSessionController,
     /** Hides the element: the activity saves it and says so. */
     private val onHide: (HiddenElement) -> Unit,
-    /** Tells the user nothing under the press can be hidden. */
+    /** Tells the user nothing on this page can be hidden: it isn't one of the app's own sites. */
     private val onNothing: () -> Unit,
 ) {
     /** What the page outlines now: its selector, or null when it has no selector that matches it alone. */
@@ -65,7 +65,8 @@ class ElementHider(
 
     /**
      * Outlines the element at [x], [y] in the WebView's pixels, or, with [fromKey] (the menu key, T5.5),
-     * the element in focus, and shows the bar. Only on the app's own sites: the rules apply there alone.
+     * the element in focus, and shows the bar; with nothing there to outline, the bar asks the user to
+     * select something. Only on the app's own sites: the rules apply there alone.
      */
     fun start(x: Float, y: Float, fromKey: Boolean) {
         if (controller.classify(webView.url.orEmpty()) != UrlClass.INTERNAL) {
@@ -113,8 +114,9 @@ class ElementHider(
     }
 
     /**
-     * Calls the page script's [call] and shows what it outlines. When [starting] finds nothing, the user
-     * hears so from [onNothing]; later, a page without a pick leaves Hide element.
+     * Calls the page script's [call] and shows what it outlines. When [starting] finds nothing, the bar
+     * opens with nothing outlined, so a tap can choose; while nothing is outlined, a tap on nothing keeps
+     * it so. Once something was outlined, a page without a pick leaves Hide element.
      */
     private fun run(call: String, starting: Boolean = false) {
         if (!starting && bar == null) return
@@ -122,7 +124,8 @@ class ElementHider(
             val next = parse(result)
             when {
                 next != null -> show(next)
-                starting -> onNothing()
+                starting -> showEmpty()
+                picked == null -> Unit
                 else -> cancel()
             }
         }
@@ -147,9 +150,20 @@ class ElementHider(
 
     private fun show(next: Picked) {
         picked = next
-        // While the bar shows, a tap on the page outlines what is under it instead; a drag still scrolls.
-        webView.tapHandler = { x, y -> run("at($x, $y, ${webView.width})") }
+        pickByTap()
         showBar().showPicked(next)
+    }
+
+    /** The bar with nothing outlined yet: it asks for a tap on the part to hide. */
+    private fun showEmpty() {
+        picked = null
+        pickByTap()
+        showBar().showEmpty()
+    }
+
+    /** While the bar shows, a tap on the page outlines what is under it instead; a drag still scrolls. */
+    private fun pickByTap() {
+        webView.tapHandler = { x, y -> run("at($x, $y, ${webView.width})") }
     }
 
     private fun showBar(): Bar = bar ?: Bar().also {
@@ -243,7 +257,8 @@ class ElementHider(
 
         /** An outlined element: its label, and the buttons that can act on it. */
         fun showPicked(next: Picked) {
-            val first = title.text.isEmpty()
+            // Hide takes focus when the first element is outlined, not on each step after.
+            val first = title.text.toString() != context.getString(R.string.hide_bar_title)
             title.setText(R.string.hide_bar_title)
             label.text = next.label
             label.isVisible = true
@@ -252,6 +267,18 @@ class ElementHider(
             smaller.isEnabled = next.smaller
             hide.isEnabled = next.selector != null
             if (first) hide.requestFocus()
+        }
+
+        /** Nothing outlined: the bar asks for a selection, and only Cancel acts. */
+        fun showEmpty() {
+            title.setText(R.string.menu_hide_element)
+            label.setText(R.string.hide_select)
+            label.isVisible = true
+            listOf(larger, smaller, hide).forEach {
+                it.isVisible = true
+                it.isEnabled = false
+            }
+            cancelButton.requestFocus()
         }
 
         fun layoutParams() = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {

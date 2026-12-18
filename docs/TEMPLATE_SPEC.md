@@ -224,8 +224,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     at page start, finds it with `elementFromPoint` at the press (in the visual viewport, so pinch zoom
     counts), or the element in focus when the menu key opened the menu. An element inside an SVG
     counts as its outermost `svg`; inside a shadow root or a frame from another site, as its host or
-    frame. Only on the app's own sites, and not on the page's `body`; elsewhere a snackbar says
-    "Nothing here can be hidden".
+    frame. Not the page's `body`: with nothing there to outline, the bar below opens titled "Hide
+    element", with "Select part of the page to hide it." and only Cancel on, and a tap outlines what
+    it lands on. Only on the app's own sites; on any other page a snackbar says "Nothing here can be
+    hidden".
   - It then outlines the outermost box that holds nothing else that shows (no text, and no other
     element with a size that isn't hidden), such as an ad's slot that keeps its height or a padded
     wrapper, so hiding it leaves no empty space. It stops below the page's main areas: a `main`
@@ -241,7 +243,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     element". A new page in the main window closes the bar.
   - While the bar shows, a tap or click on the page (`DesktopWebView.tapHandler`) outlines the element
     under it instead of reaching the page, so another element can be chosen, such as text, whose long
-    press selects it; a tap on nothing that can be hidden keeps the outline. A press that moves past
+    press selects it; a tap on nothing that can be hidden keeps the outline, or the bar's request to select. A press that moves past
     the touch slop, or a second finger, goes to the page with its held-back down event, so the page
     still scrolls and zooms.
   - The outline is a fixed, click-through box over the element: a 2 dp #0B57D0 border with an 18 %
