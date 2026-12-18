@@ -54,4 +54,17 @@ class HexColorTest {
         assertEquals(1.0, HexColor.contrast(0x1B5E9E, 0x1B5E9E), 0.001)
         assertEquals(6.7, HexColor.contrast(0x1B5E9E, 0xFFFFFF), 0.1)
     }
+
+    /** T6.23: the header color where it stands out from the page's top, else white or black, whichever stands out more. */
+    @Test
+    fun theLoadingBarKeepsTheHeaderColorOnlyWhereItStandsOut() {
+        assertEquals("a dark header on a white page", 0x1B5E9E, HexColor.loadingBar(0x1B5E9E, 0xFFFFFF))
+        assertEquals("a Dynamic header on its own color", HexColor.WHITE, HexColor.loadingBar(0x1B5E9E, 0x1B5E9E))
+        assertEquals("a light header on a light page", HexColor.BLACK, HexColor.loadingBar(0xF1F3F4, 0xFFFFFF))
+        // Every gray, the hardest case: white or black always clears 4.5:1, so the bar always shows.
+        (0..255).map { it * 0x010101 }.forEach { gray ->
+            val bar = HexColor.loadingBar(gray, gray)
+            assertTrue("gray ${Integer.toHexString(gray)}", HexColor.contrast(bar, gray) >= 4.5)
+        }
+    }
 }

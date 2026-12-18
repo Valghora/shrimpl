@@ -10,8 +10,8 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.valghora.shrimpl.core.HexColor
 
 /**
- * The loading bar (docs/TEMPLATE_SPEC.md T6.23): a 3 dp determinate bar along the top of the page, over
- * it, so the page never moves. It shows as soon as a page or link starts loading, fills with the
+ * The loading bar (docs/TEMPLATE_SPEC.md T6.23): a 4 dp Material 3 determinate bar along the top of the
+ * page, with rounded ends and a gap before its track, over the page, so the page never moves. It shows as soon as a page or link starts loading, fills with the
  * WebView's progress and fades out once the page has loaded. Screen readers hear "Loading" once, when it
  * shows.
  */
@@ -19,14 +19,17 @@ class LoadingBar(context: Context) {
     val view = LinearProgressIndicator(context).apply {
         isIndeterminate = false
         max = 100
-        trackThickness = dp(context, 3)
-        trackCornerRadius = 0
-        indicatorTrackGapSize = 0
+        trackThickness = dp(context, THICKNESS_DP)
+        trackCornerRadius = dp(context, THICKNESS_DP) / 2
+        indicatorTrackGapSize = dp(context, GAP_DP)
         trackStopIndicatorSize = 0
         isVisible = false
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(context, 3), Gravity.TOP)
+        layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(context, THICKNESS_DP), Gravity.TOP).apply {
+            // Inset, so the rounded ends show; the page still never moves.
+            setMargins(dp(context, INSET_DP), dp(context, TOP_DP), dp(context, INSET_DP), 0)
+        }
     }
 
     private val loading = context.getString(R.string.page_loading)
@@ -64,11 +67,11 @@ class LoadingBar(context: Context) {
     }
 
     /**
-     * Colors the bar [preferred] (the app's header color) where it shows against [under], the page's top
-     * color, with 3:1 contrast (WCAG 1.4.11), else [fallback]; the track is the same color, faint.
+     * Colors the bar for a page whose top is [under] (T6.23): [preferred], the app's header color, where
+     * it stands out, else white or black ([HexColor.loadingBar]); the track is the same color, lighter.
      */
-    fun tint(preferred: Int, under: Int, fallback: Int) {
-        val color = if (HexColor.contrast(preferred and 0xFFFFFF, under and 0xFFFFFF) >= MIN_CONTRAST) preferred else fallback
+    fun tint(preferred: Int, under: Int) {
+        val color = 0xFF000000.toInt() or HexColor.loadingBar(preferred and 0xFFFFFF, under and 0xFFFFFF)
         view.setIndicatorColor(color)
         view.trackColor = ColorUtils.setAlphaComponent(color, TRACK_ALPHA)
     }
@@ -77,8 +80,11 @@ class LoadingBar(context: Context) {
         const val START_PERCENT = 5
         const val FADE_DELAY_MS = 150L
         const val FADE_MS = 250L
-        const val MIN_CONTRAST = 3.0
-        const val TRACK_ALPHA = 0x3D
+        const val TRACK_ALPHA = 0x66
+        const val THICKNESS_DP = 4
+        const val GAP_DP = 4
+        const val INSET_DP = 4
+        const val TOP_DP = 2
 
         fun dp(context: Context, value: Int) = (value * context.resources.displayMetrics.density).toInt()
     }

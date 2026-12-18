@@ -480,15 +480,17 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     those reach, such as one inside a shadow root, still shows.
   - Changing it in App options reloads the page.
 
-- T6.23 Loading bar: a 3 dp determinate bar along the top of the page (`LoadingBar`), drawn over it so
-  the page never moves, while the main window loads a page (a popup's loads don't count).
+- T6.23 Loading bar: a 4 dp Material 3 determinate bar along the top of the page (`LoadingBar`), with
+  rounded ends, a 4 dp gap before its track and no stop mark, inset 4 dp from the sides and 2 dp from
+  the top, drawn over the page so it never moves, while the main window loads a page (a popup's loads
+  don't count).
   - It shows as soon as WebView reports progress under 100 %, starting with a sliver filled, fills as
     the progress grows (never moving back within a load), and at 100 %, when the page has loaded or
     the load stopped, fills and fades out.
   - Its color is the header color (T3) where that has 3:1 contrast (WCAG 1.4.11) with the page's top
     color, the page's own once known (T3's dynamic colors), else white, or #121212 with Dark mode on
-    (T6.21); elsewhere the device's accent (`system_accent1_600`, or `_200` on a dark page). The track
-    behind it is the same color at 24 %.
+    (T6.21); elsewhere white or black, whichever contrasts more with the page's top, which is always
+    at least 4.5:1. The track behind it is the same color at 40 %.
   - Accessibility services hear "Loading" once when it shows (a polite live region).
   - Esc stops a load in progress, as in a desktop browser (T5.3); when nothing is loading, Esc goes to
     the page.

@@ -447,14 +447,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * The loading bar (T6.23) takes the header color where it contrasts with the page's top: the page's
-     * own color once known, else white, or near black with Dark mode on. Elsewhere it takes the device's
-     * accent, in the shade that suits that page.
+     * The loading bar (T6.23) takes the header color where it stands out from the page's top: the page's
+     * own color once known, else white, or near black with Dark mode on. Elsewhere it is white or black.
      */
     private fun tintLoadingBar() {
         val under = pageColors?.first ?: if (WebApp.profile.darkMode.isOn()) PAGE_DARK else PAGE_LIGHT
-        val accent = getColor(if (isDark(under)) android.R.color.system_accent1_200 else android.R.color.system_accent1_600)
-        loadingBar.tint(currentHeaderColor(), under, accent)
+        loadingBar.tint(currentHeaderColor(), under)
     }
 
     private fun applyHeaderColors() {
