@@ -366,6 +366,25 @@ class DesktopSessionControllerTest {
     }
 
     @Test
+    fun anyDisplayOnKeepsTheWorkspaceAwake() {
+        val c = controller(config = fixture.copy(pauseOnPowerSave = false))
+        // The lid closes with an external monitor on: the device stays interactive and a display is on.
+        assertEquals(WakeEvent.NONE, c.onWakeInput(interactive = true, anyDisplayOn = true, powerSaveMode = false))
+        assertTrue(c.isAwake)
+        assertEquals(WakeEvent.SLEEP, c.onWakeInput(interactive = true, anyDisplayOn = false, powerSaveMode = false))
+    }
+
+    @Test
+    fun runningWithTheScreenOffIgnoresTheDisplaysButNotBatterySaver() {
+        val c = controller(config = fixture.copy(pauseOnPowerSave = true, runWithScreenOff = true))
+        assertEquals(WakeEvent.NONE, c.onWakeInput(interactive = false, anyDisplayOn = false, powerSaveMode = false))
+        assertEquals(WakeEvent.SLEEP, c.onWakeInput(interactive = false, anyDisplayOn = false, powerSaveMode = true))
+        assertEquals(WakeEvent.WAKE, c.onWakeInput(interactive = false, anyDisplayOn = false, powerSaveMode = false))
+        c.runWithScreenOff(false)
+        assertEquals("the live setting takes effect at the next input", WakeEvent.SLEEP, c.onWakeInput(interactive = false, anyDisplayOn = false, powerSaveMode = false))
+    }
+
+    @Test
     fun powerSaveCountsAsSleepOnlyWhenConfigured() {
         val pausing = controller(config = fixture.copy(pauseOnPowerSave = true))
         assertFalse(pausing.computeAwake(interactive = true, anyDisplayOn = true, powerSaveMode = true))

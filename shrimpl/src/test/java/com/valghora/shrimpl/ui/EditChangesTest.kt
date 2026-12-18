@@ -120,6 +120,25 @@ class EditChangesTest {
     }
 
     /**
+     * R3.3, T8.5: Stay connected is a switch in Behavior, off by default; Pause when the screen is off
+     * shows only once it is on, and is on.
+     */
+    @Test
+    fun pauseWhenTheScreenIsOffShowsOnlyWithStayConnected() {
+        openSquoosh()
+        val toggle = { label: Int -> compose.onNode(hasText(string(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)) }
+        val stay = toggle(R.string.field_stay_connected)
+        stay.performScrollTo().assertIsOff()
+        assertTrue(exists(string(R.string.field_stay_connected_detail)))
+        assertFalse("shown without Stay connected", exists(string(R.string.field_pause_screen_off)))
+        stay.performClick()
+        stay.assertIsOn()
+        toggle(R.string.field_pause_screen_off).performScrollTo().assertIsOn()
+        assertTrue(exists(string(R.string.field_pause_screen_off_detail)))
+        assertTrue("the change waits for Save", saveShown)
+    }
+
+    /**
      * R3.3, T6.21: Dark mode, in Appearance between Custom header color and Hidden elements, is off for an
      * app that never set it, and turning it on waits for Save.
      */

@@ -30,6 +30,7 @@ stay out.
 | Shevery and Root install methods (R6.1) | yes | no | Silent installs through ADB or superuser fall under Play's device and network abuse policy. |
 | System install method, REQUEST_INSTALL_PACKAGES (R6.1) | yes | to declare | Play allows the permission only for an app whose core purpose is installing apps, declared in the Play Console; building and installing web apps is Shrimpl's purpose. |
 | The template APK in assets (R7) | yes | open question | Play's policy on bundling other APKs in an app's assets may apply. Undecided. |
+| Stay connected's foreground service in the apps Shrimpl builds (T8.5) | yes | yes | The service and its permissions are in the web apps, which no store distributes, not in Shrimpl. The template APK in Play's assets declares them, so they join that open question. |
 | Ad blocking lists (R15) | yes | yes | Lists are downloaded on the device; no APK carries one. Play's policy on interfering with other apps' ads applies to ads in other apps, not to sites in a web app's own WebView, but a reviewer may disagree. |
 | Shevery's API library | yes | no, with Shevery | A `standardImplementation` dependency. It comes from Shevery's own Maven repository, which F-Droid builds from source (`docs/fdroid/srclibs/SheveryAPI.yml`). |
 

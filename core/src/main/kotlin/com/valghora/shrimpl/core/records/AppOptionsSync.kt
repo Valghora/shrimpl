@@ -53,8 +53,14 @@ object AppOptionsSync {
     /** [LiveSettings.userAgentMode], as the [UaMode] name. */
     const val KEY_USER_AGENT_MODE = "user_agent_mode"
 
-    /** [LiveSettings.keepAliveWhenHidden]. */
+    /**
+     * Run in background, which Stay connected replaced (T8.5). Apps built before it read no answer
+     * without this key, so Shrimpl still sends it, always false: they pause when hidden.
+     */
     const val KEY_KEEP_ALIVE = "keep_alive"
+
+    /** [LiveSettings.pauseWhenScreenOff]; an older Shrimpl doesn't send it. */
+    const val KEY_PAUSE_SCREEN_OFF = "pause_screen_off"
 
     /** [LiveSettings.pauseOnPowerSave]. */
     const val KEY_PAUSE_POWER_SAVE = "pause_power_save"
@@ -94,7 +100,7 @@ object AppOptionsSync {
 data class LiveSettings(
     val userAgentMode: UaMode,
     val nativeContextMenu: Boolean,
-    val keepAliveWhenHidden: Boolean,
+    val pauseWhenScreenOff: Boolean,
     val pauseOnPowerSave: Boolean,
     val adBlocking: AdBlocking = AdBlocking.OFF,
     val darkMode: DarkMode = DarkMode.LIGHT,
@@ -105,7 +111,7 @@ data class LiveSettings(
     fun applyTo(profile: Profile): Profile = profile.copy(
         userAgentMode = userAgentMode,
         nativeContextMenu = nativeContextMenu,
-        keepAliveWhenHidden = keepAliveWhenHidden,
+        pauseWhenScreenOff = pauseWhenScreenOff,
         pauseOnPowerSave = pauseOnPowerSave,
         adBlocking = adBlocking,
         darkMode = darkMode,
@@ -118,7 +124,7 @@ data class LiveSettings(
         fun of(profile: Profile) = LiveSettings(
             profile.userAgentMode,
             profile.nativeContextMenu,
-            profile.keepAliveWhenHidden,
+            profile.pauseWhenScreenOff,
             profile.pauseOnPowerSave,
             profile.adBlocking,
             profile.darkMode,

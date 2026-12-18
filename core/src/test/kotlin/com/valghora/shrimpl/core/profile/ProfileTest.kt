@@ -259,6 +259,18 @@ class ProfileTest {
     }
 
     @Test
+    fun profilesFromBeforeStayConnectedDropRunInBackground() {
+        val base = """"name":"A","appId":"a","startUrl":"https://a.com/","internalDomains":["a.com"],"iconBackground":"#123456","headerMode":"dynamic""""
+        val old = ProfileCodec.decode("{$base,\"keepAliveWhenHidden\":true}")
+        assertFalse("an app that ran in the background pauses when hidden", old.stayConnected)
+        assertTrue(old.pauseWhenScreenOff)
+        assertFalse(old.sessionConfig().runWithScreenOff)
+        val connected = old.copy(stayConnected = true, pauseWhenScreenOff = false)
+        assertTrue(connected.sessionConfig().runWithScreenOff)
+        assertFalse(connected.copy(pauseWhenScreenOff = true).sessionConfig().runWithScreenOff)
+    }
+
+    @Test
     fun overrideDisablesUaFeatures() {
         assertFalse(minimal.copy(userAgentOverride = "Custom/1.0").uaFeaturesActive)
     }

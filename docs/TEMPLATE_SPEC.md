@@ -97,8 +97,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   *Outside code:* `template/src/main/AndroidManifest.xml`.
 - T4.2 Features, all `required="false"`: type.pc, touchscreen, microphone, camera,
   camera.autofocus, location, location.gps. Permissions: INTERNET, POST_NOTIFICATIONS, RECORD_AUDIO,
-  MODIFY_AUDIO_SETTINGS, CAMERA, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION. Shrimpl's patcher
-  removes those the profile doesn't enable (docs/SHRIMPL_SPEC.md R8.2).
+  MODIFY_AUDIO_SETTINGS, CAMERA, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, and for Stay connected
+  (T8.5) FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE, FOREGROUND_SERVICE_MICROPHONE and
+  FOREGROUND_SERVICE_CAMERA. Shrimpl's patcher removes those the profile doesn't enable
+  (docs/SHRIMPL_SPEC.md R7.3, R8.2).
   *Outside code:* `template/src/main/AndroidManifest.xml`.
 - T4.3 `<application>`: label, icon, round icon, theme, hardware acceleration, `allowBackup="false"`,
   data extraction rules that exclude everything from cloud backup and device transfer (sign-ins never
@@ -204,11 +206,12 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T5.9 Live settings (docs/SHRIMPL_SPEC.md R11.10): whenever the app comes to the front (onStart), it
   asks the Shrimpl that built it for its live settings, on the same thread that sends App options
   changes, so a change just sent is read back. An answer replaces those settings in the profile and
-  the panel's own choices; a new layout reloads the start URL, and the context menu, Pause
-  in battery saver, ad blocking and Hide app banners (T6.19, T6.22, with any newer list copied), the
+  the panel's own choices; a new layout reloads the start URL, and the context menu, Pause when the
+  screen is off and Pause in battery saver (at the next wake event, T8.3), ad blocking and Hide app banners (T6.19, T6.22, with any newer list copied), the
   hidden elements (T5.10, without a reload) and dark mode (T6.21, reloading the page when it changed)
   apply at once. Without an
-  answer the app keeps what it has.
+  answer the app keeps what it has; an answer from a Shrimpl older than Pause when the screen is off
+  leaves that setting as the app has it.
   - Only the builder answers: Shrimpl puts its package name and the SHA-256 digest of its signing
     certificate in `assets/shrimpl/builder.json` at build time, and the app sends App options changes
     to (T5.8), asks for live settings from, and copies lists from (T6.19) only a provider in that
@@ -510,14 +513,33 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 
 - T8.1 `WorkspaceMonitor` feeds T2e from interactive state, display states and power save mode, via
   a `DisplayListener` and a non-exported receiver (screen on/off, power save changes), registered in
-  onCreate and unregistered in onDestroy.
-- T8.2 `DesktopWebView` stays VISIBLE while hidden when `profile.keepAliveWhenHidden` and the
-  workspace is awake, and GONE while it sleeps.
+  onCreate and unregistered in onDestroy. The workspace is awake while the device is interactive and
+  any display is on, so closing a laptop's lid with an external monitor on doesn't sleep it.
+- T8.2 `DesktopWebView` reports the window's own visibility, so a hidden window's page knows it is
+  hidden, and GONE while the workspace sleeps.
 - T8.3 SLEEP: flush cookies, pause the WebView and its timers. WAKE: resume both and dispatch
-  `online` and `focus` events to the page. No WakeLocks, no foreground service.
+  `online` and `focus` events to the page. With Stay connected and `profile.pauseWhenScreenOff` off
+  (Pause when the screen is off, a live setting, T5.9), the displays and interactive state don't
+  count, so the page runs with every display off; battery saver still sleeps it when
+  `profile.pauseOnPowerSave`. No WakeLocks.
 - T8.4 Lifecycle methods never call `pauseTimers()` / `resumeTimers()` (process-wide). Without
-  `profile.keepAliveWhenHidden`, onStop pauses the WebView; onStart resumes what onStop paused, since
-  the setting can change while the app is hidden (T5.9).
+  `profile.stayConnected`, onStop pauses the WebView; onStart resumes only what onStop paused. When a
+  hidden window shows again, onStart dispatches the WAKE events (T8.3) to its page, since Android may
+  have frozen the app while it was hidden.
+- T8.5 Stay connected (`profile.stayConnected`, set on Shrimpl's edit page, needs a rebuild):
+  `ConnectionService`, a non-exported foreground service, runs while any window of the app is open,
+  so Android doesn't freeze the hidden app and its pages keep their connections, calls and audio.
+  - Each window starts it in onStart, while it shows, since Android allows a foreground service to
+    start only then, and again after the user allows the microphone or camera, so the new type
+    applies. It stops when the last window is destroyed; a window recreated for a configuration
+    change keeps it.
+  - Type special use, with the microphone and camera types while the app holds both their foreground
+    permission and the runtime one (docs/SHRIMPL_SPEC.md R7.3). A start Android refuses is logged and
+    the app runs as without Stay connected.
+  - Its notification, on a channel of minimum importance named "Stay connected": the app's icon in
+    `profile.iconBackground`, `profile.name` as title, "Staying connected", ongoing and silent;
+    tapping it brings the app to the front. With notifications off, Android hides it and the service
+    still runs.
 
 ## Known limitations
 
@@ -525,8 +547,11 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   (`disallowed_useragent`); the template doesn't try to evade this.
 - Web features WebView lacks (Push API, WebUSB and Web Bluetooth, some passkey
   flows) don't work, and a desktop user agent can expose site features that need them.
-- While the workspace sleeps, timers are paused: real-time connections drop and notifications arrive
-  after wake. No background delivery.
+- Without Stay connected, Android freezes a hidden app within seconds: real-time connections drop and
+  notifications arrive once the app is shown again. While the workspace sleeps, timers are paused
+  with the same result. No delivery while the app isn't running.
+- With Stay connected and the screen off, Doze still limits network access once the device has been
+  idle for a while, so messages can arrive late.
 - The notification polyfill always reports "granted"; if Android's permission is denied, notifications
   are dropped silently.
 - A user agent toggle applies to the current window; other windows change on relaunch.

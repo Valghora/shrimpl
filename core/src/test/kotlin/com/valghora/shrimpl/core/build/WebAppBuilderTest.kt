@@ -224,4 +224,19 @@ class WebAppBuilderTest {
         assertFalse("android.permission.POST_NOTIFICATIONS" in permissions)
         assertTrue("android.hardware.camera" in features)
     }
+
+    @Test
+    fun stayConnectedKeepsItsServicePermissionsOnlyWhenOn() {
+        val fgs = "android.permission.FOREGROUND_SERVICE"
+        val special = "android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
+        val mic = "android.permission.FOREGROUND_SERVICE_MICROPHONE"
+        val camera = "android.permission.FOREGROUND_SERVICE_CAMERA"
+        val off = WebAppBuilder.removals(profile.copy(allowMicrophone = true, allowCamera = true)).first
+        assertTrue(off.containsAll(listOf(fgs, special, mic, camera)))
+        val on = WebAppBuilder.removals(profile.copy(stayConnected = true, allowMicrophone = true)).first
+        assertFalse(fgs in on)
+        assertFalse(special in on)
+        assertFalse("the microphone type with the microphone", mic in on)
+        assertTrue("no camera type without the camera", camera in on)
+    }
 }

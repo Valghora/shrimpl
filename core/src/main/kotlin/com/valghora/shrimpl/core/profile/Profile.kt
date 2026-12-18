@@ -45,7 +45,13 @@ data class Profile(
     val allowLocation: Boolean = false,
     val allowProtectedMedia: Boolean = false,
     val enableMultiWindow: Boolean = false,
-    val keepAliveWhenHidden: Boolean = true,
+    /**
+     * Stay connected (T8.5): a foreground service keeps the app running while it is open, so a hidden
+     * window keeps its connections; the builder keeps its permissions only when on (R7.3).
+     */
+    val stayConnected: Boolean = false,
+    /** With [stayConnected], the page still pauses when every display is off (T8.3); a live setting (R11.10). */
+    val pauseWhenScreenOff: Boolean = true,
     val pauseOnPowerSave: Boolean = false,
     val nativeContextMenu: Boolean = true,
     /** Network ad blocking (T6.19); a live setting (R11.10). */

@@ -106,7 +106,8 @@
     <string name="context_menu_site">Site</string>
     <string name="context_menu_shrimpl_detail">Shows Shrimpl\'s menu on links and images, to copy, open or save them.</string>
     <string name="context_menu_site_detail">Shows the site\'s own menu on long press and right-click.</string>
-    <string name="field_keep_alive">Run in background</string>
+    <string name="field_stay_connected">Stay connected</string>
+    <string name="field_pause_screen_off">Pause when the screen is off</string>
     <string name="field_pause_power_save">Pause in battery saver</string>
     <string name="field_multi_window">Allow multiple windows</string>
     <string name="field_multi_window_detail">Lets the app open in more than one window</string>
@@ -212,7 +213,8 @@
     <!-- Settings items -->
     <string name="field_auto_contrast">Auto (black or white)</string>
     <string name="section_browser">Behavior</string>
-    <string name="field_keep_alive_detail">Keeps calls and timers alive when the window is hidden</string>
+    <string name="field_stay_connected_detail">Keeps the site connected while hidden, with a notification, for chat, calls and audio</string>
+    <string name="field_pause_screen_off_detail">Pauses the site when every screen is off, such as when the lid closes with no monitor connected</string>
     <string name="section_window">Window</string>
     <string name="window_size">%1$s × %2$s dp</string>
     <string name="field_hex_color">Hex color</string>

@@ -120,7 +120,7 @@ fun ProfileFormFields(
         AppearanceSection(form.headerMode, form.headerColor, error("headerColor"), form.darkMode, form.hiddenElements, update)
         BehaviorSection(
             form.userAgentMode, form.nativeContextMenu, form.adBlocking, form.hideAppBanners,
-            form.keepAliveWhenHidden, form.pauseOnPowerSave, update,
+            form.stayConnected, form.pauseWhenScreenOff, form.pauseOnPowerSave, update,
         )
         WindowSection(
             form.enableMultiWindow, form.defaultWidth, form.defaultHeight, form.minWidth, form.minHeight,
@@ -332,8 +332,8 @@ private fun AppearanceSection(
 }
 
 /**
- * The Behavior section: the user agent, the native context menu, ad blocking, app banners, running
- * while hidden, and pausing in battery saver.
+ * The Behavior section: the user agent, the native context menu, ad blocking, app banners, Stay
+ * connected and when the page pauses.
  */
 @Composable
 private fun BehaviorSection(
@@ -341,7 +341,8 @@ private fun BehaviorSection(
     nativeContextMenu: Boolean,
     adBlocking: AdBlocking,
     hideAppBanners: Boolean,
-    keepAliveWhenHidden: Boolean,
+    stayConnected: Boolean,
+    pauseWhenScreenOff: Boolean,
     pauseOnPowerSave: Boolean,
     update: FormUpdate,
 ) {
@@ -388,10 +389,19 @@ private fun BehaviorSection(
             stringResource(R.string.field_app_banners), hideAppBanners, { on -> update { it.copy(hideAppBanners = on) } },
             summary = stringResource(R.string.field_app_banners_detail),
         )
+        // T8.5: the only Behavior setting that needs a rebuild, since it adds the service's permissions.
         SwitchItem(
-            stringResource(R.string.field_keep_alive), keepAliveWhenHidden, { on -> update { it.copy(keepAliveWhenHidden = on) } },
-            summary = stringResource(R.string.field_keep_alive_detail),
+            stringResource(R.string.field_stay_connected), stayConnected, { on -> update { it.copy(stayConnected = on) } },
+            summary = stringResource(R.string.field_stay_connected_detail),
         )
+        // Without Stay connected a hidden app is paused anyway, so the screen turning off changes nothing.
+        if (stayConnected) {
+            SwitchItem(
+                stringResource(R.string.field_pause_screen_off), pauseWhenScreenOff,
+                { on -> update { it.copy(pauseWhenScreenOff = on) } },
+                summary = stringResource(R.string.field_pause_screen_off_detail),
+            )
+        }
         SwitchItem(
             stringResource(R.string.field_pause_power_save), pauseOnPowerSave, { on -> update { it.copy(pauseOnPowerSave = on) } },
             summary = stringResource(R.string.field_pause_power_save_detail),

@@ -42,11 +42,21 @@ object ProfileCodec {
     fun encode(profile: Profile): String = json.encodeToString(Profile.serializer(), profile)
 
     /**
-     * Profiles written before header modes had only `headerColor`: `"system"`, or a color that was
-     * always used. They get the matching `headerMode`; anything else is returned unchanged.
+     * Upgrades fields older profiles wrote; anything else is returned unchanged. Before header modes
+     * there was only `headerColor`: `"system"`, or a color that was always used; those get the matching
+     * `headerMode`. Before Stay connected there was `keepAliveWhenHidden`, which is dropped: those apps
+     * pause when hidden (T8.5).
      */
     fun upgrade(element: JsonElement): JsonElement {
-        if (element !is JsonObject || "headerMode" in element) return element
+        if (element !is JsonObject) return element
+        val current = if (KEEP_ALIVE in element) JsonObject(element - KEEP_ALIVE) else element
+        return upgradeHeader(current)
+    }
+
+    private const val KEEP_ALIVE = "keepAliveWhenHidden"
+
+    private fun upgradeHeader(element: JsonObject): JsonObject {
+        if ("headerMode" in element) return element
         val header = (element["headerColor"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return element
         val upgraded = element.toMutableMap()
         if (header == Profile.SYSTEM) {
