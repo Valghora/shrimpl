@@ -3,6 +3,9 @@ package com.valghora.shrimpl.webapp
 import android.content.Context
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import androidx.core.view.children
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -77,6 +80,31 @@ class HideElementTest {
         requireNotNull(device.wait(Until.findObject(By.descStartsWith(context.getString(title))), 10_000)) {
             "the ${context.getString(title)} row isn't on screen"
         }.click()
+    }
+
+    /** The bar's view: the one titled as the Hide element pane. */
+    private fun bar(root: View): View? {
+        if (root.accessibilityPaneTitle == context.getString(R.string.menu_hide_element)) return root
+        return (root as? ViewGroup)?.children?.firstNotNullOfOrNull(::bar)
+    }
+
+    @Test
+    fun theBarIsAtMost720DpWideAndCentred() {
+        withProfile(profile()) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                answerPermissionPrompt("^allow$", 5_000)
+                val driver = PageDriver(scenario).also { it.loadTestPage(page, atOrigin = true) }
+                startFromMenu(driver, "#report")
+                scenario.onActivity { activity ->
+                    val view = requireNotNull(bar(activity.window.decorView)) { "no bar" }
+                    val parent = view.parent as View
+                    val density = activity.resources.displayMetrics.density
+                    assertTrue("the bar is ${view.width} px wide", view.width <= (720 * density).toInt())
+                    val centre = (view.left + view.right) / 2
+                    assertTrue("the bar isn't centred", kotlin.math.abs(centre - parent.width / 2) <= 1)
+                }
+            }
+        }
     }
 
     @Test

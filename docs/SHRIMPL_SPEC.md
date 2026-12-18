@@ -78,7 +78,10 @@ binary translation) on any device.
     - state survives configuration changes and process death: user input, open dialogs and menus,
       and the back stack are kept in saved state or a ViewModel;
     - 48 dp touch targets; every icon-only button has a tooltip, on hover, long press and focus,
-      that names its keyboard shortcut where it has one (Settings (Ctrl+,));
+      that names its keyboard shortcut where it has one (Settings (Ctrl+,)); it opens above the
+      button, or below it where above would reach under the status bar or a desktop window's
+      caption bar; a control that is disabled or goes away while focused (the address field during
+      a search) leaves keyboard focus on its page, never on another pane's button;
     - a right-click menu on apps, the same as their long-press menu;
     - app-wide keyboard shortcuts, Ctrl+N new app and Ctrl+, settings (Ctrl alone, key repeat
       ignored), listed in the Keyboard Shortcuts Helper; Tab moves between controls, and Esc
@@ -222,6 +225,7 @@ binary translation) on any device.
   - Changes not saved are discarded on leaving the page; recreating the window (rotation, resize)
     keeps them.
   - Its back arrow leaves the page, in two panes too.
+  - The page closes when its app leaves the list while it is open, from home or anywhere else.
 - R2.4 New app, Update all.
   - "New app" opens the configuration page (R3), titled "Create app". Its tooltip names Ctrl+N.
   - New app, Create and Update all share one design: a filled button with Control corners (R1.5)
@@ -278,7 +282,9 @@ binary translation) on any device.
   - A Website field (URI keyboard, `https://` assumed without a scheme) with a search button beside
     it; the IME action searches too.
   - Text fields everywhere are filled, with Input corners (the website field a Search pill, R1.5) and
-    no outline; typing draws a primary edge, an error a red one with the message below.
+    no outline; typing draws a primary edge, an error a red one with the message below. A field keeps
+    one height whether its label rests in it or sits above the text, so a dialog never resizes when
+    its field is focused.
   - The search button is a circle of the field's height, in the tonal container color.
   - Input that isn't a web address shows an error under the field, before any search.
 - R3.2 Discovery (R9) progress and errors.
@@ -376,6 +382,13 @@ binary translation) on any device.
   - On success: Open and Done, with no build number (build numbers are internal, R11.3). A new app
     from the Create app page instead drops the user back on the app list, after the one-time backup
     prompt (R5.3).
+  - When Android refuses the install because the installed copy is signed with another key (every
+    install method passes on the code `INSTALL_FAILED_UPDATE_INCOMPATIBLE`), the failure reads "Can't
+    update this app" and explains, in place of Android's message, that a different Shrimpl install
+    created the app: import that certificate in Settings (R5.2), or select Fix (R11.7) to uninstall
+    and rebuild it, keeping its settings but not its site data. Fix shows only when Shrimpl has the
+    app's record; without it the text says to uninstall the app and create it again. Try again isn't
+    offered, since it would fail the same way.
 - R3.5 The page layout, shared by the configuration page, the edit page and Settings (R2.5): one
   column and one top bar from the same code, so the pages always match.
   - Beside the list (two panes) the column is at most 720 dp wide, so a description beside a value

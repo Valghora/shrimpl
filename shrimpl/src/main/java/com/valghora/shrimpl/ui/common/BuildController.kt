@@ -52,8 +52,17 @@ sealed interface BuildState {
     /** The system installer needs "Install unknown apps" for Shrimpl (R6.3). */
     data object NeedsUnknownSources : BuildState
 
-    /** [offerSystemInstaller]: Shevery or root stopped working; the system installer can do this one (R6.2). */
-    data class Failed(val message: String, val offerSystemInstaller: Boolean) : BuildState
+    /**
+     * [offerSystemInstaller]: Shevery or root stopped working; the system installer can do this one (R6.2).
+     * [otherKey]: the installed copy is signed with another key, which trying again can't get past
+     * (R3.4); [canFix]: Shrimpl has the app's record, so Fix (R11.7) can uninstall and rebuild it.
+     */
+    data class Failed(
+        val message: String,
+        val offerSystemInstaller: Boolean,
+        val otherKey: Boolean = false,
+        val canFix: Boolean = false,
+    ) : BuildState
 }
 
 /** What a build does: makes a new app, updates an installed one, or installs a known one again. */
@@ -186,6 +195,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
             val single = batchTotal == 1
             var lastInstalled: WebAppRecord? = null
             var offerSystemInstaller = false
+            var otherKey = false
             for ((i, item) in items.withIndex()) {
                 val request = item.request
                 val progress = if (single) null else BatchProgress(batchTotal - items.size + i + 1, batchTotal)
@@ -230,6 +240,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
                     is BuildOutcome.Failed -> {
                         batchFailed = batchFailed + (request.profile.name to outcome.message)
                         offerSystemInstaller = outcome.installMethodUnavailable
+                        otherKey = outcome.otherKey
                         // Its uninstall, if any, is done: trying again only builds.
                         if (single) failedItem = item.copy(uninstallFirst = false)
                     }
@@ -239,7 +250,12 @@ class BuildController(private val container: AppContainer, private val scope: Co
             _state.value = when {
                 !single -> BuildState.BatchDone(batchUpdated, batchFailed, fixed = batchFixing)
                 lastInstalled != null -> BuildState.Done(lastInstalled)
-                batchFailed.isNotEmpty() -> BuildState.Failed(batchFailed.first().second, offerSystemInstaller)
+                batchFailed.isNotEmpty() -> BuildState.Failed(
+                    batchFailed.first().second,
+                    offerSystemInstaller,
+                    otherKey = otherKey,
+                    canFix = otherKey && failedItem?.request?.existing != null,
+                )
                 else -> null
             }
         }
@@ -299,6 +315,13 @@ class BuildController(private val container: AppContainer, private val scope: Co
         val installer = if (withSystemInstaller) container.installers.session else null
         pendingBatch?.let { return runBatch(it, installer) }
         failedItem?.let { runBatch(listOf(it), installer) }
+    }
+
+    /** Fix (R11.7) for the app whose update Android refused as signed with another key (R3.4). */
+    fun fixFailed() {
+        if (job?.isActive == true) return
+        val item = failedItem?.takeIf { it.request.existing != null } ?: return
+        startFix(listOf(item.request))
     }
 
     /** Brings back the system installer's confirmation screen the user left unfinished (R6.5). */

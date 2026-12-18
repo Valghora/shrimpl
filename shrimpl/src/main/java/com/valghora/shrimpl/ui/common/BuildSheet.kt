@@ -46,8 +46,8 @@ import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlinx.coroutines.delay
 
 /**
- * Build progress, result and recovery (docs/SHRIMPL_SPEC.md R3.4, R6.2, R6.3): the stages with the
- * current one spinning, then Open and Done, or the failure with what can be done about it.
+ * Build progress, result and recovery (docs/SHRIMPL_SPEC.md R3.4, R6.2, R6.3, R11.7): the stages with
+ * the current one spinning, then Open and Done, or the failure with what can be done about it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,6 +56,7 @@ fun BuildSheet(
     onCancel: () -> Unit,
     onShowInstaller: () -> Unit,
     onRetry: (withSystemInstaller: Boolean) -> Unit,
+    onFix: () -> Unit,
     onOpen: (String) -> Unit,
     onDone: () -> Unit,
 ) {
@@ -118,16 +119,28 @@ fun BuildSheet(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                         Spacer(Modifier.width(12.dp))
-                        Text(stringResource(R.string.build_title_failed), style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
+                        val title = if (state.otherKey) R.string.build_title_other_key else R.string.build_title_failed
+                        Text(stringResource(title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
                     }
-                    Text(state.message, style = MaterialTheme.typography.bodyMedium)
+                    // Android's own message names a code, not what to do; for another key the sheet says both.
+                    val detail = when {
+                        !state.otherKey -> state.message
+                        state.canFix -> stringResource(R.string.build_other_key_detail)
+                        else -> stringResource(R.string.build_other_key_detail_no_fix)
+                    }
+                    Text(detail, style = MaterialTheme.typography.bodyMedium)
                     if (state.offerSystemInstaller) Text(stringResource(R.string.build_method_unavailable))
                     Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = onDone) { Text(stringResource(R.string.action_close)) }
-                        if (state.offerSystemInstaller) {
-                            OutlinedButton(onClick = { onRetry(true) }, shape = AppShapes.Control) { Text(stringResource(R.string.action_use_system_installer)) }
+                        // Trying again fails the same way every time: Fix is the way forward, when Shrimpl can do it.
+                        if (state.otherKey) {
+                            if (state.canFix) Button(onClick = onFix, shape = AppShapes.Control) { Text(stringResource(R.string.action_fix)) }
+                        } else {
+                            if (state.offerSystemInstaller) {
+                                OutlinedButton(onClick = { onRetry(true) }, shape = AppShapes.Control) { Text(stringResource(R.string.action_use_system_installer)) }
+                            }
+                            Button(onClick = { onRetry(false) }, shape = AppShapes.Control) { Text(stringResource(R.string.action_try_again)) }
                         }
-                        Button(onClick = { onRetry(false) }, shape = AppShapes.Control) { Text(stringResource(R.string.action_try_again)) }
                     }
                 }
             }

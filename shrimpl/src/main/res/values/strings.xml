@@ -163,6 +163,9 @@
     <string name="batch_failed">Couldn\'t update</string>
     <string name="batch_failed_item">%1$s: %2$s</string>
     <string name="build_title_failed">Something went wrong</string>
+    <string name="build_title_other_key">Can\'t update this app</string>
+    <string name="build_other_key_detail">This app was created by a different Shrimpl install, with a signing key that differs from your current certificate, so Android won\'t update it.\n\nIf you have a backup of that certificate, import it in Settings and try again. If you don\'t, select Fix to uninstall and rebuild the app. Your app\'s settings will be preserved, but not its site data.</string>
+    <string name="build_other_key_detail_no_fix">This app was created by a different Shrimpl install, with a signing key that differs from your current certificate, so Android won\'t update it.\n\nIf you have a backup of that certificate, import it in Settings and try again. If you don\'t, uninstall the app and create it again.</string>
     <string name="build_title_permission">Allow Shrimpl to install apps</string>
     <string name="build_permission_detail">Android asks once: turn on \"Allow from this source\" for Shrimpl, then come back.</string>
     <string name="build_method_unavailable">The chosen install method stopped working. The system installer can install this one.</string>

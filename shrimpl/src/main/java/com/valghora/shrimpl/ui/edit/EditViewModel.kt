@@ -54,6 +54,14 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    private val _removed = MutableStateFlow(false)
+
+    /**
+     * The app left Shrimpl's list while this page showed it (R2.3): uninstalled or removed from home,
+     * say. The page closes.
+     */
+    val removed: StateFlow<Boolean> = _removed.asStateFlow()
+
     /** Uninstall finished: offer to forget the web app too. */
 
     val build = BuildController(container, viewModelScope).apply {
@@ -74,8 +82,12 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         // the page shows the new settings; with edits of its own, the page takes just the panel's.
         viewModelScope.launch {
             container.store.records.collect { records ->
-                val saved = records.firstOrNull { it.appId == appId } ?: return@collect
                 val shown = _record.value ?: return@collect
+                val saved = records.firstOrNull { it.appId == appId }
+                if (saved == null) {
+                    _removed.value = true
+                    return@collect
+                }
                 if (saved == shown) return@collect
                 val draft = _draft.value
                 _record.value = saved

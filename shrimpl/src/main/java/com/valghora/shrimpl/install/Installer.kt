@@ -23,8 +23,17 @@ sealed interface InstallResult {
     data object Cancelled : InstallResult
 
     /** [methodUnavailable]: Shevery stopped or root was denied, so the system installer is worth offering (R6.2). */
-    data class Failure(val message: String, val methodUnavailable: Boolean = false) : InstallResult
+    data class Failure(val message: String, val methodUnavailable: Boolean = false) : InstallResult {
+        /**
+         * Android refused the update because the installed copy is signed with another key (R3.4):
+         * every installer passes on the package manager's code, which only this case uses.
+         */
+        val otherKey: Boolean get() = OTHER_KEY_CODE in message
+    }
 }
+
+/** The package manager's code for an update signed with a key that differs from the installed app's. */
+private const val OTHER_KEY_CODE = "INSTALL_FAILED_UPDATE_INCOMPATIBLE"
 
 /** One way to install and uninstall web apps (R1.4, R6.1): the system installer, Shevery or root. */
 interface Installer {
