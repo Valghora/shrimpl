@@ -281,7 +281,9 @@ binary translation) on any device.
   - A Website field (URI keyboard, `https://` assumed without a scheme) with a search button beside
     it; the IME action searches too.
   - Text fields everywhere are filled, with Input corners (the website field a Search pill, R1.5) and
-    no outline; typing draws a primary edge, an error a red one with the message below.
+    no outline; typing draws a primary edge, an error a red one with the message below. A field keeps
+    one height whether its label rests in it or sits above the text, so a dialog never resizes when
+    its field is focused.
   - The search button is a circle of the field's height, in the tonal container color.
   - Input that isn't a web address shows an error under the field, before any search.
 - R3.2 Discovery (R9) progress and errors.

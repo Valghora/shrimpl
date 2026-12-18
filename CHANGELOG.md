@@ -28,6 +28,8 @@
 - When an app can't be updated because a different Shrimpl created it, Shrimpl says so in plain words and offers Fix, in place of Android's error code.
 - Tooltips of buttons at the top of a desktop window open below them instead of under the window's title bar.
 - Searching for a site with Enter no longer opens the Settings button's tooltip.
+- Dialogs with a text field, such as Domains, no longer change size when you select the field.
+- The Hide this? bar in your apps is no wider than it needs to be on a wide window. Update your apps to get this.
 - An app's edit page shows its own icon, and the new one right after you save, instead of another app's or the old one.
 - Uninstalling an app from its edit page no longer closes Shrimpl when the uninstall fails, and an app kept in the list offers Reinstall.
 - Searching for a site no longer hangs on a page that stays busy, and keeps no cookies or site data afterwards.

@@ -203,7 +203,14 @@ class ElementHider(
         private val cancelButton = button(R.string.action_cancel, androidx.appcompat.R.attr.borderlessButtonStyle) { cancel() }
         val hide = button(R.string.hide_action, null) { hide() }
 
-        val view: View = LinearLayout(context).apply {
+        // At most MAX_WIDTH_DP wide, centred, so on a wide window the buttons stay near the words;
+        // measured each time, since the window resizes without recreating the activity.
+        val view: View = object : LinearLayout(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val width = MeasureSpec.getSize(widthMeasureSpec).coerceAtMost(dp(MAX_WIDTH_DP))
+                super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.getMode(widthMeasureSpec)), heightMeasureSpec)
+            }
+        }.apply {
             orientation = LinearLayout.VERTICAL
             updatePadding(left = dp(16), right = dp(16), top = dp(12), bottom = dp(8))
             elevation = dp(3).toFloat()
@@ -247,7 +254,7 @@ class ElementHider(
             if (first) hide.requestFocus()
         }
 
-        fun layoutParams() = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
+        fun layoutParams() = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             setMargins(dp(12), dp(12), dp(12), dp(12))
         }
 
@@ -288,6 +295,9 @@ class ElementHider(
         /** Below this width the bar stacks its buttons, Material's compact window class. */
         const val COMPACT_BELOW_DP = 600
         const val CORNER_DP = 16
+
+        /** The bar's widest: room for the words and the four buttons, no wider. */
+        const val MAX_WIDTH_DP = 720
 
         /** Material's 48 dp touch target (accessibility skill). */
         const val TOUCH_TARGET_DP = 48
