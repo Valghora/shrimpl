@@ -2,9 +2,6 @@ package com.valghora.shrimpl.webapp
 
 import android.os.SystemClock
 import android.view.KeyEvent
-import android.view.View
-import android.view.ViewGroup
-import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -17,8 +14,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The App options hint (docs/TEMPLATE_SPEC.md T5.8): a banner shows across the top after the first page
- * loads, above the page rather than over it, and once dealt with it doesn't show again. It doesn't use
+ * The App options hint (docs/TEMPLATE_SPEC.md T5.8): a card with a "Hint" title shows at the top after
+ * the first page loads, and once dealt with it doesn't show again. It doesn't use
  * [PageDriver], which deals with the hint.
  */
 @RunWith(AndroidJUnit4::class)
@@ -33,15 +30,10 @@ class OptionsHintTest {
     fun okayDismissesTheBannerForGood() {
         SessionPrefs(context).optionsHintSeen = false
         try {
-            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            ActivityScenario.launch(MainActivity::class.java).use {
                 answerPermissionPrompt("^allow$", 5_000)
                 assertTrue("the hint didn't show after the page loaded", device.wait(Until.hasObject(hint), 30_000))
-                val hintBottom = requireNotNull(device.findObject(hint)) { "no hint" }.visibleBounds.bottom
-                instrumentation.waitForIdleSync()
-                scenario.onActivity { activity ->
-                    val page = IntArray(2).also { findWebView(activity.window.decorView)!!.getLocationOnScreen(it) }
-                    assertTrue("the banner covers the page", page[1] >= hintBottom)
-                }
+                assertTrue("the hint has no title", device.hasObject(By.text(context.getString(R.string.options_hint_title))))
                 tapText(context.getString(R.string.options_hint_okay))
                 assertTrue("the hint stayed", device.wait(Until.gone(hint), 10_000))
                 assertTrue("Okay didn't count", SessionPrefs(context).optionsHintSeen)
@@ -73,11 +65,5 @@ class OptionsHintTest {
         } finally {
             SessionPrefs(context).optionsHintSeen = true
         }
-    }
-
-    private fun findWebView(view: View): WebView? {
-        if (view is WebView) return view
-        if (view is ViewGroup) for (i in 0 until view.childCount) findWebView(view.getChildAt(i))?.let { return it }
-        return null
     }
 }

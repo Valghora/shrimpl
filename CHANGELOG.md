@@ -11,7 +11,7 @@
 - New apps start with Hide app banners and Pause in battery saver on.
 - On an app's edit page, a setting that depends on one above it stays in view but greyed out. It says what to turn on first.
 - Your apps' loading bar is thicker and always stands out from the site's header. Update your apps to get this.
-- The hint on how to open App options is now a banner across the top of each app. It follows your device's theme and no longer covers the site. Update your apps to get this.
+- The hint on how to open App options is now a card at the top of each app. It follows your device's theme. Update your apps to get this.
 - Shrimpl and your apps say "long-press" for the gesture that opens a menu.
 - What's new is now the Changelog. It lists the last five versions, each in its own card, with the newest open. Open it any time from Settings, under About.
 - Stay connected replaces Run in background, which couldn't keep a hidden app running. Android pauses a hidden app within seconds. Apps that had Run in background on now pause when hidden.

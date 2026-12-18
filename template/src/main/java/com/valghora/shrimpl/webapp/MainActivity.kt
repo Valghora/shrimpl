@@ -1715,13 +1715,13 @@ class MainActivity : AppCompatActivity() {
     private var optionsHintOffered = false
 
     /**
-     * Shows the App options hint once per app, after its first page loads: a banner across the top that
-     * stays until Okay or the panel opened another way.
+     * Shows the App options hint once per app, after its first page loads: a card floating over the top
+     * of the page that stays until Okay or the panel opened another way.
      */
     private fun offerOptionsHint() {
         if (optionsHintOffered || prefs.optionsHintSeen || isFinishing || isDestroyed) return
         optionsHintOffered = true
-        optionsHint = OptionsHintBanner(this, root, listOf(webView, loadingBar.view), ::optionsHintSeen).also { it.show() }
+        optionsHint = OptionsHintBanner(this, root, ::optionsHintSeen).also { it.show() }
     }
 
     /** The hint was dealt with: it goes, and never shows again in this app. */
