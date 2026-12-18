@@ -13,6 +13,8 @@ Rules for the text and colors of Shrimpl's screens. Settings wording is specifie
 - Settings wording follows R1.6: a switch's label and description stay fixed (the description says
   what it does when on); a choice describes the selected value; descriptions start with a
   present-tense verb; "select", not "tap" or "click".
+- Gestures that open a menu are "right-click" and "touch & hold", as Android writes them: not "long
+  press", "long-press" or "press and hold". In a string resource, write the ampersand as `&amp;`.
 
 ## Color
 

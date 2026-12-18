@@ -138,7 +138,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     keep every such press.
   - Drawn as Android's own menus (`ContextMenuPopup`): the theme's dynamic colors (T3.1), a 16 dp
     container on the surface container color, as wide as its longest item (112 to 280 dp), 48 dp
-    items with 12 dp rounded highlights and a Material Symbols icon each. Long press, right-click
+    items with 12 dp rounded highlights and a Material Symbols icon each. Touch & hold, right-click
     and the keyboard open the same popup, at the finger or pointer, kept inside the window;
     `DesktopWebView` hands the system's context menu call to it, and with the menu left to the site
     the call goes on as WebView's own.
@@ -185,13 +185,13 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     (T6.22); Hidden elements, with a chevron, which closes the panel and opens the Hidden elements
     page (T5.11). All but Site layout are in every app. Zoom is the app's own and isn't sent to
     Shrimpl. Hidden elements is a button, heard with its title.
-  - A hint makes it known: once per app, after its first page loads, a snackbar says "Press and hold
-    anywhere for App options", or with a hardware keyboard, mouse or touchpad "Right-click or press
-    Ctrl+, for App options", with Open, which opens the panel, and a close button (a 48 dp icon button
-    with the tooltip "Close"). It stays until Open, the close button, a swipe, or the panel opened any
-    other way; then it never shows again in that app (kept in `SessionPrefs`, which a new build keeps).
-    Another snackbar replacing it leaves it to show on the next launch. In a wide window it sits at the
-    bottom start. Apps built before it show it once too.
+  - A hint makes it known: once per app, after its first page loads, a Material banner across the top
+    of the page (`OptionsHintBanner`), in the device's theme: a lightbulb and "Hint:" in the theme's
+    primary color, "Hint:" bold, then "Right-click or touch & hold to access live App options from
+    the context menu.", and Okay. It pushes the page and the loading bar down rather than covering
+    them, so it never hides a site's own controls, and screen readers hear it once, as it appears. It
+    stays until Okay or the panel opened any other way; then it never shows again in that app (kept
+    in `SessionPrefs`, which a new build keeps). Apps built before it show it once too.
   - Done closes it. There is no Reset: each change is also saved to the app's edit page in Shrimpl
     (docs/SHRIMPL_SPEC.md R11.9), so the edit page always matches the panel.
   - The panel's changes apply in the app at once, and are sent together when it closes: with Done,
@@ -268,8 +268,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Each row shows the element's label and an X, a 48 dp icon button with the tooltip "Show again",
     which shows the element again and which screen readers hear as "Show again:" and the label.
     Changes apply to the page showing at once, without a reload.
-  - With nothing hidden it says "Nothing is hidden. To hide part of a page, right-click it or press
-    and hold it, then select Hide element.", a polite live region, so it is heard when the last row
+  - With nothing hidden it says "Nothing is hidden. To hide part of a page, right-click it or touch
+    & hold it, then select Hide element.", a polite live region, so it is heard when the last row
     goes.
 ## T6 WebView, routing and media
 

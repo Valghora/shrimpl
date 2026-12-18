@@ -105,7 +105,7 @@
     <string name="context_menu_shrimpl">Shrimpl</string>
     <string name="context_menu_site">Site</string>
     <string name="context_menu_shrimpl_detail">Shows Shrimpl\'s menu on links and images, to copy, open or save them.</string>
-    <string name="context_menu_site_detail">Shows the site\'s own menu on long press and right-click.</string>
+    <string name="context_menu_site_detail">Shows the site\'s own menu on right-click and touch &amp; hold.</string>
     <string name="field_stay_connected">Stay connected</string>
     <string name="field_pause_screen_off">Pause when the screen is off</string>
     <string name="field_pause_power_save">Pause in battery saver</string>
@@ -251,7 +251,7 @@
         <item quantity="one">%d hidden</item>
         <item quantity="other">%d hidden</item>
     </plurals>
-    <string name="hidden_elements_empty">Nothing is hidden. To hide part of the site, open the app, right-click it or press and hold it, then select Hide element.</string>
+    <string name="hidden_elements_empty">Nothing is hidden. To hide part of the site, open the app, right-click it or touch &amp; hold it, then select Hide element.</string>
     <string name="hidden_elements_show_again">Show again</string>
     <!-- Show again as a screen reader hears it; %1$s is the element's label. -->
     <string name="hidden_elements_show_again_named">Show again: %1$s</string>
@@ -273,7 +273,7 @@
     <string name="resolve_on_tap">Selecting fixes first</string>
     <string name="resolve_on_tap_detail">When an app needs an update, fix or reinstall, selecting it does that instead.</string>
     <string name="haptic_feedback">Haptic feedback</string>
-    <string name="haptic_feedback_detail">Vibrates when a long press opens a menu</string>
+    <string name="haptic_feedback_detail">Vibrates when touch &amp; hold opens a menu</string>
     <string name="action_app_options">Options for %1$s</string>
     <string name="action_update_app">Update %1$s</string>
     <string name="action_fix_app">Fix %1$s</string>
@@ -293,7 +293,7 @@
     <string name="step_in_progress">In progress</string>
     <string name="step_not_started">Not started</string>
     <string name="step_failed">Failed</string>
-    <!-- TalkBack's name for a long press on an app in the list: it opens the app's menu. -->
+    <!-- TalkBack's name for touch &amp; hold on an app in the list: it opens the app's menu. -->
     <string name="action_show_options">Show options</string>
     <!-- The preset colors of the color dialog, as TalkBack reads them. -->
     <string name="color_red">Red</string>
