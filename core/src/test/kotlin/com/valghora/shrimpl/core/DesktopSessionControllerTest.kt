@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.core
 
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -60,6 +61,23 @@ class DesktopSessionControllerTest {
         assertEquals(UrlClass.INTERNAL, c.classify("  https://example.com/  "))
     }
 
+    /** T6.19: the network thread passes WebView's parsed parts; they classify as the whole URL does. */
+    @Test
+    fun parsedPartsClassifyAsTheWholeUrl() {
+        val c = controller()
+        listOf(
+            "https://example.com/app", "HTTPS://EXAMPLE.GG/invite", "http://example.com.", "https://cdn.exampleapp.com/x",
+            "https://notexample.com/", "https://example.com.evil.example/", "https://accounts.google.com/o/oauth2",
+            "https://elsewhere.example/", "about:blank", "blob:https://example.com/1", "mailto:a@b.c", "ftp://example.com/f",
+        ).forEach { url ->
+            val uri = java.net.URI(url)
+            assertEquals(url, c.classify(url), c.classify(uri.scheme, uri.host))
+        }
+        assertEquals(UrlClass.BLOCKED, c.classify(null, "example.com"))
+        assertEquals(UrlClass.BLOCKED, c.classify("https", null))
+        assertEquals(UrlClass.BLOCKED, c.classify("https", "."))
+    }
+
     @Test
     fun rejectsLookAlikeHosts() {
         val c = controller()
@@ -104,53 +122,98 @@ class DesktopSessionControllerTest {
         assertEquals(UrlClass.BLOCKED, c.classify("https:///path-only"))
     }
 
-    // ----- Text zoom -----
+    // ----- Zoom -----
 
     @Test
     fun zoomDefaultsAndSteps() {
         val store = FakeZoomStore()
         val c = controller(store)
-        assertEquals(100, c.textZoom)
+        assertEquals(100, c.zoom)
         assertEquals(110, c.zoomIn())
+        assertEquals(125, c.zoomIn())
+        assertEquals(110, c.zoomOut())
         assertEquals(100, c.zoomOut())
         assertEquals(90, c.zoomOut())
         assertEquals(100, c.resetZoom())
-        assertEquals(listOf(110, 100, 90), store.saves)
+        assertEquals(listOf(110, 125, 110, 100, 90), store.saves)
         assertEquals("reset forgets the zoom", null, store.stored)
     }
 
     @Test
-    fun textFollowsTheSystemFontSizeUntilTheUserZooms() {
-        val store = FakeZoomStore()
-        val c = DesktopSessionController(store, FakeUaStore(), fixture, fontScalePercent = 130)
-        assertEquals("starts at the font size", 130, c.textZoom)
-        assertEquals("follows a change", 150, c.fontScaleChanged(150))
-        assertEquals("115 % snaps to the nearest step", 120, c.fontScaleChanged(115))
-        assertEquals(130, c.zoomIn())
-        assertEquals("a zoom the user chose wins", 130, c.fontScaleChanged(200))
-        assertEquals("reset goes back to the font size", 200, c.resetZoom())
-        assertEquals("and follows it again", 100, c.fontScaleChanged(100))
+    fun theZoomLevelsAreADesktopBrowsers() {
+        val c = controller(FakeZoomStore(50))
+        val levels = mutableListOf(c.zoom)
+        while (c.canZoomIn) levels += c.zoomIn()
+        assertEquals(listOf(50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300), levels)
     }
 
     @Test
-    fun aSavedZoomWinsOverTheFontSize() {
-        assertEquals(90, DesktopSessionController(FakeZoomStore(90), FakeUaStore(), fixture, fontScalePercent = 150).textZoom)
+    fun textFollowsTheSystemFontSizeAndTheZoomOnlyInAnOverview() {
+        val c = DesktopSessionController(FakeZoomStore(), FakeUaStore(), fixture, fontScalePercent = 130)
+        assertEquals("starts at the font size", 130, c.textZoom(overview = false))
+        c.fontScaleChanged(115)
+        assertEquals("115 % snaps to the nearest 10", 120, c.textZoom(overview = false))
+        c.zoomIn()
+        c.zoomIn()
+        assertEquals("a window-width page zooms whole, not its text", 120, c.textZoom(overview = false))
+        assertEquals("an overview zooms its text", 150, c.textZoom(overview = true))
+        c.fontScaleChanged(200)
+        assertEquals("the font size still counts after a zoom", 250, c.textZoom(overview = true))
     }
 
     @Test
-    fun zoomClampsAtBounds() {
+    fun aSavedZoomIsKept() {
+        assertEquals(150, DesktopSessionController(FakeZoomStore(150), FakeUaStore(), fixture, fontScalePercent = 200).zoom)
+    }
+
+    @Test
+    fun zoomStopsAtTheLimits() {
         val high = controller(FakeZoomStore(300))
+        assertFalse(high.canZoomIn)
+        assertTrue(high.canZoomOut)
         assertEquals(300, high.zoomIn())
         val low = controller(FakeZoomStore(50))
+        assertFalse(low.canZoomOut)
         assertEquals(50, low.zoomOut())
     }
 
     @Test
-    fun invalidStoredZoomSnapsToNearestStep() {
-        assertEquals(120, controller(FakeZoomStore(123)).textZoom)
-        assertEquals(130, controller(FakeZoomStore(125)).textZoom)
-        assertEquals(300, controller(FakeZoomStore(1000)).textZoom)
-        assertEquals(50, controller(FakeZoomStore(-5)).textZoom)
+    fun anUnchangedZoomIsNotSaved() {
+        val store = FakeZoomStore(300)
+        val c = controller(store)
+        c.zoomIn()
+        c.zoomIn()
+        assertEquals(emptyList<Int>(), store.saves)
+    }
+
+    @Test
+    fun scrollZoomStepsOneLevelPerWholeNotch() {
+        val store = FakeZoomStore()
+        val c = controller(store)
+        assertEquals(null, c.scrollZoom(0.4f))
+        assertEquals(null, c.scrollZoom(0.4f))
+        assertEquals("the third event completes a notch", 110, c.scrollZoom(0.4f))
+        assertEquals("two notches at once", 150, c.scrollZoom(2f))
+        assertEquals(null, c.scrollZoom(-0.5f))
+        assertEquals("a change of direction starts again", 125, c.scrollZoom(-0.6f))
+        assertEquals("past the limit stops at it", 50, c.scrollZoom(-20f))
+        assertEquals(listOf(110, 150, 125, 50), store.saves)
+    }
+
+    @Test
+    fun scrollZoomAtTheLimitChangesNothing() {
+        val store = FakeZoomStore(300)
+        val c = controller(store)
+        assertEquals(null, c.scrollZoom(1f))
+        assertEquals(emptyList<Int>(), store.saves)
+    }
+
+    @Test
+    fun aStoredZoomSnapsToTheNearestLevel() {
+        assertEquals(125, controller(FakeZoomStore(120)).zoom)
+        assertEquals("a tie takes the lower", 67, controller(FakeZoomStore(71)).zoom)
+        assertEquals(300, controller(FakeZoomStore(1000)).zoom)
+        assertEquals(50, controller(FakeZoomStore(-5)).zoom)
         assertEquals(100, DesktopSessionController.snapZoom(null))
     }
 
@@ -216,67 +279,67 @@ class DesktopSessionControllerTest {
     fun mapsHitTypesToMenuActions() {
         val c = controller()
         val options = MenuAction.APP_OPTIONS
-        assertEquals(listOf(options, MenuAction.COPY_LINK, MenuAction.OPEN_LINK), c.contextMenuActions(HitType.ANCHOR))
+        val hide = MenuAction.HIDE_ELEMENT
+        assertEquals(listOf(options, MenuAction.COPY_LINK, MenuAction.OPEN_LINK, hide), c.contextMenuActions(HitType.ANCHOR))
         assertEquals(
-            listOf(options, MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE),
+            listOf(options, MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE, hide),
             c.contextMenuActions(HitType.IMAGE_ANCHOR),
         )
-        assertEquals(listOf(options, MenuAction.SAVE_IMAGE), c.contextMenuActions(HitType.IMAGE))
+        assertEquals(listOf(options, MenuAction.SAVE_IMAGE, hide), c.contextMenuActions(HitType.IMAGE))
         assertTrue("no menu, so the page has the press", c.contextMenuActions(HitType.OTHER).isEmpty())
+        assertEquals(listOf(options, hide), c.emptySpaceMenuActions())
     }
 
     // ----- App options (T5.8) -----
 
     @Test
-    fun appOptionsOfferDesktopSiteOnlyWithTheToggle() {
+    fun appOptionsOfferSiteLayoutFirstOnlyWithTheToggle() {
         val c = controller()
+        val rest = listOf(AppOption.ZOOM, AppOption.DARK_MODE, AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.HIDDEN_ELEMENTS)
         assertEquals(
-            listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DESKTOP_SITE, AppOption.DARK_MODE, AppOption.LINK_MENU),
+            listOf(AppOption.SITE_LAYOUT) + rest,
             c.appOptions(uaToggle = true),
         )
         assertEquals(
-            listOf(AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.DARK_MODE, AppOption.LINK_MENU),
+            rest,
             c.appOptions(uaToggle = false),
+        )
+        assertEquals(
+            "Page, then Blocking",
+            listOf(AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.BLOCKING, AppOptionGroup.BLOCKING, AppOptionGroup.BLOCKING),
+            c.appOptions(uaToggle = true).map { it.group },
         )
     }
 
     @Test
-    fun theDarkModeSwitchFollowsTheDeviceWhenSetToMatchIt() {
-        assertTrue(DarkMode.SYSTEM.isOn(deviceDark = true))
-        assertFalse(DarkMode.SYSTEM.isOn(deviceDark = false))
-        assertTrue(DarkMode.DARK.isOn(deviceDark = false))
-        assertFalse(DarkMode.LIGHT.isOn(deviceDark = true))
-        assertEquals(DarkMode.SYSTEM, DarkMode.of(on = true, deviceDark = true))
-        assertEquals(DarkMode.SYSTEM, DarkMode.of(on = false, deviceDark = false))
-        assertEquals(DarkMode.DARK, DarkMode.of(on = true, deviceDark = false))
-        assertEquals(DarkMode.LIGHT, DarkMode.of(on = false, deviceDark = true))
-    }
-
-    @Test
-    fun theLinkMenuChoiceOverridesTheProfile() {
-        val c = DesktopSessionController(FakeZoomStore(), FakeUaStore(), fixture, optionStore = UnsavedOptions())
-        assertTrue(c.linkMenuOn(profileDefault = true))
-        assertFalse(c.linkMenuOn(profileDefault = false))
-        c.chooseLinkMenu(true)
-        assertTrue(c.linkMenuOn(profileDefault = false))
-        c.chooseLinkMenu(false)
-        assertFalse(c.linkMenuOn(profileDefault = true))
+    fun theDarkModeSwitchIsOnOnlyForDarkWhateverTheDevice() {
+        assertTrue(DarkMode.DARK.isOn())
+        assertFalse(DarkMode.LIGHT.isOn())
+        assertFalse("an older build's follow-the-device is off", DarkMode.SYSTEM.isOn())
+        assertEquals(DarkMode.DARK, DarkMode.of(on = true))
+        assertEquals(DarkMode.LIGHT, DarkMode.of(on = false))
     }
 
     @Test
     fun aNewBuildForgetsThePanelsChoices() {
         val ua = FakeUaStore(userChoice = UaMode.DESKTOP)
-        val options = UnsavedOptions(linkMenuChoice = true, optionsBuild = 3, adBlockingChoice = AdBlocking.ADS, darkModeChoice = DarkMode.DARK, appBannersChoice = true)
+        val options = UnsavedOptions(
+            optionsBuild = 3,
+            adBlockingChoice = AdBlocking.ADS,
+            darkModeChoice = DarkMode.DARK,
+            appBannersChoice = true,
+            hiddenElementsChoice = listOf(HiddenElement("#ad", "Ad")),
+        )
         val c = DesktopSessionController(FakeZoomStore(), ua, fixture, optionStore = options)
         c.startBuild(3)
         assertEquals(UaMode.DESKTOP, ua.userChoice)
-        assertEquals(true, options.linkMenuChoice)
+        assertEquals(AdBlocking.ADS, options.adBlockingChoice)
         c.startBuild(4)
         assertNull(ua.userChoice)
-        assertNull(options.linkMenuChoice)
         assertNull(options.adBlockingChoice)
         assertNull(options.darkModeChoice)
         assertNull(options.appBannersChoice)
+        assertNull(options.hiddenElementsChoice)
         assertEquals(4L, options.optionsBuild)
     }
 
@@ -474,33 +537,6 @@ class DesktopSessionControllerTest {
         )
         val errors = controller(config = config).validateShortcuts()
         assertEquals(listOf("APP_SHORTCUTS 'Window clash' collides with built-in NEW_WINDOW"), errors)
-    }
-
-    // ----- Colors -----
-
-    @Test
-    fun parsesHexColors() {
-        assertEquals(0x1E1F22, DesktopSessionController.parseHex("#1E1F22"))
-        assertEquals(0xFFFFFF, DesktopSessionController.parseHex("#ffffff"))
-        assertNull(DesktopSessionController.parseHex("1E1F22"))
-        assertNull(DesktopSessionController.parseHex("#FFF"))
-        assertNull(DesktopSessionController.parseHex("#GGGGGG"))
-        assertNull(DesktopSessionController.parseHex(""))
-    }
-
-    @Test
-    fun classifiesDarkAndLightColors() {
-        assertTrue(DesktopSessionController.isDarkColor("#1E1F22"))
-        assertTrue(DesktopSessionController.isDarkColor("#000000"))
-        assertTrue(DesktopSessionController.isDarkColor("#5865F2"))
-        assertFalse(DesktopSessionController.isDarkColor("#FFFFFF"))
-        assertFalse(DesktopSessionController.isDarkColor("#FFEB3B"))
-        assertFalse(DesktopSessionController.isDarkColor("#777777"))
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun isDarkColorRejectsInvalidHex() {
-        DesktopSessionController.isDarkColor("nope")
     }
 
     @Test

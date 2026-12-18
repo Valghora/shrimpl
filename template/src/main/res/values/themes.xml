@@ -3,4 +3,14 @@
     <style name="Theme.Wrapper" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/header_surface</item>
     </style>
+
+    <!-- T6.21: what the WebView reports to the page as prefers-color-scheme, for the app's Dark mode;
+         the app's own screens keep the device's theme. -->
+    <style name="ThemeOverlay.Wrapper.SiteLight" parent="">
+        <item name="android:isLightTheme">true</item>
+    </style>
+
+    <style name="ThemeOverlay.Wrapper.SiteDark" parent="">
+        <item name="android:isLightTheme">false</item>
+    </style>
 </resources>

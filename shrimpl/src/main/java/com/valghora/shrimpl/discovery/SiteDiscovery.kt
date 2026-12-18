@@ -25,9 +25,17 @@ import com.valghora.shrimpl.testing.TestMode
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.SSLException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -58,10 +66,11 @@ class SiteDiscovery(private val context: Context) {
      * [DiscoveryException] for an address that isn't one, and [SearchFailure] with
      * the failed stage and a message for the user when the site can't be read.
      */
-    suspend fun discover(input: String, onStage: suspend (Stage) -> Unit = {}): Discovered {
+    suspend fun discover(input: String, onStage: suspend (Stage) -> Unit = {}): Discovered = coroutineScope {
         val url = normalizeUrl(input) ?: throw DiscoveryException("Enter a valid web address")
         TestMode.search(url)?.let { playBack(it, onStage) }
-        val desktopAgent = RenderedPass.desktopUserAgent(WebSettings.getDefaultUserAgent(context))
+        // The first call can load the WebView provider: not on the caller's (main) thread.
+        val desktopAgent = withContext(Dispatchers.IO) { RenderedPass.desktopUserAgent(WebSettings.getDefaultUserAgent(context)) }
         val network = Network(desktopAgent)
 
         // ----- Static pass -----
@@ -82,26 +91,36 @@ class SiteDiscovery(private val context: Context) {
         val staticPage = HtmlHead.parse(document.body.decodeToString(), document.finalUrl)
 
         onStage(Stage.READING_MANIFEST)
-        var manifestUrl = HtmlHead.manifestUrl(staticPage)
-        var manifest = manifestUrl?.let { fetchManifest(network, it) }
+        val staticManifestUrl = HtmlHead.manifestUrl(staticPage)
+        // The manifest loads while the hidden browser visits; nothing in between needs it.
+        val staticManifest = async { staticManifestUrl?.let { fetchManifest(network, it) } }
 
         // ----- Rendered pass (R9.3) -----
         // At most 20 seconds over three visits; if they fail, the static result stands.
         onStage(Stage.CHECKING_PAGE)
         val rendered = RenderedPass(context)
-        val desktop = rendered.visit(url, RenderedPass.Mode.DESKTOP_LIGHT, DESKTOP_TIMEOUT_MS)
-        if (refused && (desktop == null || (desktop.errorStatus ?: 0) >= HTTP_ERROR)) {
-            throw SearchFailure(Stage.CHECKING_PAGE, context.getString(R.string.search_denied))
+        // The three visits share cookies, so a bot challenge passed once lets the others in; none outlive the search.
+        val (desktop, dark, webview) = try {
+            val desktop = rendered.visit(url, RenderedPass.Mode.DESKTOP_LIGHT, DESKTOP_TIMEOUT_MS)
+            if (refused && (desktop == null || (desktop.errorStatus ?: 0) >= HTTP_ERROR)) {
+                throw SearchFailure(Stage.CHECKING_PAGE, context.getString(R.string.search_denied))
+            }
+            // The dark and phone visits don't depend on each other, so they run side by side.
+            val dark = async { desktop?.let { rendered.visit(it.finalUrl ?: url, RenderedPass.Mode.DESKTOP_DARK, SECONDARY_TIMEOUT_MS) } }
+            val webview = async { rendered.visit(url, RenderedPass.Mode.WEBVIEW, SECONDARY_TIMEOUT_MS) }
+            Triple(desktop, dark.await(), webview.await())
+        } finally {
+            withContext(NonCancellable) { rendered.forget() }
         }
-        val dark = desktop?.let { rendered.visit(it.finalUrl ?: url, RenderedPass.Mode.DESKTOP_DARK, SECONDARY_TIMEOUT_MS) }
-        val webview = rendered.visit(url, RenderedPass.Mode.WEBVIEW, SECONDARY_TIMEOUT_MS)
         val page = desktop?.page ?: staticPage
+        var manifestUrl = staticManifestUrl
+        var manifest = staticManifest.await()
         if (manifestUrl == null) {
             // Some single-page apps add the manifest link from script.
             manifestUrl = HtmlHead.manifestUrl(page)
             manifest = manifestUrl?.let { fetchManifest(network, it) }
         }
-        val signals = withContext(Dispatchers.IO) { runInterruptible { scanScripts(network, desktop) } }
+        val signals = scanScripts(network, desktop)
 
         val evidence = Evidence(
             desktop = Visit(
@@ -130,7 +149,7 @@ class SiteDiscovery(private val context: Context) {
         val sources = object : IconSources {
             override fun fetch(url: String) = network.bodyOrNull(url)
         }
-        return withContext(Dispatchers.IO) {
+        withContext(Dispatchers.IO) {
             runInterruptible {
                 val draft = Discovery.draft(evidence, url, data.psl, sources)
                 // R10.1: the Website option, also when the best icon was a brand glyph. Stored small.
@@ -159,7 +178,7 @@ class SiteDiscovery(private val context: Context) {
         throw SearchFailure(Stage.entries[test.stage], context.getString(message))
     }
 
-    /** R3.2: what a failed page load says, by what went wrong. */
+    /** What a failed page load says (R3.2), by what went wrong. */
     private fun loadFailure(e: IOException): Int = when {
         offline() -> R.string.search_offline
         e is UnknownHostException -> R.string.search_not_found
@@ -168,7 +187,7 @@ class SiteDiscovery(private val context: Context) {
         else -> R.string.search_not_loaded
     }
 
-    /** R3.2: what an error status says; null when the page loaded (or for 403, decided later). */
+    /** What an error status says (R3.2); null when the page loaded (or for 403, decided later). */
     private fun httpFailure(status: Int): Int? = when {
         status < HTTP_ERROR || status == HTTP_FORBIDDEN -> null
         status == HTTP_NOT_FOUND -> R.string.search_not_found
@@ -193,18 +212,38 @@ class SiteDiscovery(private val context: Context) {
         }
     }
 
-    /** Signals from inline scripts and up to [SCRIPT_BUDGET_BYTES] of the page's script files. */
-    private fun scanScripts(network: Network, visit: RenderedVisit?): Map<String, Boolean> {
-        if (visit == null) return emptyMap()
-        val found = ScriptSignals.scan(visit.inlineScripts).toMutableSet()
-        var budget = SCRIPT_BUDGET_BYTES
-        for (scriptUrl in visit.scriptUrls) {
-            if (budget <= 0 || found.size == ScriptSignals.PATTERNS.size) break
-            val body = network.bodyOrNull(scriptUrl, maxBytes = minOf(budget, Network.MAX_BYTES)) ?: continue
-            budget -= body.size
-            found += ScriptSignals.scan(body.decodeToString())
+    /**
+     * Signals from inline scripts and up to [SCRIPT_BUDGET_BYTES] of the page's script files, fetched
+     * [PARALLEL_FETCHES] at a time. Each fetch reserves its most from the budget before it starts and
+     * gives back what it didn't use, so the fetches together never pass it.
+     */
+    private suspend fun scanScripts(network: Network, visit: RenderedVisit?): Map<String, Boolean> = coroutineScope {
+        if (visit == null) return@coroutineScope emptyMap()
+        val found = Collections.synchronizedSet(ScriptSignals.scan(visit.inlineScripts).toMutableSet())
+        val budget = AtomicInteger(SCRIPT_BUDGET_BYTES)
+        val slots = Semaphore(PARALLEL_FETCHES)
+        visit.scriptUrls.map { scriptUrl ->
+            async(Dispatchers.IO) {
+                slots.withPermit {
+                    if (found.size == ScriptSignals.PATTERNS.size) return@withPermit
+                    val reserved = reserve(budget, Network.MAX_BYTES)
+                    if (reserved <= 0) return@withPermit
+                    val body = runInterruptible { network.bodyOrNull(scriptUrl, maxBytes = reserved) }
+                    budget.addAndGet(reserved - (body?.size ?: 0))
+                    body?.let { found += ScriptSignals.scan(it.decodeToString()) }
+                }
+            }
+        }.awaitAll()
+        ScriptSignals.PATTERNS.keys.associateWith { it in found }
+    }
+
+    /** Takes up to [most] bytes from [budget]; returns how many it took. */
+    private fun reserve(budget: AtomicInteger, most: Int): Int {
+        while (true) {
+            val left = budget.get()
+            val take = minOf(left, most)
+            if (take <= 0 || budget.compareAndSet(left, left - take)) return take
         }
-        return ScriptSignals.PATTERNS.keys.associateWith { it in found }
     }
 
     private suspend fun fetchManifest(network: Network, manifestUrl: String): JsonObject? = withContext(Dispatchers.IO) {
@@ -225,6 +264,9 @@ class SiteDiscovery(private val context: Context) {
         private const val MANIFEST_MAX_BYTES = 512 * 1024
         /** Scripts get their own 20 MB budget: large web apps keep their API calls in big bundles. */
         private const val SCRIPT_BUDGET_BYTES = 20 * 1024 * 1024
+
+        /** Script files fetched at once: enough to overlap round trips without crowding a slow link. */
+        private const val PARALLEL_FETCHES = 4
 
         /** "example.com" -> "https://example.com"; http is upgraded; null if it isn't a web address. */
         fun normalizeUrl(input: String): String? {

@@ -17,7 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Whole drafts for three real sites and a made-up one. The real fixtures were recorded from the
+ * Whole drafts (R9.2) for three real sites and a made-up one. The real fixtures were recorded from the
  * original Python discovery tool, before it was replaced by these rules: the evidence its collector
  * saw, every response it fetched, and its draft. The expectations have since moved with the rules:
  * brand colors for the icon background, simple-icons looked up by name, and no header color.

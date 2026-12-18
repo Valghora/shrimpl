@@ -42,3 +42,5 @@ in `.claude/references/claude-android-ninja/` (Apache 2.0; kept current by
   (`enableAccessibilityChecks()` from `ui-test-junit4-accessibility`) don't run under Robolectric; they
   flag nothing, not even an unlabelled 10 dp button (docs/TESTING.md, "Robolectric"). The reference's Espresso
   checks and Accessibility Scanner need a device; TalkBack checks happen on the owner's devices.
+- Google's Accessibility Test Framework does run on the emulator, in `AccessibilityChecksTest`
+  (`shrimpl/src/androidTest`, the Emulator workflow): a new screen or dialog gets a case there.

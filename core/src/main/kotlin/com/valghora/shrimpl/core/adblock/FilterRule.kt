@@ -27,17 +27,35 @@ internal sealed class FilterRule {
         val important: Boolean,
         /** `$popup`: the rule is about a window the page opens, not its requests (T6.20). */
         val popup: Boolean = false,
+        /** A `/…/` rule's expression, compiled once when [parse] checked it; other patterns wait for a request. */
+        precompiled: Regex? = null,
     ) : FilterRule() {
-        /** The pattern as a regular expression, built the first time the rule meets a request. */
+        /**
+         * The pattern as a regular expression, built the first time the rule meets a request: most rules
+         * never do, so a list isn't compiled rule by rule at every start.
+         */
         @Volatile
-        private var compiled: Regex? = null
+        private var compiled: Regex? = precompiled
+
+        /** Whether [compiled] exists yet; for tests. */
+        internal val isCompiled: Boolean get() = compiled != null
 
         fun matches(request: FilterEngine.Request): Boolean {
             if (thirdParty != null && thirdParty != request.thirdParty) return false
             if (includeDomains.isNotEmpty() && includeDomains.none { onDomain(request.pageHost, it) }) return false
             if (excludeDomains.any { onDomain(request.pageHost, it) }) return false
-            val regex = compiled ?: toRegex(text, matchCase).also { compiled = it }
+            val regex = compiled ?: compile().also { compiled = it }
             return regex.containsMatchIn(if (matchCase) request.url else request.lower)
+        }
+
+        /**
+         * [toRegex] escapes everything but letters and digits, which Java always reads as literals, so
+         * this can't fail; should it ever, on WebView's network thread, the rule matches nothing.
+         */
+        private fun compile(): Regex = try {
+            toRegex(text, matchCase)
+        } catch (_: IllegalArgumentException) {
+            NEVER
         }
     }
 
@@ -94,9 +112,17 @@ internal sealed class FilterRule {
             if (exception && options.isEmpty()) {
                 HOST_RULE.matchEntire(pattern)?.let { return Host(it.groupValues[1].lowercase(), exception) }
             }
-            if (!isRegexRule(pattern) && runCatching { toRegex(pattern, matchCase) }.isFailure) return null
-            if (isRegexRule(pattern) && runCatching { Regex(pattern.substring(1, pattern.length - 1)) }.isFailure) return null
-            return Pattern(pattern, exception, thirdParty, include, exclude, matchCase, important, popup)
+            // Only a `/…/` rule can fail to compile: it is compiled here, once, and kept.
+            val precompiled = if (isRegexRule(pattern)) {
+                try {
+                    toRegex(pattern, matchCase)
+                } catch (_: IllegalArgumentException) {
+                    return null
+                }
+            } else {
+                null
+            }
+            return Pattern(pattern, exception, thirdParty, include, exclude, matchCase, important, popup, precompiled)
         }
 
         /** The pattern and its options; a `$` inside a regular expression rule isn't an options mark. */
@@ -157,6 +183,9 @@ internal sealed class FilterRule {
         }
 
         private val ELEMENT_HIDING = Regex("#[@?$%]?#")
+
+        /** Matches nothing: a pattern that unexpectedly fails to compile. */
+        private val NEVER = Regex("(?!)")
         private val HOST_RULE = Regex("""\|\|([a-z0-9][a-z0-9.-]*[a-z0-9])\^""", RegexOption.IGNORE_CASE)
     }
 }

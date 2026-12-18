@@ -2,9 +2,11 @@ package com.valghora.shrimpl.core.profile
 
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
+import com.valghora.shrimpl.core.HexColor
 import com.valghora.shrimpl.core.Modifier
 import com.valghora.shrimpl.core.ShortcutSpec
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.adblock.HiddenElement
 
 /** One keyboard shortcut as typed in the form: a label, a key ("K", "F2", "KEYCODE_SLASH") and modifiers. */
 data class ShortcutRow(val label: String = "", val key: String = "", val modifiers: Set<Modifier> = setOf(Modifier.CTRL))
@@ -36,6 +38,8 @@ data class ProfileForm(
     val adBlocking: AdBlocking,
     val darkMode: DarkMode,
     val hideAppBanners: Boolean,
+    /** What the app hides (T5.10): the edit page can show elements again, never add one. */
+    val hiddenElements: List<HiddenElement>,
     val defaultWidth: String,
     val defaultHeight: String,
     val minWidth: String,
@@ -85,6 +89,7 @@ data class ProfileForm(
             adBlocking = adBlocking,
             darkMode = darkMode,
             hideAppBanners = hideAppBanners,
+            hiddenElements = hiddenElements,
             defaultWindowDp = WindowSize(
                 dimension("defaultWindowDp", defaultWidth, base.defaultWindowDp.width),
                 dimension("defaultWindowDp", defaultHeight, base.defaultWindowDp.height),
@@ -137,6 +142,7 @@ data class ProfileForm(
             adBlocking = profile.adBlocking,
             darkMode = profile.darkMode,
             hideAppBanners = profile.hideAppBanners,
+            hiddenElements = profile.hiddenElements,
             defaultWidth = profile.defaultWindowDp.width.toString(),
             defaultHeight = profile.defaultWindowDp.height.toString(),
             minWidth = profile.minWindowDp.width.toString(),
@@ -146,15 +152,7 @@ data class ProfileForm(
         )
 
         /** "#abc", "abc123" or "#ABC123" -> "#ABC123"; anything else is kept for the validator to reject. */
-        fun color(text: String): String {
-            val t = text.trim().removePrefix("#")
-            return when {
-                t.isEmpty() -> ""
-                Regex("[0-9a-fA-F]{3}").matches(t) -> "#" + t.map { "$it$it" }.joinToString("").uppercase()
-                Regex("[0-9a-fA-F]{6}").matches(t) -> "#" + t.uppercase()
-                else -> text.trim()
-            }
-        }
+        fun color(text: String): String = if (text.isBlank()) "" else HexColor.normalize(text) ?: text.trim()
 
         /** "k" -> "KEYCODE_K", "f2" -> "KEYCODE_F2", "keycode_slash" -> "KEYCODE_SLASH"; null if it can't be a key. */
         fun keyName(text: String): String? {

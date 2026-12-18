@@ -143,6 +143,13 @@
         <item quantity="one">Update %1$d app?</item>
         <item quantity="other">Update %1$d apps?</item>
     </plurals>
+    <string name="recovered_title">Rebuild %1$s?</string>
+    <plurals name="recovered_title_many">
+        <item quantity="one">Rebuild %1$d app?</item>
+        <item quantity="other">Rebuild %1$d apps?</item>
+    </plurals>
+    <string name="recovered_text">Shrimpl found %1$s on this device after Shrimpl was reinstalled, but can\'t tell that Shrimpl made it, since any app can take its place. Rebuild it only if you know this app.</string>
+    <string name="recovered_text_many">Shrimpl found these apps on this device after Shrimpl was reinstalled, but can\'t tell that Shrimpl made them, since any app can take their place: %1$s. Rebuild them only if you know these apps.</string>
     <string name="update_all_text">Android will ask you for permission to perform each update. To update your apps without prompts, switch your installation method to Shevery or Root via Settings.</string>
     <string name="build_title_updating">Updating %1$s (%2$d of %3$d)…</string>
     <plurals name="batch_fixed">
@@ -156,6 +163,9 @@
     <string name="batch_failed">Couldn\'t update</string>
     <string name="batch_failed_item">%1$s: %2$s</string>
     <string name="build_title_failed">Something went wrong</string>
+    <string name="build_title_other_key">Can\'t update this app</string>
+    <string name="build_other_key_detail">This app was created by a different Shrimpl install, with a signing key that differs from your current certificate, so Android won\'t update it.\n\nIf you have a backup of that certificate, import it in Settings and try again. If you don\'t, select Fix to uninstall and rebuild the app. Your app\'s settings will be preserved, but not its site data.</string>
+    <string name="build_other_key_detail_no_fix">This app was created by a different Shrimpl install, with a signing key that differs from your current certificate, so Android won\'t update it.\n\nIf you have a backup of that certificate, import it in Settings and try again. If you don\'t, uninstall the app and create it again.</string>
     <string name="build_title_permission">Allow Shrimpl to install apps</string>
     <string name="build_permission_detail">Android asks once: turn on \"Allow from this source\" for Shrimpl, then come back.</string>
     <string name="build_method_unavailable">The chosen install method stopped working. The system installer can install this one.</string>
@@ -230,6 +240,20 @@
     <string name="notice_caution">Caution</string>
     <string name="notice_error">Error</string>
     <string name="field_pause_power_save_detail">Pauses the site while battery saver is on. Saves battery, but notifications don\'t arrive until you open the app again.</string>
+    <!-- Hidden elements (SHRIMPL_SPEC R3.3): what the app hides with Hide element (TEMPLATE_SPEC T5.10). -->
+    <string name="field_hidden_elements">Hidden elements</string>
+    <string name="hidden_elements_none">None</string>
+    <plurals name="hidden_elements_count">
+        <item quantity="one">%d hidden</item>
+        <item quantity="other">%d hidden</item>
+    </plurals>
+    <string name="hidden_elements_empty">Nothing is hidden. To hide part of the site, open the app, right-click it or press and hold it, then select Hide element.</string>
+    <string name="hidden_elements_show_again">Show again</string>
+    <!-- Show again as a screen reader hears it; %1$s is the element's label. -->
+    <string name="hidden_elements_show_again_named">Show again: %1$s</string>
+    <string name="hidden_elements_show_all">Show all again</string>
+    <string name="hidden_elements_show_all_title">Show every hidden element again?</string>
+    <string name="hidden_elements_show_all_confirm">Show all</string>
     <string name="request_root">Request Root</string>
     <string name="request_shevery">Request Shevery</string>
     <string name="request_root_failed">Failed to acquire root</string>

@@ -12,42 +12,44 @@ import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.FilterList
+import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.adblock.HiddenElements
 import com.valghora.shrimpl.core.records.AppOptionsSync
+import com.valghora.shrimpl.core.records.BuilderIdentity
 import com.valghora.shrimpl.core.records.LiveSettings
 import java.util.concurrent.Executors
 
 /**
  * The app's link to the Shrimpl that built it: tells it what the App options panel changed
  * (docs/TEMPLATE_SPEC.md T5.8), so the app's edit page in Shrimpl shows it (docs/SHRIMPL_SPEC.md R11.9),
- * and asks it for the live settings saved there (T5.9, R11.10). The app doesn't know which
- * Shrimpl built it (a release and a debug build can both be installed), so it asks each one, and only
- * the builder saves it: each checks the caller against its own records. Without Shrimpl the choice still
- * holds in the app until its next build.
+ * and asks it for the live settings saved there (T5.9, R11.10). It talks only to the provider of the
+ * Shrimpl named in [WebApp.builder], checked by package and signing certificate, since any app can
+ * declare the same action; Shrimpl in turn checks the caller against its own records. Without Shrimpl
+ * the choice still holds in the app until its next build.
  */
 class AppOptionsSender(private val context: Context) {
     private val io = Executors.newSingleThreadExecutor()
 
-    /** Sends the switches that changed; null leaves a setting as it is. Off the main thread, never failing. */
+    /**
+     * Sends the switches that changed, or the whole list of hidden elements (T5.10); null leaves a
+     * setting as it is. Off the main thread, never failing.
+     */
     fun send(
         desktopSite: Boolean? = null,
-        linkMenu: Boolean? = null,
         adBlocking: AdBlocking? = null,
         darkMode: DarkMode? = null,
         appBanners: Boolean? = null,
+        hiddenElements: List<HiddenElement>? = null,
     ) {
         val extras = bundleOf().apply {
             desktopSite?.let { putBoolean(AppOptionsSync.KEY_DESKTOP_SITE, it) }
-            linkMenu?.let { putBoolean(AppOptionsSync.KEY_LINK_MENU, it) }
             adBlocking?.let { putString(AppOptionsSync.KEY_AD_BLOCKING, it.name) }
             darkMode?.let { putString(AppOptionsSync.KEY_DARK_MODE, it.name) }
             appBanners?.let { putBoolean(AppOptionsSync.KEY_APP_BANNERS, it) }
+            hiddenElements?.let { putString(AppOptionsSync.KEY_HIDDEN_ELEMENTS, HiddenElements.encode(it)) }
         }
         io.execute {
-            val providers = context.packageManager.queryIntentContentProviders(
-                Intent(AppOptionsSync.ACTION),
-                PackageManager.ResolveInfoFlags.of(0),
-            )
-            val saved = providers.mapNotNull { it.providerInfo?.authority }.any { authority ->
+            val saved = builderAuthorities().any { authority ->
                 try {
                     context.contentResolver.call(authority, AppOptionsSync.METHOD, null, extras)
                         ?.getBoolean(AppOptionsSync.KEY_SAVED) == true
@@ -63,8 +65,12 @@ class AppOptionsSender(private val context: Context) {
         }
     }
 
-    /** Shrimpl's answer to [fetch]: the live settings, who answered, and the versions of its lists (R15.3). */
-    class Answer(val settings: LiveSettings, val authority: String, val listVersions: Map<FilterList, Long>)
+    /**
+     * Shrimpl's answer to [fetch]: the live settings, who answered, the versions of its lists (R15.3),
+     * and whether it sent the hidden elements ([hasHiddenElements]); an older Shrimpl doesn't, and
+     * [settings] then hold the app's own.
+     */
+    class Answer(val settings: LiveSettings, val authority: String, val listVersions: Map<FilterList, Long>, val hasHiddenElements: Boolean)
 
     /**
      * Asks the Shrimpl that built this app for its live settings (T5.9) and hands them to [onAnswer]
@@ -74,14 +80,12 @@ class AppOptionsSender(private val context: Context) {
     fun fetch(onAnswer: (Answer) -> Unit) {
         val main = Handler(Looper.getMainLooper())
         io.execute {
-            val providers = context.packageManager.queryIntentContentProviders(
-                Intent(AppOptionsSync.ACTION),
-                PackageManager.ResolveInfoFlags.of(0),
-            )
-            val answer = providers.mapNotNull { it.providerInfo?.authority }.firstNotNullOfOrNull { authority ->
+            val answer = builderAuthorities().firstNotNullOfOrNull { authority ->
                 try {
                     context.contentResolver.call(authority, AppOptionsSync.METHOD_SETTINGS, null, null)?.let { bundle ->
-                        liveSettings(bundle)?.let { Answer(it, authority, listVersions(bundle)) }
+                        liveSettings(bundle)?.let {
+                            Answer(it, authority, listVersions(bundle), bundle.containsKey(AppOptionsSync.KEY_HIDDEN_ELEMENTS))
+                        }
                     }
                 } catch (e: SecurityException) {
                     Log.w(WebApp.profile.appId, "Shrimpl at $authority refused live settings: ${e.message}")
@@ -92,6 +96,21 @@ class AppOptionsSender(private val context: Context) {
                 }
             }
             if (answer != null) main.post { onAnswer(answer) }
+        }
+    }
+
+    /**
+     * The authorities of the App options providers that belong to [builder] and are still signed with
+     * its certificate; none when the app names no builder.
+     */
+    internal fun builderAuthorities(builder: BuilderIdentity? = WebApp.builder): List<String> {
+        if (builder == null) return emptyList()
+        val digest = builder.digest() ?: return emptyList()
+        val pm = context.packageManager
+        val providers = pm.queryIntentContentProviders(Intent(AppOptionsSync.ACTION), PackageManager.ResolveInfoFlags.of(0))
+            .mapNotNull { it.providerInfo }
+        return trustedAuthorities(providers.map { it.packageName to it.authority }, builder) {
+            pm.hasSigningCertificate(it, digest, PackageManager.CERT_INPUT_SHA256)
         }
     }
 
@@ -107,9 +126,11 @@ class AppOptionsSender(private val context: Context) {
             pauseOnPowerSave = answer.getBoolean(AppOptionsSync.KEY_PAUSE_POWER_SAVE),
             adBlocking = AdBlocking.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_AD_BLOCKING) } ?: AdBlocking.OFF,
             // A Shrimpl from before dark mode doesn't send it: the app follows the device.
-            darkMode = DarkMode.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_DARK_MODE) } ?: DarkMode.SYSTEM,
+            darkMode = DarkMode.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_DARK_MODE) } ?: DarkMode.LIGHT,
             // An older Shrimpl doesn't send it either: no app banners hidden.
             hideAppBanners = answer.getBoolean(AppOptionsSync.KEY_APP_BANNERS, false),
+            // An older Shrimpl doesn't keep the hidden elements: the app's own stay.
+            hiddenElements = answer.getString(AppOptionsSync.KEY_HIDDEN_ELEMENTS)?.let(HiddenElements::decode) ?: WebApp.profile.hiddenElements,
         )
     }
 
@@ -119,4 +140,18 @@ class AppOptionsSender(private val context: Context) {
 
     /** Stops the sender's thread once the activity is gone. */
     fun shutdown() = io.shutdown()
+}
+
+/**
+ * The authorities among [providers] (package name to authority) that [builder] serves: in its package,
+ * and [signedByBuilder] for that package. A provider without an authority is skipped.
+ */
+internal fun trustedAuthorities(
+    providers: List<Pair<String, String?>>,
+    builder: BuilderIdentity,
+    signedByBuilder: (String) -> Boolean,
+): List<String> {
+    val candidates = providers.filter { (pkg, authority) -> pkg == builder.packageName && authority != null }
+    if (candidates.isEmpty() || !signedByBuilder(builder.packageName)) return emptyList()
+    return candidates.mapNotNull { it.second }
 }

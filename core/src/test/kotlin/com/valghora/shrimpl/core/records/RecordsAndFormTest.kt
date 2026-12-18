@@ -3,6 +3,7 @@ package com.valghora.shrimpl.core.records
 import com.valghora.shrimpl.core.Modifier
 import com.valghora.shrimpl.core.ShortcutSpec
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.discovery.Confidence
 import com.valghora.shrimpl.core.discovery.IconChoice
 import com.valghora.shrimpl.core.icons.IconSource
@@ -20,6 +21,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Records and build numbers (R11.1, R11.3), recovered records (R11.6), icon sets (R10.1), and the configuration form (R3.3). */
 class RecordsAndFormTest {
     private val profile = Profile(
         name = "Example",
@@ -55,6 +57,24 @@ class RecordsAndFormTest {
         val legacy = WebAppRecord.encode(systemHeader).replace("\"headerMode\": \"system\",", "").replace(Profile.DEFAULT_HEADER_COLOR, Profile.SYSTEM)
         assertTrue("headerMode" !in legacy)
         assertEquals(systemHeader, WebAppRecord.decode(legacy))
+    }
+
+    /** R11.6: a recovered record signed with another key is unverified until Shrimpl builds it or has that key. */
+    @Test
+    fun recoveredRecordsAreTrustedOnlyOnceVerified() {
+        val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100)
+        assertFalse(record.unverified)
+        assertTrue(record.trusted(currentKey = null))
+        // Records saved before the flag existed read as built by Shrimpl.
+        assertFalse(WebAppRecord.decode(WebAppRecord.encode(record).replace(Regex(""",\s*"unverified": false"""), "")).unverified)
+        val recovered = record.copy(unverified = true)
+        assertEquals(recovered, WebAppRecord.decode(WebAppRecord.encode(recovered)))
+        assertFalse(recovered.trusted(currentKey = null))
+        assertFalse(recovered.trusted(currentKey = "BB"))
+        assertTrue("signed with Shrimpl's key, as after a backup import", recovered.trusted(currentKey = "AA"))
+        val built = recovered.installed(profile, IconOptions.of(null, IconRecord.letter('e')), built = 2, templateVersion = 1, signerFingerprint = "BB", now = 200)
+        assertFalse(built.unverified)
+        assertTrue(built.trusted(currentKey = "BB"))
     }
 
     @Test
@@ -183,6 +203,15 @@ class RecordsAndFormTest {
         val result = form.result()
         assertEquals(emptyList<Any>(), result.errors)
         assertEquals(profile, result.profile)
+    }
+
+    @Test
+    fun theFormCarriesAndShowsAgainHiddenElements() {
+        val hidden = listOf(HiddenElement("#banner", "Banner"), HiddenElement(".promo", "Promo"))
+        val form = ProfileForm.from(profile.copy(hiddenElements = hidden))
+        assertEquals(hidden, form.hiddenElements)
+        assertEquals(hidden, form.result().profile?.hiddenElements)
+        assertEquals(hidden.drop(1), form.copy(hiddenElements = hidden.drop(1)).result().profile?.hiddenElements)
     }
 
     @Test

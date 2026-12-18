@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -14,8 +15,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import com.valghora.shrimpl.MainActivity
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -116,15 +119,65 @@ class EditChangesTest {
         assertTrue("the change waits for Save", saveShown)
     }
 
-    /** R3.3, T6.21: Dark mode follows the device at first (light under Robolectric), and turning it on waits for Save. */
+    /**
+     * R3.3, T6.21: Dark mode, in Appearance between Custom header color and Hidden elements, is off for an
+     * app that never set it, and turning it on waits for Save.
+     */
     @Test
-    fun darkModeStartsAsTheDeviceIs() {
+    fun darkModeStartsOff() {
         openSquoosh()
         darkMode().performScrollTo().assertIsOff()
+        val top = { text: String -> compose.onNode(hasText(text)).getUnclippedBoundsInRoot().top }
+        val item = top(string(R.string.field_dark_mode))
+        assertTrue("not after Custom header color", item > top(string(R.string.field_custom_header)))
+        assertTrue("not before Hidden elements", item < top(string(R.string.field_hidden_elements)))
         assertTrue(exists(string(R.string.field_dark_mode_detail)))
         darkMode().performClick()
         darkMode().assertIsOn()
         assertTrue("the change waits for Save", saveShown)
+    }
+
+    /**
+     * R3.3, T5.10: Hidden elements, last in Appearance, counts what the app hides, lists it, and Show
+     * again takes one off, a change that waits for Save.
+     */
+    @Test
+    fun hiddenElementsCanBeShownAgain() {
+        val hidden = listOf(HiddenElement("#banner", "Banner"), HiddenElement(".promo", "Promo"))
+        runBlocking { TestApps.app.container.store.save(TestApps.squoosh.copy(profile = TestApps.squoosh.profile.copy(hiddenElements = hidden)), emptyMap()) }
+        openSquoosh()
+        compose.onNode(hasText(string(R.string.field_hidden_elements))).performScrollTo()
+        assertTrue(exists(TestApps.app.resources.getQuantityString(R.plurals.hidden_elements_count, 2, 2)))
+        compose.onNode(hasClickAction() and hasText(string(R.string.field_hidden_elements))).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists("Banner") }
+        assertTrue(exists("Promo"))
+
+        compose.onNodeWithContentDescription(string(R.string.hidden_elements_show_again_named, "Banner")).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { !exists("Banner") }
+        assertTrue(exists("Promo"))
+        compose.onNode(hasClickAction() and hasText(string(R.string.action_done))).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(TestApps.app.resources.getQuantityString(R.plurals.hidden_elements_count, 1, 1)) }
+        assertTrue("the change waits for Save", saveShown)
+    }
+
+    /**
+     * R3.3: Hidden elements is the last item of Appearance, before Behavior; with nothing hidden, it says
+     * None and its dialog says how to hide something in the app.
+     */
+    @Test
+    fun withNothingHiddenTheItemSaysHowToHide() {
+        openSquoosh()
+        compose.onNode(hasText(string(R.string.field_hidden_elements))).performScrollTo()
+        val top = { text: String -> compose.onNode(hasText(text)).getUnclippedBoundsInRoot().top }
+        val item = top(string(R.string.field_hidden_elements))
+        assertTrue("not after Custom header color", item > top(string(R.string.field_custom_header)))
+        assertTrue("not before Behavior", item < top(string(R.string.section_browser)))
+        assertTrue(exists(string(R.string.hidden_elements_none)))
+        compose.onNode(hasClickAction() and hasText(string(R.string.field_hidden_elements))).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.hidden_elements_empty)) }
+        assertFalse("Show all again with nothing hidden", exists(string(R.string.hidden_elements_show_all)))
+        compose.onNode(hasClickAction() and hasText(string(R.string.action_done))).performClick()
+        assertFalse("opening the item made a change", saveShown)
     }
 
     /** R2.3, R11.10: a change that needs a rebuild asks first; Cancel keeps the change unsaved. */
@@ -156,9 +209,21 @@ class EditChangesTest {
         assertTrue("on the title's line", save.top < title.bottom && save.bottom > title.top)
     }
 
-    /** The Camera permission switch item. */
+    /** R2.3: undoing a change by hand takes Save away again: nothing differs from the saved app. */
+    @Test
+    fun undoingAChangeHidesSave() {
+        openSquoosh()
+        camera().performScrollTo().performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { saveShown }
+        camera().performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { !saveShown }
+        camera().assertIsOff()
+    }
+
+    /** The Dark mode switch item. */
     private fun darkMode() = compose.onNode(hasText(string(R.string.field_dark_mode)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
 
+    /** The Camera permission switch item. */
     private fun camera() = compose.onNode(hasText(string(R.string.field_camera)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
 
     private companion object {

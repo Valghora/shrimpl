@@ -1,0 +1,55 @@
+package com.valghora.shrimpl.update
+
+import android.content.Intent
+import androidx.test.core.app.ApplicationProvider
+import com.valghora.shrimpl.MainActivity
+import com.valghora.shrimpl.R
+import com.valghora.shrimpl.ShrimplApp
+import com.valghora.shrimpl.core.update.Release
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowLooper
+
+/**
+ * docs/SHRIMPL_SPEC.md R14.5: only the update notification's own Update action starts an update; an
+ * intent another app sends to Shrimpl's exported activity doesn't. Tests run as a debug build, so a
+ * started update ends with the debug build's refusal (R14.6).
+ */
+@RunWith(RobolectricTestRunner::class)
+class UpdateActionTest {
+    private val app = ApplicationProvider.getApplicationContext<ShrimplApp>()
+    private val updates get() = app.container.updates as Updates
+
+    @Before
+    fun found() {
+        val release = Release("9.9.9", 999, "https://example.com/a.apk", "https://example.com/a.apk.sha256", "https://example.com/")
+        updates.record(UpdateResult.Available(release), System.currentTimeMillis())
+    }
+
+    @Test
+    fun theNotificationsActionStartsTheUpdateAndOpensSettings() {
+        val activity = Robolectric.buildActivity(UpdateActionActivity::class.java).create().get()
+        ShadowLooper.idleMainLooper()
+        assertEquals(app.getString(R.string.update_error_debug), updates.status.value.installError)
+        val opened = shadowOf(activity).nextStartedActivity
+        assertEquals(MainActivity::class.java.name, opened.component?.className)
+        assertEquals(MainActivity.ACTION_SHOW_UPDATES, opened.action)
+        assertTrue(activity.isFinishing)
+    }
+
+    @Test
+    fun anotherAppCannotStartAnUpdate() {
+        val intent = Intent(app, MainActivity::class.java).setAction("com.valghora.shrimpl.action.INSTALL_UPDATE")
+        Robolectric.buildActivity(MainActivity::class.java, intent).setup()
+        ShadowLooper.idleMainLooper()
+        assertNull(updates.status.value.work)
+        assertNull(updates.status.value.installError)
+    }
+}

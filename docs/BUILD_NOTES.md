@@ -9,19 +9,38 @@ Every version is in `gradle/libs.versions.toml`, each the latest stable when las
 Maven Central, services.gradle.org; last checked 2026-12-13). compileSdk is 37.2, targetSdk 37 and minSdk 36 (Android 16); the JDK toolchain is 21 with
 Java 17 bytecode.
 
+Dependabot (`.github/dependabot.yml`) opens one pull request a month into develop for the actions and
+one for the Gradle dependencies, keeping actions pinned to commit hashes. Dependabot can't do what
+rule 6 and the release checks need, so before one merges, on its branch: raise `shrimpl.appVersion`
+(and `shrimpl.appVersionCode`) when an APK changes, run `scripts/check_prerelease_deps.sh`, add an
+`## Unreleased` line only if users would notice, and dispatch the Android and, for Gradle changes, the
+F-Droid workflow. Shevery is left out: its version is also in the F-Droid srclib and the release
+verification metadata ("Dependency verification").
+
 ## Lint and native code
 
-- Lint reports 0 errors for both apps. `:shrimpl` keeps one warning, `SetJavaScriptEnabled`: the hidden
-  discovery WebView must run page scripts, and `@SuppressLint` is allowed only in the template
-  (AGENTS.md rule 3).
+- Lint reports 0 errors for both apps. The warnings it keeps reporting are listed below, and
+  `scripts/check_rules.sh --lint` (in Verify and CI) fails on any other: fix a new warning, or add a
+  row saying why it stays. This is not a lint baseline: lint still reports every warning.
 - Checked for native code (R0) and found to have none: the Shevery libraries, apksig,
   kotlinx-serialization and the AndroidX libraries the template uses. `scripts/check_native_code.sh`
   enforces R0 on the APKs.
 
+### Allowed lint warnings
+
+| Module | Warning | Why it stays |
+|---|---|---|
+| `:shrimpl` | `SetJavaScriptEnabled` | The hidden discovery WebView must run page scripts, and `@SuppressLint` is allowed only in the template (AGENTS.md rule 3). |
+| `:shrimpl` | `ExportedContentProvider` | `AppOptionsProvider` is exported by design and checks each caller's UID and signer; `InitializationProvider` is a false positive (the merged manifest has `exported="false"`); `SheveryProvider` (standard only) is the Shevery library's. |
+| `:shrimpl` | `UnusedResources` | Play only: `ic_stat_shrimpl` is used by the standard flavor's update notifications. |
+
 ## Toolchain findings
 
 - **SDK setup.** cmdline-tools 16111833 ship the `android` CLI (`android --sdk=$ANDROID_HOME sdk
-  install|list`); `sdkmanager` is deprecated. API 37 platforms have minor versions (android-37.0,
+  install|list`); `sdkmanager` is deprecated. `scripts/setup_android_sdk.sh` pins the packages it
+  installs and checks the cmdline-tools zip's SHA-256: a new platform or build-tools changes that file,
+  and with it the CI cache keys. It also installs build-tools 36.0.0, which AGP 9.5 builds with when
+  no `buildToolsVersion` is set and would otherwise download during the build. API 37 platforms have minor versions (android-37.0,
   37.1, ...); `compileSdk = 37` alone builds against 37.0, so the modules name the minor version
   (`compileSdk { version = release(37) { minorApiLevel = 2 } }`). Compose 1.13 (BOM 2026.12.00)
   needs 37.1 or later: AGP's `checkDebugAarMetadata` fails on 37.0.
@@ -72,6 +91,10 @@ Java 17 bytecode.
   hence the app's fetch bridge. WebView reports `prefers-color-scheme` from the theme's
   `isLightTheme`, so AppCompat's local night mode sets it; to update it later, update the copy with
   its license and `shrimpl.templateVersion`.
+- **`prefers-color-scheme` after a theme change (2026-12-17).** WebView 149 reads its context's
+  `isLightTheme` again on a configuration change, not on a reload: changing the theme and reloading
+  left the page on the old scheme until the app restarted (DarkModeTest found it). `DarkTheme.apply`
+  passes the theme change on with `dispatchConfigurationChanged` before the reload.
 - **Package visibility.** `<queries>` (launcher apps, icon packs, Shevery) instead of
   `QUERY_ALL_PACKAGES` (R6.1): narrower, and enough, since every web app has a launcher entry.
 - **Network state.** `ACCESS_NETWORK_STATE` (a normal permission) lets discovery tell "No internet
@@ -105,7 +128,7 @@ Java 17 bytecode.
 - **UiAutomator swallows interrupts.** A background thread looping over UiAutomator searches never saw
   `Thread.interrupt()` when it arrived mid-search, so `InstallRobot`'s install confirmer outlived its
   test and tapped dialogs in later ones, until a vanishing dialog crashed it inside an unrelated test
-  (`WindowSnappingTest`, 2026-11-14). The confirmer now stops on a flag, `stop()` waits for it, and
+  (`WindowSnappingTest`, 2026-11-14). The confirmer stops on a flag, `stop()` waits for it, and
   tests stop every confirmer in `@After`.
 - **The full-screen confirmation.** The first time an app hides the system bars, Android shows its
   own "Viewing full screen" confirmation, and that window takes focus, so a Back key goes to it, not
@@ -117,12 +140,24 @@ Java 17 bytecode.
   box at the pressed point, kept there after the menu closes so the menu doesn't jump as it fades out
   (found on a device, 2026-11-02).
 
+## Compose stability
+
+`:core` has no Compose compiler and may not import androidx (AGENTS.md rule 4), so Compose can't tell
+that its models are immutable and compared them by instance: a Home refresh recomposed every row and
+tile. `shrimpl/compose-stability.conf` lists the immutable ones (`composeCompiler` in
+`shrimpl/build.gradle.kts`); a class listed there must stay a data class of vals whose collections
+and byte arrays are never changed after it is made. `-Pshrimpl.composeReports=true` writes the
+compiler's reports to `shrimpl/build/compose-reports` (with `--rerun` on the compile task, or an
+incremental build reports only the changed files). On 2026-12-16 the list took `:shrimpl`'s unstable
+composable parameters from 15 to 2.
+
 ## R8
 
 Both apps use the AGP 9.3+ `optimization { enable = true }` block. Shrimpl's one keep rule (the Shevery
 shell service) is in `shrimpl/src/standard/keepRules/`, since only the standard flavor has the service:
 AGP reads each source set's `keepRules` folder, so a flavor's rules apply to its builds alone; every broad rule comes from a library or AGP's
-defaults (r8-analyzer skill, 2026-11-01).
+defaults (r8-analyzer skill, 2026-11-01). Confirmed 2026-12-16 on AGP 9.5.3: the rule is in
+`shrimpl/build/outputs/mapping/standardRelease/configuration.txt` and not in `playRelease`'s.
 
 AGP runs R8 9.6.1 (`r8` in `gradle/libs.versions.toml`, on the root build script's classpath) instead of
 its own 9.5.29, whose output differs from run to run on identical inputs. Run ten times on the same
@@ -142,9 +177,10 @@ change to its code or resources.
 - **One Build job, a step per stage.** Parallel jobs would shorten a run to about 6 minutes, but each pays
   about 45 s of setup and rebuilds the template, so in a private repository they cost 1.5 to 2 times the
   runner minutes. Build is skipped for a commit that already passed. `org.gradle.parallel=true` is on.
-- **Shrimpl's release build** (R8, about 3.5 minutes clean) runs only in the Release workflow (run
-  by hand on main) or when the owner asks for a release APK; a problem that only shows after
-  shrinking is found then. The template's release build runs every time: debug Shrimpl bundles it, and the core tests
+- **Shrimpl's release build** (R8, about 3.5 minutes clean) stays out of the Android workflow. The
+  Emulator workflow's full run, required before a release, builds both flavors' releases and launches
+  them (`scripts/smoke_release.sh`), so a problem that only shows after shrinking is found before it
+  ships; the Release workflow builds the one it publishes. The template's release build runs every time: debug Shrimpl bundles it, and the core tests
   build web apps from it.
 - **Releases tag themselves.** The cloud sessions' GitHub proxy takes branch pushes but drops tag
   pushes ("unexpected disconnect while reading sideband packet") and refuses writes to the refs API
@@ -171,7 +207,32 @@ ID `0x504b4453`: the app's dependencies, encrypted with a key only Google holds.
 F-Droid's `check apk` job scans the release APK it ships (reproducible builds) and fails on it ("Found
 extra signing block 'Dependency metadata'", fdroiddata pipeline, 2026-12-14), so Shrimpl sets
 `dependenciesInfo.includeInApk = false`; app bundles keep it for Google Play. The Release workflow
-checks the release APK with `scripts/check_signing_blocks.sh` (R12.3).
+checks the release APK with `scripts/check_signing_blocks.sh` (R12.3). It is stricter than the
+store-distribution skill's `check_signing_blocks.py`, which also allows a source stamp (`0x6DFF800D`):
+Shrimpl's release build adds none, so one in its APK would be unexpected.
+
+## Dependency verification
+
+The Shevery artifacts come from a branch of a GitHub repository (`settings.gradle.kts`), which can be
+rewritten, so the Android and Release workflows check them against
+`gradle/release-verification-metadata.xml`: they copy it to `gradle/verification-metadata.xml`, where
+Gradle reads it, before building. Every other group is trusted (a `trusted-artifacts` rule), since
+Google's Maven and Maven Central don't change a published version. It isn't at Gradle's path in the
+repository because F-Droid builds Shevery from source (docs/fdroid/README.md), so its checksums
+differ; local builds don't verify either. After a Shevery update, regenerate it: copy it to
+`gradle/verification-metadata.xml`, delete its `<components>` entries, run
+`./gradlew --write-verification-metadata sha256 :shrimpl:assembleStandardRelease`, check that only
+`com.hamondev.shevery.api` components were written, copy the result back with its comment, and
+delete the copy (git ignores it).
+
+## Bundled data
+
+Shrimpl bundles Mozilla's Public Suffix List (`shrimpl/src/main/assets/discovery/public_suffix_list.dat`)
+to tell a site's domains apart. Refresh it now and then, as its own commit that raises Shrimpl's version:
+
+```bash
+curl -fsSL https://publicsuffix.org/list/public_suffix_list.dat -o shrimpl/src/main/assets/discovery/public_suffix_list.dat
+```
 
 ## Debug APK size
 

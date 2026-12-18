@@ -2,10 +2,8 @@ package com.valghora.shrimpl.webapp
 
 import android.webkit.WebView
 import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.UrlClass
-import com.valghora.shrimpl.core.profile.allowedOriginRules
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -42,14 +40,7 @@ class EmptySpaceMenuBridge(
     /** Adds the listener and script to [webView] before its first load, if WebView supports both (T5.5). */
     fun install(webView: WebView) {
         this.webView = webView
-        // Invariant: each androidx.webkit call sits directly inside its own isFeatureSupported check,
-        // nested, never `a && b`: lint's RequiresFeature check can't follow anything else (T1.3).
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                WebViewCompat.addWebMessageListener(webView, BRIDGE, WebApp.profile.allowedOriginRules, listener)
-                WebViewCompat.addDocumentStartJavaScript(webView, SCRIPT, WebApp.profile.allowedOriginRules)
-            }
-        }
+        installBridge(webView, BRIDGE, SCRIPT, listener)
     }
 
     private companion object {

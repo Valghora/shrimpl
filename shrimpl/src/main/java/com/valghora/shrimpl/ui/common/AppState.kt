@@ -1,0 +1,85 @@
+package com.valghora.shrimpl.ui.common
+
+import androidx.annotation.StringRes
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.valghora.shrimpl.R
+
+/**
+ * What a web app needs, as Home's rows, tiles and menus and the edit page's menu show it
+ * (docs/SHRIMPL_SPEC.md R2.2, R2.3, R2.6, R11.7). One state picks the status accessibility services
+ * hear, the tile's badge, the row's button and the first menu item, so they can't disagree.
+ */
+enum class AppState(
+    /** What accessibility services hear as the row's or tile's state; null: nothing to say. */
+    @StringRes val status: Int?,
+    /** The tile's badge and the row button's symbol. */
+    val icon: ImageVector?,
+    val tone: Tone?,
+    /** The row button's tooltip and tap label, taking the app's name. */
+    @StringRes val buttonLabel: Int?,
+    /** The pending action's menu item, listed first. */
+    @StringRes val menuLabel: Int?,
+) {
+    /** Installed but signed with another key: it can only be fixed (uninstalled, then rebuilt) or removed. */
+    FIX(R.string.status_fix_required, Icons.Filled.Build, Tone.ERROR, R.string.action_fix_app, R.string.action_fix),
+
+    /** Not installed: Reinstall builds it again from its record. */
+    REINSTALL(R.string.home_not_installed, ReplayIcon, Tone.CAUTION, R.string.action_reinstall_app, R.string.action_reinstall),
+
+    /** Installed and built with an older template than the bundled one (R11.4): Update rebuilds it. */
+    UPDATE(R.string.status_update_ready, UpdateIcon, Tone.SUCCESS, R.string.action_update_app, R.string.action_update),
+
+    /** Installed and up to date. */
+    NONE(null, null, null, null, null),
+    ;
+
+    companion object {
+        /**
+         * The state of an app [installed] or not, [locked] (signed with another key, so installed) and
+         * with an [updateAvailable]. Precedence: Fix, then Reinstall, then Update.
+         */
+        fun of(locked: Boolean, installed: Boolean, updateAvailable: Boolean): AppState = when {
+            locked -> FIX
+            !installed -> REINSTALL
+            updateAvailable -> UPDATE
+            else -> NONE
+        }
+    }
+}
+
+/** What an app's menu items and its row button do. [edit] null: the menu has no Edit (the edit page itself). */
+class AppActions(
+    val open: () -> Unit,
+    val edit: (() -> Unit)?,
+    val rebuild: () -> Unit,
+    val uninstall: () -> Unit,
+    val fix: () -> Unit,
+    val remove: () -> Unit,
+) {
+    /** What [state]'s pending action does: Fix fixes; Reinstall and Update rebuild. Null for [AppState.NONE]. */
+    fun pending(state: AppState): (() -> Unit)? = when (state) {
+        AppState.FIX -> fix
+        AppState.REINSTALL, AppState.UPDATE -> rebuild
+        AppState.NONE -> null
+    }
+}
+
+/**
+ * An app's menu (R2.2, R2.3, R11.7): its pending action first (Fix, Reinstall or Update), then Open,
+ * Edit, Rebuild and Uninstall or Remove, as they apply. An app signed with another key offers only Fix,
+ * Edit and Remove. [installed] null (not checked yet, on the edit page) offers Rebuild and Remove.
+ */
+fun appMenu(state: AppState, installed: Boolean?, actions: AppActions): List<Pair<Int, () -> Unit>> = buildList {
+    val pending = actions.pending(state)
+    if (state.menuLabel != null && pending != null) add(state.menuLabel to pending)
+    if (installed == true && state != AppState.FIX) add(R.string.action_open to actions.open)
+    actions.edit?.let { add(R.string.action_edit to it) }
+    if (state == AppState.NONE) add(R.string.action_rebuild to actions.rebuild)
+    if (installed == true && state != AppState.FIX) {
+        add(R.string.action_uninstall to actions.uninstall)
+    } else {
+        add(R.string.action_remove to actions.remove)
+    }
+}

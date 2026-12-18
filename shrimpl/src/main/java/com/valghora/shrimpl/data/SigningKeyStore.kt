@@ -30,11 +30,14 @@ class SigningKeyStore(context: Context) {
     /** Whether a key exists: both its file and its encrypted password are stored. */
     fun exists(): Boolean = keyFile.baseFile.exists() && passwordFile.baseFile.exists()
 
-    /** The key, created on first use (R5.1). Slow the first time: call off the main thread. */
+    /**
+     * The key, created on first use (R5.1). Slow the first time: call off the main thread. Throws
+     * [SigningKeyException] when a stored key can't be read, whatever the damage.
+     */
     @Synchronized
     fun getOrCreate(): SigningKey {
         cached?.let { return it }
-        val key = if (exists()) SigningKeys.import(keyFile.readFully(), password()) else SigningKeys.generate().also(::store)
+        val key = if (exists()) SigningKeys.import(readKeyFile(), password()) else SigningKeys.generate().also(::store)
         cached = key
         return key
     }
@@ -66,10 +69,18 @@ class SigningKeyStore(context: Context) {
         write(passwordFile, encrypt(String(password).toByteArray()))
     }
 
+    private fun readKeyFile(): ByteArray = try {
+        keyFile.readFully()
+    } catch (e: java.io.IOException) {
+        throw SigningKeyException("Signing key can't be read", e)
+    }
+
     private fun password(): CharArray = try {
         String(decrypt(passwordFile.readFully())).toCharArray()
     } catch (e: java.security.GeneralSecurityException) {
         throw SigningKeyException("Signing key's password can't be decrypted", e)
+    } catch (e: java.io.IOException) {
+        throw SigningKeyException("Signing key's password can't be read", e)
     }
 
     private fun randomPassword(): CharArray {
@@ -101,7 +112,9 @@ class SigningKeyStore(context: Context) {
     }
 
     private fun decrypt(data: ByteArray): ByteArray {
-        val ivLength = data[0].toInt()
+        // A truncated or empty file (a partial write) must fail like any other damage, not index out of bounds.
+        val ivLength = data.firstOrNull()?.toInt() ?: throw java.security.GeneralSecurityException("Empty password file")
+        if (ivLength <= 0 || data.size <= 1 + ivLength) throw java.security.GeneralSecurityException("Truncated password file")
         val iv = data.copyOfRange(1, 1 + ivLength)
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, iv)) }
         return cipher.doFinal(data, 1 + ivLength, data.size - 1 - ivLength)

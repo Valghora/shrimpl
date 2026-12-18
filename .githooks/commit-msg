@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Every commit is the owner's (AGENTS.md, "Commit identity"): refuse the attribution trailers some coding
+# agents add on their own. Installed by scripts/setup_agent_env.sh through core.hooksPath.
+set -euo pipefail
+
+if grep -qiE '^(Co-Authored-By:.*(Claude|anthropic)|Claude-Session:)' "$1"; then
+  echo "commit-msg: remove the Co-Authored-By: Claude or Claude-Session: line; commits are the owner's (AGENTS.md)" >&2
+  exit 1
+fi

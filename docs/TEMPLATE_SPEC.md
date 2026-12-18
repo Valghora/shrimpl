@@ -38,14 +38,16 @@ Constructed with a `ZoomStore`, a `UaStore` and a `SessionConfig` built from the
   EXTERNAL, PASSTHROUGH (about:, blob:, data:, javascript:), SPECIAL_SCHEME (intent:, mailto:, tel:,
   sms:, market: and other non-http schemes) or BLOCKED (malformed, or http(s) without a host). Host
   matching is case-insensitive, `host == d` or ends with `.d`, ignores a trailing dot and user-info.
-- b. Text zoom 50 to 300 % in steps of 10, default 100, persisted, invalid stored values snapped.
+- b. Zoom (T5.7) at a desktop browser's levels, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200,
+  250 and 300 %, default 100, persisted, a stored value snapped to the nearest level.
 - c. `resolveKey(keyName, modifiers, repeatCount)`: RELOAD (Ctrl+R, F5), ZOOM_IN (Ctrl+= / + /
   numpad +), ZOOM_OUT (Ctrl+- / numpad -), ZOOM_RESET (Ctrl+0 / numpad 0), PRINT (Ctrl+P),
   NEW_WINDOW (`profile.newWindowShortcut`, only with `profile.enableMultiWindow`), or NONE. Modifiers
   must match exactly. RELOAD, PRINT and NEW_WINDOW resolve only when `repeatCount == 0`.
-- d. Context menu actions per hit type, App options first wherever there are any: link → App options,
-  copy link, open link; image link → App options, copy link, open link, save image; image → App
-  options, save image; anything else → none.
+- d. Context menu actions per hit type, App options first and Hide element last wherever there are
+  any: link → App options, copy link, open link, hide element; image link → App options, copy link,
+  open link, save image, hide element; image → App options, save image, hide element; anything else
+  → none. Empty space (T5.5) → App options, hide element. The menu has no dividers.
 - e. Wake state: awake = interactive and any display on and not (`profile.pauseOnPowerSave` and power
   save). Starts awake; emits SLEEP or WAKE only on change.
 - f. User agent: `resolveUa` (user choice > learned desktop > `profile.userAgentMode`; AUTO is
@@ -55,7 +57,8 @@ Constructed with a `ZoomStore`, a `UaStore` and a `SessionConfig` built from the
   Store intent: and https URLs) and `toggleTarget`.
 - g. `validateShortcuts()`: key names `KEYCODE_[A-Z0-9_]+`, non-blank labels, and no site shortcut
   or New Window shortcut that collides with a built-in from c.
-- h. `isDarkColor(hex)` (WCAG contrast against white >= against black) and `parseHex`.
+- h. Colors are `HexColor`'s, which Shrimpl's profile form shares: `isDark` (WCAG contrast against
+  white >= against black) and `rgb` (`#RRGGBB` only).
 
 Unit tests cover every branch with a fixed fixture config, including look-alike hosts
 (`notexample.com`, `example.com.evil.example`), user-info tricks and repeated key events.
@@ -65,8 +68,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T3.1 The UI is built in code: a root `FrameLayout` holding one `DesktopWebView` (MATCH_PARENT). No
   action bar, toolbar or XML layout. The theme is `Theme.Wrapper` (Material3 DayNight NoActionBar)
   with the user's dynamic colors (`DynamicColors`), so the template's menus, dialogs, snackbars and
-  App options panel follow the user's Material theme, as Shrimpl does. They are applied again after
-  every night mode change (Dark mode, T6.21), which resets the theme to its own colors.
+  App options panel follow the user's Material theme, as Shrimpl does. The app's own theme always
+  follows the device's light or dark theme; Dark mode (T6.21) changes only the site.
 - T3.2 Edge to edge: system bar styles follow the header colors (dark or light icons as each color
   needs); the root pads for system bars, caption bar, display cutout and IME insets, and consumes them.
 - T3.3 Header colors, from `profile.headerMode`:
@@ -117,15 +120,15 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T5.2 Drag and drop: on drop, `requestDragAndDropPermissions(event)`; the WebView still handles it.
 - T5.3 Keys: `dispatchKeyEvent` resolves key-down events through T2c and consumes only built-ins;
   every other key, site shortcuts included, reaches the page unchanged. Esc first leaves full-screen
-  video (T6.13).
+  video (T6.13), then stops a page that is loading (T6.23).
 - T5.4 The Keyboard Shortcuts Helper lists two groups: the site's shortcuts (titled `profile.name`)
-  and Window (Reload, Zoom in, Zoom out, Reset zoom, Print, App options, Context menu (Shift+F10)
+  and Window (Reload, Stop loading (Esc), Zoom in, Zoom out, Reset zoom, Print, App options, Context menu (Shift+F10)
   while the app's own menu is on, and New window when enabled).
-- T5.5 Context menu (with `profile.nativeContextMenu`, on by default, or the Context menu switch of
-  App options, T5.8, which overrides it at once): App options, then after a divider Copy link, Open
-  in browser and Save image, per T2d. Image links copy the anchor's href (`requestFocusNodeHref`),
-  not the image URL.
-  - On empty space it shows App options alone. Android reports a press on text and on empty space
+- T5.5 Context menu (with `profile.nativeContextMenu`, on by default, set on Shrimpl's edit page and
+  reaching the app as a live setting, T5.9; App options, T5.8, has no switch for it): App options, then Copy link, Open
+  in browser and Save image, per T2d, then Hide element (T5.10), with no dividers. Image links
+  copy the anchor's href (`requestFocusNodeHref`), not the image URL.
+  - On empty space it shows App options and Hide element. Android reports a press on text and on empty space
     alike, so the page decides (`EmptySpaceMenuBridge`): a document-start script on the internal
     origins hears the `contextmenu` event after the site's own handlers and asks for the menu only
     when the site showed no menu of its own (`preventDefault`) and the press isn't on text, a
@@ -141,33 +144,59 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     selects, Esc or Back closes; accessibility services hear a pane titled "Context menu".
 - T5.6 Back goes back in the page history while it can (`OnBackPressedCallback` kept in sync in
   `doUpdateVisitedHistory`); full-screen video takes Back first.
-- T5.7 Zoom: pinch zoom on touch (built-in controls, no on-screen buttons), and Ctrl + scroll wheel or
-  trackpad scroll zooms text like Ctrl+= and Ctrl+-. Page text starts at the system font size (font
-  scale 1.3 is a text zoom of 130 %, to the nearest 10 %) and follows it when it changes, until the
-  user zooms; their zoom is kept, and Ctrl+0 returns to following the system font size.
+- T5.7 Zoom: the zoom row of App options (T5.8), Ctrl+= and Ctrl+-, and Ctrl + scroll wheel or
+  trackpad scroll (one level per whole wheel notch; a trackpad's small scrolls add up to one) step
+  through the zoom levels (T2b); the row's percentage and Ctrl+0 go back to 100 %. The zoom is kept
+  across launches, and applies to the page showing at once, without a reload.
+  - A page laid out at the window's width (Mobile, and Desktop on a PC or a screen at least 600 dp
+    across, T6.1) zooms whole, as in a desktop browser: its scale (`setInitialScale`) makes the window
+    fewer CSS pixels wide, so the page reflows and its media queries answer. Once the page has laid
+    out at the new width, its visual scale is set to the zoom, since WebView keeps a reloaded page's
+    scale. Changes apply one at a time, since WebView drops a scale set while the page lays out the
+    one before; a scale the page never lays out is set once more.
+  - A wide overview (Desktop on a smaller screen, T6.1) keeps fitting the page to the window, so
+    there the zoom goes to the text zoom instead.
+  - Page text follows the system font size (font scale 1.3 is a text zoom of 130 %, to the nearest
+    10 %) and its changes, on top of the zoom.
+  - Pinch zoom on touch (built-in controls, no on-screen buttons) magnifies on top of the zoom, until
+    the next page or zoom change.
 - T5.8 App options: a panel of the app's own options, opened by Ctrl+, (once per press, T2c), by
-  "App options" in the app icon's launcher shortcuts, and first in the context menu (T5.5): on links
-  and images, and alone on empty space. The menu never takes a press the page needs.
+  "App options" in the app icon's launcher shortcuts, and first in the context menu (T5.5): on links,
+  images and empty space. The menu never takes a press the page needs.
   - Titled "App options". A bottom sheet in a window narrower than 600 dp, a dialog in a wider one.
-    It follows the device's light or dark theme, whatever the app's Dark mode (T6.21) is.
-  - Each option applies at once and is remembered in `SessionPrefs`. A switch has a fixed label and
-    no description, since its name says what it does; the whole row toggles it, at least 56 dp tall,
-    and accessibility services hear one switch with its label and state. Its label wraps 24 dp before
-    the switch, as Shrimpl's settings items do. A choice has its
-    label, the selected value's description (a polite live region) and a full-width segmented
-    button below them, each segment 48 dp tall.
-  - Its options, in order: Ad blocking, a choice of Off ("Loads everything the site asks for"),
-    Standard ("Blocks ads with EasyList") and Strict ("Blocks ads and trackers with
-    EasyList/EasyPrivacy", T6.19); Hide app banners (T6.22); Desktop site, when the profile allows the
-    toggle (T6.11); Dark mode (T6.21); Shrimpl context menu (T5.5). All but Desktop site are in every
-    app.
+    It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is.
+  - It looks like Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): each section has a heading (in the
+    primary color, heard as a heading), then its rows as one group of items 3 dp apart, the group's
+    outer corners 20 dp and the inner ones 4 dp, each row at least 72 dp tall with its title and its
+    control 24 dp after it. No row has a description. As a bottom sheet it opens at full height, and
+    it scrolls when it doesn't fit.
+  - Each option applies at once and is remembered in `SessionPrefs`. A switch has a fixed label; the
+    whole row toggles it, and accessibility services hear one switch with its label and state. A menu
+    has its label, then the value and a down arrow at the end; the whole row opens a menu that checks
+    the selected value, and accessibility services hear one drop-down list with the label and value.
+    The zoom row has its label, then Zoom out, the zoom in percent ("125%", on one line) and Zoom in,
+    the buttons round and tonal, each a 48 dp target with a tooltip; the percentage resets to 100 %
+    ("Reset to 100%") and is a polite live region, and a button that can't zoom further is disabled.
+  - Its sections and options, in order. Page: Site layout, when the profile allows the toggle
+    (T6.11), a menu of Desktop and Mobile; Zoom (T5.7); Dark mode (T6.21). Blocking: Ad blocking, a
+    menu of Off, Standard (EasyList) and Strict (EasyList and EasyPrivacy, T6.19); Hide app banners
+    (T6.22); Hidden elements, with a chevron, which closes the panel and opens the Hidden elements
+    page (T5.11). All but Site layout are in every app. Zoom is the app's own and isn't sent to
+    Shrimpl. Hidden elements is a button, heard with its title.
+  - A hint makes it known: once per app, after its first page loads, a snackbar says "Press and hold
+    anywhere for App options", or with a hardware keyboard, mouse or touchpad "Right-click or press
+    Ctrl+, for App options", with Open, which opens the panel, and a close button (a 48 dp icon button
+    with the tooltip "Close"). It stays until Open, the close button, a swipe, or the panel opened any
+    other way; then it never shows again in that app (kept in `SessionPrefs`, which a new build keeps).
+    Another snackbar replacing it leaves it to show on the next launch. In a wide window it sits at the
+    bottom start. Apps built before it show it once too.
   - Done closes it. There is no Reset: each change is also saved to the app's edit page in Shrimpl
     (docs/SHRIMPL_SPEC.md R11.9), so the edit page always matches the panel.
   - The panel's changes apply in the app at once, and are sent together when it closes: with Done,
-    or Back, a tap outside or swiping the sheet down, so the edit page never misses one. They go to
-    every installed Shrimpl's App options provider (found by the action
-    `com.valghora.shrimpl.action.APP_OPTIONS`), off the main thread; only the one that built the app
-    saves them. Without one, the choice holds in the app until its next build.
+    or Back, a tap outside or swiping the sheet down, so the edit page never misses one. They go, off
+    the main thread, to the App options provider (found by the action
+    `com.valghora.shrimpl.action.APP_OPTIONS`) of the Shrimpl that built the app (T5.9), which saves
+    them. Without it, the choice holds in the app until its next build.
   - A new build (a new versionCode) forgets the panel's choices: Shrimpl saved them, so the build
     carries them, or what the user changed on the edit page since.
   - The launcher shortcut carries a random token kept in the app's preferences; a launch without it
@@ -176,14 +205,74 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   asks the Shrimpl that built it for its live settings, on the same thread that sends App options
   changes, so a change just sent is read back. An answer replaces those settings in the profile and
   the panel's own choices; a new layout reloads the start URL, and the context menu, Pause
-  in battery saver, ad blocking and Hide app banners (T6.19, T6.22, with any newer list copied) and dark mode (T6.21, reloading
-  the page when it changed) apply at once. Without an
+  in battery saver, ad blocking and Hide app banners (T6.19, T6.22, with any newer list copied), the
+  hidden elements (T5.10, without a reload) and dark mode (T6.21, reloading the page when it changed)
+  apply at once. Without an
   answer the app keeps what it has.
+  - Only the builder answers: Shrimpl puts its package name and the SHA-256 digest of its signing
+    certificate in `assets/shrimpl/builder.json` at build time, and the app sends App options changes
+    to (T5.8), asks for live settings from, and copies lists from (T6.19) only a provider in that
+    package still signed with that certificate. An app without the file talks to no provider.
+- T5.10 Hide element: the context menu's Hide element (T5.5) hides a part of the site
+  on every site of the app (its internal domains), at every ad blocking level, Off included (T6.20).
+  - It outlines the element under the press (`ElementHider`): a page script, run on demand and never
+    at page start, finds it with `elementFromPoint` at the press (in the visual viewport, so pinch zoom
+    counts), or the element in focus when the menu key opened the menu. An element inside an SVG
+    counts as its outermost `svg`; inside a shadow root or a frame from another site, as its host or
+    frame. Only on the app's own sites, and not on the page's `body`; elsewhere a snackbar says
+    "Nothing here can be hidden".
+  - It then outlines the outermost box that holds nothing else that shows (no text, and no other
+    element with a size that isn't hidden), such as an ad's slot that keeps its height or a padded
+    wrapper, so hiding it leaves no empty space. It stops below the page's main areas: a `main`
+    element (or role), a child of `body`, or a box larger than half the window. Smaller steps back in
+    to the element pressed. A later tap (below) picks the same way.
+  - A bar floats at the bottom of the window, at most 720 dp wide and centred, on the surface
+    container color with 16 dp corners:
+    "Hide this?" and the element's label (a polite live region), then Larger, Smaller, Cancel and
+    Hide, each at least 48 dp tall; in a window narrower than 600 dp the buttons stack in two rows.
+    Larger outlines the nearest ancestor of another size (never `body`), Smaller goes back down, and
+    each is off where it can't go. Up and Down do Larger and Smaller, Enter hides unless a button of
+    the bar has focus, and Esc or Back cancels; accessibility services hear a pane titled "Hide
+    element". A new page in the main window closes the bar.
+  - While the bar shows, a tap or click on the page (`DesktopWebView.tapHandler`) outlines the element
+    under it instead of reaching the page, so another element can be chosen, such as text, whose long
+    press selects it; a tap on nothing that can be hidden keeps the outline. A press that moves past
+    the touch slop, or a second finger, goes to the page with its held-back down event, so the page
+    still scrolls and zooms.
+  - The outline is a fixed, click-through box over the element: a 2 dp #0B57D0 border with an 18 %
+    fill and a 1 dp white ring, so it shows on light and dark pages alike, following scrolls and
+    resizes.
+  - The page builds the element's selector, one that matches it alone: a hand-written id (no run of
+    three digits, no mix of letters and digits five long, unique on the page), else a path of tags and
+    up to three classes that don't look generated or like states (`active`, `is-open`, `css-1x2y`),
+    from the element up to the nearest such id or `body`, as short as still unique, with
+    `:nth-of-type()` only where siblings would match too. Without one, Hide is off.
+  - The label is the element's `aria-label`, `alt`, `title` or first text, one line of at most 80
+    characters, else its kind: Image, Video, Embedded content, Navigation, Sidebar, Header, Footer,
+    Dialog, Form, Button, Link or Page element.
+  - Hide adds the element to `profile.hiddenElements` (selector and label; `core/.../adblock/
+    HiddenElements.kt`) and hides it at once; a snackbar says "Hidden", with Undo. The app takes only
+    a selector a list's `##` rule could be (T6.20), at most 1,000 characters; the list keeps at most
+    200, dropping the oldest, and a selector hidden again moves to the end.
+  - The list is a choice like the panel's (T5.8): kept in `SessionPrefs` and applied at once, until
+    Shrimpl answers (T5.9) or a new build carries it. Each change (a hide, Undo, Show again) sends the
+    whole list to the builder's App options provider at once, so the app's edit page shows it
+    (docs/SHRIMPL_SPEC.md R11.9) and a rebuild keeps it. Live settings carry it back; an answer
+    without it, from an older Shrimpl, leaves the app's own list and its choice in place.
+- T5.11 Hidden elements page: what Hide element hid, oldest first, opened from App options (T5.8).
+  - Titled "Hidden elements"; a bottom sheet in a window narrower than 600 dp, a dialog in a wider
+    one, in the app's own theme, as App options is.
+  - Each row shows the element's label and an X, a 48 dp icon button with the tooltip "Show again",
+    which shows the element again and which screen readers hear as "Show again:" and the label.
+    Changes apply to the page showing at once, without a reload.
+  - With nothing hidden it says "Nothing is hidden. To hide part of a page, right-click it or press
+    and hold it, then select Hide element.", a polite live region, so it is heard when the last row
+    goes.
 ## T6 WebView, routing and media
 
 - T6.1 One function, `applyWebSettings(webView, mode)`, configures every WebView (main, popups, user
   agent switches): JavaScript, DOM storage, media without a gesture, multiple windows, no file or
-  content access, zoom (T5.7), text zoom, and the user agent (`userAgentString` is assigned nowhere
+  content access, zoom and text zoom (T5.7), and the user agent (`userAgentString` is assigned nowhere
   else). In desktop mode without an override it also sets user agent metadata to a non-mobile Linux
   platform when `USER_AGENT_METADATA` is supported, and uses a wide viewport on small screens; mobile
   mode restores the original metadata. The mode is resolved once in `onCreate` and changes only by
@@ -238,9 +327,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T6.10 Store-redirect fallback (`profile.uaStoreRedirectFallback`, no override): in mobile mode,
   without a user choice or a learned preference, a Play Store redirect in the first 10 s after start
   is blocked, desktop mode is learned, and the start URL reloads. At most once per install.
-- T6.11 Desktop/mobile toggle (`profile.uaUserToggle`, no override): the Desktop site switch of App
-  options (T5.8), which saves the choice and reloads the start URL. On is the Desktop user agent, off
-  is Mobile.
+- T6.11 Desktop/mobile toggle (`profile.uaUserToggle`, no override): the Site layout menu of App
+  options (T5.8), which saves the choice and reloads the start URL: Desktop is the Desktop user agent,
+  Mobile the Mobile one.
 - T6.12 One startup log line: `UA mode=<mode> reason=<reason> metadata=<applied|unsupported|default>`
   (tag `profile.appId`).
 - T6.13 Full-screen video: the page's custom view covers the window with the system bars hidden (swipe
@@ -286,11 +375,13 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     and the first plain MIME type from `types`, else a generic type so Android adds no extension.
   - One picker at a time; backing out rejects with AbortError.
   - Each picked file gets a handle key for this session (`FileAccessBridge`, main thread). The site
-    reads it with `getFile`, sent in 512 KiB parts with its name, type and modification time.
+    reads it with `getFile`, sent in 512 KiB parts with its name, type and modification time; at most
+    two parts wait to go to the page at once, so a large file isn't held in memory whole.
   - Saving back is silent: `createWritable` gives a WritableStream with `write`, `seek` and `truncate`
     (strings, buffers, Blobs and write commands; `keepExistingData` starts from the file). On close it
     sends the whole content in parts to a temporary file, then replaces the picked file (`wt`, else
-    `w`), so a failed save leaves it as it was.
+    `w`), so a failed save leaves it as it was. A save larger than 1 GiB fails with
+    QuotaExceededError, since its copy sits in the app's cache until then.
   - Permission queries answer "granted".
   - Handles don't survive a restart of the app: a handle the site kept elsewhere fails with
     NotFoundError, and the site asks again.
@@ -324,7 +415,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     Rules that need a request type WebView doesn't report, `$document` and unknown options are left
     out, so a list only ever blocks less. `$popup` rules and element hiding are T6.20's.
   - The app keeps its own copy of each list in `no_backup/adblock/`, copied from Shrimpl when its
-    live-settings answer (T5.9) names a newer version (docs/SHRIMPL_SPEC.md R15.3). The filter is
+    live-settings answer (T5.9) names a newer version (docs/SHRIMPL_SPEC.md R15.3), no more than a
+    day ahead of the device's clock and no larger than 20 MB (an own copy from further ahead counts as
+    none). The filter is
     built off the main thread; until it exists nothing is blocked. Without Shrimpl the copy stays.
   - Changing the level in App options reloads the page, so it loads as the new level allows.
 - T6.20 Ad popups and element hiding, with T6.19's lists and level.
@@ -344,14 +437,20 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Left out: procedural rules (`#?#`, `:has-text()` and the like), scriptlets (`#%#`, `+js()`, and
     Adblock Plus's `#$#` snippets, which have no braces), entity rules (`example.*##`) and site rules
     that also exclude subdomains, so a list only ever hides less.
-- T6.21 Dark mode (`profile.darkMode`: System, the default, follows the device's dark theme; Dark and
-  Light hold whatever the device does; the Dark mode switch of App options, T5.8, overrides it until
-  Shrimpl answers).
-  - One switch, on when the site shows dark. Setting it to what the device shows stores System, so
-    the app follows the device again (`DarkMode.of`); otherwise it stores Dark or Light.
-  - The app's own theme follows it (AppCompat's local night mode, before any view exists): the
-    header, menus and dialogs other than App options (T5.8), and the page's `prefers-color-scheme`, which WebView takes from the
-    theme. A site with a dark design of its own shows it.
+  - What the user hid (T5.10) is a stylesheet of its own, at every level, Off included: a
+    document-start script on the main window for the internal domains, installed while anything is
+    hidden, and run on the page showing whenever the list changes, so Undo and Show again apply
+    without a reload. Its selectors go in groups of 200 inside `:is()` as the lists' do; no list's
+    exception (`#@#`, `$generichide`, `$elemhide`) applies to it.
+- T6.21 Dark mode (`profile.darkMode`: Light, the default, or Dark; the Dark mode switch of App
+  options, T5.8, overrides it until Shrimpl answers), for the site alone and apart from the device's
+  theme, which the app's own screens follow (T3.1).
+  - One switch, on for Dark (`DarkMode.of`). System, which older builds stored to follow the device,
+    counts as off.
+  - The page's `prefers-color-scheme` says dark when it is on and light when it is off, whatever the
+    device's theme. WebView takes it from its context's theme, so the WebView has a context of its
+    own (`DarkTheme.siteContext`) whose `isLightTheme` Dark mode sets. A site with a dark design of
+    its own shows it.
   - A site that stays light is darkened by Dark Reader 4.9.135 (MIT, `assets/darkreader/`, with its
     license), which rewrites the page's colors instead of inverting it. A document-start script on
     the main window's top frame, for the internal origins, holds the library inside a function, so
@@ -362,9 +461,12 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     colors.
   - Dark Reader reads the site's style sheets; those on other domains it asks the app for through a
     `WebMessageListener` (`AndroidDarkFetch`) on the internal origins, which fetches them off the main
-    thread without cookies, answering only with style sheets and images of at most 4 MB.
-  - Changing it in App options reloads the page. Following the device, a change of the device's
-    theme reaches the page at once, without a reload.
+    thread without cookies, answering only with style sheets and images of at most 4 MB, and only from
+    hosts whose addresses are all public (no loopback, private, link-local or carrier-grade NAT
+    address; redirects are checked the same way), so a page can't read the device's or a local
+    network's servers through it.
+  - Changing it in App options reloads the page. A change of the device's theme leaves the page as
+    it is.
 - T6.22 Hide app banners (`profile.hideAppBanners`, off by default; the switch of App options, T5.8,
   overrides it until Shrimpl answers): AdGuard's Mobile App Banners filter, which hides the banners and
   overlays that ask to use a site's app, and with its style rules undoes the scroll lock they leave.
@@ -374,6 +476,19 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Script rules (`#%#`) and extended selectors (`#?#`) are left out (T6.20), so an overlay that only
     those reach, such as one inside a shadow root, still shows.
   - Changing it in App options reloads the page.
+
+- T6.23 Loading bar: a 3 dp determinate bar along the top of the page (`LoadingBar`), drawn over it so
+  the page never moves, while the main window loads a page (a popup's loads don't count).
+  - It shows as soon as WebView reports progress under 100 %, starting with a sliver filled, fills as
+    the progress grows (never moving back within a load), and at 100 %, when the page has loaded or
+    the load stopped, fills and fades out.
+  - Its color is the header color (T3) where that has 3:1 contrast (WCAG 1.4.11) with the page's top
+    color, the page's own once known (T3's dynamic colors), else white, or #121212 with Dark mode on
+    (T6.21); elsewhere the device's accent (`system_accent1_600`, or `_200` on a dark page). The track
+    behind it is the same color at 24 %.
+  - Accessibility services hear "Loading" once when it shows (a polite live region).
+  - Esc stops a load in progress, as in a desktop browser (T5.3); when nothing is loading, Esc goes to
+    the page.
 
 ## T7 Notifications (with `profile.allowNotifications`)
 

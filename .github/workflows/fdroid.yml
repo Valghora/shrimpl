@@ -84,7 +84,8 @@ jobs:
     needs: apk
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # F-Droid's build image, as fdroiddata's "fdroid build" job uses it.
+    # F-Droid's build image, as fdroiddata's "fdroid build" job uses it. Like the clones below it
+    # follows upstream on purpose; "Initialize containers" logs the digest it pulled.
     container:
       image: registry.gitlab.com/fdroid/fdroidserver:buildserver-trixie
       options: --user root
@@ -105,10 +106,6 @@ jobs:
         run: |
           grep -qF 'maven("https://raw.githubusercontent.com/HmnDev-Tech/Shevery-API/maven")' settings.gradle.kts \
             || { echo "::error::the recipe's mavenLocal() edit no longer matches settings.gradle.kts"; exit 1; }
-          if grep -qF 'signingConfig = signingConfigs.findByName("release")' shrimpl/build.gradle.kts; then
-            echo "::error::the recipe deletes this line of shrimpl/build.gradle.kts, which would break the build"
-            exit 1
-          fi
 
       - name: fdroidserver and fdroiddata
         run: |
@@ -117,6 +114,9 @@ jobs:
           update-alternatives --set java /usr/lib/jvm/java-21-openjdk-amd64/bin/java
           git clone --depth 1 https://gitlab.com/fdroid/fdroidserver.git /tmp/fdroidserver
           git clone --depth 1 https://gitlab.com/fdroid/fdroiddata.git "$FD"
+          # Upstream changes can fail this job with nothing changed here; the run page then names the
+          # commits to compare with the last passing run.
+          echo "::notice::fdroidserver $(git -C /tmp/fdroidserver rev-parse HEAD), fdroiddata $(git -C "$FD" rev-parse HEAD)"
           echo "fdroidserver=/tmp/fdroidserver" >> "$GITHUB_ENV"
           echo "/tmp/fdroidserver" >> "$GITHUB_PATH"
           echo "PYTHONPATH=/tmp/fdroidserver:/tmp/fdroidserver/examples" >> "$GITHUB_ENV"
@@ -160,8 +160,6 @@ jobs:
           recipe = yaml.load(open(path))
           build = recipe["Builds"][-1]
           build["versionName"], build["versionCode"], build["commit"] = name, code, os.environ["COMMIT"]
-          # R12.8: F-Droid builds the standard flavor; Gradle would build every flavor with "yes".
-          build["gradle"] = ["standard"]
           recipe["Builds"] = [build]
           recipe["CurrentVersion"], recipe["CurrentVersionCode"] = name, code
           recipe.pop("Binaries", None)
@@ -179,6 +177,7 @@ jobs:
           fdroidserver=$ours
           sdkmanager "platform-tools" "build-tools;31.0.0"
           git -C "$home_vagrant/gradlew-fdroid" pull
+          echo "::notice::gradlew-fdroid $(git -C "$home_vagrant/gradlew-fdroid" rev-parse HEAD)"
           ci=$FD
           for d in "$ci/logs" "$ci/tmp" "$ci/unsigned" "$ci/build" "$home_vagrant/.android" "$home_vagrant/.gradle" "$home_vagrant/metadata"; do
             mkdir -p "$d"

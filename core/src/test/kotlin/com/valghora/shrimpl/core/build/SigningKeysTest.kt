@@ -9,6 +9,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** The signing key and its certificate (R5.1), and the PKCS12 export and import (R5.2). */
 class SigningKeysTest {
     private val key = TemplateFixture.key
 

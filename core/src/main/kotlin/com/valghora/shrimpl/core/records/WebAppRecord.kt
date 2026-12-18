@@ -139,6 +139,12 @@ data class WebAppRecord(
     val signerFingerprint: String,
     val createdAt: Long,
     val updatedAt: Long,
+    /**
+     * Listed again from an installed APK after Shrimpl was reinstalled (R11.6), signed with a key
+     * Shrimpl doesn't have: any app can take that package name, so nothing shows a Shrimpl made it.
+     * Cleared by the next build Shrimpl installs. See [trusted].
+     */
+    val unverified: Boolean = false,
 ) {
     val appId: String get() = profile.appId
     val packageName: String get() = WebAppBuilder.packageNameFor(profile.appId)
@@ -147,13 +153,20 @@ data class WebAppRecord(
     /** The icon options, upgraded from [icon] for older records. */
     val iconOptions: IconOptions get() = icons ?: IconOptions.legacy(icon, profile.name)
 
+    /**
+     * A Shrimpl made this app (R11.6), as far as Shrimpl can tell: it built it, or the APK it was
+     * recovered from is signed with [currentKey], Shrimpl's key's fingerprint (null: none yet), say
+     * after the certificate backup was imported (R5.2).
+     */
+    fun trusted(currentKey: String?): Boolean = !unverified || signerFingerprint == currentKey
+
     /** True when [bundledTemplateVersion] is newer than the template this app was built with. */
     fun updateAvailable(bundledTemplateVersion: Int) = templateVersion < bundledTemplateVersion
 
     /** The record after a successful install of build [built] (R11.3: failed installs never get here). */
     fun installed(profile: Profile, icons: IconOptions, built: Int, templateVersion: Int, signerFingerprint: String, now: Long) = copy(
         profile = profile, icon = icons.icon, icons = icons, buildNumber = built, templateVersion = templateVersion,
-        signerFingerprint = signerFingerprint, updatedAt = now,
+        signerFingerprint = signerFingerprint, updatedAt = now, unverified = false,
     )
 
     companion object {

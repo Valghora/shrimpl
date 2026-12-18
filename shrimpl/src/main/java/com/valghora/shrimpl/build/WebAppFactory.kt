@@ -1,14 +1,17 @@
 package com.valghora.shrimpl.build
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.SystemClock
 import androidx.core.graphics.toColorInt
+import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.data.SigningKeyStore
 import com.valghora.shrimpl.data.TemplateProvider
 import com.valghora.shrimpl.data.WebAppStore
 import com.valghora.shrimpl.icons.IconRenderer
 import com.valghora.shrimpl.install.InstallResult
 import com.valghora.shrimpl.install.Installer
+import com.valghora.shrimpl.core.MinDuration
 import com.valghora.shrimpl.core.build.BuildCancelledException
 import com.valghora.shrimpl.core.build.BuildException
 import com.valghora.shrimpl.core.build.WebAppBuilder
@@ -16,6 +19,7 @@ import com.valghora.shrimpl.core.build.WebAppSpec
 import com.valghora.shrimpl.core.icons.IconException
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.resolvedIconForeground
+import com.valghora.shrimpl.core.records.BuilderIdentity
 import com.valghora.shrimpl.core.records.EmbeddedRecord
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -45,7 +49,8 @@ sealed interface BuildOutcome {
     /** The user cancelled the install in the system installer (R6.5); nothing was saved. */
     data object Cancelled : BuildOutcome
 
-    data class Failed(val message: String, val installMethodUnavailable: Boolean = false) : BuildOutcome
+    /** [otherKey]: the installed copy is signed with another key, so Android refused the update (R3.4). */
+    data class Failed(val message: String, val installMethodUnavailable: Boolean = false, val otherKey: Boolean = false) : BuildOutcome
 }
 
 /**
@@ -61,6 +66,20 @@ class WebAppFactory(
     private val template: TemplateProvider,
 ) {
     enum class Stage { RENDERING_ICON, BUILDING, SIGNING, VERIFYING, INSTALLING }
+
+    /**
+     * This Shrimpl's package and signing certificate (T5.9), as the app's [BuilderIdentity] entry, so the
+     * app takes live settings and filter lists from no other provider. Without a certificate (never
+     * on a real device) the entry is left out, and the app takes them from nobody.
+     */
+    private fun builderIdentity(): Map<String, ByteArray> {
+        val info = context.packageManager.getPackageInfo(
+            context.packageName,
+            PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
+        )
+        val signer = InstalledApps.signerFingerprint(info).ifEmpty { return emptyMap() }
+        return mapOf(BuilderIdentity.ASSET to BuilderIdentity.encode(BuilderIdentity(context.packageName, signer)))
+    }
 
     /**
      * Builds [request] and installs it with [installer], reporting each stage. The record is
@@ -84,7 +103,8 @@ class WebAppFactory(
                 output.parentFile?.mkdirs()
                 val key = keys.getOrCreate()
                 // R11.6: the icon options travel with the app, so a reinstalled Shrimpl can list it again.
-                val embedded = EmbeddedRecord.entries(request.icons) { file -> request.newImages[file] ?: store.image(profile.appId, file) }
+                val embedded = EmbeddedRecord.entries(request.icons) { file -> request.newImages[file] ?: store.image(profile.appId, file) } +
+                    builderIdentity()
                 WebAppBuilder.build(
                     template = template.file(),
                     output = output,
@@ -113,7 +133,7 @@ class WebAppFactory(
                 }
                 InstallResult.NeedsUnknownSources -> BuildOutcome.NeedsUnknownSources
                 InstallResult.Cancelled -> BuildOutcome.Cancelled
-                is InstallResult.Failure -> BuildOutcome.Failed(result.message, result.methodUnavailable)
+                is InstallResult.Failure -> BuildOutcome.Failed(result.message, result.methodUnavailable, result.otherKey)
             }
         } catch (e: BuildCancelledException) {
             throw kotlinx.coroutines.CancellationException(e.message)
@@ -134,29 +154,24 @@ class WebAppFactory(
 }
 
 /**
- * Keeps each build stage on screen for at least [MIN_STAGE_MS] before showing the next (R3.4), so a
- * fast build reads as a sequence of steps instead of flashing through them. Stages that take longer
- * aren't delayed.
+ * Shows each build stage for at least [MIN_STAGE_MS] before the next (R3.4, [MinDuration]). Stages come
+ * from the build's coroutine ([next]) and from the builder's own thread ([nextBlocking]), one at a time.
  */
 private class StagePacer(private val onStage: (WebAppFactory.Stage) -> Unit) {
-    private var shownAt = 0L
+    private val pacer = MinDuration(MIN_STAGE_MS, SystemClock::elapsedRealtime)
 
-    /** Shows [stage] once the previous stage has been on screen long enough, suspending meanwhile. */
     suspend fun next(stage: WebAppFactory.Stage) {
-        delay(remaining())
+        delay(pacer.remaining())
         show(stage)
     }
 
-    /** As [next], but blocks the calling thread: for stages the builder reports from its own thread. */
     fun nextBlocking(stage: WebAppFactory.Stage) {
-        Thread.sleep(remaining())
+        Thread.sleep(pacer.remaining())
         show(stage)
     }
-
-    private fun remaining(): Long = if (shownAt == 0L) 0L else (shownAt + MIN_STAGE_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
 
     private fun show(stage: WebAppFactory.Stage) {
-        shownAt = SystemClock.elapsedRealtime()
+        pacer.shown()
         onStage(stage)
     }
 

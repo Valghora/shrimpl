@@ -9,10 +9,11 @@ don't have.
 
 Submitted to fdroiddata as merge request fdroid/fdroiddata!62141
 (https://gitlab.com/fdroid/fdroiddata/-/merge_requests/62141), from the public fork
-`Valghora/fdroiddata`, branch `com.valghora.shrimpl`. It builds v1.2.8 with reproducible builds
-(Signing, below); a local `fdroid build` of it matched the published v1.2.8 APK, and `fdroid lint`
-and the scanner passed (fdroidserver 2.4.6, see Testing locally). v1.2.8 changes only how the APK is
-built, so it was published as a pre-release, which Shrimpl's update check and Obtainium don't offer.
+`Valghora/fdroiddata`, branch `com.valghora.shrimpl`. It builds v1.3.1, the `standard` flavor
+(R12.8), with reproducible builds (Signing, below); the F-Droid workflow's build of that release's
+commit matched our release APK, and `fdroid lint` and the scanner passed. v1.3.1 is published as a
+pre-release, which Shrimpl's update check and Obtainium don't offer, so that it reaches users only
+when F-Droid lists it.
 
 - **Inclusion policy.** F-Droid's Inclusion Policy asks for six months of public development (as of
   December 2026; the period has changed before). The repository became public on 24 October 2026, so
@@ -38,10 +39,9 @@ the same branch of this repository.
    locally); `rewritemeta` must leave both files unchanged.
 3. Keep `commit` a full hash, not a tag: fdroiddata asks for it.
 
-New releases need no change, with one exception: F-Droid's update check finds each `v<version>` tag
-and adds its build (Update checks, below), copied from the last build entry. From 1.3.1 Shrimpl has a
-build for each store (R12.8), so the first build entry for 1.3.1 or later needs `gradle:` set to
-`standard` instead of `yes`, which would build every flavor; the entries copied from it keep that.
+New releases need no change: F-Droid's update check finds each `v<version>` tag and adds its build
+(Update checks, below), copied from the last build entry, which builds the `standard` flavor
+(`gradle:` set to `standard`; `yes` would build every flavor, R12.8).
 
 ## The F-Droid workflow
 
@@ -50,10 +50,8 @@ for the commit it runs on: `fdroid lint`, `fdroid rewritemeta` (no changes allow
 `fdroid build` in F-Droid's build image, with the last build entry moved to this commit and version
 and without `Binaries`. It then checks F-Droid's APK with `fdroid scanner` and compares it with our
 release APK, built as the Release workflow builds it but signed with a key made for the run, using
-`apksigcopier compare --unsigned`: F-Droid publishes our signed APK only when that holds. The moved
-build entry builds the `standard` flavor (`gradle:` set to `standard`, R12.8), as the next one in
-fdroiddata must. It also fails when a recipe line that edits this repository's files would stop
-matching. Run it on a branch that changes Gradle files, dependency versions or the recipe, and on `develop` before a release
+`apksigcopier compare --unsigned`: F-Droid publishes our signed APK only when that holds. It also
+fails when a recipe line that edits this repository's files would stop matching. Run it on a branch that changes Gradle files, dependency versions or the recipe, and on `develop` before a release
 (R12.5). On a failure, the `fdroid-build` artifact holds both APKs and the build log;
 `.claude/skills/android-store-distribution/scripts/compare_apks.py` lists what differs.
 
@@ -94,13 +92,10 @@ downloads the release APK and compares the two.
   changes one thing: `settings.gradle.kts` gets Shevery from mavenLocal instead of its GitHub
   repository. That can't move into the build behind a switch, since F-Droid's scanner rejects any
   build file that names a repository outside its list, whether the build uses it or not; Google's
-  Maven Central mirror is on that list, so the recipe leaves it. The recipe also deletes the release
-  `signingConfig` line, which in v1.2.8 fell back to the debug key; later versions build unsigned
-  without a release key (R12.3), so in them the line matches nothing, and `shrimpl/build.gradle.kts`
-  keeps it that way. The build entry for the next release can leave that line out; v1.2.8's needs
-  it. F-Droid's build of v1.2.7 didn't match the
-  release, as R8 9.5.29 gave either of two outputs; 1.2.8 builds with an R8 that doesn't
-  (docs/BUILD_NOTES.md, "R8").
+  Maven Central mirror is on that list, so the recipe leaves it. A release build without the release
+  key is unsigned (R12.3), so the recipe needs no change to Shrimpl's signing. F-Droid's build of
+  v1.2.7 didn't match the release, as R8 9.5.29 gave either of two outputs; later versions build with
+  an R8 that doesn't (docs/BUILD_NOTES.md, "R8").
 - **Update checks.** F-Droid's checkupdates can't run the build that computes the version code, so it
   reads `shrimpl.appVersionCode` and `shrimpl.appVersion` from `gradle.properties` (`UpdateCheckData`);
   the build fails when they disagree (R11.8). With that, each new `v<version>` tag is built on its own.

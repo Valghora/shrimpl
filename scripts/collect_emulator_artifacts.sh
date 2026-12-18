@@ -4,7 +4,8 @@
 # emulator is up: it then collects nothing.
 set -uo pipefail
 
-export ANDROID_HOME="$(realpath -m "${ANDROID_HOME:-/opt/android-sdk}")"
+ANDROID_HOME="$(realpath -m "${ANDROID_HOME:-/opt/android-sdk}")"
+export ANDROID_HOME
 ADB="$ANDROID_HOME/platform-tools/adb"
 OUT="${EMULATOR_DIR:-$PWD/emulator-out}"
 mkdir -p "$OUT"

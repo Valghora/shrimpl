@@ -9,10 +9,8 @@ import android.util.Log
 import android.webkit.WebView
 import androidx.core.graphics.toColorInt
 import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.UrlClass
-import com.valghora.shrimpl.core.profile.allowedOriginRules
 
 /**
  * The page's colors along its top and bottom edges, for the Dynamic header (docs/TEMPLATE_SPEC.md T3.3):
@@ -28,13 +26,7 @@ class PageColors(private val controller: DesktopSessionController, private val o
 
     /** False when the WebView can't run the script; the header then keeps the system color. */
     fun install(webView: WebView): Boolean {
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                WebViewCompat.addWebMessageListener(webView, "AndroidPageColors", WebApp.profile.allowedOriginRules, listener)
-                WebViewCompat.addDocumentStartJavaScript(webView, SCRIPT, WebApp.profile.allowedOriginRules)
-                return true
-            }
-        }
+        if (installBridge(webView, "AndroidPageColors", SCRIPT, listener)) return true
         Log.w(WebApp.profile.appId, "Dynamic header disabled: WebView lacks WEB_MESSAGE_LISTENER or DOCUMENT_START_SCRIPT")
         return false
     }

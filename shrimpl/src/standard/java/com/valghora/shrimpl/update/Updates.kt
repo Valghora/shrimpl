@@ -8,8 +8,11 @@ import com.valghora.shrimpl.core.update.Releases
 import com.valghora.shrimpl.core.update.UpdateFrequency
 import com.valghora.shrimpl.install.InstallResult
 import com.valghora.shrimpl.install.Installers
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +21,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -33,7 +37,7 @@ class Updates(
     private val installers: Installers,
     private val installedCode: Int,
     private val debug: Boolean,
-    private val fetch: (String) -> Fetched = ::httpGet,
+    private val fetch: Fetch = Fetch(::httpGet),
 ) : SelfUpdates {
     private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("shrimpl_updates", Context.MODE_PRIVATE)
@@ -49,8 +53,9 @@ class Updates(
 
     /** Asks GitHub for the latest release and records what it found (R14.1); returns it. */
     suspend fun check(): UpdateResult {
-        if (_status.value.work != null) return _status.value.result ?: UpdateResult.UpToDate
-        _status.update { it.copy(work = UpdateWork.CHECKING) }
+        // The background check and the UI can both call this: only the one that claims CHECKING looks up.
+        val before = _status.getAndUpdate { if (it.work == null) it.copy(work = UpdateWork.CHECKING) else it }
+        if (before.work != null) return before.result ?: UpdateResult.UpToDate
         val result = withContext(Dispatchers.IO) { lookUp() }
         record(result, System.currentTimeMillis())
         return result
@@ -72,16 +77,16 @@ class Updates(
      * method (R14.6). Shrimpl is replaced when the install succeeds; a failure is kept in [UpdateStatus.installError].
      */
     override fun install(release: Release) {
-        if (_status.value.work != null) return
+        val before = _status.getAndUpdate { if (it.work == null) it.copy(work = UpdateWork.DOWNLOADING, installError = null) else it }
+        if (before.work != null) return
         scope.launch {
             val failure = when {
                 debug -> appContext.getString(R.string.update_error_debug)
                 else -> {
-                    _status.update { it.copy(work = UpdateWork.DOWNLOADING, installError = null) }
                     when (val download = withContext(Dispatchers.IO) { download(release) }) {
                         is Downloaded.Ready -> {
                             _status.update { it.copy(work = UpdateWork.INSTALLING) }
-                            when (val result = installers.preferred().install(download.apk)) {
+                            when (val result = installSafely(download.apk)) {
                                 InstallResult.Success, InstallResult.Cancelled -> null
                                 InstallResult.NeedsUnknownSources -> appContext.getString(R.string.update_error_unknown_sources)
                                 is InstallResult.Failure -> result.message
@@ -96,20 +101,40 @@ class Updates(
         }
     }
 
+    // This scope has no exception handler, so an installer's exception would end the process: it
+    // becomes the failure shown under the release instead (R14.6).
+    private suspend fun installSafely(apk: java.io.File): InstallResult = try {
+        installers.preferred().install(apk)
+    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        InstallResult.Failure(e.message ?: e.javaClass.simpleName)
+    }
+
     private fun lookUp(): UpdateResult {
         val answer = try {
-            fetch(Releases.LATEST)
+            fetchText(Releases.LATEST)
         } catch (_: IOException) {
             return UpdateResult.Failed(appContext.getString(R.string.update_error_unreachable))
         }
         return when {
             answer.status == HttpURLConnection.HTTP_NOT_FOUND -> UpdateResult.Failed(appContext.getString(R.string.update_error_no_release))
             answer.status != HttpURLConnection.HTTP_OK -> UpdateResult.Failed(appContext.getString(R.string.update_error_http, answer.status))
-            else -> when (val release = Releases.parse(answer.body.decodeToString())) {
+            else -> when (val release = Releases.parse(answer.text)) {
                 null -> UpdateResult.Failed(appContext.getString(R.string.update_error_no_apk))
                 else -> if (release.code > installedCode) UpdateResult.Available(release) else UpdateResult.UpToDate
             }
         }
+    }
+
+    private class Text(val status: Int, val text: String)
+
+    private fun fetchText(url: String): Text {
+        var text = ""
+        val status = fetch.get(url) { body ->
+            text = ByteArrayOutputStream().also { body.copyAtMost(it, MAX_TEXT_BYTES) }.toByteArray().decodeToString()
+        }
+        return Text(status, text)
     }
 
     private sealed interface Downloaded {
@@ -122,13 +147,13 @@ class Updates(
         val folder = File(appContext.cacheDir, "update").apply { deleteRecursively(); mkdirs() }
         val apk = File(folder, Releases.apkName(release.version))
         return try {
-            val sums = fetch(release.checksumUrl).takeIf { it.status == HttpURLConnection.HTTP_OK }
+            val sums = fetchText(release.checksumUrl).takeIf { it.status == HttpURLConnection.HTTP_OK }
                 ?: return Downloaded.Failed(appContext.getString(R.string.update_error_download))
-            val expected = Releases.checksumFor(sums.body.decodeToString(), apk.name)
+            val expected = Releases.checksumFor(sums.text, apk.name)
                 ?: return Downloaded.Failed(appContext.getString(R.string.update_error_checksum))
-            val file = fetch(release.apkUrl).takeIf { it.status == HttpURLConnection.HTTP_OK }
-                ?: return Downloaded.Failed(appContext.getString(R.string.update_error_download))
-            apk.writeBytes(file.body)
+            // Straight to the file, so the APK is never held in memory.
+            val status = fetch.get(release.apkUrl) { body -> apk.outputStream().use { body.copyAtMost(it, MAX_APK_BYTES) } }
+            if (status != HttpURLConnection.HTTP_OK) return Downloaded.Failed(appContext.getString(R.string.update_error_download))
             if (apk.inputStream().use(Releases::sha256) != expected) {
                 apk.delete()
                 Downloaded.Failed(appContext.getString(R.string.update_error_checksum))
@@ -136,6 +161,7 @@ class Updates(
                 Downloaded.Ready(apk)
             }
         } catch (_: IOException) {
+            apk.delete()
             Downloaded.Failed(appContext.getString(R.string.update_error_download))
         }
     }
@@ -182,15 +208,36 @@ class Updates(
         )
     }
 
-    /** A fetched URL: its HTTP [status] and [body]. */
-    class Fetched(val status: Int, val body: ByteArray)
+    /** Fetches a URL: returns its HTTP status and, when it is 200, hands its body to `read` first. */
+    fun interface Fetch {
+        fun get(url: String, read: (InputStream) -> Unit): Int
+    }
 
     companion object {
         /** GitHub's API asks clients to name themselves; a generic name, as no user detail is sent. */
         private const val USER_AGENT = "Shrimpl"
         private const val TIMEOUT_MS = 15_000
 
-        private fun httpGet(url: String): Fetched {
+        /** The release API's answer and checksum files are a few kilobytes. */
+        private const val MAX_TEXT_BYTES = 1L shl 20
+
+        /** Shrimpl's APK is tens of megabytes; this bounds what a bad answer can write to the cache. */
+        private const val MAX_APK_BYTES = 256L shl 20
+
+        /** Copies this stream to [out]; an [IOException] once it passes [limit] bytes. */
+        private fun InputStream.copyAtMost(out: OutputStream, limit: Long) {
+            val buffer = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val read = read(buffer)
+                if (read < 0) return
+                total += read
+                if (total > limit) throw IOException("Answer is over $limit bytes")
+                out.write(buffer, 0, read)
+            }
+        }
+
+        private fun httpGet(url: String, read: (InputStream) -> Unit): Int {
             val connection = URL(url).openConnection() as HttpURLConnection
             connection.connectTimeout = TIMEOUT_MS
             connection.readTimeout = TIMEOUT_MS
@@ -198,8 +245,8 @@ class Updates(
             if (url.startsWith("https://api.github.com/")) connection.setRequestProperty("Accept", "application/vnd.github+json")
             try {
                 val status = connection.responseCode
-                val body = if (status == HttpURLConnection.HTTP_OK) connection.inputStream.use { it.readBytes() } else ByteArray(0)
-                return Fetched(status, body)
+                if (status == HttpURLConnection.HTTP_OK) connection.inputStream.use(read)
+                return status
             } finally {
                 connection.disconnect()
             }

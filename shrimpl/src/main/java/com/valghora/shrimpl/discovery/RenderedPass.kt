@@ -5,10 +5,12 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.view.ContextThemeWrapper
 import android.view.View
+import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.valghora.shrimpl.core.discovery.PageInfo
@@ -119,7 +121,8 @@ class RenderedPass(private val context: Context) {
                 true
             }
             if (finished != true || rendererGone) return@withContext null
-            val raw = evaluate(webView, collector)
+            // A page that keeps its renderer busy never answers; the visit then counts as not loaded.
+            val raw = withTimeoutOrNull(EVALUATE_TIMEOUT_MS) { evaluate(webView, collector) } ?: return@withContext null
             val collected = runCatching { json.decodeFromString(Collected.serializer(), raw) }.getOrNull()
             RenderedVisit(
                 finalUrl = collected?.url ?: webView.url,
@@ -135,6 +138,21 @@ class RenderedPass(private val context: Context) {
             webView.stopLoading()
             webView.destroy()
         }
+    }
+
+    /**
+     * Deletes the cookies and web storage the visits left (R9.4: no cookies kept), so a site searched
+     * once can't recognize the user in a later search. Discovery is Shrimpl's only WebView, so this
+     * clears nothing else. The removal's callback needs the main thread; the flush blocks on disk, so it
+     * runs on IO.
+     */
+    suspend fun forget() {
+        withContext(Dispatchers.Main) {
+            WebStorage.getInstance().deleteAllData()
+            val cookies = CookieManager.getInstance()
+            suspendCancellableCoroutine { continuation -> cookies.removeAllCookies { if (continuation.isActive) continuation.resume(Unit) } }
+        }
+        withContext(Dispatchers.IO) { CookieManager.getInstance().flush() }
     }
 
     private fun configure(webView: WebView, mode: Mode) {
@@ -175,6 +193,7 @@ class RenderedPass(private val context: Context) {
 
     companion object {
         private const val SETTLE_MS = 2_500L
+        private const val EVALUATE_TIMEOUT_MS = 3_000L
         private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
         private val CHROME_VERSION = Regex("Chrome/(\\d[\\d.]*)")
 

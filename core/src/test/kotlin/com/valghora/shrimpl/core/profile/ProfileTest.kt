@@ -5,6 +5,8 @@ import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.Modifier
 import com.valghora.shrimpl.core.ShortcutSpec
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.adblock.HiddenElements
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -79,7 +81,7 @@ class ProfileTest {
         assertEquals(DarkMode.LIGHT, new.darkMode)
         assertEquals(minimal.copy(adBlocking = new.adBlocking, darkMode = new.darkMode), new)
         assertEquals(AdBlocking.OFF, minimal.adBlocking)
-        assertEquals(DarkMode.SYSTEM, minimal.darkMode)
+        assertEquals(DarkMode.LIGHT, minimal.darkMode)
     }
 
     @Test
@@ -174,6 +176,16 @@ class ProfileTest {
         assertEquals(listOf("headerColor"), fields(minimal.copy(headerColor = Profile.SYSTEM)))
         assertEquals(emptyList<String>(), fields(minimal.copy(iconForeground = "#ffffff", headerColor = "#000000")))
         assertEquals(emptyList<String>(), fields(minimal.copy(iconForeground = Profile.AUTO)))
+    }
+
+    @Test
+    fun hiddenElementsRules() {
+        assertEquals(emptyList<String>(), fields(minimal.copy(hiddenElements = listOf(HiddenElement("#banner", "Banner")))))
+        assertEquals(listOf("hiddenElements"), fields(minimal.copy(hiddenElements = listOf(HiddenElement("a{}", "Bad")))))
+        val tooMany = (0..HiddenElements.MAX_COUNT).map { HiddenElement("#e$it", "E") }
+        assertEquals(listOf("hiddenElements"), fields(minimal.copy(hiddenElements = tooMany)))
+        val stored = ProfileCodec.encode(minimal.copy(hiddenElements = listOf(HiddenElement("#banner", "Banner"))))
+        assertEquals(listOf(HiddenElement("#banner", "Banner")), ProfileCodec.decode(stored).hiddenElements)
     }
 
     @Test

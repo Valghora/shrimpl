@@ -1,7 +1,5 @@
 package com.valghora.shrimpl.ui.form
 
-import android.content.res.Configuration
-import android.content.res.Resources
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,12 +32,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -54,6 +52,7 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.IconOptions
@@ -83,6 +82,8 @@ import com.valghora.shrimpl.ui.icons.IconTiles
  * Wide enough (R3.5), the sections form the settings column ([FormColumnLayout]), which a
  * [floatingButton] (Create) never covers. [bottomInset] (the navigation
  * bar) is added inside the scroll, so the form scrolls behind the bar and ends above it.
+ * [storedVersion] names the saved record [storedImage] reads from (Edit), so icon previews of
+ * another app or an earlier save aren't reused.
  */
 @Composable
 fun ProfileFormFields(
@@ -92,23 +93,43 @@ fun ProfileFormFields(
     notes: List<Notice>,
     storedImage: ((String) -> ByteArray)?,
     modifier: Modifier = Modifier,
+    storedVersion: Any? = null,
     bottomInset: Dp = 0.dp,
     scrollState: ScrollState = rememberScrollState(),
     floatingButton: Boolean = true,
 ) {
-    val result = draft.form.result()
-    val fields = Fields(draft.form, { onChange(draft.withForm(it)) }, result::errorFor, hints)
+    val form = draft.form
+    // Validating parses every field: once per change to the form, not on every recomposition.
+    val result = remember(form) { form.result() }
+    val error = result::errorFor
+    // One callback for every section, the same on each recomposition, so a section whose values are
+    // unchanged skips; it applies its change to the latest draft.
+    val latestDraft by rememberUpdatedState(draft)
+    val latestOnChange by rememberUpdatedState(onChange)
+    val update: FormUpdate = remember { { change -> latestOnChange(latestDraft.withForm(change(latestDraft.form))) } }
     // Images not yet saved are in the draft; the rest are read from the stored record.
     val loadImage: (String) -> ByteArray = { file -> draft.newImages[file] ?: requireNotNull(storedImage) { "no image $file" }(file) }
-    val icon: @Composable () -> Unit = { IconSection(draft, onChange, loadImage, result::errorFor, hints) }
+    val icon: @Composable () -> Unit = { IconSection(draft, onChange, loadImage, storedVersion, result::errorFor, hints) }
     val sections: @Composable () -> Unit = {
         Notes(notes)
-        fields.Identity()
+        IdentitySection(
+            form.name, form.startUrl, form.internalDomains, error("name"), error("startUrl"), error("internalDomains"),
+            hints["name"], hints["startUrl"], update,
+        )
         icon()
-        fields.Appearance()
-        fields.Browser()
-        fields.Window()
-        fields.Permissions()
+        AppearanceSection(form.headerMode, form.headerColor, error("headerColor"), form.darkMode, form.hiddenElements, update)
+        BehaviorSection(
+            form.userAgentMode, form.nativeContextMenu, form.adBlocking, form.hideAppBanners,
+            form.keepAliveWhenHidden, form.pauseOnPowerSave, update,
+        )
+        WindowSection(
+            form.enableMultiWindow, form.defaultWidth, form.defaultHeight, form.minWidth, form.minHeight,
+            error("defaultWindowDp"), error("minWindowDp"), update,
+        )
+        PermissionsSection(
+            form.allowMicrophone, form.allowCamera, form.allowNotifications, form.allowLocation,
+            hints["allowMicrophone"], hints["allowCamera"], hints["allowNotifications"], hints["allowLocation"], update,
+        )
     }
     // With one pane a floating button (Create) floats over the form; leave room below it.
     FormColumnLayout(
@@ -148,7 +169,7 @@ private fun Notes(notes: List<Notice>) {
 }
 
 /**
- * R10.1: one tile per icon option, then the selected option's settings: Glyph and Background color for
+ * One tile per icon option (R10.1), then the selected option's settings: Glyph and Background color for
  * Brand, Fill icon canvas for a website image, Background color for Custom.
  */
 @Composable
@@ -156,6 +177,7 @@ private fun IconSection(
     draft: WebAppDraft,
     onChange: (WebAppDraft) -> Unit,
     loadImage: (String) -> ByteArray,
+    storedVersion: Any?,
     error: (String) -> String?,
     hints: Map<String, String>,
 ) {
@@ -169,6 +191,7 @@ private fun IconSection(
             background = form.iconBackground,
             foreground = form.iconForeground,
             newImages = draft.newImages,
+            storedVersion = storedVersion,
             loadImage = loadImage,
             onSelect = { onChange(draft.select(it)) },
             onCustom = { picking = true },
@@ -202,190 +225,219 @@ private fun IconSection(
     }
 }
 
-private class Fields(
-    val form: ProfileForm,
-    val onChange: (ProfileForm) -> Unit,
-    val error: (String) -> String?,
-    val hints: Map<String, String>,
+/** Applies a change to the form: the sections' one callback. */
+private typealias FormUpdate = ((ProfileForm) -> ProfileForm) -> Unit
+
+/** The app's name and where it lives: start address and internal domains. */
+@Composable
+private fun IdentitySection(
+    name: String,
+    startUrl: String,
+    internalDomains: List<String>,
+    nameError: String?,
+    startUrlError: String?,
+    domainsError: String?,
+    nameHint: String?,
+    startUrlHint: String?,
+    update: FormUpdate,
 ) {
-    /** The app's name and where it lives: start address and internal domains. */
-    @Composable
-    fun Identity() {
-        var editingDomains by rememberSaveable { mutableStateOf(false) }
-        SettingsSection(stringResource(R.string.section_identity)) {
-            TextValueItem(stringResource(R.string.field_name), form.name, { onChange(form.copy(name = it)) }, error("name"), hints["name"])
-            TextValueItem(
-                stringResource(R.string.field_start_url), form.startUrl, { onChange(form.copy(startUrl = it.trim())) },
-                error("startUrl"), hints["startUrl"], keyboardType = KeyboardType.Uri,
-            )
-            NavigationItem(
-                stringResource(R.string.field_domains),
-                onClick = { editingDomains = true },
-                summary = form.internalDomains.joinToString(", "),
-                error = error("internalDomains"),
-            )
-        }
-        if (editingDomains) {
-            DomainsDialog(form.internalDomains, onDone = {
-                editingDomains = false
-                onChange(form.copy(internalDomains = it))
-            }, onDismiss = { editingDomains = false })
-        }
+    var editingDomains by rememberSaveable { mutableStateOf(false) }
+    SettingsSection(stringResource(R.string.section_identity)) {
+        TextValueItem(stringResource(R.string.field_name), name, { value -> update { it.copy(name = value) } }, nameError, nameHint)
+        TextValueItem(
+            stringResource(R.string.field_start_url), startUrl, { value -> update { it.copy(startUrl = value.trim()) } },
+            startUrlError, startUrlHint, keyboardType = KeyboardType.Uri,
+        )
+        NavigationItem(
+            stringResource(R.string.field_domains),
+            onClick = { editingDomains = true },
+            summary = internalDomains.joinToString(", "),
+            error = domainsError,
+        )
     }
-
-    /** The Permissions section: microphone, camera, notifications and location. */
-    @Composable
-    fun Permissions() {
-        SettingsSection(stringResource(R.string.section_permissions)) {
-            SwitchItem(
-                stringResource(R.string.field_microphone), form.allowMicrophone, { onChange(form.copy(allowMicrophone = it)) },
-                hint = hints["allowMicrophone"],
-            )
-            SwitchItem(
-                stringResource(R.string.field_camera), form.allowCamera, { onChange(form.copy(allowCamera = it)) },
-                hint = hints["allowCamera"],
-            )
-            SwitchItem(
-                stringResource(R.string.field_notifications), form.allowNotifications, { onChange(form.copy(allowNotifications = it)) },
-                hint = hints["allowNotifications"],
-            )
-            SwitchItem(
-                stringResource(R.string.field_location), form.allowLocation, { onChange(form.copy(allowLocation = it)) },
-                hint = hints["allowLocation"],
-            )
-        }
+    if (editingDomains) {
+        DomainsDialog(internalDomains, onDone = { domains ->
+            editingDomains = false
+            update { it.copy(internalDomains = domains) }
+        }, onDismiss = { editingDomains = false })
     }
+}
 
-    /** The Appearance section: the header color, and the custom color when that is chosen. */
-    @Composable
-    fun Appearance() {
-        SettingsSection(stringResource(R.string.section_appearance)) {
-            DropdownItem(
-                stringResource(R.string.field_header_color),
-                form.headerMode,
-                listOf(
-                    HeaderMode.SYSTEM to stringResource(R.string.header_system),
-                    HeaderMode.DYNAMIC to stringResource(R.string.header_dynamic),
-                    HeaderMode.CUSTOM to stringResource(R.string.header_custom),
-                ),
-                { onChange(form.copy(headerMode = it)) },
-                summary = stringResource(
-                    when (form.headerMode) {
-                        HeaderMode.SYSTEM -> R.string.header_system_detail
-                        HeaderMode.DYNAMIC -> R.string.header_dynamic_detail
-                        HeaderMode.CUSTOM -> R.string.header_custom_detail
-                    },
-                ),
-            )
-            ColorItem(
-                stringResource(R.string.field_custom_header), form.headerColor, { onChange(form.copy(headerColor = it)) }, error("headerColor"),
-                enabled = form.headerMode == HeaderMode.CUSTOM,
-            )
-        }
+/** The Permissions section: microphone, camera, notifications and location, each with its discovery hint. */
+@Composable
+private fun PermissionsSection(
+    microphone: Boolean,
+    camera: Boolean,
+    notifications: Boolean,
+    location: Boolean,
+    microphoneHint: String?,
+    cameraHint: String?,
+    notificationsHint: String?,
+    locationHint: String?,
+    update: FormUpdate,
+) {
+    SettingsSection(stringResource(R.string.section_permissions)) {
+        SwitchItem(stringResource(R.string.field_microphone), microphone, { on -> update { it.copy(allowMicrophone = on) } }, hint = microphoneHint)
+        SwitchItem(stringResource(R.string.field_camera), camera, { on -> update { it.copy(allowCamera = on) } }, hint = cameraHint)
+        SwitchItem(
+            stringResource(R.string.field_notifications), notifications, { on -> update { it.copy(allowNotifications = on) } },
+            hint = notificationsHint,
+        )
+        SwitchItem(stringResource(R.string.field_location), location, { on -> update { it.copy(allowLocation = on) } }, hint = locationHint)
     }
+}
 
-    /**
-     * The Behavior section: the user agent, the native context menu, ad blocking, app banners, dark mode,
-     * running while hidden, and pausing in battery saver.
-     */
-    @Composable
-    fun Browser() {
-        SettingsSection(stringResource(R.string.section_browser)) {
-            DropdownItem(
-                stringResource(R.string.field_user_agent),
-                form.userAgentMode,
-                // R3.3: no Auto; the form arrives with this device's layout in its place (ProfileForm.siteLayoutFor).
-                listOf(
-                    UaMode.DESKTOP to stringResource(R.string.ua_desktop),
-                    UaMode.MOBILE to stringResource(R.string.ua_mobile),
-                ),
-                { onChange(form.copy(userAgentMode = it)) },
-                summary = stringResource(if (form.userAgentMode == UaMode.MOBILE) R.string.ua_mobile_detail else R.string.ua_desktop_detail),
-            )
-            // Whose menu a long press or right-click opens on a link or image: Shrimpl's or the site's.
-            DropdownItem(
-                stringResource(R.string.field_context_menu),
-                form.nativeContextMenu,
-                listOf(true to stringResource(R.string.context_menu_shrimpl), false to stringResource(R.string.context_menu_site)),
-                { onChange(form.copy(nativeContextMenu = it)) },
-                summary = stringResource(if (form.nativeContextMenu) R.string.context_menu_shrimpl_detail else R.string.context_menu_site_detail),
-            )
-            // T6.19: which lists the app blocks with; a live setting (R11.10), like the rest of Behavior.
-            DropdownItem(
-                stringResource(R.string.field_ad_blocking),
-                form.adBlocking,
-                listOf(
-                    AdBlocking.OFF to stringResource(R.string.ad_blocking_off),
-                    AdBlocking.ADS to stringResource(R.string.ad_blocking_standard),
-                    AdBlocking.ADS_AND_TRACKERS to stringResource(R.string.ad_blocking_strict),
-                ),
-                { onChange(form.copy(adBlocking = it)) },
-                summary = stringResource(
-                    when (form.adBlocking) {
-                        AdBlocking.OFF -> R.string.ad_blocking_off_detail
-                        AdBlocking.ADS -> R.string.ad_blocking_standard_detail
-                        AdBlocking.ADS_AND_TRACKERS -> R.string.ad_blocking_strict_detail
-                    },
-                ),
-            )
-            // T6.22: AdGuard's list, apart from the ad blocking level, so it works with ads let through.
-            SwitchItem(
-                stringResource(R.string.field_app_banners), form.hideAppBanners, { onChange(form.copy(hideAppBanners = it)) },
-                summary = stringResource(R.string.field_app_banners_detail),
-            )
-            // T6.21: one switch; set to match the device, it follows the device again (DarkMode.of).
-            val configuration = LocalConfiguration.current
-            val deviceDark = remember(configuration) {
-                Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-            }
-            SwitchItem(
-                stringResource(R.string.field_dark_mode),
-                form.darkMode.isOn(deviceDark),
-                { onChange(form.copy(darkMode = DarkMode.of(it, deviceDark))) },
-                summary = stringResource(R.string.field_dark_mode_detail),
-            )
-            SwitchItem(
-                stringResource(R.string.field_keep_alive), form.keepAliveWhenHidden, { onChange(form.copy(keepAliveWhenHidden = it)) },
-                summary = stringResource(R.string.field_keep_alive_detail),
-            )
-            SwitchItem(
-                stringResource(R.string.field_pause_power_save), form.pauseOnPowerSave, { onChange(form.copy(pauseOnPowerSave = it)) },
-                summary = stringResource(R.string.field_pause_power_save_detail),
-            )
-        }
-    }
-
-    /** The Window section: multi-window and the default and minimum window sizes. */
-    @Composable
-    fun Window() {
-        var editing by rememberSaveable { mutableStateOf<Int?>(null) }
-        SettingsSection(stringResource(R.string.section_window)) {
-            SwitchItem(
-                stringResource(R.string.field_multi_window), form.enableMultiWindow, { onChange(form.copy(enableMultiWindow = it)) },
-                summary = stringResource(R.string.field_multi_window_detail),
-            )
-            NavigationItem(
-                stringResource(R.string.field_window_default), { editing = R.string.field_window_default },
-                summary = stringResource(R.string.window_size, form.defaultWidth, form.defaultHeight), error = error("defaultWindowDp"),
-            )
-            NavigationItem(
-                stringResource(R.string.field_window_min), { editing = R.string.field_window_min },
-                summary = stringResource(R.string.window_size, form.minWidth, form.minHeight), error = error("minWindowDp"),
-            )
-        }
-        editing?.let { which ->
-            val isDefault = which == R.string.field_window_default
-            SizeDialog(
-                title = stringResource(which),
-                width = if (isDefault) form.defaultWidth else form.minWidth,
-                height = if (isDefault) form.defaultHeight else form.minHeight,
-                onDone = { w, h ->
-                    editing = null
-                    onChange(if (isDefault) form.copy(defaultWidth = w, defaultHeight = h) else form.copy(minWidth = w, minHeight = h))
+/** The Appearance section: the header color, the custom color when that is chosen, dark mode, and the hidden elements. */
+@Composable
+private fun AppearanceSection(
+    headerMode: HeaderMode,
+    headerColor: String,
+    headerColorError: String?,
+    darkMode: DarkMode,
+    hiddenElements: List<HiddenElement>,
+    update: FormUpdate,
+) {
+    SettingsSection(stringResource(R.string.section_appearance)) {
+        DropdownItem(
+            stringResource(R.string.field_header_color),
+            headerMode,
+            listOf(
+                HeaderMode.SYSTEM to stringResource(R.string.header_system),
+                HeaderMode.DYNAMIC to stringResource(R.string.header_dynamic),
+                HeaderMode.CUSTOM to stringResource(R.string.header_custom),
+            ),
+            { mode -> update { it.copy(headerMode = mode) } },
+            summary = stringResource(
+                when (headerMode) {
+                    HeaderMode.SYSTEM -> R.string.header_system_detail
+                    HeaderMode.DYNAMIC -> R.string.header_dynamic_detail
+                    HeaderMode.CUSTOM -> R.string.header_custom_detail
                 },
-                onDismiss = { editing = null },
-            )
-        }
+            ),
+        )
+        ColorItem(
+            stringResource(R.string.field_custom_header), headerColor, { color -> update { it.copy(headerColor = color) } }, headerColorError,
+            enabled = headerMode == HeaderMode.CUSTOM,
+        )
+        // T6.21: one switch, for the site alone and apart from the device's theme.
+        SwitchItem(
+            stringResource(R.string.field_dark_mode),
+            darkMode.isOn(),
+            { on -> update { it.copy(darkMode = DarkMode.of(on)) } },
+            summary = stringResource(R.string.field_dark_mode_detail),
+        )
+        // T5.10: hidden in the app; the edit page only shows elements again.
+        HiddenElementsItem(hiddenElements) { list -> update { it.copy(hiddenElements = list) } }
+    }
+}
+
+/**
+ * The Behavior section: the user agent, the native context menu, ad blocking, app banners, running
+ * while hidden, and pausing in battery saver.
+ */
+@Composable
+private fun BehaviorSection(
+    userAgentMode: UaMode,
+    nativeContextMenu: Boolean,
+    adBlocking: AdBlocking,
+    hideAppBanners: Boolean,
+    keepAliveWhenHidden: Boolean,
+    pauseOnPowerSave: Boolean,
+    update: FormUpdate,
+) {
+    SettingsSection(stringResource(R.string.section_browser)) {
+        DropdownItem(
+            stringResource(R.string.field_user_agent),
+            userAgentMode,
+            // R3.3: no Auto; the form arrives with this device's layout in its place (ProfileForm.siteLayoutFor).
+            listOf(
+                UaMode.DESKTOP to stringResource(R.string.ua_desktop),
+                UaMode.MOBILE to stringResource(R.string.ua_mobile),
+            ),
+            { mode -> update { it.copy(userAgentMode = mode) } },
+            summary = stringResource(if (userAgentMode == UaMode.MOBILE) R.string.ua_mobile_detail else R.string.ua_desktop_detail),
+        )
+        // Whose menu a long press or right-click opens on a link or image: Shrimpl's or the site's.
+        DropdownItem(
+            stringResource(R.string.field_context_menu),
+            nativeContextMenu,
+            listOf(true to stringResource(R.string.context_menu_shrimpl), false to stringResource(R.string.context_menu_site)),
+            { native -> update { it.copy(nativeContextMenu = native) } },
+            summary = stringResource(if (nativeContextMenu) R.string.context_menu_shrimpl_detail else R.string.context_menu_site_detail),
+        )
+        // T6.19: which lists the app blocks with; a live setting (R11.10), like the rest of Behavior.
+        DropdownItem(
+            stringResource(R.string.field_ad_blocking),
+            adBlocking,
+            listOf(
+                AdBlocking.OFF to stringResource(R.string.ad_blocking_off),
+                AdBlocking.ADS to stringResource(R.string.ad_blocking_standard),
+                AdBlocking.ADS_AND_TRACKERS to stringResource(R.string.ad_blocking_strict),
+            ),
+            { level -> update { it.copy(adBlocking = level) } },
+            summary = stringResource(
+                when (adBlocking) {
+                    AdBlocking.OFF -> R.string.ad_blocking_off_detail
+                    AdBlocking.ADS -> R.string.ad_blocking_standard_detail
+                    AdBlocking.ADS_AND_TRACKERS -> R.string.ad_blocking_strict_detail
+                },
+            ),
+        )
+        // T6.22: AdGuard's list, apart from the ad blocking level, so it works with ads let through.
+        SwitchItem(
+            stringResource(R.string.field_app_banners), hideAppBanners, { on -> update { it.copy(hideAppBanners = on) } },
+            summary = stringResource(R.string.field_app_banners_detail),
+        )
+        SwitchItem(
+            stringResource(R.string.field_keep_alive), keepAliveWhenHidden, { on -> update { it.copy(keepAliveWhenHidden = on) } },
+            summary = stringResource(R.string.field_keep_alive_detail),
+        )
+        SwitchItem(
+            stringResource(R.string.field_pause_power_save), pauseOnPowerSave, { on -> update { it.copy(pauseOnPowerSave = on) } },
+            summary = stringResource(R.string.field_pause_power_save_detail),
+        )
+    }
+}
+
+/** The Window section: multi-window and the default and minimum window sizes. */
+@Composable
+private fun WindowSection(
+    multiWindow: Boolean,
+    defaultWidth: String,
+    defaultHeight: String,
+    minWidth: String,
+    minHeight: String,
+    defaultError: String?,
+    minError: String?,
+    update: FormUpdate,
+) {
+    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
+    SettingsSection(stringResource(R.string.section_window)) {
+        SwitchItem(
+            stringResource(R.string.field_multi_window), multiWindow, { on -> update { it.copy(enableMultiWindow = on) } },
+            summary = stringResource(R.string.field_multi_window_detail),
+        )
+        NavigationItem(
+            stringResource(R.string.field_window_default), { editing = R.string.field_window_default },
+            summary = stringResource(R.string.window_size, defaultWidth, defaultHeight), error = defaultError,
+        )
+        NavigationItem(
+            stringResource(R.string.field_window_min), { editing = R.string.field_window_min },
+            summary = stringResource(R.string.window_size, minWidth, minHeight), error = minError,
+        )
+    }
+    editing?.let { which ->
+        val isDefault = which == R.string.field_window_default
+        SizeDialog(
+            title = stringResource(which),
+            width = if (isDefault) defaultWidth else minWidth,
+            height = if (isDefault) defaultHeight else minHeight,
+            onDone = { w, h ->
+                editing = null
+                update { if (isDefault) it.copy(defaultWidth = w, defaultHeight = h) else it.copy(minWidth = w, minHeight = h) }
+            },
+            onDismiss = { editing = null },
+        )
     }
 }
 

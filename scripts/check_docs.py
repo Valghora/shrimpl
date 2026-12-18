@@ -6,7 +6,7 @@ unnoticed (the code-side twin is scripts/check_comments.sh).
                                         sections; report UI text the specs quote that no string resource has
   scripts/check_docs.py --diff <base>   also warn about narration and dates in document lines added since <base>
 
-Exits 1 when a check fails.
+Exits 1 when a check fails, 2 when <base> isn't a commit here (fetch it first, e.g. git fetch origin develop).
 """
 import html
 import os
@@ -16,6 +16,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# An unknown base would end the diff check in a traceback, so stop with one line before any check runs.
+if len(sys.argv) >= 2 and sys.argv[1] == "--diff":
+    if len(sys.argv) < 3:
+        sys.exit(f"usage: {sys.argv[0]} --diff <base>")
+    if subprocess.run(["git", "rev-parse", "--verify", "-q", f"{sys.argv[2]}^{{commit}}"], cwd=ROOT,
+                      capture_output=True).returncode != 0:
+        print(f"check_docs: unknown base {sys.argv[2]}; fetch it first (git fetch origin develop)")
+        sys.exit(2)
 
 # ----- Settings -----
 # The project's own documents. Vendored skills and references are upstream's and aren't checked.
@@ -42,6 +51,7 @@ DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b")
 DOCS_AND_SCRIPTS_SELF = {"scripts/check_docs.py", "scripts/check_comments.sh", "scripts/spec_map.sh"}
 NOT_IN_REPOSITORY = {
     "docs/testing.md": "the testing-setup skill's suggested file, which this project doesn't create (docs/DEVIATIONS.md)",
+    "gradle/verification-metadata.xml": "the workflows copy gradle/release-verification-metadata.xml there before building (docs/BUILD_NOTES.md)",
 }
 
 fail = False

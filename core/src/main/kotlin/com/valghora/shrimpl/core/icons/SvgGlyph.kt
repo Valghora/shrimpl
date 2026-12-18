@@ -1,10 +1,11 @@
 package com.valghora.shrimpl.core.icons
 
-import java.io.ByteArrayInputStream
+import java.io.StringReader
 import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 import org.w3c.dom.Node
+import org.xml.sax.InputSource
 
 /** The SVG or image can't be used as an icon; the message says why. */
 class IconException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -23,8 +24,10 @@ data class SvgGlyph(val viewBox: ViewBox, val pathData: String, val evenOdd: Boo
 
         /** Parses and checks a glyph SVG; throws [IconException] for anything that isn't one. */
         fun parse(data: ByteArray): SvgGlyph {
-            val text = data.decodeToString()
+            val text = data.decodeToString().removePrefix("\uFEFF")
             // No DTDs or entities: they are never needed for a glyph and are an XML attack surface.
+            // Invariant: the parser reads this very text, so a declared encoding (UTF-16, EBCDIC) can't
+            // hide a DOCTYPE from the check.
             if ("<!DOCTYPE" in text || "<!ENTITY" in text) throw IconException("SVG with a DOCTYPE is not supported")
             val root = try {
                 DocumentBuilderFactory.newInstance()
@@ -33,7 +36,7 @@ data class SvgGlyph(val viewBox: ViewBox, val pathData: String, val evenOdd: Boo
                         isExpandEntityReferences = false
                     }
                     .newDocumentBuilder()
-                    .parse(ByteArrayInputStream(data))
+                    .parse(InputSource(StringReader(text)))
                     .documentElement
             } catch (e: Exception) {
                 throw IconException("The icon is not valid XML: ${e.message}", e)

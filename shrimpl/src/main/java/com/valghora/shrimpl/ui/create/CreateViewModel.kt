@@ -10,6 +10,7 @@ import com.valghora.shrimpl.discovery.SearchFailure
 import com.valghora.shrimpl.discovery.SiteDiscovery
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.Notice
+import com.valghora.shrimpl.core.MinDuration
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.core.discovery.Discovery
 import com.valghora.shrimpl.core.discovery.DiscoveryException
@@ -61,7 +62,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
     var notes: List<Notice> = emptyList()
         private set
 
-    /** R5.3: after the first web app, ask once to back up the signing key. */
+    /** After the first web app (R5.3), ask once to back up the signing key. */
     private val _showBackupPrompt = MutableStateFlow(false)
     val showBackupPrompt: StateFlow<Boolean> = _showBackupPrompt.asStateFlow()
 
@@ -80,7 +81,6 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
     fun setUrl(value: String) {
         _url.value = value
         _urlInvalid.value = false
-        // A changed address starts over: an old failure no longer applies to it.
         if (_step.value is Step.Failed) _step.value = Step.EnterUrl
     }
 
@@ -94,21 +94,24 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
             return
         }
         discovery?.cancel()
-        val pacer = StepPacer()
+        // Each search step stays on screen for at least MIN_STEP_MS (R3.2), so none flashes past.
+        val pacer = MinDuration(MIN_STEP_MS, SystemClock::elapsedRealtime)
         discovery = viewModelScope.launch {
             var stage = SiteDiscovery.Stage.FETCHING_PAGE
             try {
                 val found = container.discovery.discover(_url.value) {
                     stage = it
-                    pacer.show { _step.value = Step.Discovering(it) }
+                    delay(pacer.remaining())
+                    pacer.shown()
+                    _step.value = Step.Discovering(it)
                 }
-                pacer.finish()
+                delay(pacer.remaining())
                 apply(found)
             } catch (e: SearchFailure) {
-                pacer.finish()
+                delay(pacer.remaining())
                 _step.value = Step.Failed(e.stage, e.message.orEmpty())
             } catch (e: DiscoveryException) {
-                pacer.finish()
+                delay(pacer.remaining())
                 _step.value = Step.Failed(stage, e.message.orEmpty())
             }
         }
@@ -120,27 +123,12 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         _step.value = Step.EnterUrl
     }
 
-    /** R3.2: each search step stays on screen for at least [MIN_STEP_MS], so none flashes past. */
-    private class StepPacer {
-        private var shownAt = 0L
-
-        private fun remaining() = if (shownAt == 0L) 0L else (shownAt + MIN_STEP_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
-
-        suspend fun show(update: () -> Unit) {
-            delay(remaining())
-            shownAt = SystemClock.elapsedRealtime()
-            update()
-        }
-
-        suspend fun finish() = delay(remaining())
-    }
-
     /** Goes back to the address from a failed search, keeping what was typed. */
     fun backToUrl() {
         _step.value = Step.EnterUrl
     }
 
-    /** R3.2: discovery failed, so start from defaults for the address, with the simple-icons brand if one matches. */
+    /** Discovery failed (R3.2), so start from defaults for the address, with the simple-icons brand if one matches. */
     fun continueWithoutDiscovery() {
         val url = SiteDiscovery.normalizeUrl(_url.value) ?: return
         val host = requireNotNull(java.net.URI(url).host).lowercase().removePrefix("www.")

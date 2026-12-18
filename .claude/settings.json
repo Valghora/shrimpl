@@ -1,4 +1,27 @@
 {
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "permissions": {
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --no-verify:*)",
+      "Bash(git commit --no-verify:*)",
+      "Bash(git push origin main:*)",
+      "Bash(git push origin HEAD:main:*)",
+      "Bash(git push --tags:*)",
+      "Bash(git push origin --tags:*)",
+      "Bash(git tag:*)",
+      "Bash(git config* core.hooksPath *)",
+      "Bash(git config* core.hookspath *)",
+      "Bash(git config* --unset* core.hooksPath*)",
+      "Bash(git config* --unset* core.hookspath*)",
+      "Bash(git -c core.hooksPath*)",
+      "Bash(git -c core.hookspath*)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {

@@ -99,12 +99,12 @@ line.
 4. **Reproducibility.** Release builds are deterministic (`references/fdroid.md`, "Reproducibility:
    causes and fixes"). Local release builds are unsigned (step 3), so before the first F-Droid
    submission build twice from clean and either compare the two unsigned APKs with
-   `scripts/compare_apks.py`, or sign one with a throwaway key and run
+   `<skill_dir>/scripts/compare_apks.py`, or sign one with a throwaway key and run
    `apksigcopier compare --unsigned <signed.apk> <unsigned.apk>`.
 5. **The APK's signing block** holds only signatures: `dependenciesInfo { includeInApk = false;
    includeInBundle = true }` (Play reads it from bundles; F-Droid's scanner rejects it in an APK).
    AGP writes that block only when it signs, so check a **signed** APK (the CI release build, or a
-   local one signed with a throwaway key) with `scripts/check_signing_blocks.py`.
+   local one signed with a throwaway key) with `<skill_dir>/scripts/check_signing_blocks.py`.
 6. **Free software only in `standard`.** No Google Play Services, Firebase, proprietary analytics,
    crash reporting or ads SDKs. Dependencies come from F-Droid's trusted Maven repositories
    (preferring Maven Central and Google's) or are built from source. Play-only libraries go in
@@ -177,14 +177,17 @@ checked, and Google's own pages for the current state. What it changes for repos
 
 ## Tools and scripts
 
+`<skill_dir>` is this skill's folder (here `.claude/skills/android-store-distribution`); its scripts
+are not the project's `scripts/`, which may hold a stricter version of the same check.
+
 - `apksigcopier compare --unsigned <signed.apk> <unsigned.apk>` (or two signed APKs without
   `--unsigned`): the reproducibility check F-Droid itself relies on. Install it with
   `pip install apksigcopier`; it needs `apksigner` (from the Android build-tools) on the `PATH`.
   fdroidserver contains its own copy as a module, not as this command.
-- `scripts/compare_apks.py <a.apk> <b.apk>`: when apksigcopier fails, shows what differs (zip
+- `<skill_dir>/scripts/compare_apks.py <a.apk> <b.apk>`: when apksigcopier fails, shows what differs (zip
   entries, with hints about the usual causes). A quick check for v2/v3-signed APKs; not a substitute
   for apksigcopier with v1-signed APKs.
-- `scripts/check_signing_blocks.py <apk>...`: fails if an APK's signing block holds anything but
+- `<skill_dir>/scripts/check_signing_blocks.py <apk>...`: fails if an APK's signing block holds anything but
   signatures and padding (for example AGP's encrypted dependency metadata, which F-Droid rejects).
 
 ## References

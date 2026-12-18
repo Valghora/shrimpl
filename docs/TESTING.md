@@ -11,7 +11,7 @@ commit. Toolchain versions and platform findings are in [BUILD_NOTES.md](BUILD_N
 | `:core` unit tests (JUnit, JaCoCo, 95 % line coverage) | JVM, in CI and the cloud container | before a merge (by hand) | Pure logic: profiles, the manifest patcher and web app builder (against the real template APK), discovery rules, icons, the page download, file access, share and camera-choice protocols |
 | Shrimpl Robolectric tests (`shrimpl/src/test`, and per flavor `testStandard`, `testPlay`) | JVM, in CI and the cloud container | before a merge (by hand) | Compose layout at the nine window sizes, what a state shows, simple interactions, state surviving recreation |
 | Template unit test (`template/src/test`) | JVM | before a merge (by hand) | The profile asset |
-| Static checks | CI | before a merge (by hand) | Lint (0 errors), no native code (R0), 16 KB page alignment, and the comment and document checks (`scripts/check_comments.sh`, `scripts/check_docs.py`): references resolve and every requirement is traced |
+| Static checks | CI | before a merge (by hand) | Lint (0 errors), no native code (R0), 16 KB page alignment, shellcheck on the scripts (`scripts/check_rules.sh`), and the comment and document checks (`scripts/check_comments.sh`, `scripts/check_docs.py`): references resolve and every requirement is traced |
 | **Emulator tests** (`src/androidTest` in `:template` and `:shrimpl`) | A real Android 37 system image (x86_64, KVM) in the Emulator workflow | by hand, on `develop` before a merge into `main` (R12.5) | What only a real system does: the real WebView and its bridges, real installs, real accessibility checks, real window manager |
 | The owner's devices | A Dell XPS Googlebook and others | when the owner tries a build | Everything in the last section |
 
@@ -28,7 +28,8 @@ is confirmed on the owner's devices.
 `.github/workflows/emulator.yml` runs by hand only (`workflow_dispatch`); when to run it and what a
 merge needs are in AGENTS.md. It builds the APKs and test APKs, stops Gradle, boots the emulator
 (`scripts/start_emulator.sh`), runs `connectedDebugAndroidTest` for both modules
-(`scripts/run_instrumented_tests.sh`), and uploads `instrumented-results`, kept for one day
+(`scripts/run_instrumented_tests.sh`), then, in a full run, installs and launches the minified standard
+and Play releases, signed with the debug key (`scripts/smoke_release.sh`), and uploads `instrumented-results`, kept for one day
 (`scripts/collect_emulator_artifacts.sh`): the JUnit XML, `emulator-out/logcat.txt`, a screenshot, the UI
 hierarchy, and what failed tests saved (`emulator-out/evidence/`, and in logcat under the tag
 `SHRIMPL_EVIDENCE`).
@@ -84,6 +85,9 @@ Why the workflow and the scripts look as they do; each rule fixed a run that wen
   14 GB free disk) have `/dev/kvm`, also for a private repository. The image is
   `system-images;android-37.2;google_apis_ps16k;x86_64`; every 37.x image has 16 KB pages, so a native
   library that isn't 16 KB aligned can't load (`scripts/check_page_alignment.sh`).
+- **Versions.** The emulator and the image are whatever is newest each run (sdkmanager can't install
+  the emulator by version). `scripts/start_emulator.sh` logs both revisions: when a run fails with no
+  change in the repository, compare them with the last passing run's.
 - **Memory.** The emulator takes 4 GB of the runner's 7: building while it runs killed the runner
   ("AAPT2 daemon unexpectedly exit", then a shutdown signal). Everything, the app APKs included, is
   built first and the Gradle daemons are stopped before it boots.
@@ -185,8 +189,8 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
   without a source location (Robolectric loads the app's classes itself) and leave out `jdk.internal`.
   There is no threshold for Shrimpl; the 95 % rule is for `:core`.
 - Google's Accessibility Test Framework checks for Compose (`enableAccessibilityChecks()` from
-  `androidx.compose.ui:ui-test-junit4-accessibility` 1.12.1, ATF 4.1.1) don't work under Robolectric:
-  with them enabled, an unlabelled, clickable 10 dp box with near-invisible text passes, whether the
+  `androidx.compose.ui:ui-test-junit4-accessibility` from the Compose BOM; 1.12.1 and ATF 4.1.1 when
+  last checked) don't work under Robolectric: with them enabled, an unlabelled, clickable 10 dp box with near-invisible text passes, whether the
   checks are enabled before or after the content, with Robolectric's native graphics and with its
   accessibility manager switched on. Accessibility is tested with semantics assertions instead
   (docs/DEVIATIONS.md); ATF runs on the emulator (`AccessibilityChecksTest`, with a negative control).
@@ -217,7 +221,19 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 | R1.1: a window sharing the screen shows two panes only from 1000 dp: split screen on half the Dell's screen (about 849 dp, as snapped) shows one, freeform windows of 956 dp (a 2880 px Googlebook snapped) and 1100 dp show one and two | `WindowSnappingTest` |
 | T6.13, T5.6: a playing video (recorded in the page with MediaRecorder and decoded by WebView) goes full screen from a tap, keeps playing, and Back leaves full screen before anything else | `FullScreenVideoTest` |
 | T6.14: Ctrl+P opens Android's print screen; T6.13, T5.3: a page's element goes full screen with the system bars hidden, and Esc leaves it | `PrintAndFullScreenTest` |
+| T5.5: a long press on a link opens the app's own menu with App options first and Hide element last; on empty space, App options and Hide element; on plain text, nothing | `ContextMenuTest` |
+| T5.10, T5.11, T6.20: Hide element hides the pressed element and Undo shows it again; Larger hides the parent, which stays hidden on the next load with ad blocking Off; an element alone in a slot hides the slot, leaving no gap; Esc leaves the bar and its outline; a tap while the bar shows outlines another element and the page never sees it; the Hidden elements page lists what is hidden and shows one again; the bar is at most 720 dp wide and centred | `HideElementTest` |
+| T5.8: Ctrl+, opens the App options panel, its Site layout menu comes first and keeps what was chosen, Page (Zoom, Dark mode) comes before Blocking, Ad blocking is a menu, and it has no context menu switch | `AppOptionsTest` |
+| T5.8: the App options hint shows after the first page loads, Open opens the panel, and once opened or closed it doesn't show again | `OptionsHintTest` |
+| T6.23: the loading bar shows while a page loads, and Esc stops the load | `LoadingBarTest` |
+| T5.7: the zoom row reflows a window-width page (narrower layout, media queries answer), the zoom is kept after the app closes, and the percentage resets it and ends a pinch; Ctrl+= and Ctrl+0 zoom a page that asks not to be scaled; in a wide overview the text grows and the page keeps its width | `ZoomTest` |
+| T5.9: the app uses only the App options provider of the builder named in the APK, signed with its certificate; another app declaring the action is ignored | `BuilderTrustProviderTest` |
+| T5.9: clearing the panel's choices forgets them all, an older build's context menu choice included, and keeps the rest of the session; the hidden elements go only with an answer that carried them | `SessionPrefsTest` |
+| T6.19: a request matching the app's ad list gets the empty 403, and an allowed one goes out | `AdBlockingTest` |
+| T6.21: the page hears Dark mode, a light site gets Dark Reader, a site with its own dark design is left alone; T3.1, T5.8, T6.21: under a dark device theme with Dark mode off, the app and App options are dark and the page hears light; under a light one with Dark mode on, the app keeps the wallpaper's light colors and the page hears dark; switching Dark mode in App options tells the page | `DarkModeTest` |
+| R9.3, R9.4: discovery's hidden WebView ends a visit whose page keeps the renderer busy, runs two visits at once, and leaves no cookies | `RenderedPassTest` |
 | Accessibility (touch targets, contrast, labels) on the real screens, with a control that must fail | `AccessibilityChecksTest`, `AccessibilityChecksAreLiveTest` |
+| R12.4: both minified releases install and start without a crash (R8 kept what reflection needs) | `scripts/smoke_release.sh` (Emulator workflow, full suite) |
 | 16 KB page alignment of every APK | `scripts/check_page_alignment.sh` (Android workflow) |
 | Only signatures in the release APK's signing block (R12.3) | `scripts/check_signing_blocks.sh` (Release workflow) |
 

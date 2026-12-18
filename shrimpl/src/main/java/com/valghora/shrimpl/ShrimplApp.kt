@@ -9,8 +9,10 @@ import com.valghora.shrimpl.build.WebAppFactory
 import com.valghora.shrimpl.data.AppSettings
 import com.valghora.shrimpl.data.FilterListSchedule
 import com.valghora.shrimpl.data.FilterListStore
+import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.data.SigningKeyStore
+import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.data.TemplateProvider
 import com.valghora.shrimpl.data.WebAppRecovery
 import com.valghora.shrimpl.data.WebAppStore
@@ -33,6 +35,9 @@ class AppContainer(context: Context) {
     /** Whether [packageName] is installed now; a binder call, so not on the main thread. */
     fun isInstalled(packageName: String) = InstalledApps.isInstalled(appContext, packageName)
 
+    /** The installed app [packageName], reusing [previous] while it is unchanged; off the main thread. */
+    fun installedApp(packageName: String, previous: InstalledApp? = null) = InstalledApps.find(appContext, packageName, previous)
+
     val settings = AppSettings(context)
     val store = WebAppStore(context)
     val keys = SigningKeyStore(context)
@@ -40,7 +45,17 @@ class AppContainer(context: Context) {
     val installers = Installers(context, settings)
     val factory = WebAppFactory(context, store, keys, template)
     val discovery = SiteDiscovery(context)
-    val recovery = WebAppRecovery(context, store, settings)
+    val recovery = WebAppRecovery(context, store, settings, ::currentKeyFingerprint)
+
+    /**
+     * Shrimpl's signing key's fingerprint; null when it has none yet or can't read it (R5.1). Slow
+     * the first time: call off the main thread.
+     */
+    fun currentKeyFingerprint(): String? = try {
+        keys.current()?.fingerprint
+    } catch (_: SigningKeyException) {
+        null
+    }
 
     /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8). */
     val updates: SelfUpdates? = Store.selfUpdates(context, installers)
@@ -58,7 +73,7 @@ class AppContainer(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
-     * R15.2: keeps the list downloads in step with the records. A list some app starts using is fetched
+     * Keeps the list downloads in step with the records (R15.2). A list some app starts using is fetched
      * at once; the daily job runs while any app blocks ads, and stops when none does.
      */
     fun watchFilterLists() {
@@ -90,12 +105,14 @@ class AppContainer(context: Context) {
 class ShrimplApp : Application(), Configuration.Provider {
     override val workManagerConfiguration: Configuration get() = Configuration.Builder().build()
 
-    lateinit var container: AppContainer
-        private set
+    /**
+     * Created on first use, not in [onCreate]: Android starts [com.valghora.shrimpl.data.AppOptionsProvider]
+     * before [onCreate], and a web app's call can reach it on a binder thread in between.
+     */
+    val container: AppContainer by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { AppContainer(this) }
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer(this)
         container.scheduleUpdateChecks()
         container.watchFilterLists()
     }

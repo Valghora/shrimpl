@@ -3,6 +3,7 @@ package com.valghora.shrimpl.core.update
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/** The change log as What's new reads it (R14.7), and as the release notes take it (R12.6). */
 class ChangelogTest {
     private val text = """
         # What's new in Shrimpl
@@ -65,5 +66,15 @@ class ChangelogTest {
         val parsed = Changelog.parse(file.readText())
         assertEquals("the newest release has items", true, parsed.first().sections.any { it.items.isNotEmpty() })
         assertEquals("1.0.9", parsed.last().version)
+    }
+
+    /** An update shows every release since the last one seen, so a note repeated across releases is read twice. */
+    @Test
+    fun noReleaseRepeatsAnotherOnesNotes() {
+        val parsed = Changelog.parse(java.io.File("../CHANGELOG.md").readText())
+        val repeated = parsed.flatMap { release -> release.sections.flatMap { it.items }.distinct().map { it to release.version } }
+            .groupBy({ it.first }, { it.second })
+            .filterValues { it.size > 1 }
+        assertEquals(emptyMap<String, List<String?>>(), repeated)
     }
 }

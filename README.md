@@ -92,6 +92,24 @@ Shrimpl isn't affiliated with Google or with any of the sites people make apps f
 
 ### How it works
 
-- `template/`: the web app (Kotlin, AndroidX Views, WebView). It reads its site from `assets/shrimpl/profile.json` and declares every capability any site may need. Its release APK is bundled inside Shrimpl.
-- `core/`: pure-JVM logic, unit tested with a 95% line-coverage rule: URL routing, zoom, keys, user agent and wake state for the web app; the profile model and validator; discovery rules; and the builder that patches the template's manifest (package, label, versions, permissions, window sizes), replaces the profile and icons, and signs with apksig.
-- `shrimpl/`: the manager app in Compose (Material 3, Navigation 3 with a list-detail layout on wide windows): discovery (a page fetch plus a hidden WebView), the icon renderer, the record store, the signing key in the Android Keystore, and the System, Shevery and Root installers.
+- `template/`: the web app (Kotlin, AndroidX Views, WebView). It reads its site from `assets/shrimpl/profile.json` and declares every capability any site may need. Shrimpl's build bundles its release APK as an asset (the `BundleTemplate` task).
+- `core/`: pure-JVM logic, unit tested with a 95% line-coverage rule. For the web app: URL routing, zoom, keys, user agent, wake state, ad blocking (`adblock`), downloads, file access and sharing. For Shrimpl: the profile model and validator, discovery rules, icons, the app records, update checks, and the builder that patches the template's manifest (package, label, versions, permissions, window sizes), replaces the profile and icons, and signs with apksig.
+- `shrimpl/`: the manager app in Compose (Material 3, Navigation 3 with a list-detail layout on wide windows): discovery (a page fetch plus a hidden WebView), the icon renderer, the record store, the signing key in the Android Keystore, and the installers. It has two flavors ([docs/STORES.md](docs/STORES.md)): `standard` (GitHub releases and F-Droid) adds the self-updater and the Shevery and Root installers; `play` (Google Play) installs through the system installer only.
+
+### Build and test
+
+You need JDK 21, an Android SDK with platform `android-37.2` and build-tools 37.0.0 and 36.0.0, and network access to `raw.githubusercontent.com` (Shevery's Maven repository). `scripts/setup_android_sdk.sh` installs the SDK packages (into `ANDROID_HOME`, default `/opt/android-sdk`) and checks the tools.
+
+```bash
+scripts/setup_android_sdk.sh
+./gradlew :shrimpl:assembleStandardDebug          # shrimpl/build/outputs/apk/standard/debug/
+./gradlew :core:check :template:testDebugUnitTest :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest
+```
+
+Work lands on `develop`; `main` holds releases. Before you change something, read:
+
+- [AGENTS.md](AGENTS.md): the project's rules and the full set of checks ("Verify"), for people and coding agents alike.
+- [docs/SHRIMPL_SPEC.md](docs/SHRIMPL_SPEC.md) and [docs/TEMPLATE_SPEC.md](docs/TEMPLATE_SPEC.md): what Shrimpl and every web app do.
+- [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md): toolchain findings and known build problems.
+- [docs/TESTING.md](docs/TESTING.md): Robolectric and emulator tests, and how to read a failure.
+- [docs/RELEASING.md](docs/RELEASING.md): how a release is made.

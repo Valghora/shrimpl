@@ -67,18 +67,21 @@ object UpdateNotification {
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.update_channel), NotificationManager.IMPORTANCE_DEFAULT))
-        fun open(action: String, request: Int) = PendingIntent.getActivity(
+        fun open(intent: Intent, request: Int) = PendingIntent.getActivity(
             context,
             request,
-            Intent(context, MainActivity::class.java).setAction(action).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val settings = Intent(context, MainActivity::class.java)
+            .setAction(MainActivity.ACTION_SHOW_UPDATES)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_shrimpl)
             .setContentTitle(context.getString(R.string.update_notification_title, release.version))
             .setContentText(context.getString(R.string.update_notification_text))
-            .setContentIntent(open(MainActivity.ACTION_SHOW_UPDATES, 0))
-            .addAction(0, context.getString(R.string.action_update), open(MainActivity.ACTION_INSTALL_UPDATE, 1))
+            .setContentIntent(open(settings, 0))
+            .addAction(0, context.getString(R.string.action_update), open(Intent(context, UpdateActionActivity::class.java), 1))
             .setAutoCancel(true)
             .build()
         manager.notify(ID, notification)
