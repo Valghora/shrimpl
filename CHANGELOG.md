@@ -13,6 +13,7 @@
 ### Fixed
 
 - A site that loses its connection while its app is hidden reconnects as soon as you return to the app. Update your apps to get this.
+- Switches show their checkmark when on with a monochrome wallpaper theme.
 
 ## 1.5.5
 

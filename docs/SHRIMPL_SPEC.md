@@ -148,7 +148,8 @@ binary translation) on any device.
 - R1.6 Settings wording, on the web app form (R3.3) and in Settings (R2.5):
   - A switch has a fixed label naming what it controls and a fixed description of what it does when
     on; the switch shows the state, and accessibility services announce it. The description says what
-    off does only when that isn't simply "it doesn't happen".
+    off does only when that isn't simply "it doesn't happen". Its check, when on, is drawn in the
+    track's color, so it shows on the thumb under every wallpaper theme, monochrome included.
   - A choice (dropdown or list) shows a description of the selected value.
   - Descriptions start with a present-tense verb and no subject (Keeps, Opens), say what changes
     for the user, and use "app" and plain words, not internals such as the user agent or ADB.
