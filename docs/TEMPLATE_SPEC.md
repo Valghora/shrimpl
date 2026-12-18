@@ -69,7 +69,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   action bar, toolbar or XML layout. The theme is `Theme.Wrapper` (Material3 DayNight NoActionBar)
   with the user's dynamic colors (`DynamicColors`), so the template's menus, dialogs, snackbars and
   App options panel follow the user's Material theme, as Shrimpl does. The app's own theme always
-  follows the device's light or dark theme; Dark mode (T6.21) changes only the site.
+  follows the device's light or dark theme; Dark mode (T6.21) changes only the site. Snackbars are
+  at most 600 dp wide on every screen and centred along the bottom, as Shrimpl's are, and no wider
+  than a narrow window (`Widget.Wrapper.Snackbar`).
 - T3.2 Edge to edge: system bar styles follow the header colors (dark or light icons as each color
   needs); the root pads for system bars, caption bar, display cutout and IME insets, and consumes them.
 - T3.3 Header colors, from `profile.headerMode`:
@@ -186,7 +188,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     page (T5.11). All but Site layout are in every app. Zoom is the app's own and isn't sent to
     Shrimpl. Hidden elements is a button, heard with its title.
   - A hint makes it known: once per app, after its first page loads, a rounded Material card floating
-    over the top of the page (`OptionsHintBanner`), 8 dp in from the top and sides and at most 720 dp
+    over the top of the page (`OptionsHintBanner`), 8 dp in from the top and sides and at most 600 dp
     wide, centred, in the device's theme only (never the site's or the header's colors): "Hint" as a
     title in the theme's primary color, "Right-click or long-press to access live App options from the context menu." below it,
     and Okay. Screen readers hear it once, as it appears, with the title as a heading. It

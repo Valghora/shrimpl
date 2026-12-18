@@ -24,7 +24,7 @@ class OptionsHintBanner(
     private val root: FrameLayout,
     private val onOkay: () -> Unit,
 ) {
-    // At most MAX_WIDTH_DP wide and centred, as Shrimpl's settings column is; measured each time, since
+    // At most MAX_WIDTH_DP wide and centred, as snackbars are; measured each time, since
     // the window resizes without recreating the activity.
     private val view: LinearLayout = object : LinearLayout(context) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -103,7 +103,7 @@ class OptionsHintBanner(
 
     private companion object {
         const val MARGIN_DP = 8
-        const val MAX_WIDTH_DP = 720
+        const val MAX_WIDTH_DP = 600
         const val CORNER_DP = 16
         const val ELEVATION_DP = 3
         const val START_DP = 16

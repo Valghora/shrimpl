@@ -1085,7 +1085,7 @@ class MainActivity : AppCompatActivity() {
     /** Says [permissions] are off for this app, once per window each, with a way to its Settings page. */
     private fun showPermissionOff(permissions: List<String>) {
         if (!offShown.addAll(permissions)) return
-        Snackbar.make(root, getString(PermissionLabels.of(permissions).off, WebApp.profile.name), Snackbar.LENGTH_LONG)
+        snackbar(getString(PermissionLabels.of(permissions).off, WebApp.profile.name), Snackbar.LENGTH_LONG)
             .setAction(R.string.action_settings) {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
             }
@@ -1678,7 +1678,7 @@ class MainActivity : AppCompatActivity() {
         val after = HiddenElements.add(before, element)
         if (after == before) return
         changeHiddenElements(after)
-        Snackbar.make(root, R.string.hide_done, Snackbar.LENGTH_LONG)
+        snackbar(getString(R.string.hide_done), Snackbar.LENGTH_LONG)
             .setAction(R.string.action_undo) { changeHiddenElements(before) }
             .show()
     }
@@ -1732,7 +1732,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun snackbar(message: Int) {
-        Snackbar.make(root, message, Snackbar.LENGTH_SHORT).show()
+        snackbar(getString(message), Snackbar.LENGTH_SHORT).show()
+    }
+
+    /**
+     * A snackbar centred along the bottom. The theme caps it at 600 dp (`Widget.Wrapper.Snackbar`, T3.1), as
+     * Compose caps Shrimpl's; Material's layout below 600 dp screens fills the width and sits at the
+     * start, so a capped one there would hug the left edge without this gravity.
+     */
+    private fun snackbar(message: CharSequence, length: Int): Snackbar = Snackbar.make(root, message, length).apply {
+        (view.layoutParams as? FrameLayout.LayoutParams)?.let {
+            it.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            view.layoutParams = it
+        }
     }
 
     /**
