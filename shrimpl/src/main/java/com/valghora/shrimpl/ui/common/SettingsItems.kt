@@ -28,6 +28,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -246,6 +247,15 @@ fun SettingsItem(
 /** The space between an item's leading icon, text and trailing element. */
 private val ROW_GAP = 16.dp
 
+/**
+ * The switch's colors: Material's, except the check takes the track's color. Material draws it in
+ * onPrimaryContainer, which the monochrome wallpaper theme makes black on the near-black thumb; the
+ * track and thumb are a pair every scheme keeps apart (R1.6, accessibility skill).
+ */
+@Composable
+internal fun settingsSwitchColors(): SwitchColors =
+    SwitchDefaults.colors(checkedIconColor = MaterialTheme.colorScheme.primary)
+
 /** An on/off item; the switch shows a check or a cross, as in the system settings. */
 @Composable
 fun SwitchItem(
@@ -270,6 +280,7 @@ fun SwitchItem(
                 checked = checked,
                 onCheckedChange = null,
                 enabled = enabled,
+                colors = settingsSwitchColors(),
                 thumbContent = {
                     Icon(
                         if (checked) Icons.Filled.Check else Icons.Filled.Close,

@@ -37,7 +37,8 @@ This file says what the project must be now. Requirement IDs (R0.1, R2.6) are st
 - Quoted text ("No apps yet") is the exact user-facing string; `<name>` and the like stand for values.
 - A requirement met outside the Kotlin code ends with a line *Outside code:* saying where.
 - Non-goals: Play Store distribution, analytics, crash reporting, cloud sync or accounts, push
-  delivery while a web app isn't running, foreground services, building web apps on a computer, and
+  delivery while a web app isn't running, foreground services other than a web app's Stay connected
+  (docs/TEMPLATE_SPEC.md T8.5), building web apps on a computer, and
   evading sites' WebView sign-in blocks.
 
 ## R0 Architecture neutrality (first and foremost)
@@ -77,7 +78,7 @@ binary translation) on any device.
     - layout from window size classes and the pane rules below, never device type;
     - state survives configuration changes and process death: user input, open dialogs and menus,
       and the back stack are kept in saved state or a ViewModel;
-    - 48 dp touch targets; every icon-only button has a tooltip, on hover, long press and focus,
+    - 48 dp touch targets; every icon-only button has a tooltip, on hover, long-press and focus,
       that names its keyboard shortcut where it has one (Settings (Ctrl+,)); it opens above the
       button, or below it where above would reach under the status bar or a desktop window's
       caption bar; a control that is disabled or goes away while focused (the address field during
@@ -147,8 +148,12 @@ binary translation) on any device.
 - R1.6 Settings wording, on the web app form (R3.3) and in Settings (R2.5):
   - A switch has a fixed label naming what it controls and a fixed description of what it does when
     on; the switch shows the state, and accessibility services announce it. The description says what
-    off does only when that isn't simply "it doesn't happen".
+    off does only when that isn't simply "it doesn't happen". Its check, when on, is drawn in the
+    track's color, so it shows on the thumb under every wallpaper theme, monochrome included.
   - A choice (dropdown or list) shows a description of the selected value.
+  - A setting that applies only while one above it is in a given state always shows, greyed out and
+    not selectable while that setting isn't, and its description then says what to change above
+    ("Turn on Stay connected to use this", "Set Header color to Custom to use this").
   - Descriptions start with a present-tense verb and no subject (Keeps, Opens), say what changes
     for the user, and use "app" and plain words, not internals such as the user agent or ADB.
   - "Select" is the pointing verb, since Googlebooks have touch and a trackpad; labels are sentence
@@ -173,7 +178,7 @@ binary translation) on any device.
     button, which opens the app's menu.
   - Build numbers are never shown.
   - A tap does what the app's state says (R2.2).
-  - Right-click or long press opens the same menu as the ⋮ button. A long press vibrates as it opens,
+  - Right-click or long-press opens the same menu as the ⋮ button. A long-press vibrates as it opens,
     on rows and tiles alike, unless Haptic feedback is off (R2.5).
 - R2.2 The list and app states.
   - The list comes from Shrimpl's records (R11) joined with the installed state, re-read on resume,
@@ -251,9 +256,9 @@ binary translation) on any device.
   | Installation | Method | System: "Android asks you to confirm each install"; Shevery: "Installs silently through Shevery"; Root: "Installs silently with root access" (R6.2) | Shevery and Root add the Request Shevery / Request Root item. The Google Play build has no Installation section (R12.8). |
   | Behavior | Default select action | Edit (default): "Opens the app's settings"; Open: "Opens the app" | What a tap does on an installed app with no pending action, or with Selecting fixes first off. |
   | Behavior | Selecting fixes first | a switch, off by default: "When an app needs an update, fix or reinstall, selecting it does that instead." | On: tapping an app with a pending action (Fix, Update or Reinstall) does that action instead, in rows and tiles, and accessibility services hear the tap named after it ("Fix Example"). Off: the Default select action applies, and an app signed with another key or not installed still does nothing on a tap (R2.2). |
-  | Behavior | Haptic feedback | a switch at the end of the section, on by default: "Vibrates when a long press opens a menu" | On: a long press that opens an app's menu vibrates (R2.1); the system's touch feedback setting still applies. |
+  | Behavior | Haptic feedback | a switch at the end of the section, on by default: "Vibrates when a long-press opens a menu" | On: a long-press that opens an app's menu vibrates (R2.1); the system's touch feedback setting still applies. |
   | Signing | | the certificate's SHA-256 fingerprint with a copy button, "Export…" and "Import…" | Export and import the certificate (R5). |
-  | About | "Shrimpl <version>" with the update state, and Update check frequency; in the Google Play build the version alone (R12.8) | R14.3 | Shrimpl's own updates from GitHub (R14). |
+  | About | "Shrimpl <version>" with the update state, Update check frequency and Changelog; in the Google Play build the version and Changelog alone (R12.8) | R14.3 | Shrimpl's own updates from GitHub (R14). |
 
 - R2.6 Tiles: the layout switch shows the apps as tiles instead of rows, and the choice is kept.
   - Tiles flow three across on phones (at least 100 dp wide, 8 dp apart, 12 dp in from the sides),
@@ -272,8 +277,8 @@ binary translation) on any device.
     marks an app with a pending action, in the row buttons' colors (R2.2). The Not installed badge
     sits outside the dimmed icon, so it keeps its colors. Accessibility services skip the badge.
   - Uninstalled apps follow the installed ones in the same grid, greyed out as in rows.
-  - Tiles have no ⋮ button or row buttons: a tap does what it does on a row, and right-click or long
-    press opens the row's menu (R2.2).
+  - Tiles have no ⋮ button or row buttons: a tap does what it does on a row, and right-click or
+    long-press opens the row's menu (R2.2).
   - In two panes the selected tile takes the highest container color.
 
 ## R3 Configuration page
@@ -327,7 +332,7 @@ binary translation) on any device.
       for Brand, Fill icon canvas for a Website image, Background color for Custom.
     - **Appearance:** Header color (System, "Matches the system's light or dark theme"; Dynamic,
       "Uses the site's own colors", the default, T3.3; Custom, "Uses the color you choose below") and
-      Custom header color (disabled unless Custom); Dark mode, a switch ("Shows the site dark, using
+      Custom header color (greyed out unless Custom, R1.6); Dark mode, a switch ("Shows the site dark, using
       its own dark design where it has one."), off for a new app and apart from the device's theme
       (T6.21); last, Hidden elements, what the app hides with
       Hide element (T5.10), its count as the summary ("3 hidden", or "None"), opening a dialog that
@@ -340,10 +345,15 @@ binary translation) on any device.
       or a screen at least 600 dp across and Mobile otherwise, the rule the template's Auto uses
       (T6.12); an app stored with Auto shows that layout and keeps Auto until its page is saved.
       Context menu (Shrimpl, the default, "Shows Shrimpl's menu on links and images, to copy, open or
-      save them."; Site, "Shows the site's own menu on long press and right-click.", T5.5); Ad blocking (Off, "Loads everything the site asks for";
+      save them."; Site, "Shows the site's own menu on right-click and long-press.", T5.5); Ad blocking (Off, "Loads everything the site asks for";
       Standard, "Blocks ads with EasyList", the default; Strict, "Blocks ads and trackers with
-      EasyList/EasyPrivacy"; T6.19, R15); Hide app banners, a switch, off by default ("Hides
-      banners and popups that ask you to use the site's app", T6.22); Run in background; Pause in battery saver.
+      EasyList/EasyPrivacy"; T6.19, R15); Hide app banners, a switch, on for a new app ("Hides
+      banners and popups that ask you to use the site's app", T6.22); Stay connected, a switch, off by
+      default ("Keeps chat, calls and audio going while the app is hidden. Shows a
+      notification.", T8.5); Pause when the screen is off, a switch greyed out unless Stay connected is on (R1.6),
+      on by default ("Pauses the site when every screen is off. A closed lid with a monitor
+      connected keeps it running.", T8.3); Pause in battery saver, a switch, on for a new app. An existing app
+      keeps the values it has.
     - **Window:** Allow multiple windows ("Lets the app open in more than one window", off by
       default), default and minimum window size.
     - **Permissions:** Microphone, Camera, Notifications and Location, off by default, with no
@@ -487,7 +497,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
 - R7.2 Labels come from the patched manifest (application label) and the profile (task description,
   notification channel, the site's shortcut group).
 - R7.3 The manifest declares the superset of permissions and features (T4.2); code for a disabled
-  capability never requests its permission.
+  capability never requests its permission. Stay connected's foreground service permissions (T8.5)
+  count as a capability: the builder keeps them only with Stay connected on, and the microphone and
+  camera service types only when the profile also allows that device.
 - R7.4 The launcher icon is an adaptive icon whose background, foreground and monochrome layers, and
   the notification icon, are `nodpi` PNG drawables, placeholders in the template. The release build
   shortens resource paths (`res/K8.png`), so the builder, and recovery (R11.6), find each icon's file
@@ -662,7 +674,10 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   it takes only the panel's settings. The change applies in the app already, so saving it needs no
   rebuild.
 - R11.10 Live settings: the Behavior section (Site layout, Context menu, Ad blocking, Hide app
-  banners, Hidden elements, Dark mode, Run in background, Pause in battery saver) reaches an installed app without a rebuild. Save stores them in the record
+  banners, Hidden elements, Dark mode, Pause when the screen is off, Pause in battery saver) reaches an
+  installed app without a rebuild; Stay connected, which changes the manifest (R7.3), needs one. Apps
+  built before Stay connected require the old Run in background value in the answer, so it is sent as
+  off and those apps pause when hidden. Save stores them in the record
   (R2.3); the app asks the same provider for them whenever it comes to the front (docs/TEMPLATE_SPEC.md
   T5.9), and the provider answers only the caller about itself, as in R11.9. Everything else (identity,
   icon, header color, window, permissions, shortcuts) is in the APK and needs a rebuild.
@@ -736,7 +751,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   alignment and extra signing blocks (R12.3), and creates the GitHub release `v<version>`, and with it the tag, on the merged commit,
   with `shrimpl-<version>.apk` and `shrimpl-<version>.apk.sha256` attached (R14.1). Its notes, from
   `scripts/release_notes.sh`, are the section of `CHANGELOG.md` for that version: only the changes
-  users notice, as What's new shows them (R14.7). Before building, the workflow fails when the change
+  users notice, as the Changelog shows them (R14.7). Before building, the workflow fails when the change
   log has no section for the version, when F-Droid's changelog for the version code
   (`fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`) is missing, empty or over 500
   bytes, or when no passing Android, Emulator (whole suite) and F-Droid runs, by hand, exist for a
@@ -842,11 +857,13 @@ the standard build does (R12.8); Google Play updates its build.
     ("Checks every hour"), 6 hours ("Checks every 6 hours"), 12 hours ("Checks every 12 hours"), 1 day
     ("Checks once a day") or 1 week ("Checks once a week").
   - Choosing an interval, or Check, asks for the notification permission when Shrimpl lacks it.
+  - "Changelog" ("Shows what changed in the last several releases"), last, in every build, the Google Play one too:
+    selecting it opens the Changelog (R14.7).
 - R14.4 Home shows an Info notice for a release found and not dismissed: "Shrimpl <version> is
   available on GitHub. Update to get the latest fixes and features.", with Update and Dismiss
   (R3.3), above the apps or above the empty state. Dismiss hides it until a newer release.
 - R14.5 The background check posts a notification once per release, on an "Updates" channel: "Shrimpl
-  <version> is available on GitHub", "Select to see what's new", with an Update action. Selecting it opens
+  <version> is available on GitHub", "Select to see it in Settings", with an Update action. Selecting it opens
   Settings; Update opens Settings and starts the update. Update goes through an activity that isn't
   exported (`UpdateActionActivity`), so no other app can start an update. Without the notification
   permission, Home's notice and the Settings row still show the release.
@@ -856,13 +873,18 @@ the standard build does (R12.8); Google Play updates its build.
   fails as a download failure and leaves nothing behind. A check or an update that starts while one runs
   does nothing. Debug builds, signed with another key, refuse with "Debug builds can't install a
   release. Install the release APK from GitHub instead."
-- R14.7 What's new: the first time Shrimpl opens after an update, it shows the releases of
-  `CHANGELOG.md` (bundled into the APK at build time) newer than the last version whose notes it
-  showed, titled "What's new in Shrimpl <version>", with Done. A bottom sheet in a compact window, a
-  dialog in a wider one (R1.1); with several releases, each has its own heading. It shows once per
-  update: Done or dismissing records the version. A first install shows nothing (Android's first
-  install and last update times are equal) and starts from its own version; an update from a version
-  before this feature shows the newest release. `## Unreleased` counts as the installed version.
+- R14.7 Changelog: the releases of `CHANGELOG.md` (bundled into the APK at build time), titled
+  "Changelog", with Done. A bottom sheet in a compact window, a dialog in a wider one (R1.1). The five
+  newest releases are listed, newest first, each in a card titled "Shrimpl <version>" (`## Unreleased` takes the
+  installed version) that opens to its notes under their headings. The newest card opens first, and
+  opening one closes the one that was open; the open card takes the higher container color. A card's
+  header is a 56 dp button that screen readers hear as expanded or collapsed. It shows by itself the
+  first time Shrimpl opens after an update that brought releases newer than the last version whose
+  notes it showed, once per update: Done or dismissing records the version. About's Changelog row
+  (R14.3) opens it at any time, and closing it there records nothing. A first install doesn't show it
+  (Android's first install and last update times are equal) and starts from its own version; an
+  update from a version before this feature counts the newest release as new. `## Unreleased` counts
+  as the installed version.
 
 ## R15 Ad blocking lists
 

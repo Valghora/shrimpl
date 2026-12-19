@@ -15,6 +15,7 @@
     <string name="hide_action">Hide</string>
     <string name="hide_done">Hidden</string>
     <string name="hide_nothing">Nothing here can be hidden</string>
+    <string name="hide_select">Select part of the page to hide it.</string>
     <!-- What an element with no name of its own is called on the bar and the Hidden elements page. -->
     <string name="hide_kind_image">Image</string>
     <string name="hide_kind_video">Video</string>
@@ -31,7 +32,7 @@
 
     <!-- The Hidden elements page (TEMPLATE_SPEC T5.11), opened from App options. -->
     <string name="hidden_elements">Hidden elements</string>
-    <string name="hidden_empty">Nothing is hidden. To hide part of a page, right-click it or press and hold it, then select Hide element.</string>
+    <string name="hidden_empty">Nothing is hidden. To hide part of a page, right-click or long-press it. Then select Hide element.</string>
     <string name="hidden_show_again">Show again</string>
     <!-- Under an element whose selector matched nothing on the page showing when the page opened. -->
     <!-- Show again as a screen reader hears it; %1$s is the element's label. -->
@@ -49,10 +50,8 @@
     <!-- App options (TEMPLATE_SPEC T5.8). Switches have no description: their names say what they do. -->
     <string name="app_options">App options</string>
     <string name="page_loading">Loading</string>
-    <string name="options_hint_touch">Press and hold anywhere for App options</string>
-    <string name="options_hint_keyboard">Right-click or press Ctrl+, for App options</string>
-    <string name="options_hint_open">Open</string>
-    <string name="options_hint_close">Close</string>
+    <string name="options_hint">Right-click or long-press to access live App options from the context menu.</string>
+    <string name="options_hint_okay">Okay</string>
     <!-- Site layout is a menu, as on Shrimpl's edit page: its description says what the selected layout does (R1.6). -->
     <string name="option_site_layout">Site layout</string>
     <string name="option_site_layout_desktop">Desktop</string>
@@ -80,6 +79,9 @@
     <string name="toast_save_failed">Couldn\'t save %1$s</string>
     <string name="notification_saved">Saved to Downloads</string>
     <string name="channel_downloads">Downloads</string>
+    <!-- Stay connected's ongoing notification (TEMPLATE_SPEC T8.5): it has no title, and selecting it opens its channel's settings. -->
+    <string name="notification_connected">Staying connected in the background. Select to hide.</string>
+    <string name="channel_connection">Stay connected</string>
     <string name="toast_no_app">No app can open this link</string>
 
     <!-- A page asks for a permission Android holds back (TEMPLATE_SPEC T6.5). %1$s is the page's host,

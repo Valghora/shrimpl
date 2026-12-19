@@ -1,4 +1,29 @@
-# What's new in Shrimpl
+# Changelog
+
+## 1.5.9
+
+### New
+
+- Stay connected keeps chat apps such as Discord and Telegram going while the app is hidden. Calls and audio keep going too. Turn it on in an app's edit page and rebuild the app. The app shows a notification while it runs. Swipe it away to hide it until the app closes. Select it to turn it off for good. Pause when the screen is off decides what happens when the screen turns off or the lid closes.
+
+### Changed
+
+- New apps start with Hide app banners and Pause in battery saver on.
+- On an app's edit page, a setting that depends on one above it stays in view but greyed out. It says what to turn on first.
+- Your apps' loading bar is thicker and always stands out from the site's header. Update your apps to get this.
+- The hint on how to open App options is now a card at the top of each app, with a lightbulb. It follows your device's theme. Update your apps to get this.
+- Messages at the bottom of your apps are no wider than Shrimpl's and sit in the middle on wide windows. Update your apps to get this.
+- The Hide element bar is no wider than those messages, and Hide is a plain text button. Smaller and Larger look like the zoom buttons in App options, and Smaller comes first. Update your apps to get this.
+- Shrimpl and your apps say "long-press" for the gesture that opens a menu.
+- What's new is now the Changelog. It lists the last five versions, each in its own card, with the newest open. Open it any time from Settings, under About.
+- Stay connected replaces Run in background, which couldn't keep a hidden app running. Android pauses a hidden app within seconds. Apps that had Run in background on now pause when hidden.
+
+### Fixed
+
+- The status bar now matches dark pages such as Wikipedia's in dark mode, instead of staying white. Update your apps to get this.
+- A site that loses its connection while its app is hidden reconnects as soon as you return to it. Update your apps to get this.
+- Switches show their checkmark when on with a monochrome wallpaper theme.
+- Hide element no longer says nothing can be hidden when you press an empty spot. It opens so you can select the part to hide. Update your apps to get this.
 
 ## 1.5.5
 

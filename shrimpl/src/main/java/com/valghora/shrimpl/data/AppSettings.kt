@@ -155,11 +155,11 @@ class AppSettings(context: Context) {
         _keyBackedUp.value = backedUp
     }
 
-    /** The version code whose What's new was last shown (R14.7), or null before the first. */
+    /** The version code whose Changelog last showed by itself after an update (R14.7), or null before the first. */
     val notesSeen: Int?
         get() = if (prefs.contains(KEY_NOTES_SEEN)) prefs.getInt(KEY_NOTES_SEEN, 0) else null
 
-    /** Records that What's new for [versionCode] was shown (R14.7). */
+    /** Records that the Changelog for [versionCode] was shown after its update (R14.7). */
     fun setNotesSeen(versionCode: Int) {
         prefs.edit { putInt(KEY_NOTES_SEEN, versionCode) }
     }

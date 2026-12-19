@@ -45,7 +45,8 @@ class AppOptionsProvider : ContentProvider() {
         return Bundle().apply {
             putString(AppOptionsSync.KEY_USER_AGENT_MODE, settings.userAgentMode.name)
             putBoolean(AppOptionsSync.KEY_LINK_MENU, settings.nativeContextMenu)
-            putBoolean(AppOptionsSync.KEY_KEEP_ALIVE, settings.keepAliveWhenHidden)
+            putBoolean(AppOptionsSync.KEY_KEEP_ALIVE, false)
+            putBoolean(AppOptionsSync.KEY_PAUSE_SCREEN_OFF, settings.pauseWhenScreenOff)
             putBoolean(AppOptionsSync.KEY_PAUSE_POWER_SAVE, settings.pauseOnPowerSave)
             putString(AppOptionsSync.KEY_AD_BLOCKING, settings.adBlocking.name)
             putString(AppOptionsSync.KEY_DARK_MODE, settings.darkMode.name)

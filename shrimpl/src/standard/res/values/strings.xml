@@ -3,7 +3,7 @@
 <resources>
     <string name="update_channel">Updates</string>
     <string name="update_notification_title">Shrimpl %1$s is available on GitHub</string>
-    <string name="update_notification_text">Select to see what\'s new</string>
+    <string name="update_notification_text">Select to see it in Settings</string>
     <string name="update_error_debug">Debug builds can\'t install a release. Install the release APK from GitHub instead.</string>
     <string name="update_error_unknown_sources">Allow Shrimpl to install apps, then try again</string>
     <string name="update_error_unreachable">Couldn\'t reach GitHub</string>

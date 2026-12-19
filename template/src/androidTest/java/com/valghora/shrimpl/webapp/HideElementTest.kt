@@ -26,8 +26,8 @@ import org.junit.runner.RunWith
  * what the user hid (T6.20), in the real activity and WebView: the context menu's Hide element hides
  * the pressed element and Undo shows it again, Larger hides its parent, which stays hidden on the next
  * page load with ad blocking Off, an element alone in a slot hides the slot with it, Esc leaves the
- * bar, a tap while it shows outlines another element the page never hears of, and the Hidden elements
- * page shows one again.
+ * bar, a tap while it shows outlines another element the page never hears of, a press on nothing opens
+ * the bar to select something, and the Hidden elements page shows one again.
  */
 @RunWith(AndroidJUnit4::class)
 class HideElementTest {
@@ -38,7 +38,9 @@ class HideElementTest {
     private val page = "<div id=\"banner\" style=\"padding:32px;background:#EEEEEE\">" +
         "<a id=\"offer\" href=\"https://example.com/offer\" style=\"display:block;font-size:24px\">Get the app</a></div>" +
         "<a id=\"report\" href=\"https://example.com/report\" style=\"display:block;padding:24px;font-size:24px\">The report</a>" +
-        "<p id=\"words\" style=\"font-size:24px;padding:24px\">Plain words to hide</p>"
+        "<p id=\"words\" style=\"font-size:24px;padding:24px\">Plain words to hide</p>" +
+        // Presses pass through it to the page's body, which Hide element never outlines.
+        "<div id=\"empty\" style=\"height:200px;pointer-events:none\"></div>"
 
     /** No list, and the menu on: what shows hidden comes from Hide element alone. */
     private fun profile(hidden: List<HiddenElement> = emptyList()) =
@@ -89,7 +91,7 @@ class HideElementTest {
     }
 
     @Test
-    fun theBarIsAtMost720DpWideAndCentred() {
+    fun theBarIsAtMost600DpWideAndCentred() {
         withProfile(profile()) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
@@ -99,9 +101,28 @@ class HideElementTest {
                     val view = requireNotNull(bar(activity.window.decorView)) { "no bar" }
                     val parent = view.parent as View
                     val density = activity.resources.displayMetrics.density
-                    assertTrue("the bar is ${view.width} px wide", view.width <= (720 * density).toInt())
+                    assertTrue("the bar is ${view.width} px wide", view.width <= (600 * density).toInt())
                     val centre = (view.left + view.right) / 2
                     assertTrue("the bar isn't centred", kotlin.math.abs(centre - parent.width / 2) <= 1)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun smallerComesBeforeLarger() {
+        withProfile(profile()) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                answerPermissionPrompt("^allow$", 5_000)
+                val driver = PageDriver(scenario).also { it.loadTestPage(page, atOrigin = true) }
+                startFromMenu(driver, "#report")
+                scenario.onActivity { activity ->
+                    val buttons = generateSequence(listOf(requireNotNull(bar(activity.window.decorView)) { "no bar" })) { level ->
+                        level.flatMap { (it as? ViewGroup)?.children?.toList().orEmpty() }.ifEmpty { null }
+                    }.flatten().filterIsInstance<com.google.android.material.button.MaterialButton>().toList()
+                    val smaller = buttons.single { it.text == context.getString(R.string.hide_smaller) }
+                    val larger = buttons.single { it.text == context.getString(R.string.hide_larger) }
+                    assertTrue("Smaller isn't before Larger", smaller.left < larger.left)
                 }
             }
         }
@@ -202,6 +223,24 @@ class HideElementTest {
                 assertTrue("the first element was hidden too", !hidden(driver, "report"))
                 assertEquals(listOf("#words"), SessionPrefs(context).hiddenElementsChoice?.map { it.selector })
                 assertEquals("the page saw the tap", "false", driver.js("window.__clicked"))
+            }
+        }
+    }
+
+    @Test
+    fun aPressOnNothingOpensTheBarToSelectAndATapThenOutlines() {
+        withProfile(profile()) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                answerPermissionPrompt("^allow$", 5_000)
+                val driver = PageDriver(scenario).also { it.loadTestPage(page, atOrigin = true) }
+                driver.longPress("#empty")
+                tapText(context.getString(R.string.menu_hide_element))
+                assertTrue("the bar didn't ask for a selection", awaitText(context.getString(R.string.hide_select)))
+                assertTrue("a message said nothing can be hidden", !device.hasObject(By.text(context.getString(R.string.hide_nothing))))
+                driver.touch("#words")
+                assertTrue("the tap didn't outline the text", awaitText("Plain words to hide"))
+                tapText(context.getString(R.string.hide_action))
+                awaitHidden(driver, "words")
             }
         }
     }

@@ -14,7 +14,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import android.hardware.input.InputManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -29,7 +28,6 @@ import android.provider.Settings
 import android.util.Log
 import android.view.DragEvent
 import android.view.Gravity
-import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
 import android.view.KeyboardShortcutInfo
@@ -54,7 +52,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.PopupWindow
-import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
@@ -80,7 +77,6 @@ import androidx.webkit.UserAgentMetadata
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.valghora.shrimpl.core.AdBlocking
@@ -321,18 +317,24 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        // T8.4: only what onStop paused. Run in background can change while the app is hidden (T5.9), so
-        // the setting now doesn't say whether the page was paused.
+        // T8.4: only what onStop paused.
         // Invariant: lifecycle methods never call pauseTimers() or resumeTimers(); they are process-wide (T8.4).
         if (pausedWhileHidden && webViewAlive) webView.onResume()
         pausedWhileHidden = false
+        // T8.5: Android lets the app start its foreground service only while a window shows.
+        if (WebApp.profile.stayConnected) ConnectionService.hold(this, taskId)
+        // T8.4: Android may have frozen the app while it was hidden, and a site that thinks it never left
+        // would wait for its next heartbeat to find its connection gone.
+        if (hiddenSinceStop && webViewAlive && controller.isAwake) webView.evaluateJavascript(WAKE_SCRIPT, null)
+        hiddenSinceStop = false
         optionsSender.fetch(::applyAnswer)
     }
 
     override fun onStop() {
         super.onStop()
         flushCookies()
-        if (!WebApp.profile.keepAliveWhenHidden && webViewAlive) {
+        hiddenSinceStop = true
+        if (!WebApp.profile.stayConnected && webViewAlive) {
             webView.onPause()
             pausedWhileHidden = true
         }
@@ -377,6 +379,8 @@ class MainActivity : AppCompatActivity() {
         pendingChooser = null
         if (::fileAccess.isInitialized) fileAccess.release()
         if (::darkTheme.isInitialized) darkTheme.release()
+        // T8.5: a window recreated for a configuration change keeps its task, and the service with it.
+        if (!isChangingConfigurations) ConnectionService.release(this, taskId)
         destroyMainWebView()
         super.onDestroy()
     }
@@ -439,14 +443,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * The loading bar (T6.23) takes the header color where it contrasts with the page's top: the page's
-     * own color once known, else white, or near black with Dark mode on. Elsewhere it takes the device's
-     * accent, in the shade that suits that page.
+     * The loading bar (T6.23) takes the header color where it stands out from the page's top: the page's
+     * own color once known, else white, or near black with Dark mode on. Elsewhere it is white or black.
      */
     private fun tintLoadingBar() {
         val under = pageColors?.first ?: if (WebApp.profile.darkMode.isOn()) PAGE_DARK else PAGE_LIGHT
-        val accent = getColor(if (isDark(under)) android.R.color.system_accent1_200 else android.R.color.system_accent1_600)
-        loadingBar.tint(currentHeaderColor(), under, accent)
+        loadingBar.tint(currentHeaderColor(), under)
     }
 
     private fun applyHeaderColors() {
@@ -1031,6 +1033,9 @@ class MainActivity : AppCompatActivity() {
         pendingPermissionRequest = null
         prefs.clearAsked(pendingPermissionResources.mapNotNull(::runtimePermissionFor).filter(::isGranted))
         grantPermittedResources(request, pendingPermissionResources)
+        // T8.5: a call just allowed keeps the microphone or camera when hidden; Android adds the type
+        // only while the window shows.
+        if (WebApp.profile.stayConnected) ConnectionService.hold(this, taskId)
     }
 
     /** Answers the waiting location request: precise or approximate, whichever the user allowed. */
@@ -1080,7 +1085,7 @@ class MainActivity : AppCompatActivity() {
     /** Says [permissions] are off for this app, once per window each, with a way to its Settings page. */
     private fun showPermissionOff(permissions: List<String>) {
         if (!offShown.addAll(permissions)) return
-        Snackbar.make(root, getString(PermissionLabels.of(permissions).off, WebApp.profile.name), Snackbar.LENGTH_LONG)
+        snackbar(getString(PermissionLabels.of(permissions).off, WebApp.profile.name), Snackbar.LENGTH_LONG)
             .setAction(R.string.action_settings) {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
             }
@@ -1587,8 +1592,11 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    /** Whether onStop paused the page (T8.4), so onStart resumes it whatever the setting is by then. */
+    /** Whether onStop paused the page (T8.4), so onStart resumes only what it paused. */
     private var pausedWhileHidden = false
+
+    /** The window was hidden since the last onStart, so the page gets the wake events when it shows (T8.4). */
+    private var hiddenSinceStop = false
     private lateinit var optionsSender: AppOptionsSender
 
     /** What the open panel changed, sent to Shrimpl once it closes (T5.8); null is unchanged. */
@@ -1670,7 +1678,7 @@ class MainActivity : AppCompatActivity() {
         val after = HiddenElements.add(before, element)
         if (after == before) return
         changeHiddenElements(after)
-        Snackbar.make(root, R.string.hide_done, Snackbar.LENGTH_LONG)
+        snackbar(getString(R.string.hide_done), Snackbar.LENGTH_LONG)
             .setAction(R.string.action_undo) { changeHiddenElements(before) }
             .show()
     }
@@ -1701,63 +1709,42 @@ class MainActivity : AppCompatActivity() {
     // ----- App options hint (T5.8) -----
 
     /** The hint showing now, if any; null once it is gone. */
-    private var optionsHint: Snackbar? = null
+    private var optionsHint: OptionsHintBanner? = null
 
     /** The hint is offered once per launch at most, after the first page loads. */
     private var optionsHintOffered = false
 
     /**
-     * Shows the App options hint once per app, after its first page loads: a snackbar that stays until
-     * Open, its close button, a swipe or the panel opened another way. Its words follow the input in use:
-     * right-click and Ctrl+, with a keyboard or mouse, press and hold otherwise.
+     * Shows the App options hint once per app, after its first page loads: a card floating over the top
+     * of the page that stays until Okay or the panel opened another way.
      */
     private fun offerOptionsHint() {
         if (optionsHintOffered || prefs.optionsHintSeen || isFinishing || isDestroyed) return
         optionsHintOffered = true
-        val message = if (hasKeyboardOrMouse()) R.string.options_hint_keyboard else R.string.options_hint_touch
-        val snackbar = Snackbar.make(root, message, Snackbar.LENGTH_INDEFINITE)
-            .setAction(R.string.options_hint_open) { showAppOptions() }
-        val content = (snackbar.view as ViewGroup).getChildAt(0) as ViewGroup
-        val messageView = content.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
-        content.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialIconButtonStyle).apply {
-            setIconResource(R.drawable.ic_close)
-            iconTint = messageView.textColors
-            contentDescription = getString(R.string.options_hint_close)
-            tooltipText = contentDescription
-            setOnClickListener {
-                optionsHintSeen()
-                snackbar.dismiss()
-            }
-        })
-        // A wide window shows it at the bottom start, as Material places a snackbar there.
-        (snackbar.view.layoutParams as? FrameLayout.LayoutParams)?.let { it.gravity = Gravity.BOTTOM or Gravity.START }
-        snackbar.addCallback(object : Snackbar.Callback() {
-            override fun onDismissed(transientBottomBar: Snackbar, event: Int) {
-                if (event == DISMISS_EVENT_SWIPE) optionsHintSeen()
-                if (optionsHint === transientBottomBar) optionsHint = null
-            }
-        })
-        optionsHint = snackbar
-        snackbar.show()
+        optionsHint = OptionsHintBanner(this, root, ::optionsHintSeen).also { it.show() }
     }
 
     /** The hint was dealt with: it goes, and never shows again in this app. */
     private fun optionsHintSeen() {
         if (!prefs.optionsHintSeen) prefs.optionsHintSeen = true
         optionsHint?.dismiss()
-    }
-
-    /** Whether a hardware keyboard or a mouse or touchpad is connected, so right-click and Ctrl+, work. */
-    private fun hasKeyboardOrMouse(): Boolean {
-        if (resources.configuration.keyboard == Configuration.KEYBOARD_QWERTY) return true
-        val input = getSystemService(InputManager::class.java)
-        return input.inputDeviceIds.any { id ->
-            input.getInputDevice(id)?.let { !it.isVirtual && (it.supportsSource(InputDevice.SOURCE_MOUSE) || it.supportsSource(InputDevice.SOURCE_TOUCHPAD)) } == true
-        }
+        optionsHint = null
     }
 
     private fun snackbar(message: Int) {
-        Snackbar.make(root, message, Snackbar.LENGTH_SHORT).show()
+        snackbar(getString(message), Snackbar.LENGTH_SHORT).show()
+    }
+
+    /**
+     * A snackbar centred along the bottom. The theme caps it at 600 dp (`Widget.Wrapper.Snackbar`, T3.1), as
+     * Compose caps Shrimpl's; Material's layout below 600 dp screens fills the width and sits at the
+     * start, so a capped one there would hug the left edge without this gravity.
+     */
+    private fun snackbar(message: CharSequence, length: Int): Snackbar = Snackbar.make(root, message, length).apply {
+        (view.layoutParams as? FrameLayout.LayoutParams)?.let {
+            it.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            view.layoutParams = it
+        }
     }
 
     /**
@@ -1806,6 +1793,7 @@ class MainActivity : AppCompatActivity() {
         prefs.clearPanelChoices(hiddenElements)
         if (settings.hiddenElements != hiddenBefore) elementHider.installRules(settings.hiddenElements)
         controller.pauseOnPowerSave(settings.pauseOnPowerSave)
+        controller.runWithScreenOff(WebApp.profile.sessionConfig().runWithScreenOff)
         applyLinkMenu()
         if (settings.darkMode != darkBefore) applyDarkMode(reload = true)
         val mode = controller.resolveUa(

@@ -160,6 +160,8 @@ data class SessionConfig(
     val internalDomains: List<String>,
     val oauthDomains: List<String>,
     val pauseOnPowerSave: Boolean,
+    /** Stay connected without Pause when the screen is off (T8.3): the page runs with every display off. */
+    val runWithScreenOff: Boolean = false,
     val enableMultiWindow: Boolean,
     val appShortcuts: List<ShortcutSpec>,
     val newWindowShortcut: ShortcutSpec?,

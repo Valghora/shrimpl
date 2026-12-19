@@ -52,4 +52,21 @@ object HexColor {
         }
         return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
     }
+
+    /**
+     * The loading bar's color on a page whose top is [under] (docs/TEMPLATE_SPEC.md T6.23): the
+     * [preferred] header color where it has 3:1 contrast with the page (WCAG 1.4.11), else white or
+     * black, whichever contrasts more, which is always at least 4.5:1. All 0xRRGGBB.
+     */
+    fun loadingBar(preferred: Int, under: Int): Int = when {
+        contrast(preferred, under) >= NON_TEXT_CONTRAST -> preferred
+        isDark(under) -> WHITE
+        else -> BLACK
+    }
+
+    /** WCAG 1.4.11's minimum for a control or a graphic against what is around it. */
+    const val NON_TEXT_CONTRAST = 3.0
+
+    const val WHITE = 0xFFFFFF
+    const val BLACK = 0x000000
 }

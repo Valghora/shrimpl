@@ -198,6 +198,11 @@ class DesktopSessionController(
         config = config.copy(pauseOnPowerSave = on)
     }
 
+    /** Pause when the screen is off, changed while the app runs (T5.9), as [SessionConfig.runWithScreenOff]. */
+    fun runWithScreenOff(on: Boolean) {
+        config = config.copy(runWithScreenOff = on)
+    }
+
     /**
      * Starts [build] of the app (T5.8): choices made in another build are forgotten. Shrimpl saved them
      * to the app's edit page (docs/SHRIMPL_SPEC.md R11.9), so a rebuild already carries them, or carries
@@ -219,11 +224,12 @@ class DesktopSessionController(
         private set
 
     /**
-     * Whether the page should run: the device is interactive with a display
-     * on, and not in battery saver when the profile pauses for it (T8.3).
+     * Whether the page should run (T8.3): the device is interactive with any display on, such as an
+     * external monitor with the lid closed, or the profile runs with the screen off; and not in battery
+     * saver when the profile pauses for it.
      */
     fun computeAwake(interactive: Boolean, anyDisplayOn: Boolean, powerSaveMode: Boolean): Boolean =
-        interactive && anyDisplayOn && !(config.pauseOnPowerSave && powerSaveMode)
+        (config.runWithScreenOff || (interactive && anyDisplayOn)) && !(config.pauseOnPowerSave && powerSaveMode)
 
     /**
      * Feeds the device state into the wake state machine; returns

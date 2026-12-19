@@ -45,7 +45,7 @@ class ElementHider(
     private val controller: DesktopSessionController,
     /** Hides the element: the activity saves it and says so. */
     private val onHide: (HiddenElement) -> Unit,
-    /** Tells the user nothing under the press can be hidden. */
+    /** Tells the user nothing on this page can be hidden: it isn't one of the app's own sites. */
     private val onNothing: () -> Unit,
 ) {
     /** What the page outlines now: its selector, or null when it has no selector that matches it alone. */
@@ -65,7 +65,8 @@ class ElementHider(
 
     /**
      * Outlines the element at [x], [y] in the WebView's pixels, or, with [fromKey] (the menu key, T5.5),
-     * the element in focus, and shows the bar. Only on the app's own sites: the rules apply there alone.
+     * the element in focus, and shows the bar; with nothing there to outline, the bar asks the user to
+     * select something. Only on the app's own sites: the rules apply there alone.
      */
     fun start(x: Float, y: Float, fromKey: Boolean) {
         if (controller.classify(webView.url.orEmpty()) != UrlClass.INTERNAL) {
@@ -113,8 +114,9 @@ class ElementHider(
     }
 
     /**
-     * Calls the page script's [call] and shows what it outlines. When [starting] finds nothing, the user
-     * hears so from [onNothing]; later, a page without a pick leaves Hide element.
+     * Calls the page script's [call] and shows what it outlines. When [starting] finds nothing, the bar
+     * opens with nothing outlined, so a tap can choose; while nothing is outlined, a tap on nothing keeps
+     * it so. Once something was outlined, a page without a pick leaves Hide element.
      */
     private fun run(call: String, starting: Boolean = false) {
         if (!starting && bar == null) return
@@ -122,7 +124,8 @@ class ElementHider(
             val next = parse(result)
             when {
                 next != null -> show(next)
-                starting -> onNothing()
+                starting -> showEmpty()
+                picked == null -> Unit
                 else -> cancel()
             }
         }
@@ -147,9 +150,20 @@ class ElementHider(
 
     private fun show(next: Picked) {
         picked = next
-        // While the bar shows, a tap on the page outlines what is under it instead; a drag still scrolls.
-        webView.tapHandler = { x, y -> run("at($x, $y, ${webView.width})") }
+        pickByTap()
         showBar().showPicked(next)
+    }
+
+    /** The bar with nothing outlined yet: it asks for a tap on the part to hide. */
+    private fun showEmpty() {
+        picked = null
+        pickByTap()
+        showBar().showEmpty()
+    }
+
+    /** While the bar shows, a tap on the page outlines what is under it instead; a drag still scrolls. */
+    private fun pickByTap() {
+        webView.tapHandler = { x, y -> run("at($x, $y, ${webView.width})") }
     }
 
     private fun showBar(): Bar = bar ?: Bar().also {
@@ -188,23 +202,23 @@ class ElementHider(
         if (controller.classify(webView.url.orEmpty()) == UrlClass.INTERNAL) webView.evaluateJavascript(script, null)
     }
 
-    /** The bar of T5.10: what is outlined, and Larger, Smaller, Cancel and Hide. */
+    /** The bar of T5.10: what is outlined, and Smaller, Larger, Cancel and Hide. */
     private inner class Bar {
         private val context = activity
-        private val compact = context.resources.configuration.screenWidthDp < COMPACT_BELOW_DP
         val label = text(com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         private val title = text(com.google.android.material.R.attr.textAppearanceTitleMedium)
-        val larger = button(R.string.hide_larger, com.google.android.material.R.attr.materialButtonOutlinedStyle) { run("larger()") }
-        val smaller = button(R.string.hide_smaller, com.google.android.material.R.attr.materialButtonOutlinedStyle) { run("smaller()") }
+        // Tonal, as App options' zoom buttons are, and in their order: Smaller, then Larger.
+        val larger = button(R.string.hide_larger, com.google.android.material.R.attr.materialButtonTonalStyle) { run("larger()") }
+        val smaller = button(R.string.hide_smaller, com.google.android.material.R.attr.materialButtonTonalStyle) { run("smaller()") }
         private val cancelButton = button(R.string.action_cancel, androidx.appcompat.R.attr.borderlessButtonStyle) { cancel() }
-        val hide = button(R.string.hide_action, null) { hide() }
+        val hide = button(R.string.hide_action, androidx.appcompat.R.attr.borderlessButtonStyle) { hide() }
 
-        // At most MAX_WIDTH_DP wide, centred, so on a wide window the buttons stay near the words;
-        // measured each time, since the window resizes without recreating the activity.
+        // At most MAX_WIDTH_DP wide and centred, as snackbars are, so on a wide window the buttons stay
+        // near the words; measured each time, since the window resizes without recreating the activity.
         val view: View = object : LinearLayout(context) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val width = MeasureSpec.getSize(widthMeasureSpec).coerceAtMost(dp(MAX_WIDTH_DP))
@@ -212,7 +226,10 @@ class ElementHider(
             }
         }.apply {
             orientation = LinearLayout.VERTICAL
-            updatePadding(left = dp(16), right = dp(16), top = dp(12), bottom = dp(8))
+            // As Shrimpl's notices space their buttons (docs/SHRIMPL_SPEC.md R3.3): Cancel's and Hide's labels
+            // LABEL_SPACE_DP above the bar's bottom, their 48 dp touch areas reaching into that space.
+            val labelInset = (dp(TOUCH_TARGET_DP) - hide.lineHeight) / 2
+            updatePadding(left = dp(16), right = dp(16), top = dp(12), bottom = (dp(LABEL_SPACE_DP) - labelInset).coerceAtLeast(0))
             elevation = dp(3).toFloat()
             background = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(CORNER_DP).toFloat()).build()).apply {
                 fillColor = ColorStateList.valueOf(MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceContainerHigh, 0))
@@ -222,28 +239,20 @@ class ElementHider(
             val words = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(title)
-                addView(label)
+                addView(label, wide().apply { topMargin = dp(LABEL_GAP_DP) })
             }
-            // Compact windows stack the text and two rows of buttons; wider ones keep one row.
-            if (compact) {
-                addView(words)
-                addView(row(larger, smaller, fill = true), wide().apply { topMargin = dp(8) })
-                addView(row(cancelButton, hide, fill = false), wide())
-            } else {
-                addView(
-                    LinearLayout(context).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(16) })
-                        listOf(larger, smaller, cancelButton, hide).forEach { addView(it, gap()) }
-                    },
-                )
-            }
+            // The text, then Smaller and Larger, then Cancel and Hide: at 600 dp one row would leave the
+            // words too little room.
+            addView(words)
+            // BUTTONS_GAP_DP from the words to the edges of Smaller and Larger, past their own insets.
+            addView(row(smaller, larger, fill = true), wide().apply { topMargin = (dp(BUTTONS_GAP_DP) - larger.insetTop).coerceAtLeast(0) })
+            addView(row(cancelButton, hide, fill = false), wide())
         }
 
         /** An outlined element: its label, and the buttons that can act on it. */
         fun showPicked(next: Picked) {
-            val first = title.text.isEmpty()
+            // Hide takes focus when the first element is outlined, not on each step after.
+            val first = title.text.toString() != context.getString(R.string.hide_bar_title)
             title.setText(R.string.hide_bar_title)
             label.text = next.label
             label.isVisible = true
@@ -252,6 +261,18 @@ class ElementHider(
             smaller.isEnabled = next.smaller
             hide.isEnabled = next.selector != null
             if (first) hide.requestFocus()
+        }
+
+        /** Nothing outlined: the bar asks for a selection, and only Cancel acts. */
+        fun showEmpty() {
+            title.setText(R.string.menu_hide_element)
+            label.setText(R.string.hide_select)
+            label.isVisible = true
+            listOf(larger, smaller, hide).forEach {
+                it.isVisible = true
+                it.isEnabled = false
+            }
+            cancelButton.requestFocus()
         }
 
         fun layoutParams() = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
@@ -270,8 +291,8 @@ class ElementHider(
 
         private fun wide() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
-        private fun button(text: Int, style: Int?, onClick: () -> Unit) =
-            (if (style == null) MaterialButton(context) else MaterialButton(context, null, style)).apply {
+        private fun button(text: Int, style: Int, onClick: () -> Unit) =
+            MaterialButton(context, null, style).apply {
                 setText(text)
                 minHeight = dp(TOUCH_TARGET_DP)
                 setOnClickListener { onClick() }
@@ -292,15 +313,22 @@ class ElementHider(
     private fun dp(value: Int): Int = (value * activity.resources.displayMetrics.density).toInt()
 
     private companion object {
-        /** Below this width the bar stacks its buttons, Material's compact window class. */
-        const val COMPACT_BELOW_DP = 600
         const val CORNER_DP = 16
 
-        /** The bar's widest: room for the words and the four buttons, no wider. */
-        const val MAX_WIDTH_DP = 720
+        /** The bar's widest, the same as the app's snackbars (T3.1). */
+        const val MAX_WIDTH_DP = 600
 
         /** Material's 48 dp touch target (accessibility skill). */
         const val TOUCH_TARGET_DP = 48
+
+        /** The space between the title and the label of what is outlined. */
+        const val LABEL_GAP_DP = 4
+
+        /** The space between the words and the tonal buttons below them. */
+        const val BUTTONS_GAP_DP = 20
+
+        /** The space below the labels of Cancel and Hide, as on Shrimpl's notices. */
+        const val LABEL_SPACE_DP = 12
 
         /** The label for what the page calls an element with no name of its own. */
         fun kindLabel(kind: String): Int = when (kind) {

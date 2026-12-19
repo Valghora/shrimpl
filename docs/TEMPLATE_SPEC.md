@@ -69,7 +69,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   action bar, toolbar or XML layout. The theme is `Theme.Wrapper` (Material3 DayNight NoActionBar)
   with the user's dynamic colors (`DynamicColors`), so the template's menus, dialogs, snackbars and
   App options panel follow the user's Material theme, as Shrimpl does. The app's own theme always
-  follows the device's light or dark theme; Dark mode (T6.21) changes only the site.
+  follows the device's light or dark theme; Dark mode (T6.21) changes only the site. Snackbars are
+  at most 600 dp wide on every screen and centred along the bottom, as Shrimpl's are, and no wider
+  than a narrow window (`Widget.Wrapper.Snackbar`).
 - T3.2 Edge to edge: system bar styles follow the header colors (dark or light icons as each color
   needs); the root pads for system bars, caption bar, display cutout and IME insets, and consumes them.
 - T3.3 Header colors, from `profile.headerMode`:
@@ -78,7 +80,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - **Dynamic:** in windows without a caption bar (phones, full-screen tablets) a document-start
     script on internal domains samples the page background along its top and bottom edges,
     ignoring overlays (dialogs, `aria-modal`, fixed panels narrower than 90 % of the window, colors
-    below 94 % opacity), after loads, history navigation, resizing and theme changes. The status bar
+    below 94 % opacity; where nothing is opaque, the color the page's canvas shows: the root's
+    background, else the body's, else white), after loads, history navigation, resizing and theme changes. The status bar
     takes the top color and the navigation bar the bottom color, cross-fading over 250 ms. Desktop
     windows, and pages that haven't reported, use the System color.
 
@@ -97,8 +100,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   *Outside code:* `template/src/main/AndroidManifest.xml`.
 - T4.2 Features, all `required="false"`: type.pc, touchscreen, microphone, camera,
   camera.autofocus, location, location.gps. Permissions: INTERNET, POST_NOTIFICATIONS, RECORD_AUDIO,
-  MODIFY_AUDIO_SETTINGS, CAMERA, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION. Shrimpl's patcher
-  removes those the profile doesn't enable (docs/SHRIMPL_SPEC.md R8.2).
+  MODIFY_AUDIO_SETTINGS, CAMERA, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, and for Stay connected
+  (T8.5) FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE, FOREGROUND_SERVICE_MICROPHONE and
+  FOREGROUND_SERVICE_CAMERA. Shrimpl's patcher removes those the profile doesn't enable
+  (docs/SHRIMPL_SPEC.md R7.3, R8.2).
   *Outside code:* `template/src/main/AndroidManifest.xml`.
 - T4.3 `<application>`: label, icon, round icon, theme, hardware acceleration, `allowBackup="false"`,
   data extraction rules that exclude everything from cloud backup and device transfer (sign-ins never
@@ -136,7 +141,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     keep every such press.
   - Drawn as Android's own menus (`ContextMenuPopup`): the theme's dynamic colors (T3.1), a 16 dp
     container on the surface container color, as wide as its longest item (112 to 280 dp), 48 dp
-    items with 12 dp rounded highlights and a Material Symbols icon each. Long press, right-click
+    items with 12 dp rounded highlights and a Material Symbols icon each. Long-press, right-click
     and the keyboard open the same popup, at the finger or pointer, kept inside the window;
     `DesktopWebView` hands the system's context menu call to it, and with the menu left to the site
     the call goes on as WebView's own.
@@ -183,13 +188,13 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     (T6.22); Hidden elements, with a chevron, which closes the panel and opens the Hidden elements
     page (T5.11). All but Site layout are in every app. Zoom is the app's own and isn't sent to
     Shrimpl. Hidden elements is a button, heard with its title.
-  - A hint makes it known: once per app, after its first page loads, a snackbar says "Press and hold
-    anywhere for App options", or with a hardware keyboard, mouse or touchpad "Right-click or press
-    Ctrl+, for App options", with Open, which opens the panel, and a close button (a 48 dp icon button
-    with the tooltip "Close"). It stays until Open, the close button, a swipe, or the panel opened any
-    other way; then it never shows again in that app (kept in `SessionPrefs`, which a new build keeps).
-    Another snackbar replacing it leaves it to show on the next launch. In a wide window it sits at the
-    bottom start. Apps built before it show it once too.
+  - A hint makes it known: once per app, after its first page loads, a rounded Material card floating
+    over the top of the page (`OptionsHintBanner`), 8 dp in from the top and sides and at most 600 dp
+    wide, centred, in the device's theme only (never the site's or the header's colors): a lightbulb
+    in the theme's primary color, "Right-click or long-press to access live App options from the context menu." beside it,
+    and Okay. Screen readers hear the hint once, as it appears; the lightbulb is decoration. It
+    stays until Okay or the panel opened any other way; then it never shows again in that app (kept
+    in `SessionPrefs`, which a new build keeps). Apps built before it show it once too.
   - Done closes it. There is no Reset: each change is also saved to the app's edit page in Shrimpl
     (docs/SHRIMPL_SPEC.md R11.9), so the edit page always matches the panel.
   - The panel's changes apply in the app at once, and are sent together when it closes: with Done,
@@ -204,11 +209,12 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T5.9 Live settings (docs/SHRIMPL_SPEC.md R11.10): whenever the app comes to the front (onStart), it
   asks the Shrimpl that built it for its live settings, on the same thread that sends App options
   changes, so a change just sent is read back. An answer replaces those settings in the profile and
-  the panel's own choices; a new layout reloads the start URL, and the context menu, Pause
-  in battery saver, ad blocking and Hide app banners (T6.19, T6.22, with any newer list copied), the
+  the panel's own choices; a new layout reloads the start URL, and the context menu, Pause when the
+  screen is off and Pause in battery saver (at the next wake event, T8.3), ad blocking and Hide app banners (T6.19, T6.22, with any newer list copied), the
   hidden elements (T5.10, without a reload) and dark mode (T6.21, reloading the page when it changed)
   apply at once. Without an
-  answer the app keeps what it has.
+  answer the app keeps what it has; an answer from a Shrimpl older than Pause when the screen is off
+  leaves that setting as the app has it.
   - Only the builder answers: Shrimpl puts its package name and the SHA-256 digest of its signing
     certificate in `assets/shrimpl/builder.json` at build time, and the app sends App options changes
     to (T5.8), asks for live settings from, and copies lists from (T6.19) only a provider in that
@@ -219,24 +225,28 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     at page start, finds it with `elementFromPoint` at the press (in the visual viewport, so pinch zoom
     counts), or the element in focus when the menu key opened the menu. An element inside an SVG
     counts as its outermost `svg`; inside a shadow root or a frame from another site, as its host or
-    frame. Only on the app's own sites, and not on the page's `body`; elsewhere a snackbar says
-    "Nothing here can be hidden".
+    frame. Not the page's `body`: with nothing there to outline, the bar below opens titled "Hide
+    element", with "Select part of the page to hide it." and only Cancel on, and a tap outlines what
+    it lands on. Only on the app's own sites; on any other page a snackbar says "Nothing here can be
+    hidden".
   - It then outlines the outermost box that holds nothing else that shows (no text, and no other
     element with a size that isn't hidden), such as an ad's slot that keeps its height or a padded
     wrapper, so hiding it leaves no empty space. It stops below the page's main areas: a `main`
     element (or role), a child of `body`, or a box larger than half the window. Smaller steps back in
     to the element pressed. A later tap (below) picks the same way.
-  - A bar floats at the bottom of the window, at most 720 dp wide and centred, on the surface
-    container color with 16 dp corners:
-    "Hide this?" and the element's label (a polite live region), then Larger, Smaller, Cancel and
-    Hide, each at least 48 dp tall; in a window narrower than 600 dp the buttons stack in two rows.
+  - A bar floats at the bottom of the window, at most 600 dp wide and centred as snackbars are
+    (T3.1), on the surface container color with 16 dp corners: "Hide this?" and, 4 dp below, the element's
+    label (a polite live region), then a row of Smaller and Larger (filled tonal buttons, as App options'
+    zoom buttons, T5.7) and a row of Cancel and Hide (text buttons), each at
+    least 48 dp tall. Smaller and Larger start 20 dp below the words, and the labels of Cancel and Hide sit 12 dp above the bar's bottom, as on
+    Shrimpl's notices (docs/SHRIMPL_SPEC.md R3.3).
     Larger outlines the nearest ancestor of another size (never `body`), Smaller goes back down, and
     each is off where it can't go. Up and Down do Larger and Smaller, Enter hides unless a button of
     the bar has focus, and Esc or Back cancels; accessibility services hear a pane titled "Hide
     element". A new page in the main window closes the bar.
   - While the bar shows, a tap or click on the page (`DesktopWebView.tapHandler`) outlines the element
     under it instead of reaching the page, so another element can be chosen, such as text, whose long
-    press selects it; a tap on nothing that can be hidden keeps the outline. A press that moves past
+    press selects it; a tap on nothing that can be hidden keeps the outline, or the bar's request to select. A press that moves past
     the touch slop, or a second finger, goes to the page with its held-back down event, so the page
     still scrolls and zooms.
   - The outline is a fixed, click-through box over the element: a 2 dp #0B57D0 border with an 18 %
@@ -265,8 +275,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Each row shows the element's label and an X, a 48 dp icon button with the tooltip "Show again",
     which shows the element again and which screen readers hear as "Show again:" and the label.
     Changes apply to the page showing at once, without a reload.
-  - With nothing hidden it says "Nothing is hidden. To hide part of a page, right-click it or press
-    and hold it, then select Hide element.", a polite live region, so it is heard when the last row
+  - With nothing hidden it says "Nothing is hidden. To hide part of a page, right-click or
+    long-press it. Then select Hide element.", a polite live region, so it is heard when the last row
     goes.
 ## T6 WebView, routing and media
 
@@ -477,15 +487,17 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     those reach, such as one inside a shadow root, still shows.
   - Changing it in App options reloads the page.
 
-- T6.23 Loading bar: a 3 dp determinate bar along the top of the page (`LoadingBar`), drawn over it so
-  the page never moves, while the main window loads a page (a popup's loads don't count).
+- T6.23 Loading bar: a 4 dp Material 3 determinate bar along the top of the page (`LoadingBar`), with
+  rounded ends, a 4 dp gap before its track and no stop mark, inset 4 dp from the sides and 2 dp from
+  the top, drawn over the page so it never moves, while the main window loads a page (a popup's loads
+  don't count).
   - It shows as soon as WebView reports progress under 100 %, starting with a sliver filled, fills as
     the progress grows (never moving back within a load), and at 100 %, when the page has loaded or
     the load stopped, fills and fades out.
   - Its color is the header color (T3) where that has 3:1 contrast (WCAG 1.4.11) with the page's top
     color, the page's own once known (T3's dynamic colors), else white, or #121212 with Dark mode on
-    (T6.21); elsewhere the device's accent (`system_accent1_600`, or `_200` on a dark page). The track
-    behind it is the same color at 24 %.
+    (T6.21); elsewhere white or black, whichever contrasts more with the page's top, which is always
+    at least 4.5:1. The track behind it is the same color at 40 %.
   - Accessibility services hear "Loading" once when it shows (a polite live region).
   - Esc stops a load in progress, as in a desktop browser (T5.3); when nothing is loading, Esc goes to
     the page.
@@ -510,14 +522,36 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 
 - T8.1 `WorkspaceMonitor` feeds T2e from interactive state, display states and power save mode, via
   a `DisplayListener` and a non-exported receiver (screen on/off, power save changes), registered in
-  onCreate and unregistered in onDestroy.
-- T8.2 `DesktopWebView` stays VISIBLE while hidden when `profile.keepAliveWhenHidden` and the
-  workspace is awake, and GONE while it sleeps.
+  onCreate and unregistered in onDestroy. The workspace is awake while the device is interactive and
+  any display is on, so closing a laptop's lid with an external monitor on doesn't sleep it.
+- T8.2 `DesktopWebView` reports the window's own visibility, so a hidden window's page knows it is
+  hidden, and GONE while the workspace sleeps.
 - T8.3 SLEEP: flush cookies, pause the WebView and its timers. WAKE: resume both and dispatch
-  `online` and `focus` events to the page. No WakeLocks, no foreground service.
+  `online` and `focus` events to the page. With Stay connected and `profile.pauseWhenScreenOff` off
+  (Pause when the screen is off, a live setting, T5.9), the displays and interactive state don't
+  count, so the page runs with every display off; battery saver still sleeps it when
+  `profile.pauseOnPowerSave`. No WakeLocks.
 - T8.4 Lifecycle methods never call `pauseTimers()` / `resumeTimers()` (process-wide). Without
-  `profile.keepAliveWhenHidden`, onStop pauses the WebView; onStart resumes what onStop paused, since
-  the setting can change while the app is hidden (T5.9).
+  `profile.stayConnected`, onStop pauses the WebView; onStart resumes only what onStop paused. When a
+  hidden window shows again, onStart dispatches the WAKE events (T8.3) to its page, since Android may
+  have frozen the app while it was hidden.
+- T8.5 Stay connected (`profile.stayConnected`, set on Shrimpl's edit page, needs a rebuild):
+  `ConnectionService`, a non-exported foreground service, runs while any window of the app is open,
+  so Android doesn't freeze the hidden app and its pages keep their connections, calls and audio.
+  - Each window starts it in onStart, while it shows, since Android allows a foreground service to
+    start only then, and again after the user allows the microphone or camera, so the new type
+    applies. It stops when the last window is destroyed; a window recreated for a configuration
+    change keeps it.
+  - Type special use, with the microphone and camera types while the app holds both their foreground
+    permission and the runtime one (docs/SHRIMPL_SPEC.md R7.3). A start Android refuses is logged and
+    the app runs as without Stay connected.
+  - Its notification, on a channel of minimum importance named "Stay connected": the app's icon in
+    `profile.iconBackground`, no title (Android's header names the app), "Staying connected in the
+    background. Select to hide.", ongoing and silent, with no buttons. Selecting it opens Android's
+    settings for that channel, since only the user can hide it for good. With the channel or
+    notifications off, Android hides it and the service still runs.
+  - A window that shows again doesn't post it again unless its types changed, so a notification
+    the user swiped away stays away until the app closes or a call adds the microphone or camera.
 
 ## Known limitations
 
@@ -525,8 +559,11 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   (`disallowed_useragent`); the template doesn't try to evade this.
 - Web features WebView lacks (Push API, WebUSB and Web Bluetooth, some passkey
   flows) don't work, and a desktop user agent can expose site features that need them.
-- While the workspace sleeps, timers are paused: real-time connections drop and notifications arrive
-  after wake. No background delivery.
+- Without Stay connected, Android freezes a hidden app within seconds: real-time connections drop and
+  notifications arrive once the app is shown again. While the workspace sleeps, timers are paused
+  with the same result. No delivery while the app isn't running.
+- With Stay connected and the screen off, Doze still limits network access once the device has been
+  idle for a while, so messages can arrive late.
 - The notification polyfill always reports "granted"; if Android's permission is denied, notifications
   are dropped silently.
 - A user agent toggle applies to the current window; other windows change on relaunch.
