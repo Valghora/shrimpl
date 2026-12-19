@@ -5,6 +5,7 @@ import android.content.res.ColorStateList
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.google.android.material.button.MaterialButton
@@ -15,8 +16,8 @@ import com.google.android.material.R as MaterialR
 
 /**
  * The App options hint (docs/TEMPLATE_SPEC.md T5.8): a rounded Material card floating over the top of
- * the page, in the device's theme only, never the site's or the header's colors. "Hint" is a title in
- * the theme's primary color, the hint sits below it, and Okay ends the row. [onOkay] runs when Okay is
+ * the page, in the device's theme only, never the site's or the header's colors. A lightbulb in the
+ * theme's primary color starts the row, the hint follows, and Okay ends it. [onOkay] runs when Okay is
  * selected.
  */
 class OptionsHintBanner(
@@ -40,7 +41,24 @@ class OptionsHintBanner(
             fillColor = ColorStateList.valueOf(MaterialColors.getColor(root, MaterialR.attr.colorSurfaceContainerHigh))
         }
         isClickable = true
-        addView(words(), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        addView(
+            ImageView(context).apply {
+                setImageResource(R.drawable.ic_lightbulb)
+                imageTintList = ColorStateList.valueOf(MaterialColors.getColor(root, androidx.appcompat.R.attr.colorPrimary))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(dp(ICON_DP), dp(ICON_DP)).apply { marginEnd = dp(GAP_DP) },
+        )
+        addView(
+            TextView(context).apply {
+                setTextAppearance(MaterialR.style.TextAppearance_Material3_BodyMedium)
+                setTextColor(MaterialColors.getColor(root, MaterialR.attr.colorOnSurface))
+                setText(R.string.options_hint)
+                // Screen readers hear it once, as it appears.
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
         addView(
             MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
                 setText(R.string.options_hint_okay)
@@ -74,31 +92,6 @@ class OptionsHintBanner(
         if (isShowing) root.removeView(view)
     }
 
-    /** The "Hint" title over the hint itself. */
-    private fun words() = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        // Screen readers hear the title and the hint once, as they appear.
-        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        addView(
-            TextView(context).apply {
-                setTextAppearance(MaterialR.style.TextAppearance_Material3_TitleSmall)
-                setTextColor(MaterialColors.getColor(root, androidx.appcompat.R.attr.colorPrimary))
-                setText(R.string.options_hint_title)
-                isAccessibilityHeading = true
-            },
-        )
-        addView(
-            TextView(context).apply {
-                setTextAppearance(MaterialR.style.TextAppearance_Material3_BodyMedium)
-                setTextColor(MaterialColors.getColor(root, MaterialR.attr.colorOnSurface))
-                setText(R.string.options_hint)
-            },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(TITLE_GAP_DP)
-            },
-        )
-    }
-
     private fun dp(value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
 
     private companion object {
@@ -110,6 +103,6 @@ class OptionsHintBanner(
         const val END_DP = 8
         const val VERTICAL_DP = 12
         const val GAP_DP = 12
-        const val TITLE_GAP_DP = 2
+        const val ICON_DP = 24
     }
 }
