@@ -236,8 +236,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     to the element pressed. A later tap (below) picks the same way.
   - A bar floats at the bottom of the window, at most 600 dp wide and centred as snackbars are
     (T3.1), on the surface container color with 16 dp corners: "Hide this?" and, 4 dp below, the element's
-    label (a polite live region), then a row of Smaller and Larger (filled tonal buttons with − and +
-    icons, as App options' zoom buttons, T5.7) and a row of Cancel and Hide (text buttons), each at
+    label (a polite live region), then a row of Smaller and Larger (filled tonal buttons, as App options'
+    zoom buttons, T5.7) and a row of Cancel and Hide (text buttons), each at
     least 48 dp tall. Smaller and Larger start 20 dp below the words, and the labels of Cancel and Hide sit 12 dp above the bar's bottom, as on
     Shrimpl's notices (docs/SHRIMPL_SPEC.md R3.3).
     Larger outlines the nearest ancestor of another size (never `body`), Smaller goes back down, and
