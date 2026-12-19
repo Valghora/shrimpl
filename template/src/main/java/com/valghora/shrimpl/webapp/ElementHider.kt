@@ -202,7 +202,7 @@ class ElementHider(
         if (controller.classify(webView.url.orEmpty()) == UrlClass.INTERNAL) webView.evaluateJavascript(script, null)
     }
 
-    /** The bar of T5.10: what is outlined, and Larger, Smaller, Cancel and Hide. */
+    /** The bar of T5.10: what is outlined, and Smaller, Larger, Cancel and Hide. */
     private inner class Bar {
         private val context = activity
         val label = text(com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
@@ -211,8 +211,9 @@ class ElementHider(
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         private val title = text(com.google.android.material.R.attr.textAppearanceTitleMedium)
-        val larger = button(R.string.hide_larger, com.google.android.material.R.attr.materialButtonOutlinedStyle) { run("larger()") }
-        val smaller = button(R.string.hide_smaller, com.google.android.material.R.attr.materialButtonOutlinedStyle) { run("smaller()") }
+        // Tonal with + and -, as App options' zoom buttons are, and in their order: Smaller, then Larger.
+        val larger = button(R.string.hide_larger, com.google.android.material.R.attr.materialButtonTonalStyle, R.drawable.ic_zoom_in) { run("larger()") }
+        val smaller = button(R.string.hide_smaller, com.google.android.material.R.attr.materialButtonTonalStyle, R.drawable.ic_zoom_out) { run("smaller()") }
         private val cancelButton = button(R.string.action_cancel, androidx.appcompat.R.attr.borderlessButtonStyle) { cancel() }
         val hide = button(R.string.hide_action, androidx.appcompat.R.attr.borderlessButtonStyle) { hide() }
 
@@ -238,13 +239,13 @@ class ElementHider(
             val words = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(title)
-                addView(label)
+                addView(label, wide().apply { topMargin = dp(LABEL_GAP_DP) })
             }
-            // The text, then Larger and Smaller, then Cancel and Hide: at 600 dp one row would leave the
+            // The text, then Smaller and Larger, then Cancel and Hide: at 600 dp one row would leave the
             // words too little room.
             addView(words)
-            // BUTTONS_GAP_DP from the words to the outlines of Larger and Smaller, past their own insets.
-            addView(row(larger, smaller, fill = true), wide().apply { topMargin = (dp(BUTTONS_GAP_DP) - larger.insetTop).coerceAtLeast(0) })
+            // BUTTONS_GAP_DP from the words to the edges of Smaller and Larger, past their own insets.
+            addView(row(smaller, larger, fill = true), wide().apply { topMargin = (dp(BUTTONS_GAP_DP) - larger.insetTop).coerceAtLeast(0) })
             addView(row(cancelButton, hide, fill = false), wide())
         }
 
@@ -290,9 +291,10 @@ class ElementHider(
 
         private fun wide() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
-        private fun button(text: Int, style: Int, onClick: () -> Unit) =
+        private fun button(text: Int, style: Int, icon: Int? = null, onClick: () -> Unit) =
             MaterialButton(context, null, style).apply {
                 setText(text)
+                icon?.let(::setIconResource)
                 minHeight = dp(TOUCH_TARGET_DP)
                 setOnClickListener { onClick() }
             }
@@ -320,7 +322,10 @@ class ElementHider(
         /** Material's 48 dp touch target (accessibility skill). */
         const val TOUCH_TARGET_DP = 48
 
-        /** The space between the words and the outlined buttons below them. */
+        /** The space between the title and the label of what is outlined. */
+        const val LABEL_GAP_DP = 4
+
+        /** The space between the words and the tonal buttons below them. */
         const val BUTTONS_GAP_DP = 20
 
         /** The space below the labels of Cancel and Hide, as on Shrimpl's notices. */

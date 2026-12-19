@@ -14,7 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The App options hint (docs/TEMPLATE_SPEC.md T5.8): a card with a "Hint" title shows at the top after
+ * The App options hint (docs/TEMPLATE_SPEC.md T5.8): a card with a lightbulb shows at the top after
  * the first page loads, and once dealt with it doesn't show again. It doesn't use
  * [PageDriver], which deals with the hint.
  */
@@ -33,7 +33,6 @@ class OptionsHintTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 answerPermissionPrompt("^allow$", 5_000)
                 assertTrue("the hint didn't show after the page loaded", device.wait(Until.hasObject(hint), 30_000))
-                assertTrue("the hint has no title", device.hasObject(By.text(context.getString(R.string.options_hint_title))))
                 tapText(context.getString(R.string.options_hint_okay))
                 assertTrue("the hint stayed", device.wait(Until.gone(hint), 10_000))
                 assertTrue("Okay didn't count", SessionPrefs(context).optionsHintSeen)

@@ -50,7 +50,6 @@
     <!-- App options (TEMPLATE_SPEC T5.8). Switches have no description: their names say what they do. -->
     <string name="app_options">App options</string>
     <string name="page_loading">Loading</string>
-    <string name="options_hint_title">Hint</string>
     <string name="options_hint">Right-click or long-press to access live App options from the context menu.</string>
     <string name="options_hint_okay">Okay</string>
     <!-- Site layout is a menu, as on Shrimpl's edit page: its description says what the selected layout does (R1.6). -->

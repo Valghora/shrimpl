@@ -189,9 +189,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     Shrimpl. Hidden elements is a button, heard with its title.
   - A hint makes it known: once per app, after its first page loads, a rounded Material card floating
     over the top of the page (`OptionsHintBanner`), 8 dp in from the top and sides and at most 600 dp
-    wide, centred, in the device's theme only (never the site's or the header's colors): "Hint" as a
-    title in the theme's primary color, "Right-click or long-press to access live App options from the context menu." below it,
-    and Okay. Screen readers hear it once, as it appears, with the title as a heading. It
+    wide, centred, in the device's theme only (never the site's or the header's colors): a lightbulb
+    in the theme's primary color, "Right-click or long-press to access live App options from the context menu." beside it,
+    and Okay. Screen readers hear the hint once, as it appears; the lightbulb is decoration. It
     stays until Okay or the panel opened any other way; then it never shows again in that app (kept
     in `SessionPrefs`, which a new build keeps). Apps built before it show it once too.
   - Done closes it. There is no Reset: each change is also saved to the app's edit page in Shrimpl
@@ -234,10 +234,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     element (or role), a child of `body`, or a box larger than half the window. Smaller steps back in
     to the element pressed. A later tap (below) picks the same way.
   - A bar floats at the bottom of the window, at most 600 dp wide and centred as snackbars are
-    (T3.1), on the surface container color with 16 dp corners: "Hide this?" and the element's label
-    (a polite live region), then a row of Larger and Smaller (outlined buttons) and a row of Cancel
-    and Hide (text buttons), each at least 48 dp tall. The outlines of Larger and Smaller start 20 dp
-    below the words, and the labels of Cancel and Hide sit 12 dp above the bar's bottom, as on
+    (T3.1), on the surface container color with 16 dp corners: "Hide this?" and, 4 dp below, the element's
+    label (a polite live region), then a row of Smaller and Larger (filled tonal buttons with − and +
+    icons, as App options' zoom buttons, T5.7) and a row of Cancel and Hide (text buttons), each at
+    least 48 dp tall. Smaller and Larger start 20 dp below the words, and the labels of Cancel and Hide sit 12 dp above the bar's bottom, as on
     Shrimpl's notices (docs/SHRIMPL_SPEC.md R3.3).
     Larger outlines the nearest ancestor of another size (never `body`), Smaller goes back down, and
     each is off where it can't go. Up and Down do Larger and Smaller, Enter hides unless a button of
