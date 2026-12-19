@@ -80,7 +80,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - **Dynamic:** in windows without a caption bar (phones, full-screen tablets) a document-start
     script on internal domains samples the page background along its top and bottom edges,
     ignoring overlays (dialogs, `aria-modal`, fixed panels narrower than 90 % of the window, colors
-    below 94 % opacity), after loads, history navigation, resizing and theme changes. The status bar
+    below 94 % opacity; where nothing is opaque, the color the page's canvas shows: the root's
+    background, else the body's, else white), after loads, history navigation, resizing and theme changes. The status bar
     takes the top color and the navigation bar the bottom color, cross-fading over 250 ms. Desktop
     windows, and pages that haven't reported, use the System color.
 
@@ -235,8 +236,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     to the element pressed. A later tap (below) picks the same way.
   - A bar floats at the bottom of the window, at most 600 dp wide and centred as snackbars are
     (T3.1), on the surface container color with 16 dp corners: "Hide this?" and, 4 dp below, the element's
-    label (a polite live region), then a row of Smaller and Larger (filled tonal buttons with − and +
-    icons, as App options' zoom buttons, T5.7) and a row of Cancel and Hide (text buttons), each at
+    label (a polite live region), then a row of Smaller and Larger (filled tonal buttons, as App options'
+    zoom buttons, T5.7) and a row of Cancel and Hide (text buttons), each at
     least 48 dp tall. Smaller and Larger start 20 dp below the words, and the labels of Cancel and Hide sit 12 dp above the bar's bottom, as on
     Shrimpl's notices (docs/SHRIMPL_SPEC.md R3.3).
     Larger outlines the nearest ancestor of another size (never `body`), Smaller goes back down, and

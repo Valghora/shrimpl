@@ -110,7 +110,7 @@ class HideElementTest {
     }
 
     @Test
-    fun smallerComesBeforeLargerAndBothHaveIcons() {
+    fun smallerComesBeforeLarger() {
         withProfile(profile()) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
@@ -123,7 +123,6 @@ class HideElementTest {
                     val smaller = buttons.single { it.text == context.getString(R.string.hide_smaller) }
                     val larger = buttons.single { it.text == context.getString(R.string.hide_larger) }
                     assertTrue("Smaller isn't before Larger", smaller.left < larger.left)
-                    assertTrue("Smaller or Larger has no icon", smaller.icon != null && larger.icon != null)
                 }
             }
         }

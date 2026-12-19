@@ -37,7 +37,8 @@ class PageColors(private val controller: DesktopSessionController, private val o
         // Samples three points along each edge and keeps the most common color: the topmost opaque
         // background at each point that isn't part of an overlay (a dialog, or a fixed panel narrower
         // than the window such as a drawer), so opening a drawer or its see-through scrim doesn't change
-        // the bars. Computed colors may be oklab() and the like; painting one pixel yields plain sRGB.
+        // the bars. Where nothing there is opaque, the canvas color: the root's background, else the
+        // body's, else white. Computed colors may be oklab() and the like; painting one pixel yields plain sRGB.
         // Re-samples only on page loads (and twice after, for apps that render late), in-app
         // navigation, resizing, and theme changes on <html> or <body>; reports only changes.
         val SCRIPT = """
@@ -68,7 +69,10 @@ class PageColors(private val controller: DesktopSessionController, private val o
                   const color = opaque(getComputedStyle(el).backgroundColor);
                   if (color) return color;
                 }
-                return opaque(getComputedStyle(document.documentElement).backgroundColor) || '#FFFFFF';
+                // As the browser paints the canvas: the root's background, else the body's, which a page
+                // whose body has a margin never puts under the edge itself.
+                return opaque(getComputedStyle(document.documentElement).backgroundColor) ||
+                  opaque(getComputedStyle(document.body).backgroundColor) || '#FFFFFF';
               };
               const sample = (y) => {
                 const counts = {};

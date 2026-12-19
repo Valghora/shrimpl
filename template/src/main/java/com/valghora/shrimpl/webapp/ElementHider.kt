@@ -211,9 +211,9 @@ class ElementHider(
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         private val title = text(com.google.android.material.R.attr.textAppearanceTitleMedium)
-        // Tonal with + and -, as App options' zoom buttons are, and in their order: Smaller, then Larger.
-        val larger = button(R.string.hide_larger, com.google.android.material.R.attr.materialButtonTonalStyle, R.drawable.ic_zoom_in) { run("larger()") }
-        val smaller = button(R.string.hide_smaller, com.google.android.material.R.attr.materialButtonTonalStyle, R.drawable.ic_zoom_out) { run("smaller()") }
+        // Tonal, as App options' zoom buttons are, and in their order: Smaller, then Larger.
+        val larger = button(R.string.hide_larger, com.google.android.material.R.attr.materialButtonTonalStyle) { run("larger()") }
+        val smaller = button(R.string.hide_smaller, com.google.android.material.R.attr.materialButtonTonalStyle) { run("smaller()") }
         private val cancelButton = button(R.string.action_cancel, androidx.appcompat.R.attr.borderlessButtonStyle) { cancel() }
         val hide = button(R.string.hide_action, androidx.appcompat.R.attr.borderlessButtonStyle) { hide() }
 
@@ -291,10 +291,9 @@ class ElementHider(
 
         private fun wide() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
-        private fun button(text: Int, style: Int, icon: Int? = null, onClick: () -> Unit) =
+        private fun button(text: Int, style: Int, onClick: () -> Unit) =
             MaterialButton(context, null, style).apply {
                 setText(text)
-                icon?.let(::setIconResource)
                 minHeight = dp(TOUCH_TARGET_DP)
                 setOnClickListener { onClick() }
             }
