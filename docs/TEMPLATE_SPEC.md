@@ -80,7 +80,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - **Dynamic:** in windows without a caption bar (phones, full-screen tablets) a document-start
     script on internal domains samples the page background along its top and bottom edges,
     ignoring overlays (dialogs, `aria-modal`, fixed panels narrower than 90 % of the window, colors
-    below 94 % opacity), after loads, history navigation, resizing and theme changes. The status bar
+    below 94 % opacity; where nothing is opaque, the color the page's canvas shows: the root's
+    background, else the body's, else white), after loads, history navigation, resizing and theme changes. The status bar
     takes the top color and the navigation bar the bottom color, cross-fading over 250 ms. Desktop
     windows, and pages that haven't reported, use the System color.
 

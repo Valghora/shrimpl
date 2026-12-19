@@ -20,6 +20,7 @@
 
 ### Fixed
 
+- The status bar now matches dark pages such as Wikipedia's in dark mode, instead of staying white. Update your apps to get this.
 - A site that loses its connection while its app is hidden reconnects as soon as you return to it. Update your apps to get this.
 - Switches show their checkmark when on with a monochrome wallpaper theme.
 - Hide element no longer says nothing can be hidden when you press an empty spot. It opens so you can select the part to hide. Update your apps to get this.
