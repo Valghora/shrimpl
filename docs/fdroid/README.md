@@ -9,9 +9,9 @@ don't have.
 
 Submitted to fdroiddata as merge request fdroid/fdroiddata!62141
 (https://gitlab.com/fdroid/fdroiddata/-/merge_requests/62141), from the public fork
-`Valghora/fdroiddata`, branch `com.valghora.shrimpl`. It builds v1.5.5, the `standard` flavor
+`Valghora/fdroiddata`, branch `com.valghora.shrimpl`. It builds v1.5.9, the `standard` flavor
 (R12.8), with reproducible builds (Signing, below); the F-Droid workflow's build of that release's
-commit matched our release APK, and `fdroid lint` and the scanner passed. v1.5.5 is a full release.
+code matched our release APK, and `fdroid lint` and the scanner passed. v1.5.9 is a full release.
 
 - **Inclusion policy.** F-Droid's Inclusion Policy asks for six months of public development (as of
   December 2026; the period has changed before). The repository became public on 24 October 2026, so
@@ -37,7 +37,9 @@ the same branch of this repository.
    locally); `rewritemeta` must leave both files unchanged.
 3. Keep `commit` a full hash, not a tag: fdroiddata asks for it.
 
-New releases need no change: F-Droid's update check finds each `v<version>` tag and adds its build
+While the merge request is open, each release moves its build entry to the new version (RELEASING.md,
+step 5): F-Droid's update check only runs for apps in fdroiddata. Once Shrimpl is listed, new
+releases need no change: F-Droid's update check finds each `v<version>` tag and adds its build
 (Update checks, below), copied from the last build entry, which builds the `standard` flavor
 (`gradle:` set to `standard`; `yes` would build every flavor, R12.8).
 
