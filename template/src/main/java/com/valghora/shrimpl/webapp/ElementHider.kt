@@ -225,7 +225,10 @@ class ElementHider(
             }
         }.apply {
             orientation = LinearLayout.VERTICAL
-            updatePadding(left = dp(16), right = dp(16), top = dp(12), bottom = dp(8))
+            // As Shrimpl's notices space their buttons (docs/SHRIMPL_SPEC.md R3.3): Cancel's and Hide's labels
+            // LABEL_SPACE_DP above the bar's bottom, their 48 dp touch areas reaching into that space.
+            val labelInset = (dp(TOUCH_TARGET_DP) - hide.lineHeight) / 2
+            updatePadding(left = dp(16), right = dp(16), top = dp(12), bottom = (dp(LABEL_SPACE_DP) - labelInset).coerceAtLeast(0))
             elevation = dp(3).toFloat()
             background = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(CORNER_DP).toFloat()).build()).apply {
                 fillColor = ColorStateList.valueOf(MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceContainerHigh, 0))
@@ -240,7 +243,8 @@ class ElementHider(
             // The text, then Larger and Smaller, then Cancel and Hide: at 600 dp one row would leave the
             // words too little room.
             addView(words)
-            addView(row(larger, smaller, fill = true), wide().apply { topMargin = dp(8) })
+            // BUTTONS_GAP_DP from the words to the outlines of Larger and Smaller, past their own insets.
+            addView(row(larger, smaller, fill = true), wide().apply { topMargin = (dp(BUTTONS_GAP_DP) - larger.insetTop).coerceAtLeast(0) })
             addView(row(cancelButton, hide, fill = false), wide())
         }
 
@@ -315,6 +319,12 @@ class ElementHider(
 
         /** Material's 48 dp touch target (accessibility skill). */
         const val TOUCH_TARGET_DP = 48
+
+        /** The space between the words and the outlined buttons below them. */
+        const val BUTTONS_GAP_DP = 20
+
+        /** The space below the labels of Cancel and Hide, as on Shrimpl's notices. */
+        const val LABEL_SPACE_DP = 12
 
         /** The label for what the page calls an element with no name of its own. */
         fun kindLabel(kind: String): Int = when (kind) {
