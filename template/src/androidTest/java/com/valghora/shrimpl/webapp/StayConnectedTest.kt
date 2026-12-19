@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.webapp
 
+import android.app.Notification
 import android.app.NotificationManager
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -7,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,7 +25,10 @@ class StayConnectedTest {
                 answerPermissionPrompt("^allow$", 5_000)
                 val page = PageDriver(scenario).also { it.loadTestPage() }
                 awaitForeground(true, "the service to start with the window")
-                assertEquals("its notification's only button", listOf(context.getString(R.string.action_hide_notification)), awaitNotificationActions())
+                val posted = awaitNotification()
+                assertEquals("its notification's text", context.getString(R.string.notification_connected), posted.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+                assertNull("its notification has a title", posted.extras.getCharSequence(Notification.EXTRA_TITLE))
+                assertTrue("its notification has buttons", posted.actions.isNullOrEmpty())
                 page.js("window.ticks = 0; setInterval(() => window.ticks++, 50); 0")
                 scenario.moveToState(Lifecycle.State.CREATED)
                 assertTrue("the service stopped while the window was hidden", ConnectionService.inForeground)
@@ -66,13 +71,13 @@ class StayConnectedTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-    /** The buttons of Stay connected's notification, which Android may post up to 10 s after the start. */
-    private fun awaitNotificationActions(): List<String> {
+    /** Stay connected's notification, which Android may post up to 10 s after the start. */
+    private fun awaitNotification(): Notification {
         val manager = context.getSystemService(NotificationManager::class.java)
         val end = System.currentTimeMillis() + 15_000
         while (System.currentTimeMillis() < end) {
             manager.activeNotifications.firstOrNull { it.notification.channelId == "connection" }?.let { posted ->
-                return posted.notification.actions.orEmpty().map { it.title.toString() }
+                return posted.notification
             }
             Thread.sleep(200)
         }

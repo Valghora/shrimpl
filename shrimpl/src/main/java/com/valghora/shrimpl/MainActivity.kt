@@ -15,10 +15,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.valghora.shrimpl.data.ChangelogNotes
 import com.valghora.shrimpl.ui.AppShortcut
 import com.valghora.shrimpl.ui.ShrimplNavigation
-import com.valghora.shrimpl.ui.common.WhatsNewSheet
+import com.valghora.shrimpl.ui.common.ChangelogSheet
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
 import com.valghora.shrimpl.ui.theme.isDark
 import kotlinx.coroutines.channels.Channel
@@ -56,9 +58,12 @@ class MainActivity : ComponentActivity() {
             }
             ShrimplTheme(theme) {
                 ShrimplNavigation(shortcuts.receiveAsFlow(), sharingScreen = sharingScreen.value)
-                // R14.7: the notes of an update, once, over whatever screen opened first.
-                val notes by container.whatsNew.pending.collectAsStateWithLifecycle()
-                if (notes.isNotEmpty()) WhatsNewSheet(notes, BuildConfig.VERSION_NAME, container.whatsNew::dismiss)
+                // R14.7: the Changelog after an update, once, over whatever screen opened first.
+                val unseen by container.changelogNotes.pending.collectAsStateWithLifecycle()
+                if (unseen) {
+                    val releases = remember { ChangelogNotes.releases(this) }
+                    ChangelogSheet(releases, BuildConfig.VERSION_NAME, container.changelogNotes::dismiss)
+                }
             }
         }
     }

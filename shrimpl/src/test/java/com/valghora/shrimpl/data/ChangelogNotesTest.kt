@@ -1,0 +1,108 @@
+package com.valghora.shrimpl.data
+
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.valghora.shrimpl.BuildConfig
+import com.valghora.shrimpl.R
+import com.valghora.shrimpl.core.update.Changelog
+import com.valghora.shrimpl.ui.TestApps
+import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.common.ChangelogSheet
+import com.valghora.shrimpl.ui.settings.SettingsScreen
+import com.valghora.shrimpl.ui.theme.ShrimplTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * The Changelog (docs/SHRIMPL_SPEC.md R14.7): an update shows it by itself until Done, a first install
+ * doesn't, and the sheet lists the five newest releases in cards with the newest open and one open at a time.
+ */
+@RunWith(RobolectricTestRunner::class)
+class ChangelogNotesTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val app get() = TestApps.app
+
+    /**
+     * Uses this build's own version against the bundled change log, whose newest release is either
+     * Unreleased or this version, so the test holds before and after a release renames it.
+     */
+    @Test
+    fun anUpdateShowsTheNotesUntilDone() {
+        val settings = AppSettings(app)
+        settings.setNotesSeen(109)
+        val notes = ChangelogNotes(app, settings, versionCode = BuildConfig.VERSION_CODE)
+        assertTrue("an update showed nothing", notes.pending.value)
+        notes.dismiss()
+        assertEquals(BuildConfig.VERSION_CODE, settings.notesSeen)
+        assertFalse(notes.pending.value)
+        assertFalse("seen notes came back", ChangelogNotes(app, settings, versionCode = BuildConfig.VERSION_CODE).pending.value)
+    }
+
+    @Test
+    fun aFirstInstallShowsNothingAndStartsFromItsVersion() {
+        // The application's own Changelog check ran at start and recorded its version; start from none.
+        app.getSharedPreferences("shrimpl_settings", android.content.Context.MODE_PRIVATE).edit().remove("notes_seen").commit()
+        val settings = AppSettings(app)
+        // Robolectric installs the app once, so its first install and last update times are equal.
+        assertFalse(ChangelogNotes(app, settings, versionCode = 116).pending.value)
+        assertEquals(116, settings.notesSeen)
+    }
+
+    @Test
+    fun theChangelogListsTheFiveNewestReleases() {
+        assertEquals(ChangelogNotes.SHOWN, ChangelogNotes.releases(app).size)
+    }
+
+    @Test
+    fun theSheetOpensTheNewestAndOneAtATime() {
+        val releases = listOf(
+            Changelog.Release(null, listOf(Changelog.Section("New", listOf("**Ad blocking.** Choose Standard or Strict.")))),
+            Changelog.Release("1.1.5", listOf(Changelog.Section("Fixed", listOf("Icons load faster.")))),
+        )
+        var done = false
+        compose.setContent { ShrimplTheme(ThemeSetting.DARK) { ChangelogSheet(releases, "1.1.6") { done = true } } }
+        compose.onNodeWithText(string(R.string.changelog_title)).assertExists()
+        val newest = string(R.string.changelog_version, "1.1.6")
+        val older = string(R.string.changelog_version, "1.1.5")
+        compose.onNodeWithText(newest).assertExists()
+        compose.onNodeWithText("Ad blocking. Choose Standard or Strict.").assertExists()
+        compose.onNodeWithText("Icons load faster.").assertDoesNotExist()
+        compose.onNode(hasClickAction() and hasStateDescription(string(R.string.state_expanded))).assertExists()
+
+        compose.onNodeWithText(older).performClick()
+        compose.onNodeWithText("Icons load faster.").assertExists()
+        compose.onNodeWithText("Ad blocking. Choose Standard or Strict.").assertDoesNotExist()
+
+        compose.onNodeWithText(older).performClick()
+        compose.onNodeWithText("Icons load faster.").assertDoesNotExist()
+
+        compose.onNodeWithText(string(R.string.action_done)).performClick()
+        assertTrue("Done didn't close it", done)
+    }
+
+    @Test
+    fun aboutOpensTheChangelogAndClosingChangesNothing() {
+        val settings = AppSettings(app)
+        val seen = settings.notesSeen
+        compose.setContent { ShrimplTheme(ThemeSetting.DARK) { SettingsScreen(inPane = false, onBack = {}) } }
+        compose.onNodeWithText(string(R.string.about_changelog_detail)).performScrollTo().performClick()
+        compose.onNode(hasText(string(R.string.changelog_title)) and isHeading()).assertExists()
+        compose.onNode(hasClickAction() and hasStateDescription(string(R.string.state_expanded))).assertExists()
+        compose.onNodeWithText(string(R.string.action_done)).performClick()
+        compose.onNodeWithText(string(R.string.action_done)).assertDoesNotExist()
+        assertEquals("closing it counted as seeing an update", seen, settings.notesSeen)
+    }
+}

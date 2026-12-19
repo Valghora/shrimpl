@@ -53,38 +53,28 @@ class ConnectionService : Service() {
     }
 
     /**
-     * Quiet and ongoing; tapping it brings the app to the front, and Hide opens Android's settings for
-     * its channel, since only the user can hide a foreground service's notification for good. Hidden
-     * when notifications are off.
+     * Quiet and ongoing, with no title, as Android's header already names the app. Selecting it opens
+     * Android's settings for its channel, since only the user can hide a foreground service's
+     * notification for good. Hidden when notifications are off.
      */
     private fun notification() = NotificationCompat.Builder(this, CHANNEL)
         .setSmallIcon(R.drawable.ic_stat_notify)
         .setColor(WebApp.profile.iconBackground.toColorInt())
-        .setContentTitle(WebApp.profile.name)
         .setContentText(getString(R.string.notification_connected))
         .setCategory(NotificationCompat.CATEGORY_SERVICE)
         .setOngoing(true)
         .setShowWhen(false)
         .setSilent(true)
-        .addAction(0, getString(R.string.action_hide_notification), channelSettingsIntent())
-        .setContentIntent(launchIntent())
+        .setContentIntent(channelSettingsIntent())
         .build()
         .also { createChannel() }
-
-    private fun launchIntent(): PendingIntent {
-        val launch = Intent(this, MainActivity::class.java)
-            .setAction(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LAUNCHER)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    }
 
     private fun channelSettingsIntent(): PendingIntent {
         val settings = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
             .putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return PendingIntent.getActivity(this, 1, settings, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return PendingIntent.getActivity(this, 0, settings, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     private fun createChannel() {

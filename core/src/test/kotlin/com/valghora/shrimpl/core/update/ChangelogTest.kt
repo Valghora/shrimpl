@@ -3,10 +3,10 @@ package com.valghora.shrimpl.core.update
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The change log as What's new reads it (R14.7), and as the release notes take it (R12.6). */
+/** The change log as the Changelog reads it (R14.7), and as the release notes take it (R12.6). */
 class ChangelogTest {
     private val text = """
-        # What's new in Shrimpl
+        # Changelog
 
         ## Unreleased
 

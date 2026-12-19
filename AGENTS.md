@@ -45,7 +45,7 @@ same commit, and a deviation gets its row in the same commit.
      Shrimpl;
    - Navigation 3 with scene strategies for multi-pane layouts (no `ListDetailPaneScaffold`);
    - 48 dp touch targets, a tooltip on every icon-only button (`TooltipIconButton`), right-click menus
-     where long press has one, keyboard shortcuts listed in the Keyboard Shortcuts Helper.
+     where long-press has one, keyboard shortcuts listed in the Keyboard Shortcuts Helper.
 3. **No suppressions.** No Kotlin `@Suppress`, no `@SuppressLint` (the single exception:
    `SetJavaScriptEnabled` on the template's `applyWebSettings`), no lint baselines, disabled checks,
    lowered thresholds, or deleted or weakened tests. Lint reports 0 errors. After three failed fix

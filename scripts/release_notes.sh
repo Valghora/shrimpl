@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prints the notes of the release being published (docs/SHRIMPL_SPEC.md R12.6): the section of
-# CHANGELOG.md for that version, the user-facing changes Shrimpl's own What's new shows (R14.7).
+# CHANGELOG.md for that version, the user-facing changes Shrimpl's own Changelog shows (R14.7).
 # Fails when the change log has no such section, so a release never goes out without notes.
 #
 #   scripts/release_notes.sh [version]   default: shrimpl.appVersion in gradle.properties

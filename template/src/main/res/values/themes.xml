@@ -2,6 +2,13 @@
 <resources>
     <style name="Theme.Wrapper" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/header_surface</item>
+        <item name="snackbarStyle">@style/Widget.Wrapper.Snackbar</item>
+    </style>
+
+    <!-- T3.1: at most 600 dp wide on every screen, as Shrimpl's are, and no wider than a narrow window. -->
+    <style name="Widget.Wrapper.Snackbar" parent="Widget.Material3.Snackbar">
+        <item name="android:maxWidth">600dp</item>
+        <item name="android:minWidth">0dp</item>
     </style>
 
     <!-- T6.21: what the WebView reports to the page as prefers-color-scheme, for the app's Dark mode;
