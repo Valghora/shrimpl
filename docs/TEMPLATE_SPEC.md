@@ -168,7 +168,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T5.8 App options: a panel of the app's own options, opened by Ctrl+, (once per press, T2c), by
   "App options" in the app icon's launcher shortcuts, and first in the context menu (T5.5): on links,
   images and empty space. The menu never takes a press the page needs.
-  - Titled "App options". A bottom sheet in a window narrower than 600 dp, a dialog in a wider one.
+  - Titled "App options". A bottom sheet in a window narrower than 600 dp, a dialog in a wider one,
+    560 dp wide, Material's widest dialog and the width of Shrimpl's, rather than a share of the window.
     It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is.
   - It looks like Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): each section has a heading (in the
     primary color at 16 sp, after a decorative 24 dp icon in the same color 10 dp before it: a
@@ -281,7 +282,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     without it, from an older Shrimpl, leaves the app's own list and its choice in place.
 - T5.11 Hidden elements page: what Hide element hid, oldest first, opened from App options (T5.8).
   - Titled "Hidden elements"; a bottom sheet in a window narrower than 600 dp, a dialog in a wider
-    one, in the app's own theme, its colors, full height and drag handle as App options has them.
+    one, in the app's own theme, its colors, width, full height and drag handle as App options has them.
   - Each row shows the element's label and an X, a 48 dp icon button with the tooltip "Show again",
     which shows the element again and which screen readers hear as "Show again:" and the label.
     Changes apply to the page showing at once, without a reload.

@@ -48,7 +48,7 @@ object HiddenElementsPage {
             .setTitle(R.string.hidden_elements)
             .setView(NestedScrollView(context).apply { addView(body) })
             .setPositiveButton(R.string.action_done, null)
-            .show()
+            .showCapped()
 
     private fun sheet(context: Context, body: View): Dialog {
         val sheet = sheetDialog(context)

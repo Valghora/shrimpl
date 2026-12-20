@@ -58,6 +58,11 @@ class AppOptionsLookTest {
                     assertEquals(BottomSheetBehavior.STATE_EXPANDED, dialog.behavior.state)
                     assertTrue("the sheet can stop half open", dialog.behavior.skipCollapsed)
                     dialog.window!!.decorView.find(BottomSheetDragHandleView::class.java)
+                } else {
+                    // T5.8: a dialog is 560 dp wide at most, not a share of a wide window.
+                    val insets = android.graphics.Rect().also { dialog.window!!.decorView.background?.getPadding(it) }
+                    val shown = dialog.window!!.decorView.width - insets.left - insets.right
+                    assertTrue("the dialog is $shown px wide", shown <= (560 * activity.resources.displayMetrics.density).toInt() + 1)
                 }
                 val switch = dialog.window!!.decorView.find(MaterialSwitch::class.java)
                 assertNotNull("the switch shows no icon", switch.thumbIconDrawable)

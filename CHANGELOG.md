@@ -24,6 +24,7 @@
 
 - The Changelog could stop responding after opening and closing its versions.
 - In wide windows, the Changelog's closed versions blended into the dialog, and Hidden elements used a different background from App options.
+- In wide windows, App options and Hidden elements no longer stretch across much of the window; they are as wide as Shrimpl's dialogs. Update your apps to get this.
 
 ## 1.5.9
 

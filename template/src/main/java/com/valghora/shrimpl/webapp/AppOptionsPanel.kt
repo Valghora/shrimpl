@@ -106,7 +106,7 @@ object AppOptionsPanel {
             .setTitle(R.string.app_options)
             .setView(NestedScrollView(context).apply { addView(body) })
             .setPositiveButton(R.string.action_done, null)
-        return builder.show()
+        return builder.showCapped()
     }
 
     private fun sheet(context: Context, sections: List<OptionSection>): Dialog {
