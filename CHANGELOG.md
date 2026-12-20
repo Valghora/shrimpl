@@ -8,6 +8,7 @@
 
 ### Changed
 
+- Bottom sheets (Changelog, choosing an icon, App options, Hidden elements) open at full height and have a handle at the top. Update your apps to get this in App options and Hidden elements.
 - In Settings, selecting Shrimpl's version opens the changelog. The separate Changelog item is gone.
 - The Shevery install method is now called Shizuku.
 - Pages slide in and out instead of fading. The back gesture slides the page along with your finger.
@@ -18,6 +19,12 @@
 - App options now has switches with a check or a cross and menus like Shrimpl's, and its options stand out from the panel's background. Update your apps to get this.
 - Shrimpl's bottom sheets (Changelog, building an app, choosing an icon) use the same colors as App options.
 - Dismissing a notice, by swiping it or with Dismiss, now slides what follows smoothly into its place.
+
+### Fixed
+
+- The Changelog could stop responding after opening and closing its versions.
+- In wide windows, the Changelog's closed versions blended into the dialog, and Hidden elements used a different background from App options.
+- In wide windows, App options and Hidden elements no longer stretch across much of the window; they are as wide as Shrimpl's dialogs. Update your apps to get this.
 
 ## 1.5.9
 

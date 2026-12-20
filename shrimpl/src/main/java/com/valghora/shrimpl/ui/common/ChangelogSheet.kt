@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,12 +43,14 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.update.Changelog
+import kotlinx.coroutines.launch
 
 /**
  * The Changelog (docs/SHRIMPL_SPEC.md R14.7): the [releases] given, newest first, each in a card that opens to
  * its notes. The newest opens first, and opening one closes the one that was open. Unreleased notes
  * are titled with the installed [version]. A bottom sheet in a compact window, a dialog in a wider one,
- * by the window size class (R1.1); Done or dismissing calls [onDone].
+ * by the window size class (R1.1). The sheet opens at full height with a drag handle (R1.3); Done or
+ * dismissing calls [onDone].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,12 +59,18 @@ fun ChangelogSheet(releases: List<Changelog.Release>, version: String, onDone: (
     if (isMediumWidth()) {
         AlertDialog(
             onDismissRequest = onDone,
+            // On the sheet's color, not the dialog default (surfaceContainerHigh), which would hide the closed cards.
+            containerColor = sheetColor(),
             title = { Text(title, Modifier.semantics { heading() }) },
             text = { Versions(releases, version, Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.action_done)) } },
         )
     } else {
-        ModalBottomSheet(onDismissRequest = onDone, containerColor = sheetColor()) {
+        val sheetState = rememberFullSheetState()
+        val scope = rememberCoroutineScope()
+        // Done slides the sheet away before it leaves the composition, as a swipe or Back does.
+        val close: () -> Unit = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDone() } }
+        ModalBottomSheet(onDismissRequest = onDone, sheetState = sheetState, containerColor = sheetColor()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).navigationBarsPadding()) {
                 Text(
                     title,
@@ -70,7 +79,7 @@ fun ChangelogSheet(releases: List<Changelog.Release>, version: String, onDone: (
                 )
                 Versions(releases, version, Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()))
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
-                    Button(onClick = onDone) { Text(stringResource(R.string.action_done)) }
+                    Button(onClick = close) { Text(stringResource(R.string.action_done)) }
                 }
             }
         }
