@@ -338,12 +338,13 @@ binary translation) on any device.
   - Each item shows its value (summary, switch, menu value or color swatch); text, color, domain and
     window size values open dialogs. Nothing is collapsed.
   - The color dialog has three tabs in a connected button group (one choice, each button read as a
-    radio button), opening on Spectrum: Spectrum, hue across and white through the full color to black
-    down; Swatches, 12 by 10, grays on top and then each hue from pale to deep, read by name and shade
-    ("Blue, shade 4"); and Sliders, hue, saturation and brightness with their values. Spectrum and
-    Swatches each take a tap or drag anywhere on them, so the whole area is their touch target, and
+    radio button), opening on Hues: Hues, hue across and white through the full color to black down;
+    Grid, 12 by 10 swatches, grays on top and then each hue from pale to deep, read by name and shade
+    ("Blue, shade 4"); and Slider, hue, saturation and brightness with their values. The labels are
+    short so the three fit across a phone's dialog at the largest text size, shrinking (down to 11 sp)
+    before they would be cut. Hues and Grid each take a tap or drag anywhere on them, so the whole area is their touch target, and
     arrow keys move the choice. Under every tab: a circle of the current color beside the new one,
-    the hex field as a pill, and a round reset button the field's height, as on Create (R3.1). Reset
+    the hex field (labeled "Hex") as a pill, and a round reset button the field's height, as on Create (R3.1). Reset
     sets the color found on the site when the app was created (the brand color for Background color,
     the theme color for Custom header color, R11.1), Shrimpl's default for an app created before these
     were kept, and the automatic black or white for Glyph color; it is off while the color is already

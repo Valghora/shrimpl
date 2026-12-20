@@ -229,7 +229,7 @@
     <string name="field_pause_screen_off_detail">Pauses the site when every screen is off. A closed lid with a monitor connected keeps it running.</string>
     <string name="section_window">Window</string>
     <string name="window_size">%1$s × %2$s dp</string>
-    <string name="field_hex_color">Hex color</string>
+    <string name="field_hex">Hex</string>
     <string name="field_domains_detail">Links to these domains and their subdomains open in the app; others open in the browser. Select a domain to remove it.</string>
     <string name="action_ok">Okay</string>
     <string name="install_method">Method</string>
@@ -306,9 +306,9 @@
     <!-- TalkBack's name for a long-press on an app in the list: it opens the app's menu. -->
     <string name="action_show_options">Show options</string>
     <!-- The preset colors of the color dialog, as TalkBack reads them. -->
-    <string name="color_tab_spectrum">Spectrum</string>
-    <string name="color_tab_swatches">Swatches</string>
-    <string name="color_tab_sliders">Sliders</string>
+    <string name="color_tab_hues">Hues</string>
+    <string name="color_tab_grid">Grid</string>
+    <string name="color_tab_slider">Slider</string>
     <string name="color_hue">Hue</string>
     <string name="color_saturation">Saturation</string>
     <string name="color_brightness">Brightness</string>

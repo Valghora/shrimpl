@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.ui
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,10 +12,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -44,7 +45,7 @@ import org.robolectric.annotation.Config
 
 /**
  * R3.3: the color dialog's body (the dialog itself, whose field Robolectric can't focus, is
- * docs/TESTING.md's emulator `ColorDialogFlowTest`): its tabs (a connected button group), its Spectrum, Swatches and Sliders, the
+ * docs/TESTING.md's emulator `ColorDialogFlowTest`): its tabs (a connected button group), its Hues, Grid and Slider, the
  * hex field they share, and the reset button that returns to the site's color.
  */
 @Config(qualifiers = "w420dp-h900dp")
@@ -68,9 +69,9 @@ class ColorDialogTest {
     private fun tab(label: Int) = compose.onNode(hasText(string(label)) and hasClickAction())
 
     @Test
-    fun opensOnSpectrumWithTheTabsAsRadioButtons() {
+    fun opensOnHuesWithTheTabsAsRadioButtons() {
         show()
-        tab(R.string.color_tab_spectrum).assertIsOn()
+        tab(R.string.color_tab_hues).assertIsOn()
         val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
         assertEquals(3, compose.onAllNodes(radio).fetchSemanticsNodes().size)
         compose.onNodeWithTag(SPECTRUM_TAG).assertIsDisplayed()
@@ -87,8 +88,8 @@ class ColorDialogTest {
     @Test
     fun aSwatchIsPickedAndNamed() {
         show()
-        tab(R.string.color_tab_swatches).performClick()
-        tab(R.string.color_tab_swatches).assertIsOn()
+        tab(R.string.color_tab_grid).performClick()
+        tab(R.string.color_tab_grid).assertIsOn()
         // The top-left swatch: the first gray, white.
         compose.onNodeWithTag(SWATCHES_TAG).performTouchInput { click(androidx.compose.ui.geometry.Offset(width / (2f * Swatches.COLUMNS), height / (2f * Swatches.ROWS))) }
         assertEquals(Swatches.color(0, 0), fieldText())
@@ -100,7 +101,7 @@ class ColorDialogTest {
     fun typingAColorMovesTheSliders() {
         show()
         field().performTextReplacement("#3D9ADB")
-        tab(R.string.color_tab_sliders).performClick()
+        tab(R.string.color_tab_slider).performClick()
         compose.onNodeWithText("205°").assertExists()
         compose.onNodeWithText("72%").assertExists()
         compose.onNodeWithText("86%").assertExists()
@@ -132,10 +133,10 @@ class ColorDialogTest {
             var text by rememberSaveable { mutableStateOf("#123456") }
             MaterialTheme { ColorPicker("#123456", text, "#5865F2", null) { text = it } }
         }
-        tab(R.string.color_tab_sliders).performClick()
+        tab(R.string.color_tab_slider).performClick()
         field().performTextReplacement("#CC5500")
         restoration.emulateSavedInstanceStateRestore()
-        tab(R.string.color_tab_sliders).assertIsOn()
+        tab(R.string.color_tab_slider).assertIsOn()
         assertEquals("#CC5500", fieldText())
     }
 

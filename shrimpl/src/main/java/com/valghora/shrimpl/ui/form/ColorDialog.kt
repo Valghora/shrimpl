@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,12 +20,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -65,6 +68,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.toColorInt
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.HexColor
@@ -78,13 +82,13 @@ import kotlin.math.roundToInt
 
 /** The color dialog's tabs, in order (R3.3). */
 private enum class ColorTab(val label: Int) {
-    SPECTRUM(R.string.color_tab_spectrum),
-    SWATCHES(R.string.color_tab_swatches),
-    SLIDERS(R.string.color_tab_sliders),
+    SPECTRUM(R.string.color_tab_hues),
+    SWATCHES(R.string.color_tab_grid),
+    SLIDERS(R.string.color_tab_slider),
 }
 
 /**
- * The color dialog (docs/SHRIMPL_SPEC.md R3.3): Spectrum, Swatches and Sliders under a connected
+ * The color dialog (docs/SHRIMPL_SPEC.md R3.3): Hues, Grid and Slider under a connected
  * button group, then the current and new colors, the hex field, and a reset button that sets [reset]
  * (the site's color; empty for the automatic choice [emptyLabel] names). All three tabs edit one
  * color, which the hex field shows. [onDone] gets the field's text, an empty or invalid one included:
@@ -172,7 +176,18 @@ private fun TabGroup(selected: ColorTab, onSelect: (ColorTab) -> Unit) {
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
                 modifier = Modifier.weight(1f).heightIn(min = TOUCH).semantics { role = Role.RadioButton },
-            ) { Text(stringResource(tab.label), maxLines = 1) }
+                contentPadding = PaddingValues(horizontal = TAB_PADDING),
+            ) {
+                // A third of a phone's dialog is narrow for a label at a large font size: it shrinks to
+                // fit on its line rather than being cut off.
+                val style = LocalTextStyle.current
+                Text(
+                    stringResource(tab.label),
+                    maxLines = 1,
+                    softWrap = false,
+                    autoSize = TextAutoSize.StepBased(minFontSize = MIN_TAB_TEXT, maxFontSize = style.fontSize),
+                )
+            }
         }
     }
 }
@@ -198,7 +213,7 @@ private fun ColorRow(initial: String, text: String, reset: String, emptyLabel: S
         AppTextField(
             value = text,
             onValueChange = onType,
-            label = stringResource(R.string.field_hex_color),
+            label = stringResource(R.string.field_hex),
             placeholder = emptyLabel,
             shape = AppShapes.Search,
             inDialog = true,
@@ -247,7 +262,7 @@ private fun Modifier.plane(
     }
     .focusable()
 
-/** The Spectrum tab: hue across, white through the full color to black down ([Spectrum]). */
+/** The Hues tab: hue across, white through the full color to black down ([Spectrum]). */
 @Composable
 private fun SpectrumPicker(color: Hsv, onPick: (Hsv) -> Unit) {
     val (x, y) = Spectrum.positionOf(color)
@@ -256,7 +271,7 @@ private fun SpectrumPicker(color: Hsv, onPick: (Hsv) -> Unit) {
         Modifier.fillMaxWidth().aspectRatio(SPECTRUM_RATIO).clip(RoundedCornerShape(16.dp))
             .testTag(SPECTRUM_TAG)
             .plane(
-                stringResource(R.string.color_tab_spectrum),
+                stringResource(R.string.color_tab_hues),
                 color.toHex(),
                 onPoint = { px, py, size -> onPick(Spectrum.at(px / size.width, py / size.height)) },
                 onKey = { dx, dy -> onPick(Spectrum.at(x + dx * KEY_STEP_X, y + dy * KEY_STEP_Y)) },
@@ -281,7 +296,7 @@ private fun Handle(color: Hsv, x: Float, y: Float, width: Int, height: Int) {
     )
 }
 
-/** The Swatches tab: [Swatches], with the swatch that is the current color outlined. */
+/** The Grid tab: [Swatches], with the swatch that is the current color outlined. */
 @Composable
 private fun SwatchPicker(current: String?, onPick: (Hsv) -> Unit) {
     val chosen = current?.let(Swatches::find)
@@ -299,7 +314,7 @@ private fun SwatchPicker(current: String?, onPick: (Hsv) -> Unit) {
         Modifier.fillMaxWidth().aspectRatio(Swatches.COLUMNS / Swatches.ROWS.toFloat()).clip(RoundedCornerShape(12.dp))
             .testTag(SWATCHES_TAG)
             .plane(
-                stringResource(R.string.color_tab_swatches),
+                stringResource(R.string.color_tab_grid),
                 state,
                 onPoint = { px, py, size ->
                     pickCell((py / size.height * Swatches.ROWS).toInt(), (px / size.width * Swatches.COLUMNS).toInt())
@@ -377,6 +392,12 @@ private val SWATCH_HUES = listOf(
 /** The hex field's height, which the comparison circle and reset button match. */
 private val FIELD = 56.dp
 private val TOUCH = 48.dp
+
+/** The tabs' side padding, under the default 24 dp so three labels fit across a phone's dialog. */
+private val TAB_PADDING = 8.dp
+
+/** The smallest a tab's label shrinks to. */
+private val MIN_TAB_TEXT = 11.sp
 private val HANDLE = 28.dp
 private const val SPECTRUM_RATIO = 1.3f
 private const val DEFAULT_GRAY = 0.5f
