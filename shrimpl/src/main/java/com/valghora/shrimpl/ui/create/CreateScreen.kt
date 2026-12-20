@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fitInside
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,7 +55,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.WindowInsetsRulers
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -225,9 +224,11 @@ private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, padding:
     val invalid by model.urlInvalid.collectAsStateWithLifecycle()
     val busy = step is CreateViewModel.Step.Discovering || step is CreateViewModel.Step.Continuing
     // The page fits above the keyboard (edge-to-edge skill: IME), so the focused address field can
-    // scroll into view on a short landscape screen; it scrolls behind the navigation bar.
+    // scroll into view on a short landscape screen; it scrolls behind the navigation bar. Padding, not
+    // fitInside with the IME rulers: those size the page by where it sits in the window, so a page
+    // sliding in from beyond its edge (R1.1) would be measured with no room and stay blank.
     Column(
-        Modifier.padding(padding.withoutBottom()).fillMaxSize().fitInside(WindowInsetsRulers.Ime.current)
+        Modifier.padding(padding.withoutBottom()).fillMaxSize().imePadding()
             .verticalScroll(rememberScrollState()).padding(24.dp).padding(bottom = padding.calculateBottomPadding()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
