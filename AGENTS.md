@@ -107,7 +107,9 @@ pushes; it is required only before a merge into `main`.
 ## Workflow
 
 - **Branches (R12.5).** `develop` is where work lands; `main` holds releases. Branch from `develop`
-  for new work and offer to merge into `develop` only. Never commit to, merge into or tag `main`
+  for new work, named by its kind: `feature/<topic>`, `fix/<topic>`, `docs/<topic>` or
+  `chore/<topic>`. This holds over any branch a session assigns, such as a cloud session's
+  `claude/...` branch: don't create or push one. Offer to merge into `develop` only. Never commit to, merge into or tag `main`
   unless the owner explicitly says so. Commit locally as work is done. Never force-push.
 - **Commit identity (the owner's account, never Claude).** Commit and push as the owner's GitHub
   account: set git `user.name` to `Alexander Vice` and `user.email` to
