@@ -135,6 +135,9 @@ pushes; it is required only before a merge into `main`.
      before then. The Emulator workflow isn't required here; dispatch it by hand only to try a test.
      A branch that changes Gradle files, dependency versions or the F-Droid recipe also needs the
      F-Droid workflow (R12.7) green: `.../workflows/fdroid.yml/dispatches -f ref=<branch>`.
+  3. After the merge, offer to delete the merged branch, and any stale copy of it under another name.
+     The guards keep an agent from deleting a branch, so on a yes the owner deletes it on GitHub
+     (`https://github.com/Valghora/shrimpl/branches`); give them the names.
 - **A merge to main is a release,** only when the owner says so: follow `docs/RELEASING.md`. Nobody
   pushes tags.
 - **APK, only when asked** ("Build and push it, then send the APK"): run the Verify checks locally,
