@@ -44,7 +44,7 @@ object HiddenElementsPage {
     }
 
     private fun dialog(context: Context, body: View): Dialog =
-        MaterialAlertDialogBuilder(context)
+        MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_Wrapper_OptionsDialog)
             .setTitle(R.string.hidden_elements)
             .setView(NestedScrollView(context).apply { addView(body) })
             .setPositiveButton(R.string.action_done, null)

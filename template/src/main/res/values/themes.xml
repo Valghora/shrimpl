@@ -11,7 +11,7 @@
         <item name="android:minWidth">0dp</item>
     </style>
 
-    <!-- T5.8, T5.11: App options and Hidden elements sit on surfaceContainer, its items a tone above it. Not
+    <!-- T5.8, T5.11: App options and Hidden elements, as sheets and as dialogs, sit on surfaceContainer, its items a tone above it. Not
          colorSurface: Material lightens a surface-colored sheet with the primary color, which in a
          monochrome theme makes it the items' own grey. -->
     <style name="ThemeOverlay.Wrapper.Sheet" parent="ThemeOverlay.Material3.BottomSheetDialog">

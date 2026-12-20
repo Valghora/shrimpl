@@ -23,6 +23,7 @@
 ### Fixed
 
 - The Changelog could stop responding after opening and closing its versions.
+- In wide windows, the Changelog's closed versions blended into the dialog, and Hidden elements used a different background from App options.
 
 ## 1.5.9
 

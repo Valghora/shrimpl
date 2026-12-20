@@ -59,6 +59,8 @@ fun ChangelogSheet(releases: List<Changelog.Release>, version: String, onDone: (
     if (isMediumWidth()) {
         AlertDialog(
             onDismissRequest = onDone,
+            // On the sheet's color, not the dialog default (surfaceContainerHigh), which would hide the closed cards.
+            containerColor = sheetColor(),
             title = { Text(title, Modifier.semantics { heading() }) },
             text = { Versions(releases, version, Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.action_done)) } },

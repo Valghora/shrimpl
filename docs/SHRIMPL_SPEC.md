@@ -125,7 +125,7 @@ binary translation) on any device.
   *Outside code:* a rule for the whole repository.
 - R1.3 Material 3 in Jetpack Compose (latest stable, Expressive components where stable), dynamic
   color, light and dark themes.
-  - Bottom sheets are on surfaceContainer, their cards and items on surfaceContainerHigh, and an open
+  - Bottom sheets, and the dialogs that stand in for them in wider windows, are on surfaceContainer, their cards and items on surfaceContainerHigh, and an open
     card or a menu over items on surfaceContainerHighest, in both themes, as the web apps' App
     options panel (docs/TEMPLATE_SPEC.md T5.8).
   - Every bottom sheet opens at full height, with no half-open stop, and has a drag handle, as App
