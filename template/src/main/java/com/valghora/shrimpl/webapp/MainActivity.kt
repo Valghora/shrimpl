@@ -1689,7 +1689,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         val sections = AppOptionGroup.entries.map { group ->
-            OptionSection(getString(SECTION_TITLES.getValue(group)), options.filter { it.first.group == group }.map { it.second })
+            val (title, icon) = SECTIONS.getValue(group)
+            OptionSection(getString(title), icon, options.filter { it.first.group == group }.map { it.second })
         }
         optionsPanel = AppOptionsPanel.show(this, sections).apply {
             setOnDismissListener {
@@ -1951,10 +1952,10 @@ class MainActivity : AppCompatActivity() {
         /** Site layout's values in App options, in the order Shrimpl's edit page lists them (T5.8). */
         val SITE_LAYOUTS = listOf(UaMode.DESKTOP, UaMode.MOBILE)
 
-        /** The App options panel's section headings (T5.8). */
-        private val SECTION_TITLES = mapOf(
-            AppOptionGroup.PAGE to R.string.option_section_page,
-            AppOptionGroup.BLOCKING to R.string.option_section_blocking,
+        /** The App options panel's section headings and their icons (T5.8). */
+        private val SECTIONS = mapOf(
+            AppOptionGroup.PAGE to (R.string.option_section_page to R.drawable.ic_section_page),
+            AppOptionGroup.BLOCKING to (R.string.option_section_blocking to R.drawable.ic_section_blocking),
         )
         const val WAKE_SCRIPT =
             "window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'));"

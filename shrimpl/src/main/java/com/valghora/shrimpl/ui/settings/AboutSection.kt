@@ -39,7 +39,7 @@ import com.valghora.shrimpl.update.UpdateWork
 @Composable
 fun AboutSection(model: SettingsViewModel) {
     if (!model.selfUpdates) {
-        SettingsSection(stringResource(R.string.settings_about)) {
+        SettingsSection(stringResource(R.string.settings_about), R.drawable.ic_section_about) {
             SettingsItem(stringResource(R.string.update_current, BuildConfig.VERSION_NAME))
             ChangelogItem()
         }
@@ -54,7 +54,7 @@ fun AboutSection(model: SettingsViewModel) {
             notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    SettingsSection(stringResource(R.string.settings_about)) {
+    SettingsSection(stringResource(R.string.settings_about), R.drawable.ic_section_about) {
         VersionItem(
             status,
             onCheck = {

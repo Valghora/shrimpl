@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.ui.common
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -105,16 +107,24 @@ val LocalInGroup = staticCompositionLocalOf { false }
  * A titled group of items (docs/SHRIMPL_SPEC.md R3.3). Each visible item is shaped by its place: the
  * first rounded at the top, the last at the bottom, the ones between with small corners, and a lone
  * item rounded all round. Items that come and go (Shevery access, say) are counted as they are.
+ * The [icon] before the title is decorative: a screen reader hears the title alone, as a heading.
  */
 @Composable
-fun SettingsSection(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun SettingsSection(title: String, @DrawableRes icon: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(modifier.fillMaxWidth()) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 12.dp).asHeading(),
-        )
+        Row(
+            Modifier.padding(start = 4.dp, top = 24.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.asHeading(),
+            )
+        }
         val wrapLine = remember { WrapLine() }
         Layout(content = { CompositionLocalProvider(LocalInGroup provides true, LocalWrapLine provides wrapLine, content = content) }) { measurables, constraints ->
             val placeables = measurables.map { it.measure(constraints.copy(minHeight = 0)) }

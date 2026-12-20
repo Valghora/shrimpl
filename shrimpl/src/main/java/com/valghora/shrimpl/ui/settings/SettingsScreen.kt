@@ -129,7 +129,7 @@ fun SettingsScreen(inPane: Boolean, onBack: () -> Unit) {
                 fullWidthBottom = 32.dp + padding.calculateBottomPadding(),
                 columnBottom = 32.dp + padding.calculateBottomPadding(),
             ) {
-                SettingsSection(stringResource(R.string.settings_appearance)) {
+                SettingsSection(stringResource(R.string.settings_appearance), R.drawable.ic_section_appearance) {
                     DropdownItem(
                         stringResource(R.string.theme_mode),
                         theme,
@@ -168,7 +168,7 @@ fun SettingsScreen(inPane: Boolean, onBack: () -> Unit) {
 
                 // R6.2, R12.8: a build with only the system installer has nothing to choose.
                 if (model.installMethods.size > 1) {
-                    SettingsSection(stringResource(R.string.settings_install)) {
+                    SettingsSection(stringResource(R.string.settings_install), R.drawable.ic_section_install) {
                         DropdownItem(
                             stringResource(R.string.install_method),
                             method,
@@ -188,7 +188,7 @@ fun SettingsScreen(inPane: Boolean, onBack: () -> Unit) {
                     }
                 }
 
-                SettingsSection(stringResource(R.string.section_browser)) {
+                SettingsSection(stringResource(R.string.section_browser), R.drawable.ic_section_behavior) {
                     DropdownItem(
                         stringResource(R.string.click_action),
                         clickAction,
@@ -218,7 +218,7 @@ fun SettingsScreen(inPane: Boolean, onBack: () -> Unit) {
                     )
                 }
 
-                SettingsSection(stringResource(R.string.settings_signing)) {
+                SettingsSection(stringResource(R.string.settings_signing), R.drawable.ic_section_signing) {
                     // R5.4: the certificate's SHA-256 fingerprint, with a copy button.
                     SettingsItem(
                         stringResource(R.string.signing_certificate),

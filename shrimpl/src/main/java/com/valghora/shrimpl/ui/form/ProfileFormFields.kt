@@ -120,10 +120,8 @@ fun ProfileFormFields(
         )
         icon()
         AppearanceSection(form.headerMode, form.headerColor, error("headerColor"), form.darkMode, form.hiddenElements, update)
-        BehaviorSection(
-            form.userAgentMode, form.nativeContextMenu, form.pullToRefresh, form.adBlocking, form.hideAppBanners,
-            form.stayConnected, form.pauseWhenScreenOff, form.pauseOnPowerSave, update,
-        )
+        BehaviorSection(form.userAgentMode, form.nativeContextMenu, form.pullToRefresh, form.adBlocking, form.hideAppBanners, update)
+        PowerSection(form.stayConnected, form.pauseWhenScreenOff, form.pauseOnPowerSave, update)
         WindowSection(
             form.enableMultiWindow, form.defaultWidth, form.defaultHeight, form.minWidth, form.minHeight,
             error("defaultWindowDp"), error("minWindowDp"), update,
@@ -187,7 +185,7 @@ private fun IconSection(
     val icons = draft.icons
     fun changeForm(newForm: ProfileForm) = onChange(draft.withForm(newForm))
     var picking by rememberSaveable { mutableStateOf(false) }
-    SettingsSection(stringResource(R.string.section_icon)) {
+    SettingsSection(stringResource(R.string.section_icon), R.drawable.ic_section_icon) {
         IconTiles(
             icons = icons,
             background = form.iconBackground,
@@ -244,7 +242,7 @@ private fun IdentitySection(
     update: FormUpdate,
 ) {
     var editingDomains by rememberSaveable { mutableStateOf(false) }
-    SettingsSection(stringResource(R.string.section_identity)) {
+    SettingsSection(stringResource(R.string.section_identity), R.drawable.ic_section_identity) {
         TextValueItem(stringResource(R.string.field_name), name, { value -> update { it.copy(name = value) } }, nameError, nameHint)
         TextValueItem(
             stringResource(R.string.field_start_url), startUrl, { value -> update { it.copy(startUrl = value.trim()) } },
@@ -278,7 +276,7 @@ private fun PermissionsSection(
     locationHint: String?,
     update: FormUpdate,
 ) {
-    SettingsSection(stringResource(R.string.section_permissions)) {
+    SettingsSection(stringResource(R.string.section_permissions), R.drawable.ic_section_permissions) {
         SwitchItem(stringResource(R.string.field_microphone), microphone, { on -> update { it.copy(allowMicrophone = on) } }, hint = microphoneHint)
         SwitchItem(stringResource(R.string.field_camera), camera, { on -> update { it.copy(allowCamera = on) } }, hint = cameraHint)
         SwitchItem(
@@ -299,7 +297,7 @@ private fun AppearanceSection(
     hiddenElements: List<HiddenElement>,
     update: FormUpdate,
 ) {
-    SettingsSection(stringResource(R.string.section_appearance)) {
+    SettingsSection(stringResource(R.string.section_appearance), R.drawable.ic_section_appearance) {
         DropdownItem(
             stringResource(R.string.field_header_color),
             headerMode,
@@ -334,10 +332,7 @@ private fun AppearanceSection(
     }
 }
 
-/**
- * The Behavior section: the user agent, the native context menu, pull to refresh, ad blocking, app
- * banners, Stay connected and when the page pauses.
- */
+/** The Behavior section: the user agent, the native context menu, pull to refresh, ad blocking and app banners. */
 @Composable
 private fun BehaviorSection(
     userAgentMode: UaMode,
@@ -345,12 +340,9 @@ private fun BehaviorSection(
     pullToRefresh: Boolean?,
     adBlocking: AdBlocking,
     hideAppBanners: Boolean,
-    stayConnected: Boolean,
-    pauseWhenScreenOff: Boolean,
-    pauseOnPowerSave: Boolean,
     update: FormUpdate,
 ) {
-    SettingsSection(stringResource(R.string.section_browser)) {
+    SettingsSection(stringResource(R.string.section_browser), R.drawable.ic_section_behavior) {
         DropdownItem(
             stringResource(R.string.field_user_agent),
             userAgentMode,
@@ -401,7 +393,14 @@ private fun BehaviorSection(
             stringResource(R.string.field_app_banners), hideAppBanners, { on -> update { it.copy(hideAppBanners = on) } },
             summary = stringResource(R.string.field_app_banners_detail),
         )
-        // T8.5: the only Behavior setting that needs a rebuild, since it adds the service's permissions.
+    }
+}
+
+/** The Power section: Stay connected and when the page pauses. */
+@Composable
+private fun PowerSection(stayConnected: Boolean, pauseWhenScreenOff: Boolean, pauseOnPowerSave: Boolean, update: FormUpdate) {
+    SettingsSection(stringResource(R.string.section_power), R.drawable.ic_section_power) {
+        // T8.5: the only Power setting that needs a rebuild, since it adds the service's permissions.
         SwitchItem(
             stringResource(R.string.field_stay_connected), stayConnected, { on -> update { it.copy(stayConnected = on) } },
             summary = stringResource(R.string.field_stay_connected_detail),
@@ -433,7 +432,7 @@ private fun WindowSection(
     update: FormUpdate,
 ) {
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
-    SettingsSection(stringResource(R.string.section_window)) {
+    SettingsSection(stringResource(R.string.section_window), R.drawable.ic_section_window) {
         SwitchItem(
             stringResource(R.string.field_multi_window), multiWindow, { on -> update { it.copy(enableMultiWindow = on) } },
             summary = stringResource(R.string.field_multi_window_detail),
