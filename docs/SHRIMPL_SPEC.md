@@ -109,6 +109,12 @@ binary translation) on any device.
     settings (R2.5), each replacing the previous one. The list is always one Back away: Back closes
     what the detail pane shows and leaves it empty; it doesn't leave Shrimpl. Every page in the
     detail pane has a back arrow, which closes it (R3.5).
+  - Pages slide, in Material's forward and backward motion on its default spatial spring. With one
+    pane, an opened page slides in from the end edge over the page it leaves, which moves a quarter
+    of its width toward the start; Back runs it in reverse, and the predictive back gesture follows
+    the finger. With two panes the list stays still and a new page slides in from the end of the
+    detail pane. Directions are mirrored in right-to-left languages; with the system's Remove
+    animations, pages switch at once.
   - Empty states. With nothing open, the detail pane says to pick an app, or with none yet "Provide
     a website, get a custom app." with *Shrimpl as that!* in italics on its own line, and offers New
     app (R2.4). Empty-state text is exactly centered in each pane, so the two panes line up. With one
