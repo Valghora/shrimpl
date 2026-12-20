@@ -109,7 +109,9 @@ pushes; it is required only before a merge into `main`.
 - **Branches (R12.5).** `develop` is where work lands; `main` holds releases. Branch from `develop`
   for new work and offer to merge into `develop` only. Name a branch by its kind, then a few
   hyphenated words: `feat/` (a new feature), `fix/`, `docs/` (only docs and Markdown) or `chore/`
-  (tooling, dependencies, skills, CI), such as `feat/pull-to-refresh`. Never commit to, merge into or tag `main`
+  (tooling, dependencies, skills, CI), such as `feat/pull-to-refresh`. This holds over any branch a
+  session assigns, such as a cloud session's `claude/...` branch: don't create or push one. Never
+  commit to, merge into or tag `main`
   unless the owner explicitly says so. Commit locally as work is done. Never force-push.
 - **Commit identity (the owner's account, never Claude).** Commit and push as the owner's GitHub
   account: set git `user.name` to `Alexander Vice` and `user.email` to
