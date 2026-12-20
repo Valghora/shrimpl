@@ -319,6 +319,11 @@ binary translation) on any device.
   - Titled sections of tonal items 3 dp apart, each group with Item corners (R1.5): the first item
     rounded at the top, the last at the bottom, a lone item all round. Settings (R2.5) uses the same
     sections.
+  - A section's title is in the primary color at 16 sp (Title Medium), after a 24 dp icon in the same
+    color with 10 dp between them. The icon is decorative: a screen reader hears the title alone, as
+    a heading. Identity has a person, Icon an image, Appearance a palette, Behavior tune sliders, Power
+    a bolt, Window a browser window, Permissions a shield; in Settings, Installation has a download
+    arrow, Signing a key and About an info circle.
   - Each item shows its value (summary, switch, menu value or color swatch); text, color, domain and
     window size values open dialogs. Nothing is collapsed.
   - Each section has one wrap line for its items' text (description, error, discovery hint): 24 dp
@@ -352,7 +357,8 @@ binary translation) on any device.
       stored only once the user flips it, so showing the default changes nothing; Ad blocking (Off, "Loads everything the site asks for";
       Standard, "Blocks ads with EasyList", the default; Strict, "Blocks ads and trackers with
       EasyList/EasyPrivacy"; T6.19, R15); Hide app banners, a switch, on for a new app ("Hides
-      banners and popups that ask you to use the site's app", T6.22); Stay connected, a switch, off by
+      banners and popups that ask you to use the site's app", T6.22).
+    - **Power:** Stay connected, a switch, off by
       default ("Keeps chat, calls and audio going while the app is hidden. Shows a
       notification.", T8.5); Pause when the screen is off, a switch greyed out unless Stay connected is on (R1.6),
       on by default ("Pauses the site when every screen is off. A closed lid with a monitor
@@ -420,7 +426,7 @@ binary translation) on any device.
     and the bar takes the container color.
   - Beside the list the bar stays put while the page scrolls under it, in the pane's color, with no
     divider, also in a pane too narrow for the column, where the page fills the pane. The arrow's
-    glyph starts where the section labels do, the title follows it, and ⋮ sits over the items'
+    glyph starts where the section labels do, over their icons, the title follows it, and ⋮ sits over the items'
     trailing chevrons. There the arrow closes the detail pane.
 
 ## R4 Modules
@@ -677,9 +683,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   that record names. An edit page that is open takes the new settings at once; with edits of its own,
   it takes only the panel's settings. The change applies in the app already, so saving it needs no
   rebuild.
-- R11.10 Live settings: the Behavior section (Site layout, Context menu, Pull to refresh, Ad blocking,
-  Hide app banners, Hidden elements, Dark mode, Pause when the screen is off, Pause in battery saver)
-  reaches an installed app without a rebuild; Pull to refresh is left out of the answer while the
+- R11.10 Live settings: the Behavior and Power sections (Site layout, Context menu, Pull to refresh,
+  Ad blocking, Hide app banners, Pause when the screen is off, Pause in battery saver) and Hidden
+  elements and Dark mode reach an installed app without a rebuild; Pull to refresh is left out of the answer while the
   record has no choice, so the app follows the input connected (T5.12); Stay connected, which changes the manifest (R7.3), needs one. Apps
   built before Stay connected require the old Run in background value in the answer, so it is sent as
   off and those apps pause when hidden. Save stores them in the record

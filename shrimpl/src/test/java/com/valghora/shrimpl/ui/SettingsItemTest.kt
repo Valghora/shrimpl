@@ -10,10 +10,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
+import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.SettingsSection
 import org.junit.Assert.assertTrue
@@ -37,11 +41,23 @@ class SettingsItemTest {
     private val agent = "Site will request the desktop layout, which some sites only offer to computers. ".repeat(12)
     private val battery = "Pauses the site while battery saver is enabled; notifications wait until the app resumes. ".repeat(12)
 
+    /** R3.3: the section title is a heading, and its icon, being decorative, adds nothing to it. */
+    @Test
+    fun theTitleIsAHeadingAndItsIconIsNotHeard() {
+        compose.setContent {
+            MaterialTheme {
+                SettingsSection("Power", R.drawable.ic_section_power) { SettingsItem("Stay connected") }
+            }
+        }
+        compose.onNode(hasText("Power") and isHeading()).assertExists()
+        assertTrue("the icon is heard", compose.onAllNodes(hasContentDescription("", substring = true)).fetchSemanticsNodes().isEmpty())
+    }
+
     @Test
     fun descriptionsWrapBeforeTheSectionsWidestTrailingElement() {
         compose.setContent {
             MaterialTheme {
-                SettingsSection("Behavior", Modifier.width(680.dp)) {
+                SettingsSection("Behavior", R.drawable.ic_section_behavior, Modifier.width(680.dp)) {
                     // A wide value, as a dropdown shows, and a switch narrower than it.
                     SettingsItem("User agent", summary = agent.trim(), trailing = { Spacer(Modifier.size(160.dp, 24.dp).testTag("value")) })
                     SettingsItem("Pause in battery saver", summary = battery.trim(), trailing = { Switch(false, {}) })
@@ -64,7 +80,7 @@ class SettingsItemTest {
         var wide by mutableStateOf(false)
         compose.setContent {
             MaterialTheme {
-                SettingsSection("Behavior", Modifier.width(680.dp)) {
+                SettingsSection("Behavior", R.drawable.ic_section_behavior, Modifier.width(680.dp)) {
                     SettingsItem("User agent", summary = agent.trim(), trailing = { Spacer(Modifier.size(if (wide) 160.dp else 60.dp, 24.dp).testTag("value")) })
                     SettingsItem("Pause in battery saver", summary = battery.trim(), trailing = { Switch(false, {}) })
                 }

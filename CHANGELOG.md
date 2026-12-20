@@ -6,6 +6,11 @@
 
 - Pull to refresh: pull down at the top of a page to reload it. Turn it on or off in App options or on an app's edit page. It starts off while a mouse or trackpad is connected and on otherwise. Update your apps to get this.
 
+### Changed
+
+- Stay connected, Pause when the screen is off and Pause in battery saver now have their own Power section on an app's edit page, after Behavior.
+- Section titles in Settings, on an app's edit page and in App options are larger and have an icon.
+
 ## 1.5.9
 
 ### New
