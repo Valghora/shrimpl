@@ -9,6 +9,8 @@
 ### Changed
 
 - Pages slide in and out instead of fading. The back gesture slides the page along with your finger.
+- The color picker has a spectrum, a grid of swatches and sliders in place of the 20 preset colors. A button beside the hex field returns to the site's own color. It works for apps created from now on; older apps return to Shrimpl's default color.
+- Dialogs say Okay instead of OK.
 - Stay connected, Pause when the screen is off and Pause in battery saver now have their own Power section on an app's edit page, after Behavior.
 - Section titles in Settings, on an app's edit page and in App options are larger and have an icon.
 - App options now has switches with a check or a cross and menus like Shrimpl's, and its options stand out from the panel's background. Update your apps to get this.

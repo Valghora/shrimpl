@@ -11,6 +11,7 @@ import com.valghora.shrimpl.discovery.SiteDiscovery
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.core.MinDuration
+import com.valghora.shrimpl.core.records.SiteColors
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.core.discovery.Discovery
 import com.valghora.shrimpl.core.discovery.DiscoveryException
@@ -147,7 +148,10 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
             hints = emptyMap()
             notes = listOf(Notice(Notice.Kind.CAUTION, "Discovery didn't finish, so some of these settings are defaults. Verify their accuracy before building."))
             val brandIcon = brand?.let { IconRecord.glyph(it.svg, "simple-icons '${it.slug}'") }
-            _draft.value = WebAppDraft.create(ProfileForm.from(profile.forNewApp(), container.largeOrPc), brandIcon, website = null)
+            _draft.value = WebAppDraft.create(
+                ProfileForm.from(profile.forNewApp(), container.largeOrPc), brandIcon, website = null,
+                SiteColors(iconBackground = brand?.color),
+            )
             _step.value = Step.Review
         }
     }
@@ -158,7 +162,10 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         hints = found.hints()
         notes = found.notes.map(Notice::of)
         // R10.1: the brand glyph (when found) and the site's own icon (else a letter) are both offered.
-        _draft.value = WebAppDraft.create(ProfileForm.from(profile.forNewApp(), container.largeOrPc), WebAppDraft.brandOf(found.icon), discovered.websiteIcon)
+        _draft.value = WebAppDraft.create(
+            ProfileForm.from(profile.forNewApp(), container.largeOrPc), WebAppDraft.brandOf(found.icon), discovered.websiteIcon,
+            SiteColors(iconBackground = found.iconBackground.value, header = found.themeColor),
+        )
         _step.value = Step.Review
     }
 
@@ -178,7 +185,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
     fun create(): Boolean {
         val draft = _draft.value ?: return false
         val profile = draft.form.result().profile ?: return false
-        build.start(BuildRequest(profile, draft.icons, draft.newImages, existing = null))
+        build.start(BuildRequest(profile, draft.icons, draft.newImages, existing = null, siteColors = draft.siteColors))
         return true
     }
 

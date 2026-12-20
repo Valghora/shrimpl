@@ -119,7 +119,9 @@ fun ProfileFormFields(
             hints["name"], hints["startUrl"], update,
         )
         icon()
-        AppearanceSection(form.headerMode, form.headerColor, error("headerColor"), form.darkMode, form.hiddenElements, update)
+        AppearanceSection(
+            form.headerMode, form.headerColor, draft.siteColors.headerOrDefault, error("headerColor"), form.darkMode, form.hiddenElements, update,
+        )
         BehaviorSection(form.userAgentMode, form.nativeContextMenu, form.pullToRefresh, form.adBlocking, form.hideAppBanners, update)
         PowerSection(form.stayConnected, form.pauseWhenScreenOff, form.pauseOnPowerSave, update)
         WindowSection(
@@ -201,7 +203,7 @@ private fun IconSection(
         if (brand) {
             ColorItem(
                 stringResource(R.string.field_icon_foreground), form.iconForeground, { changeForm(form.copy(iconForeground = it)) },
-                error("iconForeground"), emptyLabel = stringResource(R.string.field_auto_contrast),
+                error("iconForeground"), reset = "", emptyLabel = stringResource(R.string.field_auto_contrast),
             )
         }
         if (icons.selected == IconOptions.Option.WEBSITE && icons.website.kind == IconRecord.Kind.IMAGE) {
@@ -216,7 +218,7 @@ private fun IconSection(
         if (brand || custom) {
             ColorItem(
                 stringResource(R.string.field_icon_background), form.iconBackground, { changeForm(form.copy(iconBackground = it)) },
-                error("iconBackground"), hints["iconBackground"],
+                error("iconBackground"), reset = draft.siteColors.iconBackgroundOrDefault, hint = hints["iconBackground"],
             )
         }
     }
@@ -292,6 +294,8 @@ private fun PermissionsSection(
 private fun AppearanceSection(
     headerMode: HeaderMode,
     headerColor: String,
+    /** What the custom header color's reset button sets: the site's theme color (R3.3). */
+    siteHeaderColor: String,
     headerColorError: String?,
     darkMode: DarkMode,
     hiddenElements: List<HiddenElement>,
@@ -317,6 +321,7 @@ private fun AppearanceSection(
         )
         ColorItem(
             stringResource(R.string.field_custom_header), headerColor, { color -> update { it.copy(headerColor = color) } }, headerColorError,
+            reset = siteHeaderColor,
             enabled = headerMode == HeaderMode.CUSTOM,
             disabledSummary = stringResource(R.string.field_custom_header_needs),
         )
@@ -463,13 +468,17 @@ private fun WindowSection(
 
 private fun swatch(hex: String): Color? = runCatching { Color(ProfileForm.color(hex).toColorInt()) }.getOrNull()
 
-/** A color shown as a swatch; tapping edits it. [emptyLabel] names what an empty value means. */
+/**
+ * A color shown as a swatch; tapping edits it in the color dialog, whose reset button sets [reset]
+ * (R3.3). [emptyLabel] names what an empty value means.
+ */
 @Composable
 private fun ColorItem(
     title: String,
     value: String,
     onChange: (String) -> Unit,
     error: String?,
+    reset: String,
     hint: String? = null,
     emptyLabel: String? = null,
     enabled: Boolean = true,
@@ -491,72 +500,11 @@ private fun ColorItem(
         trailing = { if (value.isNotEmpty()) ColorSwatch(swatch(value)) },
     )
     if (editing) {
-        ColorDialog(title, value, emptyLabel, onDone = {
+        ColorDialog(title, value, reset, emptyLabel, onDone = {
             editing = false
             onChange(it)
         }, onDismiss = { editing = false })
     }
-}
-
-/** The color dialog's presets, each with the name TalkBack reads. */
-private val PRESETS = listOf(
-    "#F44336" to R.string.color_red, "#E91E63" to R.string.color_pink, "#9C27B0" to R.string.color_purple,
-    "#673AB7" to R.string.color_deep_purple, "#3F51B5" to R.string.color_indigo, "#2196F3" to R.string.color_blue,
-    "#03A9F4" to R.string.color_light_blue, "#00BCD4" to R.string.color_cyan, "#009688" to R.string.color_teal,
-    "#4CAF50" to R.string.color_green, "#8BC34A" to R.string.color_light_green, "#FFC107" to R.string.color_amber,
-    "#FF9800" to R.string.color_orange, "#FF5722" to R.string.color_deep_orange, "#795548" to R.string.color_brown,
-    "#607D8B" to R.string.color_blue_grey, "#FFFFFF" to R.string.color_white, "#9E9E9E" to R.string.color_grey,
-    "#212121" to R.string.color_dark_grey, "#000000" to R.string.color_black,
-)
-
-/** A preset's touch area (the swatch is 36 dp). */
-private val PRESET_TOUCH = 48.dp
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ColorDialog(title: String, initial: String, emptyLabel: String?, onDone: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                AppTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = stringResource(R.string.field_hex_color),
-                    placeholder = emptyLabel,
-                    leadingIcon = { ColorSwatch(swatch(text), size = 24) },
-                    inDialog = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                // Each preset has a 48 dp touch area around its 36 dp swatch, a name for TalkBack, and
-                // reads as selected when it is the color in the field.
-                FlowRow {
-                    PRESETS.forEach { (hex, name) ->
-                        val label = stringResource(name)
-                        Box(
-                            Modifier
-                                .size(PRESET_TOUCH)
-                                .selectable(selected = text.equals(hex, ignoreCase = true), role = Role.RadioButton) { text = hex }
-                                .semantics { contentDescription = label },
-                            contentAlignment = Alignment.Center,
-                        ) { ColorSwatch(swatch(hex), size = 36) }
-                    }
-                }
-                if (emptyLabel != null) {
-                    FilterChip(
-                        selected = text.isEmpty(),
-                        onClick = { text = "" },
-                        label = { Text(emptyLabel) },
-                        leadingIcon = if (text.isEmpty()) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
-                    )
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { onDone(text.trim()) }) { Text(stringResource(R.string.action_ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

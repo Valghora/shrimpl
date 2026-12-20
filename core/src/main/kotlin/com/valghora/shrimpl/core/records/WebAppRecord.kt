@@ -145,6 +145,8 @@ data class WebAppRecord(
      * Cleared by the next build Shrimpl installs. See [trusted].
      */
     val unverified: Boolean = false,
+    /** The colors found on the site when the app was created (R3.3); null in records saved before they were kept. */
+    val siteColors: SiteColors? = null,
 ) {
     val appId: String get() = profile.appId
     val packageName: String get() = WebAppBuilder.packageNameFor(profile.appId)
@@ -181,7 +183,14 @@ data class WebAppRecord(
             ignoreUnknownKeys = true
         }
 
-        fun create(profile: Profile, icons: IconOptions, templateVersion: Int, signerFingerprint: String, now: Long) = WebAppRecord(
+        fun create(
+            profile: Profile,
+            icons: IconOptions,
+            templateVersion: Int,
+            signerFingerprint: String,
+            now: Long,
+            siteColors: SiteColors? = null,
+        ) = WebAppRecord(
             profile = profile,
             icon = icons.icon,
             icons = icons,
@@ -190,6 +199,7 @@ data class WebAppRecord(
             signerFingerprint = signerFingerprint,
             createdAt = now,
             updatedAt = now,
+            siteColors = siteColors,
         )
 
         fun encode(record: WebAppRecord): String = json.encodeToString(serializer(), record)
