@@ -12,6 +12,7 @@
 - Section titles in Settings, on an app's edit page and in App options are larger and have an icon.
 - App options now has switches with a check or a cross and menus like Shrimpl's, and its options stand out from the panel's background. Update your apps to get this.
 - Shrimpl's bottom sheets (Changelog, building an app, choosing an icon) use the same colors as App options.
+- Dismissing a notice, by swiping it or with Dismiss, now slides what follows smoothly into its place.
 
 ## 1.5.9
 

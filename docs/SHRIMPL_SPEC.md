@@ -379,7 +379,8 @@ binary translation) on any device.
   - Every field is validated as the user types, by the core validator (R4.2).
   - Notices (here and on home, R11.7) have Notice corners (R1.5):
     - Every dismissable notice has a Dismiss button (never an X) and is also dismissed by swiping it
-      left or right.
+      left or right. A dismissed notice shrinks and fades away, its spacing with it, so what follows
+      slides up into its place.
     - A one-paragraph notice with no other button, whose Dismiss fits on its line, keeps it there, so
       short notices stay one line tall. Otherwise the buttons sit in a row under the text, their
       labels 12 dp below it and 12 dp above the card's bottom.
