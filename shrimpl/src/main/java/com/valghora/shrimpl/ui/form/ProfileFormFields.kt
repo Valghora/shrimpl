@@ -54,11 +54,13 @@ import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.HeaderMode
+import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.ui.common.AppTextField
+import com.valghora.shrimpl.ui.common.rememberFinePointer
 import com.valghora.shrimpl.ui.common.Browser
 import com.valghora.shrimpl.ui.common.ColorSwatch
 import com.valghora.shrimpl.ui.common.DropdownItem
@@ -119,7 +121,7 @@ fun ProfileFormFields(
         icon()
         AppearanceSection(form.headerMode, form.headerColor, error("headerColor"), form.darkMode, form.hiddenElements, update)
         BehaviorSection(
-            form.userAgentMode, form.nativeContextMenu, form.adBlocking, form.hideAppBanners,
+            form.userAgentMode, form.nativeContextMenu, form.pullToRefresh, form.adBlocking, form.hideAppBanners,
             form.stayConnected, form.pauseWhenScreenOff, form.pauseOnPowerSave, update,
         )
         WindowSection(
@@ -333,13 +335,14 @@ private fun AppearanceSection(
 }
 
 /**
- * The Behavior section: the user agent, the native context menu, ad blocking, app banners, Stay
- * connected and when the page pauses.
+ * The Behavior section: the user agent, the native context menu, pull to refresh, ad blocking, app
+ * banners, Stay connected and when the page pauses.
  */
 @Composable
 private fun BehaviorSection(
     userAgentMode: UaMode,
     nativeContextMenu: Boolean,
+    pullToRefresh: Boolean?,
     adBlocking: AdBlocking,
     hideAppBanners: Boolean,
     stayConnected: Boolean,
@@ -366,6 +369,14 @@ private fun BehaviorSection(
             listOf(true to stringResource(R.string.context_menu_shrimpl), false to stringResource(R.string.context_menu_site)),
             { native -> update { it.copy(nativeContextMenu = native) } },
             summary = stringResource(if (nativeContextMenu) R.string.context_menu_shrimpl_detail else R.string.context_menu_site_detail),
+        )
+        // T5.12: with no choice yet the switch shows what the app does with the input connected, off
+        // with a mouse or trackpad and on with touch alone; the choice is stored only once the user flips it.
+        val finePointer = rememberFinePointer()
+        SwitchItem(
+            stringResource(R.string.field_pull_to_refresh), pullToRefresh ?: Profile.pullToRefreshFor(finePointer),
+            { on -> update { it.copy(pullToRefresh = on) } },
+            summary = stringResource(R.string.field_pull_to_refresh_detail),
         )
         // T6.19: which lists the app blocks with; a live setting (R11.10), like the rest of Behavior.
         DropdownItem(

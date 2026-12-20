@@ -1,5 +1,7 @@
 package com.valghora.shrimpl.ui
 
+import android.hardware.input.InputManager
+import android.view.InputDevice
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
@@ -29,6 +31,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -119,6 +123,48 @@ class EditChangesTest {
         banners.performClick()
         banners.assertIsOn()
         assertTrue("the change waits for Save", saveShown)
+    }
+
+    /**
+     * R3.3, T5.12: Pull to refresh is a switch in Behavior. Squoosh has no choice stored, so with touch
+     * alone it shows on, with nothing to save; turning it off waits for Save.
+     */
+    @Test
+    fun pullToRefreshIsOnWithTouchAlone() {
+        openSquoosh()
+        pullToRefresh().performScrollTo().assertIsOn()
+        assertTrue(exists(string(R.string.field_pull_to_refresh_detail)))
+        assertFalse("showing the device's default made a change", saveShown)
+        pullToRefresh().performClick()
+        pullToRefresh().assertIsOff()
+        assertTrue("the change waits for Save", saveShown)
+    }
+
+    /**
+     * R3.3, T5.12: with a mouse connected an app with no choice stored shows Pull to refresh off, with
+     * nothing to save. The mouse goes in through Android's own hidden builder, as Robolectric's input
+     * shadow has no way to give a device its sources.
+     */
+    @Test
+    fun pullToRefreshIsOffWithAMouse() {
+        val builder = Class.forName("android.view.InputDevice\$Builder")
+        val device = builder.getConstructor().newInstance().let {
+            builder.getMethod("setId", Int::class.java).invoke(it, MOUSE_ID)
+            builder.getMethod("setName", String::class.java).invoke(it, "Test mouse")
+            builder.getMethod("setSources", Int::class.java).invoke(it, InputDevice.SOURCE_MOUSE)
+            builder.getMethod("setEnabled", Boolean::class.java).invoke(it, true)
+            builder.getMethod("setExternal", Boolean::class.java).invoke(it, true)
+            builder.getMethod("build").invoke(it) as InputDevice
+        }
+        val input = RuntimeEnvironment.getApplication().getSystemService(InputManager::class.java)
+        shadowOf(input).addInputDevice(device)
+        try {
+            openSquoosh()
+            pullToRefresh().performScrollTo().assertIsOff()
+            assertFalse("showing the default made a change", saveShown)
+        } finally {
+            shadowOf(input).removeInputDevice(MOUSE_ID)
+        }
     }
 
     /**
@@ -255,10 +301,16 @@ class EditChangesTest {
     /** The Dark mode switch item. */
     private fun darkMode() = compose.onNode(hasText(string(R.string.field_dark_mode)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
 
+    /** The Pull to refresh switch item. */
+    private fun pullToRefresh() = compose.onNode(hasText(string(R.string.field_pull_to_refresh)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
+
     /** The Camera permission switch item. */
     private fun camera() = compose.onNode(hasText(string(R.string.field_camera)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
 
     private companion object {
         const val LOAD_TIMEOUT_MS = 5_000L
+
+        /** The test mouse's input device id: positive, so Android counts it as a real device. */
+        const val MOUSE_ID = 42
     }
 }

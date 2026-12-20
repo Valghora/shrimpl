@@ -84,6 +84,7 @@ enum class AppOption(val group: AppOptionGroup) {
     SITE_LAYOUT(AppOptionGroup.PAGE),
     ZOOM(AppOptionGroup.PAGE),
     DARK_MODE(AppOptionGroup.PAGE),
+    PULL_TO_REFRESH(AppOptionGroup.PAGE),
     AD_BLOCKING(AppOptionGroup.BLOCKING),
     APP_BANNERS(AppOptionGroup.BLOCKING),
     HIDDEN_ELEMENTS(AppOptionGroup.BLOCKING),
@@ -139,6 +140,9 @@ interface OptionStore {
     /** The Hide app banners switch (T6.22). */
     var appBannersChoice: Boolean?
 
+    /** The Pull to refresh switch (T5.12). */
+    var pullToRefreshChoice: Boolean?
+
     /** What Hide element (T5.10) and the Hidden elements page (T5.11) left hidden: the whole list. */
     var hiddenElementsChoice: List<HiddenElement>?
 
@@ -152,6 +156,7 @@ class UnsavedOptions(
     override var adBlockingChoice: AdBlocking? = null,
     override var darkModeChoice: DarkMode? = null,
     override var appBannersChoice: Boolean? = null,
+    override var pullToRefreshChoice: Boolean? = null,
     override var hiddenElementsChoice: List<HiddenElement>? = null,
 ) : OptionStore
 

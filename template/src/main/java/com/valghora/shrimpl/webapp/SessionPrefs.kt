@@ -43,6 +43,10 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
         get() = if (prefs.contains(KEY_APP_BANNERS)) prefs.getBoolean(KEY_APP_BANNERS, false) else null
         set(value) = prefs.edit { if (value == null) remove(KEY_APP_BANNERS) else putBoolean(KEY_APP_BANNERS, value) }
 
+    override var pullToRefreshChoice: Boolean?
+        get() = if (prefs.contains(KEY_PULL_TO_REFRESH)) prefs.getBoolean(KEY_PULL_TO_REFRESH, false) else null
+        set(value) = prefs.edit { if (value == null) remove(KEY_PULL_TO_REFRESH) else putBoolean(KEY_PULL_TO_REFRESH, value) }
+
     override var hiddenElementsChoice: List<HiddenElement>?
         get() = prefs.getString(KEY_HIDDEN_ELEMENTS, null)?.let(HiddenElements::decode)
         set(value) = prefs.edit { if (value == null) remove(KEY_HIDDEN_ELEMENTS) else putString(KEY_HIDDEN_ELEMENTS, HiddenElements.encode(value)) }
@@ -58,7 +62,7 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
      * answer carried them ([hiddenElements]): an older Shrimpl's doesn't, and the app keeps its own.
      */
     fun clearPanelChoices(hiddenElements: Boolean) {
-        val keys = (listOf(KEY_UA_CHOICE, KEY_LINK_MENU, KEY_AD_BLOCKING, KEY_DARK_MODE, KEY_APP_BANNERS) +
+        val keys = (listOf(KEY_UA_CHOICE, KEY_LINK_MENU, KEY_AD_BLOCKING, KEY_DARK_MODE, KEY_APP_BANNERS, KEY_PULL_TO_REFRESH) +
             listOfNotNull(KEY_HIDDEN_ELEMENTS.takeIf { hiddenElements })).filter(prefs::contains)
         if (keys.isNotEmpty()) prefs.edit { keys.forEach(::remove) }
     }
@@ -96,6 +100,7 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
         const val KEY_AD_BLOCKING = "ad_blocking"
         const val KEY_DARK_MODE = "dark_mode"
         const val KEY_APP_BANNERS = "app_banners"
+        const val KEY_PULL_TO_REFRESH = "pull_to_refresh"
         const val KEY_HIDDEN_ELEMENTS = "hidden_elements"
         const val KEY_OPTIONS_BUILD = "options_build"
         const val KEY_OPTIONS_HINT_SEEN = "options_hint_seen"

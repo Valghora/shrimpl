@@ -143,6 +143,9 @@ class MainActivity : AppCompatActivity() {
     /** Resolved once in onCreate; changed only by the store-redirect fallback and the UA toggle. */
     private lateinit var resolvedMode: UaMode
     private var isLargeOrPc = false
+
+    /** Holds the main WebView and pulls its page down to reload (T5.12). */
+    private lateinit var pullLayout: PullToRefreshLayout
     private var webViewAlive = false
     private var nightMode = Configuration.UI_MODE_NIGHT_UNDEFINED
     private val barsBackground = BarsBackground()
@@ -245,6 +248,7 @@ class MainActivity : AppCompatActivity() {
         prefs.adBlockingChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(adBlocking = it)) }
         prefs.darkModeChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(darkMode = it)) }
         prefs.appBannersChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hideAppBanners = it)) }
+        prefs.pullToRefreshChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(pullToRefresh = it)) }
         prefs.hiddenElementsChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hiddenElements = it)) }
         AdBlocker.start(this)
         watchServiceWorkers()
@@ -265,7 +269,16 @@ class MainActivity : AppCompatActivity() {
 
         webView = DesktopWebView(DarkTheme.siteContext(this))
         root = FrameLayout(this)
-        root.addView(webView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        pullLayout = PullToRefreshLayout(this).apply {
+            addView(webView, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            // T5.12: read at each touch, so a live setting or the panel's switch applies to the next pull.
+            canPull = {
+                WebApp.profile.pullToRefreshOn(hasFinePointer(this@MainActivity)) && fullscreenView == null &&
+                    !(::elementHider.isInitialized && elementHider.isShowing)
+            }
+            setOnRefreshListener { webView.reload() }
+        }
+        root.addView(pullLayout, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         loadingBar = LoadingBar(this)
         root.addView(loadingBar.view)
         setContentView(root)
@@ -388,7 +401,7 @@ class MainActivity : AppCompatActivity() {
     private fun destroyMainWebView() {
         if (!webViewAlive) return
         webViewAlive = false
-        root.removeView(webView)
+        pullLayout.removeView(webView)
         webView.destroy()
     }
 
@@ -529,6 +542,7 @@ class MainActivity : AppCompatActivity() {
         AdBlocker.observe(hidingListener)
         installHiding()
         EmptySpaceMenuBridge(controller, ::showEmptySpaceMenu).install(webView)
+        PageScrollBridge(controller, pullLayout).install(webView)
         elementHider = ElementHider(this, webView, root, controller, ::onElementHidden) { snackbar(R.string.hide_nothing) }
         elementHider.installRules(WebApp.profile.hiddenElements)
         darkTheme = DarkTheme(this, controller)
@@ -745,8 +759,14 @@ class MainActivity : AppCompatActivity() {
             backCallback.isEnabled = view.canGoBack()
         }
 
+        override fun onPageCommitVisible(view: WebView, url: String?) {
+            // T5.12: the reloaded page shows; the loading bar carries on with the rest.
+            pullLayout.isRefreshing = false
+        }
+
         override fun onPageFinished(view: WebView, url: String?) {
             loadingBar.finished()
+            pullLayout.isRefreshing = false
             offerOptionsHint()
         }
 
@@ -1604,6 +1624,7 @@ class MainActivity : AppCompatActivity() {
     private var unsentAdBlocking: AdBlocking? = null
     private var unsentDarkMode: DarkMode? = null
     private var unsentAppBanners: Boolean? = null
+    private var unsentPullToRefresh: Boolean? = null
 
     /** Opens the App options panel (T5.8) with the options this app has, replacing one already open. */
     private fun showAppOptions() {
@@ -1652,6 +1673,14 @@ class MainActivity : AppCompatActivity() {
                     WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(darkMode = mode))
                     unsentDarkMode = mode
                     applyDarkMode(reload = true)
+                }
+                AppOption.PULL_TO_REFRESH -> OptionSwitch(
+                    getString(R.string.option_pull_to_refresh),
+                    WebApp.profile.pullToRefreshOn(hasFinePointer(this)),
+                ) { on ->
+                    prefs.pullToRefreshChoice = on
+                    WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(pullToRefresh = on))
+                    unsentPullToRefresh = on
                 }
                 AppOption.HIDDEN_ELEMENTS -> OptionLink(getString(R.string.hidden_elements)) {
                     optionsPanel?.dismiss()
@@ -1761,18 +1790,20 @@ class MainActivity : AppCompatActivity() {
      * that already applies here.
      */
     private fun sendOptionChanges() {
-        val unsent = listOf(unsentDesktopSite, unsentAdBlocking, unsentDarkMode, unsentAppBanners)
+        val unsent = listOf(unsentDesktopSite, unsentAdBlocking, unsentDarkMode, unsentAppBanners, unsentPullToRefresh)
         if (unsent.all { it == null }) return
         optionsSender.send(
             desktopSite = unsentDesktopSite,
             adBlocking = unsentAdBlocking,
             darkMode = unsentDarkMode,
             appBanners = unsentAppBanners,
+            pullToRefresh = unsentPullToRefresh,
         )
         unsentDesktopSite = null
         unsentAdBlocking = null
         unsentDarkMode = null
         unsentAppBanners = null
+        unsentPullToRefresh = null
     }
 
     /**

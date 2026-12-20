@@ -61,6 +61,11 @@ data class Profile(
     /** Hide app banners (T6.22); a live setting (R11.10). */
     val hideAppBanners: Boolean = false,
     /**
+     * Pull to refresh (T5.12); a live setting (R11.10). Null until the user sets it: the app then follows
+     * the input connected ([pullToRefreshOn]), so an existing app and a new one both start from it.
+     */
+    val pullToRefresh: Boolean? = null,
+    /**
      * What the user hid with Hide element (T5.10), on every site of the app, oldest first; a live
      * setting (R11.10).
      */
@@ -80,6 +85,12 @@ data class Profile(
     fun forNewApp(): Profile =
         copy(adBlocking = AdBlocking.ADS, darkMode = DarkMode.LIGHT, hideAppBanners = true, pauseOnPowerSave = true)
 
+    /**
+     * Whether pull to refresh is on (T5.12): the user's choice, else on unless a mouse or trackpad is
+     * connected ([finePointer]).
+     */
+    fun pullToRefreshOn(finePointer: Boolean): Boolean = pullToRefresh ?: pullToRefreshFor(finePointer)
+
     companion object {
         const val SCHEMA_VERSION = 1
         const val AUTO = "auto"
@@ -87,6 +98,13 @@ data class Profile(
         const val SYSTEM = "system"
         const val DEFAULT_HEADER_COLOR = "#202124"
         const val DEFAULT_ICON_FOREGROUND = "#FFFFFF"
+
+        /**
+         * Pull to refresh where the user hasn't chosen (T5.12), from the input, as the adaptive guidance
+         * decides (pointer precision, never the device type): off while a mouse or trackpad is connected
+         * ([finePointer]), as on a Googlebook, and on with touch alone, as on a phone or tablet.
+         */
+        fun pullToRefreshFor(finePointer: Boolean): Boolean = !finePointer
         val DEFAULT_OAUTH_DOMAINS = listOf(
             "accounts.google.com",
             "appleid.apple.com",
