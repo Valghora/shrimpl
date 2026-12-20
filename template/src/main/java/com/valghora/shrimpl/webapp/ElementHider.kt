@@ -54,6 +54,9 @@ class ElementHider(
     private var bar: Bar? = null
     private var picked: Picked? = null
 
+    /** Whether the bar shows, so a drag on the page picks an element rather than pulling to refresh (T5.12). */
+    val isShowing: Boolean get() = bar != null
+
     /** Back leaves Hide element while the bar shows (T5.6). */
     private val back = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = cancel()

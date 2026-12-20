@@ -126,6 +126,8 @@
     <string name="ad_blocking_off_detail">Loads everything the site asks for</string>
     <string name="ad_blocking_standard_detail">Blocks ads with EasyList</string>
     <string name="ad_blocking_strict_detail">Blocks ads and trackers with EasyList/EasyPrivacy</string>
+    <string name="field_pull_to_refresh">Pull to refresh</string>
+    <string name="field_pull_to_refresh_detail">Reloads the page when you pull down from its top</string>
     <string name="field_app_banners">Hide app banners</string>
     <string name="field_app_banners_detail">Hides banners and popups that ask you to use the site\'s app</string>
     <string name="field_dark_mode">Dark mode</string>

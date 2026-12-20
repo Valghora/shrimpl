@@ -14,8 +14,8 @@ docs/SHRIMPL_SPEC.md. Profile fields are written `profile.field`.
 ## T1 Build
 
 - T1.1 Kotlin with AndroidX Views. Runtime dependencies are exactly `:core`, androidx.core:core-ktx,
-  androidx.appcompat, com.google.android.material, androidx.activity:activity-ktx and
-  androidx.webkit; tests use junit 4. No Compose (every web app is a copy of the template, and Compose
+  androidx.appcompat, com.google.android.material, androidx.activity:activity-ktx, androidx.webkit
+  and androidx.swiperefreshlayout (pure Java, for T5.12); tests use junit 4. No Compose (every web app is a copy of the template, and Compose
   would add megabytes to each), and no native code at all (docs/SHRIMPL_SPEC.md R0).
   *Outside code:* `template/build.gradle.kts` (dependencies).
 - T1.2 Release builds use R8 with code and resource optimization and the optimized default rules
@@ -183,7 +183,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     the buttons round and tonal, each a 48 dp target with a tooltip; the percentage resets to 100 %
     ("Reset to 100%") and is a polite live region, and a button that can't zoom further is disabled.
   - Its sections and options, in order. Page: Site layout, when the profile allows the toggle
-    (T6.11), a menu of Desktop and Mobile; Zoom (T5.7); Dark mode (T6.21). Blocking: Ad blocking, a
+    (T6.11), a menu of Desktop and Mobile; Zoom (T5.7); Dark mode (T6.21); Pull to refresh (T5.12).
+    Blocking: Ad blocking, a
     menu of Off, Standard (EasyList) and Strict (EasyList and EasyPrivacy, T6.19); Hide app banners
     (T6.22); Hidden elements, with a chevron, which closes the panel and opens the Hidden elements
     page (T5.11). All but Site layout are in every app. Zoom is the app's own and isn't sent to
@@ -211,10 +212,11 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   changes, so a change just sent is read back. An answer replaces those settings in the profile and
   the panel's own choices; a new layout reloads the start URL, and the context menu, Pause when the
   screen is off and Pause in battery saver (at the next wake event, T8.3), ad blocking and Hide app banners (T6.19, T6.22, with any newer list copied), the
-  hidden elements (T5.10, without a reload) and dark mode (T6.21, reloading the page when it changed)
-  apply at once. Without an
+  hidden elements (T5.10, without a reload), dark mode (T6.21, reloading the page when it changed) and
+  pull to refresh (T5.12, from the next touch) apply at once. Without an
   answer the app keeps what it has; an answer from a Shrimpl older than Pause when the screen is off
-  leaves that setting as the app has it.
+  leaves that setting as the app has it, and one without Pull to refresh (no choice stored yet, or an
+  older Shrimpl) leaves the app following its device.
   - Only the builder answers: Shrimpl puts its package name and the SHA-256 digest of its signing
     certificate in `assets/shrimpl/builder.json` at build time, and the app sends App options changes
     to (T5.8), asks for live settings from, and copies lists from (T6.19) only a provider in that
@@ -278,6 +280,27 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - With nothing hidden it says "Nothing is hidden. To hide part of a page, right-click or
     long-press it. Then select Hide element.", a polite live region, so it is heard when the last row
     goes.
+- T5.12 Pull to refresh (`profile.pullToRefresh`, set in App options, T5.8, and on Shrimpl's edit
+  page; a live setting, T5.9): a finger dragged down while the page is at its top pulls Material's
+  refresh circle out under the header (`PullToRefreshLayout`, androidx.swiperefreshlayout), and
+  letting go past its threshold reloads the page, as Reload does. The circle stays until the reloaded
+  page shows; the loading bar (T6.23) carries on with the rest.
+  - With no choice stored (null, as every app has until the user flips the switch), it is off on a PC
+    (`FEATURE_PC`), where a mouse, trackpad and keyboard come first, and on elsewhere, tablets
+    included. The panel's switch shows that default; flipping it stores a choice.
+  - Only a finger starts it: a mouse, trackpad or stylus drag reaches the page as before. Reload
+    (Ctrl+R, in the Keyboard Shortcuts Helper, T5.4) stays, so the gesture is never the only way.
+  - Never while full-screen video (T6.13) or the Hide element bar (T5.10) shows.
+  - The page's own scrolling comes first: the WebView scrolled down, or an element under the finger
+    scrolled down inside the page (a chat list or a feed in a box), keeps the drag as a scroll, and so
+    does an element whose `touch-action` leaves the page no vertical panning (maps, drawing
+    canvases). WebView tells only the first, so a document-start script on the internal origins
+    (`PageScrollBridge`) answers each `touchstart` with whether something under the finger holds the
+    drag; a page off the app's sites, which has no script, is taken to hold nothing once 150 ms pass
+    without an answer.
+  - The circle takes the device's Material colors (T3.1): the theme's primary color on its high
+    surface container color, read at each touch, never the site's colors, the header color or Dark
+    mode (T6.21).
 ## T6 WebView, routing and media
 
 - T6.1 One function, `applyWebSettings(webView, mode)`, configures every WebView (main, popups, user

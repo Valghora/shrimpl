@@ -25,6 +25,7 @@ meets is in docs/SHRIMPL_SPEC.md R1.1 and docs/TEMPLATE_SPEC.md T3 to T6.
 | Skill step 5.2: `Grid` for non-lazy lists | Settings and form sections stay `Column`s. | Their items are different kinds of settings, not repeated items. |
 | Skill step 9: tabletop posture | Not used. | No media, camera or video-call screens in Shrimpl; web apps get the page's own layout. |
 | Skill step 8: custom cursors | Default cursors. | Material components already show the right pointer; nothing is draggable or resizable in Shrimpl. |
+| Adaptive guidance: decide from window size and input, never the device type | Pull to refresh, where the user hasn't chosen, is off on a PC (`FEATURE_PC`) and on elsewhere, tablets included (T5.12, R3.3). Only that default reads the device type; no layout does. | The owner's decision: a PC is driven by mouse, trackpad and keyboard, a tablet by touch. The gesture needs a finger anyway, and the switch is always there to change it. |
 | Transient `remember` state | Snackbar hosts, in-flight search status, a context menu's pointer position and derived bitmaps use plain `remember`. | They are not user input; losing them on a configuration change is correct. |
 
 ## From the vendored skills

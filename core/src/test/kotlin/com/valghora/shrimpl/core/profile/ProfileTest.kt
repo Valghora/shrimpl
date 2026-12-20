@@ -91,6 +91,19 @@ class ProfileTest {
         assertFalse(minimal.pauseOnPowerSave)
     }
 
+    /** T5.12: without a choice, pull to refresh is off on a PC and on elsewhere; a choice wins on both. */
+    @Test
+    fun pullToRefreshFollowsTheDeviceUntilChosen() {
+        assertNull(minimal.pullToRefresh)
+        assertNull("a new app has no choice either", minimal.forNewApp().pullToRefresh)
+        assertFalse(minimal.pullToRefreshOn(pc = true))
+        assertTrue(minimal.pullToRefreshOn(pc = false))
+        assertTrue(minimal.copy(pullToRefresh = true).pullToRefreshOn(pc = true))
+        assertFalse(minimal.copy(pullToRefresh = false).pullToRefreshOn(pc = false))
+        val chosen = minimal.copy(pullToRefresh = false)
+        assertEquals(chosen, ProfileCodec.decode(ProfileCodec.encode(chosen)))
+    }
+
     @Test
     fun rejectsUnknownKeys() {
         val e = assertThrows(ProfileException::class.java) {

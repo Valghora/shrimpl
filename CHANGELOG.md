@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- Pull to refresh: pull down at the top of a page to reload it. Turn it on or off in App options or on an app's edit page. It starts on for phones and tablets and off on PCs. Update your apps to get this.
+
 ## 1.5.9
 
 ### New

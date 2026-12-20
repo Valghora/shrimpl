@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.ui
 
+import android.content.pm.PackageManager
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
@@ -29,6 +30,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -119,6 +122,32 @@ class EditChangesTest {
         banners.performClick()
         banners.assertIsOn()
         assertTrue("the change waits for Save", saveShown)
+    }
+
+    /**
+     * R3.3, T5.12: Pull to refresh is a switch in Behavior. Squoosh has no choice stored, so on a device
+     * that isn't a PC it shows on, with nothing to save; turning it off waits for Save.
+     */
+    @Test
+    fun pullToRefreshIsOnAwayFromAPc() {
+        openSquoosh()
+        pullToRefresh().performScrollTo().assertIsOn()
+        assertTrue(exists(string(R.string.field_pull_to_refresh_detail)))
+        assertFalse("showing the device's default made a change", saveShown)
+        pullToRefresh().performClick()
+        pullToRefresh().assertIsOff()
+        assertTrue("the change waits for Save", saveShown)
+    }
+
+    /** R3.3, T5.12: on a PC an app with no choice stored shows Pull to refresh off, with nothing to save. */
+    @Test
+    fun pullToRefreshIsOffOnAPc() {
+        shadowOf(RuntimeEnvironment.getApplication().packageManager).setSystemFeature(PackageManager.FEATURE_PC, true)
+        scenario.recreate()
+        compose.awaitHome()
+        openSquoosh()
+        pullToRefresh().performScrollTo().assertIsOff()
+        assertFalse("showing the device's default made a change", saveShown)
     }
 
     /**
@@ -254,6 +283,9 @@ class EditChangesTest {
 
     /** The Dark mode switch item. */
     private fun darkMode() = compose.onNode(hasText(string(R.string.field_dark_mode)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
+
+    /** The Pull to refresh switch item. */
+    private fun pullToRefresh() = compose.onNode(hasText(string(R.string.field_pull_to_refresh)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
 
     /** The Camera permission switch item. */
     private fun camera() = compose.onNode(hasText(string(R.string.field_camera)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))

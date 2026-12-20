@@ -11,7 +11,7 @@ import org.junit.Test
 /**
  * What App options sends to Shrimpl (R11.9, T5.8): the Desktop site (T6.11) and Context menu (T5.5)
  * switches, the hidden elements (T5.10), and the live settings (R11.10, T5.9) with ad blocking (T6.19)
- * and dark mode (T6.21).
+ * and dark mode (T6.21), and Pull to refresh (T5.12).
  */
 class AppOptionsSyncTest {
     private val profile = Profile(
@@ -76,6 +76,18 @@ class AppOptionsSyncTest {
         assertEquals(UaMode.MOBILE, com.valghora.shrimpl.core.profile.ProfileForm.from(auto, largeOrPc = false).userAgentMode)
         val chosen = profile.copy(userAgentMode = UaMode.MOBILE)
         assertEquals(UaMode.MOBILE, com.valghora.shrimpl.core.profile.ProfileForm.from(chosen, largeOrPc = true).userAgentMode)
+    }
+
+    @Test
+    fun pullToRefreshIsALiveSettingThatStaysUnsetUntilChosen() {
+        assertEquals(null, profile.pullToRefresh)
+        assertEquals(false, AppOptionsSync.apply(profile, null, null, pullToRefresh = false).pullToRefresh)
+        assertEquals(true, AppOptionsSync.apply(profile, null, null, pullToRefresh = true).pullToRefresh)
+        assertEquals("a switch not sent leaves the record's", false, AppOptionsSync.apply(profile.copy(pullToRefresh = false), null, null).pullToRefresh)
+        assertEquals(false, LiveSettings.needsRebuild(profile, profile.copy(pullToRefresh = true)))
+        val off = LiveSettings.of(profile).copy(pullToRefresh = false)
+        assertEquals(off, LiveSettings.of(off.applyTo(profile)))
+        assertEquals(null, LiveSettings.of(profile).pullToRefresh)
     }
 
     @Test

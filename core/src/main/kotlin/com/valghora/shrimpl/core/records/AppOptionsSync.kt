@@ -36,6 +36,12 @@ object AppOptionsSync {
     const val KEY_APP_BANNERS = "app_banners"
 
     /**
+     * The Pull to refresh switch (T5.12), and [LiveSettings.pullToRefresh]. Shrimpl leaves it out of
+     * its answer while the profile has no choice, so the app follows the device.
+     */
+    const val KEY_PULL_TO_REFRESH = "pull_to_refresh"
+
+    /**
      * What Hide element left hidden (T5.10), and [LiveSettings.hiddenElements]: the whole list, as
      * [com.valghora.shrimpl.core.adblock.HiddenElements.encode] writes it.
      */
@@ -77,6 +83,7 @@ object AppOptionsSync {
         darkMode: DarkMode? = null,
         appBanners: Boolean? = null,
         hiddenElements: List<HiddenElement>? = null,
+        pullToRefresh: Boolean? = null,
     ): Profile = profile.copy(
         userAgentMode = when (desktopSite) {
             true -> UaMode.DESKTOP
@@ -88,6 +95,7 @@ object AppOptionsSync {
         darkMode = darkMode ?: profile.darkMode,
         hideAppBanners = appBanners ?: profile.hideAppBanners,
         hiddenElements = hiddenElements ?: profile.hiddenElements,
+        pullToRefresh = pullToRefresh ?: profile.pullToRefresh,
     )
 }
 
@@ -106,6 +114,8 @@ data class LiveSettings(
     val darkMode: DarkMode = DarkMode.LIGHT,
     val hideAppBanners: Boolean = false,
     val hiddenElements: List<HiddenElement> = emptyList(),
+    /** Null: no choice yet, so the app follows the device (T5.12). */
+    val pullToRefresh: Boolean? = null,
 ) {
     /** [profile] with these settings. */
     fun applyTo(profile: Profile): Profile = profile.copy(
@@ -117,6 +127,7 @@ data class LiveSettings(
         darkMode = darkMode,
         hideAppBanners = hideAppBanners,
         hiddenElements = hiddenElements,
+        pullToRefresh = pullToRefresh,
     )
 
     companion object {
@@ -130,6 +141,7 @@ data class LiveSettings(
             profile.darkMode,
             profile.hideAppBanners,
             profile.hiddenElements,
+            profile.pullToRefresh,
         )
 
         /**

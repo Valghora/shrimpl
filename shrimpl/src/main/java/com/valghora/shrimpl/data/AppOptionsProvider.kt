@@ -51,6 +51,8 @@ class AppOptionsProvider : ContentProvider() {
             putString(AppOptionsSync.KEY_AD_BLOCKING, settings.adBlocking.name)
             putString(AppOptionsSync.KEY_DARK_MODE, settings.darkMode.name)
             putBoolean(AppOptionsSync.KEY_APP_BANNERS, settings.hideAppBanners)
+            // T5.12: left out until the user chooses, so the app follows its device.
+            settings.pullToRefresh?.let { putBoolean(AppOptionsSync.KEY_PULL_TO_REFRESH, it) }
             putString(AppOptionsSync.KEY_HIDDEN_ELEMENTS, HiddenElements.encode(settings.hiddenElements))
             // R15.3: the version of each list the app's settings use; 0 until Shrimpl has a copy.
             FilterList.forSettings(settings.adBlocking, settings.hideAppBanners).forEach { list ->
@@ -84,9 +86,10 @@ class AppOptionsProvider : ContentProvider() {
         val adBlocking = extras.getString(AppOptionsSync.KEY_AD_BLOCKING)?.let { name -> AdBlocking.entries.firstOrNull { it.name == name } }
         val darkMode = extras.getString(AppOptionsSync.KEY_DARK_MODE)?.let { name -> DarkMode.entries.firstOrNull { it.name == name } }
         val appBanners = extras.flag(AppOptionsSync.KEY_APP_BANNERS)
+        val pullToRefresh = extras.flag(AppOptionsSync.KEY_PULL_TO_REFRESH)
         // T5.10: decode keeps only entries the app could have made, so a caller can't store anything else.
         val hiddenElements = extras.getString(AppOptionsSync.KEY_HIDDEN_ELEMENTS)?.let(HiddenElements::decode)
-        val profile = AppOptionsSync.apply(record.profile, desktopSite, linkMenu, adBlocking, darkMode, appBanners, hiddenElements)
+        val profile = AppOptionsSync.apply(record.profile, desktopSite, linkMenu, adBlocking, darkMode, appBanners, hiddenElements, pullToRefresh)
         if (profile != record.profile) {
             // A binder thread: blocking it for one small atomic write is fine, and the web app waits off
             // its main thread.
