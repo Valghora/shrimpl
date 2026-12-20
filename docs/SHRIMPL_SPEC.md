@@ -321,7 +321,7 @@ binary translation) on any device.
     sections.
   - A section's title is in the primary color at 16 sp (Title Medium), after a 24 dp icon in the same
     color with 10 dp between them. The icon is decorative: a screen reader hears the title alone, as
-    a heading. Identity has a person, Appearance a palette, Behavior tune sliders, Power
+    a heading. Identity has a person, Icon an image, Appearance a palette, Behavior tune sliders, Power
     a bolt, Window a browser window, Permissions a shield; in Settings, Installation has a download
     arrow, Signing a key and About an info circle.
   - Each item shows its value (summary, switch, menu value or color swatch); text, color, domain and
@@ -331,8 +331,8 @@ binary translation) on any device.
     and the section's text has one right edge. The line is measured, not fixed, so a longer value or
     a larger font moves it. The icon options are not items and are exempt.
   - The sections, in order:
-    - **Identity:** the name, Address (the start address) and Domains (the internal domains), then
-      the icon options as preview tiles and the selected option's settings (R10.1):
+    - **Identity:** the name, Address (the start address) and Domains (the internal domains).
+    - **Icon:** the icon options as preview tiles, then the selected option's settings (R10.1):
       Glyph color (`#FFFFFF` by default) and Background color (the site's brand color by default)
       for Brand, Fill icon canvas for a Website image, Background color for Custom.
     - **Appearance:** Header color (System, "Matches the system's light or dark theme"; Dynamic,
