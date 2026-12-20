@@ -732,6 +732,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   says so.
   - New work branches from `develop` and merges back into it once the owner says so and the Android
     workflow (R12.2), run then, is green on the branch's last commit.
+  - A branch is named by its kind, then a few hyphenated words: `feat/`, `fix/`, `docs/` or `chore/`.
   - A merge of `develop` into `main` needs the Android workflow, run on `develop` by hand, and the
     Emulator workflow (R12.4) green on `develop`. A release of a version not released before is
     published from main by hand (R12.6).
