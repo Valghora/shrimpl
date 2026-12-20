@@ -121,7 +121,7 @@ pushes; it is required only before a merge into `main`.
   same. Never add a `Co-Authored-By: Claude` or `Claude-Session:` trailer to a commit message, or a
   "Generated with Claude Code" line to a pull request description. These and the other irreversible
   git rules have guards: `.githooks/commit-msg` refuses the trailers, `.githooks/pre-push` refuses
-  pushes to main, tags, deleting a branch and force-pushes, and `.claude/settings.json` turns off
+  pushes to main, tags, force-pushes, and deleting develop or a branch develop doesn't hold all of, and `.claude/settings.json` turns off
   Claude Code's attribution and denies those commands and `--no-verify`. A guard that refuses is
   right: never work around one.
 - **Documentation only:** a branch that changes only docs and Markdown needs no workflow run before
@@ -135,6 +135,9 @@ pushes; it is required only before a merge into `main`.
      before then. The Emulator workflow isn't required here; dispatch it by hand only to try a test.
      A branch that changes Gradle files, dependency versions or the F-Droid recipe also needs the
      F-Droid workflow (R12.7) green: `.../workflows/fdroid.yml/dispatches -f ref=<branch>`.
+  3. After the merge, offer to delete the merged branch, and any stale copy of it under another name;
+     on a yes, delete each with `git push origin --delete <branch>`. The pre-push hook lets only a
+     branch develop holds all of go.
 - **A merge to main is a release,** only when the owner says so: follow `docs/RELEASING.md`. Nobody
   pushes tags.
 - **APK, only when asked** ("Build and push it, then send the APK"): run the Verify checks locally,
