@@ -17,8 +17,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The App options panel looks like Shrimpl's settings page (docs/TEMPLATE_SPEC.md T5.8): the sheet or
- * dialog on the surface color, and switches that show a check or a cross.
+ * The App options panel (docs/TEMPLATE_SPEC.md T5.8): the sheet or dialog on surfaceContainer, and
+ * switches that show a check or a cross.
  */
 @RunWith(AndroidJUnit4::class)
 class AppOptionsLookTest {
@@ -36,19 +36,19 @@ class AppOptionsLookTest {
             scenario.onActivity { activity ->
                 val dialog = requireNotNull(panel)
                 val surface = MaterialColors.getColor(activity, com.google.android.material.R.attr.colorSurface, 0)
+                val container = MaterialColors.getColor(activity, com.google.android.material.R.attr.colorSurfaceContainer, 0)
                 val background = if (dialog is BottomSheetDialog) {
                     dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)!!.background
                 } else {
                     (dialog.window!!.decorView.background as InsetDrawable).drawable
                 }
                 val fill = (background as? MaterialShapeDrawable)?.fillColor?.defaultColor
-                val container = MaterialColors.getColor(activity, com.google.android.material.R.attr.colorSurfaceContainer, 0)
                 // The message names every color involved, so a failure in CI says what the panel used.
                 assertEquals(
                     "the panel's background: ${background?.javaClass?.simpleName} filled ${hex(fill)}, tinted " +
                         "${background?.let { hex(dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.backgroundTintList?.defaultColor) }}; " +
                         "surface ${hex(surface)}, surfaceContainer ${hex(container)}",
-                    surface, fill,
+                    container, fill,
                 )
                 val switch = dialog.window!!.decorView.find(MaterialSwitch::class.java)
                 assertNotNull("the switch shows no icon", switch.thumbIconDrawable)

@@ -176,11 +176,12 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     outer corners 20 dp and the inner ones 4 dp, each row at least 72 dp tall with its title and its
     control 24 dp after it. No row has a description. As a bottom sheet it opens at full height, and
     it scrolls when it doesn't fit.
-  - Its colors and controls are Shrimpl's settings page's: the sheet or dialog on the surface color
-    with its items on the surface container one; switches with a check when on and a cross when off,
-    the check in the primary color; and menus like Shrimpl's (R1.5), 16 dp corners on the surface
-    container high color, 8 dp above and below the items, each item's highlight a 12 dp shape 6 dp in
-    from the menu's sides.
+  - The sheet or dialog is on the surface container color, its items on surface container high in
+    the dark theme and surface container highest in the light one, so the groups stand out from it.
+    Switches are Shrimpl's, with a check when on and a cross when off, the check in the primary
+    color. Menus are shaped like Shrimpl's (R1.5): 16 dp corners, 8 dp above and below the items,
+    each item's text 18 dp from the menu's sides and its highlight a 12 dp shape 6 dp in from them;
+    surface container highest in the dark theme, high in the light one.
   - Each option applies at once and is remembered in `SessionPrefs`. A switch has a fixed label; the
     whole row toggles it, and accessibility services hear one switch with its label and state. A menu
     has its label, then the value and a down arrow at the end; the whole row opens a menu that checks
