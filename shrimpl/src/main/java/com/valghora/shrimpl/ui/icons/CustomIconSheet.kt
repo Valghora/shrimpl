@@ -54,6 +54,7 @@ import androidx.core.graphics.drawable.toBitmap
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.icons.IconException
 import com.valghora.shrimpl.icons.IconImages
+import com.valghora.shrimpl.ui.common.sheetColor
 import com.valghora.shrimpl.ui.theme.AppShapes
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -117,7 +118,7 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = sheetColor()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
             Text(stringResource(R.string.icon_choose_from), style = MaterialTheme.typography.titleMedium)
             FlowRow(

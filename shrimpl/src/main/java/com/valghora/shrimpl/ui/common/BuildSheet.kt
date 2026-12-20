@@ -63,6 +63,7 @@ fun BuildSheet(
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     val running = state is BuildState.Running
     ModalBottomSheet(
+        containerColor = sheetColor(),
         onDismissRequest = { if (!running) onDone() },
         sheetState = sheetState,
     ) {

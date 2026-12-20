@@ -119,6 +119,9 @@ binary translation) on any device.
   *Outside code:* a rule for the whole repository.
 - R1.3 Material 3 in Jetpack Compose (latest stable, Expressive components where stable), dynamic
   color, light and dark themes.
+  - Bottom sheets are on surfaceContainer, their cards and items on surfaceContainerHigh, and an open
+    card or a menu over items on surfaceContainerHighest, in both themes, as the web apps' App
+    options panel (docs/TEMPLATE_SPEC.md T5.8).
   - The status and navigation bars (the 3-button bar included) are transparent with no contrast
     scrim, so the screen's body color shows through; their icons follow Shrimpl's Theme setting.
   - Navigation is Jetpack Navigation 3 with Material's list-detail scene strategy

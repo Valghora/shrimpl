@@ -3,7 +3,6 @@ package com.valghora.shrimpl.webapp
 import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
-import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
@@ -103,7 +102,7 @@ object AppOptionsPanel {
     }
 
     private fun dialog(context: Context, sections: List<OptionSection>): Dialog {
-        val body = body(context, sections, itemColor(context))
+        val body = body(context, sections, com.google.android.material.R.attr.colorSurfaceContainerHigh)
         val builder = MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_Wrapper_OptionsDialog)
             .setTitle(R.string.app_options)
             .setView(NestedScrollView(context).apply { addView(body) })
@@ -120,7 +119,7 @@ object AppOptionsPanel {
                 updatePadding(left = dp(context, 24), right = dp(context, 24))
                 ViewCompat.setAccessibilityHeading(this, true)
             })
-            addView(body(context, sections, itemColor(context)))
+            addView(body(context, sections, com.google.android.material.R.attr.colorSurfaceContainerHigh))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 updatePadding(left = dp(context, 12), right = dp(context, 12), top = dp(context, 8))
@@ -135,20 +134,6 @@ object AppOptionsPanel {
         sheet.show()
         return sheet
     }
-
-    private fun isDark(context: Context) =
-        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-
-    /**
-     * The items' color (an attribute), set apart from the panel's surfaceContainer background: one tone
-     * up in the dark theme, two in the light one, where one is too faint to see.
-     */
-    private fun itemColor(context: Context) =
-        if (isDark(context)) com.google.android.material.R.attr.colorSurfaceContainerHigh else com.google.android.material.R.attr.colorSurfaceContainerHighest
-
-    /** A menu's color (an attribute): above the rows it opens over in the dark theme, Shrimpl's own in the light one. */
-    private fun menuColor(context: Context) =
-        if (isDark(context)) com.google.android.material.R.attr.colorSurfaceContainerHighest else com.google.android.material.R.attr.colorSurfaceContainerHigh
 
     /** Each section: its heading, then its rows as one group, in [itemColor] (an attribute). */
     private fun body(context: Context, sections: List<OptionSection>, itemColor: Int): View =
@@ -286,11 +271,11 @@ object AppOptionsPanel {
         popup.isModal = true
         popup.setContentWidth(dp(context, 200))
         popup.setDropDownGravity(Gravity.END)
-        // Shrimpl's menus: 16 dp corners on a lighter surface (menuColor), 8 dp above and below the items, each
-        // item's highlight its own 12 dp shape inset 6 dp from the menu's sides.
+        // Shrimpl's menus' shape: 16 dp corners, 8 dp above and below the items, each item's highlight
+        // its own 12 dp shape inset 6 dp from the menu's sides; on surfaceContainerHighest, above the rows.
         popup.setBackgroundDrawable(
             MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(context, 16).toFloat()).build()).apply {
-                fillColor = ColorStateList.valueOf(MaterialColors.getColor(context, menuColor(context), 0))
+                fillColor = ColorStateList.valueOf(MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceContainerHighest, 0))
                 setPadding(0, dp(context, 8), 0, dp(context, 8))
             },
         )
