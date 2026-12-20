@@ -1,6 +1,5 @@
 package com.valghora.shrimpl.ui.form
 
-import android.content.pm.PackageManager
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +60,7 @@ import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.ui.common.AppTextField
+import com.valghora.shrimpl.ui.common.rememberFinePointer
 import com.valghora.shrimpl.ui.common.Browser
 import com.valghora.shrimpl.ui.common.ColorSwatch
 import com.valghora.shrimpl.ui.common.DropdownItem
@@ -370,12 +370,11 @@ private fun BehaviorSection(
             { native -> update { it.copy(nativeContextMenu = native) } },
             summary = stringResource(if (nativeContextMenu) R.string.context_menu_shrimpl_detail else R.string.context_menu_site_detail),
         )
-        // T5.12: with no choice yet the switch shows what the app does on this device, off on a PC and
-        // on elsewhere; the choice is stored only once the user flips it.
-        val context = LocalContext.current
-        val pc = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_PC) }
+        // T5.12: with no choice yet the switch shows what the app does with the input connected, off
+        // with a mouse or trackpad and on with touch alone; the choice is stored only once the user flips it.
+        val finePointer = rememberFinePointer()
         SwitchItem(
-            stringResource(R.string.field_pull_to_refresh), pullToRefresh ?: Profile.pullToRefreshFor(pc),
+            stringResource(R.string.field_pull_to_refresh), pullToRefresh ?: Profile.pullToRefreshFor(finePointer),
             { on -> update { it.copy(pullToRefresh = on) } },
             summary = stringResource(R.string.field_pull_to_refresh_detail),
         )

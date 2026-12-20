@@ -51,7 +51,7 @@ class AppOptionsProvider : ContentProvider() {
             putString(AppOptionsSync.KEY_AD_BLOCKING, settings.adBlocking.name)
             putString(AppOptionsSync.KEY_DARK_MODE, settings.darkMode.name)
             putBoolean(AppOptionsSync.KEY_APP_BANNERS, settings.hideAppBanners)
-            // T5.12: left out until the user chooses, so the app follows its device.
+            // T5.12: left out until the user chooses, so the app follows the input connected.
             settings.pullToRefresh?.let { putBoolean(AppOptionsSync.KEY_PULL_TO_REFRESH, it) }
             putString(AppOptionsSync.KEY_HIDDEN_ELEMENTS, HiddenElements.encode(settings.hiddenElements))
             // R15.3: the version of each list the app's settings use; 0 until Shrimpl has a copy.

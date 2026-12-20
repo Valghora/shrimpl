@@ -39,7 +39,7 @@ data class ProfileForm(
     val adBlocking: AdBlocking,
     val darkMode: DarkMode,
     val hideAppBanners: Boolean,
-    /** Pull to refresh (T5.12); null follows the device ([Profile.pullToRefreshOn]) until the user sets it. */
+    /** Pull to refresh (T5.12); null follows the input connected ([Profile.pullToRefreshOn]) until the user sets it. */
     val pullToRefresh: Boolean?,
     /** What the app hides (T5.10): the edit page can show elements again, never add one. */
     val hiddenElements: List<HiddenElement>,

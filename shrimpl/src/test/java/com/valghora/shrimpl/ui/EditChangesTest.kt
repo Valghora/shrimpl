@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.ui
 
-import android.content.pm.PackageManager
+import android.hardware.input.InputManager
+import android.view.InputDevice
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
@@ -125,11 +126,11 @@ class EditChangesTest {
     }
 
     /**
-     * R3.3, T5.12: Pull to refresh is a switch in Behavior. Squoosh has no choice stored, so on a device
-     * that isn't a PC it shows on, with nothing to save; turning it off waits for Save.
+     * R3.3, T5.12: Pull to refresh is a switch in Behavior. Squoosh has no choice stored, so with touch
+     * alone it shows on, with nothing to save; turning it off waits for Save.
      */
     @Test
-    fun pullToRefreshIsOnAwayFromAPc() {
+    fun pullToRefreshIsOnWithTouchAlone() {
         openSquoosh()
         pullToRefresh().performScrollTo().assertIsOn()
         assertTrue(exists(string(R.string.field_pull_to_refresh_detail)))
@@ -139,15 +140,31 @@ class EditChangesTest {
         assertTrue("the change waits for Save", saveShown)
     }
 
-    /** R3.3, T5.12: on a PC an app with no choice stored shows Pull to refresh off, with nothing to save. */
+    /**
+     * R3.3, T5.12: with a mouse connected an app with no choice stored shows Pull to refresh off, with
+     * nothing to save. The mouse goes in through Android's own hidden builder, as Robolectric's input
+     * shadow has no way to give a device its sources.
+     */
     @Test
-    fun pullToRefreshIsOffOnAPc() {
-        shadowOf(RuntimeEnvironment.getApplication().packageManager).setSystemFeature(PackageManager.FEATURE_PC, true)
-        scenario.recreate()
-        compose.awaitHome()
-        openSquoosh()
-        pullToRefresh().performScrollTo().assertIsOff()
-        assertFalse("showing the device's default made a change", saveShown)
+    fun pullToRefreshIsOffWithAMouse() {
+        val builder = Class.forName("android.view.InputDevice\$Builder")
+        val device = builder.getConstructor().newInstance().let {
+            builder.getMethod("setId", Int::class.java).invoke(it, MOUSE_ID)
+            builder.getMethod("setName", String::class.java).invoke(it, "Test mouse")
+            builder.getMethod("setSources", Int::class.java).invoke(it, InputDevice.SOURCE_MOUSE)
+            builder.getMethod("setEnabled", Boolean::class.java).invoke(it, true)
+            builder.getMethod("setExternal", Boolean::class.java).invoke(it, true)
+            builder.getMethod("build").invoke(it) as InputDevice
+        }
+        val input = RuntimeEnvironment.getApplication().getSystemService(InputManager::class.java)
+        shadowOf(input).addInputDevice(device)
+        try {
+            openSquoosh()
+            pullToRefresh().performScrollTo().assertIsOff()
+            assertFalse("showing the default made a change", saveShown)
+        } finally {
+            shadowOf(input).removeInputDevice(MOUSE_ID)
+        }
     }
 
     /**
@@ -292,5 +309,8 @@ class EditChangesTest {
 
     private companion object {
         const val LOAD_TIMEOUT_MS = 5_000L
+
+        /** The test mouse's input device id: positive, so Android counts it as a real device. */
+        const val MOUSE_ID = 42
     }
 }

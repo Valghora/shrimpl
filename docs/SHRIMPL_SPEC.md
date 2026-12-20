@@ -347,9 +347,9 @@ binary translation) on any device.
       Context menu (Shrimpl, the default, "Shows Shrimpl's menu on links and images, to copy, open or
       save them."; Site, "Shows the site's own menu on right-click and long-press.", T5.5); Pull to
       refresh, a switch ("Reloads the page when you pull down from its top", T5.12): an app with no
-      choice stored, new or existing, shows it off on a PC (`FEATURE_PC`) and on elsewhere, tablets
-      included, since touch comes first there, and is stored only once the user flips it, so showing
-      the default changes nothing; Ad blocking (Off, "Loads everything the site asks for";
+      choice stored, new or existing, shows it off while a mouse or trackpad is connected and on with
+      touch alone (pointer precision, as the adaptive guidance decides, never the device type), and is
+      stored only once the user flips it, so showing the default changes nothing; Ad blocking (Off, "Loads everything the site asks for";
       Standard, "Blocks ads with EasyList", the default; Strict, "Blocks ads and trackers with
       EasyList/EasyPrivacy"; T6.19, R15); Hide app banners, a switch, on for a new app ("Hides
       banners and popups that ask you to use the site's app", T6.22); Stay connected, a switch, off by
@@ -680,7 +680,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
 - R11.10 Live settings: the Behavior section (Site layout, Context menu, Pull to refresh, Ad blocking,
   Hide app banners, Hidden elements, Dark mode, Pause when the screen is off, Pause in battery saver)
   reaches an installed app without a rebuild; Pull to refresh is left out of the answer while the
-  record has no choice, so the app follows its device (T5.12); Stay connected, which changes the manifest (R7.3), needs one. Apps
+  record has no choice, so the app follows the input connected (T5.12); Stay connected, which changes the manifest (R7.3), needs one. Apps
   built before Stay connected require the old Run in background value in the answer, so it is sent as
   off and those apps pause when hidden. Save stores them in the record
   (R2.3); the app asks the same provider for them whenever it comes to the front (docs/TEMPLATE_SPEC.md

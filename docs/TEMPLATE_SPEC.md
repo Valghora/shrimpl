@@ -216,7 +216,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   pull to refresh (T5.12, from the next touch) apply at once. Without an
   answer the app keeps what it has; an answer from a Shrimpl older than Pause when the screen is off
   leaves that setting as the app has it, and one without Pull to refresh (no choice stored yet, or an
-  older Shrimpl) leaves the app following its device.
+  older Shrimpl) leaves the app following the input connected.
   - Only the builder answers: Shrimpl puts its package name and the SHA-256 digest of its signing
     certificate in `assets/shrimpl/builder.json` at build time, and the app sends App options changes
     to (T5.8), asks for live settings from, and copies lists from (T6.19) only a provider in that
@@ -285,9 +285,12 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   refresh circle out under the header (`PullToRefreshLayout`, androidx.swiperefreshlayout), and
   letting go past its threshold reloads the page, as Reload does. The circle stays until the reloaded
   page shows; the loading bar (T6.23) carries on with the rest.
-  - With no choice stored (null, as every app has until the user flips the switch), it is off on a PC
-    (`FEATURE_PC`), where a mouse, trackpad and keyboard come first, and on elsewhere, tablets
-    included. The panel's switch shows that default; flipping it stores a choice.
+  - With no choice stored (null, as every app has until the user flips the switch), it follows the
+    input, as the adaptive guidance decides by pointer precision, never by device type: off while a
+    mouse or trackpad is connected (`hasFinePointer`), as on a Googlebook or a tablet in a keyboard
+    case, and on with touch alone, as on a phone or tablet. It is read at each touch, so plugging a
+    mouse in or out counts from the next one. The panel's switch shows that default; flipping it
+    stores a choice.
   - Only a finger starts it: a mouse, trackpad or stylus drag reaches the page as before. Reload
     (Ctrl+R, in the Keyboard Shortcuts Helper, T5.4) stays, so the gesture is never the only way.
   - Never while full-screen video (T6.13) or the Hide element bar (T5.10) shows.

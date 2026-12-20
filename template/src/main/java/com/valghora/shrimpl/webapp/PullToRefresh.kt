@@ -1,6 +1,8 @@
 package com.valghora.shrimpl.webapp
 
 import android.content.Context
+import android.hardware.input.InputManager
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.webkit.WebView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -87,6 +89,20 @@ class PullToRefreshLayout(context: Context) : SwipeRefreshLayout(context) {
          * the touch slop rarely takes less, so a pull seldom waits at all.
          */
         const val ANSWER_WAIT_MS = 150L
+    }
+}
+
+/**
+ * Whether a mouse or trackpad is connected: a fine pointer, as the adaptive guidance's pointer
+ * precision has it. Pull to refresh with no choice stored is off then (T5.12). Read when needed, so a
+ * mouse plugged in or out counts from the next touch; Android keeps the device list in the process.
+ */
+fun hasFinePointer(context: Context): Boolean {
+    val input = context.getSystemService(InputManager::class.java) ?: return false
+    return input.inputDeviceIds.any { id ->
+        val device = input.getInputDevice(id) ?: return@any false
+        !device.isVirtual && device.isEnabled &&
+            (device.supportsSource(InputDevice.SOURCE_MOUSE) || device.supportsSource(InputDevice.SOURCE_TOUCHPAD))
     }
 }
 

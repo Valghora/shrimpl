@@ -37,7 +37,7 @@ object AppOptionsSync {
 
     /**
      * The Pull to refresh switch (T5.12), and [LiveSettings.pullToRefresh]. Shrimpl leaves it out of
-     * its answer while the profile has no choice, so the app follows the device.
+     * its answer while the profile has no choice, so the app follows the input connected.
      */
     const val KEY_PULL_TO_REFRESH = "pull_to_refresh"
 
@@ -114,7 +114,7 @@ data class LiveSettings(
     val darkMode: DarkMode = DarkMode.LIGHT,
     val hideAppBanners: Boolean = false,
     val hiddenElements: List<HiddenElement> = emptyList(),
-    /** Null: no choice yet, so the app follows the device (T5.12). */
+    /** Null: no choice yet, so the app follows the input connected (T5.12). */
     val pullToRefresh: Boolean? = null,
 ) {
     /** [profile] with these settings. */

@@ -91,15 +91,18 @@ class ProfileTest {
         assertFalse(minimal.pauseOnPowerSave)
     }
 
-    /** T5.12: without a choice, pull to refresh is off on a PC and on elsewhere; a choice wins on both. */
+    /**
+     * T5.12: without a choice, pull to refresh is off while a mouse or trackpad is connected and on with
+     * touch alone; a choice wins either way.
+     */
     @Test
-    fun pullToRefreshFollowsTheDeviceUntilChosen() {
+    fun pullToRefreshFollowsTheInputUntilChosen() {
         assertNull(minimal.pullToRefresh)
         assertNull("a new app has no choice either", minimal.forNewApp().pullToRefresh)
-        assertFalse(minimal.pullToRefreshOn(pc = true))
-        assertTrue(minimal.pullToRefreshOn(pc = false))
-        assertTrue(minimal.copy(pullToRefresh = true).pullToRefreshOn(pc = true))
-        assertFalse(minimal.copy(pullToRefresh = false).pullToRefreshOn(pc = false))
+        assertFalse(minimal.pullToRefreshOn(finePointer = true))
+        assertTrue(minimal.pullToRefreshOn(finePointer = false))
+        assertTrue(minimal.copy(pullToRefresh = true).pullToRefreshOn(finePointer = true))
+        assertFalse(minimal.copy(pullToRefresh = false).pullToRefreshOn(finePointer = false))
         val chosen = minimal.copy(pullToRefresh = false)
         assertEquals(chosen, ProfileCodec.decode(ProfileCodec.encode(chosen)))
     }

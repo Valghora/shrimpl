@@ -62,7 +62,7 @@ data class Profile(
     val hideAppBanners: Boolean = false,
     /**
      * Pull to refresh (T5.12); a live setting (R11.10). Null until the user sets it: the app then follows
-     * the device ([pullToRefreshOn]), so an existing app and a new one need no device of their own here.
+     * the input connected ([pullToRefreshOn]), so an existing app and a new one both start from it.
      */
     val pullToRefresh: Boolean? = null,
     /**
@@ -85,8 +85,11 @@ data class Profile(
     fun forNewApp(): Profile =
         copy(adBlocking = AdBlocking.ADS, darkMode = DarkMode.LIGHT, hideAppBanners = true, pauseOnPowerSave = true)
 
-    /** Whether pull to refresh is on (T5.12): the user's choice, else on unless the device is a PC ([pc]). */
-    fun pullToRefreshOn(pc: Boolean): Boolean = pullToRefresh ?: pullToRefreshFor(pc)
+    /**
+     * Whether pull to refresh is on (T5.12): the user's choice, else on unless a mouse or trackpad is
+     * connected ([finePointer]).
+     */
+    fun pullToRefreshOn(finePointer: Boolean): Boolean = pullToRefresh ?: pullToRefreshFor(finePointer)
 
     companion object {
         const val SCHEMA_VERSION = 1
@@ -97,10 +100,11 @@ data class Profile(
         const val DEFAULT_ICON_FOREGROUND = "#FFFFFF"
 
         /**
-         * Pull to refresh where the user hasn't chosen (T5.12): off on a PC, where a mouse, trackpad and
-         * keyboard come first, and on elsewhere, phones and tablets included, where touch does.
+         * Pull to refresh where the user hasn't chosen (T5.12), from the input, as the adaptive guidance
+         * decides (pointer precision, never the device type): off while a mouse or trackpad is connected
+         * ([finePointer]), as on a Googlebook, and on with touch alone, as on a phone or tablet.
          */
-        fun pullToRefreshFor(pc: Boolean): Boolean = !pc
+        fun pullToRefreshFor(finePointer: Boolean): Boolean = !finePointer
         val DEFAULT_OAUTH_DOMAINS = listOf(
             "accounts.google.com",
             "appleid.apple.com",

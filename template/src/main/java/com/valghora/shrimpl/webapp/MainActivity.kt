@@ -144,9 +144,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var resolvedMode: UaMode
     private var isLargeOrPc = false
 
-    /** The device is a PC (`FEATURE_PC`), where pull to refresh is off until the user turns it on (T5.12). */
-    private var isPc = false
-
     /** Holds the main WebView and pulls its page down to reload (T5.12). */
     private lateinit var pullLayout: PullToRefreshLayout
     private var webViewAlive = false
@@ -259,8 +256,8 @@ class MainActivity : AppCompatActivity() {
         shareBridge = ShareBridge(this, controller)
         fileAccess = FileAccessBridge(this, controller)
 
-        isPc = packageManager.hasSystemFeature(PackageManager.FEATURE_PC)
-        isLargeOrPc = isPc || resources.configuration.smallestScreenWidthDp >= 600
+        isLargeOrPc = packageManager.hasSystemFeature(PackageManager.FEATURE_PC) ||
+            resources.configuration.smallestScreenWidthDp >= 600
         val resolution = controller.resolveUa(
             WebApp.profile.userAgentMode,
             isLargeOrPc,
@@ -276,7 +273,7 @@ class MainActivity : AppCompatActivity() {
             addView(webView, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             // T5.12: read at each touch, so a live setting or the panel's switch applies to the next pull.
             canPull = {
-                WebApp.profile.pullToRefreshOn(isPc) && fullscreenView == null &&
+                WebApp.profile.pullToRefreshOn(hasFinePointer(this@MainActivity)) && fullscreenView == null &&
                     !(::elementHider.isInitialized && elementHider.isShowing)
             }
             setOnRefreshListener { webView.reload() }
@@ -1679,7 +1676,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 AppOption.PULL_TO_REFRESH -> OptionSwitch(
                     getString(R.string.option_pull_to_refresh),
-                    WebApp.profile.pullToRefreshOn(isPc),
+                    WebApp.profile.pullToRefreshOn(hasFinePointer(this)),
                 ) { on ->
                     prefs.pullToRefreshChoice = on
                     WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(pullToRefresh = on))
