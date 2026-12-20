@@ -3,6 +3,11 @@ package com.valghora.shrimpl.webapp
 import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -11,7 +16,9 @@ import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.ListPopupWindow
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
@@ -91,9 +98,9 @@ object AppOptionsPanel {
     }
 
     private fun dialog(context: Context, sections: List<OptionSection>): Dialog {
-        // A dialog sits on a higher surface than a sheet, so its items take the highest one.
-        val body = body(context, sections, com.google.android.material.R.attr.colorSurfaceContainerHighest)
-        val builder = MaterialAlertDialogBuilder(context)
+        val body = body(context, sections, com.google.android.material.R.attr.colorSurfaceContainer)
+        // On the page's surface, as Shrimpl's settings are, not the dialog's usual higher one.
+        val builder = MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_Wrapper_OptionsDialog)
             .setTitle(R.string.app_options)
             .setView(NestedScrollView(context).apply { addView(body) })
             .setPositiveButton(R.string.action_done, null)
@@ -101,7 +108,8 @@ object AppOptionsPanel {
     }
 
     private fun sheet(context: Context, sections: List<OptionSection>): Dialog {
-        val sheet = BottomSheetDialog(context)
+        // On the page's surface, as Shrimpl's settings are, not the sheet's usual lower container.
+        val sheet = BottomSheetDialog(context, R.style.ThemeOverlay_Wrapper_OptionsSheet)
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             updatePadding(top = dp(context, 8), bottom = dp(context, 16))
@@ -255,15 +263,29 @@ object AppOptionsPanel {
         popup.isModal = true
         popup.setContentWidth(dp(context, 200))
         popup.setDropDownGravity(Gravity.END)
+        // Shrimpl's menus: 16 dp corners on a lighter surface, 8 dp above and below the items, each
+        // item's highlight its own 12 dp shape inset 6 dp from the menu's sides.
+        popup.setBackgroundDrawable(
+            MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(context, 16).toFloat()).build()).apply {
+                fillColor = ColorStateList.valueOf(MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceContainerHigh, 0))
+                setPadding(0, dp(context, 8), 0, dp(context, 8))
+            },
+        )
+        popup.setListSelector(Color.TRANSPARENT.toDrawable())
         popup.setAdapter(object : ArrayAdapter<String>(context, android.R.layout.simple_list_item_1, labels) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
                 (super.getView(position, convertView, parent) as TextView).apply {
                     minHeight = dp(context, 48)
+                    setPaddingRelative(dp(context, 18), 0, dp(context, 18), 0)
+                    background = menuItemHighlight(context)
                     setTextAppearance(resolve(context, com.google.android.material.R.attr.textAppearanceBodyLarge))
                     setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface))
                     val check = if (position == selected) R.drawable.ic_check else 0
                     setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, check, 0)
-                    TextViewCompat.setCompoundDrawableTintList(this, textColors)
+                    TextViewCompat.setCompoundDrawableTintList(
+                        this,
+                        ColorStateList.valueOf(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant)),
+                    )
                     isSelected = position == selected
                 }
         })
@@ -272,6 +294,16 @@ object AppOptionsPanel {
             onPick(position)
         }
         popup.show()
+    }
+
+    /** A menu item's press, hover and focus highlight: a 12 dp shape, inset 6 dp from the menu's sides. */
+    private fun menuItemHighlight(context: Context): Drawable {
+        val shape = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(context, 12).toFloat()).build()).apply {
+            fillColor = ColorStateList.valueOf(Color.WHITE)
+        }
+        val inset = dp(context, 6)
+        val highlight = ColorStateList.valueOf(MaterialColors.getColor(context, androidx.appcompat.R.attr.colorControlHighlight, 0))
+        return RippleDrawable(highlight, null, InsetDrawable(shape, inset, 0, inset, 0))
     }
 
     /**
@@ -334,6 +366,21 @@ object AppOptionsPanel {
      */
     private fun switchRow(context: Context, option: OptionSwitch): View {
         val switch = MaterialSwitch(context).apply {
+            // Shrimpl's switches: a check when on and a cross when off, the check in the primary color.
+            setThumbIconDrawable(
+                StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_checked), AppCompatResources.getDrawable(context, R.drawable.ic_check))
+                    addState(intArrayOf(), AppCompatResources.getDrawable(context, R.drawable.ic_close))
+                },
+            )
+            thumbIconSize = dp(context, 16)
+            thumbIconTintList = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(
+                    MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0),
+                    MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceContainerHighest, 0),
+                ),
+            )
             isChecked = option.checked
             isClickable = false
             isFocusable = false

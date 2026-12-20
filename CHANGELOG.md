@@ -6,6 +6,10 @@
 
 - Pull to refresh: pull down at the top of a page to reload it. Turn it on or off in App options or on an app's edit page. It starts off while a mouse or trackpad is connected and on otherwise. Update your apps to get this.
 
+### Changed
+
+- App options now matches Shrimpl's settings: the same background, switches with a check or a cross, and the same menus. Update your apps to get this.
+
 ## 1.5.9
 
 ### New
