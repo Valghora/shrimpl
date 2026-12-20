@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.ui
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -95,6 +96,15 @@ class WindowSizeTest(private val width: Int, private val height: Int) {
         assertTrue("Back closes the app's settings", !editShown)
         assertTrue("Back returns to the list", listShown)
         assertEquals("the empty detail pane returns beside the list", twoPanes, placeholderShown)
+    }
+
+    @Test
+    fun newAppOpensCreateOnScreen() {
+        compose.onNode(hasClickAction() and hasText(string(R.string.action_new_web_app))).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.create_url_intro)) }
+        compose.waitForIdle()
+        compose.onNodeWithText(string(R.string.create_url_intro)).assertIsDisplayed()
+        assertEquals("the list stays beside Create", twoPanes, listShown)
     }
 
     companion object {
