@@ -1,10 +1,12 @@
 package com.valghora.shrimpl.data
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -23,10 +25,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The Changelog (docs/SHRIMPL_SPEC.md R14.7): an update shows it by itself until Done, a first install
  * doesn't, and the sheet lists the five newest releases in cards with the newest open and one open at a time.
+ * The sheet opens at full height with a drag handle (R1.3).
  */
 @RunWith(RobolectricTestRunner::class)
 class ChangelogNotesTest {
@@ -90,6 +94,32 @@ class ChangelogNotesTest {
         compose.onNodeWithText("Icons load faster.").assertDoesNotExist()
 
         compose.onNodeWithText(string(R.string.action_done)).performClick()
+        compose.waitForIdle()
+        assertTrue("Done didn't close it", done)
+    }
+
+    /**
+     * The sheet opens at full height under a drag handle (docs/SHRIMPL_SPEC.md R1.3), so with notes taller
+     * than half a phone Done shows without dragging; it still closes the sheet after the open card closes
+     * and the content shrinks, which once could leave the sheet stuck on a half-open stop.
+     */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun theSheetOpensFullyWithAHandleAndClosesAfterItShrinks() {
+        val notes = (1..12).map { "Change number $it, described at some length so it takes a full line or two." }
+        val releases = listOf(
+            Changelog.Release(null, listOf(Changelog.Section("New", notes))),
+            Changelog.Release("1.1.5", listOf(Changelog.Section("Fixed", listOf("Icons load faster.")))),
+        )
+        var done = false
+        compose.setContent { ShrimplTheme(ThemeSetting.DARK) { ChangelogSheet(releases, "1.1.6") { done = true } } }
+        compose.onNodeWithContentDescription("drag handle", substring = true, ignoreCase = true).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.action_done)).assertIsDisplayed()
+
+        compose.onNodeWithText(string(R.string.changelog_version, "1.1.6")).performClick()
+        compose.onNodeWithText(notes.first()).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.action_done)).assertIsDisplayed().performClick()
+        compose.waitForIdle()
         assertTrue("Done didn't close it", done)
     }
 

@@ -174,8 +174,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     primary color at 16 sp, after a decorative 24 dp icon in the same color 10 dp before it: a
     browser page for Page, a no-entry sign for Blocking; heard as a heading), then its rows as one group of items 3 dp apart, the group's
     outer corners 20 dp and the inner ones 4 dp, each row at least 72 dp tall with its title and its
-    control 24 dp after it. No row has a description. As a bottom sheet it opens at full height, and
-    it scrolls when it doesn't fit.
+    control 24 dp after it. No row has a description. As a bottom sheet it opens at full height,
+    with no half-open stop, under a drag handle that stays put while the rest scrolls when it
+    doesn't fit, as Shrimpl's sheets do (docs/SHRIMPL_SPEC.md R1.3).
   - The sheet or dialog is on the surface container color and its items on surface container high,
     as Shrimpl's bottom sheets are (docs/SHRIMPL_SPEC.md R1.3), so the groups stand out from it.
     Switches are Shrimpl's, with a check when on and a cross when off, the check in the primary
@@ -280,7 +281,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     without it, from an older Shrimpl, leaves the app's own list and its choice in place.
 - T5.11 Hidden elements page: what Hide element hid, oldest first, opened from App options (T5.8).
   - Titled "Hidden elements"; a bottom sheet in a window narrower than 600 dp, a dialog in a wider
-    one, in the app's own theme, as App options is.
+    one, in the app's own theme, its colors, full height and drag handle as App options has them.
   - Each row shows the element's label and an X, a 48 dp icon button with the tooltip "Show again",
     which shows the element again and which screen readers hear as "Show again:" and the label.
     Changes apply to the page showing at once, without a reload.

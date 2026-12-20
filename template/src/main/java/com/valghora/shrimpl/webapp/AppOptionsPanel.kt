@@ -26,7 +26,6 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
 import androidx.core.widget.TextViewCompat
-import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
@@ -111,10 +110,10 @@ object AppOptionsPanel {
     }
 
     private fun sheet(context: Context, sections: List<OptionSection>): Dialog {
-        val sheet = BottomSheetDialog(context, R.style.ThemeOverlay_Wrapper_OptionsSheet)
+        val sheet = sheetDialog(context)
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            updatePadding(top = dp(context, 8), bottom = dp(context, 16))
+            updatePadding(bottom = dp(context, 16))
             addView(text(context, context.getString(R.string.app_options), com.google.android.material.R.attr.textAppearanceHeadlineSmall).apply {
                 updatePadding(left = dp(context, 24), right = dp(context, 24))
                 ViewCompat.setAccessibilityHeading(this, true)
@@ -127,11 +126,7 @@ object AppOptionsPanel {
                 addView(textButton(context, R.string.action_done) { sheet.dismiss() })
             })
         }
-        sheet.setContentView(NestedScrollView(context).apply { addView(content) })
-        // Open at full height, so every option shows without dragging the sheet up first.
-        sheet.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-        sheet.behavior.skipCollapsed = true
-        sheet.show()
+        sheet.showFull(NestedScrollView(context).apply { addView(content) })
         return sheet
     }
 

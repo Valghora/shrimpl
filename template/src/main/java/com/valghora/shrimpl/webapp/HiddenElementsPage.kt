@@ -51,15 +51,15 @@ object HiddenElementsPage {
             .show()
 
     private fun sheet(context: Context, body: View): Dialog {
-        val sheet = BottomSheetDialog(context)
+        val sheet = sheetDialog(context)
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            updatePadding(top = dp(context, 8), bottom = dp(context, 16))
+            updatePadding(bottom = dp(context, 16))
             addView(text(context, context.getString(R.string.hidden_elements), com.google.android.material.R.attr.textAppearanceHeadlineSmall).apply {
                 updatePadding(left = dp(context, 24), right = dp(context, 24), bottom = dp(context, 8))
                 ViewCompat.setAccessibilityHeading(this, true)
             })
-            addView(NestedScrollView(context).apply { addView(body) })
+            addView(NestedScrollView(context).apply { addView(body) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 updatePadding(left = dp(context, 12), right = dp(context, 12), top = dp(context, 8))
@@ -67,8 +67,7 @@ object HiddenElementsPage {
                 addView(button(context, R.string.action_done, androidx.appcompat.R.attr.borderlessButtonStyle) { sheet.dismiss() })
             })
         }
-        sheet.setContentView(content)
-        sheet.show()
+        sheet.showFull(content)
         return sheet
     }
 
