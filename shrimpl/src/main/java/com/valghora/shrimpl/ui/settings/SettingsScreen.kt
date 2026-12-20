@@ -279,7 +279,7 @@ fun SettingsScreen(inPane: Boolean, onBack: () -> Unit) {
 }
 
 /**
- * "Request Root" or "Request Shevery" (R6.2): a Request button that turns into Success (success tone), or
+ * "Request Root" or "Request Shizuku" (R6.2): a Request button that turns into Success (success tone), or
  * Retry (error tone) with the failure described below the title. [detail], when set, describes the
  * Request before it succeeds. The button keeps one size in every
  * state, so it doesn't move.

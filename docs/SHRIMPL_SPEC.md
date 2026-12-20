@@ -247,7 +247,7 @@ binary translation) on any device.
     what failed.
   - With the System install method, Update all first asks: "Android will ask you for permission to
     perform each update. To update your apps without prompts, switch your installation method to
-    Shevery or Root via Settings.", with Cancel and Update all. The Google Play build, which has only
+    Shizuku or Root via Settings.", with Cancel and Update all. The Google Play build, which has only
     System, asks "Android will ask you for permission to perform each update" (R12.8).
   - Fix all (R11.7) sits in the same place and works the same way.
 - R2.5 Settings, from the top bar button or Ctrl+,. Descriptions are quoted exactly and follow R1.6.
@@ -256,12 +256,12 @@ binary translation) on any device.
   |---|---|---|---|
   | Appearance | Theme | System (default): "Follows the system's light or dark theme"; Light: "Always uses the light theme"; Dark: "Always uses the dark theme" | Light or dark only: every choice uses the wallpaper's dynamic colors (R1.3). |
   | Appearance | Badge theme | Shrimpl (default): "Each status keeps its own pastel color"; Harmony: "Status colors are tinted toward your wallpaper's colors"; Mono: "Every status uses your wallpaper's main color" | Home badges and row buttons (R2.2, R2.6) only, not notices. Shrimpl: each status's fixed pastel and deep shade. Harmony: both run through Material's harmonize with the theme's primary color, the hue turned up to 15 degrees and the tone kept, so 7:1 contrast holds. Mono: the theme's primary container and on-primary-container colors for every status, which the symbols then tell apart. |
-  | Installation | Method | System: "Android asks you to confirm each install"; Shevery: "Installs silently through Shevery"; Root: "Installs silently with root access" (R6.2) | Shevery and Root add the Request Shevery / Request Root item. The Google Play build has no Installation section (R12.8). |
+  | Installation | Method | System: "Android asks you to confirm each install"; Shizuku: "Installs silently through Shizuku/Shevery"; Root: "Installs silently with root access" (R6.2) | Shizuku and Root add the Request Shizuku / Request Root item. The Shizuku method is the Shevery method of R6.1, labeled with the name users know. The Google Play build has no Installation section (R12.8). |
   | Behavior | Default select action | Edit (default): "Opens the app's settings"; Open: "Opens the app" | What a tap does on an installed app with no pending action, or with Selecting fixes first off. |
   | Behavior | Selecting fixes first | a switch, off by default: "When an app needs an update, fix or reinstall, selecting it does that instead." | On: tapping an app with a pending action (Fix, Update or Reinstall) does that action instead, in rows and tiles, and accessibility services hear the tap named after it ("Fix Example"). Off: the Default select action applies, and an app signed with another key or not installed still does nothing on a tap (R2.2). |
   | Behavior | Haptic feedback | a switch at the end of the section, on by default: "Vibrates when a long-press opens a menu" | On: a long-press that opens an app's menu vibrates (R2.1); the system's touch feedback setting still applies. |
   | Signing | | the certificate's SHA-256 fingerprint with a copy button, "Export…" and "Import…" | Export and import the certificate (R5). |
-  | About | "Shrimpl <version>" with the update state, Update check frequency and Changelog; in the Google Play build the version and Changelog alone (R12.8) | R14.3 | Shrimpl's own updates from GitHub (R14). |
+  | About | "Shrimpl <version>" with the update state and "Select for changelog", which opens the Changelog, then Update check frequency; in the Google Play build the version alone (R12.8) | R14.3 | Shrimpl's own updates from GitHub (R14). |
 
 - R2.6 Tiles: the layout switch shows the apps as tiles instead of rows, and the choice is kept.
   - Tiles flow three across on phones (at least 100 dp wide, 8 dp apart, 12 dp in from the sides),
@@ -483,12 +483,12 @@ binary translation) on any device.
     other app can use the shell's permissions through it.
   - **Root:** `su -c pm install -S` with the APK piped in; `pm uninstall` for uninstalls.
 - R6.2 Settings has one Method choice: System (default; every install asks for confirmation),
-  Shevery (silent, through ADB) or Root (silent, through superuser), described in R2.5. The Google
+  Shizuku (the Shevery method, silent, through ADB) or Root (silent, through superuser), described in R2.5. The Google
   Play build has only System, so Settings has no Install section, and a method saved by a standard
   build it replaced becomes System (R12.8).
-  - Choosing Shevery or Root shows a Request item (Request Shevery with "Asks Shevery for access",
+  - Choosing Shizuku or Root shows a Request item (Request Shizuku with "Asks Shizuku for access",
     or Request Root with no description; button Request). Success turns the button into Success (green); failure shows "Failed to
-    acquire root" / "Failed to acquire Shevery" in red and the button becomes Retry (red). The button keeps
+    acquire root" / "Failed to acquire Shizuku" in red and the button becomes Retry (red). The button keeps
     one size in every state, a spinner in its centre while the request runs, so it doesn't move.
   - If the chosen method fails at install time, Shrimpl says so and offers the system installer for
     this install.
@@ -869,12 +869,13 @@ the standard build does (R12.8); Google Play updates its build.
 
     The line, in the tone's text color, gives no reasons. Check works whatever the frequency says. The
     button keeps one size in every state, its spinner centred, so it doesn't move. Blue is the Update tone (`ui/common/Notice.kt`).
+    Under the line, a second one in the usual summary color says "Select for changelog": selecting
+    the row anywhere but its button opens the Changelog (R14.7). In the Google Play build the row has
+    no state or button, only that line, and opens the Changelog the same way (R12.8).
   - "Update check frequency", a choice: Disabled ("Never checks for updates automatically", the default), 1 hour
     ("Checks every hour"), 6 hours ("Checks every 6 hours"), 12 hours ("Checks every 12 hours"), 1 day
     ("Checks once a day") or 1 week ("Checks once a week").
   - Choosing an interval, or Check, asks for the notification permission when Shrimpl lacks it.
-  - "Changelog" ("Shows what changed in the last several releases"), last, in every build, the Google Play one too:
-    selecting it opens the Changelog (R14.7).
 - R14.4 Home shows an Info notice for a release found and not dismissed: "Shrimpl <version> is
   available on GitHub. Update to get the latest fixes and features.", with Update and Dismiss
   (R3.3), above the apps or above the empty state. Dismiss hides it until a newer release.
@@ -896,7 +897,7 @@ the standard build does (R12.8); Google Play updates its build.
   opening one closes the one that was open; the open card takes the higher container color. A card's
   header is a 56 dp button that screen readers hear as expanded or collapsed. It shows by itself the
   first time Shrimpl opens after an update that brought releases newer than the last version whose
-  notes it showed, once per update: Done or dismissing records the version. About's Changelog row
+  notes it showed, once per update: Done or dismissing records the version. About's version row
   (R14.3) opens it at any time, and closing it there records nothing. A first install doesn't show it
   (Android's first install and last update times are equal) and starts from its own version; an
   update from a version before this feature counts the newest release as new. `## Unreleased` counts

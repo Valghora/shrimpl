@@ -183,6 +183,8 @@ fun SettingsItem(
     modifier: Modifier = Modifier,
     summary: String? = null,
     summaryColor: Color? = null,
+    /** A second line under [summary] in the usual summary color, whatever [summaryColor] is. */
+    detail: String? = null,
     error: String? = null,
     errorColor: Color = Tone.ERROR.text,
     hint: String? = null,
@@ -234,6 +236,7 @@ fun SettingsItem(
             summary?.takeIf(String::isNotEmpty)?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = summaryColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             when {
                 error != null -> Text(error, style = MaterialTheme.typography.bodyMedium, color = errorColor)
                 hint != null -> Text(

@@ -8,6 +8,8 @@
 
 ### Changed
 
+- In Settings, selecting Shrimpl's version opens the changelog. The separate Changelog item is gone.
+- The Shevery install method is now called Shizuku.
 - Stay connected, Pause when the screen is off and Pause in battery saver now have their own Power section on an app's edit page, after Behavior.
 - Section titles in Settings, on an app's edit page and in App options are larger and have an icon.
 - App options now has switches with a check or a cross and menus like Shrimpl's, and its options stand out from the panel's background. Update your apps to get this.

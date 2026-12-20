@@ -94,11 +94,11 @@ class ChangelogNotesTest {
     }
 
     @Test
-    fun aboutOpensTheChangelogAndClosingChangesNothing() {
+    fun theVersionRowOpensTheChangelogAndClosingChangesNothing() {
         val settings = AppSettings(app)
         val seen = settings.notesSeen
         compose.setContent { ShrimplTheme(ThemeSetting.DARK) { SettingsScreen(inPane = false, onBack = {}) } }
-        compose.onNodeWithText(string(R.string.about_changelog_detail)).performScrollTo().performClick()
+        compose.onNodeWithText(string(R.string.about_select_for_changelog), useUnmergedTree = true).performScrollTo().performClick()
         compose.onNode(hasText(string(R.string.changelog_title)) and isHeading()).assertExists()
         compose.onNode(hasClickAction() and hasStateDescription(string(R.string.state_expanded))).assertExists()
         compose.onNodeWithText(string(R.string.action_done)).performClick()
