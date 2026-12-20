@@ -61,7 +61,7 @@ fun ChangelogSheet(releases: List<Changelog.Release>, version: String, onDone: (
             confirmButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.action_done)) } },
         )
     } else {
-        ModalBottomSheet(onDismissRequest = onDone) {
+        ModalBottomSheet(onDismissRequest = onDone, containerColor = sheetColor()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).navigationBarsPadding()) {
                 Text(
                     title,

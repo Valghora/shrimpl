@@ -102,8 +102,7 @@ object AppOptionsPanel {
     }
 
     private fun dialog(context: Context, sections: List<OptionSection>): Dialog {
-        val body = body(context, sections, com.google.android.material.R.attr.colorSurfaceContainer)
-        // On the page's surface, as Shrimpl's settings are, not the dialog's usual higher one.
+        val body = body(context, sections, com.google.android.material.R.attr.colorSurfaceContainerHigh)
         val builder = MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_Wrapper_OptionsDialog)
             .setTitle(R.string.app_options)
             .setView(NestedScrollView(context).apply { addView(body) })
@@ -112,7 +111,6 @@ object AppOptionsPanel {
     }
 
     private fun sheet(context: Context, sections: List<OptionSection>): Dialog {
-        // On the page's surface, as Shrimpl's settings are, not the sheet's usual lower container.
         val sheet = BottomSheetDialog(context, R.style.ThemeOverlay_Wrapper_OptionsSheet)
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -121,7 +119,7 @@ object AppOptionsPanel {
                 updatePadding(left = dp(context, 24), right = dp(context, 24))
                 ViewCompat.setAccessibilityHeading(this, true)
             })
-            addView(body(context, sections, com.google.android.material.R.attr.colorSurfaceContainer))
+            addView(body(context, sections, com.google.android.material.R.attr.colorSurfaceContainerHigh))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 updatePadding(left = dp(context, 12), right = dp(context, 12), top = dp(context, 8))
@@ -273,11 +271,11 @@ object AppOptionsPanel {
         popup.isModal = true
         popup.setContentWidth(dp(context, 200))
         popup.setDropDownGravity(Gravity.END)
-        // Shrimpl's menus: 16 dp corners on a lighter surface, 8 dp above and below the items, each
-        // item's highlight its own 12 dp shape inset 6 dp from the menu's sides.
+        // Shrimpl's menus' shape: 16 dp corners, 8 dp above and below the items, each item's highlight
+        // its own 12 dp shape inset 6 dp from the menu's sides; on surfaceContainerHighest, above the rows.
         popup.setBackgroundDrawable(
             MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(context, 16).toFloat()).build()).apply {
-                fillColor = ColorStateList.valueOf(MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceContainerHigh, 0))
+                fillColor = ColorStateList.valueOf(MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceContainerHighest, 0))
                 setPadding(0, dp(context, 8), 0, dp(context, 8))
             },
         )
@@ -286,8 +284,9 @@ object AppOptionsPanel {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
                 (super.getView(position, convertView, parent) as TextView).apply {
                     minHeight = dp(context, 48)
-                    setPaddingRelative(dp(context, 18), 0, dp(context, 18), 0)
+                    // The background first: setting it resets the padding to the highlight's 6 dp inset.
                     background = menuItemHighlight(context)
+                    setPaddingRelative(dp(context, 18), 0, dp(context, 18), 0)
                     setTextAppearance(resolve(context, com.google.android.material.R.attr.textAppearanceBodyLarge))
                     setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface))
                     val check = if (position == selected) R.drawable.ic_check else 0

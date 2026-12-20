@@ -11,14 +11,15 @@
         <item name="android:minWidth">0dp</item>
     </style>
 
-    <!-- T5.8: App options sits on the page's surface, as Shrimpl's settings do, its items on
-         surfaceContainer above it. -->
+    <!-- T5.8: App options sits on surfaceContainer, its items a tone above it. Not
+         colorSurface: Material lightens a surface-colored sheet with the primary color, which in a
+         monochrome theme makes it the items' own grey. -->
     <style name="ThemeOverlay.Wrapper.OptionsSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/Widget.Wrapper.OptionsSheet</item>
     </style>
 
     <style name="Widget.Wrapper.OptionsSheet" parent="Widget.Material3.BottomSheet.Modal">
-        <item name="backgroundTint">?attr/colorSurface</item>
+        <item name="backgroundTint">?attr/colorSurfaceContainer</item>
     </style>
 
     <style name="ThemeOverlay.Wrapper.OptionsDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
@@ -26,7 +27,7 @@
     </style>
 
     <style name="Widget.Wrapper.OptionsDialog" parent="MaterialAlertDialog.Material3">
-        <item name="backgroundTint">?attr/colorSurface</item>
+        <item name="backgroundTint">?attr/colorSurfaceContainer</item>
     </style>
 
     <!-- T6.21: what the WebView reports to the page as prefers-color-scheme, for the app's Dark mode;
