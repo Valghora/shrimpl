@@ -335,6 +335,14 @@ class DiscoveryRulesTest {
     }
 
     @Test
+    fun themeColorIsTheManifestsElseTheLightMeta() {
+        val page = PageInfo(themeColors = listOf(ThemeColor("#111111", "(prefers-color-scheme: dark)"), ThemeColor("#fafafa")))
+        assertEquals("#336699", Discovery.themeColor(page, manifest("""{"theme_color":"#336699"}""")))
+        assertEquals("#FAFAFA", Discovery.themeColor(page, manifest("{}")))
+        assertNull(Discovery.themeColor(PageInfo(), manifest("{}")))
+    }
+
+    @Test
     fun brandColorPrefersColorfulSiteColors() {
         val letter = IconChoice.Letter('A', "x", Confidence.LOW)
         val empty = manifest("{}")

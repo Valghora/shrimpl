@@ -183,6 +183,8 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
   Pausing the test clock, `setInTouchMode(true)` and turning off initial focus
   (`ComposeUiFlags.isInitialFocusOnFocusableAvailable`) don't help. Tests change values through
   switches and menus instead; dialog drafts surviving recreation are tested on the emulator (`DialogDraftTest`).
+  A dialog's body can be tested on its own when it is its own composable, as the color dialog's
+  `ColorPicker` is (`ColorDialogTest`); the dialog around it is `ColorDialogFlowTest` on the emulator.
 - Coverage: debug builds set `enableUnitTestCoverage`, so
   `./gradlew :shrimpl:createStandardDebugUnitTestCoverageReport` writes a JaCoCo report of the unit and
   Robolectric tests to `shrimpl/build/reports/coverage/test/standard/debug/` (and likewise for `play`). JaCoCo has to include classes

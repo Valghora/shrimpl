@@ -9,6 +9,7 @@ import com.valghora.shrimpl.install.InstallResult
 import com.valghora.shrimpl.install.Installer
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.core.records.LiveSettings
+import com.valghora.shrimpl.core.records.SiteColors
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -250,5 +251,5 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         _message.value = null
     }
 
-    private fun draftOf(record: WebAppRecord) = WebAppDraft(ProfileForm.from(record.profile, container.largeOrPc), record.iconOptions)
+    private fun draftOf(record: WebAppRecord) = WebAppDraft(ProfileForm.from(record.profile, container.largeOrPc), record.iconOptions, siteColors = record.siteColors ?: SiteColors())
 }
