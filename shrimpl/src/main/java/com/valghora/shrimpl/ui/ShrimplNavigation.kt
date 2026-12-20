@@ -121,18 +121,27 @@ fun ShrimplNavigation(shortcuts: Flow<AppShortcut>, sharingScreen: Boolean = fal
         }
     }
 
+    val motion = rememberPageMotion()
     NavDisplay(
         backStack = backStack,
         modifier = Modifier.background(paneBackground()),
         onBack = { backStack.removeLastOrNull() },
         entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
         sceneStrategies = listOf(listDetail),
+        transitionSpec = { motion.forward },
+        popTransitionSpec = { motion.back },
+        predictivePopTransitionSpec = { motion.back },
         entryProvider = entryProvider {
             val listPane = ListDetailSceneStrategy.listPane(
                 detailPlaceholder = {
                     PaneCard(twoPane, PaneSide.END) { DetailPlaceholder(onCreate = { show(CreateKey) }) }
                 },
             )
+            val detailPane = ListDetailSceneStrategy.detailPane()
+            // A detail page beside the list slides in over the pane's last page (R1.1).
+            val detailCard: @Composable (@Composable () -> Unit) -> Unit = { page ->
+                PaneCard(twoPane, PaneSide.END) { SlideInOnce(twoPane, motion.swap, page) }
+            }
             entry<HomeKey>(metadata = listPane) {
                 PaneCard(twoPane, PaneSide.START) {
                     val detail = backStack.lastOrNull()
@@ -147,16 +156,16 @@ fun ShrimplNavigation(shortcuts: Flow<AppShortcut>, sharingScreen: Boolean = fal
                     )
                 }
             }
-            entry<EditKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-                PaneCard(twoPane, PaneSide.END) {
+            entry<EditKey>(metadata = detailPane) { key ->
+                detailCard {
                     EditScreen(
                         appId = key.appId,
                         onBack = { backStack.remove(key) },
                     )
                 }
             }
-            entry<CreateKey>(metadata = ListDetailSceneStrategy.detailPane()) {
-                PaneCard(twoPane, PaneSide.END) {
+            entry<CreateKey>(metadata = detailPane) {
+                detailCard {
                     CreateScreen(
                         onClose = { backStack.remove(CreateKey) },
                         onBackUpKey = {
@@ -166,8 +175,8 @@ fun ShrimplNavigation(shortcuts: Flow<AppShortcut>, sharingScreen: Boolean = fal
                     )
                 }
             }
-            entry<SettingsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
-                PaneCard(twoPane, PaneSide.END) {
+            entry<SettingsKey>(metadata = detailPane) {
+                detailCard {
                     SettingsScreen(inPane = twoPane, onBack = { backStack.remove(SettingsKey) })
                 }
             }

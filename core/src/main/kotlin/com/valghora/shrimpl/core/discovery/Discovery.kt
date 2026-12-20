@@ -20,6 +20,8 @@ data class Draft(
     val internalDomains: Field<List<String>>,
     /** The site's brand color, for the icon background. */
     val iconBackground: Field<String>,
+    /** The site's theme color, `#RRGGBB`, or null when it declares none; what reset gives the custom header color (R3.3). */
+    val themeColor: String? = null,
     val allowMicrophone: Field<Boolean>,
     val allowCamera: Field<Boolean>,
     val allowNotifications: Field<Boolean>,
@@ -260,6 +262,7 @@ object Discovery {
 
         // ----- Brand color, for the icon background -----
         val iconBackground = brandColor(icon, page, manifest)
+        val themeColor = themeColor(page, manifest)
 
         // ----- Capabilities -----
         val signals = d.signals
@@ -315,6 +318,7 @@ object Discovery {
             startUrl = start,
             internalDomains = internalDomains,
             iconBackground = iconBackground,
+            themeColor = themeColor,
             allowMicrophone = microphone,
             allowCamera = camera,
             allowNotifications = notifications,
@@ -350,6 +354,10 @@ object Discovery {
         }
         return Field(DEFAULT_BRAND, "default (no brand color found)", Confidence.LOW)
     }
+
+    /** The site's light theme color: the web manifest's `theme_color`, else the page's theme-color meta; null when neither parses. */
+    internal fun themeColor(page: PageInfo, manifest: JsonObject): String? =
+        Colors.parse(manifest.string("theme_color")) ?: Colors.parse(page.themeColors.firstOrNull { "dark" !in it.media }?.color)
 
     private const val CSS_VARIABLE = "CSS variable "
     private const val BUTTON_SOURCE = "button background"

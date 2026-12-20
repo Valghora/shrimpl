@@ -109,6 +109,12 @@ binary translation) on any device.
     settings (R2.5), each replacing the previous one. The list is always one Back away: Back closes
     what the detail pane shows and leaves it empty; it doesn't leave Shrimpl. Every page in the
     detail pane has a back arrow, which closes it (R3.5).
+  - Pages slide, in Material's forward and backward motion on its default spatial spring. With one
+    pane, an opened page slides in from the end edge over the page it leaves, which moves a quarter
+    of its width toward the start; Back runs it in reverse, and the predictive back gesture follows
+    the finger. With two panes the list stays still and a new page slides in from the end of the
+    detail pane. Directions are mirrored in right-to-left languages; with the system's Remove
+    animations, pages switch at once.
   - Empty states. With nothing open, the detail pane says to pick an app, or with none yet "Provide
     a website, get a custom app." with *Shrimpl as that!* in italics on its own line, and offers New
     app (R2.4). Empty-state text is exactly centered in each pane, so the two panes line up. With one
@@ -329,6 +335,17 @@ binary translation) on any device.
     arrow, Signing a key and About an info circle.
   - Each item shows its value (summary, switch, menu value or color swatch); text, color, domain and
     window size values open dialogs. Nothing is collapsed.
+  - The color dialog has three tabs in a connected button group (one choice, each button read as a
+    radio button), opening on Spectrum: Spectrum, hue across and white through the full color to black
+    down; Swatches, 12 by 10, grays on top and then each hue from pale to deep, read by name and shade
+    ("Blue, shade 4"); and Sliders, hue, saturation and brightness with their values. Spectrum and
+    Swatches each take a tap or drag anywhere on them, so the whole area is their touch target, and
+    arrow keys move the choice. Under every tab: a circle of the current color beside the new one,
+    the hex field as a pill, and a round reset button the field's height, as on Create (R3.1). Reset
+    sets the color found on the site when the app was created (the brand color for Background color,
+    the theme color for Custom header color, R11.1), Shrimpl's default for an app created before these
+    were kept, and the automatic black or white for Glyph color; it is off while the color is already
+    that. The buttons are Cancel and Okay.
   - Each section has one wrap line for its items' text (description, error, discovery hint): 24 dp
     before the widest value, switch or chevron of any of its items, so no description runs into one
     and the section's text has one right edge. The line is measured, not fixed, so a longer value or
@@ -614,7 +631,10 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     square PNGs of at most 512 px next to the record (unused ones deleted on save), and the icon the
     last build used;
   - the package name, the build number, the template version it was built with, and created and
-    updated times.
+    updated times;
+  - the colors discovery found on the site when the app was created (its brand color and theme
+    color), which the color dialog's reset button returns to (R3.3); a record saved before they were
+    kept has none.
 
   Older profiles and records are upgraded when read.
 - R11.2 The app ID comes from the name (lowercase letters and digits, starting with a letter),

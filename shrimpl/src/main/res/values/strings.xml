@@ -231,7 +231,7 @@
     <string name="window_size">%1$s × %2$s dp</string>
     <string name="field_hex_color">Hex color</string>
     <string name="field_domains_detail">Links to these domains and their subdomains open in the app; others open in the browser. Select a domain to remove it.</string>
-    <string name="action_ok">OK</string>
+    <string name="action_ok">Okay</string>
     <string name="install_method">Method</string>
     <string name="install_shevery_detail">Installs silently through Shizuku/Shevery</string>
     <string name="install_root_detail">Installs silently with root access</string>
@@ -306,26 +306,31 @@
     <!-- TalkBack's name for a long-press on an app in the list: it opens the app's menu. -->
     <string name="action_show_options">Show options</string>
     <!-- The preset colors of the color dialog, as TalkBack reads them. -->
+    <string name="color_tab_spectrum">Spectrum</string>
+    <string name="color_tab_swatches">Swatches</string>
+    <string name="color_tab_sliders">Sliders</string>
+    <string name="color_hue">Hue</string>
+    <string name="color_saturation">Saturation</string>
+    <string name="color_brightness">Brightness</string>
+    <!-- A swatch as a screen reader names it: a color's name and its shade, counted from the palest. -->
+    <string name="color_swatch">%1$s, shade %2$d</string>
+    <!-- The color dialog's circle: the color before and the one chosen now. -->
+    <string name="color_compare">Was %1$s, now %2$s</string>
+    <string name="action_reset_color">Use the site\'s color</string>
+    <string name="action_reset_auto">Use the automatic color</string>
     <string name="color_red">Red</string>
-    <string name="color_pink">Pink</string>
-    <string name="color_purple">Purple</string>
-    <string name="color_deep_purple">Deep purple</string>
-    <string name="color_indigo">Indigo</string>
-    <string name="color_blue">Blue</string>
-    <string name="color_light_blue">Light blue</string>
-    <string name="color_cyan">Cyan</string>
-    <string name="color_teal">Teal</string>
-    <string name="color_green">Green</string>
-    <string name="color_light_green">Light green</string>
-    <string name="color_amber">Amber</string>
     <string name="color_orange">Orange</string>
-    <string name="color_deep_orange">Deep orange</string>
-    <string name="color_brown">Brown</string>
-    <string name="color_blue_grey">Blue grey</string>
-    <string name="color_white">White</string>
-    <string name="color_grey">Grey</string>
-    <string name="color_dark_grey">Dark grey</string>
-    <string name="color_black">Black</string>
+    <string name="color_amber">Amber</string>
+    <string name="color_yellow">Yellow</string>
+    <string name="color_lime">Lime</string>
+    <string name="color_green">Green</string>
+    <string name="color_teal">Teal</string>
+    <string name="color_cyan">Cyan</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_indigo">Indigo</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_pink">Pink</string>
+    <string name="color_gray">Gray</string>
     <!-- The home screen's layout switch (R2.2). -->
     <string name="action_show_tiles">Show as tiles</string>
     <string name="action_show_list">Show as list</string>

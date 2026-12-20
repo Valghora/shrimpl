@@ -22,6 +22,7 @@ import com.valghora.shrimpl.core.profile.resolvedIconForeground
 import com.valghora.shrimpl.core.records.BuilderIdentity
 import com.valghora.shrimpl.core.records.EmbeddedRecord
 import com.valghora.shrimpl.core.records.IconOptions
+import com.valghora.shrimpl.core.records.SiteColors
 import com.valghora.shrimpl.core.records.WebAppRecord
 import java.io.File
 import kotlin.coroutines.coroutineContext
@@ -30,12 +31,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
-/** What to build: settings, icon options, images that are new or changed (by file name), and the existing record. */
+/**
+ * What to build: settings, icon options, images that are new or changed (by file name), and the
+ * existing record; for a new app, the [siteColors] discovery found (R3.3), which the record keeps.
+ */
 class BuildRequest(
     val profile: Profile,
     val icons: IconOptions,
     val newImages: Map<String, ByteArray>,
     val existing: WebAppRecord?,
+    val siteColors: SiteColors? = null,
 )
 
 /**
@@ -127,7 +132,7 @@ class WebAppFactory(
                 InstallResult.Success -> {
                     val now = System.currentTimeMillis()
                     val record = request.existing?.installed(profile, request.icons, buildNumber, template.version, built.signerFingerprint, now)
-                        ?: WebAppRecord.create(profile, request.icons, template.version, built.signerFingerprint, now)
+                        ?: WebAppRecord.create(profile, request.icons, template.version, built.signerFingerprint, now, request.siteColors)
                     store.save(record, request.newImages)
                     BuildOutcome.Installed(record)
                 }

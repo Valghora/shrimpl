@@ -37,6 +37,25 @@ class RecordsAndFormTest {
     // ----- Records -----
 
     @Test
+    fun siteColorsAreKeptForReset() {
+        val found = SiteColors(iconBackground = "#5865F2", header = "#FFFFFF")
+        val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100, siteColors = found)
+        assertEquals(record, WebAppRecord.decode(WebAppRecord.encode(record)))
+        // A rebuild keeps them; a record saved before they were kept has none.
+        assertEquals(found, record.installed(profile, record.iconOptions, 2, 1, "AA", 200).siteColors)
+        val older = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100)
+        assertNull(WebAppRecord.decode(WebAppRecord.encode(older)).siteColors)
+        assertEquals("#5865F2", found.iconBackgroundOrDefault)
+        assertEquals("#FFFFFF", found.headerOrDefault)
+        assertEquals(com.valghora.shrimpl.core.discovery.Discovery.DEFAULT_BRAND, SiteColors().iconBackgroundOrDefault)
+        assertEquals(Profile.DEFAULT_HEADER_COLOR, SiteColors().headerOrDefault)
+        val draft = WebAppDraft.create(ProfileForm.from(profile), null, null, found)
+        assertEquals(found, draft.siteColors)
+        assertFalse(draft == draft.copy(siteColors = SiteColors()))
+        assertFalse(draft.hashCode() == draft.copy(siteColors = SiteColors()).hashCode())
+    }
+
+    @Test
     fun recordRoundTripAndBuildNumbers() {
         val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100)
         assertEquals(1, record.buildNumber)
