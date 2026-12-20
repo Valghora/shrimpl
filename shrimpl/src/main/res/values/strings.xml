@@ -82,7 +82,6 @@
 
     <!-- Form -->
     <string name="section_identity">Identity</string>
-    <string name="section_icon">Icon</string>
     <string name="section_permissions">Permissions</string>
     <string name="section_appearance">Appearance</string>
     <string name="field_name">Name</string>

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -188,6 +189,19 @@ class EditChangesTest {
         assertTrue(exists(string(R.string.field_pause_screen_off_detail)))
         assertFalse(exists(string(R.string.field_pause_screen_off_needs)))
         assertTrue("the change waits for Save", saveShown)
+    }
+
+    /** R3.3: the icon options are in Identity, after Domains and before Appearance; there is no Icon section. */
+    @Test
+    fun theIconIsPartOfIdentity() {
+        openSquoosh()
+        val website = compose.onAllNodes(hasText(string(R.string.icon_option_website))).onFirst()
+        website.performScrollTo()
+        val top = { text: String -> compose.onAllNodes(hasText(text)).onFirst().getUnclippedBoundsInRoot().top }
+        val tiles = top(string(R.string.icon_option_website))
+        assertTrue("not after Domains", tiles > top(string(R.string.field_domains)))
+        assertTrue("not before Appearance", tiles < top(string(R.string.section_appearance)))
+        assertFalse("an Icon section remains", exists("Icon"))
     }
 
     /**

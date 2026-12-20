@@ -1,5 +1,9 @@
 package com.valghora.shrimpl.ui.common
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +21,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -91,7 +99,8 @@ data class Notice(val kind: Kind, val text: String, val openInBrowser: String? =
  * buttons sit in a row under the text, 12 dp from it and from the card's bottom, Dismiss inset as far
  * from the card's end as the text is from its start. Below 480 dp [action] sits under the start of
  * the text; from 480 dp it sits beside Dismiss, so the buttons stay together on wide cards. A dismissable card also goes when swiped left or right; the Dismiss
- * button is the way for keyboards, mice and accessibility services.
+ * button is the way for keyboards, mice and accessibility services. [onDismiss] runs once the card has
+ * shrunk away.
  */
 @Composable
 fun NoticeCard(
@@ -104,13 +113,23 @@ fun NoticeCard(
         NoticeContent(notice, modifier, null, action)
         return
     }
-    val swipe = rememberSwipeToDismissBoxState()
-    SwipeToDismissBox(
-        state = swipe,
-        backgroundContent = {},
-        modifier = modifier,
-        onDismiss = { onDismiss() },
-    ) { NoticeContent(notice, Modifier, onDismiss, action) }
+    // A dismissed card shrinks away with its [modifier]'s spacing before it is gone, so what follows
+    // slides up into its place rather than jumping.
+    val shown = remember { MutableTransitionState(true) }
+    val latestOnDismiss by rememberUpdatedState(onDismiss)
+    if (!shown.currentState && shown.isIdle) {
+        LaunchedEffect(Unit) { latestOnDismiss() }
+    }
+    val leave = { shown.targetState = false }
+    AnimatedVisibility(shown, exit = shrinkVertically() + fadeOut()) {
+        val swipe = rememberSwipeToDismissBoxState()
+        SwipeToDismissBox(
+            state = swipe,
+            backgroundContent = {},
+            modifier = modifier,
+            onDismiss = { leave() },
+        ) { NoticeContent(notice, Modifier, leave, action) }
+    }
 }
 
 @Composable

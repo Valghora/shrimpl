@@ -111,14 +111,12 @@ fun ProfileFormFields(
     val update: FormUpdate = remember { { change -> latestOnChange(latestDraft.withForm(change(latestDraft.form))) } }
     // Images not yet saved are in the draft; the rest are read from the stored record.
     val loadImage: (String) -> ByteArray = { file -> draft.newImages[file] ?: requireNotNull(storedImage) { "no image $file" }(file) }
-    val icon: @Composable () -> Unit = { IconSection(draft, onChange, loadImage, storedVersion, result::errorFor, hints) }
     val sections: @Composable () -> Unit = {
         Notes(notes)
         IdentitySection(
             form.name, form.startUrl, form.internalDomains, error("name"), error("startUrl"), error("internalDomains"),
             hints["name"], hints["startUrl"], update,
-        )
-        icon()
+        ) { IconItems(draft, onChange, loadImage, storedVersion, result::errorFor, hints) }
         AppearanceSection(form.headerMode, form.headerColor, error("headerColor"), form.darkMode, form.hiddenElements, update)
         BehaviorSection(form.userAgentMode, form.nativeContextMenu, form.pullToRefresh, form.adBlocking, form.hideAppBanners, update)
         PowerSection(form.stayConnected, form.pauseWhenScreenOff, form.pauseOnPowerSave, update)
@@ -169,11 +167,11 @@ private fun Notes(notes: List<Notice>) {
 }
 
 /**
- * One tile per icon option (R10.1), then the selected option's settings: Glyph and Background color for
- * Brand, Fill icon canvas for a website image, Background color for Custom.
+ * Identity's icon items: one tile per icon option (R10.1), then the selected option's settings: Glyph
+ * and Background color for Brand, Fill icon canvas for a website image, Background color for Custom.
  */
 @Composable
-private fun IconSection(
+private fun IconItems(
     draft: WebAppDraft,
     onChange: (WebAppDraft) -> Unit,
     loadImage: (String) -> ByteArray,
@@ -185,40 +183,38 @@ private fun IconSection(
     val icons = draft.icons
     fun changeForm(newForm: ProfileForm) = onChange(draft.withForm(newForm))
     var picking by rememberSaveable { mutableStateOf(false) }
-    SettingsSection(stringResource(R.string.section_icon), R.drawable.ic_section_icon) {
-        IconTiles(
-            icons = icons,
-            background = form.iconBackground,
-            foreground = form.iconForeground,
-            newImages = draft.newImages,
-            storedVersion = storedVersion,
-            loadImage = loadImage,
-            onSelect = { onChange(draft.select(it)) },
-            onCustom = { picking = true },
+    IconTiles(
+        icons = icons,
+        background = form.iconBackground,
+        foreground = form.iconForeground,
+        newImages = draft.newImages,
+        storedVersion = storedVersion,
+        loadImage = loadImage,
+        onSelect = { onChange(draft.select(it)) },
+        onCustom = { picking = true },
+    )
+    val brand = icons.selected == IconOptions.Option.BRAND && icons.brand != null
+    val custom = icons.selected == IconOptions.Option.CUSTOM && icons.custom != null
+    if (brand) {
+        ColorItem(
+            stringResource(R.string.field_icon_foreground), form.iconForeground, { changeForm(form.copy(iconForeground = it)) },
+            error("iconForeground"), emptyLabel = stringResource(R.string.field_auto_contrast),
         )
-        val brand = icons.selected == IconOptions.Option.BRAND && icons.brand != null
-        val custom = icons.selected == IconOptions.Option.CUSTOM && icons.custom != null
-        if (brand) {
-            ColorItem(
-                stringResource(R.string.field_icon_foreground), form.iconForeground, { changeForm(form.copy(iconForeground = it)) },
-                error("iconForeground"), emptyLabel = stringResource(R.string.field_auto_contrast),
-            )
-        }
-        if (icons.selected == IconOptions.Option.WEBSITE && icons.website.kind == IconRecord.Kind.IMAGE) {
-            SwitchItem(
-                stringResource(R.string.field_fill_canvas),
-                icons.website.maskable,
-                { onChange(draft.withWebsiteFill(it)) },
-                summary = stringResource(R.string.field_fill_canvas_detail),
-            )
-        }
-        // The background shows behind the brand glyph and around a custom image.
-        if (brand || custom) {
-            ColorItem(
-                stringResource(R.string.field_icon_background), form.iconBackground, { changeForm(form.copy(iconBackground = it)) },
-                error("iconBackground"), hints["iconBackground"],
-            )
-        }
+    }
+    if (icons.selected == IconOptions.Option.WEBSITE && icons.website.kind == IconRecord.Kind.IMAGE) {
+        SwitchItem(
+            stringResource(R.string.field_fill_canvas),
+            icons.website.maskable,
+            { onChange(draft.withWebsiteFill(it)) },
+            summary = stringResource(R.string.field_fill_canvas_detail),
+        )
+    }
+    // The background shows behind the brand glyph and around a custom image.
+    if (brand || custom) {
+        ColorItem(
+            stringResource(R.string.field_icon_background), form.iconBackground, { changeForm(form.copy(iconBackground = it)) },
+            error("iconBackground"), hints["iconBackground"],
+        )
     }
     if (picking) {
         CustomIconSheet(onPicked = { bytes, maskable, origin -> onChange(draft.withCustomIcon(bytes, maskable, origin)) }, onDismiss = { picking = false })
@@ -228,7 +224,7 @@ private fun IconSection(
 /** Applies a change to the form: the sections' one callback. */
 private typealias FormUpdate = ((ProfileForm) -> ProfileForm) -> Unit
 
-/** The app's name and where it lives: start address and internal domains. */
+/** The app's name, where it lives (start address and internal domains), then its [icon] items. */
 @Composable
 private fun IdentitySection(
     name: String,
@@ -240,6 +236,7 @@ private fun IdentitySection(
     nameHint: String?,
     startUrlHint: String?,
     update: FormUpdate,
+    icon: @Composable () -> Unit,
 ) {
     var editingDomains by rememberSaveable { mutableStateOf(false) }
     SettingsSection(stringResource(R.string.section_identity), R.drawable.ic_section_identity) {
@@ -254,6 +251,7 @@ private fun IdentitySection(
             summary = internalDomains.joinToString(", "),
             error = domainsError,
         )
+        icon()
     }
     if (editingDomains) {
         DomainsDialog(internalDomains, onDone = { domains ->
