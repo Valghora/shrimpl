@@ -15,6 +15,7 @@ Shrimpl is a PWA generator and manager. Provide a website and it will pick a nam
 - **Desktop-class apps:** each app gets its own windows, launcher icon and dock pin, keyboard shortcuts, notifications, downloads and file access.
 - **Customize everything:** brand glyphs, icon packs and themed icons, plus headers that follow your system theme, the site's colors or a color you choose.
 - **Ad blocking:** blocks ads in any app, with an optional Strict level that blocks trackers too. Ad spaces are hidden, ad popups are closed, and the block lists stay up to date on their own. A separate switch hides the banners and popups that push a site's own app.
+- **Element hiding:** hide any part of a site you don't want to see, and it stays hidden on every visit.
 - **Dark mode:** shows any site in dark mode, using its own dark design where it has one, or Dark Reader when it doesn't.
 - **Edit anytime:** change anything later and keep your sign-ins and data intact.
 - **Stays current:** Shrimpl checks for its own updates on your schedule and keeps your apps updated as Shrimpl improves.
@@ -59,6 +60,7 @@ Shrimpl puts you back in control:
 - **Change anything later.** Rename, recolor or re-icon an app at any time; it updates in place and stays signed in.
 - **Every app stands alone.** Each site becomes its own Android app, with its own storage and sign-ins, its own windows, its own entry in recents and its own pin on the dock.
 - **It works around the site.** When a site has no web manifest, Shrimpl finds a name, icon and colors from the page itself. When a site sends you to the Play Store, the app switches to the desktop site instead.
+- **Clean up any site.** Hide the parts of a page you never use, such as a sidebar, a cookie notice or a promo, and they stay hidden on every visit.
 
 ## Limitations
 
