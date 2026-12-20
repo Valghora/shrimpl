@@ -29,7 +29,7 @@ class AppOptionsLookTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             var panel: Dialog? = null
             scenario.onActivity { activity ->
-                val section = OptionSection("Page", listOf(OptionSwitch("Switch", true) {}))
+                val section = OptionSection("Page", R.drawable.ic_section_page, listOf(OptionSwitch("Switch", true) {}))
                 panel = AppOptionsPanel.show(activity, listOf(section))
             }
             instrumentation.waitForIdleSync()

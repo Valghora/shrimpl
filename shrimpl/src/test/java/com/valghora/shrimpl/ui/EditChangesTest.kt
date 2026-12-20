@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -168,7 +169,7 @@ class EditChangesTest {
     }
 
     /**
-     * R1.6, R3.3, T8.5: Stay connected is a switch in Behavior, off by default; Pause when the screen is
+     * R1.6, R3.3, T8.5: Stay connected is a switch in Power, off by default; Pause when the screen is
      * off, on, is greyed out until it is on, and says so.
      */
     @Test
@@ -187,6 +188,22 @@ class EditChangesTest {
         assertTrue(exists(string(R.string.field_pause_screen_off_detail)))
         assertFalse(exists(string(R.string.field_pause_screen_off_needs)))
         assertTrue("the change waits for Save", saveShown)
+    }
+
+    /**
+     * R3.3: Power follows Behavior and holds Stay connected, Pause when the screen is off and Pause in
+     * battery saver, in that order, before Window.
+     */
+    @Test
+    fun powerFollowsBehaviorWithItsThreeSwitches() {
+        openSquoosh()
+        compose.onNode(hasText(string(R.string.section_power))).performScrollTo()
+        val tops = listOf(
+            R.string.field_app_banners, R.string.section_power, R.string.field_stay_connected,
+            R.string.field_pause_screen_off, R.string.field_pause_power_save, R.string.section_window,
+        ).map { label -> string(label) to compose.onNode(hasText(string(label))).getUnclippedBoundsInRoot().top }
+        tops.zipWithNext().forEach { (above, below) -> assertTrue("${above.first} not above ${below.first}", above.second < below.second) }
+        compose.onNode(hasText(string(R.string.section_power)) and isHeading()).assertExists()
     }
 
     /** R1.6: Custom header color is greyed out unless Header color is Custom, and says what to set. */

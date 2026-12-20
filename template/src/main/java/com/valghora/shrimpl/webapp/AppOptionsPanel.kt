@@ -16,6 +16,7 @@ import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.annotation.DrawableRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.ListPopupWindow
 import androidx.core.graphics.drawable.toDrawable
@@ -61,8 +62,11 @@ class OptionMenu(
  */
 class OptionZoom(val title: String, val zoom: Int, val change: (Int) -> Int) : PanelOption
 
-/** A group of the panel's rows under its [title], as Shrimpl's edit page groups its items. */
-class OptionSection(val title: String, val options: List<PanelOption>)
+/**
+ * A group of the panel's rows under its [title], as Shrimpl's edit page groups its items, with the
+ * decorative [icon] (a drawable resource) before the title.
+ */
+class OptionSection(val title: String, @DrawableRes val icon: Int, val options: List<PanelOption>)
 
 /**
  * The App options panel (docs/TEMPLATE_SPEC.md T5.8): the app's own options, which apply at once,
@@ -139,8 +143,14 @@ object AppOptionsPanel {
             orientation = LinearLayout.VERTICAL
             updatePadding(left = dp(context, 16), right = dp(context, 16))
             sections.filter { it.options.isNotEmpty() }.forEach { section ->
-                addView(text(context, section.title, com.google.android.material.R.attr.textAppearanceTitleSmall).apply {
-                    setTextColor(MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary))
+                addView(text(context, section.title, com.google.android.material.R.attr.textAppearanceTitleMedium).apply {
+                    val primary = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
+                    setTextColor(primary)
+                    // A compound drawable, so a screen reader hears the title alone.
+                    setCompoundDrawablesRelativeWithIntrinsicBounds(section.icon, 0, 0, 0)
+                    TextViewCompat.setCompoundDrawableTintList(this, ColorStateList.valueOf(primary))
+                    compoundDrawablePadding = dp(context, 10)
+                    gravity = Gravity.CENTER_VERTICAL
                     updatePadding(left = dp(context, 4), top = dp(context, 24), bottom = dp(context, 12))
                     ViewCompat.setAccessibilityHeading(this, true)
                 })

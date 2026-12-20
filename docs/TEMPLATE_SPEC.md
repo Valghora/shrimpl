@@ -171,7 +171,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Titled "App options". A bottom sheet in a window narrower than 600 dp, a dialog in a wider one.
     It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is.
   - It looks like Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): each section has a heading (in the
-    primary color, heard as a heading), then its rows as one group of items 3 dp apart, the group's
+    primary color at 16 sp, after a decorative 24 dp icon in the same color 10 dp before it: a
+    browser page for Page, a no-entry sign for Blocking; heard as a heading), then its rows as one group of items 3 dp apart, the group's
     outer corners 20 dp and the inner ones 4 dp, each row at least 72 dp tall with its title and its
     control 24 dp after it. No row has a description. As a bottom sheet it opens at full height, and
     it scrolls when it doesn't fit.

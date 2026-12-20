@@ -222,6 +222,7 @@
     <!-- Settings items -->
     <string name="field_auto_contrast">Auto (black or white)</string>
     <string name="section_browser">Behavior</string>
+    <string name="section_power">Power</string>
     <string name="field_stay_connected_detail">Keeps chat, calls and audio going while the app is hidden. Shows a notification.</string>
     <string name="field_pause_screen_off_needs">Turn on Stay connected to use this</string>
     <string name="field_custom_header_needs">Set Header color to Custom to use this</string>
