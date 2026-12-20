@@ -8,6 +8,8 @@
 
 ### Changed
 
+- In Settings, selecting Shrimpl's version opens the changelog. The separate Changelog item is gone.
+- The Shevery install method is now called Shizuku.
 - Pages slide in and out instead of fading. The back gesture slides the page along with your finger.
 - The color picker has a spectrum, a grid of swatches and sliders in place of the 20 preset colors. A button beside the hex field returns to the site's own color. It works for apps created from now on; older apps return to Shrimpl's default color.
 - Dialogs say Okay instead of OK.
