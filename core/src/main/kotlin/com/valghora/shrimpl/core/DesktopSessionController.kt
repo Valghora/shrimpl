@@ -3,15 +3,20 @@ package com.valghora.shrimpl.core
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLDecoder
+import kotlin.math.abs
 
 /**
- * Platform-independent session logic: URL routing, text zoom, key bindings, context menus,
- * the wake state machine, user-agent selection, shortcut validation and color rules (docs/TEMPLATE_SPEC.md T2).
+ * Platform-independent session logic: URL routing, zoom, key bindings, context menus,
+ * the wake state machine, user-agent selection and shortcut validation (docs/TEMPLATE_SPEC.md T2); colors are [HexColor]'s.
+ *
+ * Threading: everything runs on the main thread except [classify], which WebView's network thread also
+ * calls (T6.19). [classify] reads only the volatile [config], so a change made on the main thread
+ * reaches it; anything else it comes to read must be safe to read from that thread too.
  */
 class DesktopSessionController(
     private val zoomStore: ZoomStore,
     val uaStore: UaStore,
-    private var config: SessionConfig,
+    @Volatile private var config: SessionConfig,
     fontScalePercent: Int = ZOOM_DEFAULT,
     /** Where App options keeps its switches (T5.8); callers that never show the panel keep the default. */
     private val optionStore: OptionStore = UnsavedOptions(),
@@ -26,48 +31,95 @@ class DesktopSessionController(
     fun classify(url: String): UrlClass {
         val trimmed = url.trim()
         val scheme = schemeOf(trimmed) ?: return UrlClass.BLOCKED
+        return classifyParsed(scheme) { hostOf(trimmed) }
+    }
+
+    /**
+     * [classify] for a URL already split into [scheme] and [host], as WebView hands each request over
+     * (T6.19), so the network thread doesn't parse it again.
+     */
+    fun classify(scheme: String?, host: String?): UrlClass {
+        val lowerScheme = scheme?.lowercase() ?: return UrlClass.BLOCKED
+        return classifyParsed(lowerScheme) { host?.let(::normalHost) }
+    }
+
+    private inline fun classifyParsed(scheme: String, host: () -> String?): UrlClass {
         if (scheme in PASSTHROUGH_SCHEMES) return UrlClass.PASSTHROUGH
         if (scheme != "http" && scheme != "https") return UrlClass.SPECIAL_SCHEME
-        val host = hostOf(trimmed) ?: return UrlClass.BLOCKED
+        val name = host() ?: return UrlClass.BLOCKED
+        val domains = config.domains
         return when {
-            matchesAny(host, config.internalDomains) -> UrlClass.INTERNAL
-            matchesAny(host, config.oauthDomains) -> UrlClass.OAUTH
+            domains.internal.matches(name) -> UrlClass.INTERNAL
+            domains.oauth.matches(name) -> UrlClass.OAUTH
             else -> UrlClass.EXTERNAL
         }
     }
 
-    // ----- Text zoom -----
+    // ----- Zoom -----
 
-    /** The system font size as a text zoom: what page text follows until the user zooms (T5.7). */
-    private var fontScaleZoom = fontScalePercent
+    /** The system font size as a text zoom (T5.7), to the nearest 10 %: page text always follows it. */
+    private var fontScaleZoom = snapFontScale(fontScalePercent)
 
-    var textZoom: Int = snapZoom(zoomStore.load() ?: fontScaleZoom)
+    /** The page zoom the user picked (T5.7), one of [ZOOM_LEVELS]; 100 until they zoom. */
+    var zoom: Int = snapZoom(zoomStore.load())
         private set
 
-    /** Zooms page text in by one step and saves it; returns the new zoom in percent. */
-    fun zoomIn(): Int = setZoom(textZoom + ZOOM_STEP)
+    /** Whether [zoomIn] and [zoomOut] would change [zoom]; at a limit, they don't. */
+    val canZoomIn: Boolean get() = zoom < ZOOM_LEVELS.last()
+    val canZoomOut: Boolean get() = zoom > ZOOM_LEVELS.first()
 
-    /** Zooms page text out by one step and saves it; returns the new zoom in percent. */
-    fun zoomOut(): Int = setZoom(textZoom - ZOOM_STEP)
+    /**
+     * The text zoom for a page laid out in a window-width viewport, or in a wide overview ([overview],
+     * desktop on a small screen, T6.1): the window-width page zooms whole, by its scale (T5.7), so its
+     * text follows only the font size; the overview can't, so its text takes the zoom as well.
+     */
+    fun textZoom(overview: Boolean): Int = if (overview) (fontScaleZoom * zoom + 50) / 100 else fontScaleZoom
 
-    /** Back to the system font size, which text then follows again. */
+    /** Zooms in to the next level and saves it; returns the new zoom in percent. */
+    fun zoomIn(): Int = setZoom(ZOOM_LEVELS.firstOrNull { it > zoom } ?: zoom)
+
+    /** Zooms out to the level before and saves it; returns the new zoom in percent. */
+    fun zoomOut(): Int = setZoom(ZOOM_LEVELS.lastOrNull { it < zoom } ?: zoom)
+
+    /** Back to 100 %, which is then not saved, so a later default holds. */
     fun resetZoom(): Int {
         zoomStore.clear()
-        textZoom = snapZoom(fontScaleZoom)
-        return textZoom
+        zoom = ZOOM_DEFAULT
+        return zoom
     }
 
-    /** The system font size changed to [percent]; text follows it unless the user zoomed. */
-    fun fontScaleChanged(percent: Int): Int {
-        fontScaleZoom = percent
-        if (zoomStore.load() == null) textZoom = snapZoom(percent)
-        return textZoom
+    /** The system font size changed to [percent], which page text follows (T5.7). */
+    fun fontScaleChanged(percent: Int) {
+        fontScaleZoom = snapFontScale(percent)
     }
 
+    /**
+     * Ctrl + wheel or trackpad scroll by [delta] (AXIS_VSCROLL, positive zooms in): one level per whole
+     * notch, summed across events, since trackpads send many fractional ones. Returns the new zoom when
+     * it changed, else null; a change of direction starts the sum again.
+     */
+    fun scrollZoom(delta: Float): Int? {
+        if (delta == 0f) return null
+        if (scrollSum != 0f && (scrollSum > 0f) != (delta > 0f)) scrollSum = 0f
+        scrollSum += delta
+        val notches = scrollSum.toInt()
+        if (notches == 0) return null
+        scrollSum -= notches
+        val before = zoom
+        val index = (ZOOM_LEVELS.indexOf(zoom) + notches).coerceIn(0, ZOOM_LEVELS.lastIndex)
+        val after = setZoom(ZOOM_LEVELS[index])
+        return after.takeIf { it != before }
+    }
+
+    /** Scroll toward the next zoom notch not applied yet (see [scrollZoom]). */
+    private var scrollSum = 0f
+
+    /** Sets and saves [value], a level; the current zoom again saves nothing. */
     private fun setZoom(value: Int): Int {
-        textZoom = snapZoom(value)
-        zoomStore.save(textZoom)
-        return textZoom
+        if (value == zoom) return zoom
+        zoom = value
+        zoomStore.save(zoom)
+        return zoom
     }
 
     // ----- Key resolution -----
@@ -106,8 +158,8 @@ class DesktopSessionController(
 
     /**
      * The context menu items for what was pressed (T5.5): App options first, then link actions on links
-     * and Save image on images. Elsewhere there are none, App options included, so the press reaches the
-     * page: text selection and the site's own menu.
+     * and Save image on images, then Hide element (T5.10). Elsewhere there are none, App options
+     * included, so the press reaches the page: text selection and the site's own menu.
      */
     fun contextMenuActions(hit: HitType): List<MenuAction> {
         val actions = when (hit) {
@@ -116,37 +168,39 @@ class DesktopSessionController(
             HitType.IMAGE -> listOf(MenuAction.SAVE_IMAGE)
             HitType.OTHER -> emptyList()
         }
-        return if (actions.isEmpty()) actions else listOf(MenuAction.APP_OPTIONS) + actions
+        return if (actions.isEmpty()) actions else listOf(MenuAction.APP_OPTIONS) + actions + MenuAction.HIDE_ELEMENT
     }
+
+    /** The menu on empty space (T5.5), when the page found nothing under the press: App options and Hide element (T5.10). */
+    fun emptySpaceMenuActions(): List<MenuAction> = listOf(MenuAction.APP_OPTIONS, MenuAction.HIDE_ELEMENT)
 
     // ----- App options (T5.8) -----
 
     /**
-     * The options the App options panel shows, in its order: Ad blocking (T6.19), Hide app banners
-     * (T6.22), Desktop site when the
-     * profile allows the desktop/mobile toggle ([uaToggle], T6.11), Dark mode (T6.21) and the Context
-     * menu (T5.5).
+     * The options the App options panel shows, in its order: in Page, Site layout when the profile
+     * allows the desktop/mobile toggle ([uaToggle], T6.11), Zoom (T5.7) and Dark mode (T6.21); in
+     * Blocking, Ad blocking (T6.19), Hide app banners (T6.22) and the row that opens the Hidden elements
+     * page (T5.11).
+     * The context menu (T5.5) is set on Shrimpl's edit page only.
      */
     fun appOptions(uaToggle: Boolean): List<AppOption> =
         listOfNotNull(
+            AppOption.SITE_LAYOUT.takeIf { uaToggle },
+            AppOption.ZOOM,
+            AppOption.DARK_MODE,
             AppOption.AD_BLOCKING,
             AppOption.APP_BANNERS,
-            AppOption.DESKTOP_SITE.takeIf { uaToggle },
-            AppOption.DARK_MODE,
-            AppOption.LINK_MENU,
+            AppOption.HIDDEN_ELEMENTS,
         )
-
-    /** Whether the template's context menu is on (T5.5): the panel's choice, else [profileDefault]. */
-    fun linkMenuOn(profileDefault: Boolean): Boolean = optionStore.linkMenuChoice ?: profileDefault
 
     /** Pause in battery saver, changed while the app runs (T5.9); the next wake event uses it. */
     fun pauseOnPowerSave(on: Boolean) {
         config = config.copy(pauseOnPowerSave = on)
     }
 
-    /** The Context menu switch (T5.8). */
-    fun chooseLinkMenu(on: Boolean) {
-        optionStore.linkMenuChoice = on
+    /** Pause when the screen is off, changed while the app runs (T5.9), as [SessionConfig.runWithScreenOff]. */
+    fun runWithScreenOff(on: Boolean) {
+        config = config.copy(runWithScreenOff = on)
     }
 
     /**
@@ -157,10 +211,10 @@ class DesktopSessionController(
     fun startBuild(build: Long) {
         if (optionStore.optionsBuild == build) return
         uaStore.userChoice = null
-        optionStore.linkMenuChoice = null
         optionStore.adBlockingChoice = null
         optionStore.darkModeChoice = null
         optionStore.appBannersChoice = null
+        optionStore.hiddenElementsChoice = null
         optionStore.optionsBuild = build
     }
 
@@ -170,11 +224,12 @@ class DesktopSessionController(
         private set
 
     /**
-     * Whether the page should run: the device is interactive with a display
-     * on, and not in battery saver when the profile pauses for it (T8.3).
+     * Whether the page should run (T8.3): the device is interactive with any display on, such as an
+     * external monitor with the lid closed, or the profile runs with the screen off; and not in battery
+     * saver when the profile pauses for it.
      */
     fun computeAwake(interactive: Boolean, anyDisplayOn: Boolean, powerSaveMode: Boolean): Boolean =
-        interactive && anyDisplayOn && !(config.pauseOnPowerSave && powerSaveMode)
+        (config.runWithScreenOff || (interactive && anyDisplayOn)) && !(config.pauseOnPowerSave && powerSaveMode)
 
     /**
      * Feeds the device state into the wake state machine; returns
@@ -263,10 +318,10 @@ class DesktopSessionController(
     }
 
     companion object {
-        const val ZOOM_MIN = 50
-        const val ZOOM_MAX = 300
-        const val ZOOM_STEP = 10
         const val ZOOM_DEFAULT = 100
+
+        /** The page zoom levels (T5.7), a desktop browser's from 50 to 300 %. */
+        val ZOOM_LEVELS = listOf(50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300)
 
         private val PASSTHROUGH_SCHEMES = setOf("about", "blob", "data", "javascript")
         private val SCHEME = Regex("^([A-Za-z][A-Za-z0-9+.-]*):")
@@ -278,36 +333,15 @@ class DesktopSessionController(
         private val VERSION_TOKEN = Regex(" Version/\\d+(\\.\\d+)*")
         private val CHROME_VERSION = Regex("Chrome/(\\d[\\d.]*)")
         private val FALLBACK_URL = Regex("S\\.browser_fallback_url=([^;]*)")
-        private val HEX_COLOR = Regex("^#[0-9A-Fa-f]{6}$")
 
-        /** Clamps to 50–300 and snaps to the nearest 10; null means "nothing stored". */
+        /** The zoom level nearest [value], the lower on a tie; null, nothing stored, is 100 %. */
         fun snapZoom(value: Int?): Int {
             if (value == null) return ZOOM_DEFAULT
-            val clamped = value.coerceIn(ZOOM_MIN, ZOOM_MAX)
-            return (clamped - ZOOM_MIN + ZOOM_STEP / 2) / ZOOM_STEP * ZOOM_STEP + ZOOM_MIN
+            return ZOOM_LEVELS.minBy { abs(it - value) }
         }
 
-        // ----- Colors -----
-
-        /** Returns 0xRRGGBB for a valid "#RRGGBB" string, otherwise null. */
-        fun parseHex(hex: String): Int? = if (HEX_COLOR.matches(hex)) hex.substring(1).toInt(16) else null
-
-        /** True when the WCAG contrast ratio against white is at least the ratio against black. */
-        fun isDarkColor(hex: String): Boolean {
-            val rgb = requireNotNull(parseHex(hex)) { "Invalid color: $hex" }
-            val luminance = relativeLuminance(rgb)
-            val vsWhite = 1.05 / (luminance + 0.05)
-            val vsBlack = (luminance + 0.05) / 0.05
-            return vsWhite >= vsBlack
-        }
-
-        private fun relativeLuminance(rgb: Int): Double {
-            fun channel(shift: Int): Double {
-                val c = ((rgb shr shift) and 0xFF) / 255.0
-                return if (c <= 0.04045) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
-            }
-            return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
-        }
+        /** A font scale in percent to the nearest 10 %, from 50 to 300. */
+        private fun snapFontScale(percent: Int): Int = ((percent.coerceIn(50, 300) + 5) / 10) * 10
 
         private fun schemeOf(url: String): String? = SCHEME.find(url)?.groupValues?.get(1)?.lowercase()
 
@@ -317,11 +351,10 @@ class DesktopSessionController(
             } catch (_: URISyntaxException) {
                 null
             }
-            return host?.lowercase()?.trimEnd('.')?.takeIf { it.isNotEmpty() }
+            return host?.let(::normalHost)
         }
 
-        private fun matchesAny(host: String, domains: List<String>): Boolean =
-            domains.any { host == it || host.endsWith(".$it") }
+        private fun normalHost(host: String): String? = host.lowercase().trimEnd('.').takeIf { it.isNotEmpty() }
 
         private fun intentFallbackUrl(intentUri: String): String? {
             val encoded = FALLBACK_URL.find(intentUri)?.groupValues?.get(1) ?: return null

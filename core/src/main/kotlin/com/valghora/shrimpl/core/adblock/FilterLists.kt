@@ -30,6 +30,9 @@ enum class FilterList(val id: String, val url: String, val minRules: Int) {
             AdBlocking.ADS_AND_TRACKERS -> listOf(EASYLIST, EASYPRIVACY, WARNINGS)
         }
 
+        /** Whether an app with [level] and Hide app banners [appBanners] uses any list ([forSettings]). */
+        fun anyForSettings(level: AdBlocking, appBanners: Boolean): Boolean = level != AdBlocking.OFF || appBanners
+
         /** The lists an app with [level] and Hide app banners [appBanners] uses, each once. */
         fun forSettings(level: AdBlocking, appBanners: Boolean): List<FilterList> =
             forLevel(level) + listOfNotNull(APP_BANNERS.takeIf { appBanners })
@@ -39,7 +42,7 @@ enum class FilterList(val id: String, val url: String, val minRules: Int) {
          * hiding ([CosmeticFilter]), so a list that is mostly hiding, as the app banners list is, counts
          * what it holds.
          */
-        fun countRules(list: String): Int = FilterEngine.countRules(list) + CosmeticFilter.parse(list).ruleCount
+        fun countRules(list: String): Int = ParsedFilters.parse(list).ruleCount
 
         /** The list with [id], or null. */
         fun byId(id: String): FilterList? = entries.firstOrNull { it.id == id }

@@ -12,10 +12,13 @@ import com.valghora.shrimpl.core.UrlClass
 import com.valghora.shrimpl.core.adblock.CosmeticFilter
 import com.valghora.shrimpl.core.adblock.FilterEngine
 import com.valghora.shrimpl.core.adblock.FilterList
+import com.valghora.shrimpl.core.adblock.ParsedFilters
 import com.valghora.shrimpl.core.records.AppOptionsSync
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
@@ -55,7 +58,7 @@ object AdBlocker {
      * open, so logins and payments keep working.
      */
     fun blocksPopup(url: String, controller: DesktopSessionController, pageHost: String): Boolean {
-        val filter = engine?.takeIf { lists().isNotEmpty() } ?: return false
+        val filter = engine?.takeIf { blocking() } ?: return false
         val kind = controller.classify(url)
         if (kind == UrlClass.OAUTH) return false
         return filter.shouldBlockPopup(url, pageHost, thirdParty = kind != UrlClass.INTERNAL)
@@ -67,6 +70,12 @@ object AdBlocker {
 
     /** The lists the profile's ad blocking level and Hide app banners use now. */
     private fun lists(): List<FilterList> = FilterList.forSettings(WebApp.profile.adBlocking, WebApp.profile.hideAppBanners)
+
+    /**
+     * Whether the profile uses any list now: [engine] may still be the one built for the settings
+     * before. Builds no list, since every request asks.
+     */
+    private fun blocking(): Boolean = WebApp.profile.let { FilterList.anyForSettings(it.adBlocking, it.hideAppBanners) }
 
     /** Builds the filter from the app's own copies for the profile's settings, when it isn't built yet. */
     fun start(context: Context) {
@@ -82,9 +91,10 @@ object AdBlocker {
         val app = context.applicationContext
         io.execute {
             var copied = false
+            val now = System.currentTimeMillis()
             lists().forEach { list ->
                 val offered = versions[list] ?: 0L
-                if (offered > ownVersion(app, list)) copied = copy(app, authority, list, offered) || copied
+                if (takesListVersion(offered, ownVersion(app, list), now)) copied = copy(app, authority, list, offered) || copied
             }
             rebuildIfNeeded(app, force = copied)
         }
@@ -97,11 +107,13 @@ object AdBlocker {
      */
     fun intercept(request: WebResourceRequest, controller: DesktopSessionController, pageHost: String): WebResourceResponse? {
         if (request.isForMainFrame) return null
-        val filter = engine?.takeIf { lists().isNotEmpty() } ?: return null
-        val url = request.url.toString()
-        val kind = controller.classify(url)
+        val filter = engine?.takeIf { blocking() } ?: return null
+        // WebView has parsed the URL already: its parts go on as they are.
+        val uri = request.url
+        val kind = controller.classify(uri.scheme, uri.host)
         if (kind == UrlClass.OAUTH) return null
-        if (!filter.shouldBlock(url, pageHost, thirdParty = kind != UrlClass.INTERNAL)) return null
+        val host = uri.host ?: return null
+        if (!filter.shouldBlock(uri.toString(), host, pageHost, thirdParty = kind != UrlClass.INTERNAL)) return null
         return WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
     }
 
@@ -116,9 +128,10 @@ object AdBlocker {
         if (!force && engine != null && builtFor == lists) return
         val texts = lists.mapNotNull { list -> listFile(context, list).takeIf { it.exists() }?.readText() }
         if (texts.isEmpty()) return
-        engine = FilterEngine.parse(*texts.toTypedArray())
+        val parsed = ParsedFilters.parse(*texts.toTypedArray())
+        engine = parsed.network
         builtFor = lists
-        publish(hidingScript(CosmeticFilter.parse(*texts.toTypedArray())))
+        publish(hidingScript(parsed.hiding))
         Log.i(WebApp.profile.appId, "Ad blocking: ${engine?.ruleCount} rules from ${lists.joinToString { it.id }}")
     }
 
@@ -128,7 +141,7 @@ object AdBlocker {
     }
 
     /**
-     * T6.20: the document-start script that hides ad slots. It carries the generic selectors and those
+     * The document-start script that hides ad slots (T6.20). It carries the generic selectors and those
      * of the app's own domains, and on each page picks what applies to its host: a domain's own rules,
      * none of the generic ones where the list turns them off for the site, and none at all for
      * `$elemhide`. Selectors go in groups inside `:is()`, whose selector list is forgiving, so one that
@@ -154,6 +167,9 @@ object AdBlocker {
             .replace("\$STYLES", JSONArray(filter.genericStyles).toString())
             .replace("\$SITES", siteJson.toString())
     }
+
+    /** The largest list copied from Shrimpl, the most Shrimpl stores itself (R15.2). */
+    private const val MAX_LIST_BYTES = 20L * 1024 * 1024
 
     private const val HIDING_SCRIPT = """
 (() => {
@@ -190,7 +206,7 @@ object AdBlocker {
         val uri = Uri.Builder().scheme("content").authority(authority).appendPath(AppOptionsSync.LIST_PATH).appendPath(list.id).build()
         val input = context.contentResolver.openInputStream(uri) ?: throw IOException("no stream")
         val part = File(dir(context), "${list.id}.part")
-        input.use { stream -> part.outputStream().use { stream.copyTo(it) } }
+        input.use { stream -> part.outputStream().use { copyCapped(stream, it) } }
         if (!part.renameTo(listFile(context, list))) throw IOException("could not store ${list.id}")
         File(dir(context), "${list.id}.version").writeText(version.toString())
         true
@@ -202,10 +218,38 @@ object AdBlocker {
         false
     }
 
+    /** Copies [input] to [output], failing past [MAX_LIST_BYTES], the most Shrimpl itself stores (R15.2). */
+    private fun copyCapped(input: InputStream, output: OutputStream) {
+        val buffer = ByteArray(64 * 1024)
+        var total = 0L
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) return
+            total += n
+            if (total > MAX_LIST_BYTES) throw IOException("list larger than ${MAX_LIST_BYTES / 1024 / 1024} MB")
+            output.write(buffer, 0, n)
+        }
+    }
+
     private fun ownVersion(context: Context, list: FilterList): Long =
         File(dir(context), "${list.id}.version").takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() ?: 0L
 
     private fun listFile(context: Context, list: FilterList) = File(dir(context), "${list.id}.txt")
 
     private fun dir(context: Context) = File(context.noBackupFilesDir, "adblock").apply { mkdirs() }
+}
+
+/** How far ahead of this device's clock an offered list version may be; the version is Shrimpl's save time. */
+private const val MAX_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000L
+
+/**
+ * Whether a list Shrimpl [offered] replaces the app's copy at version [own], at time [now] (T5.9, R15.3).
+ * Versions are Shrimpl's save times: one more than [MAX_CLOCK_SKEW_MS] ahead is refused, and an own copy
+ * that far ahead counts as none, so a copy taken from an untrusted provider before the builder check
+ * can't block Shrimpl's lists for good.
+ */
+internal fun takesListVersion(offered: Long, own: Long, now: Long): Boolean {
+    val latest = now + MAX_CLOCK_SKEW_MS
+    val current = if (own > latest) 0L else own
+    return offered in (current + 1)..latest
 }

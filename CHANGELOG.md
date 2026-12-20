@@ -1,4 +1,71 @@
-# What's new in Shrimpl
+# Changelog
+
+## 1.5.9
+
+### New
+
+- Stay connected keeps chat apps such as Discord and Telegram going while the app is hidden. Calls and audio keep going too. Turn it on in an app's edit page and rebuild the app. The app shows a notification while it runs. Swipe it away to hide it until the app closes. Select it to turn it off for good. Pause when the screen is off decides what happens when the screen turns off or the lid closes.
+
+### Changed
+
+- New apps start with Hide app banners and Pause in battery saver on.
+- On an app's edit page, a setting that depends on one above it stays in view but greyed out. It says what to turn on first.
+- Your apps' loading bar is thicker and always stands out from the site's header. Update your apps to get this.
+- The hint on how to open App options is now a card at the top of each app, with a lightbulb. It follows your device's theme. Update your apps to get this.
+- Messages at the bottom of your apps are no wider than Shrimpl's and sit in the middle on wide windows. Update your apps to get this.
+- The Hide element bar is no wider than those messages, and Hide is a plain text button. Smaller and Larger look like the zoom buttons in App options, and Smaller comes first. Update your apps to get this.
+- Shrimpl and your apps say "long-press" for the gesture that opens a menu.
+- What's new is now the Changelog. It lists the last five versions, each in its own card, with the newest open. Open it any time from Settings, under About.
+- Stay connected replaces Run in background, which couldn't keep a hidden app running. Android pauses a hidden app within seconds. Apps that had Run in background on now pause when hidden.
+
+### Fixed
+
+- The status bar now matches dark pages such as Wikipedia's in dark mode, instead of staying white. Update your apps to get this.
+- A site that loses its connection while its app is hidden reconnects as soon as you return to it. Update your apps to get this.
+- Switches show their checkmark when on with a monochrome wallpaper theme.
+- Hide element no longer says nothing can be hidden when you press an empty spot. It opens so you can select the part to hide. Update your apps to get this.
+
+## 1.5.5
+
+### New
+
+- A thin bar along the top of your apps shows that a page is loading. Press Esc to stop it. Update your apps to get this.
+- Each app tells you once how to open App options: press and hold anywhere, or right-click or press Ctrl+, with a keyboard or mouse. Update your apps to get this.
+- Zoom a site in or out from App options, or with Ctrl+plus, Ctrl+minus and Ctrl+0. The whole page zooms and rearranges itself as in a desktop browser, and the app keeps your zoom. Pinch still magnifies for a moment. Update your apps to get this.
+- Hide parts of a site you don't want to see: right-click or press and hold, select Hide element, then Hide. App options and the app's edit page list what you hid, so you can show it again. Update your apps to get this.
+
+### Changed
+
+- Your apps' App options look like the app's edit page, in two groups: Page (Site layout, Zoom, Dark mode) and Blocking (Ad blocking, Hide app banners, Hidden elements). Ad blocking is a menu, and the options have no descriptions under them. Update your apps to get this.
+- Your apps' App options start with Site layout, a menu of Desktop and Mobile like the one on the app's edit page, in place of the Desktop site switch. Update your apps to get this.
+- On an app's edit page, Dark mode is under Header color, in Appearance.
+- Your apps' context menu has no dividers between its items. Update your apps to get this.
+- Your apps' own screens, such as App options and their menus, always follow your device's light or dark theme, and Dark mode changes only the site: off shows it light and on shows it dark, whatever your device's theme. Update your apps to get this.
+- Your apps' App options no longer have the context menu switch: turn Shrimpl's context menu on or off on the app's edit page. Update your apps to get this.
+- With Selecting fixes first on, tapping an app that isn't installed reinstalls it.
+- Searching for a site takes less time: Shrimpl reads the site's files and checks its page side by side.
+- Icons of apps that aren't installed show at once when you scroll back to them, and take less memory.
+- Apps that block ads read their lists once when they open, so blocking starts sooner.
+- Your apps open large files from the file picker with less memory, and say so when a file to save is larger than 1 GB. Update your apps to get this.
+
+### Fixed
+
+- When an app can't be updated because a different Shrimpl created it, Shrimpl says so in plain words and offers Fix, in place of Android's error code.
+- Tooltips of buttons at the top of a desktop window open below them instead of under the window's title bar.
+- Searching for a site with Enter no longer opens the Settings button's tooltip.
+- Dialogs with a text field, such as Domains, no longer change size when you select the field.
+- The Hide this? bar in your apps is no wider than it needs to be on a wide window. Update your apps to get this.
+- An app's edit page closes when the app is uninstalled or removed from the app list while the page is open.
+- An app's edit page shows its own icon, and the new one right after you save, instead of another app's or the old one.
+- Uninstalling an app from its edit page no longer closes Shrimpl when the uninstall fails, and an app kept in the list offers Reinstall.
+- Searching for a site no longer hangs on a page that stays busy, and keeps no cookies or site data afterwards.
+- Only Shrimpl's own update notification can start an update of Shrimpl.
+- After Shrimpl is reinstalled, it asks before rebuilding an app it found but can't tell it made.
+- Your apps take settings and ad blocking lists only from the Shrimpl that made them. Update your apps to get this.
+- Zooming an app's text with Ctrl and a trackpad moves one step at a time instead of racing.
+- Your apps no longer close when a page opens a link or starts a download they can't handle.
+- The app list no longer stutters while apps build or update.
+- Shrimpl no longer closes when an install, uninstall, icon pack or website redirect fails, or when its signing key can't be read; it shows what went wrong instead.
 
 ## 1.3.1
 
@@ -14,39 +81,24 @@
 
 ## 1.2.8
 
-### New
-
-- **Android 16.** Shrimpl, and the apps it makes, now run on Android 16 as well as Android 17.
-
 ### Changed
 
-- Shrimpl can now come to F-Droid as the same signed app as on GitHub, so installs from either
-  can update each other once it's listed there.
-- Certificate password fields follow your device's "Show passwords" setting.
+- No changes you'll notice: Shrimpl's release builds now come out the same every time, which F-Droid
+  needs to offer the same app as GitHub.
 
 ## 1.2.7
 
-### New
-
-- **Android 16.** Shrimpl, and the apps it makes, now run on Android 16 as well as Android 17.
-
 ### Changed
 
-- Shrimpl can now come to F-Droid as the same signed app as on GitHub, so installs from either
-  can update each other once it's listed there.
-- Certificate password fields follow your device's "Show passwords" setting.
+- No changes you'll notice: the release APK no longer carries a list of the libraries it was built
+  with, which F-Droid needs.
 
 ## 1.2.6
 
-### New
-
-- **Android 16.** Shrimpl, and the apps it makes, now run on Android 16 as well as Android 17.
-
 ### Changed
 
 - Shrimpl can now come to F-Droid as the same signed app as on GitHub, so installs from either
   can update each other once it's listed there.
-- Certificate password fields follow your device's "Show passwords" setting.
 
 ## 1.2.5
 
@@ -60,17 +112,21 @@
 
 ## 1.2.0
 
-- Fixed an unintended bug from 1.1.9 that could turn a web app's menus and dialogs purple instead of
-  your Material You colors.
-- Added a 'Hide app banners' option to prevent users in mobile layouts from being pushed to install
-  apps (e.g. Reddit, Twitter, and Instagram).
-- Includes everything from 1.1.9, listed below.
-
 ### New
 
 - **Hide app banners.** A new switch for any web app hides the banners and popups that push the
   site's own app, such as Reddit's, and lets the page scroll again. Turn it on in App options or on
   the edit page.
+
+### Fixed
+
+- Web apps keep your device's Material You colors for their menus and dialogs, where 1.1.9 could turn
+  them purple, also when their dark mode differs from your device's.
+
+## 1.1.9
+
+### New
+
 - **App options in every web app.** Open it with Ctrl+, from the app icon's menu, or from the
   context menu, to change Ad blocking, Desktop site, Dark mode and the Shrimpl context menu without
   leaving the app. Shrimpl remembers what you choose.
@@ -97,7 +153,6 @@
 
 ### Fixed
 
-- Web apps keep your device's Material You colors when their dark mode differs from your device's.
 - Only Shrimpl can use its connection to Shevery.
 - After Shrimpl updates, web apps are always built with the newest template.
 

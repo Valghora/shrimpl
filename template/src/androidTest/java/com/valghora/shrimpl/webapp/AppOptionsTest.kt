@@ -13,11 +13,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.regex.Pattern
 
 /**
- * The App options panel (docs/TEMPLATE_SPEC.md T5.8): Ctrl+, opens it, and its Desktop site (T6.11)
- * and Context menu (T5.5) switches keep what was chosen. Saving the choice to Shrimpl's edit
- * page (docs/SHRIMPL_SPEC.md R11.9) needs Shrimpl's own build of the app, so it isn't tested here.
+ * The App options panel (docs/TEMPLATE_SPEC.md T5.8): Ctrl+, opens it, its Site layout menu (T6.11)
+ * comes first and keeps what was chosen, and it has no context menu switch (T5.5 is set on Shrimpl's edit page). Saving
+ * the choice to Shrimpl's edit page (docs/SHRIMPL_SPEC.md R11.9) needs Shrimpl's own build of the app,
+ * so it isn't tested here.
  */
 @RunWith(AndroidJUnit4::class)
 class AppOptionsTest {
@@ -32,11 +34,20 @@ class AppOptionsTest {
         instrumentation.sendKeySync(KeyEvent(now, now + 50, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_COMMA, 0, meta))
     }
 
-    /** The Desktop site row, which accessibility services hear as one switch (T5.8). */
-    private fun desktopSiteRow(): UiObject2 =
-        requireNotNull(device.wait(Until.findObject(By.descStartsWith(context.getString(R.string.option_desktop_site)).checkable(true)), 10_000)) {
-            "the Desktop site switch isn't on screen"
+    /** The Site layout row, which accessibility services hear as one drop-down list named by its value (T5.8). */
+    private fun siteLayoutRow(): UiObject2 =
+        requireNotNull(device.wait(Until.findObject(By.descStartsWith(context.getString(R.string.option_site_layout))), 10_000)) {
+            "the Site layout row isn't on screen"
         }
+
+    private val desktop get() = context.getString(R.string.option_site_layout_desktop)
+    private val mobile get() = context.getString(R.string.option_site_layout_mobile)
+
+    /** The layout the Site layout row shows: Desktop or Mobile. */
+    private fun siteLayout(): String = if (siteLayoutRow().contentDescription.endsWith(", $desktop")) desktop else mobile
+
+    /** Picks [layout] from the Site layout menu, and waits for the row to show it. */
+    private fun pickSiteLayout(layout: String) = pickFromMenu(context.getString(R.string.option_site_layout), layout)
 
     /**
      * Ctrl+, goes to the focused window, so the press waits until the app's window has focus again: just
@@ -58,80 +69,84 @@ class AppOptionsTest {
     }
 
     @Test
-    fun ctrlCommaOpensTheDesktopSiteSwitchAndItsChoiceIsKept() {
+    fun ctrlCommaOpensSiteLayoutFirstAndItsChoiceIsKept() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000) // The notification prompt of a fresh launch (T7.5), if it shows.
             PageDriver(scenario).loadTestPage()
             openPanel(scenario)
-            val startedOn = desktopSiteRow().isChecked
-            desktopSiteRow().click()
-            awaitUntil("the switch to change", 10_000) { desktopSiteRow().isChecked != startedOn }
+            val zoom = requireNotNull(device.findObject(By.text(context.getString(R.string.option_zoom))))
+            assertTrue("Site layout isn't above Zoom", siteLayoutRow().visibleBounds.top < zoom.visibleBounds.top)
+            val started = siteLayout()
+            val other = if (started == desktop) mobile else desktop
+            pickSiteLayout(other)
             closePanel()
 
             openPanel(scenario)
-            assertEquals("the choice wasn't kept", !startedOn, desktopSiteRow().isChecked)
-            desktopSiteRow().click() // Back as it was, for the next test.
-            awaitUntil("the switch to change back", 10_000) { desktopSiteRow().isChecked == startedOn }
+            assertEquals("the choice wasn't kept", other, siteLayout())
+            pickSiteLayout(started) // Back as it was, for the next test.
             closePanel()
         }
     }
 
-    /** The Context menu row (T5.5), which every app's panel has. */
-    private fun linkMenuRow(): UiObject2 =
-        requireNotNull(device.wait(Until.findObject(By.descStartsWith(context.getString(R.string.option_link_menu)).checkable(true)), 10_000)) {
-            "the Context menu switch isn't on screen"
-        }
-
     @Test
-    fun theLinkMenuSwitchIsInEveryAppAndItsChoiceIsKept() {
+    fun withoutTheToggleThePanelHasNoSiteLayoutAndNoContextMenuSwitch() {
         withProfile(WebApp.profile.copy(uaUserToggle = false)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 PageDriver(scenario).loadTestPage()
                 openPanel(scenario)
-                assertTrue("Desktop site shows without the toggle", !device.hasObject(By.descStartsWith(context.getString(R.string.option_desktop_site))))
-                val startedOn = linkMenuRow().isChecked
-                linkMenuRow().click()
-                awaitUntil("the switch to change", 10_000) { linkMenuRow().isChecked != startedOn }
-                closePanel()
-
-                openPanel(scenario)
-                assertEquals("the choice wasn't kept", !startedOn, linkMenuRow().isChecked)
-                linkMenuRow().click()
-                awaitUntil("the switch to change back", 10_000) { linkMenuRow().isChecked == startedOn }
+                assertTrue("Dark mode is missing", device.wait(Until.hasObject(By.descStartsWith(context.getString(R.string.option_dark_mode))), 10_000))
+                assertTrue("Site layout shows without the toggle", !device.hasObject(By.descStartsWith(context.getString(R.string.option_site_layout))))
+                assertTrue("a context menu switch shows", !device.hasObject(By.desc(Pattern.compile("(?i).*context menu.*")).checkable(true)))
                 closePanel()
             }
         }
     }
 
-    /** T5.8: Ad blocking comes first, as a segmented choice whose description names the selected level. */
+    /** A menu row (T5.8), which accessibility services hear as one drop-down list named by [title]. */
+    private fun menuRow(title: String): UiObject2 =
+        requireNotNull(device.wait(Until.findObject(By.descStartsWith("$title, ")), 10_000)) { "the $title row isn't on screen" }
+
+    /** Picks [label] from the menu of the row named [title], and waits for the row to say it. */
+    private fun pickFromMenu(title: String, label: String) {
+        menuRow(title).click()
+        requireNotNull(device.wait(Until.findObject(By.text(label).clazz(android.widget.TextView::class.java)), 10_000)) { "the menu has no $label" }
+        device.findObjects(By.text(label)).last().click()
+        awaitUntil("$title to show $label", 10_000) { menuRow(title).contentDescription == "$title, $label" }
+    }
+
+    /**
+     * T5.8: the panel is grouped, Page (with Zoom and Dark mode) above Blocking, and Ad blocking opens
+     * Blocking as a menu that shows the selected level and no description.
+     */
     @Test
-    fun adBlockingIsASegmentedChoiceAtTheTop() {
+    fun adBlockingIsAMenuThatOpensBlockingUnderPage() {
         withProfile(WebApp.profile.copy(uaUserToggle = false, adBlocking = com.valghora.shrimpl.core.AdBlocking.OFF)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 PageDriver(scenario).loadTestPage()
                 openPanel(scenario)
-                val title = requireNotNull(device.findObject(By.text(context.getString(R.string.option_ad_blocking))))
+                val adBlocking = context.getString(R.string.option_ad_blocking)
+                val page = requireNotNull(device.findObject(By.text(context.getString(R.string.option_section_page))))
+                val zoom = requireNotNull(device.findObject(By.text(context.getString(R.string.option_zoom))))
                 val dark = requireNotNull(device.findObject(By.descStartsWith(context.getString(R.string.option_dark_mode)).checkable(true)))
-                assertTrue("Ad blocking isn't above Dark mode", title.visibleBounds.top < dark.visibleBounds.top)
-                assertTrue(awaitText(context.getString(R.string.option_ad_blocking_off_detail)))
-                tapText(context.getString(R.string.option_ad_blocking_standard))
-                assertTrue("the description didn't follow the choice", awaitText(context.getString(R.string.option_ad_blocking_standard_detail)))
-                tapText(context.getString(R.string.option_ad_blocking_off)) // Back as it was, for the next test.
-                assertTrue(awaitText(context.getString(R.string.option_ad_blocking_off_detail)))
+                val blocking = requireNotNull(device.findObject(By.text(context.getString(R.string.option_section_blocking))))
+                val tops = listOf(page, zoom, dark, blocking, menuRow(adBlocking)).map { it.visibleBounds.top }
+                assertEquals("not Page, Zoom, Dark mode, Blocking, Ad blocking from the top", tops.sorted(), tops)
+                val off = context.getString(R.string.option_ad_blocking_off)
+                assertEquals("$adBlocking, $off", menuRow(adBlocking).contentDescription)
+                assertTrue("a row shows a description", !device.hasObject(By.textStartsWith("Loads everything")))
+                pickFromMenu(adBlocking, context.getString(R.string.option_ad_blocking_standard))
+                pickFromMenu(adBlocking, off) // Back as it was, for the next test.
                 closePanel()
             }
         }
     }
 
-    /**
-     * T8.4, T5.9: with Run in background off, the page pauses while the app is hidden and runs again when
-     * it comes back, whatever the live settings say by then.
-     */
+    /** T8.4: without Stay connected, the page pauses while the app is hidden and runs again when it comes back. */
     @Test
-    fun aPageHiddenWithoutRunInBackgroundRunsAgainWhenShown() {
-        withProfile(WebApp.profile.copy(keepAliveWhenHidden = false)) {
+    fun aPageHiddenWithoutStayConnectedRunsAgainWhenShown() {
+        withProfile(WebApp.profile.copy(stayConnected = false)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 val page = PageDriver(scenario).also { it.loadTestPage() }

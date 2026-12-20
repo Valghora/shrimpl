@@ -5,6 +5,7 @@ import android.content.pm.PackageInfo
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
@@ -62,6 +63,16 @@ internal object TestApps {
      */
     fun ComposeTestRule.awaitHome() = waitUntil(LOAD_TIMEOUT_MS) {
         onAllNodes(hasContentDescription(string(R.string.action_fix_app, "Example"))).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /**
+     * Waits until Home shows Example as installed, in rows or tiles: its state is Fix required (R11.7).
+     * The installed state arrives after the list does and moves every row and tile (installed apps come
+     * first), so a test that measures the layout waits for it, then for idle.
+     */
+    fun ComposeTestRule.awaitInstalledState() {
+        waitUntil(LOAD_TIMEOUT_MS) { onAllNodes(hasStateDescription(string(R.string.status_fix_required))).fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
     }
 
     private const val LOAD_TIMEOUT_MS = 5_000L

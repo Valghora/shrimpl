@@ -27,6 +27,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
 import android.view.DragEvent
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
 import android.view.KeyboardShortcutInfo
@@ -76,14 +77,15 @@ import androidx.webkit.UserAgentMetadata
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.AppOption
-import com.valghora.shrimpl.core.DarkMode
+import com.valghora.shrimpl.core.AppOptionGroup
 import com.valghora.shrimpl.core.CaptureChoice
+import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.DesktopSessionController
+import com.valghora.shrimpl.core.HexColor
 import com.valghora.shrimpl.core.HitType
 import com.valghora.shrimpl.core.KeyAction
 import com.valghora.shrimpl.core.MenuAction
@@ -92,6 +94,9 @@ import com.valghora.shrimpl.core.PermissionPlan
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.UrlClass
 import com.valghora.shrimpl.core.WakeEvent
+import com.valghora.shrimpl.core.adblock.FilterList
+import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.adblock.HiddenElements
 import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.profile.allowedOriginRules
 import com.valghora.shrimpl.core.profile.newWindowShortcutSpec
@@ -104,6 +109,7 @@ import java.util.Collections
 import java.util.WeakHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -127,6 +133,10 @@ class MainActivity : AppCompatActivity() {
     /** Dark mode for the main window (T6.21). */
     private lateinit var darkTheme: DarkTheme
     private lateinit var root: FrameLayout
+    private lateinit var loadingBar: LoadingBar
+
+    /** Esc stopped a load (T6.23), so its release is the app's too. */
+    private var escStoppedLoad = false
     private lateinit var webView: DesktopWebView
     private lateinit var workspaceMonitor: WorkspaceMonitor
 
@@ -235,8 +245,7 @@ class MainActivity : AppCompatActivity() {
         prefs.adBlockingChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(adBlocking = it)) }
         prefs.darkModeChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(darkMode = it)) }
         prefs.appBannersChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hideAppBanners = it)) }
-        // T6.21: the app's theme, and with it the page's prefers-color-scheme, before any view exists.
-        delegate.localNightMode = DarkTheme.nightModeFor(WebApp.profile.darkMode)
+        prefs.hiddenElementsChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hiddenElements = it)) }
         AdBlocker.start(this)
         watchServiceWorkers()
         pageDownloads = PageDownloadBridge(this, controller)
@@ -254,9 +263,11 @@ class MainActivity : AppCompatActivity() {
         )
         resolvedMode = resolution.mode
 
-        webView = DesktopWebView(this)
+        webView = DesktopWebView(DarkTheme.siteContext(this))
         root = FrameLayout(this)
         root.addView(webView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        loadingBar = LoadingBar(this)
+        root.addView(loadingBar.view)
         setContentView(root)
         webViewAlive = true
 
@@ -306,18 +317,24 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        // T8.4: only what onStop paused. Run in background can change while the app is hidden (T5.9), so
-        // the setting now doesn't say whether the page was paused.
+        // T8.4: only what onStop paused.
         // Invariant: lifecycle methods never call pauseTimers() or resumeTimers(); they are process-wide (T8.4).
         if (pausedWhileHidden && webViewAlive) webView.onResume()
         pausedWhileHidden = false
+        // T8.5: Android lets the app start its foreground service only while a window shows.
+        if (WebApp.profile.stayConnected) ConnectionService.hold(this, taskId)
+        // T8.4: Android may have frozen the app while it was hidden, and a site that thinks it never left
+        // would wait for its next heartbeat to find its connection gone.
+        if (hiddenSinceStop && webViewAlive && controller.isAwake) webView.evaluateJavascript(WAKE_SCRIPT, null)
+        hiddenSinceStop = false
         optionsSender.fetch(::applyAnswer)
     }
 
     override fun onStop() {
         super.onStop()
         flushCookies()
-        if (!WebApp.profile.keepAliveWhenHidden && webViewAlive) {
+        hiddenSinceStop = true
+        if (!WebApp.profile.stayConnected && webViewAlive) {
             webView.onPause()
             pausedWhileHidden = true
         }
@@ -332,26 +349,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * T3.1, T6.21: puts the wallpaper colors back after a night mode change. AppCompat applies a local
-     * night mode by setting the theme again and forcing its style over the current one, which drops
-     * the dynamic color overlay applied at start, so the app's menus and dialogs fell back to
-     * Material's baseline purple whenever Dark mode differed from the device.
-     */
-    override fun onNightModeChanged(mode: Int) {
-        super.onNightModeChanged(mode)
-        DynamicColors.applyToActivityIfAvailable(this)
-    }
-
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (webViewAlive) webView.settings.textZoom = controller.fontScaleChanged(fontScalePercent())
+        controller.fontScaleChanged(fontScalePercent())
+        if (webViewAlive) applyZoom(webView)
         val newNightMode = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
         if (newNightMode != nightMode) {
             nightMode = newNightMode
             applyHeaderColors()
-            // T6.21: following the device, the page turns dark or light with it, without a reload.
-            if (webViewAlive && WebApp.profile.darkMode == DarkMode.SYSTEM) darkTheme.apply(reload = false)
         }
     }
 
@@ -365,6 +370,7 @@ class MainActivity : AppCompatActivity() {
         // The panel's dismiss listener runs after this, once the sender has stopped, so its changes go now.
         sendOptionChanges()
         optionsPanel?.dismiss()
+        hiddenPage?.dismiss()
         optionsSender.shutdown() // a change already sent still reaches Shrimpl
         pendingPermissionRequest?.deny()
         pendingPermissionRequest = null
@@ -373,6 +379,8 @@ class MainActivity : AppCompatActivity() {
         pendingChooser = null
         if (::fileAccess.isInitialized) fileAccess.release()
         if (::darkTheme.isInitialized) darkTheme.release()
+        // T8.5: a window recreated for a configuration change keeps its task, and the service with it.
+        if (!isChangingConfigurations) ConnectionService.release(this, taskId)
         destroyMainWebView()
         super.onDestroy()
     }
@@ -396,7 +404,7 @@ class MainActivity : AppCompatActivity() {
         else -> getColor(android.R.color.system_surface_container_light)
     }
 
-    private fun isDark(color: Int) = DesktopSessionController.isDarkColor("#%06X".format(color and 0xFFFFFF))
+    private fun isDark(color: Int) = HexColor.isDark(color and 0xFFFFFF)
 
     private fun barStyle(color: Int) = if (isDark(color)) SystemBarStyle.dark(TRANSPARENT) else SystemBarStyle.light(TRANSPARENT, TRANSPARENT)
 
@@ -404,6 +412,7 @@ class MainActivity : AppCompatActivity() {
     private fun onPageColors(top: Int, bottom: Int) {
         if (pageColors == top to bottom) return
         pageColors = top to bottom
+        tintLoadingBar()
         if (!hasCaptionBar) fadeBarsTo(top, bottom)
     }
 
@@ -433,6 +442,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * The loading bar (T6.23) takes the header color where it stands out from the page's top: the page's
+     * own color once known, else white, or near black with Dark mode on. Elsewhere it is white or black.
+     */
+    private fun tintLoadingBar() {
+        val under = pageColors?.first ?: if (WebApp.profile.darkMode.isOn()) PAGE_DARK else PAGE_LIGHT
+        loadingBar.tint(currentHeaderColor(), under)
+    }
+
     private fun applyHeaderColors() {
         barsAnimator?.let {
             barsAnimator = null
@@ -452,6 +470,7 @@ class MainActivity : AppCompatActivity() {
         barsBackground.bottom = bottom
         barsBackground.invalidateSelf()
         webView.setBackgroundColor(color)
+        tintLoadingBar()
 
         val mask = WindowInsetsController.APPEARANCE_TRANSPARENT_CAPTION_BAR_BACKGROUND or
             WindowInsetsController.APPEARANCE_LIGHT_CAPTION_BARS
@@ -494,15 +513,12 @@ class MainActivity : AppCompatActivity() {
         }
         applyLinkMenu()
         onBackPressedDispatcher.addCallback(this, backCallback)
-        // Ctrl + mouse wheel (or trackpad scroll) zooms like Ctrl +/- (Tier 2 Content_Zoom); pinch zoom
-        // is WebView's own.
+        // Ctrl + mouse wheel (or trackpad scroll) zooms like Ctrl +/- (T5.7, Tier 2 Content_Zoom); pinch
+        // zoom is WebView's own.
         webView.setOnGenericMotionListener { _, event ->
             if (event.actionMasked != MotionEvent.ACTION_SCROLL || event.metaState and KeyEvent.META_CTRL_ON == 0) return@setOnGenericMotionListener false
-            val scroll = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
-            when {
-                scroll > 0 -> webView.settings.textZoom = controller.zoomIn()
-                scroll < 0 -> webView.settings.textZoom = controller.zoomOut()
-            }
+            // Only a whole notch that changes the zoom lays the page out again.
+            controller.scrollZoom(event.getAxisValue(MotionEvent.AXIS_VSCROLL))?.let { zoomChanged() }
             true
         }
         if (WebApp.profile.allowNotifications) NotificationBridge(this, controller).install(webView)
@@ -513,6 +529,8 @@ class MainActivity : AppCompatActivity() {
         AdBlocker.observe(hidingListener)
         installHiding()
         EmptySpaceMenuBridge(controller, ::showEmptySpaceMenu).install(webView)
+        elementHider = ElementHider(this, webView, root, controller, ::onElementHidden) { snackbar(R.string.hide_nothing) }
+        elementHider.installRules(WebApp.profile.hiddenElements)
         darkTheme = DarkTheme(this, controller)
         darkTheme.install(webView)
     }
@@ -523,7 +541,7 @@ class MainActivity : AppCompatActivity() {
     private val hidingListener: () -> Unit = { installHiding() }
 
     /**
-     * T6.20: swaps the document-start script for the current one, and hides the page already showing,
+     * Swaps the hiding script for the current one (T6.20), and hides the page already showing,
      * which a document-start script only reaches on its next load. Removing it on Off leaves the page
      * as it is until the reload that setting Ad blocking to Off makes.
      */
@@ -531,9 +549,9 @@ class MainActivity : AppCompatActivity() {
         if (!webViewAlive) return
         hidingScript?.remove()
         hidingScript = null
-        val on = WebApp.profile.adBlocking != AdBlocking.OFF || WebApp.profile.hideAppBanners
+        val on = FilterList.anyForSettings(WebApp.profile.adBlocking, WebApp.profile.hideAppBanners)
         val script = AdBlocker.hidingScript?.takeIf { on } ?: return
-        // Invariant: each androidx.webkit call sits directly inside its own isFeatureSupported check (T1.3).
+        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             hidingScript = WebViewCompat.addDocumentStartJavaScript(webView, script, WebApp.profile.allowedOriginRules)
             webView.evaluateJavascript(script, null)
@@ -554,7 +572,6 @@ class MainActivity : AppCompatActivity() {
         settings.setSupportZoom(true)
         settings.builtInZoomControls = true
         settings.displayZoomControls = false
-        settings.textZoom = controller.textZoom
 
         settings.userAgentString = controller.buildUserAgent(
             WebSettings.getDefaultUserAgent(this),
@@ -597,6 +614,22 @@ class MainActivity : AppCompatActivity() {
             settings.useWideViewPort = false
             settings.loadWithOverviewMode = false
         }
+        applyZoom(webView)
+    }
+
+    /**
+     * Zooms [webView] to the zoom the user picked (T5.7). A page laid out at the window's width zooms
+     * whole, as in a desktop browser: its scale sets how many CSS pixels the window is wide, so the page
+     * reflows and its media queries answer, and its text follows only the system font size. A wide
+     * overview (desktop on a small screen, T6.1) keeps fitting the page to the window, so there the zoom
+     * goes to the text. Pinch zoom stays WebView's own, on top of the zoom, until the next page.
+     */
+    private fun applyZoom(webView: WebView) {
+        val overview = webView.settings.useWideViewPort
+        webView.settings.textZoom = controller.textZoom(overview)
+        // 0 is WebView's default scale: the fit to the window of the overview.
+        val scale = if (overview) 0 else (resources.displayMetrics.density * controller.zoom).roundToInt()
+        webView.setInitialScale(scale)
     }
 
     private fun configureCookies(view: WebView) {
@@ -661,6 +694,9 @@ class MainActivity : AppCompatActivity() {
         intent.addCategory(Intent.CATEGORY_BROWSABLE)
         try {
             startActivity(intent)
+        } catch (_: SecurityException) {
+            // The page named an activity this app may not start, a permission-protected one say.
+            toast(R.string.toast_no_app)
         } catch (_: ActivityNotFoundException) {
             val fallback = intent.getStringExtra(EXTRA_BROWSER_FALLBACK_URL)
             if (fallback != null && isHttpUrl(fallback)) {
@@ -674,10 +710,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Starts [intent], which a page's link built; no app, or one this app may not start, is a toast. */
     private fun startSafely(intent: Intent) {
         try {
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
+            toast(R.string.toast_no_app)
+        } catch (_: SecurityException) {
             toast(R.string.toast_no_app)
         }
     }
@@ -686,12 +725,16 @@ class MainActivity : AppCompatActivity() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
             request.isForMainFrame && routeMainFrame(request.url.toString())
 
-        /** T6.19: on WebView's network thread; reads only what is safe there. */
+        /**
+         * Blocks ads (T6.19), on WebView's network thread: it reads only volatile state there
+         * ([WebApp.profile], [pageHost], AdBlocker's filter) and [DesktopSessionController.classify].
+         */
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
             AdBlocker.intercept(request, controller, pageHost)
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-            url?.let { Uri.parse(it).host }?.let { pageHost = it }
+            url?.toUri()?.host?.let { pageHost = it }
+            elementHider.onPageStarted()
             if (storeWindowArmed) {
                 storeWindowArmed = false
                 storeWindowOpenedAt = SystemClock.elapsedRealtime()
@@ -702,7 +745,12 @@ class MainActivity : AppCompatActivity() {
             backCallback.isEnabled = view.canGoBack()
         }
 
-        /** T6.7: the crashed WebView is removed and destroyed, and the activity recreated. */
+        override fun onPageFinished(view: WebView, url: String?) {
+            loadingBar.finished()
+            offerOptionsHint()
+        }
+
+        /** Removes and destroys the crashed WebView and recreates the activity (T6.7). */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             Log.w(WebApp.profile.appId, "Renderer gone (crashed=${detail.didCrash()}); recreating")
             destroyMainWebView()
@@ -813,7 +861,7 @@ class MainActivity : AppCompatActivity() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
             request.isForMainFrame && popup.onNavigation(request.url.toString())
 
-        /** T6.19: popups block like the main window, judged against the main page's site. */
+        /** Blocks a popup's requests as the main window's, judged against the main page's site (T6.19). */
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
             AdBlocker.intercept(request, controller, pageHost)
 
@@ -830,6 +878,17 @@ class MainActivity : AppCompatActivity() {
     // ----- Chrome client: popups, permissions, file chooser (T6.4–T6.6) -----
 
     private inner class AppChromeClient(private val popup: Popup?) : WebChromeClient() {
+
+        /** The main window's loads drive the loading bar (T6.23); a popup's don't. */
+        override fun onProgressChanged(view: WebView, newProgress: Int) {
+            if (popup != null) return
+            if (newProgress < 100) {
+                loadingBar.started()
+                loadingBar.progress(newProgress)
+            } else {
+                loadingBar.finished()
+            }
+        }
 
         override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
             val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
@@ -974,6 +1033,9 @@ class MainActivity : AppCompatActivity() {
         pendingPermissionRequest = null
         prefs.clearAsked(pendingPermissionResources.mapNotNull(::runtimePermissionFor).filter(::isGranted))
         grantPermittedResources(request, pendingPermissionResources)
+        // T8.5: a call just allowed keeps the microphone or camera when hidden; Android adds the type
+        // only while the window shows.
+        if (WebApp.profile.stayConnected) ConnectionService.hold(this, taskId)
     }
 
     /** Answers the waiting location request: precise or approximate, whichever the user allowed. */
@@ -1023,7 +1085,7 @@ class MainActivity : AppCompatActivity() {
     /** Says [permissions] are off for this app, once per window each, with a way to its Settings page. */
     private fun showPermissionOff(permissions: List<String>) {
         if (!offShown.addAll(permissions)) return
-        Snackbar.make(root, getString(PermissionLabels.of(permissions).off, WebApp.profile.name), Snackbar.LENGTH_LONG)
+        snackbar(getString(PermissionLabels.of(permissions).off, WebApp.profile.name), Snackbar.LENGTH_LONG)
             .setAction(R.string.action_settings) {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
             }
@@ -1163,17 +1225,25 @@ class MainActivity : AppCompatActivity() {
         enqueueDownload(url, view.settings.userAgentString, contentDisposition, mimeType)
     }
 
+    /**
+     * Hands the download to DownloadManager. The page picks the URL and file name, and DownloadManager
+     * throws for ones it won't take (IllegalStateException, SecurityException); that is a toast, not a crash.
+     */
     private fun enqueueDownload(url: String, userAgent: String, contentDisposition: String?, mimeType: String?) {
         val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
-        val request = DownloadManager.Request(url.toUri()).apply {
-            CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
-            addRequestHeader("User-Agent", userAgent)
-            if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
-            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        try {
+            val request = DownloadManager.Request(url.toUri()).apply {
+                CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+                addRequestHeader("User-Agent", userAgent)
+                if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            }
+            getSystemService(DownloadManager::class.java).enqueue(request)
+            toast(R.string.toast_download_started)
+        } catch (_: RuntimeException) {
+            Toast.makeText(this, getString(R.string.toast_save_failed, fileName), Toast.LENGTH_SHORT).show()
         }
-        getSystemService(DownloadManager::class.java).enqueue(request)
-        toast(R.string.toast_download_started)
     }
 
     private fun isHttpUrl(url: String): Boolean {
@@ -1186,8 +1256,17 @@ class MainActivity : AppCompatActivity() {
     /** The context menu now showing (T5.5), to close with the activity. */
     private var contextPopup: PopupWindow? = null
 
+    /** The menu key is opening the menu (T5.5), so Hide element starts from the element in focus (T5.10). */
+    private var menuFromKey = false
+
+    /** Hide element (T5.10) and the stylesheet of what the user hid (T6.20). */
+    private lateinit var elementHider: ElementHider
+
+    /** The Hidden elements page (T5.11) while it shows. */
+    private var hiddenPage: Dialog? = null
+
     /**
-     * T5.5: the app's context menu for what is at [x], [y] in the WebView (a link, an image), or false
+     * Shows the app's context menu (T5.5) for what is at [x], [y] in the WebView (a link, an image), or false
      * when there is nothing for it, so the page has the press: text selection and the site's own menu.
      */
     private fun showContextMenu(x: Float, y: Float): Boolean {
@@ -1201,35 +1280,38 @@ class MainActivity : AppCompatActivity() {
         val actions = controller.contextMenuActions(hit)
         if (actions.isEmpty()) return false
         val extra = result.extra
+        val fromKey = menuFromKey
+        showMenu(x, y, actions) { action -> performMenuAction(action, hit, extra, x, y, fromKey) }
+        return true
+    }
+
+    /**
+     * Shows the menu on empty space (T5.5), with App options and Hide element, when the page found nothing
+     * under the press (EmptySpaceMenuBridge). Only while the app's own menu is on; Site leaves every press to it.
+     */
+    private fun showEmptySpaceMenu(x: Float, y: Float) {
+        if (webView.contextMenuHandler == null || isFinishing) return
+        showMenu(x, y, controller.emptySpaceMenuActions()) { action -> performMenuAction(action, HitType.OTHER, null, x, y, fromKey = false) }
+    }
+
+    /** The menu of [actions] at [x], [y] (T5.5). */
+    private fun showMenu(x: Float, y: Float, actions: List<MenuAction>, perform: (MenuAction) -> Unit) {
         val items = actions.map { action ->
             val (icon, label) = when (action) {
                 MenuAction.APP_OPTIONS -> R.drawable.ic_menu_app_options to R.string.app_options
                 MenuAction.COPY_LINK -> R.drawable.ic_menu_copy_link to R.string.menu_copy_link
                 MenuAction.OPEN_LINK -> R.drawable.ic_menu_open_link to R.string.menu_open_link
                 MenuAction.SAVE_IMAGE -> R.drawable.ic_menu_save_image to R.string.menu_save_image
+                MenuAction.HIDE_ELEMENT -> R.drawable.ic_menu_hide_element to R.string.menu_hide_element
             }
-            // App options is the app's own; a divider sets the page's actions apart from it.
-            ContextMenuPopup.Item(icon, getString(label), dividerBefore = action == actions.getOrNull(1)) {
-                performMenuAction(action, hit, extra)
-            }
+            ContextMenuPopup.Item(icon, getString(label)) { perform(action) }
         }
         contextPopup?.dismiss()
         contextPopup = ContextMenuPopup.show(webView, x, y, items)
-        return true
     }
 
-    /**
-     * T5.5: the menu on empty space, with App options alone, when the page found nothing under the
-     * press (EmptySpaceMenuBridge). Only while the app's own menu is on; Site leaves every press to it.
-     */
-    private fun showEmptySpaceMenu(x: Float, y: Float) {
-        if (webView.contextMenuHandler == null || isFinishing) return
-        val item = ContextMenuPopup.Item(R.drawable.ic_menu_app_options, getString(R.string.app_options)) { showAppOptions() }
-        contextPopup?.dismiss()
-        contextPopup = ContextMenuPopup.show(webView, x, y, listOf(item))
-    }
-
-    private fun performMenuAction(action: MenuAction, hit: HitType, extra: String?) {
+    /** [x], [y] is where the menu opened, for Hide element (T5.10); [fromKey] when the menu key opened it. */
+    private fun performMenuAction(action: MenuAction, hit: HitType, extra: String?, x: Float, y: Float, fromKey: Boolean) {
         when (action) {
             MenuAction.COPY_LINK -> withLinkUrl(hit, extra) { url ->
                 val clipboard = getSystemService(ClipboardManager::class.java)
@@ -1239,6 +1321,7 @@ class MainActivity : AppCompatActivity() {
             MenuAction.SAVE_IMAGE ->
                 if (extra != null) download(webView, extra, null, null) else toast(R.string.toast_download_unsupported)
             MenuAction.APP_OPTIONS -> showAppOptions()
+            MenuAction.HIDE_ELEMENT -> elementHider.start(x, y, fromKey)
         }
     }
 
@@ -1266,13 +1349,31 @@ class MainActivity : AppCompatActivity() {
             if (event.action == KeyEvent.ACTION_UP) leaveFullscreen(notifyPage = true)
             return true
         }
+        // T5.10: while Hide element's bar shows, its keys are the bar's.
+        if (::elementHider.isInitialized && elementHider.onKey(event)) return true
+        // T6.23: Esc stops a load in progress, as in a desktop browser; otherwise it goes to the page. Its
+        // release is kept from the page too, which never saw the press.
+        if (event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && ::loadingBar.isInitialized && loadingBar.isShowing) {
+                escStoppedLoad = true
+                webView.stopLoading()
+                loadingBar.finished()
+                return true
+            }
+            if (event.action == KeyEvent.ACTION_UP && escStoppedLoad) {
+                escStoppedLoad = false
+                return true
+            }
+        }
         // T5.5: the menu key and Shift+F10 open the context menu for the link or image in focus; with
         // nothing there, or the menu left to the site, the key goes on to the page.
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && webView.contextMenuHandler != null &&
-            (event.keyCode == KeyEvent.KEYCODE_MENU || (event.keyCode == KeyEvent.KEYCODE_F10 && event.isShiftPressed)) &&
-            webView.showContextMenu(webView.width / 2f, webView.height / 3f)
+            (event.keyCode == KeyEvent.KEYCODE_MENU || (event.keyCode == KeyEvent.KEYCODE_F10 && event.isShiftPressed))
         ) {
-            return true
+            menuFromKey = true
+            val shown = webView.showContextMenu(webView.width / 2f, webView.height / 3f)
+            menuFromKey = false
+            if (shown) return true
         }
         if (event.action == KeyEvent.ACTION_DOWN) {
             val action = controller.resolveKey(KeyEvent.keyCodeToString(event.keyCode), modifiersOf(event), event.repeatCount)
@@ -1284,12 +1385,76 @@ class MainActivity : AppCompatActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    /** Zooms out (-1), back to 100 % (0) or in (1) and applies it (T5.7); returns the new zoom. */
+    private fun zoom(direction: Int): Int {
+        val zoom = when {
+            direction < 0 -> controller.zoomOut()
+            direction > 0 -> controller.zoomIn()
+            else -> controller.resetZoom()
+        }
+        zoomChanged()
+        return zoom
+    }
+
+    /** Whether a zoom is being laid out (T5.7), until [settleScale] finds the page at its width. */
+    private var zoomLayingOut = false
+
+    /**
+     * Applies the controller's zoom to the page showing (T5.7), one change at a time: WebView drops a
+     * scale set while the page is still laying out the one before (found on the emulator, 2026-12-17), so
+     * a change that comes meanwhile waits for [settleScale].
+     */
+    private fun zoomChanged() {
+        if (zoomLayingOut) return
+        zoomLayingOut = true
+        applyZoom(webView)
+        settleScale(webView, controller.zoom)
+    }
+
+    /**
+     * Waits, up to [tries] times 50 ms, for the page to lay out at [zoom]'s width, then brings its visual
+     * scale to [zoom] (T5.7): a page that was reloaded keeps the scale it had, so a zoom out would
+     * otherwise leave it magnified, and a zoom change also ends a pinch zoom. A zoom the page never lays
+     * out is set once more; a page wider than the window never reaches the width and gets the scale when
+     * the tries run out. Then a zoom that came meanwhile is applied.
+     */
+    private fun settleScale(webView: WebView, zoom: Int, tries: Int = 20, again: Boolean = true) {
+        if (!webViewAlive) return
+        if (webView.settings.useWideViewPort) return zoomSettled(zoom)
+        webView.evaluateJavascript("innerWidth + ',' + visualViewport.scale") { answer ->
+            if (!webViewAlive) return@evaluateJavascript
+            val values = answer.trim('"').split(',').map { it.toFloatOrNull() ?: 0f }
+            val width = values.getOrElse(0) { 0f }
+            val scale = values.getOrElse(1) { 0f }
+            val target = zoom / 100f
+            val laidOut = abs(width - webView.width / resources.displayMetrics.density / target) <= 2f
+            when {
+                !laidOut && tries > 0 -> webView.postDelayed({ settleScale(webView, zoom, tries - 1, again) }, 50)
+                !laidOut && again -> {
+                    webView.setInitialScale(0)
+                    applyZoom(webView)
+                    webView.postDelayed({ settleScale(webView, zoom, again = false) }, 50)
+                }
+                else -> {
+                    if (scale > 0f && abs(scale / target - 1f) > 0.01f) webView.zoomBy(target / scale)
+                    zoomSettled(zoom)
+                }
+            }
+        }
+    }
+
+    /** [zoom] is laid out: a later change waiting for it goes next. */
+    private fun zoomSettled(zoom: Int) {
+        zoomLayingOut = false
+        if (controller.zoom != zoom) zoomChanged()
+    }
+
     private fun performKeyAction(action: KeyAction) {
         when (action) {
             KeyAction.RELOAD -> webView.reload()
-            KeyAction.ZOOM_IN -> webView.settings.textZoom = controller.zoomIn()
-            KeyAction.ZOOM_OUT -> webView.settings.textZoom = controller.zoomOut()
-            KeyAction.ZOOM_RESET -> webView.settings.textZoom = controller.resetZoom()
+            KeyAction.ZOOM_IN -> zoom(1)
+            KeyAction.ZOOM_OUT -> zoom(-1)
+            KeyAction.ZOOM_RESET -> zoom(0)
             // T4.5: another window in its own task; the manifest's launch mode allows several.
             KeyAction.NEW_WINDOW -> startActivity(
                 Intent(this, MainActivity::class.java)
@@ -1367,6 +1532,7 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.shortcut_group_window),
             listOf(
                 KeyboardShortcutInfo(getString(R.string.shortcut_reload), KeyEvent.KEYCODE_R, KeyEvent.META_CTRL_ON),
+                KeyboardShortcutInfo(getString(R.string.shortcut_stop_loading), KeyEvent.KEYCODE_ESCAPE, 0),
                 KeyboardShortcutInfo(getString(R.string.shortcut_zoom_in), KeyEvent.KEYCODE_EQUALS, KeyEvent.META_CTRL_ON),
                 KeyboardShortcutInfo(getString(R.string.shortcut_zoom_out), KeyEvent.KEYCODE_MINUS, KeyEvent.META_CTRL_ON),
                 KeyboardShortcutInfo(getString(R.string.shortcut_zoom_reset), KeyEvent.KEYCODE_0, KeyEvent.META_CTRL_ON),
@@ -1411,26 +1577,30 @@ class MainActivity : AppCompatActivity() {
 
     /** The host of the main page, for ad blocking's `$domain=` rules (T6.19); read on WebView's network thread. */
     @Volatile
-    private var pageHost: String = Uri.parse(WebApp.profile.startUrl).host.orEmpty()
+    private var pageHost: String = WebApp.profile.startUrl.toUri().host.orEmpty()
 
     /**
-     * T6.19: service workers' requests go through the same filter; they have no page, so the start
+     * Puts service workers' requests through the same filter (T6.19); they have no page, so the start
      * address's host stands in for it. Process-wide, set by whichever window starts first.
      */
     private fun watchServiceWorkers() {
+        // The start URL is fixed for the build (live settings don't change it), so it is parsed once.
+        val startHost = WebApp.profile.startUrl.toUri().host.orEmpty()
         ServiceWorkerController.getInstance().setServiceWorkerClient(object : ServiceWorkerClient() {
             override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? =
-                AdBlocker.intercept(request, controller, Uri.parse(WebApp.profile.startUrl).host.orEmpty())
+                AdBlocker.intercept(request, controller, startHost)
         })
     }
 
-    /** Whether onStop paused the page (T8.4), so onStart resumes it whatever the setting is by then. */
+    /** Whether onStop paused the page (T8.4), so onStart resumes only what it paused. */
     private var pausedWhileHidden = false
+
+    /** The window was hidden since the last onStart, so the page gets the wake events when it shows (T8.4). */
+    private var hiddenSinceStop = false
     private lateinit var optionsSender: AppOptionsSender
 
     /** What the open panel changed, sent to Shrimpl once it closes (T5.8); null is unchanged. */
     private var unsentDesktopSite: Boolean? = null
-    private var unsentLinkMenu: Boolean? = null
     private var unsentAdBlocking: AdBlocking? = null
     private var unsentDarkMode: DarkMode? = null
     private var unsentAppBanners: Boolean? = null
@@ -1438,16 +1608,12 @@ class MainActivity : AppCompatActivity() {
     /** Opens the App options panel (T5.8) with the options this app has, replacing one already open. */
     private fun showAppOptions() {
         optionsPanel?.dismiss()
+        optionsHintSeen()
         val options = controller.appOptions(uaToggleEnabled).map { option ->
-            when (option) {
-                AppOption.AD_BLOCKING -> OptionChoice(
+            option to when (option) {
+                AppOption.AD_BLOCKING -> OptionMenu(
                     getString(R.string.option_ad_blocking),
                     listOf(R.string.option_ad_blocking_off, R.string.option_ad_blocking_standard, R.string.option_ad_blocking_strict).map(::getString),
-                    listOf(
-                        R.string.option_ad_blocking_off_detail,
-                        R.string.option_ad_blocking_standard_detail,
-                        R.string.option_ad_blocking_strict_detail,
-                    ).map(::getString),
                     AD_BLOCKING_LEVELS.indexOf(WebApp.profile.adBlocking),
                 ) { index ->
                     val level = AD_BLOCKING_LEVELS[index]
@@ -1458,14 +1624,17 @@ class MainActivity : AppCompatActivity() {
                     // Requests the page already made stay; reloading shows the page as the new level loads it.
                     webView.reload()
                 }
-                AppOption.DESKTOP_SITE -> OptionSwitch(
-                    getString(R.string.option_desktop_site),
-                    resolvedMode == UaMode.DESKTOP,
-                ) { on ->
-                    prefs.userChoice = if (on) UaMode.DESKTOP else UaMode.MOBILE
-                    switchSite(if (on) UaMode.DESKTOP else UaMode.MOBILE)
-                    unsentDesktopSite = on
+                AppOption.SITE_LAYOUT -> OptionMenu(
+                    getString(R.string.option_site_layout),
+                    listOf(R.string.option_site_layout_desktop, R.string.option_site_layout_mobile).map(::getString),
+                    SITE_LAYOUTS.indexOf(resolvedMode),
+                ) { index ->
+                    val mode = SITE_LAYOUTS[index]
+                    prefs.userChoice = mode
+                    switchSite(mode)
+                    unsentDesktopSite = mode == UaMode.DESKTOP
                 }
+                AppOption.ZOOM -> OptionZoom(getString(R.string.option_zoom), controller.zoom, ::zoom)
                 AppOption.APP_BANNERS -> OptionSwitch(getString(R.string.option_app_banners), WebApp.profile.hideAppBanners) { on ->
                     prefs.appBannersChoice = on
                     WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hideAppBanners = on))
@@ -1476,25 +1645,24 @@ class MainActivity : AppCompatActivity() {
                 }
                 AppOption.DARK_MODE -> OptionSwitch(
                     getString(R.string.option_dark_mode),
-                    WebApp.profile.darkMode.isOn(DarkTheme.deviceDark()),
+                    WebApp.profile.darkMode.isOn(),
                 ) { on ->
-                    val mode = DarkMode.of(on, DarkTheme.deviceDark())
+                    val mode = DarkMode.of(on)
                     prefs.darkModeChoice = mode
                     WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(darkMode = mode))
                     unsentDarkMode = mode
                     applyDarkMode(reload = true)
                 }
-                AppOption.LINK_MENU -> OptionSwitch(
-                    getString(R.string.option_link_menu),
-                    controller.linkMenuOn(WebApp.profile.nativeContextMenu),
-                ) { on ->
-                    controller.chooseLinkMenu(on)
-                    applyLinkMenu()
-                    unsentLinkMenu = on
+                AppOption.HIDDEN_ELEMENTS -> OptionLink(getString(R.string.hidden_elements)) {
+                    optionsPanel?.dismiss()
+                    showHiddenElements()
                 }
             }
         }
-        optionsPanel = AppOptionsPanel.show(this, options).apply {
+        val sections = AppOptionGroup.entries.map { group ->
+            OptionSection(getString(SECTION_TITLES.getValue(group)), options.filter { it.first.group == group }.map { it.second })
+        }
+        optionsPanel = AppOptionsPanel.show(this, sections).apply {
             setOnDismissListener {
                 if (optionsPanel === it) optionsPanel = null
                 sendOptionChanges()
@@ -1502,12 +1670,89 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ----- Hidden elements (T5.10, T5.11) -----
+
+    /** Hide element hid [element] (T5.10): it stays hidden, and Undo shows it again. */
+    private fun onElementHidden(element: HiddenElement) {
+        val before = WebApp.profile.hiddenElements
+        val after = HiddenElements.add(before, element)
+        if (after == before) return
+        changeHiddenElements(after)
+        snackbar(getString(R.string.hide_done), Snackbar.LENGTH_LONG)
+            .setAction(R.string.action_undo) { changeHiddenElements(before) }
+            .show()
+    }
+
+    /** Opens the Hidden elements page (T5.11). */
+    private fun showHiddenElements() {
+        hiddenPage?.dismiss()
+        val actions = HiddenElementsPage.Actions(
+            showAgain = { element -> changeHiddenElements(HiddenElements.remove(WebApp.profile.hiddenElements, element.selector)) },
+        )
+        hiddenPage = HiddenElementsPage.show(this, WebApp.profile.hiddenElements, actions).apply {
+            setOnDismissListener { if (hiddenPage === it) hiddenPage = null }
+        }
+    }
+
     /**
-     * T5.5: the template's context menu takes long presses and right-clicks only while it is on;
-     * off, they reach the page, for text selection and the site's own menu.
+     * Makes [list] what is hidden (T5.10, T5.11): applied to the page showing at once, kept in this build
+     * until Shrimpl answers, and sent to Shrimpl at once, so the edit page and a rebuild keep it
+     * (docs/SHRIMPL_SPEC.md R11.9).
+     */
+    private fun changeHiddenElements(list: List<HiddenElement>) {
+        prefs.hiddenElementsChoice = list
+        WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hiddenElements = list))
+        elementHider.installRules(list)
+        optionsSender.send(hiddenElements = list)
+    }
+
+    // ----- App options hint (T5.8) -----
+
+    /** The hint showing now, if any; null once it is gone. */
+    private var optionsHint: OptionsHintBanner? = null
+
+    /** The hint is offered once per launch at most, after the first page loads. */
+    private var optionsHintOffered = false
+
+    /**
+     * Shows the App options hint once per app, after its first page loads: a card floating over the top
+     * of the page that stays until Okay or the panel opened another way.
+     */
+    private fun offerOptionsHint() {
+        if (optionsHintOffered || prefs.optionsHintSeen || isFinishing || isDestroyed) return
+        optionsHintOffered = true
+        optionsHint = OptionsHintBanner(this, root, ::optionsHintSeen).also { it.show() }
+    }
+
+    /** The hint was dealt with: it goes, and never shows again in this app. */
+    private fun optionsHintSeen() {
+        if (!prefs.optionsHintSeen) prefs.optionsHintSeen = true
+        optionsHint?.dismiss()
+        optionsHint = null
+    }
+
+    private fun snackbar(message: Int) {
+        snackbar(getString(message), Snackbar.LENGTH_SHORT).show()
+    }
+
+    /**
+     * A snackbar centred along the bottom. The theme caps it at 600 dp (`Widget.Wrapper.Snackbar`, T3.1), as
+     * Compose caps Shrimpl's; Material's layout below 600 dp screens fills the width and sits at the
+     * start, so a capped one there would hug the left edge without this gravity.
+     */
+    private fun snackbar(message: CharSequence, length: Int): Snackbar = Snackbar.make(root, message, length).apply {
+        (view.layoutParams as? FrameLayout.LayoutParams)?.let {
+            it.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            view.layoutParams = it
+        }
+    }
+
+    /**
+     * Gives long presses and right-clicks to the template's context menu only while it is on (T5.5), as
+     * set on Shrimpl's edit page; off, they reach the page, for text selection and the site's own menu.
      */
     private fun applyLinkMenu() {
-        webView.contextMenuHandler = if (controller.linkMenuOn(WebApp.profile.nativeContextMenu)) ::showContextMenu else null
+        webView.contextMenuHandler = if (WebApp.profile.nativeContextMenu) ::showContextMenu else null
     }
 
     /**
@@ -1516,41 +1761,39 @@ class MainActivity : AppCompatActivity() {
      * that already applies here.
      */
     private fun sendOptionChanges() {
-        val unsent = listOf(unsentDesktopSite, unsentLinkMenu, unsentAdBlocking, unsentDarkMode, unsentAppBanners)
+        val unsent = listOf(unsentDesktopSite, unsentAdBlocking, unsentDarkMode, unsentAppBanners)
         if (unsent.all { it == null }) return
         optionsSender.send(
             desktopSite = unsentDesktopSite,
-            linkMenu = unsentLinkMenu,
             adBlocking = unsentAdBlocking,
             darkMode = unsentDarkMode,
             appBanners = unsentAppBanners,
         )
         unsentDesktopSite = null
-        unsentLinkMenu = null
         unsentAdBlocking = null
         unsentDarkMode = null
         unsentAppBanners = null
     }
 
     /**
-     * T5.9: the live settings Shrimpl has now. They already hold what the App options panel chose
+     * Takes the live settings Shrimpl has now (T5.9). They already hold what the App options panel chose
      * (docs/SHRIMPL_SPEC.md R11.9), so the panel's own choices give way to them.
      */
     private fun applyAnswer(answer: AppOptionsSender.Answer) {
-        applyLiveSettings(answer.settings)
+        applyLiveSettings(answer.settings, answer.hasHiddenElements)
         AdBlocker.update(this, answer.authority, answer.listVersions)
     }
 
-    private fun applyLiveSettings(settings: LiveSettings) {
+    /** [hiddenElements]: the settings came with Shrimpl's hidden elements, which replace the app's own (T5.10). */
+    private fun applyLiveSettings(settings: LiveSettings, hiddenElements: Boolean) {
         if (!webViewAlive) return
         val darkBefore = WebApp.profile.darkMode
+        val hiddenBefore = WebApp.profile.hiddenElements
         WebApp.takeLiveSettings(settings)
-        prefs.userChoice = null
-        prefs.linkMenuChoice = null
-        prefs.adBlockingChoice = null
-        prefs.darkModeChoice = null
-        prefs.appBannersChoice = null
+        prefs.clearPanelChoices(hiddenElements)
+        if (settings.hiddenElements != hiddenBefore) elementHider.installRules(settings.hiddenElements)
         controller.pauseOnPowerSave(settings.pauseOnPowerSave)
+        controller.runWithScreenOff(WebApp.profile.sessionConfig().runWithScreenOff)
         applyLinkMenu()
         if (settings.darkMode != darkBefore) applyDarkMode(reload = true)
         val mode = controller.resolveUa(
@@ -1563,16 +1806,12 @@ class MainActivity : AppCompatActivity() {
         switchSite(mode)
     }
 
-    /**
-     * T6.21: the app's theme for the profile's dark mode, then the page's. The theme change reaches this
-     * activity as a configuration change (it handles uiMode), so the header follows too.
-     */
+    /** Shows the site dark or light for the profile's Dark mode (T6.21); the app's own theme stays the device's. */
     private fun applyDarkMode(reload: Boolean) {
-        delegate.localNightMode = DarkTheme.nightModeFor(WebApp.profile.darkMode)
         darkTheme.apply(reload)
     }
 
-    /** T6.11: shows the site as [mode] asks, reloading the start URL when that changes the layout. */
+    /** Shows the site as [mode] asks, reloading the start URL when that changes the layout (T6.11). */
     private fun switchSite(mode: UaMode) {
         if (mode == resolvedMode) return
         resolvedMode = mode
@@ -1632,7 +1871,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * T6.2: writes cookies to disk on [cookieWriter], since `flush()` blocks its caller on file I/O
+     * Writes cookies to disk on [cookieWriter] (T6.2), since `flush()` blocks its caller on file I/O
      * (anr-audit-and-fix skill).
      */
     private fun flushCookies() {
@@ -1660,6 +1899,9 @@ class MainActivity : AppCompatActivity() {
         const val MATCH_PARENT = ViewGroup.LayoutParams.MATCH_PARENT
         const val TRANSPARENT = android.graphics.Color.TRANSPARENT
         const val BAR_FADE_MS = 250L
+        /** The page color the loading bar (T6.23) assumes before the page's own is known. */
+        const val PAGE_LIGHT = 0xFFFFFF
+        const val PAGE_DARK = 0x121212
         const val STATE_WEBVIEW = "webview_state"
         const val SHORTCUT_APP_OPTIONS = "app_options"
         const val EXTRA_APP_OPTIONS = "app_options"
@@ -1673,8 +1915,16 @@ class MainActivity : AppCompatActivity() {
         const val STORE_REDIRECT_WINDOW_MS = 10_000L
         const val POPUP_FRACTION = 0.9f
 
-        /** The Ad blocking choice's segments, in order (T5.8): Off, Standard, Strict. */
+        /** The Ad blocking menu's values, in order (T5.8): Off, Standard, Strict. */
         val AD_BLOCKING_LEVELS = listOf(AdBlocking.OFF, AdBlocking.ADS, AdBlocking.ADS_AND_TRACKERS)
+        /** Site layout's values in App options, in the order Shrimpl's edit page lists them (T5.8). */
+        val SITE_LAYOUTS = listOf(UaMode.DESKTOP, UaMode.MOBILE)
+
+        /** The App options panel's section headings (T5.8). */
+        private val SECTION_TITLES = mapOf(
+            AppOptionGroup.PAGE to R.string.option_section_page,
+            AppOptionGroup.BLOCKING to R.string.option_section_blocking,
+        )
         const val WAKE_SCRIPT =
             "window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'));"
     }

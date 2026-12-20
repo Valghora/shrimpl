@@ -3,10 +3,16 @@ package com.valghora.shrimpl.core.records
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.Profile
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/**
+ * What App options sends to Shrimpl (R11.9, T5.8): the Desktop site (T6.11) and Context menu (T5.5)
+ * switches, the hidden elements (T5.10), and the live settings (R11.10, T5.9) with ad blocking (T6.19)
+ * and dark mode (T6.21).
+ */
 class AppOptionsSyncTest {
     private val profile = Profile(
         name = "Example",
@@ -35,8 +41,9 @@ class AppOptionsSyncTest {
 
     @Test
     fun onlyChangesOutsideTheLiveSettingsNeedARebuild() {
-        val live = profile.copy(userAgentMode = UaMode.DESKTOP, nativeContextMenu = true, keepAliveWhenHidden = false, pauseOnPowerSave = true)
+        val live = profile.copy(userAgentMode = UaMode.DESKTOP, nativeContextMenu = true, pauseWhenScreenOff = false, pauseOnPowerSave = true)
         assertEquals(false, LiveSettings.needsRebuild(profile, live))
+        assertEquals("Stay connected changes the manifest", true, LiveSettings.needsRebuild(profile, profile.copy(stayConnected = true)))
         assertEquals(false, LiveSettings.needsRebuild(profile, profile))
         assertEquals(true, LiveSettings.needsRebuild(profile, profile.copy(name = "Example 2")))
         assertEquals(true, LiveSettings.needsRebuild(profile, live.copy(headerColor = "#000000")))
@@ -44,7 +51,7 @@ class AppOptionsSyncTest {
 
     @Test
     fun liveSettingsRoundTripThroughAProfile() {
-        val settings = LiveSettings(UaMode.MOBILE, nativeContextMenu = true, keepAliveWhenHidden = false, pauseOnPowerSave = true)
+        val settings = LiveSettings(UaMode.MOBILE, nativeContextMenu = true, pauseWhenScreenOff = false, pauseOnPowerSave = true)
         assertEquals(settings, LiveSettings.of(settings.applyTo(profile)))
     }
 
@@ -52,9 +59,9 @@ class AppOptionsSyncTest {
     fun thePanelSetsTheAdBlockingLevelAndDarkModeLive() {
         assertEquals(AdBlocking.ADS, AppOptionsSync.apply(profile, null, null, AdBlocking.ADS).adBlocking)
         assertEquals(DarkMode.DARK, AppOptionsSync.apply(profile, null, null, darkMode = DarkMode.DARK).darkMode)
-        assertEquals(DarkMode.SYSTEM, AppOptionsSync.apply(profile, null, null).darkMode)
+        assertEquals(DarkMode.LIGHT, AppOptionsSync.apply(profile, null, null).darkMode)
         assertEquals(false, LiveSettings.needsRebuild(profile, profile.copy(adBlocking = AdBlocking.ADS_AND_TRACKERS)))
-        assertEquals(false, LiveSettings.needsRebuild(profile, profile.copy(darkMode = DarkMode.LIGHT)))
+        assertEquals(false, LiveSettings.needsRebuild(profile, profile.copy(darkMode = DarkMode.DARK)))
         assertEquals(true, AppOptionsSync.apply(profile, null, null, appBanners = true).hideAppBanners)
         assertEquals(false, AppOptionsSync.apply(profile, null, null).hideAppBanners)
         assertEquals(false, LiveSettings.needsRebuild(profile, profile.copy(hideAppBanners = true)))
@@ -69,5 +76,17 @@ class AppOptionsSyncTest {
         assertEquals(UaMode.MOBILE, com.valghora.shrimpl.core.profile.ProfileForm.from(auto, largeOrPc = false).userAgentMode)
         val chosen = profile.copy(userAgentMode = UaMode.MOBILE)
         assertEquals(UaMode.MOBILE, com.valghora.shrimpl.core.profile.ProfileForm.from(chosen, largeOrPc = true).userAgentMode)
+    }
+
+    @Test
+    fun hiddenElementsReplaceTheListAndAreALiveSetting() {
+        val list = listOf(HiddenElement("#banner", "Banner"), HiddenElement(".promo", "Promo"))
+        val withList = profile.copy(hiddenElements = list)
+        assertEquals(list, AppOptionsSync.apply(profile, null, null, hiddenElements = list).hiddenElements)
+        assertEquals(emptyList<HiddenElement>(), AppOptionsSync.apply(withList, null, null, hiddenElements = emptyList()).hiddenElements)
+        assertEquals("a list not sent leaves the record's", list, AppOptionsSync.apply(withList, null, null).hiddenElements)
+        assertEquals(false, LiveSettings.needsRebuild(profile, withList))
+        assertEquals(list, LiveSettings.of(withList).hiddenElements)
+        assertEquals(withList, LiveSettings.of(withList).applyTo(profile))
     }
 }

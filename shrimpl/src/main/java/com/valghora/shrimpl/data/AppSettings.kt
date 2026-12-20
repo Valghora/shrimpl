@@ -155,11 +155,11 @@ class AppSettings(context: Context) {
         _keyBackedUp.value = backedUp
     }
 
-    /** The version code whose What's new was last shown (R14.7), or null before the first. */
+    /** The version code whose Changelog last showed by itself after an update (R14.7), or null before the first. */
     val notesSeen: Int?
         get() = if (prefs.contains(KEY_NOTES_SEEN)) prefs.getInt(KEY_NOTES_SEEN, 0) else null
 
-    /** Records that What's new for [versionCode] was shown (R14.7). */
+    /** Records that the Changelog for [versionCode] was shown after its update (R14.7). */
     fun setNotesSeen(versionCode: Int) {
         prefs.edit { putInt(KEY_NOTES_SEEN, versionCode) }
     }
@@ -183,7 +183,8 @@ class AppSettings(context: Context) {
         const val KEY_THEME = "theme"
         const val KEY_CLICK_ACTION = "click_action"
         const val KEY_HOME_LAYOUT = "home_layout"
-        // Invariant: the key keeps the switch's old name, so a saved choice survives the rename.
+        // Invariant: the key keeps its first name, so a saved "Selecting fixes first" choice (string
+        // resolve_on_tap) survives the rename (R2.5).
         const val KEY_RESOLVE_ON_CLICK = "resolve_on_click"
         const val KEY_BADGE_THEME = "badge_theme"
         const val KEY_HAPTIC_FEEDBACK = "haptic_feedback"

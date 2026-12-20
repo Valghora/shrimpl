@@ -1,10 +1,10 @@
 package com.valghora.shrimpl.ui.home
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.build.BuildRequest
+import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.core.testing.TestTag
 import com.valghora.shrimpl.core.update.Release
@@ -13,16 +13,20 @@ import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.HomeLayout
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.InstalledApp
-import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.install.InstallResult
 import com.valghora.shrimpl.install.Installer
 import com.valghora.shrimpl.testing.TestMode
+import com.valghora.shrimpl.ui.common.AppState
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.update.UpdateStatus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -70,14 +74,52 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.recovery.runOnce() }
     }
 
-    /** Reads which apps are installed and the current signing key again, off the main thread (R2.2). */
-    fun refresh(context: Context) {
-        viewModelScope.launch {
+    /** The refresh running now; a new one replaces it, so an older one can't publish after it. */
+    private var refreshJob: Job? = null
+
+    /**
+     * Reads which apps are installed and the current signing key again, off the main thread (R2.2).
+     * An app whose package is unchanged keeps its [InstalledApp], icon included.
+     */
+    fun refresh() {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            val previous = _installed.value
             _installed.value = withContext(Dispatchers.IO) {
-                records.value.mapNotNull { InstalledApps.find(context, it.packageName) }.associateBy { it.packageName }
+                records.value.mapNotNull { container.installedApp(it.packageName, previous[it.packageName]) }.associateBy { it.packageName }
             }
-            _signingKey.value = SigningKeyCheck.Read(withContext(Dispatchers.IO) { container.keys.current()?.fingerprint })
+            // A damaged key leaves the check Unknown rather than crashing Home on every launch, so
+            // Settings stays reachable to restore a backup (R5.2).
+            val key = withContext(Dispatchers.IO) {
+                try {
+                    SigningKeyCheck.Read(container.keys.current()?.fingerprint)
+                } catch (_: SigningKeyException) {
+                    SigningKeyCheck.Unknown
+                }
+            }
+            _signingKey.value = key
         }
+    }
+
+    /**
+     * What Home shows of its apps, worked out once each time the records, what's installed or the
+     * signing key change, not on each recomposition.
+     */
+    val apps: StateFlow<HomeApps> = combine(records, _installed, _signingKey, ::homeApps)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, homeApps(records.value, _installed.value, _signingKey.value))
+
+    // R13: test tags are applied here, once; everything Home shows sees the states they name.
+    private fun homeApps(records: List<WebAppRecord>, found: Map<String, InstalledApp>, key: SigningKeyCheck): HomeApps {
+        val installed = shownInstalled(records, found)
+        val otherKey = otherKey(records, installed, key)
+        val states = records.associate { it.appId to AppState.of(it.appId in otherKey, it.packageName in installed, updateAvailable(it)) }
+        return HomeApps(
+            records = records,
+            installed = installed,
+            otherKey = otherKey,
+            states = states,
+            outdated = records.filter { states[it.appId] == AppState.UPDATE },
+        )
     }
 
     /**
@@ -85,21 +127,21 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      * is read, R11.7): they can't be updated, only uninstalled and rebuilt. An app that isn't installed
      * is left out, since any build installs fresh with the current key.
      */
-    fun otherKey(records: List<WebAppRecord>, installed: Map<String, InstalledApp>, key: SigningKeyCheck): Set<String> {
+    private fun otherKey(records: List<WebAppRecord>, installed: Map<String, InstalledApp>, key: SigningKeyCheck): Set<String> {
         if (key !is SigningKeyCheck.Read) {
             return records.filter { TestTag.CERT in TestMode.tags(it.profile.name) && it.packageName in installed }.mapTo(mutableSetOf()) { it.appId }
         }
         return records.filter { it.packageName in installed && signedWithOtherKey(it, key.fingerprint) }.mapTo(mutableSetOf()) { it.appId }
     }
 
-    /** R13: the installed apps as the list shows them; apps tagged missing count as not installed. */
-    fun shownInstalled(records: List<WebAppRecord>, installed: Map<String, InstalledApp>): Map<String, InstalledApp> {
+    /** The installed apps as the list shows them (R13); apps tagged missing count as not installed. */
+    private fun shownInstalled(records: List<WebAppRecord>, installed: Map<String, InstalledApp>): Map<String, InstalledApp> {
         val missing = records.filter { TestTag.MISSING in TestMode.tags(it.profile.name) }.mapTo(mutableSetOf()) { it.packageName }
         return if (missing.isEmpty()) installed else installed - missing
     }
 
     /** Built with an older template than the bundled one (R11.4), or tagged update (R13). */
-    fun updateAvailable(record: WebAppRecord): Boolean =
+    private fun updateAvailable(record: WebAppRecord): Boolean =
         record.updateAvailable(templateVersion) || TestTag.UPDATE in TestMode.tags(record.profile.name)
 
     /** Fix and Fix all (R11.7): uninstalls [records], then rebuilds them signed with the current key. */
@@ -121,10 +163,6 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /** The install method; Update all asks first when it is the system installer, which prompts for each app. */
     val installMethod: StateFlow<InstallMethod> = container.settings.installMethod
 
-    /** Installed apps built with an older template than the bundled one (R11.4), except those [otherKey] can't update. */
-    fun outdated(records: List<WebAppRecord>, installed: Map<String, InstalledApp>, otherKey: Set<String>): List<WebAppRecord> =
-        records.filter { updateAvailable(it) && it.packageName in installed && it.appId !in otherKey }
-
     /** Update all (R2.4): rebuilds [records] with the bundled template, one after another. */
     fun updateAll(records: List<WebAppRecord>) {
         build.startAll(records.map(::requestFor))
@@ -143,15 +181,23 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     val message: StateFlow<String?> = _message.asStateFlow()
 
     /**
-     * R2.2: uninstalls the web app with [installer] (the method chosen in Settings) and, unless the
+     * Uninstalls the web app (R2.2) with [installer], the method chosen in Settings, and, unless the
      * user chose to [keep] it, removes it from the list. A cancelled or failed uninstall keeps it.
      */
-    fun uninstall(context: Context, record: WebAppRecord, keep: Boolean, installer: Installer = container.installers.preferred()) {
+    fun uninstall(record: WebAppRecord, keep: Boolean, installer: Installer = container.installers.preferred()) {
         viewModelScope.launch {
-            when (val result = installer.uninstall(record.packageName)) {
+            val result = try {
+                installer.uninstall(record.packageName)
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // viewModelScope has no handler: an installer's exception becomes the message, not a crash.
+                InstallResult.Failure(e.message ?: e.javaClass.simpleName)
+            }
+            when (result) {
                 InstallResult.Success -> {
                     if (!keep) container.store.delete(record.appId)
-                    refresh(context)
+                    refresh()
                 }
                 InstallResult.NeedsUnknownSources, InstallResult.Cancelled -> Unit
                 is InstallResult.Failure -> _message.value = result.message
@@ -163,6 +209,25 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     fun messageShown() {
         _message.value = null
     }
+}
+
+/**
+ * Home's apps and what each needs (R2.2, R11.7). [installed] holds the installed apps by package name,
+ * as the list shows them; [otherKey] the ids of installed apps signed with another key; [states] each
+ * app's [AppState] by id; [outdated] the installed apps a newer bundled template can update (R11.4).
+ */
+data class HomeApps(
+    val records: List<WebAppRecord> = emptyList(),
+    val installed: Map<String, InstalledApp> = emptyMap(),
+    val otherKey: Set<String> = emptySet(),
+    val states: Map<String, AppState> = emptyMap(),
+    val outdated: List<WebAppRecord> = emptyList(),
+) {
+    /** The apps Fix all fixes (R11.7). */
+    val toFix: List<WebAppRecord> = records.filter { it.appId in otherKey }
+
+    /** Installed apps first (R2.2), then the rest, each group in the records' name order. */
+    val byInstalled: Pair<List<WebAppRecord>, List<WebAppRecord>> = records.partition { it.packageName in installed }
 }
 
 /** Shrimpl's signing key as Home knows it: not read yet, or read ([fingerprint] null when there is none yet). */

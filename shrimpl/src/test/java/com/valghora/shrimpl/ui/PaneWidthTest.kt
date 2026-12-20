@@ -17,6 +17,7 @@ import androidx.test.core.app.ActivityScenario
 import com.valghora.shrimpl.MainActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.data.HomeLayout
+import com.valghora.shrimpl.ui.TestApps.awaitInstalledState
 import com.valghora.shrimpl.ui.TestApps.string
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -64,9 +65,9 @@ class PaneWidthTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         if (sharing) scenario!!.onActivity { it.onMultiWindowModeChanged(true, it.resources.configuration) }
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists("Fillerf") }
-        // The last tile can exist before the window's final layout has composed its panes, and a busy
-        // machine shows that layout late; every check after launching reads the settled layout.
-        compose.waitForIdle()
+        // The last tile can exist before the window's final layout has composed its panes, and before
+        // the installed state moves the tiles; every check after launching reads the settled layout.
+        compose.awaitInstalledState()
     }
 
     /** How many tiles share the first line. */

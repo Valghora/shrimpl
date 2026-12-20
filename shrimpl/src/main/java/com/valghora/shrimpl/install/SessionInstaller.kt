@@ -11,6 +11,7 @@ import com.valghora.shrimpl.data.InstallMethod
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,25 +30,53 @@ class SessionInstaller(private val context: Context) : Installer {
 
     override suspend fun availability() = Availability.AVAILABLE
 
+    /**
+     * Installs [apk] through a session (R6.1). A failure or a cancellation at any point abandons the
+     * session and drops its waiter, so the install can't finish later without a record (R11.3) and
+     * nothing is left behind; failures come back as [InstallResult.Failure] (R6.2).
+     */
     override suspend fun install(apk: File): InstallResult {
         if (!context.packageManager.canRequestPackageInstalls()) return InstallResult.NeedsUnknownSources
         val installer = context.packageManager.packageInstaller
-        val result = InstallStatusReceiver.register()
-        withContext(Dispatchers.IO) {
-            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-                setInstallReason(PackageManager.INSTALL_REASON_USER)
-            }
-            val sessionId = installer.createSession(params)
-            installer.openSession(sessionId).use { session ->
-                session.openWrite("base.apk", 0, apk.length()).use { out ->
-                    apk.inputStream().use { it.copyTo(out) }
-                    session.fsync(out)
+        val (id, result) = InstallStatusReceiver.register()
+        var sessionId = NO_SESSION
+        try {
+            withContext(Dispatchers.IO) {
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                    setInstallReason(PackageManager.INSTALL_REASON_USER)
                 }
-                session.commit(InstallStatusReceiver.sender(context, result.first))
+                sessionId = installer.createSession(params)
+                installer.openSession(sessionId).use { session ->
+                    session.openWrite("base.apk", 0, apk.length()).use { out ->
+                        apk.inputStream().use { it.copyTo(out) }
+                        session.fsync(out)
+                    }
+                    session.commit(InstallStatusReceiver.sender(context, id))
+                }
             }
+            return result.await()
+        } catch (e: CancellationException) {
+            abandon(sessionId)
+            InstallStatusReceiver.finish(id, InstallResult.Cancelled)
+            throw e
+        } catch (e: Exception) {
+            // IOException from the copy, SecurityException or IllegalStateException from the session calls.
+            abandon(sessionId)
+            val failure = InstallResult.Failure(e.message ?: e.javaClass.simpleName)
+            InstallStatusReceiver.finish(id, failure)
+            return failure
         }
-        return result.second.await()
+    }
+
+    private fun abandon(sessionId: Int) {
+        if (sessionId == NO_SESSION) return
+        try {
+            context.packageManager.packageInstaller.abandonSession(sessionId)
+        } catch (_: RuntimeException) {
+            // SecurityException or IllegalStateException: already finished or abandoned by the
+            // system, so nothing is left to stop.
+        }
     }
 
     /** The install or uninstall waiting for the user to confirm it in the system's screen, if any. */
@@ -64,20 +93,27 @@ class SessionInstaller(private val context: Context) : Installer {
      */
     fun cancelConfirmation() {
         val waiting = InstallStatusReceiver.waiting.value ?: return
-        if (waiting.sessionId != NO_SESSION) {
-            try {
-                context.packageManager.packageInstaller.abandonSession(waiting.sessionId)
-            } catch (_: SecurityException) {
-                // Already finished or abandoned by the system; nothing is left to stop.
-            }
-        }
+        abandon(waiting.sessionId)
         InstallStatusReceiver.finish(waiting.id, InstallResult.Cancelled)
     }
 
+    /** Uninstalls [packageName] (R2.2); a package the system refuses comes back as [InstallResult.Failure]. */
     override suspend fun uninstall(packageName: String): InstallResult {
-        val result = InstallStatusReceiver.register()
-        context.packageManager.packageInstaller.uninstall(packageName, InstallStatusReceiver.sender(context, result.first))
-        return result.second.await()
+        val (id, result) = InstallStatusReceiver.register()
+        try {
+            context.packageManager.packageInstaller.uninstall(packageName, InstallStatusReceiver.sender(context, id))
+        } catch (e: RuntimeException) {
+            // IllegalArgumentException for an unknown package, SecurityException when not allowed.
+            val failure = InstallResult.Failure(e.message ?: e.javaClass.simpleName)
+            InstallStatusReceiver.finish(id, failure)
+            return failure
+        }
+        try {
+            return result.await()
+        } catch (e: CancellationException) {
+            InstallStatusReceiver.finish(id, InstallResult.Cancelled)
+            throw e
+        }
     }
 }
 

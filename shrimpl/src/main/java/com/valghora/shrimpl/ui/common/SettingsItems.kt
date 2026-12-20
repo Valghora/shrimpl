@@ -28,6 +28,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,8 +50,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -60,6 +61,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.theme.AppShapes
 
@@ -141,12 +143,24 @@ fun SettingsSection(title: String, modifier: Modifier = Modifier, content: @Comp
     }
 }
 
-/** The shape of item [index] of [count] in a group. */
-private fun groupShape(index: Int, count: Int): Shape {
-    val top = if (index == 0) AppShapes.ItemRadius else AppShapes.ItemInnerRadius
-    val bottom = if (index == count - 1) AppShapes.ItemRadius else AppShapes.ItemInnerRadius
-    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
+/** The shape of item [index] of [count] in a group; one of four, made once, as layout asks on every pass. */
+private fun groupShape(index: Int, count: Int): Shape = when {
+    count == 1 -> SINGLE_SHAPE
+    index == 0 -> FIRST_SHAPE
+    index == count - 1 -> LAST_SHAPE
+    else -> MIDDLE_SHAPE
 }
+
+private fun itemShape(top: Boolean, bottom: Boolean): Shape {
+    val topRadius = if (top) AppShapes.ItemRadius else AppShapes.ItemInnerRadius
+    val bottomRadius = if (bottom) AppShapes.ItemRadius else AppShapes.ItemInnerRadius
+    return RoundedCornerShape(topStart = topRadius, topEnd = topRadius, bottomStart = bottomRadius, bottomEnd = bottomRadius)
+}
+
+private val SINGLE_SHAPE = itemShape(top = true, bottom = true)
+private val FIRST_SHAPE = itemShape(top = true, bottom = false)
+private val MIDDLE_SHAPE = itemShape(top = false, bottom = false)
+private val LAST_SHAPE = itemShape(top = false, bottom = true)
 
 /**
  * One item: [title], an optional [summary] (and an error or hint below it), and [trailing] at the end.
@@ -174,16 +188,7 @@ fun SettingsItem(
     if (wrapLine != null) {
         DisposableEffect(wrapLine, key) { onDispose { wrapLine.forget(key) } }
     }
-    // The text wraps TEXT_GAP before the section's widest trailing element (its own trailing element
-    // already takes its own width); outside a section, TEXT_GAP before its own.
-    val widest = with(LocalDensity.current) { (wrapLine?.widest ?: ownTrailing).toDp() }
-    val own = with(LocalDensity.current) { ownTrailing.toDp() }
-    val textEnd = when {
-        // The row already keeps ROW_GAP between the text and the item's own trailing element.
-        trailing != null -> (widest - own).coerceAtLeast(0.dp) + TEXT_GAP - ROW_GAP
-        widest > 0.dp -> widest + TEXT_GAP
-        else -> 0.dp
-    }
+    val hasTrailing = trailing != null
     Row(
         modifier
             .fillMaxWidth()
@@ -198,7 +203,23 @@ fun SettingsItem(
         horizontalArrangement = Arrangement.spacedBy(ROW_GAP),
     ) {
         leading?.invoke()
-        Column(Modifier.weight(1f).padding(end = textEnd), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        // The text wraps TEXT_GAP before the section's widest trailing element (its own trailing element
+        // already takes its own width); outside a section, TEXT_GAP before its own. The widths are read
+        // while measuring, so a trailing element that changes width moves the text without recomposing.
+        val textColumn = Modifier.weight(1f).layout { measurable, constraints ->
+            val widest = wrapLine?.widest ?: ownTrailing
+            val end = when {
+                // The row already keeps ROW_GAP between the text and the item's own trailing element.
+                hasTrailing -> (widest - ownTrailing).coerceAtLeast(0) + (TEXT_GAP - ROW_GAP).roundToPx()
+                widest > 0 -> widest + TEXT_GAP.roundToPx()
+                else -> 0
+            }
+            val placeable = measurable.measure(constraints.offset(horizontal = -end))
+            layout((placeable.width + end).coerceIn(constraints.minWidth, constraints.maxWidth), placeable.height) {
+                placeable.place(0, 0)
+            }
+        }
+        Column(textColumn, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             summary?.takeIf(String::isNotEmpty)?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = summaryColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
@@ -226,6 +247,15 @@ fun SettingsItem(
 /** The space between an item's leading icon, text and trailing element. */
 private val ROW_GAP = 16.dp
 
+/**
+ * The switch's colors: Material's, except the check takes the track's color. Material draws it in
+ * onPrimaryContainer, which the monochrome wallpaper theme makes black on the near-black thumb; the
+ * track and thumb are a pair every scheme keeps apart (R1.6, accessibility skill).
+ */
+@Composable
+internal fun settingsSwitchColors(): SwitchColors =
+    SwitchDefaults.colors(checkedIconColor = MaterialTheme.colorScheme.primary)
+
 /** An on/off item; the switch shows a check or a cross, as in the system settings. */
 @Composable
 fun SwitchItem(
@@ -250,6 +280,7 @@ fun SwitchItem(
                 checked = checked,
                 onCheckedChange = null,
                 enabled = enabled,
+                colors = settingsSwitchColors(),
                 thumbContent = {
                     Icon(
                         if (checked) Icons.Filled.Check else Icons.Filled.Close,

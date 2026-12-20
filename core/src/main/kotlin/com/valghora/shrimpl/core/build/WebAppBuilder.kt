@@ -98,6 +98,11 @@ object WebAppBuilder {
 
     enum class Stage { PATCHING, SIGNING, VERIFYING }
 
+    private const val FOREGROUND_SERVICE = "android.permission.FOREGROUND_SERVICE"
+    private const val FOREGROUND_SERVICE_SPECIAL_USE = "android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
+    private const val FOREGROUND_SERVICE_MICROPHONE = "android.permission.FOREGROUND_SERVICE_MICROPHONE"
+    private const val FOREGROUND_SERVICE_CAMERA = "android.permission.FOREGROUND_SERVICE_CAMERA"
+
     private const val EXTRAS_DIRECTORY = "assets/shrimpl/"
     private val V1_SIGNATURE = Regex("""META-INF/(MANIFEST\.MF|[^/]+\.(SF|RSA|DSA|EC))""")
     private val PACKAGE_NAME = Regex("""[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+""")
@@ -105,18 +110,25 @@ object WebAppBuilder {
     /** The installed package name for [appId] (R8.2). */
     fun packageNameFor(appId: String) = "$PACKAGE_PREFIX.$appId"
 
-    /** Permissions and features to remove for capabilities the profile does not enable (R7.3). */
+    /**
+     * Permissions and features to remove for capabilities the profile does not enable (R7.3). Stay
+     * connected's service (T8.5) keeps its foreground permissions only when on, and its microphone and
+     * camera types only with those permissions.
+     */
     fun removals(profile: Profile): Pair<Set<String>, Set<String>> {
         val permissions = mutableSetOf<String>()
         val features = mutableSetOf<String>()
+        if (!profile.stayConnected) permissions += setOf(FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE)
         if (!profile.allowMicrophone) {
             permissions += setOf("android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS")
             features += "android.hardware.microphone"
         }
+        if (!profile.allowMicrophone || !profile.stayConnected) permissions += FOREGROUND_SERVICE_MICROPHONE
         if (!profile.allowCamera) {
             permissions += "android.permission.CAMERA"
             features += setOf("android.hardware.camera", "android.hardware.camera.autofocus")
         }
+        if (!profile.allowCamera || !profile.stayConnected) permissions += FOREGROUND_SERVICE_CAMERA
         if (!profile.allowNotifications) permissions += "android.permission.POST_NOTIFICATIONS"
         if (!profile.allowLocation) {
             permissions += setOf("android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION")
@@ -125,7 +137,7 @@ object WebAppBuilder {
         return permissions to features
     }
 
-    /** The template's version code: its own versionCode (R11.4, R11.8). */
+    /** Reads the versionCode from [template]'s manifest (R11.4, R11.8); throws [BuildException] when the manifest or the attribute is missing. */
     fun templateVersion(template: File): Int = ZipFile(template).use { zip ->
         val entry = zip.getEntry(Paths.MANIFEST) ?: throw BuildException("The template has no manifest")
         ManifestPatcher.read(zip.getInputStream(entry).use { it.readBytes() }).versionCode
@@ -282,7 +294,7 @@ object WebAppBuilder {
         }
     }
 
-    /** R8.4: the signature verifies with our certificate, and the manifest says what we asked for. */
+    /** The signature verifies with our certificate (R8.4), and the manifest says what we asked for. */
     private fun verify(apk: File, key: SigningKey, edits: ManifestEdits) {
         val result = ApkVerifier.Builder(apk).build().verify()
         if (!result.isVerified) throw BuildException("Signature check failed: ${result.errors.joinToString()}")

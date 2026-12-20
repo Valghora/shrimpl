@@ -54,54 +54,62 @@ class CosmeticFilter private constructor(
         var elemHide = false
     }
 
+    /** Collects hiding rules line by line ([ParsedFilters] feeds it and [FilterEngine.Builder] in one pass). */
+    internal class Builder {
+        private val generic = LinkedHashSet<String>()
+        private val genericStyles = LinkedHashSet<String>()
+        private val genericExceptions = HashSet<String>()
+        private val bySite = HashMap<String, SiteBuilder>()
+        private var count = 0
+
+        private fun site(domain: String) = bySite.getOrPut(domain) { SiteBuilder() }
+
+        fun add(raw: String) {
+            val line = raw.trim()
+            PAGE_EXCEPTION.matchEntire(line)?.let { match ->
+                val options = match.groupValues[2].split(',').map { it.trim().lowercase() }
+                if (options.all { it in PAGE_OPTIONS }) {
+                    val target = site(match.groupValues[1].lowercase())
+                    if (options.any { it == "elemhide" || it == "ehide" }) target.elemHide = true
+                    if (options.any { it == "generichide" || it == "ghide" }) target.genericHide = true
+                    count++
+                }
+                return
+            }
+            val rule = parseRule(line) ?: return
+            count++
+            if (rule.style) {
+                val includes = rule.domains.filterNot { it.startsWith('~') }
+                when {
+                    rule.domains.isEmpty() -> genericStyles += rule.selector
+                    includes.size == rule.domains.size -> includes.forEach { site(it).styles += rule.selector }
+                    else -> count--
+                }
+                return
+            }
+            val includes = rule.domains.filterNot { it.startsWith('~') }
+            val excludes = rule.domains.filter { it.startsWith('~') }.map { it.substring(1) }
+            when {
+                rule.exception && rule.domains.isEmpty() -> genericExceptions += rule.selector
+                rule.exception -> includes.forEach { site(it).unhide += rule.selector }
+                includes.isEmpty() -> {
+                    generic += rule.selector
+                    excludes.forEach { site(it).unhide += rule.selector }
+                }
+                excludes.isEmpty() -> includes.forEach { site(it).hide += rule.selector }
+                else -> count--
+            }
+        }
+
+        fun build() = CosmeticFilter(generic.filterNot { it in genericExceptions }, genericStyles.toList(), bySite, count)
+    }
+
     companion object {
         /** The filter for the `##` and `#$#` rules in [lists], and the `$generichide`/`$elemhide` exceptions. */
         fun parse(vararg lists: String): CosmeticFilter {
-            val generic = LinkedHashSet<String>()
-            val genericStyles = LinkedHashSet<String>()
-            val genericExceptions = HashSet<String>()
-            val bySite = HashMap<String, SiteBuilder>()
-            var count = 0
-            fun site(domain: String) = bySite.getOrPut(domain) { SiteBuilder() }
-            lists.forEach { list ->
-                list.lineSequence().forEach { raw ->
-                    val line = raw.trim()
-                    PAGE_EXCEPTION.matchEntire(line)?.let { match ->
-                        val options = match.groupValues[2].split(',').map { it.trim().lowercase() }
-                        if (options.all { it in PAGE_OPTIONS }) {
-                            val target = site(match.groupValues[1].lowercase())
-                            if (options.any { it == "elemhide" || it == "ehide" }) target.elemHide = true
-                            if (options.any { it == "generichide" || it == "ghide" }) target.genericHide = true
-                            count++
-                        }
-                        return@forEach
-                    }
-                    val rule = parseRule(line) ?: return@forEach
-                    count++
-                    if (rule.style) {
-                        val includes = rule.domains.filterNot { it.startsWith('~') }
-                        when {
-                            rule.domains.isEmpty() -> genericStyles += rule.selector
-                            includes.size == rule.domains.size -> includes.forEach { site(it).styles += rule.selector }
-                            else -> count--
-                        }
-                        return@forEach
-                    }
-                    val includes = rule.domains.filterNot { it.startsWith('~') }
-                    val excludes = rule.domains.filter { it.startsWith('~') }.map { it.substring(1) }
-                    when {
-                        rule.exception && rule.domains.isEmpty() -> genericExceptions += rule.selector
-                        rule.exception -> includes.forEach { site(it).unhide += rule.selector }
-                        includes.isEmpty() -> {
-                            generic += rule.selector
-                            excludes.forEach { site(it).unhide += rule.selector }
-                        }
-                        excludes.isEmpty() -> includes.forEach { site(it).hide += rule.selector }
-                        else -> count--
-                    }
-                }
-            }
-            return CosmeticFilter(generic.filterNot { it in genericExceptions }, genericStyles.toList(), bySite, count)
+            val builder = Builder()
+            lists.forEach { list -> list.lineSequence().forEach(builder::add) }
+            return builder.build()
         }
 
         /**

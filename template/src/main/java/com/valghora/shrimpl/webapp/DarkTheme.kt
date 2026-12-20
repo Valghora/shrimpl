@@ -1,35 +1,36 @@
 package com.valghora.shrimpl.webapp
 
 import android.content.Context
-import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
 import android.util.Log
+import android.view.ContextThemeWrapper
 import android.webkit.WebView
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.net.toUri
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.DesktopSessionController
+import com.valghora.shrimpl.core.PublicAddress
 import com.valghora.shrimpl.core.UrlClass
 import com.valghora.shrimpl.core.profile.allowedOriginRules
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URL
+import java.net.UnknownHostException
 import java.util.concurrent.Executors
 import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Dark mode (docs/TEMPLATE_SPEC.md T6.21). The app's own theme turns dark or light with it, which is
- * also what the page's `prefers-color-scheme` reports, so a site with a dark design of its own shows it.
- * A site that stays light is darkened by Dark Reader (MIT, `assets/darkreader/`), which rewrites the
+ * Dark mode (docs/TEMPLATE_SPEC.md T6.21), for the site alone: the app's own screens keep the device's
+ * light or dark theme. WebView reports its context's theme as the page's `prefers-color-scheme`, so the
+ * WebView gets a context of its own ([siteContext]) whose theme says light or dark as Dark mode does,
+ * and a site with a dark design of its own shows it. A site that stays light is darkened by Dark Reader (MIT, `assets/darkreader/`), which rewrites the
  * page's colors rather than inverting it, so images and video keep theirs.
  *
  * Dark Reader runs in the page and reads the site's style sheets to rewrite them; those on other
@@ -65,8 +66,7 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
     /** Adds the fetch bridge and the script to [webView] before its first load, if WebView supports both. */
     fun install(webView: WebView) {
         this.webView = webView
-        // Invariant: each androidx.webkit call sits directly inside its own isFeatureSupported check,
-        // nested, never `a && b`: lint's RequiresFeature check can't follow anything else (T1.3).
+        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(webView, BRIDGE, WebApp.profile.allowedOriginRules, listener)
         }
@@ -80,10 +80,14 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
      */
     fun apply(reload: Boolean) {
         val view = webView ?: return
-        val on = WebApp.profile.darkMode.isOn(deviceDark())
+        val on = WebApp.profile.darkMode.isOn()
+        siteTheme(view.context.theme, on)
+        // WebView reads its context's theme for `prefers-color-scheme` on a configuration change, not on a
+        // reload: the change the theme just had is passed on to it as one.
+        view.dispatchConfigurationChanged(view.resources.configuration)
         script?.remove()
         script = null
-        // Invariant: each androidx.webkit call sits directly inside its own isFeatureSupported check (T1.3).
+        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             val source = "(function () {\nvar module = { exports: {} }, exports = module.exports;\n$library\n" +
                 BOOTSTRAP.replace("\$ON", on.toString()) + "\n})();"
@@ -100,51 +104,75 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
 
     private fun post(reply: JavaScriptReplyProxy, message: String) {
         if (webView == null) return
-        // Invariant: each androidx.webkit call sits directly inside its own isFeatureSupported check (T1.3).
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            reply.postMessage(message)
-        }
+        reply.postToPage(message)
     }
 
     /**
      * A style sheet or image Dark Reader asked for: its type and bytes, or null. This reads past CORS, so
-     * it is kept to what Dark Reader needs: only the app's own pages ask, without cookies, only style
-     * sheets and images come back, and at most [MAX_BYTES].
+     * it is kept to what Dark Reader needs: only the app's own pages ask, without cookies, only from
+     * public addresses (redirects included), only style sheets and images come back, and at most
+     * [MAX_BYTES].
      */
     private fun fetch(url: String): Pair<String, ByteArray>? {
-        val scheme = url.toUri().scheme
-        if (scheme != "https" && scheme != "http") return null
-        val connection = try {
-            URL(url).openConnection() as HttpURLConnection
-        } catch (e: IOException) {
-            Log.w(WebApp.profile.appId, "Dark mode couldn't open $url: ${e.message}")
-            return null
-        }
-        return try {
-            connection.connectTimeout = TIMEOUT_MS
-            connection.readTimeout = TIMEOUT_MS
-            connection.useCaches = true
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
-            val type = connection.contentType.orEmpty()
-            if (!type.startsWith("text/css") && !type.startsWith("image/")) return null
-            if (connection.contentLengthLong > MAX_BYTES) return null
-            val body = ByteArrayOutputStream()
-            connection.inputStream.use { input ->
-                val buffer = ByteArray(BUFFER)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    body.write(buffer, 0, read)
-                    if (body.size() > MAX_BYTES) return null
-                }
+        var location = url
+        repeat(MAX_REDIRECTS + 1) {
+            val connection = try {
+                val target = URL(location)
+                if (!public(target)) return null
+                target.openConnection() as HttpURLConnection
+            } catch (e: IOException) {
+                Log.w(WebApp.profile.appId, "Dark mode couldn't open $location: ${e.message}")
+                return null
             }
-            type to body.toByteArray()
-        } catch (e: IOException) {
-            Log.w(WebApp.profile.appId, "Dark mode couldn't fetch $url: ${e.message}")
-            null
-        } finally {
-            connection.disconnect()
+            try {
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = TIMEOUT_MS
+                connection.readTimeout = TIMEOUT_MS
+                connection.useCaches = true
+                val code = connection.responseCode
+                if (code in REDIRECTS) {
+                    location = URL(connection.url, connection.getHeaderField("Location") ?: return null).toString()
+                    return@repeat
+                }
+                if (code != HttpURLConnection.HTTP_OK) return null
+                return read(connection)
+            } catch (e: IOException) {
+                Log.w(WebApp.profile.appId, "Dark mode couldn't fetch $location: ${e.message}")
+                return null
+            } finally {
+                connection.disconnect()
+            }
         }
+        return null
+    }
+
+    /** The body of a style sheet or image of at most [MAX_BYTES], or null. */
+    private fun read(connection: HttpURLConnection): Pair<String, ByteArray>? {
+        val type = connection.contentType.orEmpty()
+        if (!type.startsWith("text/css") && !type.startsWith("image/")) return null
+        if (connection.contentLengthLong > MAX_BYTES) return null
+        val body = ByteArrayOutputStream()
+        connection.inputStream.use { input ->
+            val buffer = ByteArray(BUFFER)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                body.write(buffer, 0, read)
+                if (body.size() > MAX_BYTES) return null
+            }
+        }
+        return type to body.toByteArray()
+    }
+
+    /** Whether [url] is http or https on a host whose every address is public; resolving it blocks. */
+    private fun public(url: URL): Boolean {
+        if (url.protocol != "https" && url.protocol != "http") return false
+        val addresses = try {
+            InetAddress.getAllByName(url.host)
+        } catch (_: UnknownHostException) {
+            return false
+        }
+        return addresses.all(PublicAddress::isPublic)
     }
 
     companion object {
@@ -153,17 +181,20 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
         private const val TIMEOUT_MS = 10_000
         private const val MAX_BYTES = 4L * 1024 * 1024
         private const val BUFFER = 16 * 1024
+        private const val MAX_REDIRECTS = 5
+        private val REDIRECTS = setOf(301, 302, 303, 307, 308)
 
-        /** Whether the device's own theme is dark now, whatever this app's theme is. */
-        fun deviceDark(): Boolean =
-            Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        /**
+         * The context to build the WebView with: [activity], whose theme follows the device, under a
+         * theme of the WebView's own that says light or dark as the profile's Dark mode does (T6.21).
+         * [apply] changes it with Dark mode.
+         */
+        fun siteContext(activity: Context): Context =
+            ContextThemeWrapper(activity, R.style.Theme_Wrapper).also { siteTheme(it.theme, WebApp.profile.darkMode.isOn()) }
 
-        /** The app theme's night mode for [mode]: the device's for SYSTEM. */
-        fun nightModeFor(mode: DarkMode): Int = when (mode) {
-            DarkMode.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-            DarkMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES
-            DarkMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
-        }
+        /** Sets [theme]'s `isLightTheme`, which WebView reports to the page as `prefers-color-scheme`. */
+        private fun siteTheme(theme: Resources.Theme, dark: Boolean) =
+            theme.applyStyle(if (dark) R.style.ThemeOverlay_Wrapper_SiteDark else R.style.ThemeOverlay_Wrapper_SiteLight, true)
 
         /**
          * Runs after the library, in the same function, so `DarkReader` stays out of the page's globals.

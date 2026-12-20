@@ -44,7 +44,7 @@ android {
   merges the app if you can, or send a recipe update with the first release that has them.
 - Check that adding a flavor dimension doesn't change the `standard` release output beyond what you
   intended: build before and after and compare the two APKs (`apksigcopier compare`, then
-  `scripts/compare_apks.py` to see what differs). A renamed output file is expected; different dex is
+  `<skill_dir>/scripts/compare_apks.py` to see what differs). A renamed output file is expected; different dex is
   worth understanding.
 - If the project has other dimensions (for example `abi` or `tier`), every combination is a variant;
   keep the store dimension the only one if you can.

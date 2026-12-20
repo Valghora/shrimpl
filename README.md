@@ -15,6 +15,7 @@ Shrimpl is a PWA generator and manager. Provide a website and it will pick a nam
 - **Desktop-class apps:** each app gets its own windows, launcher icon and dock pin, keyboard shortcuts, notifications, downloads and file access.
 - **Customize everything:** brand glyphs, icon packs and themed icons, plus headers that follow your system theme, the site's colors or a color you choose.
 - **Ad blocking:** blocks ads in any app, with an optional Strict level that blocks trackers too. Ad spaces are hidden, ad popups are closed, and the block lists stay up to date on their own. A separate switch hides the banners and popups that push a site's own app.
+- **Element hiding:** hide any part of a site you don't want to see, and it stays hidden on every visit.
 - **Dark mode:** shows any site in dark mode, using its own dark design where it has one, or Dark Reader when it doesn't.
 - **Edit anytime:** change anything later and keep your sign-ins and data intact.
 - **Stays current:** Shrimpl checks for its own updates on your schedule and keeps your apps updated as Shrimpl improves.
@@ -36,7 +37,7 @@ Shrimpl is a PWA generator and manager. Provide a website and it will pick a nam
 <summary>More themes</summary>
 
 | Red | Yellow | Green |
-|---|---|---|
+|---|---|
 | <img src="docs/screenshots/edit-telegram-red.png" alt="Red theme" width="280"> | <img src="docs/screenshots/edit-telegram-yellow.png" alt="Yellow theme" width="280"> | <img src="docs/screenshots/edit-telegram-green.png" alt="Green theme" width="280"> |
 
 </details>
@@ -59,6 +60,7 @@ Shrimpl puts you back in control:
 - **Change anything later.** Rename, recolor or re-icon an app at any time; it updates in place and stays signed in.
 - **Every app stands alone.** Each site becomes its own Android app, with its own storage and sign-ins, its own windows, its own entry in recents and its own pin on the dock.
 - **It works around the site.** When a site has no web manifest, Shrimpl finds a name, icon and colors from the page itself. When a site sends you to the Play Store, the app switches to the desktop site instead.
+- **Clean up any site.** Hide the parts of a page you never use, such as a sidebar, a cookie notice or a promo, and they stay hidden on every visit.
 
 ## Limitations
 
@@ -67,6 +69,26 @@ Shrimpl puts you back in control:
 - **WebView gaps:** no Push API, WebUSB, Web Bluetooth or some passkey flows.
 - **Sideloaded:** some certified devices will warn about or block installs from outside an app store.
 - **Personal use:** don't publish apps of other people's services.
+
+## Permissions
+
+Shrimpl asks for as little as it can. It has no accounts, analytics or ads, and nothing it does is sent anywhere except the sites you make apps for and, in the GitHub and F-Droid build, GitHub's release page when it checks for its own updates.
+
+- **Internet** (`INTERNET`): loading a site's page, web manifest and icons when you search for it, downloading ad blocking lists, and checking for Shrimpl updates.
+- **Network state** (`ACCESS_NETWORK_STATE`): showing the right message when a search fails, and waiting for a connection before refreshing ad blocking lists.
+- **Install apps** (`REQUEST_INSTALL_PACKAGES`): installing and updating your apps through Android's installer, which asks you to confirm each one. Android also asks you once to allow "Install unknown apps" for Shrimpl.
+- **Uninstall apps** (`REQUEST_DELETE_PACKAGES`): uninstalling an app you choose, after Android asks you to confirm.
+- **Notifications** (`POST_NOTIFICATIONS`): telling you when a new version of Shrimpl is available. Android asks before Shrimpl can show one.
+- **Shevery** (`PRIVILEGED_API`): installing and updating apps without a confirmation prompt each time. Shevery asks you to allow it.
+- **Run in the background** (`WAKE_LOCK`, `FOREGROUND_SERVICE`, `RECEIVE_BOOT_COMPLETED`): refreshing ad blocking lists once a day, and Shrimpl's own update check, keeping those schedules after a restart. Nothing else runs in the background.
+
+Root installs ask your root manager (such as Magisk) for access when you choose that install method; they need no Android permission. The Google Play build has no notifications, Shevery or root installs, and no self-updater.
+
+### The apps Shrimpl builds
+
+Each app asks only for what its site needs, such as camera, microphone, location or notifications. Shrimpl suggests these when you create the app, and you can change them on the app's edit page. Android still asks you before an app uses any of them, and the site must ask too, as it would in a browser.
+
+An app with Stay connected turned on also gets permission to run a foreground service (`FOREGROUND_SERVICE`, with its special use, microphone and camera types), so it keeps chats, calls and audio going while its window is hidden. It shows a notification while it runs.
 
 ## Credits and license
 
@@ -92,6 +114,18 @@ Shrimpl isn't affiliated with Google or with any of the sites people make apps f
 
 ### How it works
 
-- `template/`: the web app (Kotlin, AndroidX Views, WebView). It reads its site from `assets/shrimpl/profile.json` and declares every capability any site may need. Its release APK is bundled inside Shrimpl.
-- `core/`: pure-JVM logic, unit tested with a 95% line-coverage rule: URL routing, zoom, keys, user agent and wake state for the web app; the profile model and validator; discovery rules; and the builder that patches the template's manifest (package, label, versions, permissions, window sizes), replaces the profile and icons, and signs with apksig.
-- `shrimpl/`: the manager app in Compose (Material 3, Navigation 3 with a list-detail layout on wide windows): discovery (a page fetch plus a hidden WebView), the icon renderer, the record store, the signing key in the Android Keystore, and the System, Shevery and Root installers.
+- `template/`: the web app (Kotlin, AndroidX Views, WebView). It reads its site from `assets/shrimpl/profile.json` and declares every capability any site may need. Shrimpl's build bundles its release APK as an asset (the `BundleTemplate` task).
+- `core/`: pure-JVM logic, unit tested with a 95% line-coverage rule. For the web app: URL routing, zoom, keys, user agent, wake state, ad blocking (`adblock`), downloads, file access and sharing. For Shrimpl: the profile model and validator, discovery rules, icons, the app records, update checks, and the builder that patches the template's manifest (package, label, versions, permissions, window sizes), replaces the profile and icons, and signs with apksig.
+- `shrimpl/`: the manager app in Compose (Material 3, Navigation 3 with a list-detail layout on wide windows): discovery (a page fetch plus a hidden WebView), the icon renderer, the record store, the signing key in the Android Keystore, and the installers. It has two flavors ([docs/STORES.md](docs/STORES.md)): `standard` (GitHub releases and F-Droid) adds the self-updater and the Shevery and Root installers; `play` (Google Play) installs through the system installer only.
+
+### How to build
+
+You need JDK 21, an Android SDK with platform `android-37.2` and build-tools 37.0.0 and 36.0.0, and network access to `raw.githubusercontent.com` (Shevery's Maven repository). `scripts/setup_android_sdk.sh` installs the SDK packages (into `ANDROID_HOME`, default `/opt/android-sdk`) and checks the tools.
+
+```bash
+scripts/setup_android_sdk.sh
+./gradlew :shrimpl:assembleStandardDebug   # GitHub and F-Droid build: shrimpl/build/outputs/apk/standard/debug/
+./gradlew :shrimpl:assemblePlayDebug       # Google Play build: shrimpl/build/outputs/apk/play/debug/
+```
+
+A debug build installs beside a release as "Shrimpl Debug", with its own signing key, so apps one builds can't be updated by the other.

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!--
+            A stand-in for another app that declares Shrimpl's App options action (BuilderTrustTest,
+            docs/TEMPLATE_SPEC.md T5.9). It lives in the test APK, a package of its own.
+        -->
+        <provider
+            android:name="com.valghora.shrimpl.webapp.RogueOptionsProvider"
+            android:authorities="com.valghora.shrimpl.template.test.rogue"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.valghora.shrimpl.action.APP_OPTIONS" />
+            </intent-filter>
+        </provider>
+    </application>
+</manifest>

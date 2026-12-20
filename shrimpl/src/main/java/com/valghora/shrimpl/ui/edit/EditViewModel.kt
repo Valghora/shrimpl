@@ -1,22 +1,27 @@
 package com.valghora.shrimpl.ui.edit
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.build.BuildRequest
-import com.valghora.shrimpl.data.InstalledApps
+import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.install.InstallResult
+import com.valghora.shrimpl.install.Installer
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.core.records.LiveSettings
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.ui.home.signedWithOtherKey
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -25,7 +30,11 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     private val _record = MutableStateFlow(container.store.get(appId))
     val record: StateFlow<WebAppRecord?> = _record.asStateFlow()
 
-    private val _draft = MutableStateFlow(_record.value?.let(::draftOf))
+    /** The record as a draft, made once per record for [dirty] to compare with. */
+    private val savedDraft: StateFlow<WebAppDraft?> = _record.map { it?.let(::draftOf) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, _record.value?.let(::draftOf))
+
+    private val _draft = MutableStateFlow(savedDraft.value)
     val draft: StateFlow<WebAppDraft?> = _draft.asStateFlow()
 
     private val _installed = MutableStateFlow<Boolean?>(null)
@@ -45,6 +54,14 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    private val _removed = MutableStateFlow(false)
+
+    /**
+     * The app left Shrimpl's list while this page showed it (R2.3): uninstalled or removed from home,
+     * say. The page closes.
+     */
+    val removed: StateFlow<Boolean> = _removed.asStateFlow()
+
     /** Uninstall finished: offer to forget the web app too. */
 
     val build = BuildController(container, viewModelScope).apply {
@@ -56,15 +73,21 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         }
     }
 
-    val dirty: Boolean get() = _record.value?.let { _draft.value != draftOf(it) } ?: false
+    /** The draft differs from the saved record (R2.3: Save shows only then). */
+    val dirty: StateFlow<Boolean> = combine(savedDraft, _draft) { saved, draft -> saved != null && draft != saved }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     init {
         // R11.9: the app's App options panel can change its record while this page is open. Unedited,
         // the page shows the new settings; with edits of its own, the page takes just the panel's.
         viewModelScope.launch {
             container.store.records.collect { records ->
-                val saved = records.firstOrNull { it.appId == appId } ?: return@collect
                 val shown = _record.value ?: return@collect
+                val saved = records.firstOrNull { it.appId == appId }
+                if (saved == null) {
+                    _removed.value = true
+                    return@collect
+                }
                 if (saved == shown) return@collect
                 val draft = _draft.value
                 _record.value = saved
@@ -78,6 +101,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
                             adBlocking = saved.profile.adBlocking,
                             darkMode = saved.profile.darkMode,
                             hideAppBanners = saved.profile.hideAppBanners,
+                            hiddenElements = saved.profile.hiddenElements,
                         ),
                     )
                 }
@@ -88,15 +112,24 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     /** A stored icon image, by file name. */
     fun storedImage(file: String): ByteArray = container.store.image(appId, file)
 
-    /** Checks whether the app is installed now, off the main thread. */
-    fun refresh(context: Context) {
+    /**
+     * Checks whether the app is installed now, off the main thread. A damaged signing key doesn't
+     * crash the page: the app isn't marked as signed with another key until the key can be read (R5.2).
+     */
+    fun refresh() {
         val record = _record.value ?: return
         viewModelScope.launch {
-            val (found, key) = withContext(Dispatchers.IO) {
-                (InstalledApps.find(context, record.packageName) != null) to container.keys.current()?.fingerprint
+            val (found, otherKey) = withContext(Dispatchers.IO) {
+                val found = container.isInstalled(record.packageName)
+                val otherKey = found && try {
+                    signedWithOtherKey(record, container.keys.current()?.fingerprint)
+                } catch (_: SigningKeyException) {
+                    false
+                }
+                found to otherKey
             }
             _installed.value = found
-            _otherKey.value = found && signedWithOtherKey(record, key)
+            _otherKey.value = otherKey
         }
     }
 
@@ -177,12 +210,26 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     /**
      * Uninstalls the app with the chosen method (R2.3) and, unless the user chose to [keep] it,
      * removes it from the list and leaves the page ([onRemoved]). A cancelled or failed uninstall keeps it.
+     * Once gone, the app is no longer signed with another key, so its state is Reinstall, not Fix (R11.7).
      */
-    fun uninstall(keep: Boolean, onRemoved: () -> Unit) {
+    fun uninstall(keep: Boolean, onRemoved: () -> Unit, installer: Installer = container.installers.preferred()) {
         val record = _record.value ?: return
         viewModelScope.launch {
-            when (val result = container.installers.preferred().uninstall(record.packageName)) {
-                InstallResult.Success -> if (keep) _installed.value = false else remove(onRemoved)
+            val result = try {
+                installer.uninstall(record.packageName)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // viewModelScope has no handler: an installer's exception becomes the message, not a crash.
+                InstallResult.Failure(e.message ?: e.javaClass.simpleName)
+            }
+            when (result) {
+                InstallResult.Success -> if (keep) {
+                    _installed.value = false
+                    _otherKey.value = false
+                } else {
+                    remove(onRemoved)
+                }
                 InstallResult.NeedsUnknownSources, InstallResult.Cancelled -> Unit
                 is InstallResult.Failure -> _message.value = result.message
             }

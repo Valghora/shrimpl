@@ -13,7 +13,10 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Checks the profile this build ships in assets/shrimpl/profile.json, which WebApp reads at launch. */
+/**
+ * The profile this build ships in assets/shrimpl/profile.json (R7.1), and that its start URL loads
+ * in the app (T6.6).
+ */
 class ProfileAssetTest {
     private val file = File(requireNotNull(System.getProperty("profileJson")) { "profileJson not set by Gradle" })
     private val profile = ProfileCodec.decode(file.readText())

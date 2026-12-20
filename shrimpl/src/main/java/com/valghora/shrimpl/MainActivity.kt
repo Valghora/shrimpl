@@ -15,13 +15,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.valghora.shrimpl.data.ChangelogNotes
 import com.valghora.shrimpl.ui.AppShortcut
 import com.valghora.shrimpl.ui.ShrimplNavigation
-import com.valghora.shrimpl.ui.common.WhatsNewSheet
+import com.valghora.shrimpl.ui.common.ChangelogSheet
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
 import com.valghora.shrimpl.ui.theme.isDark
-import com.valghora.shrimpl.update.UpdateResult
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 
@@ -57,9 +58,12 @@ class MainActivity : ComponentActivity() {
             }
             ShrimplTheme(theme) {
                 ShrimplNavigation(shortcuts.receiveAsFlow(), sharingScreen = sharingScreen.value)
-                // R14.7: the notes of an update, once, over whatever screen opened first.
-                val notes by container.whatsNew.pending.collectAsStateWithLifecycle()
-                if (notes.isNotEmpty()) WhatsNewSheet(notes, BuildConfig.VERSION_NAME, container.whatsNew::dismiss)
+                // R14.7: the Changelog after an update, once, over whatever screen opened first.
+                val unseen by container.changelogNotes.pending.collectAsStateWithLifecycle()
+                if (unseen) {
+                    val releases = remember { ChangelogNotes.releases(this) }
+                    ChangelogSheet(releases, BuildConfig.VERSION_NAME, container.changelogNotes::dismiss)
+                }
             }
         }
     }
@@ -70,19 +74,12 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * The update notification's intents (docs/SHRIMPL_SPEC.md R14.5): selecting it opens Settings, and
-     * its Update action opens Settings and starts installing the release it announced.
+     * The update notification (docs/SHRIMPL_SPEC.md R14.5) opens Settings. Its Update action goes
+     * through UpdateActionActivity instead: this activity is exported, so any app could send it an
+     * intent, and none may start an update.
      */
     private fun handleUpdateIntent(intent: Intent) {
-        when (intent.action) {
-            ACTION_SHOW_UPDATES -> shortcuts.trySend(AppShortcut.SETTINGS)
-            ACTION_INSTALL_UPDATE -> {
-                shortcuts.trySend(AppShortcut.SETTINGS)
-                container.updates?.let { updates ->
-                    (updates.status.value.result as? UpdateResult.Available)?.let { updates.install(it.release) }
-                }
-            }
-        }
+        if (intent.action == ACTION_SHOW_UPDATES) shortcuts.trySend(AppShortcut.SETTINGS)
     }
 
     override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
@@ -118,8 +115,5 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** The update notification opens Settings (R14.5). */
         const val ACTION_SHOW_UPDATES = "com.valghora.shrimpl.action.SHOW_UPDATES"
-
-        /** The update notification's Update action: Settings, and the update starts (R14.5). */
-        const val ACTION_INSTALL_UPDATE = "com.valghora.shrimpl.action.INSTALL_UPDATE"
     }
 }

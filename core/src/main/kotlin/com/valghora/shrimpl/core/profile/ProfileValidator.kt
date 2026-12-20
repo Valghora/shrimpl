@@ -1,9 +1,11 @@
 package com.valghora.shrimpl.core.profile
 
 import com.valghora.shrimpl.core.DesktopSessionController
+import com.valghora.shrimpl.core.HexColor
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.UaStore
 import com.valghora.shrimpl.core.ZoomStore
+import com.valghora.shrimpl.core.adblock.HiddenElements
 import java.net.URI
 import java.net.URISyntaxException
 
@@ -12,7 +14,6 @@ data class FieldError(val field: String, val message: String)
 
 /** Checks a profile field by field (docs/SHRIMPL_SPEC.md R4.2). */
 object ProfileValidator {
-    private val HEX = Regex("^#[0-9A-Fa-f]{6}$")
     private val HOST = Regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
     private val KEYCODE = Regex("^KEYCODE_[A-Z0-9_]+$")
     private val APP_ID = Regex("^[a-z][a-z0-9]*$")
@@ -53,11 +54,11 @@ object ProfileValidator {
                 error("userAgentOverride", "must be a single line")
             }
 
-            if (!HEX.matches(iconBackground)) error("iconBackground", "must be #RRGGBB")
-            if (iconForeground != Profile.AUTO && !HEX.matches(iconForeground)) {
+            if (!HexColor.isValid(iconBackground)) error("iconBackground", "must be #RRGGBB")
+            if (iconForeground != Profile.AUTO && !HexColor.isValid(iconForeground)) {
                 error("iconForeground", "must be #RRGGBB or \"auto\"")
             }
-            if (!HEX.matches(headerColor)) error("headerColor", "must be #RRGGBB")
+            if (!HexColor.isValid(headerColor)) error("headerColor", "must be #RRGGBB")
 
             listOf("defaultWindowDp" to defaultWindowDp, "minWindowDp" to minWindowDp).forEach { (field, size) ->
                 if (size.width !in MIN_WINDOW_DP..MAX_WINDOW_DP || size.height !in MIN_WINDOW_DP..MAX_WINDOW_DP) {
@@ -76,6 +77,12 @@ object ProfileValidator {
             }
             newWindowShortcut?.let {
                 if (!KEYCODE.matches(it.key)) error("newWindowShortcut", "key must look like KEYCODE_N")
+            }
+            if (hiddenElements.size > HiddenElements.MAX_COUNT) {
+                error("hiddenElements", "must list at most ${HiddenElements.MAX_COUNT} elements")
+            }
+            hiddenElements.filterNot { HiddenElements.isValid(it.selector) }.forEach {
+                error("hiddenElements", "'${it.selector.take(40)}' is not a selector the app can hide")
             }
         }
         if (errors.none { it.field == "appShortcuts" || it.field == "newWindowShortcut" }) {

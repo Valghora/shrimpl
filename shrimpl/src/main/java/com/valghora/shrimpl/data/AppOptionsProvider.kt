@@ -12,6 +12,7 @@ import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.adblock.FilterList
+import com.valghora.shrimpl.core.adblock.HiddenElements
 import com.valghora.shrimpl.core.records.AppOptionsSync
 import com.valghora.shrimpl.core.records.LiveSettings
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -36,7 +37,7 @@ class AppOptionsProvider : ContentProvider() {
         else -> null
     }
 
-    /** R11.10: the caller's live settings, or nothing when Shrimpl didn't build it. */
+    /** The caller's live settings (R11.10), or nothing when Shrimpl didn't build it. */
     private fun liveSettings(): Bundle? {
         val context = context ?: return null
         val record = callerRecord(context.container.store.records.value) ?: return null
@@ -44,11 +45,13 @@ class AppOptionsProvider : ContentProvider() {
         return Bundle().apply {
             putString(AppOptionsSync.KEY_USER_AGENT_MODE, settings.userAgentMode.name)
             putBoolean(AppOptionsSync.KEY_LINK_MENU, settings.nativeContextMenu)
-            putBoolean(AppOptionsSync.KEY_KEEP_ALIVE, settings.keepAliveWhenHidden)
+            putBoolean(AppOptionsSync.KEY_KEEP_ALIVE, false)
+            putBoolean(AppOptionsSync.KEY_PAUSE_SCREEN_OFF, settings.pauseWhenScreenOff)
             putBoolean(AppOptionsSync.KEY_PAUSE_POWER_SAVE, settings.pauseOnPowerSave)
             putString(AppOptionsSync.KEY_AD_BLOCKING, settings.adBlocking.name)
             putString(AppOptionsSync.KEY_DARK_MODE, settings.darkMode.name)
             putBoolean(AppOptionsSync.KEY_APP_BANNERS, settings.hideAppBanners)
+            putString(AppOptionsSync.KEY_HIDDEN_ELEMENTS, HiddenElements.encode(settings.hiddenElements))
             // R15.3: the version of each list the app's settings use; 0 until Shrimpl has a copy.
             FilterList.forSettings(settings.adBlocking, settings.hideAppBanners).forEach { list ->
                 putLong(AppOptionsSync.KEY_LIST_VERSION + list.id, context.container.filterLists.version(list))
@@ -57,7 +60,7 @@ class AppOptionsProvider : ContentProvider() {
     }
 
     /**
-     * R15.3: a list's file, read-only, for a caller whose ad blocking uses it. A list is too large for a
+     * A list's file (R15.3), read-only, for a caller whose ad blocking uses it. A list is too large for a
      * [call] answer, which Binder caps near 1 MB.
      */
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
@@ -71,7 +74,7 @@ class AppOptionsProvider : ContentProvider() {
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
-    /** R11.9: saves the panel's changes to the caller's record. */
+    /** Saves the panel's changes to the caller's record (R11.9). */
     private fun saveOptions(extras: Bundle): Bundle? {
         val context = context ?: return null
         val store = context.container.store
@@ -81,7 +84,9 @@ class AppOptionsProvider : ContentProvider() {
         val adBlocking = extras.getString(AppOptionsSync.KEY_AD_BLOCKING)?.let { name -> AdBlocking.entries.firstOrNull { it.name == name } }
         val darkMode = extras.getString(AppOptionsSync.KEY_DARK_MODE)?.let { name -> DarkMode.entries.firstOrNull { it.name == name } }
         val appBanners = extras.flag(AppOptionsSync.KEY_APP_BANNERS)
-        val profile = AppOptionsSync.apply(record.profile, desktopSite, linkMenu, adBlocking, darkMode, appBanners)
+        // T5.10: decode keeps only entries the app could have made, so a caller can't store anything else.
+        val hiddenElements = extras.getString(AppOptionsSync.KEY_HIDDEN_ELEMENTS)?.let(HiddenElements::decode)
+        val profile = AppOptionsSync.apply(record.profile, desktopSite, linkMenu, adBlocking, darkMode, appBanners, hiddenElements)
         if (profile != record.profile) {
             // A binder thread: blocking it for one small atomic write is fine, and the web app waits off
             // its main thread.
@@ -93,11 +98,16 @@ class AppOptionsProvider : ContentProvider() {
     /** The answer to [saveOptions]: whether this Shrimpl built the caller and saved the change. */
     private fun saved(value: Boolean) = Bundle().apply { putBoolean(AppOptionsSync.KEY_SAVED, value) }
 
-    /** The record of the app calling, if it is one Shrimpl built and still signed with that record's key. */
+    /**
+     * The record of the app calling, if it is one Shrimpl built (or a recovered one Shrimpl trusts,
+     * R11.6) and still signed with that record's key.
+     */
     private fun callerRecord(records: List<WebAppRecord>): WebAppRecord? {
         val pm = context?.packageManager ?: return null
         val packages = pm.getPackagesForUid(Binder.getCallingUid()).orEmpty().toSet()
         val record = records.firstOrNull { it.packageName in packages } ?: return null
+        val container = context?.container ?: return null
+        if (!record.trusted(container.currentKeyFingerprint())) return null
         val info = try {
             pm.getPackageInfo(record.packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
         } catch (_: PackageManager.NameNotFoundException) {

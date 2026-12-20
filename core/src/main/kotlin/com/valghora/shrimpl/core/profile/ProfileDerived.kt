@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.core.profile
 
 import com.valghora.shrimpl.core.DesktopSessionController
+import com.valghora.shrimpl.core.HexColor
 import com.valghora.shrimpl.core.SessionConfig
 import com.valghora.shrimpl.core.ShortcutSpec
 
@@ -13,7 +14,7 @@ val Profile.resolvedIconForeground: String
     get() = if (iconForeground != Profile.AUTO) iconForeground else autoIconForeground(iconBackground)
 
 /** White or black, whichever contrasts better with [background] (`#RRGGBB`). */
-fun autoIconForeground(background: String): String = if (DesktopSessionController.isDarkColor(background)) "#FFFFFF" else "#000000"
+fun autoIconForeground(background: String): String = if (HexColor.isDark(background)) "#FFFFFF" else "#000000"
 
 /** Origin rules for the notification bridge: each internal domain, and any subdomain of it, over https. */
 val Profile.allowedOriginRules: Set<String>
@@ -37,6 +38,7 @@ fun Profile.sessionConfig() = SessionConfig(
     internalDomains = internalDomains,
     oauthDomains = oauthDomains,
     pauseOnPowerSave = pauseOnPowerSave,
+    runWithScreenOff = stayConnected && !pauseWhenScreenOff,
     enableMultiWindow = enableMultiWindow,
     appShortcuts = appShortcuts,
     newWindowShortcut = newWindowShortcutSpec,

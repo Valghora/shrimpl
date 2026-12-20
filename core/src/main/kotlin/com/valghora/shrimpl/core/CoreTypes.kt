@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.core
 
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -24,9 +25,10 @@ enum class AdBlocking {
 }
 
 /**
- * Dark mode for a web app (docs/TEMPLATE_SPEC.md T6.21): SYSTEM follows the device's dark theme; DARK
- * and LIGHT hold whatever the device does. People see one switch: [isOn] is what it shows, and [of]
- * is what flipping it stores, so switching it to match the device follows the device again.
+ * Dark mode for a web app's site (docs/TEMPLATE_SPEC.md T6.21), apart from the device's theme, which
+ * the app's own screens follow: DARK shows the site dark and LIGHT shows it light, whatever the device
+ * does. SYSTEM, which older builds stored to follow the device, now counts as off. People see one
+ * switch: [isOn] is what it shows, and [of] is what flipping it stores.
  */
 @Serializable
 enum class DarkMode {
@@ -35,20 +37,12 @@ enum class DarkMode {
     @SerialName("light") LIGHT,
     ;
 
-    /** Whether the site shows dark, on a device whose theme is dark when [deviceDark]. */
-    fun isOn(deviceDark: Boolean): Boolean = when (this) {
-        SYSTEM -> deviceDark
-        DARK -> true
-        LIGHT -> false
-    }
+    /** Whether the site shows dark. */
+    fun isOn(): Boolean = this == DARK
 
     companion object {
-        /** The mode the switch stores when set to [on]: SYSTEM where that is what the device shows anyway. */
-        fun of(on: Boolean, deviceDark: Boolean): DarkMode = when {
-            on == deviceDark -> SYSTEM
-            on -> DARK
-            else -> LIGHT
-        }
+        /** The mode the switch stores when set to [on]. */
+        fun of(on: Boolean): DarkMode = if (on) DARK else LIGHT
     }
 }
 
@@ -79,11 +73,24 @@ enum class KeyAction { RELOAD, ZOOM_IN, ZOOM_OUT, ZOOM_RESET, NEW_WINDOW, PRINT,
 /** What a long press or right-click landed on, for the native context menu (T5.5). */
 enum class HitType { ANCHOR, IMAGE_ANCHOR, IMAGE, OTHER }
 
-/** An item of the native context menu (T5.5). */
-enum class MenuAction { APP_OPTIONS, COPY_LINK, OPEN_LINK, SAVE_IMAGE }
+/** An item of the native context menu (T5.5); HIDE_ELEMENT starts Hide element (T5.10). */
+enum class MenuAction { APP_OPTIONS, COPY_LINK, OPEN_LINK, SAVE_IMAGE, HIDE_ELEMENT }
 
-/** A switch of the App options panel (T5.8), in the panel's order. */
-enum class AppOption { AD_BLOCKING, APP_BANNERS, DESKTOP_SITE, DARK_MODE, LINK_MENU }
+/**
+ * A row of the App options panel (T5.8), in the panel's order: its switches and choices, then
+ * HIDDEN_ELEMENTS, which opens the Hidden elements page (T5.11).
+ */
+enum class AppOption(val group: AppOptionGroup) {
+    SITE_LAYOUT(AppOptionGroup.PAGE),
+    ZOOM(AppOptionGroup.PAGE),
+    DARK_MODE(AppOptionGroup.PAGE),
+    AD_BLOCKING(AppOptionGroup.BLOCKING),
+    APP_BANNERS(AppOptionGroup.BLOCKING),
+    HIDDEN_ELEMENTS(AppOptionGroup.BLOCKING),
+}
+
+/** The App options panel's sections (T5.8): how the page shows, then what it blocks. */
+enum class AppOptionGroup { PAGE, BLOCKING }
 
 /** A change of the workspace's wake state (T8.3); NONE when nothing changed. */
 enum class WakeEvent { SLEEP, WAKE, NONE }
@@ -101,14 +108,14 @@ enum class UaReason(val label: String) {
 /** The user agent mode in effect and why it was chosen. */
 data class UaResolution(val mode: UaMode, val reason: UaReason)
 
-/** Where the text zoom the user picked is kept between launches; null from [load] means none. */
+/** Where the page zoom the user picked (T5.7) is kept between launches; null from [load] means none. */
 interface ZoomStore {
     /** The saved zoom in percent, or null if the user never zoomed. */
     fun load(): Int?
     /** Saves the zoom in percent. */
     fun save(value: Int)
 
-    /** Forgets the saved zoom, so text follows the system font size again. */
+    /** Forgets the saved zoom, back to 100 %. */
     fun clear() {}
 }
 
@@ -123,9 +130,6 @@ interface UaStore {
 
 /** What the App options panel's other switches changed (T5.8); null is the profile's setting. */
 interface OptionStore {
-    /** The Context menu switch (T5.5). */
-    var linkMenuChoice: Boolean?
-
     /** The Ad blocking choice (T6.19): the level it set. */
     var adBlockingChoice: AdBlocking?
 
@@ -135,17 +139,20 @@ interface OptionStore {
     /** The Hide app banners switch (T6.22). */
     var appBannersChoice: Boolean?
 
+    /** What Hide element (T5.10) and the Hidden elements page (T5.11) left hidden: the whole list. */
+    var hiddenElementsChoice: List<HiddenElement>?
+
     /** The build the panel's choices were made in; a new build brings the settings Shrimpl has now. */
     var optionsBuild: Long?
 }
 
 /** An [OptionStore] that keeps nothing, for sessions without the panel. */
 class UnsavedOptions(
-    override var linkMenuChoice: Boolean? = null,
     override var optionsBuild: Long? = null,
     override var adBlockingChoice: AdBlocking? = null,
     override var darkModeChoice: DarkMode? = null,
     override var appBannersChoice: Boolean? = null,
+    override var hiddenElementsChoice: List<HiddenElement>? = null,
 ) : OptionStore
 
 /** The config values the controller depends on, injectable so tests can cover every branch. */
@@ -153,7 +160,22 @@ data class SessionConfig(
     val internalDomains: List<String>,
     val oauthDomains: List<String>,
     val pauseOnPowerSave: Boolean,
+    /** Stay connected without Pause when the screen is off (T8.3): the page runs with every display off. */
+    val runWithScreenOff: Boolean = false,
     val enableMultiWindow: Boolean,
     val appShortcuts: List<ShortcutSpec>,
     val newWindowShortcut: ShortcutSpec?,
-)
+) {
+    /** The domain lists, ready for the per-request checks; built once per config, not per request. */
+    internal val domains = SessionDomains(DomainSet(internalDomains), DomainSet(oauthDomains))
+}
+
+internal class SessionDomains(val internal: DomainSet, val oauth: DomainSet)
+
+/** Domains a host belongs to when it is one of them or a subdomain of one. */
+internal class DomainSet(domains: List<String>) {
+    private val names = domains.toTypedArray()
+    private val suffixes = Array(names.size) { ".${names[it]}" }
+
+    fun matches(host: String): Boolean = names.indices.any { host == names[it] || host.endsWith(suffixes[it]) }
+}

@@ -27,8 +27,9 @@ object IconRenderer {
     private const val WHITE = 0xFFFFFFFF.toInt()
 
     /**
-     * @param background and [foreground] are ARGB colors; [letter] is used for monochrome and
-     * notification icons when [source] is an image.
+     * Renders [source] as the adaptive background, foreground and monochrome layers and the
+     * notification icon. [background] and [foreground] are ARGB colors; [letter] stands in for the
+     * monochrome and notification icons when [source] is a raster image.
      */
     fun render(source: IconSource, background: Int, foreground: Int, letter: Char): IconSet {
         val size = IconLayout.LAYER_PX
@@ -61,11 +62,10 @@ object IconRenderer {
     }
 
     /**
-     * Just the adaptive foreground layer ([IconLayout.LAYER_PX] square, transparent around the icon),
-     * as previews draw it over the background color; no PNGs are made.
+     * Just the adaptive foreground layer, [size] px square and transparent around the icon, as previews
+     * draw it over the background color at the size they show it; no PNGs are made.
      */
-    fun foreground(source: IconSource, foreground: Int): Bitmap {
-        val size = IconLayout.LAYER_PX
+    fun foreground(source: IconSource, foreground: Int, size: Int = IconLayout.LAYER_PX): Bitmap {
         val layer = createBitmap(size, size)
         when (source) {
             is IconSource.Glyph -> drawPath(layer, glyphPath(source), viewBoxRect(source), IconLayout.GLYPH_FRACTION, foreground)

@@ -6,7 +6,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Glyph extraction and PathParser-safe path data. */
+/** Glyph extraction for the Brand icon (R10.1) and PathParser-safe path data for its layers (R10.3). */
 class SvgGlyphTest {
     private fun svg(body: String) = """<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">$body</svg>""".toByteArray()
 
@@ -75,6 +75,19 @@ class SvgGlyphTest {
             """<!DOCTYPE svg [<!ENTITY x "y">]><svg viewBox="0 0 1 1"><path d="M0 0h1z"/></svg>""",
         )
         for (doc in documents) assertThrows(doc, IconException::class.java) { SvgGlyph.parse(doc.toByteArray()) }
+    }
+
+    @Test
+    fun aDoctypeInAnotherEncodingIsRefused() {
+        val doc = "<?xml version=\"1.0\" encoding=\"UTF-16\"?><!DOCTYPE svg [<!ENTITY x \"y\">]>" +
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"><path d=\"M0 0h1z\"/></svg>"
+        assertThrows(IconException::class.java) { SvgGlyph.parse(doc.toByteArray(Charsets.UTF_16)) }
+    }
+
+    @Test
+    fun aUtf8ByteOrderMarkIsAllowed() {
+        val doc = "\uFEFF<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M0 0h1z\"/></svg>"
+        assertEquals(ViewBox(0.0, 0.0, 24.0, 24.0), SvgGlyph.parse(doc.toByteArray()).viewBox)
     }
 
     @Test

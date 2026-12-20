@@ -5,6 +5,7 @@ import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.Modifier
 import com.valghora.shrimpl.core.ShortcutSpec
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -44,15 +45,26 @@ data class Profile(
     val allowLocation: Boolean = false,
     val allowProtectedMedia: Boolean = false,
     val enableMultiWindow: Boolean = false,
-    val keepAliveWhenHidden: Boolean = true,
+    /**
+     * Stay connected (T8.5): a foreground service keeps the app running while it is open, so a hidden
+     * window keeps its connections; the builder keeps its permissions only when on (R7.3).
+     */
+    val stayConnected: Boolean = false,
+    /** With [stayConnected], the page still pauses when every display is off (T8.3); a live setting (R11.10). */
+    val pauseWhenScreenOff: Boolean = true,
     val pauseOnPowerSave: Boolean = false,
     val nativeContextMenu: Boolean = true,
     /** Network ad blocking (T6.19); a live setting (R11.10). */
     val adBlocking: AdBlocking = AdBlocking.OFF,
     /** Dark mode (T6.21); a live setting (R11.10). */
-    val darkMode: DarkMode = DarkMode.SYSTEM,
+    val darkMode: DarkMode = DarkMode.LIGHT,
     /** Hide app banners (T6.22); a live setting (R11.10). */
     val hideAppBanners: Boolean = false,
+    /**
+     * What the user hid with Hide element (T5.10), on every site of the app, oldest first; a live
+     * setting (R11.10).
+     */
+    val hiddenElements: List<HiddenElement> = emptyList(),
     val defaultWindowDp: WindowSize = WindowSize(1280, 800),
     val minWindowDp: WindowSize = WindowSize(400, 500),
     /** The site's own shortcuts, listed in the Keyboard Shortcuts Helper; the keys still reach the page. */
@@ -61,11 +73,12 @@ data class Profile(
     val newWindowShortcut: KeyCombo? = null,
 ) {
     /**
-     * This profile as a new app starts (docs/SHRIMPL_SPEC.md R3.3): Standard ad blocking and Dark mode
-     * off. Kept apart from the field defaults, which stored profiles written before those fields
+     * This profile as a new app starts (docs/SHRIMPL_SPEC.md R3.3): Standard ad blocking, Dark mode
+     * off, Hide app banners on and Pause in battery saver on. Kept apart from the field defaults, which stored profiles written before those fields
      * existed decode with, so an existing app never changes on its own.
      */
-    fun forNewApp(): Profile = copy(adBlocking = AdBlocking.ADS, darkMode = DarkMode.LIGHT)
+    fun forNewApp(): Profile =
+        copy(adBlocking = AdBlocking.ADS, darkMode = DarkMode.LIGHT, hideAppBanners = true, pauseOnPowerSave = true)
 
     companion object {
         const val SCHEMA_VERSION = 1

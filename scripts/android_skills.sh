@@ -7,8 +7,9 @@
 #   .claude/references/<name>/   chosen files of a larger skill (one Path: line per file)
 #
 #   scripts/android_skills.sh list                   vendored folders and their upstream dates
-#   scripts/android_skills.sh check                  compare every vendored folder with upstream, and
-#                                                    name android/skills skills docs/SKILLS.md doesn't mention
+#   scripts/android_skills.sh check [--summary]      compare every vendored folder with upstream, and
+#                                                    name android/skills skills docs/SKILLS.md doesn't mention;
+#                                                    --summary prints one line instead of a note per item
 #   scripts/android_skills.sh update <name>...|--all replace folders with the newest upstream copy
 #   scripts/android_skills.sh add <path>...          vendor android/skills skills, e.g. security/android-intent-security
 #   scripts/android_skills.sh add --repo <github url> --into <name> <file>...
@@ -151,35 +152,44 @@ cmd_list() {
 }
 
 cmd_check() {
-  local review=0 url dir
+  local review=0 dir summary="${1:-}" notes=() updates=() new=() other=0
   for V in $(vendored); do
     fetch "$(repo "$V")" || { echo "android skills: can't reach $(repo "$V")" >&2; return 2; }
     case "$(status_of)" in
       current) ;;
       outdated)
-        echo "android skills: $V has an upstream update (last updated $(upstream_date HEAD), ours" \
-          "$(field "$V" 'Last updated upstream')); ask the owner whether to check it against the project" \
-          "(scripts/android_skills.sh update $(basename "$V"), then review the diff against docs/DEVIATIONS.md)"
-        review=1 ;;
+        notes+=("android skills: $V has an upstream update (last updated $(upstream_date HEAD), ours $(field "$V" 'Last updated upstream')); raise it with the owner, who decides whether to check it against the project (scripts/android_skills.sh update $(basename "$V"), then review the diff against docs/DEVIATIONS.md)")
+        updates+=("$(basename "$V")") ;;
       modified)
-        echo "android skills: $V differs from upstream at its recorded commit; vendored files stay" \
-          "unchanged, so restore it or update it"
-        review=1 ;;
+        notes+=("android skills: $V differs from upstream at its recorded commit; vendored files stay unchanged, so restore it or update it")
+        other=$((other + 1)) ;;
       removed)
-        echo "android skills: $V ($(paths "$V" | tr '\n' ' ')) no longer exists upstream; check whether it moved"
-        review=1 ;;
+        notes+=("android skills: $V ($(paths "$V" | tr '\n' ' ')) no longer exists upstream; check whether it moved")
+        other=$((other + 1)) ;;
     esac
   done
   # New skills in android/skills: each gets a decision in docs/SKILLS.md.
   fetch "$GOOGLE" || { echo "android skills: can't reach $GOOGLE" >&2; return 2; }
   for dir in $(git -C "$(mirror "$GOOGLE")" ls-tree -r --name-only HEAD | sed -n 's|/SKILL\.md$||p'); do
     if [ -f "$DOC" ] && ! grep -qF "\`$dir\`" "$DOC"; then
-      echo "android skills: new upstream skill $dir in android/skills; decide whether it applies and" \
-        "record it in docs/SKILLS.md"
-      review=1
+      notes+=("android skills: new upstream skill $dir in android/skills; decide whether it applies and record it in docs/SKILLS.md")
+      new+=("$dir")
     fi
   done
-  [ "$review" = 0 ] && echo "android skills: all $(vendored | wc -l) vendored folders are current"
+  [ "${#notes[@]}" -gt 0 ] && review=1
+  if [ "$review" = 0 ]; then
+    echo "android skills: all $(vendored | wc -l) vendored folders are current"
+  elif [ "$summary" = --summary ]; then
+    # One line for a session's context; the full notes are a check away.
+    local parts=""
+    [ "${#updates[@]}" = 0 ] || parts="${#updates[@]} upstream update(s) (${updates[*]})"
+    [ "${#new[@]}" = 0 ] || parts="${parts:+$parts, }${#new[@]} new upstream skill(s)"
+    [ "$other" = 0 ] || parts="${parts:+$parts, }$other modified or removed"
+    echo "android skills: $parts. Raise them with the owner at the start, then carry on with the task" \
+      "unless they say otherwise. Details: scripts/android_skills.sh check"
+  else
+    printf '%s\n' "${notes[@]}"
+  fi
   return "$review"
 }
 
@@ -235,7 +245,7 @@ add_folder() {
 
 case "${1:-}" in
   list) cmd_list ;;
-  check) cmd_check ;;
+  check) shift; cmd_check "$@" ;;
   update) shift; cmd_update "$@" ;;
   add) shift; cmd_add "$@" ;;
   *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 64 ;;

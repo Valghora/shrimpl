@@ -3,6 +3,7 @@ package com.valghora.shrimpl.core.records
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.Profile
 
 /**
@@ -34,6 +35,12 @@ object AppOptionsSync {
     /** The Hide app banners switch (T6.22), and [LiveSettings.hideAppBanners]. */
     const val KEY_APP_BANNERS = "app_banners"
 
+    /**
+     * What Hide element left hidden (T5.10), and [LiveSettings.hiddenElements]: the whole list, as
+     * [com.valghora.shrimpl.core.adblock.HiddenElements.encode] writes it.
+     */
+    const val KEY_HIDDEN_ELEMENTS = "hidden_elements"
+
     /** The path, under the provider's authority, of a list's file (R15.3), followed by the list's id. */
     const val LIST_PATH = "adblock"
 
@@ -46,13 +53,22 @@ object AppOptionsSync {
     /** [LiveSettings.userAgentMode], as the [UaMode] name. */
     const val KEY_USER_AGENT_MODE = "user_agent_mode"
 
-    /** [LiveSettings.keepAliveWhenHidden]. */
+    /**
+     * Run in background, which Stay connected replaced (T8.5). Apps built before it read no answer
+     * without this key, so Shrimpl still sends it, always false: they pause when hidden.
+     */
     const val KEY_KEEP_ALIVE = "keep_alive"
+
+    /** [LiveSettings.pauseWhenScreenOff]; an older Shrimpl doesn't send it. */
+    const val KEY_PAUSE_SCREEN_OFF = "pause_screen_off"
 
     /** [LiveSettings.pauseOnPowerSave]. */
     const val KEY_PAUSE_POWER_SAVE = "pause_power_save"
 
-    /** [profile] with the panel's switches applied; a null switch leaves its setting as it is. */
+    /**
+     * [profile] with the panel's switches and the hidden elements applied; a null leaves its setting as
+     * it is.
+     */
     fun apply(
         profile: Profile,
         desktopSite: Boolean?,
@@ -60,6 +76,7 @@ object AppOptionsSync {
         adBlocking: AdBlocking? = null,
         darkMode: DarkMode? = null,
         appBanners: Boolean? = null,
+        hiddenElements: List<HiddenElement>? = null,
     ): Profile = profile.copy(
         userAgentMode = when (desktopSite) {
             true -> UaMode.DESKTOP
@@ -70,6 +87,7 @@ object AppOptionsSync {
         adBlocking = adBlocking ?: profile.adBlocking,
         darkMode = darkMode ?: profile.darkMode,
         hideAppBanners = appBanners ?: profile.hideAppBanners,
+        hiddenElements = hiddenElements ?: profile.hiddenElements,
     )
 }
 
@@ -82,21 +100,23 @@ object AppOptionsSync {
 data class LiveSettings(
     val userAgentMode: UaMode,
     val nativeContextMenu: Boolean,
-    val keepAliveWhenHidden: Boolean,
+    val pauseWhenScreenOff: Boolean,
     val pauseOnPowerSave: Boolean,
     val adBlocking: AdBlocking = AdBlocking.OFF,
-    val darkMode: DarkMode = DarkMode.SYSTEM,
+    val darkMode: DarkMode = DarkMode.LIGHT,
     val hideAppBanners: Boolean = false,
+    val hiddenElements: List<HiddenElement> = emptyList(),
 ) {
     /** [profile] with these settings. */
     fun applyTo(profile: Profile): Profile = profile.copy(
         userAgentMode = userAgentMode,
         nativeContextMenu = nativeContextMenu,
-        keepAliveWhenHidden = keepAliveWhenHidden,
+        pauseWhenScreenOff = pauseWhenScreenOff,
         pauseOnPowerSave = pauseOnPowerSave,
         adBlocking = adBlocking,
         darkMode = darkMode,
         hideAppBanners = hideAppBanners,
+        hiddenElements = hiddenElements,
     )
 
     companion object {
@@ -104,11 +124,12 @@ data class LiveSettings(
         fun of(profile: Profile) = LiveSettings(
             profile.userAgentMode,
             profile.nativeContextMenu,
-            profile.keepAliveWhenHidden,
+            profile.pauseWhenScreenOff,
             profile.pauseOnPowerSave,
             profile.adBlocking,
             profile.darkMode,
             profile.hideAppBanners,
+            profile.hiddenElements,
         )
 
         /**

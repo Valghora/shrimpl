@@ -5,6 +5,8 @@ import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.Modifier
 import com.valghora.shrimpl.core.ShortcutSpec
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.adblock.HiddenElements
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -71,15 +73,22 @@ class ProfileTest {
         assertEquals(Profile.DEFAULT_OAUTH_DOMAINS, profile.oauthDomains)
     }
 
-    /** R3.3: a new app starts with Standard ad blocking and Dark mode off; a stored profile keeps its own. */
+    /**
+     * R3.3: a new app starts with Standard ad blocking, Dark mode off, Hide app banners on and Pause in
+     * battery saver on; a stored profile keeps its own.
+     */
     @Test
-    fun aNewAppBlocksAdsAndStaysLight() {
+    fun aNewAppBlocksAdsAndBannersAndPausesInBatterySaver() {
         val new = minimal.forNewApp()
         assertEquals(AdBlocking.ADS, new.adBlocking)
         assertEquals(DarkMode.LIGHT, new.darkMode)
-        assertEquals(minimal.copy(adBlocking = new.adBlocking, darkMode = new.darkMode), new)
+        assertTrue(new.hideAppBanners)
+        assertTrue(new.pauseOnPowerSave)
+        assertEquals(minimal.copy(adBlocking = new.adBlocking, darkMode = new.darkMode, hideAppBanners = true, pauseOnPowerSave = true), new)
         assertEquals(AdBlocking.OFF, minimal.adBlocking)
-        assertEquals(DarkMode.SYSTEM, minimal.darkMode)
+        assertEquals(DarkMode.LIGHT, minimal.darkMode)
+        assertFalse(minimal.hideAppBanners)
+        assertFalse(minimal.pauseOnPowerSave)
     }
 
     @Test
@@ -177,6 +186,16 @@ class ProfileTest {
     }
 
     @Test
+    fun hiddenElementsRules() {
+        assertEquals(emptyList<String>(), fields(minimal.copy(hiddenElements = listOf(HiddenElement("#banner", "Banner")))))
+        assertEquals(listOf("hiddenElements"), fields(minimal.copy(hiddenElements = listOf(HiddenElement("a{}", "Bad")))))
+        val tooMany = (0..HiddenElements.MAX_COUNT).map { HiddenElement("#e$it", "E") }
+        assertEquals(listOf("hiddenElements"), fields(minimal.copy(hiddenElements = tooMany)))
+        val stored = ProfileCodec.encode(minimal.copy(hiddenElements = listOf(HiddenElement("#banner", "Banner"))))
+        assertEquals(listOf(HiddenElement("#banner", "Banner")), ProfileCodec.decode(stored).hiddenElements)
+    }
+
+    @Test
     fun windowSizeRules() {
         assertEquals(listOf("minWindowDp"), fields(minimal.copy(minWindowDp = WindowSize(1300, 500))))
         assertTrue(fields(minimal.copy(defaultWindowDp = WindowSize(100, 800))).contains("defaultWindowDp"))
@@ -244,6 +263,18 @@ class ProfileTest {
         assertEquals(HeaderMode.DYNAMIC, ProfileCodec.decode("{$base,\"headerMode\":\"dynamic\",\"headerColor\":\"#336699\"}").headerMode)
         assertEquals("a profile naming no header gets the default", HeaderMode.DYNAMIC, ProfileCodec.decode("{$base}").headerMode)
         assertEquals(kotlinx.serialization.json.JsonPrimitive(1), ProfileCodec.upgrade(kotlinx.serialization.json.JsonPrimitive(1)))
+    }
+
+    @Test
+    fun profilesFromBeforeStayConnectedDropRunInBackground() {
+        val base = """"name":"A","appId":"a","startUrl":"https://a.com/","internalDomains":["a.com"],"iconBackground":"#123456","headerMode":"dynamic""""
+        val old = ProfileCodec.decode("{$base,\"keepAliveWhenHidden\":true}")
+        assertFalse("an app that ran in the background pauses when hidden", old.stayConnected)
+        assertTrue(old.pauseWhenScreenOff)
+        assertFalse(old.sessionConfig().runWithScreenOff)
+        val connected = old.copy(stayConnected = true, pauseWhenScreenOff = false)
+        assertTrue(connected.sessionConfig().runWithScreenOff)
+        assertFalse(connected.copy(pauseWhenScreenOff = true).sessionConfig().runWithScreenOff)
     }
 
     @Test

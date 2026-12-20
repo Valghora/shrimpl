@@ -11,15 +11,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
  * The web apps Shrimpl built (docs/SHRIMPL_SPEC.md R11.1): one directory per app under
  * `files/webapps/<appId>/` with `record.json` (written atomically) and the images of image icons.
+ * Saves come from the UI and from web apps' binder calls at once (R11.9), so writes take turns.
  */
 class WebAppStore(context: Context) {
     private val root = File(context.filesDir, "webapps")
     private val _records = MutableStateFlow(load())
+
+    /** Held for each write, so two saves of one app's files can't interleave. */
+    private val writes = Mutex()
 
     /** Every record, sorted by name. */
     val records: StateFlow<List<WebAppRecord>> = _records.asStateFlow()
@@ -41,6 +48,10 @@ class WebAppStore(context: Context) {
      * (a replaced older image, say) are deleted.
      */
     suspend fun save(record: WebAppRecord, images: Map<String, ByteArray>) = withContext(Dispatchers.IO) {
+        writes.withLock { saveLocked(record, images) }
+    }
+
+    private fun saveLocked(record: WebAppRecord, images: Map<String, ByteArray>) {
         val dir = directory(record.appId).apply { mkdirs() }
         images.forEach { (file, bytes) ->
             require(IMAGE_NAME.matches(file)) { "invalid image name $file" }
@@ -49,13 +60,15 @@ class WebAppStore(context: Context) {
         val used = record.iconOptions.imageFiles
         dir.listFiles { file -> IMAGE_NAME.matches(file.name) && file.name !in used }?.forEach(File::delete)
         write(File(dir, RECORD), WebAppRecord.encode(record).toByteArray())
-        _records.value = (_records.value.filter { it.appId != record.appId } + record).sortedBy { it.profile.name.lowercase() }
+        _records.update { records -> (records.filter { it.appId != record.appId } + record).sortedBy { it.profile.name.lowercase() } }
     }
 
     /** Deletes [appId]'s record and its stored images; the installed app, if any, stays. */
     suspend fun delete(appId: String) = withContext(Dispatchers.IO) {
-        directory(appId).deleteRecursively()
-        _records.value = _records.value.filter { it.appId != appId }
+        writes.withLock {
+            directory(appId).deleteRecursively()
+            _records.update { records -> records.filter { it.appId != appId } }
+        }
     }
 
     private fun directory(appId: String): File {

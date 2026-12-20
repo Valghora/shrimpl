@@ -162,6 +162,18 @@ androidComponents {
     }
 }
 
+composeCompiler {
+    // :core's immutable models, so the Compose code that takes them can skip (docs/BUILD_NOTES.md,
+    // "Compose stability").
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
+    // -Pshrimpl.composeReports=true writes the Compose compiler's stability reports and metrics to
+    // build/compose-reports (docs/BUILD_NOTES.md, "Compose stability").
+    if (providers.gradleProperty("shrimpl.composeReports").orNull == "true") {
+        reportsDestination.set(layout.buildDirectory.dir("compose-reports"))
+        metricsDestination.set(layout.buildDirectory.dir("compose-reports"))
+    }
+}
+
 kotlin {
     jvmToolchain(21)
 }
@@ -169,6 +181,8 @@ kotlin {
 dependencies {
     implementation(project(":core"))
     implementation(libs.androidx.core.ktx)
+    // Keeps a pre-release from Shevery's requests out of the standard build (gradle/libs.versions.toml).
+    implementation(libs.androidx.annotation)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.work.runtime)

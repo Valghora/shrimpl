@@ -1,0 +1,29 @@
+# UI text and color
+
+Rules for the text and colors of Shrimpl's screens. Settings wording is specified in
+`docs/SHRIMPL_SPEC.md` R1.6; the accessibility skill covers labels and contrast.
+
+## Text
+
+- Settings descriptions (the text under a setting) end with a period when they are two or more
+  sentences, or contain punctuation (a comma, hyphen, parentheses, a period; an apostrophe doesn't
+  count); a single sentence without any goes without one.
+- Other text (labels, titles, errors, notifications, toasts, dialogs) has no ending period unless it
+  is two or more sentences.
+- Settings wording follows R1.6: a switch's label and description stay fixed (the description says
+  what it does when on); a choice describes the selected value; descriptions start with a
+  present-tense verb.
+- All text says "select", not "tap" or "click", whatever the input: settings, notifications, hints
+  and the change log alike. "Right-click" and "long-press" are the exception, as they name the
+  gesture that opens a menu.
+- Gestures that open a menu are "right-click" and "long-press", hyphenated as a verb and a noun: not
+  "long press", "touch & hold" or "press and hold".
+- Keep commas few: prefer two short sentences to one long one, and drop a clause before adding a
+  third comma. This holds for the change log too, which Shrimpl shows after an update.
+
+## Color
+
+Colors follow `ui/common/Notice.kt` and the theme: Info follows the Material theme; Caution, Error,
+Success and Update (blue, Shrimpl's own updates) use pastel containers with dark text in both themes;
+status text on plain surfaces is pastel in dark theme and deep in light theme. None is harmonized with
+the theme, except home badges and row buttons under the Badge theme setting (R2.5).

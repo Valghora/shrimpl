@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
+import java.net.URISyntaxException
 import java.net.URL
 
 /** A downloaded document: where it ended up, how it got there, and what came back. */
@@ -43,7 +44,7 @@ class Network(private val userAgent: String) {
                 val status = connection.responseCode
                 val location = connection.getHeaderField("Location")
                 if (status in 300..399 && location != null) {
-                    current = URI(current).resolve(location.trim()).toString()
+                    current = resolveRedirect(current, location)
                     return@repeat
                 }
                 val headers = connection.headerFields
@@ -85,5 +86,17 @@ class Network(private val userAgent: String) {
         const val TIMEOUT_MS = 15_000
         const val MAX_BYTES = 5 * 1024 * 1024
         private const val MAX_REDIRECTS = 10
+
+        /**
+         * The URL a redirect from [current] to [location] leads to. The Location header comes from
+         * the site, so one that isn't a valid URI is a failed fetch ([IOException]), never a crash.
+         */
+        internal fun resolveRedirect(current: String, location: String): String = try {
+            URI(current).resolve(location.trim()).toString()
+        } catch (e: URISyntaxException) {
+            throw IOException("Invalid redirect ($location)", e)
+        } catch (e: IllegalArgumentException) {
+            throw IOException("Invalid redirect ($location)", e)
+        }
     }
 }

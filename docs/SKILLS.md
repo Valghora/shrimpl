@@ -13,11 +13,13 @@ commit.
 ## Keeping them current
 
 - **Check.** `scripts/android_skills.sh check` compares every vendored skill with upstream. Every
-  session starts with it (Claude Code's session-start hook runs it; other agents run it first, as
-  AGENTS.md says), so a session starts with a note when a
+  session starts with it (Claude Code's session-start hook runs `check --summary`, which prints one
+  line; other agents run it first, as AGENTS.md says), so a session starts with a note when a
   skill has an upstream update, differs from its recorded upstream copy, or no longer exists upstream,
-  and when upstream adds a skill this file doesn't mention. For an update, the owner is asked first
-  whether to check it against the project; only then is it applied and reviewed (below).
+  and when upstream adds a skill this file doesn't mention; a check that can't finish says so. The
+  note is raised with the owner at the start and the session carries on with its task; the owner
+  decides whether to check an update against the project, and only then is it applied and reviewed
+  (below).
 - **Update.** `scripts/android_skills.sh update <name>` (or `--all`) copies the newest upstream
   version and rewrites `UPSTREAM.md`. Review `git diff .claude/skills` against DEVIATIONS.md,
   adjust it (and SHRIMPL_SPEC.md R1.1, for the adaptive skill) where the guidance changed, and commit the update on its own.
@@ -38,14 +40,29 @@ commit.
 | edge-to-edge | `system/edge-to-edge` | Shrimpl screens with lists, floating buttons, text fields, dialogs or sheets. |
 | navigation-3 | `navigation/navigation-3` | Changing Shrimpl's navigation (`ui/ShrimplNavigation.kt`): destinations, scenes, back stack, results. |
 | anr-audit-and-fix | `performance/anr-audit-and-fix` | Moving work between threads, adding file, network, signing or package manager calls, or reading an ANR trace. |
-| r8-analyzer | `performance/r8-analyzer` | Changing keep rules or minify settings, or checking how much the template (copied into every web app) carries. |
+| r8-analyzer | `performance/r8-analyzer` | Changing keep rules or minify settings, or checking how much the template (copied into every web app) carries. R8 is pinned on the root `build.gradle.kts` buildscript classpath, not in settings. Its tasks: `:template:analyzeReleaseR8Config` (analyze first: every web app carries it), `:shrimpl:analyzeStandardReleaseR8Config` and `:shrimpl:analyzePlayReleaseR8Config`. The keep rules R8 applied are in `<module>/build/outputs/mapping/<variant>/configuration.txt`. |
 | jetpack-compose-performance | `jetpack-compose/jetpack-compose-performance` | Writing or reviewing Compose code that is on a hot path: the home list, animations, custom layouts, modifiers. |
+
+### Where skills overlap
+
+Several skills can apply to one change; where they disagree, the one that owns the topic wins:
+
+- **Panes:** navigation-3 owns the back stack and scene wiring; adaptive owns breakpoints and pane
+  rules (as SHRIMPL_SPEC.md R1.1 and DEVIATIONS.md apply them).
+- **UI details:** accessibility owns semantics, contrast and focus; adaptive owns window sizes,
+  pointer and keyboard input, tooltips and shortcuts. Touch targets are 48 dp under both.
+- **Security:** android-intent-security owns incoming intents, links and `PendingIntent`s;
+  android-permissions-security owns manifest permissions, exported components and provider access.
+- **Tests:** testing-setup applies to routine test work too, not only to a new strategy, alongside
+  [TESTING.md](TESTING.md).
 
 ## Other sources
 
-Community skills are weighed against Google's: they are adopted only where Google has nothing, and only
-the parts that fit. Their files are vendored unchanged like Google's, and `check` and `update` keep them
-current the same way; the version is the last upstream commit that touched them.
+This project's own skills and community references. The project's own skills are written here and
+edited like any other document. Community skills are weighed against Google's: they are adopted only
+where Google has nothing, and only the parts that fit. Their files are vendored unchanged like Google's,
+and `check` and `update` keep them current the same way; the version is the last upstream commit that
+touched them.
 
 | What | Upstream | Use it when |
 |---|---|---|
@@ -74,9 +91,15 @@ one gets a decision here.
 | `device-ai/appfunctions` | Possible later, to let assistants create web apps. |
 | `device-ai/litert/litert-lm` | No on-device models; LiteRT also ships native libraries (R0). |
 | `device-ai/litert/litert-runtime` | As above. |
+| `device-ai/ml-kit-genai-decision` | No on-device AI features. |
+| `device-ai/ml-kit-genai-embedding` | No on-device AI features. |
 | `device-ai/ml-kit-genai-prompt-api` | No on-device AI features. |
 | `device-ai/mlkit-agent-api` | No on-device AI features. |
 | `devtools/android-cli` | Most commands need a device, and it is a binary install outside Gradle. |
+| `identity/digital-credentials/credential-holder` | Shrimpl has no accounts and is not a wallet. |
+| `identity/digital-credentials/credential-issuer` | Shrimpl issues no credentials. |
+| `identity/digital-credentials/credential-verifier` | A site's credential requests belong to the site; passing them through the template's WebView would be a template feature that [TEMPLATE_SPEC.md](TEMPLATE_SPEC.md) doesn't specify. |
+| `identity/digital-credentials/phone-number-verification` | Shrimpl has no accounts. |
 | `identity/restore-credentials` | Shrimpl has no accounts; web apps' sign-in belongs to each site, and passkeys in the template's WebView would need the site to vouch for our signing key ([TEMPLATE_SPEC.md](TEMPLATE_SPEC.md)). |
 | `identity/verified-email` | As above. |
 | `jetpack-compose/ink/ink-app-builder` | No drawing. |
@@ -85,10 +108,11 @@ one gets a decision here.
 | `media/media3-cast-integration` | Media plays inside each site's page. |
 | `migration/ios-to-android` | No iOS app to port: Shrimpl and its web apps are Android-only. |
 | `navigation/navigation-event` | Compose-only, and it defers to Navigation 3's own back handling; the template uses `OnBackPressedDispatcher`. |
-| `play/engage-sdk-integration` | Shrimpl and its web apps are sideloaded, not on Play. |
-| `play/play-billing-library-version-upgrade` | No billing; not on Play. |
-| `play/play-policy-insights` | Not on Play. |
+| `play/engage-sdk-integration` | No content feeds to surface on the device's home or Play surfaces. |
+| `play/play-billing-library-version-upgrade` | No billing. |
+| `play/play-policy-insights` | It checks the code against the Play Console declarations, which don't exist yet; adopt it when the Play listing starts ([STORES.md](STORES.md)). |
 | `profilers/android-profiler` | Needs a connected device. |
+| `security/android-jni-security` | No native code of our own (R0); the one third-party native library is androidx's. |
 | `system/glance-appwidget-updates-and-memory` | No widgets. |
 | `system/glance-canonical-layouts` | No widgets. |
 | `tv/leanback-to-compose-tv-migration` | No TV app. |

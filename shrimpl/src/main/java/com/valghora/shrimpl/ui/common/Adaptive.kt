@@ -1,6 +1,8 @@
 package com.valghora.shrimpl.ui.common
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -13,8 +15,16 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.window.core.layout.WindowSizeClass
 
 // Adaptive building blocks shared by the screens (R1.1): layout decisions come from the
@@ -43,17 +53,37 @@ fun TooltipIconButton(
     WithTooltip(tooltip, modifier) { IconButton(onClick = onClick, enabled = enabled, content = icon) }
 }
 
-/** Wraps exactly one icon-only control (a FAB, say) in a plain tooltip above it. */
+/** Wraps exactly one icon-only control (a FAB, say) in a plain tooltip above it, or below it near the top. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WithTooltip(tooltip: String, modifier: Modifier = Modifier, control: @Composable () -> Unit) {
+    val above = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above, TOOLTIP_SPACING)
+    val density = LocalDensity.current
+    val topInset = WindowInsets.safeDrawing.getTop(density)
+    val spacing = with(density) { TOOLTIP_SPACING.roundToPx() }
+    val positionProvider = remember(above, topInset, spacing) { BelowTheTopBars(above, topInset, spacing) }
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        positionProvider = positionProvider,
         tooltip = { PlainTooltip { Text(tooltip) } },
         state = rememberTooltipState(),
         modifier = modifier,
         content = control,
     )
+}
+
+/** Material's gap between a tooltip and its control. */
+private val TOOLTIP_SPACING = 4.dp
+
+/**
+ * [above]'s position, moved below the control when it would reach into the top [topInset]: the
+ * status bar, or a desktop window's caption bar, which the window extends under but popups don't
+ * know about, so a tooltip of a top bar button would open beneath the caption (R1.1).
+ */
+internal class BelowTheTopBars(private val above: PopupPositionProvider, private val topInset: Int, private val spacing: Int) : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        val position = above.calculatePosition(anchorBounds, windowSize, layoutDirection, popupContentSize)
+        return if (position.y < topInset) position.copy(y = anchorBounds.bottom + spacing) else position
+    }
 }
 
 /**

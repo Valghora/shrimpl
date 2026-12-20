@@ -27,9 +27,13 @@ activityCompose = "1.13.0"
 navigation3 = "1.2.2"
 adaptive = "1.3.0"
 shevery = "14.6.4"
+# Declared directly: Shevery asks for 1.11.0-alpha01, which conflict resolution would otherwise ship in
+# the standard build; a stable version at least as new wins instead, in both flavors.
+androidxAnnotation = "1.11.0"
 
 [libraries]
 androidx-work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
+androidx-annotation = { group = "androidx.annotation", name = "annotation", version.ref = "androidxAnnotation" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }

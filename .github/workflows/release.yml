@@ -28,7 +28,10 @@ jobs:
   version:
     name: Version
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
       publish: ${{ steps.version.outputs.publish }}
@@ -81,6 +84,17 @@ jobs:
             exit 1
           fi
 
+      # Nothing reaches users unverified: the Android, Emulator (whole suite) and F-Droid workflows passed
+      # on a commit with these files, normally develop's last commit before it merged (AGENTS.md), or on
+      # a recent one with the same code when only documentation changed since.
+      - name: Verified before release
+        if: steps.version.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          scripts/verified_commit.sh "$GITHUB_SHA" android-build emulator-full fdroid ||
+            { echo "::error::dispatch the Android, Emulator and F-Droid workflows on develop and merge only once they pass"; exit 1; }
+
   release:
     name: Release
     needs: version
@@ -100,7 +114,11 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # No Gradle cache: entries written by other branches' runs must not reach a build that holds the
+      # release key (a clean build takes a few minutes longer).
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
 
       - name: Cache Android SDK
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -122,13 +140,17 @@ jobs:
           fi
           base64 -d <<<"$RELEASE_KEYSTORE" > "$RUNNER_TEMP/release.jks"
 
+      # The Shevery artifacts must match their recorded checksums (docs/BUILD_NOTES.md, "Dependency verification").
+      - name: Dependency verification
+        run: cp gradle/release-verification-metadata.xml gradle/verification-metadata.xml
+
       - name: Shrimpl release APK
         env:
           SHRIMPL_RELEASE_KEYSTORE: ${{ runner.temp }}/release.jks
           SHRIMPL_RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           SHRIMPL_RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           SHRIMPL_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew --console=plain :shrimpl:assembleStandardRelease
+        run: ./gradlew --console=plain --no-build-cache :shrimpl:assembleStandardRelease
 
       # A release signed with the debug key could never update an installed release, so the job stops.
       - name: Signed with the release key
