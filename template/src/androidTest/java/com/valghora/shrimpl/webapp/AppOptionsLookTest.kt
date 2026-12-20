@@ -41,13 +41,23 @@ class AppOptionsLookTest {
                 } else {
                     (dialog.window!!.decorView.background as InsetDrawable).drawable
                 }
-                assertEquals("the panel's background", surface, (background as MaterialShapeDrawable).fillColor!!.defaultColor)
+                val fill = (background as? MaterialShapeDrawable)?.fillColor?.defaultColor
+                val container = MaterialColors.getColor(activity, com.google.android.material.R.attr.colorSurfaceContainer, 0)
+                // The message names every color involved, so a failure in CI says what the panel used.
+                assertEquals(
+                    "the panel's background: ${background?.javaClass?.simpleName} filled ${hex(fill)}, tinted " +
+                        "${background?.let { hex(dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.backgroundTintList?.defaultColor) }}; " +
+                        "surface ${hex(surface)}, surfaceContainer ${hex(container)}",
+                    surface, fill,
+                )
                 val switch = dialog.window!!.decorView.find(MaterialSwitch::class.java)
                 assertNotNull("the switch shows no icon", switch.thumbIconDrawable)
                 dialog.dismiss()
             }
         }
     }
+
+    private fun hex(color: Int?) = color?.let { "#%08X".format(it) }
 
     private fun <T : View> View.find(type: Class<T>): T {
         if (type.isInstance(this)) return type.cast(this)!!
