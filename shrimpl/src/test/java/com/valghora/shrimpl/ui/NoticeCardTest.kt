@@ -1,7 +1,9 @@
 package com.valghora.shrimpl.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +75,30 @@ class NoticeCardTest {
         compose.onNodeWithText(text).performTouchInput { swipeRight() }
         compose.waitForIdle()
         compose.onNodeWithText(text).assertDoesNotExist()
+    }
+
+    /** R3.3: what follows a dismissed notice slides up into its place rather than jumping. */
+    @Test
+    fun whatFollowsSlidesUpIntoTheDismissedNoticesPlace() {
+        compose.setContent {
+            var shown by remember { mutableStateOf(true) }
+            MaterialTheme {
+                Column {
+                    if (shown) NoticeCard(Notice(Notice.Kind.CAUTION, text), Modifier.width(360.dp), onDismiss = { shown = false })
+                    Text("Below")
+                }
+            }
+        }
+        val start = bounds("Below").top
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText(string(R.string.action_dismiss)).performClick()
+        compose.mainClock.advanceTimeBy(100)
+        val midway = bounds("Below").top
+        assertTrue("it jumped or didn't move ($start, then $midway)", midway < start && midway > 0f)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        compose.onNodeWithText(text).assertDoesNotExist()
+        assertEquals("it ends where the notice was", 0f, bounds("Below").top, 0.5f)
     }
 
     @Test

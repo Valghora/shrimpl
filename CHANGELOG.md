@@ -11,6 +11,7 @@
 - Stay connected, Pause when the screen is off and Pause in battery saver now have their own Power section on an app's edit page, after Behavior.
 - Section titles in Settings, on an app's edit page and in App options are larger and have an icon.
 - App options now matches Shrimpl's settings: the same background, switches with a check or a cross, and the same menus. Update your apps to get this.
+- Dismissing a notice, by swiping it or with Dismiss, now slides what follows smoothly into its place.
 
 ## 1.5.9
 
