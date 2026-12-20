@@ -66,8 +66,9 @@ object Spectrum {
     }
 
     /**
-     * Where [color] sits: exact for the colors the spectrum shows, and for any other the point with
-     * its hue and the nearer of its saturation and brightness, since the spectrum has no muted colors.
+     * Where [color] sits: exact for the colors the spectrum shows. The spectrum has no muted colors, so
+     * any other sits at its hue, in the top half by its saturation when its brightness is nearer full,
+     * else in the bottom half by its brightness.
      */
     fun positionOf(color: Hsv): Pair<Float, Float> {
         val x = color.hue / 360f
