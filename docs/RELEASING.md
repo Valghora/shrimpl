@@ -30,7 +30,8 @@ can't push them; docs/BUILD_NOTES.md, "CI decisions").
    (`gh api -X POST repos/Valghora/shrimpl/actions/workflows/release.yml/dispatches -f ref=main`; add
    `-f 'inputs[prerelease]=true'` for a release users shouldn't be offered). It tags the merge
    `v<version>` (`shrimpl.appVersion`) and publishes it; check that it published.
-5. Until Shrimpl is listed on F-Droid, move the open fdroiddata merge request to the release
+5. Until Shrimpl is listed on F-Droid, move the open fdroiddata merge request to the release, right
+   after the Release workflow publishes it, without asking first (the owner's standing instruction)
    (docs/fdroid/README.md, "Status" and "Changing the recipe"): in `docs/fdroid/com.valghora.shrimpl.yml`
    on a branch from develop, set the build entry's `versionName`, `versionCode` and `commit` (the full
    hash the tag `v<version>` points to) and `CurrentVersion` and `CurrentVersionCode`, update "Status",

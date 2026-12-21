@@ -9,9 +9,9 @@ don't have.
 
 Submitted to fdroiddata as merge request fdroid/fdroiddata!62141
 (https://gitlab.com/fdroid/fdroiddata/-/merge_requests/62141), from the public fork
-`Valghora/fdroiddata`, branch `com.valghora.shrimpl`. It builds v1.5.9, the `standard` flavor
+`Valghora/fdroiddata`, branch `com.valghora.shrimpl`. It builds v1.7.0, the `standard` flavor
 (R12.8), with reproducible builds (Signing, below); the F-Droid workflow's build of that release's
-code matched our release APK, and `fdroid lint` and the scanner passed. v1.5.9 is a full release.
+code matched our release APK, and `fdroid lint` and the scanner passed. v1.7.0 is a full release.
 
 - **Inclusion policy.** F-Droid's Inclusion Policy asks for six months of public development (as of
   December 2026; the period has changed before). The repository became public on 24 October 2026, so
