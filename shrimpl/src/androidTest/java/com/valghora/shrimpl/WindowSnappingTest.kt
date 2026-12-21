@@ -13,6 +13,7 @@ import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
+import com.valghora.shrimpl.data.AppIcon
 import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -131,11 +132,13 @@ class WindowSnappingTest {
     /**
      * Opens Shrimpl in a freeform window. Android sometimes opens it full screen all the same (it did
      * for the second launch of a run), so a full-screen window is closed with its task and opened again.
-     * The activity is named in full: a debug build's package (`.debug`, R12.3) isn't its class's package.
+     * It starts the Original launcher entry, as a person does: the activity itself isn't exported, so
+     * the shell may not start it (R2.7). The entry is named in full: a debug build's package (`.debug`,
+     * R12.3) isn't its class's package.
      */
     private fun openFreeform(): Activity {
         repeat(3) {
-            device.executeShellCommand("am start -W --windowingMode 5 -n ${context.packageName}/${ShrimplActivity::class.java.name}")
+            device.executeShellCommand("am start -W --windowingMode 5 -n ${context.packageName}/com.valghora.shrimpl.${AppIcon.ORIGINAL.alias}")
             compose.waitUntil(15_000) { resumed() != null }
             val activity = requireNotNull(resumed())
             if (window(activity).second) return activity
