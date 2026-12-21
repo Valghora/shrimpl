@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.7.0
+
+### New
+
+- Shrimpl has a new icon, and you can choose from 23 others under Settings, Appearance.
+- A new color picker with hues, a grid of swatches and sliders replaces the 20 preset colors.
+- You can set the Glyph color and Background color of a letter icon.
+- Pull down at the top of a page to reload it. Update your apps to get this.
+
+### Changed
+
+- Done floats over the notes in the Changelog.
+- Opening a version in the Changelog scrolls to its start.
+- A ring in the Changelog marks changes your apps get once you update them.
+- Shrimpl's bottom sheets open at full height with a handle.
+- App options and Hidden elements open at full height with a handle. Update your apps to get this.
+- Selecting Shrimpl's version in Settings opens the Changelog.
+- The Shevery install method is now called Shizuku.
+- Pages slide in and out, following your finger on the back gesture.
+- Dialogs say Okay instead of OK.
+- An app's power settings have their own Power section on its edit page.
+- Section titles are larger and have an icon.
+- App options has new switches and menus that stand out from its background. Update your apps to get this.
+- Shrimpl's bottom sheets use the same colors as App options.
+- Dismissing a notice slides what follows smoothly into its place.
+
+### Fixed
+
+- The install sheet no longer jumps while an app installs.
+- The Changelog no longer stops responding or twitches after opening and closing versions.
+- Dialogs in wide windows no longer blend their contents into the background.
+- App options and Hidden elements no longer stretch across wide windows. Update your apps to get this.
+
 ## 1.5.9
 
 ### New

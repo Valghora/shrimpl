@@ -109,6 +109,12 @@ binary translation) on any device.
     settings (R2.5), each replacing the previous one. The list is always one Back away: Back closes
     what the detail pane shows and leaves it empty; it doesn't leave Shrimpl. Every page in the
     detail pane has a back arrow, which closes it (R3.5).
+  - Pages slide, in Material's forward and backward motion on its default spatial spring. With one
+    pane, an opened page slides in from the end edge over the page it leaves, which moves a quarter
+    of its width toward the start; Back runs it in reverse, and the predictive back gesture follows
+    the finger. With two panes the list stays still and a new page slides in from the end of the
+    detail pane. Directions are mirrored in right-to-left languages; with the system's Remove
+    animations, pages switch at once.
   - Empty states. With nothing open, the detail pane says to pick an app, or with none yet "Provide
     a website, get a custom app." with *Shrimpl as that!* in italics on its own line, and offers New
     app (R2.4). Empty-state text is exactly centered in each pane, so the two panes line up. With one
@@ -119,13 +125,19 @@ binary translation) on any device.
   *Outside code:* a rule for the whole repository.
 - R1.3 Material 3 in Jetpack Compose (latest stable, Expressive components where stable), dynamic
   color, light and dark themes.
+  - Bottom sheets, and the dialogs that stand in for them in wider windows, are on surfaceContainer, their cards and items on surfaceContainerHigh, and an open
+    card or a menu over items on surfaceContainerHighest, in both themes, as the web apps' App
+    options panel (docs/TEMPLATE_SPEC.md T5.8).
+  - Every bottom sheet opens at full height, with no half-open stop, and has a drag handle, as App
+    options does. A sheet slides away before it closes, whether by Done, a swipe or Back.
   - The status and navigation bars (the 3-button bar included) are transparent with no contrast
     scrim, so the screen's body color shows through; their icons follow Shrimpl's Theme setting.
   - Navigation is Jetpack Navigation 3 with Material's list-detail scene strategy
     (`adaptive-navigation3`), not `ListDetailPaneScaffold`.
   - Content descriptions on every icon; font scaling supported.
   - The template stays on Views (T1.1).
-  - Shrimpl's launcher icon is a white shrimp on #CC5500, with a monochrome layer for themed icons.
+  - Shrimpl's launcher icon is a white shrimp, its eye a hole that shows the background, on the
+    Original background of R2.7, with a monochrome layer for themed icons.
 - R1.4 Three install methods behind one interface (R6): System (the platform installer), Shevery and
   Root.
 - R1.5 Shapes: rounded corners from Material's shape scale, one size per role, all defined in
@@ -244,7 +256,7 @@ binary translation) on any device.
     what failed.
   - With the System install method, Update all first asks: "Android will ask you for permission to
     perform each update. To update your apps without prompts, switch your installation method to
-    Shevery or Root via Settings.", with Cancel and Update all. The Google Play build, which has only
+    Shizuku or Root via Settings.", with Cancel and Update all. The Google Play build, which has only
     System, asks "Android will ask you for permission to perform each update" (R12.8).
   - Fix all (R11.7) sits in the same place and works the same way.
 - R2.5 Settings, from the top bar button or Ctrl+,. Descriptions are quoted exactly and follow R1.6.
@@ -253,12 +265,13 @@ binary translation) on any device.
   |---|---|---|---|
   | Appearance | Theme | System (default): "Follows the system's light or dark theme"; Light: "Always uses the light theme"; Dark: "Always uses the dark theme" | Light or dark only: every choice uses the wallpaper's dynamic colors (R1.3). |
   | Appearance | Badge theme | Shrimpl (default): "Each status keeps its own pastel color"; Harmony: "Status colors are tinted toward your wallpaper's colors"; Mono: "Every status uses your wallpaper's main color" | Home badges and row buttons (R2.2, R2.6) only, not notices. Shrimpl: each status's fixed pastel and deep shade. Harmony: both run through Material's harmonize with the theme's primary color, the hue turned up to 15 degrees and the tone kept, so 7:1 contrast holds. Mono: the theme's primary container and on-primary-container colors for every status, which the symbols then tell apart. |
-  | Installation | Method | System: "Android asks you to confirm each install"; Shevery: "Installs silently through Shevery"; Root: "Installs silently with root access" (R6.2) | Shevery and Root add the Request Shevery / Request Root item. The Google Play build has no Installation section (R12.8). |
+  | Appearance | App icon | the current icon's name, with its preview at the end | Opens the App icon picker (R2.7). |
+  | Installation | Method | System: "Android asks you to confirm each install"; Shizuku: "Installs silently through Shizuku/Shevery"; Root: "Installs silently with root access" (R6.2) | Shizuku and Root add the Request Shizuku / Request Root item. The Shizuku method is the Shevery method of R6.1, labeled with the name users know. The Google Play build has no Installation section (R12.8). |
   | Behavior | Default select action | Edit (default): "Opens the app's settings"; Open: "Opens the app" | What a tap does on an installed app with no pending action, or with Selecting fixes first off. |
   | Behavior | Selecting fixes first | a switch, off by default: "When an app needs an update, fix or reinstall, selecting it does that instead." | On: tapping an app with a pending action (Fix, Update or Reinstall) does that action instead, in rows and tiles, and accessibility services hear the tap named after it ("Fix Example"). Off: the Default select action applies, and an app signed with another key or not installed still does nothing on a tap (R2.2). |
   | Behavior | Haptic feedback | a switch at the end of the section, on by default: "Vibrates when a long-press opens a menu" | On: a long-press that opens an app's menu vibrates (R2.1); the system's touch feedback setting still applies. |
   | Signing | | the certificate's SHA-256 fingerprint with a copy button, "Export…" and "Import…" | Export and import the certificate (R5). |
-  | About | "Shrimpl <version>" with the update state, Update check frequency and Changelog; in the Google Play build the version and Changelog alone (R12.8) | R14.3 | Shrimpl's own updates from GitHub (R14). |
+  | About | "Shrimpl <version>" with the update state and "Select for changelog", which opens the Changelog, then Update check frequency; in the Google Play build the version alone (R12.8) | R14.3 | Shrimpl's own updates from GitHub (R14). |
 
 - R2.6 Tiles: the layout switch shows the apps as tiles instead of rows, and the choice is kept.
   - Tiles flow three across on phones (at least 100 dp wide, 8 dp apart, 12 dp in from the sides),
@@ -280,6 +293,26 @@ binary translation) on any device.
   - Tiles have no ⋮ button or row buttons: a tap does what it does on a row, and right-click or
     long-press opens the row's menu (R2.2).
   - In two panes the selected tile takes the highest container color.
+
+- R2.7 App icon: Shrimpl's own launcher icon, chosen from 24 that share the white shrimp of R1.3 and
+  its monochrome layer.
+  - The icons, in the picker's order: Original (the default: sky blue down to sea blue with three
+    waves), then the same waves in Crimson, Poppy, Volcano, Coral, Flamingo, Sunburst, Honey, Lemon,
+    Lime, Kelp, Jade, Tropic, Lagoon, Electric, Midnight, Twilight, Dusk, Ultraviolet, Candy, Magenta,
+    Rose and Arctic, and last Clear, which has no background, so the wallpaper shows through.
+  - Each icon is an activity alias of Shrimpl's activity, and exactly one is enabled. Original keeps
+    the name the launcher entry had before (`.MainActivity`), so a home screen shortcut to it survives
+    the update that brought the choice. The package manager's component states are the only record:
+    a reinstall starts from Original.
+  - The picker is a full-height bottom sheet in a compact window and a dialog in a wider one (R1.1,
+    R1.3), titled App icon, with the note "Your home screen may take a moment to show the new icon.
+    Some launchers remove a shortcut you placed." Its icons sit in as many columns of at least 80 dp
+    as fit (four on a phone, six in the dialog): each a 56 dp circle with its name below, the one in
+    use also labeled Current, and Clear on a grey checkerboard so its white shrimp shows. Tapping one
+    selects it and rings it, as the web app icon tiles do (R10.1); the icons are one radio group.
+  - Apply, enabled once the selection differs from the icon in use, switches the launcher entry
+    without stopping Shrimpl; Cancel, Back or a swipe leaves it. In the sheet, Cancel and Apply float
+    at the bottom end over the icons, which scroll clear of them.
 
 ## R3 Configuration page
 
@@ -319,8 +352,27 @@ binary translation) on any device.
   - Titled sections of tonal items 3 dp apart, each group with Item corners (R1.5): the first item
     rounded at the top, the last at the bottom, a lone item all round. Settings (R2.5) uses the same
     sections.
+  - A section's title is in the primary color at 16 sp (Title Medium), after a 24 dp icon in the same
+    color with 10 dp between them. The icon is decorative: a screen reader hears the title alone, as
+    a heading. Identity has a person, Icon an image, Appearance a palette, Behavior tune sliders, Power
+    a bolt, Window a browser window, Permissions a shield; in Settings, Installation has a download
+    arrow, Signing a key and About an info circle.
   - Each item shows its value (summary, switch, menu value or color swatch); text, color, domain and
     window size values open dialogs. Nothing is collapsed.
+  - The color dialog has three tabs in a connected button group (one choice, each button read as a
+    radio button), opening on Hues: Hues, hue across and white through the full color to black down;
+    Grid, 12 by 10 swatches, grays on top and then each hue from pale to deep, read by name and shade
+    ("Blue, shade 4"); and Slider, hue, saturation and brightness with their values. The labels are
+    short so the three fit across a phone's dialog at the largest text size, shrinking (down to 11 sp)
+    before they would be cut. Every tab's picker fills the same 12 by 10 area with 16 dp corners, so
+    switching tabs doesn't resize the dialog; Slider centers its sliders in it, and at large text sizes
+    the area grows to hold them. Hues and Grid each take a tap or drag anywhere on them, so the whole
+    area is their touch target, and arrow keys move the choice. Under every tab: a circle of the chosen
+    color (decoration: the field says it), the hex field (labeled "Hex") as a pill, and a round reset button the field's height, as on Create (R3.1). Reset
+    sets the color found on the site when the app was created (the brand color for Background color,
+    the theme color for Custom header color, R11.1), Shrimpl's default for an app created before these
+    were kept, and the automatic black or white for Glyph color; it is off while the color is already
+    that. The buttons are Cancel and Okay.
   - Each section has one wrap line for its items' text (description, error, discovery hint): 24 dp
     before the widest value, switch or chevron of any of its items, so no description runs into one
     and the section's text has one right edge. The line is measured, not fixed, so a longer value or
@@ -329,7 +381,7 @@ binary translation) on any device.
     - **Identity:** the name, Address (the start address) and Domains (the internal domains).
     - **Icon:** the icon options as preview tiles, then the selected option's settings (R10.1):
       Glyph color (`#FFFFFF` by default) and Background color (the site's brand color by default)
-      for Brand, Fill icon canvas for a Website image, Background color for Custom.
+      for Brand and for a Website letter, Fill icon canvas for a Website image, Background color for Custom.
     - **Appearance:** Header color (System, "Matches the system's light or dark theme"; Dynamic,
       "Uses the site's own colors", the default, T3.3; Custom, "Uses the color you choose below") and
       Custom header color (greyed out unless Custom, R1.6); Dark mode, a switch ("Shows the site dark, using
@@ -345,10 +397,15 @@ binary translation) on any device.
       or a screen at least 600 dp across and Mobile otherwise, the rule the template's Auto uses
       (T6.12); an app stored with Auto shows that layout and keeps Auto until its page is saved.
       Context menu (Shrimpl, the default, "Shows Shrimpl's menu on links and images, to copy, open or
-      save them."; Site, "Shows the site's own menu on right-click and long-press.", T5.5); Ad blocking (Off, "Loads everything the site asks for";
+      save them."; Site, "Shows the site's own menu on right-click and long-press.", T5.5); Pull to
+      refresh, a switch ("Reloads the page when you pull down from its top", T5.12): an app with no
+      choice stored, new or existing, shows it off while a mouse or trackpad is connected and on with
+      touch alone (pointer precision, as the adaptive guidance decides, never the device type), and is
+      stored only once the user flips it, so showing the default changes nothing; Ad blocking (Off, "Loads everything the site asks for";
       Standard, "Blocks ads with EasyList", the default; Strict, "Blocks ads and trackers with
       EasyList/EasyPrivacy"; T6.19, R15); Hide app banners, a switch, on for a new app ("Hides
-      banners and popups that ask you to use the site's app", T6.22); Stay connected, a switch, off by
+      banners and popups that ask you to use the site's app", T6.22).
+    - **Power:** Stay connected, a switch, off by
       default ("Keeps chat, calls and audio going while the app is hidden. Shows a
       notification.", T8.5); Pause when the screen is off, a switch greyed out unless Stay connected is on (R1.6),
       on by default ("Pauses the site when every screen is off. A closed lid with a monitor
@@ -366,7 +423,8 @@ binary translation) on any device.
   - Every field is validated as the user types, by the core validator (R4.2).
   - Notices (here and on home, R11.7) have Notice corners (R1.5):
     - Every dismissable notice has a Dismiss button (never an X) and is also dismissed by swiping it
-      left or right.
+      left or right. A dismissed notice shrinks and fades away, its spacing with it, so what follows
+      slides up into its place.
     - A one-paragraph notice with no other button, whose Dismiss fits on its line, keeps it there, so
       short notices stay one line tall. Otherwise the buttons sit in a row under the text, their
       labels 12 dp below it and 12 dp above the card's bottom.
@@ -389,6 +447,9 @@ binary translation) on any device.
     all.
   - It shows each stage (drawing, building, signing, checking, installing; each on screen for at least
     0.5 s), or the failure.
+  - While it builds, one row of buttons sits under the stages at every step, so the sheet keeps one
+    height until the build ends (R6.5); Cancel there is unavailable while the system's own screen is
+    in charge. Only the change to the result changes the height, and it eases there.
   - On success: Open and Done, with no build number (build numbers are internal, R11.3). A new app
     from the Create app page instead drops the user back on the app list, after the one-time backup
     prompt (R5.3).
@@ -416,7 +477,7 @@ binary translation) on any device.
     and the bar takes the container color.
   - Beside the list the bar stays put while the page scrolls under it, in the pane's color, with no
     divider, also in a pane too narrow for the column, where the page fills the pane. The arrow's
-    glyph starts where the section labels do, the title follows it, and ⋮ sits over the items'
+    glyph starts where the section labels do, over their icons, the title follows it, and ⋮ sits over the items'
     trailing chevrons. There the arrow closes the detail pane.
 
 ## R4 Modules
@@ -469,12 +530,12 @@ binary translation) on any device.
     other app can use the shell's permissions through it.
   - **Root:** `su -c pm install -S` with the APK piped in; `pm uninstall` for uninstalls.
 - R6.2 Settings has one Method choice: System (default; every install asks for confirmation),
-  Shevery (silent, through ADB) or Root (silent, through superuser), described in R2.5. The Google
+  Shizuku (the Shevery method, silent, through ADB) or Root (silent, through superuser), described in R2.5. The Google
   Play build has only System, so Settings has no Install section, and a method saved by a standard
   build it replaced becomes System (R12.8).
-  - Choosing Shevery or Root shows a Request item (Request Shevery with "Asks Shevery for access",
+  - Choosing Shizuku or Root shows a Request item (Request Shizuku with "Asks Shizuku for access",
     or Request Root with no description; button Request). Success turns the button into Success (green); failure shows "Failed to
-    acquire root" / "Failed to acquire Shevery" in red and the button becomes Retry (red). The button keeps
+    acquire root" / "Failed to acquire Shizuku" in red and the button becomes Retry (red). The button keeps
     one size in every state, a spinner in its centre while the request runs, so it doesn't move.
   - If the chosen method fails at install time, Shrimpl says so and offers the system installer for
     this install.
@@ -484,9 +545,14 @@ binary translation) on any device.
 - R6.5 With the Session method, the install waits for the system's confirmation.
   - Turning it down ends the build quietly: the sheet closes and nothing is saved (Update all stops,
     listing what was updated).
-  - If the user leaves the confirmation unfinished and comes back to Shrimpl, the sheet says Android
-    is waiting and offers Show installer (opens the confirmation again) and Cancel (abandons the
-    install session, so it can't finish later without a record).
+  - If the user leaves the confirmation unfinished and comes back to Shrimpl, the waiting step reads
+    "Waiting for you" in place of Installing (or Uninstalling), Show installer (opens the confirmation
+    again) fades in beside Cancel, and Cancel becomes available (abandons the install session, so it
+    can't finish later without a record).
+  - It counts as left unfinished once Shrimpl has stayed in front for 1.5 s after the confirmation
+    covered it (approving also brings Shrimpl back, and the install usually ends first), or for 3 s
+    when it was never covered (a confirmation in a window beside Shrimpl). The confirmation opening
+    doesn't count.
 
 ## R7 The template in Shrimpl
 
@@ -579,7 +645,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   | Option | What it is | Its settings |
   |---|---|---|
   | **Brand** | the simple-icons glyph (or the site's mask-icon glyph) in the Glyph color on the Background color. The default when found; not shown when the site has no brand glyph. | Glyph color, Background color |
-  | **Website** | the site's own icon: the best square web manifest icon, apple-touch-icon or icon link of at least 192 px (R9.2); a letter on the background color when the site has none. Selected when there is no brand glyph. Changing the name updates a letter icon. | for an image, Fill icon canvas: a switch, on for maskable manifest icons, that enlarges the image to fill the whole icon shape instead of keeping it inside the safe zone |
+  | **Website** | the site's own icon: the best square web manifest icon, apple-touch-icon or icon link of at least 192 px (R9.2); a letter on the background color when the site has none. Selected when there is no brand glyph. Changing the name updates a letter icon. | for a letter, Glyph color and Background color, as for Brand; for an image, Fill icon canvas: a switch, on for maskable manifest icons, that enlarges the image to fill the whole icon shape instead of keeping it inside the safe zone |
   | **Custom** | a dashed tile with a plus until an icon is picked. Tapping it (empty, or again once selected) opens a sheet of sources: Photos (the Photo Picker) and Files (any image), cropped to a centered square and filling the icon shape, and every installed icon pack (R10.2). | Background color, behind and around the picked image |
 
   The selected option's settings show under the tiles.
@@ -600,7 +666,10 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     square PNGs of at most 512 px next to the record (unused ones deleted on save), and the icon the
     last build used;
   - the package name, the build number, the template version it was built with, and created and
-    updated times.
+    updated times;
+  - the colors discovery found on the site when the app was created (its brand color and theme
+    color), which the color dialog's reset button returns to (R3.3); a record saved before they were
+    kept has none.
 
   Older profiles and records are upgraded when read.
 - R11.2 The app ID comes from the name (lowercase letters and digits, starting with a letter),
@@ -667,15 +736,16 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - Recovery (R11.6) reads a web app's template version from its versionName in any of its forms:
     `1.0.0.12` (template 1.0.0, build 12), `1.0.12` (a `major.minor` template) or `19.12`.
 - R11.9 App options changes (docs/TEMPLATE_SPEC.md T5.8) reach the app's record, so its edit page
-  shows them: Site layout sets the user agent to Desktop or Mobile, Ad blocking sets that level, and Hide app banners and Dark mode set theirs. Hide element and the app's Hidden elements page (T5.10, T5.11) send the whole list of hidden elements at once, which replaces the record's; only entries the app could have made are kept (the checks of T5.10). A web app sends them to Shrimpl's exported App options provider, which
+  shows them: Site layout sets the user agent to Desktop or Mobile, Ad blocking sets that level, and Hide app banners, Dark mode and Pull to refresh set theirs. Hide element and the app's Hidden elements page (T5.10, T5.11) send the whole list of hidden elements at once, which replaces the record's; only entries the app could have made are kept (the checks of T5.10). A web app sends them to Shrimpl's exported App options provider, which
   also takes a Context menu change, which only apps from template 1.1.5 or older send. It
   saves a change only for the caller itself: a package of one of its records, signed with the key
   that record names. An edit page that is open takes the new settings at once; with edits of its own,
   it takes only the panel's settings. The change applies in the app already, so saving it needs no
   rebuild.
-- R11.10 Live settings: the Behavior section (Site layout, Context menu, Ad blocking, Hide app
-  banners, Hidden elements, Dark mode, Pause when the screen is off, Pause in battery saver) reaches an
-  installed app without a rebuild; Stay connected, which changes the manifest (R7.3), needs one. Apps
+- R11.10 Live settings: the Behavior and Power sections (Site layout, Context menu, Pull to refresh,
+  Ad blocking, Hide app banners, Pause when the screen is off, Pause in battery saver) and Hidden
+  elements and Dark mode reach an installed app without a rebuild; Pull to refresh is left out of the answer while the
+  record has no choice, so the app follows the input connected (T5.12); Stay connected, which changes the manifest (R7.3), needs one. Apps
   built before Stay connected require the old Run in background value in the answer, so it is sent as
   off and those apps pause when hidden. Save stores them in the record
   (R2.3); the app asks the same provider for them whenever it comes to the front (docs/TEMPLATE_SPEC.md
@@ -727,6 +797,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   says so.
   - New work branches from `develop` and merges back into it once the owner says so and the Android
     workflow (R12.2), run then, is green on the branch's last commit.
+  - A branch is named by its kind, then a few hyphenated words: `feat/`, `fix/`, `docs/` or `chore/`.
   - A merge of `develop` into `main` needs the Android workflow, run on `develop` by hand, and the
     Emulator workflow (R12.4) green on `develop`. A release of a version not released before is
     published from main by hand (R12.6).
@@ -853,12 +924,13 @@ the standard build does (R12.8); Google Play updates its build.
 
     The line, in the tone's text color, gives no reasons. Check works whatever the frequency says. The
     button keeps one size in every state, its spinner centred, so it doesn't move. Blue is the Update tone (`ui/common/Notice.kt`).
+    Under the line, a second one in the usual summary color says "Select for changelog": selecting
+    the row anywhere but its button opens the Changelog (R14.7). In the Google Play build the row has
+    no state or button, only that line, and opens the Changelog the same way (R12.8).
   - "Update check frequency", a choice: Disabled ("Never checks for updates automatically", the default), 1 hour
     ("Checks every hour"), 6 hours ("Checks every 6 hours"), 12 hours ("Checks every 12 hours"), 1 day
     ("Checks once a day") or 1 week ("Checks once a week").
   - Choosing an interval, or Check, asks for the notification permission when Shrimpl lacks it.
-  - "Changelog" ("Shows what changed in the last several releases"), last, in every build, the Google Play one too:
-    selecting it opens the Changelog (R14.7).
 - R14.4 Home shows an Info notice for a release found and not dismissed: "Shrimpl <version> is
   available on GitHub. Update to get the latest fixes and features.", with Update and Dismiss
   (R3.3), above the apps or above the empty state. Dismiss hides it until a newer release.
@@ -874,13 +946,21 @@ the standard build does (R12.8); Google Play updates its build.
   does nothing. Debug builds, signed with another key, refuse with "Debug builds can't install a
   release. Install the release APK from GitHub instead."
 - R14.7 Changelog: the releases of `CHANGELOG.md` (bundled into the APK at build time), titled
-  "Changelog", with Done. A bottom sheet in a compact window, a dialog in a wider one (R1.1). The five
+  "Changelog", with Done. A bottom sheet in a compact window, filling its full height whatever its
+  cards hold (so opening or closing one never moves the sheet), where Done floats at the bottom end over
+  the notes with nothing behind it, and a dialog in a wider one (R1.1). The five
   newest releases are listed, newest first, each in a card titled "Shrimpl <version>" (`## Unreleased` takes the
   installed version) that opens to its notes under their headings. The newest card opens first, and
-  opening one closes the one that was open; the open card takes the higher container color. A card's
-  header is a 56 dp button that screen readers hear as expanded or collapsed. It shows by itself the
+  opening one closes the one that was open and scrolls the list to the opened card's top; the open
+  card takes the higher container color. A card's
+  header is a 56 dp button that screen readers hear as expanded or collapsed, and the notes start
+  right under it. Each note has a small dot in the primary color, except a note that requires an app
+  update: one ending with "Update your apps to get this." (which the release notes keep) shows a
+  10 dp ring in the primary color in place of that sentence, and screen readers hear "Requires app
+  update" first. When any listed note has the ring, a legend under the title shows it with "Requires
+  app update". It shows by itself the
   first time Shrimpl opens after an update that brought releases newer than the last version whose
-  notes it showed, once per update: Done or dismissing records the version. About's Changelog row
+  notes it showed, once per update: Done or dismissing records the version. About's version row
   (R14.3) opens it at any time, and closing it there records nothing. A first install doesn't show it
   (Android's first install and last update times are equal) and starts from its own version; an
   update from a version before this feature counts the newest release as new. `## Unreleased` counts

@@ -10,7 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
-import com.valghora.shrimpl.MainActivity
+import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
@@ -35,7 +35,7 @@ class FormTitleTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private var scenario: ActivityScenario<MainActivity>? = null
+    private var scenario: ActivityScenario<ShrimplActivity>? = null
 
     @After
     fun tearDown() {
@@ -45,7 +45,7 @@ class FormTitleTest {
     private fun open(width: Int, height: Int) {
         RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp")
         TestApps.save()
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario = ActivityScenario.launch(ShrimplActivity::class.java)
         compose.awaitHome()
         compose.onNodeWithContentDescription(string(R.string.action_app_options, "Squoosh")).performClick()
         compose.onNodeWithText(string(R.string.action_edit)).performClick()
@@ -57,6 +57,9 @@ class FormTitleTest {
     private fun SemanticsNode.left() = boundsInRoot.left / density
 
     /** The settings page's title: the topmost "Squoosh" right of [after] dp. */
+    /** Where a section label starts: its 24 dp icon, 10 dp before the title's text (R3.3). */
+    private fun sectionStart(label: Int) = compose.onNodeWithText(string(label)).fetchSemanticsNode().left() - 34f
+
     private fun title(after: Float) = compose.onAllNodes(hasText("Squoosh"))
         .fetchSemanticsNodes()
         .filter { it.left() > after }
@@ -64,7 +67,7 @@ class FormTitleTest {
 
     /**
      * The back arrow's glyph (24 dp, centred in its button) starts where the section labels [sections]
-     * do, and the large title follows the arrow on the same line.
+     * do, over their icons, and the large title follows the arrow on the same line.
      */
     private fun assertArrowAndTitleOverColumn(sections: Float, title: String) {
         val back = compose.onNode(hasContentDescription(string(R.string.action_back))).fetchSemanticsNode()
@@ -85,7 +88,7 @@ class FormTitleTest {
         val listEnd = compose.onNode(hasContentDescription(string(R.string.action_app_options, "Example"))).fetchSemanticsNode()
             .boundsInRoot.right / density
         assertEquals("the list's ⋮ buttons end 8 dp inside its 412 dp pane", 404f, listEnd, 1f)
-        val sections = compose.onNodeWithText(string(R.string.section_identity)).fetchSemanticsNode().left()
+        val sections = sectionStart(R.string.section_identity)
         assertTrue("the column is beside the list", sections > listEnd)
         assertArrowAndTitleOverColumn(sections, "Squoosh")
 
@@ -106,7 +109,7 @@ class FormTitleTest {
         open(1280, 800)
         compose.onNodeWithContentDescription(string(R.string.settings_title)).performClick()
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(string(R.string.settings_appearance))).fetchSemanticsNodes().isNotEmpty() }
-        val sections = compose.onNodeWithText(string(R.string.settings_appearance)).fetchSemanticsNode().left()
+        val sections = sectionStart(R.string.settings_appearance)
         assertArrowAndTitleOverColumn(sections, string(R.string.settings_title))
 
         // The detail pane runs from the list pane's end plus the 24 dp gap to 16 dp from the window's edge.

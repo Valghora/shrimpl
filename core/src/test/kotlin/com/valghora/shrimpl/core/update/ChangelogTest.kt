@@ -60,6 +60,28 @@ class ChangelogTest {
         assertEquals(listOf(Changelog.Run("Plain", false)), Changelog.runs("Plain"))
     }
 
+    /** docs/SHRIMPL_SPEC.md R14.7: an item ending with the app update sentence shows a mark in its place. */
+    @Test
+    fun theAppUpdateSentenceMarksAnItem() {
+        val item = "Pull to refresh reloads a page. Update your apps to get this."
+        assertEquals(true, Changelog.requiresAppUpdate(item))
+        assertEquals("Pull to refresh reloads a page.", Changelog.withoutAppUpdate(item))
+        assertEquals(false, Changelog.requiresAppUpdate("Pages slide in and out."))
+        assertEquals("Pages slide in and out.", Changelog.withoutAppUpdate("Pages slide in and out."))
+    }
+
+    /**
+     * The sentence counts only as an item's last words, so a variant of it (a qualifier after it, other
+     * wording) would show unmarked: every item that asks users to update their apps ends with it.
+     */
+    @Test
+    fun everyAppUpdateItemEndsWithTheSentence() {
+        val parsed = Changelog.parse(java.io.File("../CHANGELOG.md").readText())
+        val variants = parsed.flatMap { release -> release.sections.flatMap { it.items } }
+            .filter { it.contains("update your apps", ignoreCase = true) && !Changelog.requiresAppUpdate(it) }
+        assertEquals(emptyList<String>(), variants)
+    }
+
     @Test
     fun theRepositorysChangelogParses() {
         val file = java.io.File("../CHANGELOG.md")

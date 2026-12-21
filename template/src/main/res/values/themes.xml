@@ -11,6 +11,25 @@
         <item name="android:minWidth">0dp</item>
     </style>
 
+    <!-- T5.8, T5.11: App options and Hidden elements, as sheets and as dialogs, sit on surfaceContainer, its items a tone above it. Not
+         colorSurface: Material lightens a surface-colored sheet with the primary color, which in a
+         monochrome theme makes it the items' own grey. -->
+    <style name="ThemeOverlay.Wrapper.Sheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.Wrapper.Sheet</item>
+    </style>
+
+    <style name="Widget.Wrapper.Sheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">?attr/colorSurfaceContainer</item>
+    </style>
+
+    <style name="ThemeOverlay.Wrapper.OptionsDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="alertDialogStyle">@style/Widget.Wrapper.OptionsDialog</item>
+    </style>
+
+    <style name="Widget.Wrapper.OptionsDialog" parent="MaterialAlertDialog.Material3">
+        <item name="backgroundTint">?attr/colorSurfaceContainer</item>
+    </style>
+
     <!-- T6.21: what the WebView reports to the page as prefers-color-scheme, for the app's Dark mode;
          the app's own screens keep the device's theme. -->
     <style name="ThemeOverlay.Wrapper.SiteLight" parent="">

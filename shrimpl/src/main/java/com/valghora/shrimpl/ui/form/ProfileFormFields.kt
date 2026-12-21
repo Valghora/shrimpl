@@ -54,11 +54,13 @@ import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.HeaderMode
+import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.ui.common.AppTextField
+import com.valghora.shrimpl.ui.common.rememberFinePointer
 import com.valghora.shrimpl.ui.common.Browser
 import com.valghora.shrimpl.ui.common.ColorSwatch
 import com.valghora.shrimpl.ui.common.DropdownItem
@@ -117,11 +119,11 @@ fun ProfileFormFields(
             hints["name"], hints["startUrl"], update,
         )
         icon()
-        AppearanceSection(form.headerMode, form.headerColor, error("headerColor"), form.darkMode, form.hiddenElements, update)
-        BehaviorSection(
-            form.userAgentMode, form.nativeContextMenu, form.adBlocking, form.hideAppBanners,
-            form.stayConnected, form.pauseWhenScreenOff, form.pauseOnPowerSave, update,
+        AppearanceSection(
+            form.headerMode, form.headerColor, draft.siteColors.headerOrDefault, error("headerColor"), form.darkMode, form.hiddenElements, update,
         )
+        BehaviorSection(form.userAgentMode, form.nativeContextMenu, form.pullToRefresh, form.adBlocking, form.hideAppBanners, update)
+        PowerSection(form.stayConnected, form.pauseWhenScreenOff, form.pauseOnPowerSave, update)
         WindowSection(
             form.enableMultiWindow, form.defaultWidth, form.defaultHeight, form.minWidth, form.minHeight,
             error("defaultWindowDp"), error("minWindowDp"), update,
@@ -170,7 +172,7 @@ private fun Notes(notes: List<Notice>) {
 
 /**
  * One tile per icon option (R10.1), then the selected option's settings: Glyph and Background color for
- * Brand, Fill icon canvas for a website image, Background color for Custom.
+ * Brand and for a website letter, Fill icon canvas for a website image, Background color for Custom.
  */
 @Composable
 private fun IconSection(
@@ -185,7 +187,7 @@ private fun IconSection(
     val icons = draft.icons
     fun changeForm(newForm: ProfileForm) = onChange(draft.withForm(newForm))
     var picking by rememberSaveable { mutableStateOf(false) }
-    SettingsSection(stringResource(R.string.section_icon)) {
+    SettingsSection(stringResource(R.string.section_icon), R.drawable.ic_section_icon) {
         IconTiles(
             icons = icons,
             background = form.iconBackground,
@@ -198,10 +200,12 @@ private fun IconSection(
         )
         val brand = icons.selected == IconOptions.Option.BRAND && icons.brand != null
         val custom = icons.selected == IconOptions.Option.CUSTOM && icons.custom != null
-        if (brand) {
+        // A site without an icon image gets a letter, drawn like the brand glyph.
+        val letter = icons.selected == IconOptions.Option.WEBSITE && icons.website.kind == IconRecord.Kind.LETTER
+        if (brand || letter) {
             ColorItem(
                 stringResource(R.string.field_icon_foreground), form.iconForeground, { changeForm(form.copy(iconForeground = it)) },
-                error("iconForeground"), emptyLabel = stringResource(R.string.field_auto_contrast),
+                error("iconForeground"), reset = "", emptyLabel = stringResource(R.string.field_auto_contrast),
             )
         }
         if (icons.selected == IconOptions.Option.WEBSITE && icons.website.kind == IconRecord.Kind.IMAGE) {
@@ -212,11 +216,11 @@ private fun IconSection(
                 summary = stringResource(R.string.field_fill_canvas_detail),
             )
         }
-        // The background shows behind the brand glyph and around a custom image.
-        if (brand || custom) {
+        // The background shows behind the brand glyph or letter and around a custom image.
+        if (brand || letter || custom) {
             ColorItem(
                 stringResource(R.string.field_icon_background), form.iconBackground, { changeForm(form.copy(iconBackground = it)) },
-                error("iconBackground"), hints["iconBackground"],
+                error("iconBackground"), reset = draft.siteColors.iconBackgroundOrDefault, hint = hints["iconBackground"],
             )
         }
     }
@@ -242,7 +246,7 @@ private fun IdentitySection(
     update: FormUpdate,
 ) {
     var editingDomains by rememberSaveable { mutableStateOf(false) }
-    SettingsSection(stringResource(R.string.section_identity)) {
+    SettingsSection(stringResource(R.string.section_identity), R.drawable.ic_section_identity) {
         TextValueItem(stringResource(R.string.field_name), name, { value -> update { it.copy(name = value) } }, nameError, nameHint)
         TextValueItem(
             stringResource(R.string.field_start_url), startUrl, { value -> update { it.copy(startUrl = value.trim()) } },
@@ -276,7 +280,7 @@ private fun PermissionsSection(
     locationHint: String?,
     update: FormUpdate,
 ) {
-    SettingsSection(stringResource(R.string.section_permissions)) {
+    SettingsSection(stringResource(R.string.section_permissions), R.drawable.ic_section_permissions) {
         SwitchItem(stringResource(R.string.field_microphone), microphone, { on -> update { it.copy(allowMicrophone = on) } }, hint = microphoneHint)
         SwitchItem(stringResource(R.string.field_camera), camera, { on -> update { it.copy(allowCamera = on) } }, hint = cameraHint)
         SwitchItem(
@@ -292,12 +296,14 @@ private fun PermissionsSection(
 private fun AppearanceSection(
     headerMode: HeaderMode,
     headerColor: String,
+    /** What the custom header color's reset button sets: the site's theme color (R3.3). */
+    siteHeaderColor: String,
     headerColorError: String?,
     darkMode: DarkMode,
     hiddenElements: List<HiddenElement>,
     update: FormUpdate,
 ) {
-    SettingsSection(stringResource(R.string.section_appearance)) {
+    SettingsSection(stringResource(R.string.section_appearance), R.drawable.ic_section_appearance) {
         DropdownItem(
             stringResource(R.string.field_header_color),
             headerMode,
@@ -317,6 +323,7 @@ private fun AppearanceSection(
         )
         ColorItem(
             stringResource(R.string.field_custom_header), headerColor, { color -> update { it.copy(headerColor = color) } }, headerColorError,
+            reset = siteHeaderColor,
             enabled = headerMode == HeaderMode.CUSTOM,
             disabledSummary = stringResource(R.string.field_custom_header_needs),
         )
@@ -332,22 +339,17 @@ private fun AppearanceSection(
     }
 }
 
-/**
- * The Behavior section: the user agent, the native context menu, ad blocking, app banners, Stay
- * connected and when the page pauses.
- */
+/** The Behavior section: the user agent, the native context menu, pull to refresh, ad blocking and app banners. */
 @Composable
 private fun BehaviorSection(
     userAgentMode: UaMode,
     nativeContextMenu: Boolean,
+    pullToRefresh: Boolean?,
     adBlocking: AdBlocking,
     hideAppBanners: Boolean,
-    stayConnected: Boolean,
-    pauseWhenScreenOff: Boolean,
-    pauseOnPowerSave: Boolean,
     update: FormUpdate,
 ) {
-    SettingsSection(stringResource(R.string.section_browser)) {
+    SettingsSection(stringResource(R.string.section_browser), R.drawable.ic_section_behavior) {
         DropdownItem(
             stringResource(R.string.field_user_agent),
             userAgentMode,
@@ -366,6 +368,14 @@ private fun BehaviorSection(
             listOf(true to stringResource(R.string.context_menu_shrimpl), false to stringResource(R.string.context_menu_site)),
             { native -> update { it.copy(nativeContextMenu = native) } },
             summary = stringResource(if (nativeContextMenu) R.string.context_menu_shrimpl_detail else R.string.context_menu_site_detail),
+        )
+        // T5.12: with no choice yet the switch shows what the app does with the input connected, off
+        // with a mouse or trackpad and on with touch alone; the choice is stored only once the user flips it.
+        val finePointer = rememberFinePointer()
+        SwitchItem(
+            stringResource(R.string.field_pull_to_refresh), pullToRefresh ?: Profile.pullToRefreshFor(finePointer),
+            { on -> update { it.copy(pullToRefresh = on) } },
+            summary = stringResource(R.string.field_pull_to_refresh_detail),
         )
         // T6.19: which lists the app blocks with; a live setting (R11.10), like the rest of Behavior.
         DropdownItem(
@@ -390,7 +400,14 @@ private fun BehaviorSection(
             stringResource(R.string.field_app_banners), hideAppBanners, { on -> update { it.copy(hideAppBanners = on) } },
             summary = stringResource(R.string.field_app_banners_detail),
         )
-        // T8.5: the only Behavior setting that needs a rebuild, since it adds the service's permissions.
+    }
+}
+
+/** The Power section: Stay connected and when the page pauses. */
+@Composable
+private fun PowerSection(stayConnected: Boolean, pauseWhenScreenOff: Boolean, pauseOnPowerSave: Boolean, update: FormUpdate) {
+    SettingsSection(stringResource(R.string.section_power), R.drawable.ic_section_power) {
+        // T8.5: the only Power setting that needs a rebuild, since it adds the service's permissions.
         SwitchItem(
             stringResource(R.string.field_stay_connected), stayConnected, { on -> update { it.copy(stayConnected = on) } },
             summary = stringResource(R.string.field_stay_connected_detail),
@@ -422,7 +439,7 @@ private fun WindowSection(
     update: FormUpdate,
 ) {
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
-    SettingsSection(stringResource(R.string.section_window)) {
+    SettingsSection(stringResource(R.string.section_window), R.drawable.ic_section_window) {
         SwitchItem(
             stringResource(R.string.field_multi_window), multiWindow, { on -> update { it.copy(enableMultiWindow = on) } },
             summary = stringResource(R.string.field_multi_window_detail),
@@ -453,13 +470,17 @@ private fun WindowSection(
 
 private fun swatch(hex: String): Color? = runCatching { Color(ProfileForm.color(hex).toColorInt()) }.getOrNull()
 
-/** A color shown as a swatch; tapping edits it. [emptyLabel] names what an empty value means. */
+/**
+ * A color shown as a swatch; tapping edits it in the color dialog, whose reset button sets [reset]
+ * (R3.3). [emptyLabel] names what an empty value means.
+ */
 @Composable
 private fun ColorItem(
     title: String,
     value: String,
     onChange: (String) -> Unit,
     error: String?,
+    reset: String,
     hint: String? = null,
     emptyLabel: String? = null,
     enabled: Boolean = true,
@@ -481,72 +502,11 @@ private fun ColorItem(
         trailing = { if (value.isNotEmpty()) ColorSwatch(swatch(value)) },
     )
     if (editing) {
-        ColorDialog(title, value, emptyLabel, onDone = {
+        ColorDialog(title, value, reset, emptyLabel, onDone = {
             editing = false
             onChange(it)
         }, onDismiss = { editing = false })
     }
-}
-
-/** The color dialog's presets, each with the name TalkBack reads. */
-private val PRESETS = listOf(
-    "#F44336" to R.string.color_red, "#E91E63" to R.string.color_pink, "#9C27B0" to R.string.color_purple,
-    "#673AB7" to R.string.color_deep_purple, "#3F51B5" to R.string.color_indigo, "#2196F3" to R.string.color_blue,
-    "#03A9F4" to R.string.color_light_blue, "#00BCD4" to R.string.color_cyan, "#009688" to R.string.color_teal,
-    "#4CAF50" to R.string.color_green, "#8BC34A" to R.string.color_light_green, "#FFC107" to R.string.color_amber,
-    "#FF9800" to R.string.color_orange, "#FF5722" to R.string.color_deep_orange, "#795548" to R.string.color_brown,
-    "#607D8B" to R.string.color_blue_grey, "#FFFFFF" to R.string.color_white, "#9E9E9E" to R.string.color_grey,
-    "#212121" to R.string.color_dark_grey, "#000000" to R.string.color_black,
-)
-
-/** A preset's touch area (the swatch is 36 dp). */
-private val PRESET_TOUCH = 48.dp
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ColorDialog(title: String, initial: String, emptyLabel: String?, onDone: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                AppTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = stringResource(R.string.field_hex_color),
-                    placeholder = emptyLabel,
-                    leadingIcon = { ColorSwatch(swatch(text), size = 24) },
-                    inDialog = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                // Each preset has a 48 dp touch area around its 36 dp swatch, a name for TalkBack, and
-                // reads as selected when it is the color in the field.
-                FlowRow {
-                    PRESETS.forEach { (hex, name) ->
-                        val label = stringResource(name)
-                        Box(
-                            Modifier
-                                .size(PRESET_TOUCH)
-                                .selectable(selected = text.equals(hex, ignoreCase = true), role = Role.RadioButton) { text = hex }
-                                .semantics { contentDescription = label },
-                            contentAlignment = Alignment.Center,
-                        ) { ColorSwatch(swatch(hex), size = 36) }
-                    }
-                }
-                if (emptyLabel != null) {
-                    FilterChip(
-                        selected = text.isEmpty(),
-                        onClick = { text = "" },
-                        label = { Text(emptyLabel) },
-                        leadingIcon = if (text.isEmpty()) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
-                    )
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { onDone(text.trim()) }) { Text(stringResource(R.string.action_ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

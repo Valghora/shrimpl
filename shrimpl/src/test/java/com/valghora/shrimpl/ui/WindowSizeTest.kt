@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.ui
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -10,7 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
-import com.valghora.shrimpl.MainActivity
+import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
@@ -25,7 +26,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 /**
- * The whole app (MainActivity) in the testing-setup skill's nine window sizes: widths 400, 610 and
+ * The whole app (ShrimplActivity) in the testing-setup skill's nine window sizes: widths 400, 610 and
  * 900 dp (compact, medium, expanded) by heights 400, 500 and 1000 dp, each filling the screen.
  * Expanded widths show the list and the detail side by side (R1.1); the others show
  * one pane at a time with a back arrow. The window size comes from Robolectric's screen qualifiers, not
@@ -37,7 +38,7 @@ class WindowSizeTest(private val width: Int, private val height: Int) {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private lateinit var scenario: ActivityScenario<MainActivity>
+    private lateinit var scenario: ActivityScenario<ShrimplActivity>
 
     private val twoPanes get() = width >= EXPANDED_WIDTH
 
@@ -45,7 +46,7 @@ class WindowSizeTest(private val width: Int, private val height: Int) {
     fun setUp() {
         RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp")
         TestApps.save()
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario = ActivityScenario.launch(ShrimplActivity::class.java)
         compose.awaitHome()
     }
 
@@ -95,6 +96,15 @@ class WindowSizeTest(private val width: Int, private val height: Int) {
         assertTrue("Back closes the app's settings", !editShown)
         assertTrue("Back returns to the list", listShown)
         assertEquals("the empty detail pane returns beside the list", twoPanes, placeholderShown)
+    }
+
+    @Test
+    fun newAppOpensCreateOnScreen() {
+        compose.onNode(hasClickAction() and hasText(string(R.string.action_new_web_app))).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.create_url_intro)) }
+        compose.waitForIdle()
+        compose.onNodeWithText(string(R.string.create_url_intro)).assertIsDisplayed()
+        assertEquals("the list stays beside Create", twoPanes, listShown)
     }
 
     companion object {

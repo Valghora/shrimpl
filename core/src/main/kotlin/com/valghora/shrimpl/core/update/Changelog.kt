@@ -8,7 +8,8 @@ import com.valghora.shrimpl.core.Versions
  *
  * The file's form: `## <version>` or `## Unreleased` per release, newest first; `### <heading>` groups
  * within one (New, Changed, Fixed); `- ` items, whose wrapped lines are indented. An item may start with
- * a `**bold**` lead.
+ * a `**bold**` lead, and an item that reaches users' web apps only once they update them ends with
+ * [APP_UPDATE].
  */
 object Changelog {
     /** One release: [version] is null for Unreleased, the changes not yet released, which ship as the build's own. */
@@ -16,6 +17,12 @@ object Changelog {
 
     /** A heading's items; the heading is empty for items directly under a release. */
     data class Section(val heading: String, val items: List<String>)
+
+    /**
+     * The sentence that ends an item web apps get only once they are updated (R14.7). The file keeps
+     * it, since the release notes are that file's text; Shrimpl shows a mark in its place.
+     */
+    const val APP_UPDATE = "Update your apps to get this."
 
     /** A run of an item's text, bold or not. */
     data class Run(val text: String, val bold: Boolean)
@@ -76,6 +83,12 @@ object Changelog {
         }
         return if (lastSeenCode == null) newer.take(1) else newer
     }
+
+    /** Whether [item] reaches web apps only once they are updated: it ends with [APP_UPDATE] (R14.7). */
+    fun requiresAppUpdate(item: String): Boolean = item.endsWith(APP_UPDATE)
+
+    /** [item] without its closing [APP_UPDATE] sentence, for showing beside a mark that says it. */
+    fun withoutAppUpdate(item: String): String = item.removeSuffix(APP_UPDATE).trimEnd()
 
     /** [item]'s text in runs: `**bold**` spans bold, the rest plain, the marks removed. */
     fun runs(item: String): List<Run> {

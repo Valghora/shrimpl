@@ -18,6 +18,7 @@ Rules for the text and colors of Shrimpl's screens. Settings wording is specifie
   gesture that opens a menu.
 - Gestures that open a menu are "right-click" and "long-press", hyphenated as a verb and a noun: not
   "long press", "touch & hold" or "press and hold".
+- A button that confirms says "Okay", never "OK", in Shrimpl and the template alike.
 - Keep commas few: prefer two short sentences to one long one, and drop a clause before adding a
   third comma. This holds for the change log too, which Shrimpl shows after an update.
 
@@ -27,3 +28,19 @@ Colors follow `ui/common/Notice.kt` and the theme: Info follows the Material the
 Success and Update (blue, Shrimpl's own updates) use pastel containers with dark text in both themes;
 status text on plain surfaces is pastel in dark theme and deep in light theme. None is harmonized with
 the theme, except home badges and row buttons under the Badge theme setting (R2.5).
+
+### Surfaces
+
+Each surface takes one of Material's surface roles, the same in light and dark themes, so its items
+stand one tone above what they sit on:
+
+| Where | Background | Items, cards and groups | Above the items (open card, menu) |
+|---|---|---|---|
+| Pages (Settings, the edit page, Create) | `surface` | `surfaceContainer` | `surfaceContainerHigh` (menus) |
+| Bottom sheets, in Shrimpl and the web apps' App options (wide-window App options too) | `surfaceContainer` | `surfaceContainerHigh` | `surfaceContainerHighest` |
+
+- In Shrimpl a bottom sheet takes `sheetColor()` (`ui/common/Sheets.kt`); in the template, App options
+  sets its colors in `AppOptionsPanel` and `themes.xml` (docs/TEMPLATE_SPEC.md T5.8).
+- In the template's Views, never put a sheet or dialog on `colorSurface`: Material lightens a
+  `colorSurface` background with the primary color by its elevation, which in a monochrome theme turns
+  it the items' grey. Name the container role (`colorSurfaceContainer`) instead.

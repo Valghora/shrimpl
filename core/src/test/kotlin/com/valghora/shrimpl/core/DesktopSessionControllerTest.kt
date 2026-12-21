@@ -295,7 +295,7 @@ class DesktopSessionControllerTest {
     @Test
     fun appOptionsOfferSiteLayoutFirstOnlyWithTheToggle() {
         val c = controller()
-        val rest = listOf(AppOption.ZOOM, AppOption.DARK_MODE, AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.HIDDEN_ELEMENTS)
+        val rest = listOf(AppOption.ZOOM, AppOption.DARK_MODE, AppOption.PULL_TO_REFRESH, AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.HIDDEN_ELEMENTS)
         assertEquals(
             listOf(AppOption.SITE_LAYOUT) + rest,
             c.appOptions(uaToggle = true),
@@ -306,7 +306,7 @@ class DesktopSessionControllerTest {
         )
         assertEquals(
             "Page, then Blocking",
-            listOf(AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.BLOCKING, AppOptionGroup.BLOCKING, AppOptionGroup.BLOCKING),
+            listOf(AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.BLOCKING, AppOptionGroup.BLOCKING, AppOptionGroup.BLOCKING),
             c.appOptions(uaToggle = true).map { it.group },
         )
     }
@@ -328,6 +328,7 @@ class DesktopSessionControllerTest {
             adBlockingChoice = AdBlocking.ADS,
             darkModeChoice = DarkMode.DARK,
             appBannersChoice = true,
+            pullToRefreshChoice = false,
             hiddenElementsChoice = listOf(HiddenElement("#ad", "Ad")),
         )
         val c = DesktopSessionController(FakeZoomStore(), ua, fixture, optionStore = options)
@@ -339,6 +340,7 @@ class DesktopSessionControllerTest {
         assertNull(options.adBlockingChoice)
         assertNull(options.darkModeChoice)
         assertNull(options.appBannersChoice)
+        assertNull(options.pullToRefreshChoice)
         assertNull(options.hiddenElementsChoice)
         assertEquals(4L, options.optionsBuild)
     }

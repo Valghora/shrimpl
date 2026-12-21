@@ -10,6 +10,7 @@ import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.core.build.SigningKey
 import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.core.update.UpdateFrequency
+import com.valghora.shrimpl.data.AppIcon
 import com.valghora.shrimpl.data.BadgeTheme
 import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.InstallMethod
@@ -25,7 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Shrimpl's settings (docs/SHRIMPL_SPEC.md R2.5, R5.2, R6.2). */
+/** Shrimpl's settings (docs/SHRIMPL_SPEC.md R2.5, R2.7, R5.2, R6.2). */
 class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val installMethod: StateFlow<InstallMethod> = container.settings.installMethod
     val theme: StateFlow<ThemeSetting> = container.settings.theme
@@ -34,6 +35,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val hapticFeedback: StateFlow<Boolean> = container.settings.hapticFeedback
     val badgeTheme: StateFlow<BadgeTheme> = container.settings.badgeTheme
     val updateFrequency: StateFlow<UpdateFrequency> = container.settings.updateFrequency
+    val appIcon: StateFlow<AppIcon> = container.launcherIcons.current
     val updateStatus: StateFlow<UpdateStatus> = container.updates?.status ?: UpdateStatus.NONE
 
     /** Whether this build updates itself, so About offers Check and the check frequency (R14.3, R12.8). */
@@ -44,6 +46,9 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         container.settings.setUpdateFrequency(frequency)
         container.scheduleUpdateChecks()
     }
+
+    /** Shows [icon] in the launcher (R2.7). */
+    fun setAppIcon(icon: AppIcon) = container.launcherIcons.set(icon)
 
     /** Check (R14.3). */
     fun checkNow() {

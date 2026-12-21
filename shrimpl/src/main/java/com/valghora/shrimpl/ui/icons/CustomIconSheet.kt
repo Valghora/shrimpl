@@ -27,10 +27,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +52,8 @@ import androidx.core.graphics.drawable.toBitmap
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.icons.IconException
 import com.valghora.shrimpl.icons.IconImages
+import com.valghora.shrimpl.ui.common.rememberFullSheetState
+import com.valghora.shrimpl.ui.common.sheetColor
 import com.valghora.shrimpl.ui.theme.AppShapes
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +74,7 @@ private data class IconPackApp(val packageName: String, val label: String, val i
 fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
+    val sheetState = rememberFullSheetState()
     // Slides the sheet away before it leaves the composition.
     fun close() {
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
@@ -117,7 +117,7 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = sheetColor()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
             Text(stringResource(R.string.icon_choose_from), style = MaterialTheme.typography.titleMedium)
             FlowRow(

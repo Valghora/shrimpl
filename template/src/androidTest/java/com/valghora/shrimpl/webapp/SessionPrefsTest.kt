@@ -42,6 +42,7 @@ class SessionPrefsTest {
         prefs.adBlockingChoice = AdBlocking.ADS
         prefs.darkModeChoice = DarkMode.DARK
         prefs.appBannersChoice = true
+        prefs.pullToRefreshChoice = false
         prefs.hiddenElementsChoice = listOf(HiddenElement("#banner", "Banner"))
         prefs.learnedDesktop = true
         prefs.save(120)
@@ -53,6 +54,7 @@ class SessionPrefsTest {
         assertNull(prefs.adBlockingChoice)
         assertNull(prefs.darkModeChoice)
         assertNull(prefs.appBannersChoice)
+        assertNull(prefs.pullToRefreshChoice)
         assertNull(prefs.hiddenElementsChoice)
         assertTrue(prefs.learnedDesktop)
         assertEquals(120, prefs.load())

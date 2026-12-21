@@ -45,7 +45,10 @@ same commit, and a deviation gets its row in the same commit.
      Shrimpl;
    - Navigation 3 with scene strategies for multi-pane layouts (no `ListDetailPaneScaffold`);
    - 48 dp touch targets, a tooltip on every icon-only button (`TooltipIconButton`), right-click menus
-     where long-press has one, keyboard shortcuts listed in the Keyboard Shortcuts Helper.
+     where long-press has one, keyboard shortcuts listed in the Keyboard Shortcuts Helper;
+   - current Material 3 components only: check Material's current guidance before proposing or
+     mocking one, and never offer a component it marks as replaced or no longer recommended (such as
+     segmented buttons, replaced by connected button groups); use its successor.
 3. **No suppressions.** No Kotlin `@Suppress`, no `@SuppressLint` (the single exception:
    `SetJavaScriptEnabled` on the template's `applyWebSettings`), no lint baselines, disabled checks,
    lowered thresholds, or deleted or weakened tests. Lint reports 0 errors. After three failed fix
@@ -107,7 +110,11 @@ pushes; it is required only before a merge into `main`.
 ## Workflow
 
 - **Branches (R12.5).** `develop` is where work lands; `main` holds releases. Branch from `develop`
-  for new work and offer to merge into `develop` only. Never commit to, merge into or tag `main`
+  for new work and offer to merge into `develop` only. Name a branch by its kind, then a few
+  hyphenated words: `feat/` (a new feature), `fix/`, `docs/` (only docs and Markdown) or `chore/`
+  (tooling, dependencies, skills, CI), such as `feat/pull-to-refresh`. This holds over any branch a
+  session assigns, such as a cloud session's `claude/...` branch: don't create or push one. Never
+  commit to, merge into or tag `main`
   unless the owner explicitly says so. Commit locally as work is done. Never force-push.
 - **Commit identity (the owner's account, never Claude).** Commit and push as the owner's GitHub
   account: set git `user.name` to `Alexander Vice` and `user.email` to
@@ -117,7 +124,7 @@ pushes; it is required only before a merge into `main`.
   same. Never add a `Co-Authored-By: Claude` or `Claude-Session:` trailer to a commit message, or a
   "Generated with Claude Code" line to a pull request description. These and the other irreversible
   git rules have guards: `.githooks/commit-msg` refuses the trailers, `.githooks/pre-push` refuses
-  pushes to main, tags, deleting a branch and force-pushes, and `.claude/settings.json` turns off
+  pushes to main, tags, force-pushes, and deleting develop or a branch develop doesn't hold all of, and `.claude/settings.json` turns off
   Claude Code's attribution and denies those commands and `--no-verify`. A guard that refuses is
   right: never work around one.
 - **Documentation only:** a branch that changes only docs and Markdown needs no workflow run before
@@ -131,6 +138,9 @@ pushes; it is required only before a merge into `main`.
      before then. The Emulator workflow isn't required here; dispatch it by hand only to try a test.
      A branch that changes Gradle files, dependency versions or the F-Droid recipe also needs the
      F-Droid workflow (R12.7) green: `.../workflows/fdroid.yml/dispatches -f ref=<branch>`.
+  3. After the merge, offer to delete the merged branch, and any stale copy of it under another name;
+     on a yes, delete each with `git push origin --delete <branch>`. The pre-push hook lets only a
+     branch develop holds all of go.
 - **A merge to main is a release,** only when the owner says so: follow `docs/RELEASING.md`. Nobody
   pushes tags.
 - **APK, only when asked** ("Build and push it, then send the APK"): run the Verify checks locally,
@@ -149,8 +159,10 @@ pushes; it is required only before a merge into `main`.
   with the task; update a skill only on their yes, as `docs/SKILLS.md` says. Bring a new upstream
   skill to the owner with a recommendation before adopting it.
 - **Change log.** A change users notice adds a plain-words line under `## Unreleased` in
-  `CHANGELOG.md` (add that heading above the newest version if it is missing) (New, Changed or Fixed; no requirement IDs), in the same branch. Shrimpl shows it
+  `CHANGELOG.md` (add that heading above the newest version if it is missing) (New, Changed or Fixed; one sentence per change; no requirement IDs), in the same branch. Shrimpl shows it
   after an update (R14.7), and the release's notes are that section (R12.6), so it holds only what
-  users notice: nothing about the repository, its documents, tests or tooling. A release renames
+  users notice: nothing about the repository, its documents, tests or tooling. A change users' web
+  apps get only once they are updated ends with the exact sentence "Update your apps to get this.",
+  which the Changelog shows as its app update mark (R14.7). A release renames
   `## Unreleased` to its version.
 - **Findings.** Record new toolchain or platform findings in `docs/BUILD_NOTES.md`.

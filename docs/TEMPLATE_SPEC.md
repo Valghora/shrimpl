@@ -14,8 +14,8 @@ docs/SHRIMPL_SPEC.md. Profile fields are written `profile.field`.
 ## T1 Build
 
 - T1.1 Kotlin with AndroidX Views. Runtime dependencies are exactly `:core`, androidx.core:core-ktx,
-  androidx.appcompat, com.google.android.material, androidx.activity:activity-ktx and
-  androidx.webkit; tests use junit 4. No Compose (every web app is a copy of the template, and Compose
+  androidx.appcompat, com.google.android.material, androidx.activity:activity-ktx, androidx.webkit
+  and androidx.swiperefreshlayout (pure Java, for T5.12); tests use junit 4. No Compose (every web app is a copy of the template, and Compose
   would add megabytes to each), and no native code at all (docs/SHRIMPL_SPEC.md R0).
   *Outside code:* `template/build.gradle.kts` (dependencies).
 - T1.2 Release builds use R8 with code and resource optimization and the optimized default rules
@@ -168,13 +168,22 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T5.8 App options: a panel of the app's own options, opened by Ctrl+, (once per press, T2c), by
   "App options" in the app icon's launcher shortcuts, and first in the context menu (T5.5): on links,
   images and empty space. The menu never takes a press the page needs.
-  - Titled "App options". A bottom sheet in a window narrower than 600 dp, a dialog in a wider one.
+  - Titled "App options". A bottom sheet in a window narrower than 600 dp, a dialog in a wider one,
+    560 dp wide, Material's widest dialog and the width of Shrimpl's, rather than a share of the window.
     It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is.
   - It looks like Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): each section has a heading (in the
-    primary color, heard as a heading), then its rows as one group of items 3 dp apart, the group's
+    primary color at 16 sp, after a decorative 24 dp icon in the same color 10 dp before it: a
+    browser page for Page, a no-entry sign for Blocking; heard as a heading), then its rows as one group of items 3 dp apart, the group's
     outer corners 20 dp and the inner ones 4 dp, each row at least 72 dp tall with its title and its
-    control 24 dp after it. No row has a description. As a bottom sheet it opens at full height, and
-    it scrolls when it doesn't fit.
+    control 24 dp after it. No row has a description. As a bottom sheet it opens at full height,
+    with no half-open stop, under a drag handle that stays put while the rest scrolls when it
+    doesn't fit, as Shrimpl's sheets do (docs/SHRIMPL_SPEC.md R1.3).
+  - The sheet or dialog is on the surface container color and its items on surface container high,
+    as Shrimpl's bottom sheets are (docs/SHRIMPL_SPEC.md R1.3), so the groups stand out from it.
+    Switches are Shrimpl's, with a check when on and a cross when off, the check in the primary
+    color. Menus are shaped like Shrimpl's (R1.5): 16 dp corners, 8 dp above and below the items,
+    each item's text 18 dp from the menu's sides and its highlight a 12 dp shape 6 dp in from them;
+    on surface container highest, above the rows.
   - Each option applies at once and is remembered in `SessionPrefs`. A switch has a fixed label; the
     whole row toggles it, and accessibility services hear one switch with its label and state. A menu
     has its label, then the value and a down arrow at the end; the whole row opens a menu that checks
@@ -183,7 +192,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     the buttons round and tonal, each a 48 dp target with a tooltip; the percentage resets to 100 %
     ("Reset to 100%") and is a polite live region, and a button that can't zoom further is disabled.
   - Its sections and options, in order. Page: Site layout, when the profile allows the toggle
-    (T6.11), a menu of Desktop and Mobile; Zoom (T5.7); Dark mode (T6.21). Blocking: Ad blocking, a
+    (T6.11), a menu of Desktop and Mobile; Zoom (T5.7); Dark mode (T6.21); Pull to refresh (T5.12).
+    Blocking: Ad blocking, a
     menu of Off, Standard (EasyList) and Strict (EasyList and EasyPrivacy, T6.19); Hide app banners
     (T6.22); Hidden elements, with a chevron, which closes the panel and opens the Hidden elements
     page (T5.11). All but Site layout are in every app. Zoom is the app's own and isn't sent to
@@ -211,10 +221,11 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   changes, so a change just sent is read back. An answer replaces those settings in the profile and
   the panel's own choices; a new layout reloads the start URL, and the context menu, Pause when the
   screen is off and Pause in battery saver (at the next wake event, T8.3), ad blocking and Hide app banners (T6.19, T6.22, with any newer list copied), the
-  hidden elements (T5.10, without a reload) and dark mode (T6.21, reloading the page when it changed)
-  apply at once. Without an
+  hidden elements (T5.10, without a reload), dark mode (T6.21, reloading the page when it changed) and
+  pull to refresh (T5.12, from the next touch) apply at once. Without an
   answer the app keeps what it has; an answer from a Shrimpl older than Pause when the screen is off
-  leaves that setting as the app has it.
+  leaves that setting as the app has it, and one without Pull to refresh (no choice stored yet, or an
+  older Shrimpl) leaves the app following the input connected.
   - Only the builder answers: Shrimpl puts its package name and the SHA-256 digest of its signing
     certificate in `assets/shrimpl/builder.json` at build time, and the app sends App options changes
     to (T5.8), asks for live settings from, and copies lists from (T6.19) only a provider in that
@@ -271,13 +282,37 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     without it, from an older Shrimpl, leaves the app's own list and its choice in place.
 - T5.11 Hidden elements page: what Hide element hid, oldest first, opened from App options (T5.8).
   - Titled "Hidden elements"; a bottom sheet in a window narrower than 600 dp, a dialog in a wider
-    one, in the app's own theme, as App options is.
+    one, in the app's own theme, its colors, width, full height and drag handle as App options has them.
   - Each row shows the element's label and an X, a 48 dp icon button with the tooltip "Show again",
     which shows the element again and which screen readers hear as "Show again:" and the label.
     Changes apply to the page showing at once, without a reload.
   - With nothing hidden it says "Nothing is hidden. To hide part of a page, right-click or
     long-press it. Then select Hide element.", a polite live region, so it is heard when the last row
     goes.
+- T5.12 Pull to refresh (`profile.pullToRefresh`, set in App options, T5.8, and on Shrimpl's edit
+  page; a live setting, T5.9): a finger dragged down while the page is at its top pulls Material's
+  refresh circle out under the header (`PullToRefreshLayout`, androidx.swiperefreshlayout), and
+  letting go past its threshold reloads the page, as Reload does. The circle stays until the reloaded
+  page shows; the loading bar (T6.23) carries on with the rest.
+  - With no choice stored (null, as every app has until the user flips the switch), it follows the
+    input, as the adaptive guidance decides by pointer precision, never by device type: off while a
+    mouse or trackpad is connected (`hasFinePointer`), as on a Googlebook or a tablet in a keyboard
+    case, and on with touch alone, as on a phone or tablet. It is read at each touch, so plugging a
+    mouse in or out counts from the next one. The panel's switch shows that default; flipping it
+    stores a choice.
+  - Only a finger starts it: a mouse, trackpad or stylus drag reaches the page as before. Reload
+    (Ctrl+R, in the Keyboard Shortcuts Helper, T5.4) stays, so the gesture is never the only way.
+  - Never while full-screen video (T6.13) or the Hide element bar (T5.10) shows.
+  - The page's own scrolling comes first: the WebView scrolled down, or an element under the finger
+    scrolled down inside the page (a chat list or a feed in a box), keeps the drag as a scroll, and so
+    does an element whose `touch-action` leaves the page no vertical panning (maps, drawing
+    canvases). WebView tells only the first, so a document-start script on the internal origins
+    (`PageScrollBridge`) answers each `touchstart` with whether something under the finger holds the
+    drag; a page off the app's sites, which has no script, is taken to hold nothing once 150 ms pass
+    without an answer.
+  - The circle takes the device's Material colors (T3.1): the theme's primary color on its high
+    surface container color, read at each touch, never the site's colors, the header color or Dark
+    mode (T6.21).
 ## T6 WebView, routing and media
 
 - T6.1 One function, `applyWebSettings(webView, mode)`, configures every WebView (main, popups, user

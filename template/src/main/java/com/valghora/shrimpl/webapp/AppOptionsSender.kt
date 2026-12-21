@@ -40,12 +40,14 @@ class AppOptionsSender(private val context: Context) {
         darkMode: DarkMode? = null,
         appBanners: Boolean? = null,
         hiddenElements: List<HiddenElement>? = null,
+        pullToRefresh: Boolean? = null,
     ) {
         val extras = bundleOf().apply {
             desktopSite?.let { putBoolean(AppOptionsSync.KEY_DESKTOP_SITE, it) }
             adBlocking?.let { putString(AppOptionsSync.KEY_AD_BLOCKING, it.name) }
             darkMode?.let { putString(AppOptionsSync.KEY_DARK_MODE, it.name) }
             appBanners?.let { putBoolean(AppOptionsSync.KEY_APP_BANNERS, it) }
+            pullToRefresh?.let { putBoolean(AppOptionsSync.KEY_PULL_TO_REFRESH, it) }
             hiddenElements?.let { putString(AppOptionsSync.KEY_HIDDEN_ELEMENTS, HiddenElements.encode(it)) }
         }
         io.execute {
@@ -132,6 +134,8 @@ class AppOptionsSender(private val context: Context) {
             hideAppBanners = answer.getBoolean(AppOptionsSync.KEY_APP_BANNERS, false),
             // An older Shrimpl doesn't keep the hidden elements: the app's own stay.
             hiddenElements = answer.getString(AppOptionsSync.KEY_HIDDEN_ELEMENTS)?.let(HiddenElements::decode) ?: WebApp.profile.hiddenElements,
+            // Left out while the edit page has no choice (or by an older Shrimpl): the app follows the device.
+            pullToRefresh = if (answer.containsKey(AppOptionsSync.KEY_PULL_TO_REFRESH)) answer.getBoolean(AppOptionsSync.KEY_PULL_TO_REFRESH) else null,
         )
     }
 

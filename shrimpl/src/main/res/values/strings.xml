@@ -12,13 +12,14 @@
     <string name="action_create">Create</string>
     <string name="action_done">Done</string>
     <string name="changelog_title">Changelog</string>
+    <string name="changelog_requires_app_update">Requires app update</string>
     <!-- A release's card in the Changelog; the version is Shrimpl's. -->
     <string name="changelog_version">Shrimpl %1$s</string>
     <!-- What screen readers hear of a Changelog card's state. -->
     <string name="state_expanded">Expanded</string>
     <string name="state_collapsed">Collapsed</string>
-    <string name="about_changelog">Changelog</string>
-    <string name="about_changelog_detail">Shows what changed in the last several releases</string>
+    <!-- Under Shrimpl's version in Settings, About: selecting the version opens the Changelog. -->
+    <string name="about_select_for_changelog">Select for changelog</string>
     <string name="action_edit">Edit</string>
     <string name="action_export_key">Export…</string>
     <string name="action_later">Later</string>
@@ -126,6 +127,8 @@
     <string name="ad_blocking_off_detail">Loads everything the site asks for</string>
     <string name="ad_blocking_standard_detail">Blocks ads with EasyList</string>
     <string name="ad_blocking_strict_detail">Blocks ads and trackers with EasyList/EasyPrivacy</string>
+    <string name="field_pull_to_refresh">Pull to refresh</string>
+    <string name="field_pull_to_refresh_detail">Reloads the page when you pull down from its top</string>
     <string name="field_app_banners">Hide app banners</string>
     <string name="field_app_banners_detail">Hides banners and popups that ask you to use the site\'s app</string>
     <string name="field_dark_mode">Dark mode</string>
@@ -158,7 +161,7 @@
     </plurals>
     <string name="recovered_text">Shrimpl found %1$s on this device after Shrimpl was reinstalled, but can\'t tell that Shrimpl made it, since any app can take its place. Rebuild it only if you know this app.</string>
     <string name="recovered_text_many">Shrimpl found these apps on this device after Shrimpl was reinstalled, but can\'t tell that Shrimpl made them, since any app can take their place: %1$s. Rebuild them only if you know these apps.</string>
-    <string name="update_all_text">Android will ask you for permission to perform each update. To update your apps without prompts, switch your installation method to Shevery or Root via Settings.</string>
+    <string name="update_all_text">Android will ask you for permission to perform each update. To update your apps without prompts, switch your installation method to Shizuku or Root via Settings.</string>
     <string name="build_title_updating">Updating %1$s (%2$d of %3$d)…</string>
     <plurals name="batch_fixed">
         <item quantity="one">%1$d app fixed</item>
@@ -177,8 +180,6 @@
     <string name="build_title_permission">Allow Shrimpl to install apps</string>
     <string name="build_permission_detail">Android asks once: turn on \"Allow from this source\" for Shrimpl, then come back.</string>
     <string name="build_method_unavailable">The chosen install method stopped working. The system installer can install this one.</string>
-    <string name="build_waiting_for_user">Android is waiting for you to confirm the install</string>
-    <string name="build_waiting_for_uninstall">Android is waiting for you to confirm the uninstall</string>
     <string name="stage_uninstalling">Uninstalling</string>
     <string name="action_fix">Fix</string>
     <string name="action_fix_all">Fix all</string>
@@ -188,6 +189,7 @@
     <string name="stage_signing">Signing</string>
     <string name="stage_verifying">Checking</string>
     <string name="stage_installing">Installing</string>
+    <string name="step_waiting_for_you">Waiting for you</string>
 
     <!-- Backup prompt -->
     <string name="backup_prompt_title">Back up your signing key</string>
@@ -198,7 +200,7 @@
     <string name="settings_install">Installation</string>
     <string name="install_session">System</string>
     <string name="install_session_detail">Android asks you to confirm each install</string>
-    <string name="install_shevery">Shevery</string>
+    <string name="install_shevery">Shizuku</string>
     <string name="install_root">Root</string>
     <string name="settings_signing">Signing</string>
     <string name="signing_none">Add a site to generate your signing key, or import an existing one.</string>
@@ -220,22 +222,51 @@
     <!-- Settings items -->
     <string name="field_auto_contrast">Auto (black or white)</string>
     <string name="section_browser">Behavior</string>
+    <string name="section_power">Power</string>
     <string name="field_stay_connected_detail">Keeps chat, calls and audio going while the app is hidden. Shows a notification.</string>
     <string name="field_pause_screen_off_needs">Turn on Stay connected to use this</string>
     <string name="field_custom_header_needs">Set Header color to Custom to use this</string>
     <string name="field_pause_screen_off_detail">Pauses the site when every screen is off. A closed lid with a monitor connected keeps it running.</string>
     <string name="section_window">Window</string>
     <string name="window_size">%1$s × %2$s dp</string>
-    <string name="field_hex_color">Hex color</string>
+    <string name="field_hex">Hex</string>
     <string name="field_domains_detail">Links to these domains and their subdomains open in the app; others open in the browser. Select a domain to remove it.</string>
-    <string name="action_ok">OK</string>
+    <string name="action_ok">Okay</string>
     <string name="install_method">Method</string>
-    <string name="install_shevery_detail">Installs silently through Shevery</string>
+    <string name="install_shevery_detail">Installs silently through Shizuku/Shevery</string>
     <string name="install_root_detail">Installs silently with root access</string>
     <string name="theme_mode">Theme</string>
     <string name="theme_system_detail">Follows the system\'s light or dark theme</string>
     <string name="theme_dark_detail">Always uses the dark theme</string>
     <string name="theme_light_detail">Always uses the light theme</string>
+    <string name="app_icon">App icon</string>
+    <string name="app_icon_note">Your home screen may take a moment to show the new icon. Some launchers remove a shortcut you placed.</string>
+    <string name="action_apply">Apply</string>
+    <string name="app_icon_current">Current</string>
+    <string name="app_icon_original">Original</string>
+    <string name="app_icon_crimson">Crimson</string>
+    <string name="app_icon_poppy">Poppy</string>
+    <string name="app_icon_volcano">Volcano</string>
+    <string name="app_icon_coral">Coral</string>
+    <string name="app_icon_flamingo">Flamingo</string>
+    <string name="app_icon_sunburst">Sunburst</string>
+    <string name="app_icon_honey">Honey</string>
+    <string name="app_icon_lemon">Lemon</string>
+    <string name="app_icon_lime">Lime</string>
+    <string name="app_icon_kelp">Kelp</string>
+    <string name="app_icon_jade">Jade</string>
+    <string name="app_icon_tropic">Tropic</string>
+    <string name="app_icon_lagoon">Lagoon</string>
+    <string name="app_icon_electric">Electric</string>
+    <string name="app_icon_midnight">Midnight</string>
+    <string name="app_icon_twilight">Twilight</string>
+    <string name="app_icon_dusk">Dusk</string>
+    <string name="app_icon_ultraviolet">Ultraviolet</string>
+    <string name="app_icon_candy">Candy</string>
+    <string name="app_icon_magenta">Magenta</string>
+    <string name="app_icon_rose">Rose</string>
+    <string name="app_icon_arctic">Arctic</string>
+    <string name="app_icon_clear">Clear</string>
     <string name="badge_theme">Badge theme</string>
     <string name="badge_theme_shrimpl">Shrimpl</string>
     <string name="badge_theme_harmony">Harmony</string>
@@ -266,12 +297,12 @@
     <string name="hidden_elements_show_all_title">Show every hidden element again?</string>
     <string name="hidden_elements_show_all_confirm">Show all</string>
     <string name="request_root">Request Root</string>
-    <string name="request_shevery">Request Shevery</string>
+    <string name="request_shevery">Request Shizuku</string>
     <string name="request_root_failed">Failed to acquire root</string>
-    <string name="request_shevery_failed">Failed to acquire Shevery</string>
+    <string name="request_shevery_failed">Failed to acquire Shizuku</string>
     <string name="access_success">Success</string>
     <string name="action_request_access">Request</string>
-    <string name="request_shevery_detail">Asks Shevery for access</string>
+    <string name="request_shevery_detail">Asks Shizuku for access</string>
     <string name="action_copy_certificate">Copy certificate fingerprint</string>
     <string name="tooltip_settings">Settings (Ctrl+,)</string>
     <string name="click_action">Default select action</string>
@@ -303,26 +334,30 @@
     <!-- TalkBack's name for a long-press on an app in the list: it opens the app's menu. -->
     <string name="action_show_options">Show options</string>
     <!-- The preset colors of the color dialog, as TalkBack reads them. -->
+    <string name="color_tab_hues">Hues</string>
+    <string name="color_tab_grid">Grid</string>
+    <string name="color_tab_slider">Slider</string>
+    <string name="color_hue">Hue</string>
+    <string name="color_saturation">Saturation</string>
+    <string name="color_brightness">Brightness</string>
+    <!-- A swatch as a screen reader names it: a color's name and its shade, counted from the palest. -->
+    <string name="color_swatch">%1$s, shade %2$d</string>
+    <!-- The color dialog's circle: the color before and the one chosen now. -->
+    <string name="action_reset_color">Use the site\'s color</string>
+    <string name="action_reset_auto">Use the automatic color</string>
     <string name="color_red">Red</string>
-    <string name="color_pink">Pink</string>
-    <string name="color_purple">Purple</string>
-    <string name="color_deep_purple">Deep purple</string>
-    <string name="color_indigo">Indigo</string>
-    <string name="color_blue">Blue</string>
-    <string name="color_light_blue">Light blue</string>
-    <string name="color_cyan">Cyan</string>
-    <string name="color_teal">Teal</string>
-    <string name="color_green">Green</string>
-    <string name="color_light_green">Light green</string>
-    <string name="color_amber">Amber</string>
     <string name="color_orange">Orange</string>
-    <string name="color_deep_orange">Deep orange</string>
-    <string name="color_brown">Brown</string>
-    <string name="color_blue_grey">Blue grey</string>
-    <string name="color_white">White</string>
-    <string name="color_grey">Grey</string>
-    <string name="color_dark_grey">Dark grey</string>
-    <string name="color_black">Black</string>
+    <string name="color_amber">Amber</string>
+    <string name="color_yellow">Yellow</string>
+    <string name="color_lime">Lime</string>
+    <string name="color_green">Green</string>
+    <string name="color_teal">Teal</string>
+    <string name="color_cyan">Cyan</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_indigo">Indigo</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_pink">Pink</string>
+    <string name="color_gray">Gray</string>
     <!-- The home screen's layout switch (R2.2). -->
     <string name="action_show_tiles">Show as tiles</string>
     <string name="action_show_list">Show as list</string>

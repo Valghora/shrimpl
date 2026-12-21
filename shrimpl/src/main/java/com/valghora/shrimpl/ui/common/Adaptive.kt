@@ -1,5 +1,7 @@
 package com.valghora.shrimpl.ui.common
 
+import android.hardware.input.InputManager
+import android.view.InputDevice
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
@@ -15,8 +17,13 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
@@ -95,4 +102,33 @@ internal class BelowTheTopBars(private val above: PopupPositionProvider, private
 fun PaddingValues.withoutBottom(): PaddingValues {
     val direction = LocalLayoutDirection.current
     return PaddingValues(start = calculateStartPadding(direction), top = calculateTopPadding(), end = calculateEndPadding(direction))
+}
+
+/**
+ * Whether a mouse or trackpad is connected: a fine pointer, as the adaptive guidance's pointer precision
+ * has it, kept current as devices come and go. It picks pull to refresh's default (T5.12), as the web
+ * app's own `hasFinePointer` does.
+ */
+@Composable
+fun rememberFinePointer(): Boolean {
+    val context = LocalContext.current
+    val input = remember(context) { context.getSystemService(InputManager::class.java) }
+    var fine by remember(input) { mutableStateOf(hasFinePointer(input)) }
+    DisposableEffect(input) {
+        val listener = object : InputManager.InputDeviceListener {
+            override fun onInputDeviceAdded(deviceId: Int) { fine = hasFinePointer(input) }
+            override fun onInputDeviceRemoved(deviceId: Int) { fine = hasFinePointer(input) }
+            override fun onInputDeviceChanged(deviceId: Int) { fine = hasFinePointer(input) }
+        }
+        input?.registerInputDeviceListener(listener, null)
+        onDispose { input?.unregisterInputDeviceListener(listener) }
+    }
+    return fine
+}
+
+/** Whether [input] has an enabled mouse or trackpad that isn't virtual. */
+private fun hasFinePointer(input: InputManager?): Boolean = input != null && input.inputDeviceIds.any { id ->
+    val device = input.getInputDevice(id) ?: return@any false
+    !device.isVirtual && device.isEnabled &&
+        (device.supportsSource(InputDevice.SOURCE_MOUSE) || device.supportsSource(InputDevice.SOURCE_TOUCHPAD))
 }

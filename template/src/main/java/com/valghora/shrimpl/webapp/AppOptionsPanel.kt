@@ -3,6 +3,11 @@ package com.valghora.shrimpl.webapp
 import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -11,14 +16,16 @@ import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.annotation.DrawableRes
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.ListPopupWindow
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
 import androidx.core.widget.TextViewCompat
-import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
@@ -54,8 +61,11 @@ class OptionMenu(
  */
 class OptionZoom(val title: String, val zoom: Int, val change: (Int) -> Int) : PanelOption
 
-/** A group of the panel's rows under its [title], as Shrimpl's edit page groups its items. */
-class OptionSection(val title: String, val options: List<PanelOption>)
+/**
+ * A group of the panel's rows under its [title], as Shrimpl's edit page groups its items, with the
+ * decorative [icon] (a drawable resource) before the title.
+ */
+class OptionSection(val title: String, @DrawableRes val icon: Int, val options: List<PanelOption>)
 
 /**
  * The App options panel (docs/TEMPLATE_SPEC.md T5.8): the app's own options, which apply at once,
@@ -91,25 +101,24 @@ object AppOptionsPanel {
     }
 
     private fun dialog(context: Context, sections: List<OptionSection>): Dialog {
-        // A dialog sits on a higher surface than a sheet, so its items take the highest one.
-        val body = body(context, sections, com.google.android.material.R.attr.colorSurfaceContainerHighest)
-        val builder = MaterialAlertDialogBuilder(context)
+        val body = body(context, sections, com.google.android.material.R.attr.colorSurfaceContainerHigh)
+        val builder = MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_Wrapper_OptionsDialog)
             .setTitle(R.string.app_options)
             .setView(NestedScrollView(context).apply { addView(body) })
             .setPositiveButton(R.string.action_done, null)
-        return builder.show()
+        return builder.showCapped()
     }
 
     private fun sheet(context: Context, sections: List<OptionSection>): Dialog {
-        val sheet = BottomSheetDialog(context)
+        val sheet = sheetDialog(context)
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            updatePadding(top = dp(context, 8), bottom = dp(context, 16))
+            updatePadding(bottom = dp(context, 16))
             addView(text(context, context.getString(R.string.app_options), com.google.android.material.R.attr.textAppearanceHeadlineSmall).apply {
                 updatePadding(left = dp(context, 24), right = dp(context, 24))
                 ViewCompat.setAccessibilityHeading(this, true)
             })
-            addView(body(context, sections, com.google.android.material.R.attr.colorSurfaceContainer))
+            addView(body(context, sections, com.google.android.material.R.attr.colorSurfaceContainerHigh))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 updatePadding(left = dp(context, 12), right = dp(context, 12), top = dp(context, 8))
@@ -117,11 +126,7 @@ object AppOptionsPanel {
                 addView(textButton(context, R.string.action_done) { sheet.dismiss() })
             })
         }
-        sheet.setContentView(NestedScrollView(context).apply { addView(content) })
-        // Open at full height, so every option shows without dragging the sheet up first.
-        sheet.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-        sheet.behavior.skipCollapsed = true
-        sheet.show()
+        sheet.showFull(NestedScrollView(context).apply { addView(content) })
         return sheet
     }
 
@@ -131,8 +136,14 @@ object AppOptionsPanel {
             orientation = LinearLayout.VERTICAL
             updatePadding(left = dp(context, 16), right = dp(context, 16))
             sections.filter { it.options.isNotEmpty() }.forEach { section ->
-                addView(text(context, section.title, com.google.android.material.R.attr.textAppearanceTitleSmall).apply {
-                    setTextColor(MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary))
+                addView(text(context, section.title, com.google.android.material.R.attr.textAppearanceTitleMedium).apply {
+                    val primary = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
+                    setTextColor(primary)
+                    // A compound drawable, so a screen reader hears the title alone.
+                    setCompoundDrawablesRelativeWithIntrinsicBounds(section.icon, 0, 0, 0)
+                    TextViewCompat.setCompoundDrawableTintList(this, ColorStateList.valueOf(primary))
+                    compoundDrawablePadding = dp(context, 10)
+                    gravity = Gravity.CENTER_VERTICAL
                     updatePadding(left = dp(context, 4), top = dp(context, 24), bottom = dp(context, 12))
                     ViewCompat.setAccessibilityHeading(this, true)
                 })
@@ -255,15 +266,30 @@ object AppOptionsPanel {
         popup.isModal = true
         popup.setContentWidth(dp(context, 200))
         popup.setDropDownGravity(Gravity.END)
+        // Shrimpl's menus' shape: 16 dp corners, 8 dp above and below the items, each item's highlight
+        // its own 12 dp shape inset 6 dp from the menu's sides; on surfaceContainerHighest, above the rows.
+        popup.setBackgroundDrawable(
+            MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(context, 16).toFloat()).build()).apply {
+                fillColor = ColorStateList.valueOf(MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceContainerHighest, 0))
+                setPadding(0, dp(context, 8), 0, dp(context, 8))
+            },
+        )
+        popup.setListSelector(Color.TRANSPARENT.toDrawable())
         popup.setAdapter(object : ArrayAdapter<String>(context, android.R.layout.simple_list_item_1, labels) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
                 (super.getView(position, convertView, parent) as TextView).apply {
                     minHeight = dp(context, 48)
+                    // The background first: setting it resets the padding to the highlight's 6 dp inset.
+                    background = menuItemHighlight(context)
+                    setPaddingRelative(dp(context, 18), 0, dp(context, 18), 0)
                     setTextAppearance(resolve(context, com.google.android.material.R.attr.textAppearanceBodyLarge))
                     setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface))
                     val check = if (position == selected) R.drawable.ic_check else 0
                     setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, check, 0)
-                    TextViewCompat.setCompoundDrawableTintList(this, textColors)
+                    TextViewCompat.setCompoundDrawableTintList(
+                        this,
+                        ColorStateList.valueOf(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant)),
+                    )
                     isSelected = position == selected
                 }
         })
@@ -272,6 +298,16 @@ object AppOptionsPanel {
             onPick(position)
         }
         popup.show()
+    }
+
+    /** A menu item's press, hover and focus highlight: a 12 dp shape, inset 6 dp from the menu's sides. */
+    private fun menuItemHighlight(context: Context): Drawable {
+        val shape = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(context, 12).toFloat()).build()).apply {
+            fillColor = ColorStateList.valueOf(Color.WHITE)
+        }
+        val inset = dp(context, 6)
+        val highlight = ColorStateList.valueOf(MaterialColors.getColor(context, androidx.appcompat.R.attr.colorControlHighlight, 0))
+        return RippleDrawable(highlight, null, InsetDrawable(shape, inset, 0, inset, 0))
     }
 
     /**
@@ -334,6 +370,21 @@ object AppOptionsPanel {
      */
     private fun switchRow(context: Context, option: OptionSwitch): View {
         val switch = MaterialSwitch(context).apply {
+            // Shrimpl's switches: a check when on and a cross when off, the check in the primary color.
+            setThumbIconDrawable(
+                StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_checked), AppCompatResources.getDrawable(context, R.drawable.ic_check))
+                    addState(intArrayOf(), AppCompatResources.getDrawable(context, R.drawable.ic_close))
+                },
+            )
+            thumbIconSize = dp(context, 16)
+            thumbIconTintList = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(
+                    MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0),
+                    MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceContainerHighest, 0),
+                ),
+            )
             isChecked = option.checked
             isClickable = false
             isFocusable = false

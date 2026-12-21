@@ -1,5 +1,7 @@
 package com.valghora.shrimpl.ui
 
+import android.hardware.input.InputManager
+import android.view.InputDevice
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
@@ -9,13 +11,14 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
-import com.valghora.shrimpl.MainActivity
+import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.ui.TestApps.awaitHome
@@ -29,6 +32,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -41,12 +46,12 @@ class EditChangesTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private lateinit var scenario: ActivityScenario<MainActivity>
+    private lateinit var scenario: ActivityScenario<ShrimplActivity>
 
     @Before
     fun setUp() {
         TestApps.save()
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario = ActivityScenario.launch(ShrimplActivity::class.java)
         compose.awaitHome()
     }
 
@@ -122,7 +127,49 @@ class EditChangesTest {
     }
 
     /**
-     * R1.6, R3.3, T8.5: Stay connected is a switch in Behavior, off by default; Pause when the screen is
+     * R3.3, T5.12: Pull to refresh is a switch in Behavior. Squoosh has no choice stored, so with touch
+     * alone it shows on, with nothing to save; turning it off waits for Save.
+     */
+    @Test
+    fun pullToRefreshIsOnWithTouchAlone() {
+        openSquoosh()
+        pullToRefresh().performScrollTo().assertIsOn()
+        assertTrue(exists(string(R.string.field_pull_to_refresh_detail)))
+        assertFalse("showing the device's default made a change", saveShown)
+        pullToRefresh().performClick()
+        pullToRefresh().assertIsOff()
+        assertTrue("the change waits for Save", saveShown)
+    }
+
+    /**
+     * R3.3, T5.12: with a mouse connected an app with no choice stored shows Pull to refresh off, with
+     * nothing to save. The mouse goes in through Android's own hidden builder, as Robolectric's input
+     * shadow has no way to give a device its sources.
+     */
+    @Test
+    fun pullToRefreshIsOffWithAMouse() {
+        val builder = Class.forName("android.view.InputDevice\$Builder")
+        val device = builder.getConstructor().newInstance().let {
+            builder.getMethod("setId", Int::class.java).invoke(it, MOUSE_ID)
+            builder.getMethod("setName", String::class.java).invoke(it, "Test mouse")
+            builder.getMethod("setSources", Int::class.java).invoke(it, InputDevice.SOURCE_MOUSE)
+            builder.getMethod("setEnabled", Boolean::class.java).invoke(it, true)
+            builder.getMethod("setExternal", Boolean::class.java).invoke(it, true)
+            builder.getMethod("build").invoke(it) as InputDevice
+        }
+        val input = RuntimeEnvironment.getApplication().getSystemService(InputManager::class.java)
+        shadowOf(input).addInputDevice(device)
+        try {
+            openSquoosh()
+            pullToRefresh().performScrollTo().assertIsOff()
+            assertFalse("showing the default made a change", saveShown)
+        } finally {
+            shadowOf(input).removeInputDevice(MOUSE_ID)
+        }
+    }
+
+    /**
+     * R1.6, R3.3, T8.5: Stay connected is a switch in Power, off by default; Pause when the screen is
      * off, on, is greyed out until it is on, and says so.
      */
     @Test
@@ -141,6 +188,22 @@ class EditChangesTest {
         assertTrue(exists(string(R.string.field_pause_screen_off_detail)))
         assertFalse(exists(string(R.string.field_pause_screen_off_needs)))
         assertTrue("the change waits for Save", saveShown)
+    }
+
+    /**
+     * R3.3: Power follows Behavior and holds Stay connected, Pause when the screen is off and Pause in
+     * battery saver, in that order, before Window.
+     */
+    @Test
+    fun powerFollowsBehaviorWithItsThreeSwitches() {
+        openSquoosh()
+        compose.onNode(hasText(string(R.string.section_power))).performScrollTo()
+        val tops = listOf(
+            R.string.field_app_banners, R.string.section_power, R.string.field_stay_connected,
+            R.string.field_pause_screen_off, R.string.field_pause_power_save, R.string.section_window,
+        ).map { label -> string(label) to compose.onNode(hasText(string(label))).getUnclippedBoundsInRoot().top }
+        tops.zipWithNext().forEach { (above, below) -> assertTrue("${above.first} not above ${below.first}", above.second < below.second) }
+        compose.onNode(hasText(string(R.string.section_power)) and isHeading()).assertExists()
     }
 
     /** R1.6: Custom header color is greyed out unless Header color is Custom, and says what to set. */
@@ -255,10 +318,16 @@ class EditChangesTest {
     /** The Dark mode switch item. */
     private fun darkMode() = compose.onNode(hasText(string(R.string.field_dark_mode)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
 
+    /** The Pull to refresh switch item. */
+    private fun pullToRefresh() = compose.onNode(hasText(string(R.string.field_pull_to_refresh)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
+
     /** The Camera permission switch item. */
     private fun camera() = compose.onNode(hasText(string(R.string.field_camera)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
 
     private companion object {
         const val LOAD_TIMEOUT_MS = 5_000L
+
+        /** The test mouse's input device id: positive, so Android counts it as a real device. */
+        const val MOUSE_ID = 42
     }
 }

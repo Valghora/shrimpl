@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Refuses the pushes AGENTS.md forbids and the next commit can't undo: anything to main (it takes changes
-# only through a pull request, R12.5), tags (the Release workflow makes them, R12.6), deleting a branch,
-# and rewriting a branch's history (a force-push). Installed by scripts/setup_agent_env.sh through
+# only through a pull request, R12.5), tags (the Release workflow makes them, R12.6), deleting develop or
+# a branch whose commits develop doesn't hold, and rewriting a branch's history (a force-push). A merged
+# branch may go: develop keeps every commit it had. Installed by scripts/setup_agent_env.sh through
 # core.hooksPath.
 set -euo pipefail
 
@@ -13,7 +14,16 @@ while read -r _local_ref local_sha remote_ref remote_sha; do
     refs/tags/*) echo "pre-push: nobody pushes tags; the Release workflow makes them (AGENTS.md)" >&2; status=1; continue ;;
   esac
   if [ "$local_sha" = "$zero" ]; then
-    echo "pre-push: refusing to delete $remote_ref" >&2; status=1; continue
+    if [ "$remote_ref" = refs/heads/develop ]; then
+      echo "pre-push: refusing to delete develop (AGENTS.md)" >&2; status=1; continue
+    fi
+    # The remote's develop as it is now, and the branch's tip, which this clone may never have fetched.
+    if git fetch -q "$1" "+refs/heads/develop:refs/remotes/$1/develop" "$remote_ref" 2>/dev/null &&
+      git merge-base --is-ancestor "$remote_sha" "refs/remotes/$1/develop" 2>/dev/null; then
+      continue
+    fi
+    echo "pre-push: refusing to delete $remote_ref: develop doesn't hold all its commits (AGENTS.md)" >&2
+    status=1; continue
   fi
   # A new branch, or a remote tip this clone has never seen, can't be compared; git itself refuses a
   # non-fast-forward push that isn't forced.

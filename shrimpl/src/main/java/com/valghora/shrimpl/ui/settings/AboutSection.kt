@@ -31,17 +31,27 @@ import com.valghora.shrimpl.update.UpdateWork
 
 /**
  * The About section of Settings (docs/SHRIMPL_SPEC.md R14.3): Shrimpl's version, with the latest
- * update check and Check or Update, then Update check frequency: how often the background check runs or
- * Disabled, then Changelog, which opens the Changelog (R14.7). Choosing an interval or checking by hand
+ * update check and Check or Update, which opens the Changelog when selected (R14.7), then Update check
+ * frequency: how often the background check runs or Disabled. Choosing an interval or checking by hand
  * asks for the notification permission the update notification needs. A build that a store updates
- * shows the version and Changelog alone (R12.8).
+ * shows the version alone, which opens the Changelog the same way (R12.8).
  */
 @Composable
 fun AboutSection(model: SettingsViewModel) {
+    var changelog by rememberSaveable { mutableStateOf(false) }
+    if (changelog) {
+        val context = LocalContext.current
+        val releases = remember { ChangelogNotes.releases(context) }
+        ChangelogSheet(releases, BuildConfig.VERSION_NAME) { changelog = false }
+    }
     if (!model.selfUpdates) {
-        SettingsSection(stringResource(R.string.settings_about)) {
-            SettingsItem(stringResource(R.string.update_current, BuildConfig.VERSION_NAME))
-            ChangelogItem()
+        SettingsSection(stringResource(R.string.settings_about), R.drawable.ic_section_about) {
+            SettingsItem(
+                stringResource(R.string.update_current, BuildConfig.VERSION_NAME),
+                summary = stringResource(R.string.about_select_for_changelog),
+                role = Role.Button,
+                onClick = { changelog = true },
+            )
         }
         return
     }
@@ -54,7 +64,7 @@ fun AboutSection(model: SettingsViewModel) {
             notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    SettingsSection(stringResource(R.string.settings_about)) {
+    SettingsSection(stringResource(R.string.settings_about), R.drawable.ic_section_about) {
         VersionItem(
             status,
             onCheck = {
@@ -62,6 +72,7 @@ fun AboutSection(model: SettingsViewModel) {
                 model.checkNow()
             },
             onUpdate = model::installUpdate,
+            onChangelog = { changelog = true },
         )
         DropdownItem(
             stringResource(R.string.update_check),
@@ -73,34 +84,17 @@ fun AboutSection(model: SettingsViewModel) {
             },
             summary = stringResource(frequency.detail()),
         )
-        ChangelogItem()
-    }
-}
-
-/** Changelog (R14.3, R14.7): opens the Changelog at any time; closing it changes nothing. */
-@Composable
-private fun ChangelogItem() {
-    var showing by rememberSaveable { mutableStateOf(false) }
-    SettingsItem(
-        stringResource(R.string.about_changelog),
-        summary = stringResource(R.string.about_changelog_detail),
-        role = Role.Button,
-        onClick = { showing = true },
-    )
-    if (showing) {
-        val context = LocalContext.current
-        val releases = remember { ChangelogNotes.releases(context) }
-        ChangelogSheet(releases, BuildConfig.VERSION_NAME) { showing = false }
     }
 }
 
 /**
- * Shrimpl's version as the title, the latest check's state on one line in its tone, and one button
- * (R14.3): Check, Update once a release was found, Retry after a failure, a spinner while something
- * runs. The button keeps one size, so it doesn't move between states.
+ * Shrimpl's version as the title, the latest check's state on one line in its tone and "Select for
+ * changelog" under it, and one button (R14.3): Check, Update once a release was found, Retry after a
+ * failure, a spinner while something runs. The button keeps one size, so it doesn't move between
+ * states. Selecting the item elsewhere opens the Changelog ([onChangelog], R14.7).
  */
 @Composable
-private fun VersionItem(status: UpdateStatus, onCheck: () -> Unit, onUpdate: () -> Unit) {
+private fun VersionItem(status: UpdateStatus, onCheck: () -> Unit, onUpdate: () -> Unit, onChangelog: () -> Unit) {
     val result = status.result
     val available = (result as? UpdateResult.Available)?.release
     val neutral = MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
@@ -122,6 +116,9 @@ private fun VersionItem(status: UpdateStatus, onCheck: () -> Unit, onUpdate: () 
         stringResource(R.string.update_current, BuildConfig.VERSION_NAME),
         summary = state,
         summaryColor = tone?.text,
+        detail = stringResource(R.string.about_select_for_changelog),
+        role = Role.Button,
+        onClick = onChangelog,
         trailing = {
             StatusButton(
                 label = when {

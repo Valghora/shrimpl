@@ -41,7 +41,7 @@ Writing an emulator test:
   scripts and message listeners apply as they do for a real site, then runs JavaScript in it. Android's
   dialogs (share sheet, file pickers) are answered with Espresso-Intents stubs, so the test checks what
   the template asked for and what it did with the answer.
-- **Shrimpl.** `createAndroidComposeRule<MainActivity>()` for screens; `UiAutomator` for what is outside
+- **Shrimpl.** `createAndroidComposeRule<ShrimplActivity>()` for screens; `UiAutomator` for what is outside
   the app (the system installer's Install button). Call `Evidence.capture("name")` when a flow fails, so
   the run keeps a screenshot and the window hierarchy.
 - **The real folder picker.** DocumentsUI opens at the top of shared storage, where no folder can be
@@ -173,7 +173,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 - Window sizes: `DeviceConfigurationOverride.ForcedSize` overrides `LocalConfiguration` and
   `LocalDensity` but not `LocalWindowInfo`, which `currentWindowAdaptiveInfo` reads, so the list-detail
   switch ignores it. `WindowSizeTest` sets the screen with `RuntimeEnvironment.setQualifiers` and then
-  launches `MainActivity`, for each of the testing-setup skill's nine sizes (400, 610 and 900 dp wide
+  launches `ShrimplActivity`, for each of the testing-setup skill's nine sizes (400, 610 and 900 dp wide
   by 400, 500 and 1000 dp high).
 - Robolectric runs out of touch mode, so Compose gives keyboard focus to the first focusable item of
   each new window, as for a keyboard user. A focused icon button shows its tooltip, which appears in
@@ -183,6 +183,8 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
   Pausing the test clock, `setInTouchMode(true)` and turning off initial focus
   (`ComposeUiFlags.isInitialFocusOnFocusableAvailable`) don't help. Tests change values through
   switches and menus instead; dialog drafts surviving recreation are tested on the emulator (`DialogDraftTest`).
+  A dialog's body can be tested on its own when it is its own composable, as the color dialog's
+  `ColorPicker` is (`ColorDialogTest`); the dialog around it is `ColorDialogFlowTest` on the emulator.
 - Coverage: debug builds set `enableUnitTestCoverage`, so
   `./gradlew :shrimpl:createStandardDebugUnitTestCoverageReport` writes a JaCoCo report of the unit and
   Robolectric tests to `shrimpl/build/reports/coverage/test/standard/debug/` (and likewise for `play`). JaCoCo has to include classes

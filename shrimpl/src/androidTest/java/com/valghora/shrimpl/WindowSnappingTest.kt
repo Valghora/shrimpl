@@ -13,6 +13,7 @@ import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
+import com.valghora.shrimpl.data.AppIcon
 import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -84,7 +85,7 @@ class WindowSnappingTest {
 
     private fun resumed(): Activity? {
         var found: Activity? = null
-        instrumentation.runOnMainSync { found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull { it is MainActivity } }
+        instrumentation.runOnMainSync { found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull { it is ShrimplActivity } }
         return found
     }
 
@@ -116,7 +117,7 @@ class WindowSnappingTest {
     @Test
     fun halfTheDellsScreenInSplitScreenShowsOnePane() {
         device.executeShellCommand("am start -W -n com.android.settings/.Settings")
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        ActivityScenario.launch(ShrimplActivity::class.java).use { scenario ->
             var task = 0
             scenario.onActivity { task = it.taskId }
             device.executeShellCommand("dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage $task 1")
@@ -131,11 +132,13 @@ class WindowSnappingTest {
     /**
      * Opens Shrimpl in a freeform window. Android sometimes opens it full screen all the same (it did
      * for the second launch of a run), so a full-screen window is closed with its task and opened again.
-     * The activity is named in full: a debug build's package (`.debug`, R12.3) isn't its class's package.
+     * It starts the Original launcher entry, as a person does: the activity itself isn't exported, so
+     * the shell may not start it (R2.7). The entry is named in full: a debug build's package (`.debug`,
+     * R12.3) isn't its class's package.
      */
     private fun openFreeform(): Activity {
         repeat(3) {
-            device.executeShellCommand("am start -W --windowingMode 5 -n ${context.packageName}/${MainActivity::class.java.name}")
+            device.executeShellCommand("am start -W --windowingMode 5 -n ${context.packageName}/com.valghora.shrimpl.${AppIcon.ORIGINAL.alias}")
             compose.waitUntil(15_000) { resumed() != null }
             val activity = requireNotNull(resumed())
             if (window(activity).second) return activity
@@ -166,7 +169,7 @@ class WindowSnappingTest {
             }
             val bounds = device.executeShellCommand("dumpsys activity activities").lines()
                 .filter { "shrimpl" in it && ("Task{" in it || "bounds" in it.lowercase()) }.take(6)
-            val (actualDp, sharing) = window(requireNotNull(resumed()) { "no MainActivity resumed; seen ${seen.takeLast(5)}" })
+            val (actualDp, sharing) = window(requireNotNull(resumed()) { "no ShrimplActivity resumed; seen ${seen.takeLast(5)}" })
             assertTrue("the window is $widthDp dp wide, not $actualDp; seen ${seen.distinct().takeLast(6)}; tasks $bounds", abs(actualDp - widthDp) <= 2)
             assertTrue("a freeform window is in multi-window mode", sharing)
             return twoPanes()
