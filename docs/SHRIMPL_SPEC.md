@@ -359,7 +359,7 @@ binary translation) on any device.
     - **Identity:** the name, Address (the start address) and Domains (the internal domains).
     - **Icon:** the icon options as preview tiles, then the selected option's settings (R10.1):
       Glyph color (`#FFFFFF` by default) and Background color (the site's brand color by default)
-      for Brand, Fill icon canvas for a Website image, Background color for Custom.
+      for Brand and for a Website letter, Fill icon canvas for a Website image, Background color for Custom.
     - **Appearance:** Header color (System, "Matches the system's light or dark theme"; Dynamic,
       "Uses the site's own colors", the default, T3.3; Custom, "Uses the color you choose below") and
       Custom header color (greyed out unless Custom, R1.6); Dark mode, a switch ("Shows the site dark, using
@@ -615,7 +615,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   | Option | What it is | Its settings |
   |---|---|---|
   | **Brand** | the simple-icons glyph (or the site's mask-icon glyph) in the Glyph color on the Background color. The default when found; not shown when the site has no brand glyph. | Glyph color, Background color |
-  | **Website** | the site's own icon: the best square web manifest icon, apple-touch-icon or icon link of at least 192 px (R9.2); a letter on the background color when the site has none. Selected when there is no brand glyph. Changing the name updates a letter icon. | for an image, Fill icon canvas: a switch, on for maskable manifest icons, that enlarges the image to fill the whole icon shape instead of keeping it inside the safe zone |
+  | **Website** | the site's own icon: the best square web manifest icon, apple-touch-icon or icon link of at least 192 px (R9.2); a letter on the background color when the site has none. Selected when there is no brand glyph. Changing the name updates a letter icon. | for a letter, Glyph color and Background color, as for Brand; for an image, Fill icon canvas: a switch, on for maskable manifest icons, that enlarges the image to fill the whole icon shape instead of keeping it inside the safe zone |
   | **Custom** | a dashed tile with a plus until an icon is picked. Tapping it (empty, or again once selected) opens a sheet of sources: Photos (the Photo Picker) and Files (any image), cropped to a centered square and filling the icon shape, and every installed icon pack (R10.2). | Background color, behind and around the picked image |
 
   The selected option's settings show under the tiles.

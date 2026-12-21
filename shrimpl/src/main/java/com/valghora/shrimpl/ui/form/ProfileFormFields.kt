@@ -172,7 +172,7 @@ private fun Notes(notes: List<Notice>) {
 
 /**
  * One tile per icon option (R10.1), then the selected option's settings: Glyph and Background color for
- * Brand, Fill icon canvas for a website image, Background color for Custom.
+ * Brand and for a website letter, Fill icon canvas for a website image, Background color for Custom.
  */
 @Composable
 private fun IconSection(
@@ -200,7 +200,9 @@ private fun IconSection(
         )
         val brand = icons.selected == IconOptions.Option.BRAND && icons.brand != null
         val custom = icons.selected == IconOptions.Option.CUSTOM && icons.custom != null
-        if (brand) {
+        // A site without an icon image gets a letter, drawn like the brand glyph.
+        val letter = icons.selected == IconOptions.Option.WEBSITE && icons.website.kind == IconRecord.Kind.LETTER
+        if (brand || letter) {
             ColorItem(
                 stringResource(R.string.field_icon_foreground), form.iconForeground, { changeForm(form.copy(iconForeground = it)) },
                 error("iconForeground"), reset = "", emptyLabel = stringResource(R.string.field_auto_contrast),
@@ -214,8 +216,8 @@ private fun IconSection(
                 summary = stringResource(R.string.field_fill_canvas_detail),
             )
         }
-        // The background shows behind the brand glyph and around a custom image.
-        if (brand || custom) {
+        // The background shows behind the brand glyph or letter and around a custom image.
+        if (brand || letter || custom) {
             ColorItem(
                 stringResource(R.string.field_icon_background), form.iconBackground, { changeForm(form.copy(iconBackground = it)) },
                 error("iconBackground"), reset = draft.siteColors.iconBackgroundOrDefault, hint = hints["iconBackground"],
