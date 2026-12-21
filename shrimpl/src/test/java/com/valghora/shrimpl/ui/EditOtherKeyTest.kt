@@ -11,7 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
-import com.valghora.shrimpl.MainActivity
+import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
@@ -34,12 +34,12 @@ class EditOtherKeyTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private lateinit var scenario: ActivityScenario<MainActivity>
+    private lateinit var scenario: ActivityScenario<ShrimplActivity>
 
     @Before
     fun setUp() {
         TestApps.save()
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario = ActivityScenario.launch(ShrimplActivity::class.java)
         compose.awaitHome()
         compose.onNodeWithContentDescription(string(R.string.action_app_options, "Example")).performClick()
         compose.onNodeWithText(string(R.string.action_edit)).performClick()

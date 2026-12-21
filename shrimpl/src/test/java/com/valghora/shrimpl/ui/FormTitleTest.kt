@@ -10,7 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
-import com.valghora.shrimpl.MainActivity
+import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
@@ -35,7 +35,7 @@ class FormTitleTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private var scenario: ActivityScenario<MainActivity>? = null
+    private var scenario: ActivityScenario<ShrimplActivity>? = null
 
     @After
     fun tearDown() {
@@ -45,7 +45,7 @@ class FormTitleTest {
     private fun open(width: Int, height: Int) {
         RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp")
         TestApps.save()
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario = ActivityScenario.launch(ShrimplActivity::class.java)
         compose.awaitHome()
         compose.onNodeWithContentDescription(string(R.string.action_app_options, "Squoosh")).performClick()
         compose.onNodeWithText(string(R.string.action_edit)).performClick()

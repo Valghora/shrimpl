@@ -3,7 +3,7 @@ package com.valghora.shrimpl.update
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
-import com.valghora.shrimpl.MainActivity
+import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.container
 
 /**
@@ -18,8 +18,8 @@ class UpdateActionActivity : Activity() {
             (updates.status.value.result as? UpdateResult.Available)?.let { updates.install(it.release) }
         }
         startActivity(
-            Intent(this, MainActivity::class.java)
-                .setAction(MainActivity.ACTION_SHOW_UPDATES)
+            Intent(this, ShrimplActivity::class.java)
+                .setAction(ShrimplActivity.ACTION_SHOW_UPDATES)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         )
         // Theme.NoDisplay requires finishing before onResume.

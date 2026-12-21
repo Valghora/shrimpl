@@ -15,7 +15,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.valghora.shrimpl.MainActivity
+import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.update.Release
@@ -73,8 +73,8 @@ object UpdateNotification {
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val settings = Intent(context, MainActivity::class.java)
-            .setAction(MainActivity.ACTION_SHOW_UPDATES)
+        val settings = Intent(context, ShrimplActivity::class.java)
+            .setAction(ShrimplActivity.ACTION_SHOW_UPDATES)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_shrimpl)

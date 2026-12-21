@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * Shrimpl's single activity. It never opts out of recreation (no android:configChanges): state is
  * kept in saved state and ViewModels instead (R1.1).
  */
-class MainActivity : ComponentActivity() {
+class ShrimplActivity : ComponentActivity() {
     /**
      * Keyboard shortcuts and notification actions for navigation. A channel holds one sent before the
      * screen collects it (a notification opening Shrimpl), and hands each to it once.

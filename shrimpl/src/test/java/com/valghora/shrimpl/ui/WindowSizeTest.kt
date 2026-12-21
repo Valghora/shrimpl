@@ -11,7 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
-import com.valghora.shrimpl.MainActivity
+import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
@@ -26,7 +26,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 /**
- * The whole app (MainActivity) in the testing-setup skill's nine window sizes: widths 400, 610 and
+ * The whole app (ShrimplActivity) in the testing-setup skill's nine window sizes: widths 400, 610 and
  * 900 dp (compact, medium, expanded) by heights 400, 500 and 1000 dp, each filling the screen.
  * Expanded widths show the list and the detail side by side (R1.1); the others show
  * one pane at a time with a back arrow. The window size comes from Robolectric's screen qualifiers, not
@@ -38,7 +38,7 @@ class WindowSizeTest(private val width: Int, private val height: Int) {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private lateinit var scenario: ActivityScenario<MainActivity>
+    private lateinit var scenario: ActivityScenario<ShrimplActivity>
 
     private val twoPanes get() = width >= EXPANDED_WIDTH
 
@@ -46,7 +46,7 @@ class WindowSizeTest(private val width: Int, private val height: Int) {
     fun setUp() {
         RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp")
         TestApps.save()
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario = ActivityScenario.launch(ShrimplActivity::class.java)
         compose.awaitHome()
     }
 

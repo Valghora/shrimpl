@@ -2,7 +2,7 @@ package com.valghora.shrimpl.update
 
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
-import com.valghora.shrimpl.MainActivity
+import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
 import com.valghora.shrimpl.core.update.Release
@@ -39,15 +39,15 @@ class UpdateActionTest {
         ShadowLooper.idleMainLooper()
         assertEquals(app.getString(R.string.update_error_debug), updates.status.value.installError)
         val opened = shadowOf(activity).nextStartedActivity
-        assertEquals(MainActivity::class.java.name, opened.component?.className)
-        assertEquals(MainActivity.ACTION_SHOW_UPDATES, opened.action)
+        assertEquals(ShrimplActivity::class.java.name, opened.component?.className)
+        assertEquals(ShrimplActivity.ACTION_SHOW_UPDATES, opened.action)
         assertTrue(activity.isFinishing)
     }
 
     @Test
     fun anotherAppCannotStartAnUpdate() {
-        val intent = Intent(app, MainActivity::class.java).setAction("com.valghora.shrimpl.action.INSTALL_UPDATE")
-        Robolectric.buildActivity(MainActivity::class.java, intent).setup()
+        val intent = Intent(app, ShrimplActivity::class.java).setAction("com.valghora.shrimpl.action.INSTALL_UPDATE")
+        Robolectric.buildActivity(ShrimplActivity::class.java, intent).setup()
         ShadowLooper.idleMainLooper()
         assertNull(updates.status.value.work)
         assertNull(updates.status.value.installError)

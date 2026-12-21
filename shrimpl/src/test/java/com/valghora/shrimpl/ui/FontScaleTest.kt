@@ -8,7 +8,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ActivityScenario
-import com.valghora.shrimpl.MainActivity
+import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.data.HomeLayout
 import com.valghora.shrimpl.ui.TestApps.awaitInstalledState
@@ -32,7 +32,7 @@ class FontScaleTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private var scenario: ActivityScenario<MainActivity>? = null
+    private var scenario: ActivityScenario<ShrimplActivity>? = null
 
     @After
     fun tearDown() {
@@ -45,7 +45,7 @@ class FontScaleTest {
         TestApps.save()
         TestApps.saveMany(6)
         TestApps.app.container.settings.setHomeLayout(HomeLayout.TILES)
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario = ActivityScenario.launch(ShrimplActivity::class.java)
         // Snapped, so sharing the screen: one pane.
         scenario!!.onActivity { it.onMultiWindowModeChanged(true, it.resources.configuration) }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Fillerf")).fetchSemanticsNodes().isNotEmpty() }

@@ -31,7 +31,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class DialogDraftTest {
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = createAndroidComposeRule<ShrimplActivity>()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val container get() = (context.applicationContext as ShrimplApp).container

@@ -37,7 +37,7 @@ import org.junit.runner.RunWith
 class BuildAndInstallTest {
     // Shrimpl stays in front, as it is when a user builds an app: the installer's screen opens over it.
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = createAndroidComposeRule<ShrimplActivity>()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext

@@ -7,6 +7,7 @@ import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.valghora.shrimpl.build.WebAppFactory
 import com.valghora.shrimpl.data.AppSettings
+import com.valghora.shrimpl.data.LauncherIcons
 import com.valghora.shrimpl.data.FilterListSchedule
 import com.valghora.shrimpl.data.FilterListStore
 import com.valghora.shrimpl.data.InstalledApp
@@ -39,6 +40,7 @@ class AppContainer(context: Context) {
     fun installedApp(packageName: String, previous: InstalledApp? = null) = InstalledApps.find(appContext, packageName, previous)
 
     val settings = AppSettings(context)
+    val launcherIcons = LauncherIcons(context)
     val store = WebAppStore(context)
     val keys = SigningKeyStore(context)
     val template = TemplateProvider(context)

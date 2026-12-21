@@ -80,7 +80,7 @@ class WindowSizesTest {
         device.executeShellCommand("wm density $dpi")
         Thread.sleep(1_500)
         return try {
-            ActivityScenario.launch(MainActivity::class.java).use {
+            ActivityScenario.launch(ShrimplActivity::class.java).use {
                 // The grid composes tiles as the apps load and the display change settles: measure once every
                 // tile is there and two readings in a row agree (found 2026-11-08: a first reading saw 2 of 4).
                 var last: Triple<Int, Boolean, Float>? = null

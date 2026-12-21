@@ -84,7 +84,7 @@ class WindowSnappingTest {
 
     private fun resumed(): Activity? {
         var found: Activity? = null
-        instrumentation.runOnMainSync { found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull { it is MainActivity } }
+        instrumentation.runOnMainSync { found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull { it is ShrimplActivity } }
         return found
     }
 
@@ -116,7 +116,7 @@ class WindowSnappingTest {
     @Test
     fun halfTheDellsScreenInSplitScreenShowsOnePane() {
         device.executeShellCommand("am start -W -n com.android.settings/.Settings")
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        ActivityScenario.launch(ShrimplActivity::class.java).use { scenario ->
             var task = 0
             scenario.onActivity { task = it.taskId }
             device.executeShellCommand("dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage $task 1")
@@ -135,7 +135,7 @@ class WindowSnappingTest {
      */
     private fun openFreeform(): Activity {
         repeat(3) {
-            device.executeShellCommand("am start -W --windowingMode 5 -n ${context.packageName}/${MainActivity::class.java.name}")
+            device.executeShellCommand("am start -W --windowingMode 5 -n ${context.packageName}/${ShrimplActivity::class.java.name}")
             compose.waitUntil(15_000) { resumed() != null }
             val activity = requireNotNull(resumed())
             if (window(activity).second) return activity
@@ -166,7 +166,7 @@ class WindowSnappingTest {
             }
             val bounds = device.executeShellCommand("dumpsys activity activities").lines()
                 .filter { "shrimpl" in it && ("Task{" in it || "bounds" in it.lowercase()) }.take(6)
-            val (actualDp, sharing) = window(requireNotNull(resumed()) { "no MainActivity resumed; seen ${seen.takeLast(5)}" })
+            val (actualDp, sharing) = window(requireNotNull(resumed()) { "no ShrimplActivity resumed; seen ${seen.takeLast(5)}" })
             assertTrue("the window is $widthDp dp wide, not $actualDp; seen ${seen.distinct().takeLast(6)}; tasks $bounds", abs(actualDp - widthDp) <= 2)
             assertTrue("a freeform window is in multi-window mode", sharing)
             return twoPanes()

@@ -14,7 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
-import com.valghora.shrimpl.MainActivity
+import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.data.HomeLayout
 import com.valghora.shrimpl.ui.TestApps.awaitInstalledState
@@ -41,7 +41,7 @@ class PaneWidthTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private var scenario: ActivityScenario<MainActivity>? = null
+    private var scenario: ActivityScenario<ShrimplActivity>? = null
 
     @After
     fun tearDown() {
@@ -62,7 +62,7 @@ class PaneWidthTest {
         // Eight apps, enough to fill a line of six or seven tiles.
         TestApps.saveMany(6)
         TestApps.app.container.settings.setHomeLayout(HomeLayout.TILES)
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario = ActivityScenario.launch(ShrimplActivity::class.java)
         if (sharing) scenario!!.onActivity { it.onMultiWindowModeChanged(true, it.resources.configuration) }
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists("Fillerf") }
         // The last tile can exist before the window's final layout has composed its panes, and before

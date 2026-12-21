@@ -79,6 +79,8 @@ fun SettingsScreen(inPane: Boolean, onBack: () -> Unit) {
     val resolveOnTap by model.resolveOnTap.collectAsStateWithLifecycle()
     val hapticFeedback by model.hapticFeedback.collectAsStateWithLifecycle()
     val badgeTheme by model.badgeTheme.collectAsStateWithLifecycle()
+    val appIcon by model.appIcon.collectAsStateWithLifecycle()
+    var pickingIcon by rememberSaveable { mutableStateOf(false) }
     val fingerprint by model.fingerprint.collectAsStateWithLifecycle()
     val message by model.message.collectAsStateWithLifecycle()
     val pendingRestore by model.pendingRestore.collectAsStateWithLifecycle()
@@ -164,6 +166,12 @@ fun SettingsScreen(inPane: Boolean, onBack: () -> Unit) {
                             },
                         ),
                     )
+                    SettingsItem(
+                        stringResource(R.string.app_icon),
+                        summary = stringResource(appIcon.label),
+                        onClick = { pickingIcon = true },
+                        trailing = { AppIconImage(appIcon, APP_ICON_PREVIEW) },
+                    )
                 }
 
                 // R6.2, R12.8: a build with only the system installer has nothing to choose.
@@ -240,6 +248,16 @@ fun SettingsScreen(inPane: Boolean, onBack: () -> Unit) {
         }
     }
 
+    if (pickingIcon) {
+        AppIconPicker(
+            current = appIcon,
+            onApply = { icon ->
+                pickingIcon = false
+                model.setAppIcon(icon)
+            },
+            onDismiss = { pickingIcon = false },
+        )
+    }
     if (askExportPassword) {
         PasswordDialog(
             model = model,
@@ -395,3 +413,6 @@ private fun PasswordDialog(model: SettingsViewModel, title: Int, text: Int, conf
 }
 
 private const val PKCS12_TYPE = "application/x-pkcs12"
+
+/** The App icon item's preview of the current icon (R2.7). */
+private val APP_ICON_PREVIEW = 40.dp

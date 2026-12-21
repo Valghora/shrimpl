@@ -136,7 +136,8 @@ binary translation) on any device.
     (`adaptive-navigation3`), not `ListDetailPaneScaffold`.
   - Content descriptions on every icon; font scaling supported.
   - The template stays on Views (T1.1).
-  - Shrimpl's launcher icon is a white shrimp on #CC5500, with a monochrome layer for themed icons.
+  - Shrimpl's launcher icon is a white shrimp, its eye a hole that shows the background, on the
+    Original background of R2.7, with a monochrome layer for themed icons.
 - R1.4 Three install methods behind one interface (R6): System (the platform installer), Shevery and
   Root.
 - R1.5 Shapes: rounded corners from Material's shape scale, one size per role, all defined in
@@ -264,6 +265,7 @@ binary translation) on any device.
   |---|---|---|---|
   | Appearance | Theme | System (default): "Follows the system's light or dark theme"; Light: "Always uses the light theme"; Dark: "Always uses the dark theme" | Light or dark only: every choice uses the wallpaper's dynamic colors (R1.3). |
   | Appearance | Badge theme | Shrimpl (default): "Each status keeps its own pastel color"; Harmony: "Status colors are tinted toward your wallpaper's colors"; Mono: "Every status uses your wallpaper's main color" | Home badges and row buttons (R2.2, R2.6) only, not notices. Shrimpl: each status's fixed pastel and deep shade. Harmony: both run through Material's harmonize with the theme's primary color, the hue turned up to 15 degrees and the tone kept, so 7:1 contrast holds. Mono: the theme's primary container and on-primary-container colors for every status, which the symbols then tell apart. |
+  | Appearance | App icon | the current icon's name, with its preview at the end | Opens the App icon picker (R2.7). |
   | Installation | Method | System: "Android asks you to confirm each install"; Shizuku: "Installs silently through Shizuku/Shevery"; Root: "Installs silently with root access" (R6.2) | Shizuku and Root add the Request Shizuku / Request Root item. The Shizuku method is the Shevery method of R6.1, labeled with the name users know. The Google Play build has no Installation section (R12.8). |
   | Behavior | Default select action | Edit (default): "Opens the app's settings"; Open: "Opens the app" | What a tap does on an installed app with no pending action, or with Selecting fixes first off. |
   | Behavior | Selecting fixes first | a switch, off by default: "When an app needs an update, fix or reinstall, selecting it does that instead." | On: tapping an app with a pending action (Fix, Update or Reinstall) does that action instead, in rows and tiles, and accessibility services hear the tap named after it ("Fix Example"). Off: the Default select action applies, and an app signed with another key or not installed still does nothing on a tap (R2.2). |
@@ -291,6 +293,26 @@ binary translation) on any device.
   - Tiles have no ⋮ button or row buttons: a tap does what it does on a row, and right-click or
     long-press opens the row's menu (R2.2).
   - In two panes the selected tile takes the highest container color.
+
+- R2.7 App icon: Shrimpl's own launcher icon, chosen from 24 that share the white shrimp of R1.3 and
+  its monochrome layer.
+  - The icons, in the picker's order: Original (the default: sky blue down to sea blue with three
+    waves), then the same waves in Crimson, Poppy, Volcano, Coral, Flamingo, Sunburst, Honey, Lemon,
+    Lime, Kelp, Jade, Tropic, Lagoon, Electric, Midnight, Twilight, Dusk, Ultraviolet, Candy, Magenta,
+    Rose and Arctic, and last Clear, which has no background, so the wallpaper shows through.
+  - Each icon is an activity alias of Shrimpl's activity, and exactly one is enabled. Original keeps
+    the name the launcher entry had before (`.MainActivity`), so a home screen shortcut to it survives
+    the update that brought the choice. The package manager's component states are the only record:
+    a reinstall starts from Original.
+  - The picker is a full-height bottom sheet in a compact window and a dialog in a wider one (R1.1,
+    R1.3), titled App icon, with the note "Your home screen may take a moment to show the new icon.
+    Some launchers remove a shortcut you placed." Its icons sit in as many columns of at least 80 dp
+    as fit (four on a phone, six in the dialog): each a 56 dp circle with its name below, the one in
+    use also labeled Current, and Clear on a grey checkerboard so its white shrimp shows. Tapping one
+    selects it and rings it, as the web app icon tiles do (R10.1); the icons are one radio group.
+  - Apply, enabled once the selection differs from the icon in use, switches the launcher entry
+    without stopping Shrimpl; Cancel, Back or a swipe leaves it. In the sheet, Cancel and Apply float
+    at the bottom end over the icons, which scroll clear of them.
 
 ## R3 Configuration page
 
