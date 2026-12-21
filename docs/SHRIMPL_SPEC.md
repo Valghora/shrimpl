@@ -920,7 +920,8 @@ the standard build does (R12.8); Google Play updates its build.
   the notes with nothing behind it, and a dialog in a wider one (R1.1). The five
   newest releases are listed, newest first, each in a card titled "Shrimpl <version>" (`## Unreleased` takes the
   installed version) that opens to its notes under their headings. The newest card opens first, and
-  opening one closes the one that was open; the open card takes the higher container color. A card's
+  opening one closes the one that was open and scrolls the list to the opened card's top; the open
+  card takes the higher container color. A card's
   header is a 56 dp button that screen readers hear as expanded or collapsed. It shows by itself the
   first time Shrimpl opens after an update that brought releases newer than the last version whose
   notes it showed, once per update: Done or dismissing records the version. About's version row

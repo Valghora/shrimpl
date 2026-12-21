@@ -22,6 +22,7 @@ import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.ChangelogSheet
 import com.valghora.shrimpl.ui.settings.SettingsScreen
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -142,6 +143,29 @@ class ChangelogNotesTest {
         val last = compose.onNodeWithText(notes.last()).assertIsDisplayed().getUnclippedBoundsInRoot()
         val done = compose.onNodeWithText(string(R.string.action_done)).assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue("the last note ends at ${last.bottom}, under Done at ${done.top}", last.bottom <= done.top)
+    }
+
+    /**
+     * Opening a version below a long open one closes that one, which would leave the list in the middle
+     * of the new version's notes; it scrolls to the new version's header instead (docs/SHRIMPL_SPEC.md R14.7).
+     */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun openingAVersionScrollsToItsStart() {
+        fun notes(version: String) = (1..30).map { "Change $it of $version, described at some length so it takes a full line or two." }
+        val releases = listOf(
+            Changelog.Release(null, listOf(Changelog.Section("New", notes("1.1.6")))),
+            Changelog.Release("1.1.5", listOf(Changelog.Section("Fixed", notes("1.1.5")))),
+            Changelog.Release("1.1.4", listOf(Changelog.Section("Fixed", listOf("Icons load faster.")))),
+        )
+        compose.setContent { ShrimplTheme(ThemeSetting.DARK) { ChangelogSheet(releases, "1.1.6") {} } }
+        val older = string(R.string.changelog_version, "1.1.5")
+        compose.onNodeWithText(older).performScrollTo().performClick()
+        compose.waitForIdle()
+        val list = compose.onNode(hasScrollAction()).getUnclippedBoundsInRoot()
+        val header = compose.onNodeWithText(older).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val offset = header.top - list.top
+        assertTrue("the opened version's header is $offset from the top of the list", offset >= 0.dp && offset < 56.dp)
     }
 
     @Test

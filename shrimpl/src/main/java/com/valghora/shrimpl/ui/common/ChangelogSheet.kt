@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.ui.common
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,13 +26,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -44,6 +52,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.update.Changelog
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /**
@@ -57,13 +66,14 @@ import kotlinx.coroutines.launch
 @Composable
 fun ChangelogSheet(releases: List<Changelog.Release>, version: String, onDone: () -> Unit) {
     val title = stringResource(R.string.changelog_title)
+    val scroll = rememberScrollState()
     if (isMediumWidth()) {
         AlertDialog(
             onDismissRequest = onDone,
             // On the sheet's color, not the dialog default (surfaceContainerHigh), which would hide the closed cards.
             containerColor = sheetColor(),
             title = { Text(title, Modifier.semantics { heading() }) },
-            text = { Versions(releases, version, Modifier.verticalScroll(rememberScrollState())) },
+            text = { Versions(releases, version, scroll, Modifier.verticalScroll(scroll)) },
             confirmButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.action_done)) } },
         )
     } else {
@@ -81,7 +91,12 @@ fun ChangelogSheet(releases: List<Changelog.Release>, version: String, onDone: (
                         style = MaterialTheme.typography.headlineSmall,
                         modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 12.dp).semantics { heading() },
                     )
-                    Versions(releases, version, Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = DONE_CLEARANCE))
+                    Versions(
+                        releases,
+                        version,
+                        scroll,
+                        Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(bottom = DONE_CLEARANCE),
+                    )
                 }
                 Button(onClick = close, modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp)) {
                     Text(stringResource(R.string.action_done))
@@ -91,17 +106,34 @@ fun ChangelogSheet(releases: List<Changelog.Release>, version: String, onDone: (
     }
 }
 
-/** One card per release; [open] is the index of the open one, kept across recreation. */
+/**
+ * One card per release; [open] is the index of the open one, kept across recreation. Opening a card
+ * scrolls [scroll], the list's own, to that card's top (R14.7): closing the card that was open above
+ * it would otherwise leave the view in the middle of the new card's notes.
+ */
 @Composable
-private fun Versions(releases: List<Changelog.Release>, version: String, modifier: Modifier) {
+private fun Versions(releases: List<Changelog.Release>, version: String, scroll: ScrollState, modifier: Modifier) {
     var open by rememberSaveable { mutableIntStateOf(0) }
+    // Set only by a tap, so the newest card opening by itself, or recreation, doesn't move the list.
+    var opened by remember { mutableStateOf(false) }
+    val tops = remember { mutableStateMapOf<Int, Int>() }
+    LaunchedEffect(open) {
+        if (!opened || open < 0) return@LaunchedEffect
+        // The cards' new positions are known once the frame with the new open card is laid out.
+        withFrameNanos { }
+        tops[open]?.let { scroll.animateScrollTo(it) }
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         releases.forEachIndexed { index, release ->
             VersionCard(
                 stringResource(R.string.changelog_version, release.version ?: version),
                 release,
                 expanded = index == open,
-                onToggle = { open = if (open == index) -1 else index },
+                onToggle = {
+                    opened = true
+                    open = if (open == index) -1 else index
+                },
+                modifier = Modifier.onPlaced { tops[index] = it.positionInParent().y.roundToInt() },
             )
         }
     }
@@ -112,13 +144,19 @@ private fun Versions(releases: List<Changelog.Release>, version: String, modifie
  * under their headings. The open card takes the higher container color.
  */
 @Composable
-private fun VersionCard(title: String, release: Changelog.Release, expanded: Boolean, onToggle: () -> Unit) {
+private fun VersionCard(
+    title: String,
+    release: Changelog.Release,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val state = stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
     val colors = MaterialTheme.colorScheme
     Surface(
         shape = MaterialTheme.shapes.large,
         color = if (expanded) colors.surfaceContainerHighest else colors.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column {
             Row(
