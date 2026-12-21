@@ -205,15 +205,15 @@ private fun Legend(modifier: Modifier = Modifier) {
 }
 
 /**
- * A note's mark: a ring in the primary color for a note that requires an app update (R14.7), a dot
- * otherwise. The ring differs from the dot in shape as well as color, so it doesn't rest on color alone.
+ * A note's mark, in the primary color: a ring for a note that requires an app update (R14.7), a dot
+ * otherwise. Only the shape tells them apart, and the legend names the ring.
  */
 @Composable
 private fun Mark(appUpdate: Boolean) {
     if (appUpdate) {
         Box(Modifier.size(10.dp).border(2.dp, MaterialTheme.colorScheme.primary, CircleShape))
     } else {
-        Box(Modifier.padding(start = 2.dp).size(6.dp).background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
+        Box(Modifier.padding(start = 2.dp).size(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
     }
 }
 

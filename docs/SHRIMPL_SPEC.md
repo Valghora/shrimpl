@@ -931,7 +931,7 @@ the standard build does (R12.8); Google Play updates its build.
   opening one closes the one that was open and scrolls the list to the opened card's top; the open
   card takes the higher container color. A card's
   header is a 56 dp button that screen readers hear as expanded or collapsed, and the notes start
-  right under it. Each note has a small dot in onSurfaceVariant, except a note that requires an app
+  right under it. Each note has a small dot in the primary color, except a note that requires an app
   update: one ending with "Update your apps to get this." (which the release notes keep) shows a
   10 dp ring in the primary color in place of that sentence, and screen readers hear "Requires app
   update" first. When any listed note has the ring, a legend under the title shows it with "Requires
