@@ -1,7 +1,9 @@
 package com.valghora.shrimpl.data
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -10,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.valghora.shrimpl.BuildConfig
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.update.Changelog
@@ -121,6 +125,23 @@ class ChangelogNotesTest {
         compose.onNodeWithText(string(R.string.action_done)).assertIsDisplayed().performClick()
         compose.waitForIdle()
         assertTrue("Done didn't close it", done)
+    }
+
+    /**
+     * Done floats over the notes without a band behind it (docs/SHRIMPL_SPEC.md R14.7), so the notes end with
+     * room for it: scrolled to the bottom, the last note sits above Done instead of under it.
+     */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun scrolledToTheEndTheLastNoteClearsDone() {
+        val notes = (1..30).map { "Change number $it, described at some length so it takes a full line or two." }
+        val releases = listOf(Changelog.Release(null, listOf(Changelog.Section("New", notes))))
+        compose.setContent { ShrimplTheme(ThemeSetting.DARK) { ChangelogSheet(releases, "1.1.6") {} } }
+        repeat(10) { compose.onNode(hasScrollAction()).performTouchInput { swipeUp() } }
+        compose.waitForIdle()
+        val last = compose.onNodeWithText(notes.last()).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val done = compose.onNodeWithText(string(R.string.action_done)).assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("the last note ends at ${last.bottom}, under Done at ${done.top}", last.bottom <= done.top)
     }
 
     @Test

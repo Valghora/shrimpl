@@ -2,6 +2,7 @@ package com.valghora.shrimpl.ui.common
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,15 +72,19 @@ fun ChangelogSheet(releases: List<Changelog.Release>, version: String, onDone: (
         // Done slides the sheet away before it leaves the composition, as a swipe or Back does.
         val close: () -> Unit = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDone() } }
         ModalBottomSheet(onDismissRequest = onDone, sheetState = sheetState, containerColor = sheetColor()) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).navigationBarsPadding()) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 12.dp).semantics { heading() },
-                )
-                Versions(releases, version, Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()))
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
-                    Button(onClick = close) { Text(stringResource(R.string.action_done)) }
+            // Done floats over the notes, with nothing behind it: they scroll under it, and the space
+            // under the last card lets that card scroll clear of it.
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding()) {
+                Column {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 12.dp).semantics { heading() },
+                    )
+                    Versions(releases, version, Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = DONE_CLEARANCE))
+                }
+                Button(onClick = close, modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp)) {
+                    Text(stringResource(R.string.action_done))
                 }
             }
         }
@@ -165,3 +170,6 @@ private fun Bullet(item: String) {
         )
     }
 }
+
+/** The space under the last card: Done's height and the margin under it, and a gap above it. */
+private val DONE_CLEARANCE = 80.dp
