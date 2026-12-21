@@ -38,6 +38,11 @@ can't push them; docs/BUILD_NOTES.md, "CI decisions").
    run the F-Droid workflow on the branch, then push the copy without comments to the fork's branch
    and merge the branch into develop. Once Shrimpl is listed, F-Droid's update check does this.
 
+   The fork is on GitLab (`gitlab.com/Valghora/fdroiddata`, branch `com.valghora.shrimpl`), not
+   GitHub: a cloud session's git and GitHub access don't reach it, but its GitLab connector does.
+   Commit the recipe change there in one commit (`add_commit` with every edit as one action), since
+   each commit starts a merge request pipeline.
+
 ## A release build without publishing
 
 Only when the owner asks for one: `./gradlew :shrimpl:assembleStandardRelease
