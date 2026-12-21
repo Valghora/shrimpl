@@ -159,7 +159,7 @@ pushes; it is required only before a merge into `main`.
   with the task; update a skill only on their yes, as `docs/SKILLS.md` says. Bring a new upstream
   skill to the owner with a recommendation before adopting it.
 - **Change log.** A change users notice adds a plain-words line under `## Unreleased` in
-  `CHANGELOG.md` (add that heading above the newest version if it is missing) (New, Changed or Fixed; no requirement IDs), in the same branch. Shrimpl shows it
+  `CHANGELOG.md` (add that heading above the newest version if it is missing) (New, Changed or Fixed; one sentence per change; no requirement IDs), in the same branch. Shrimpl shows it
   after an update (R14.7), and the release's notes are that section (R12.6), so it holds only what
   users notice: nothing about the repository, its documents, tests or tooling. A change users' web
   apps get only once they are updated ends with the exact sentence "Update your apps to get this.",
