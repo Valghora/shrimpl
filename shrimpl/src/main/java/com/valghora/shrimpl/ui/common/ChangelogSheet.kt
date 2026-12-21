@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -34,7 +35,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -97,8 +97,10 @@ fun ChangelogSheet(releases: List<Changelog.Release>, version: String, onDone: (
         val close: () -> Unit = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDone() } }
         ModalBottomSheet(onDismissRequest = onDone, sheetState = sheetState, containerColor = sheetColor()) {
             // Done floats over the notes, with nothing behind it: they scroll under it, and the space
-            // under the last card lets that card scroll clear of it.
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding()) {
+            // under the last card lets that card scroll clear of it. The sheet fills its full height
+            // whatever the cards hold, so opening or closing one never moves where the sheet rests,
+            // which could leave it fighting a drag.
+            Box(Modifier.fillMaxSize().padding(horizontal = 16.dp).navigationBarsPadding()) {
                 Column {
                     Text(
                         title,
@@ -110,7 +112,7 @@ fun ChangelogSheet(releases: List<Changelog.Release>, version: String, onDone: (
                         releases,
                         version,
                         scroll,
-                        Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(bottom = DONE_CLEARANCE),
+                        Modifier.weight(1f).verticalScroll(scroll).padding(bottom = DONE_CLEARANCE),
                     )
                 }
                 Button(onClick = close, modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp)) {
@@ -131,12 +133,13 @@ private fun Versions(releases: List<Changelog.Release>, version: String, scroll:
     var open by rememberSaveable { mutableIntStateOf(0) }
     // Set only by a tap, so the newest card opening by itself, or recreation, doesn't move the list.
     var opened by remember { mutableStateOf(false) }
-    val tops = remember { mutableStateMapOf<Int, Int>() }
+    // Read only when a card opens, so not state: written on every placement, it mustn't invalidate anything.
+    val tops = remember(releases.size) { IntArray(releases.size) }
     LaunchedEffect(open) {
         if (!opened || open < 0) return@LaunchedEffect
         // The cards' new positions are known once the frame with the new open card is laid out.
         withFrameNanos { }
-        tops[open]?.let { scroll.animateScrollTo(it) }
+        tops.getOrNull(open)?.let { scroll.animateScrollTo(it) }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         releases.forEachIndexed { index, release ->
@@ -148,7 +151,7 @@ private fun Versions(releases: List<Changelog.Release>, version: String, scroll:
                     opened = true
                     open = if (open == index) -1 else index
                 },
-                modifier = Modifier.onPlaced { tops[index] = it.positionInParent().y.roundToInt() },
+                modifier = Modifier.onPlaced { if (index < tops.size) tops[index] = it.positionInParent().y.roundToInt() },
             )
         }
     }

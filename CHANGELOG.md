@@ -29,6 +29,7 @@
 
 - While an app installs, its sheet no longer jumps: it keeps one height until the install ends, and "Waiting for you" shows only after you leave Android's prompt unfinished.
 - The Changelog could stop responding after opening and closing its versions.
+- Dragging the Changelog down after opening and closing versions no longer makes it twitch and spring back.
 - In wide windows, the Changelog's closed versions blended into the dialog, and Hidden elements used a different background from App options.
 - In wide windows, App options and Hidden elements no longer stretch across much of the window; they are as wide as Shrimpl's dialogs. Update your apps to get this.
 

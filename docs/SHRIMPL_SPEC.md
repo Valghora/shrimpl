@@ -924,7 +924,8 @@ the standard build does (R12.8); Google Play updates its build.
   does nothing. Debug builds, signed with another key, refuse with "Debug builds can't install a
   release. Install the release APK from GitHub instead."
 - R14.7 Changelog: the releases of `CHANGELOG.md` (bundled into the APK at build time), titled
-  "Changelog", with Done. A bottom sheet in a compact window, where Done floats at the bottom end over
+  "Changelog", with Done. A bottom sheet in a compact window, filling its full height whatever its
+  cards hold (so opening or closing one never moves the sheet), where Done floats at the bottom end over
   the notes with nothing behind it, and a dialog in a wider one (R1.1). The five
   newest releases are listed, newest first, each in a card titled "Shrimpl <version>" (`## Unreleased` takes the
   installed version) that opens to its notes under their headings. The newest card opens first, and

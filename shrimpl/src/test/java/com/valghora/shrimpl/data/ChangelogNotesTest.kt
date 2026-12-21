@@ -195,6 +195,29 @@ class ChangelogNotesTest {
         compose.onNodeWithText(legend).assertDoesNotExist()
     }
 
+    /**
+     * The sheet fills its full height whatever its cards hold (docs/SHRIMPL_SPEC.md R14.7, R1.3): a sheet
+     * sized to them moved where it rests each time a card opened or closed, and could then fight a drag.
+     */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun openingAndClosingCardsNeverMovesTheSheet() {
+        val releases = listOf(
+            Changelog.Release(null, listOf(Changelog.Section("New", listOf("Pages slide.")))),
+            Changelog.Release("1.1.5", listOf(Changelog.Section("Fixed", listOf("Icons load faster.")))),
+        )
+        compose.setContent { ShrimplTheme(ThemeSetting.DARK) { ChangelogSheet(releases, "1.1.6") {} } }
+        val title = string(R.string.changelog_title)
+        fun top() = compose.onNodeWithText(title).getUnclippedBoundsInRoot().top
+        val start = top()
+        compose.onNodeWithText(string(R.string.changelog_version, "1.1.6")).performClick()
+        compose.waitForIdle()
+        assertEquals("closing the open card moved the sheet", start, top())
+        compose.onNodeWithText(string(R.string.changelog_version, "1.1.5")).performClick()
+        compose.waitForIdle()
+        assertEquals("opening a card moved the sheet", start, top())
+    }
+
     @Test
     fun theVersionRowOpensTheChangelogAndClosingChangesNothing() {
         val settings = AppSettings(app)
