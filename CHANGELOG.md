@@ -4,6 +4,7 @@
 
 ### New
 
+- When a site has no icon of its own and its Website icon is a letter, you can now set the letter's Glyph color and Background color.
 - Pull to refresh: pull down at the top of a page to reload it. Turn it on or off in App options or on an app's edit page. It starts off while a mouse or trackpad is connected and on otherwise. Update your apps to get this.
 
 ### Changed
