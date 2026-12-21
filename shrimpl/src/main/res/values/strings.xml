@@ -12,6 +12,7 @@
     <string name="action_create">Create</string>
     <string name="action_done">Done</string>
     <string name="changelog_title">Changelog</string>
+    <string name="changelog_requires_app_update">Requires app update</string>
     <!-- A release's card in the Changelog; the version is Shrimpl's. -->
     <string name="changelog_version">Shrimpl %1$s</string>
     <!-- What screen readers hear of a Changelog card's state. -->

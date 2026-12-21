@@ -1,8 +1,12 @@
 package com.valghora.shrimpl.data
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
@@ -166,6 +170,29 @@ class ChangelogNotesTest {
         val header = compose.onNodeWithText(older).assertIsDisplayed().getUnclippedBoundsInRoot()
         val offset = header.top - list.top
         assertTrue("the opened version's header is $offset from the top of the list", offset >= 0.dp && offset < 56.dp)
+    }
+
+    /**
+     * A note that requires an app update shows the ring in place of its closing sentence, read as
+     * "Requires app update", and a legend explains it; with no such note there is no legend
+     * (docs/SHRIMPL_SPEC.md R14.7).
+     */
+    @Test
+    fun appUpdateNotesAreMarkedAndExplained() {
+        val legend = string(R.string.changelog_requires_app_update)
+        var releases by mutableStateOf(
+            listOf(Changelog.Release(null, listOf(Changelog.Section("New", listOf("Pull to refresh. Update your apps to get this.", "Pages slide."))))),
+        )
+        compose.setContent { ShrimplTheme(ThemeSetting.DARK) { ChangelogSheet(releases, "1.1.6") {} } }
+        compose.onNodeWithText(legend).assertExists()
+        compose.onNodeWithText("Pull to refresh.").assertExists()
+        compose.onNodeWithText("Update your apps", substring = true).assertDoesNotExist()
+        compose.onNode(hasText("Pull to refresh.") and hasContentDescription(legend)).assertExists()
+        compose.onNode(hasText("Pages slide.") and hasContentDescription(legend)).assertDoesNotExist()
+
+        releases = listOf(Changelog.Release(null, listOf(Changelog.Section("New", listOf("Pages slide.")))))
+        compose.waitForIdle()
+        compose.onNodeWithText(legend).assertDoesNotExist()
     }
 
     @Test

@@ -11,7 +11,9 @@
 
 - In the Changelog sheet, Done floats over the notes instead of sitting in its own band.
 - Opening a version in the Changelog scrolls to the start of its notes.
-- Bottom sheets (Changelog, choosing an icon, App options, Hidden elements) open at full height and have a handle at the top. Update your apps to get this in App options and Hidden elements.
+- In the Changelog, a ring marks the changes your apps get once you update them, in place of a sentence saying so.
+- Shrimpl's bottom sheets (Changelog, choosing an icon) open at full height and have a handle at the top.
+- App options and Hidden elements open at full height and have a handle at the top. Update your apps to get this.
 - In Settings, selecting Shrimpl's version opens the changelog. The separate Changelog item is gone.
 - The Shevery install method is now called Shizuku.
 - Pages slide in and out instead of fading. The back gesture slides the page along with your finger.

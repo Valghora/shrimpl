@@ -161,6 +161,8 @@ pushes; it is required only before a merge into `main`.
 - **Change log.** A change users notice adds a plain-words line under `## Unreleased` in
   `CHANGELOG.md` (add that heading above the newest version if it is missing) (New, Changed or Fixed; no requirement IDs), in the same branch. Shrimpl shows it
   after an update (R14.7), and the release's notes are that section (R12.6), so it holds only what
-  users notice: nothing about the repository, its documents, tests or tooling. A release renames
+  users notice: nothing about the repository, its documents, tests or tooling. A change users' web
+  apps get only once they are updated ends with the exact sentence "Update your apps to get this.",
+  which the Changelog shows as its app update mark (R14.7). A release renames
   `## Unreleased` to its version.
 - **Findings.** Record new toolchain or platform findings in `docs/BUILD_NOTES.md`.

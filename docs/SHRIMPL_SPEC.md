@@ -922,7 +922,12 @@ the standard build does (R12.8); Google Play updates its build.
   installed version) that opens to its notes under their headings. The newest card opens first, and
   opening one closes the one that was open and scrolls the list to the opened card's top; the open
   card takes the higher container color. A card's
-  header is a 56 dp button that screen readers hear as expanded or collapsed. It shows by itself the
+  header is a 56 dp button that screen readers hear as expanded or collapsed, and the notes start
+  right under it. Each note has a small dot in onSurfaceVariant, except a note that requires an app
+  update: one ending with "Update your apps to get this." (which the release notes keep) shows a
+  10 dp ring in the primary color in place of that sentence, and screen readers hear "Requires app
+  update" first. When any listed note has the ring, a legend under the title shows it with "Requires
+  app update". It shows by itself the
   first time Shrimpl opens after an update that brought releases newer than the last version whose
   notes it showed, once per update: Done or dismissing records the version. About's version row
   (R14.3) opens it at any time, and closing it there records nothing. A first install doesn't show it
