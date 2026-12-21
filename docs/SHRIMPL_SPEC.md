@@ -425,6 +425,9 @@ binary translation) on any device.
     all.
   - It shows each stage (drawing, building, signing, checking, installing; each on screen for at least
     0.5 s), or the failure.
+  - While it builds, one row of buttons sits under the stages at every step, so the sheet keeps one
+    height until the build ends (R6.5); Cancel there is unavailable while the system's own screen is
+    in charge. Only the change to the result changes the height, and it eases there.
   - On success: Open and Done, with no build number (build numbers are internal, R11.3). A new app
     from the Create app page instead drops the user back on the app list, after the one-time backup
     prompt (R5.3).
@@ -520,9 +523,14 @@ binary translation) on any device.
 - R6.5 With the Session method, the install waits for the system's confirmation.
   - Turning it down ends the build quietly: the sheet closes and nothing is saved (Update all stops,
     listing what was updated).
-  - If the user leaves the confirmation unfinished and comes back to Shrimpl, the sheet says Android
-    is waiting and offers Show installer (opens the confirmation again) and Cancel (abandons the
-    install session, so it can't finish later without a record).
+  - If the user leaves the confirmation unfinished and comes back to Shrimpl, the waiting step reads
+    "Waiting for you" in place of Installing (or Uninstalling), Show installer (opens the confirmation
+    again) fades in beside Cancel, and Cancel becomes available (abandons the install session, so it
+    can't finish later without a record).
+  - It counts as left unfinished once Shrimpl has stayed in front for 1.5 s after the confirmation
+    covered it (approving also brings Shrimpl back, and the install usually ends first), or for 3 s
+    when it was never covered (a confirmation in a window beside Shrimpl). The confirmation opening
+    doesn't count.
 
 ## R7 The template in Shrimpl
 

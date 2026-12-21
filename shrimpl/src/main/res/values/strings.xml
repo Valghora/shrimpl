@@ -180,8 +180,6 @@
     <string name="build_title_permission">Allow Shrimpl to install apps</string>
     <string name="build_permission_detail">Android asks once: turn on \"Allow from this source\" for Shrimpl, then come back.</string>
     <string name="build_method_unavailable">The chosen install method stopped working. The system installer can install this one.</string>
-    <string name="build_waiting_for_user">Android is waiting for you to confirm the install</string>
-    <string name="build_waiting_for_uninstall">Android is waiting for you to confirm the uninstall</string>
     <string name="stage_uninstalling">Uninstalling</string>
     <string name="action_fix">Fix</string>
     <string name="action_fix_all">Fix all</string>
@@ -191,6 +189,7 @@
     <string name="stage_signing">Signing</string>
     <string name="stage_verifying">Checking</string>
     <string name="stage_installing">Installing</string>
+    <string name="step_waiting_for_you">Waiting for you</string>
 
     <!-- Backup prompt -->
     <string name="backup_prompt_title">Back up your signing key</string>

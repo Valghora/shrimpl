@@ -2,6 +2,10 @@ package com.valghora.shrimpl.ui.common
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,7 +41,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.WebAppFactory
 import com.valghora.shrimpl.ui.theme.AppShapes
@@ -65,8 +71,10 @@ fun BuildSheet(
         onDismissRequest = { if (!running) onDone() },
         sheetState = sheetState,
     ) {
+        // Only a change of state (built, failed) changes the sheet's height, and it eases there; a build's
+        // own steps keep one height (R3.4).
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding(),
+            Modifier.fillMaxWidth().animateContentSize().padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (state) {
@@ -79,18 +87,24 @@ fun BuildSheet(
                             ?: stringResource(R.string.build_title_reinstalling_one, state.name)
                     }
                     Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
+                    val waiting = state.waitingForUser && leftUnfinished()
+                    val waitingLabel = stringResource(R.string.step_waiting_for_you)
                     // Fix (R11.7) uninstalls the old copy first; the build's stages wait until it's gone.
                     state.uninstalling?.let { inProgress ->
-                        StepRow(stringResource(R.string.stage_uninstalling), done = !inProgress, current = inProgress, reached = true)
+                        val label = if (waiting && inProgress) waitingLabel else stringResource(R.string.stage_uninstalling)
+                        StepRow(label, done = !inProgress, current = inProgress, reached = true)
                     }
                     WebAppFactory.Stage.entries.forEach { stage ->
                         val current = if (state.uninstalling == true) null else state.stage
-                        StageRow(stage, current)
+                        StageRow(stage, current, waitingLabel.takeIf { waiting && stage == current && stage == WebAppFactory.Stage.INSTALLING })
                     }
-                    if (!state.withSystem) {
-                        TextButton(onClick = onCancel, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.action_cancel)) }
-                    } else if (state.waitingForUser) {
-                        WaitingForUser(uninstalling = state.uninstalling == true, onShowInstaller = onShowInstaller, onCancel = onCancel)
+                    // One row of buttons at every step, so the sheet keeps its height (R6.5). While the system
+                    // is in charge, Cancel waits until the user has left its screen unfinished.
+                    Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = onCancel, enabled = !state.withSystem || waiting) { Text(stringResource(R.string.action_cancel)) }
+                        AnimatedVisibility(waiting, enter = fadeIn(), exit = fadeOut()) {
+                            Button(onClick = onShowInstaller, shape = AppShapes.Control) { Text(stringResource(R.string.action_show_installer)) }
+                        }
                     }
                 }
                 is BuildState.Done -> {
@@ -147,10 +161,13 @@ fun BuildSheet(
     }
 }
 
-/** One build stage; [current] null: the build hasn't started (Fix is still uninstalling). */
+/**
+ * One build stage; [current] null: the build hasn't started (Fix is still uninstalling). [label]
+ * replaces the stage's name, for Installing while the system waits for the user.
+ */
 @Composable
-private fun StageRow(stage: WebAppFactory.Stage, current: WebAppFactory.Stage?) {
-    val label = when (stage) {
+private fun StageRow(stage: WebAppFactory.Stage, current: WebAppFactory.Stage?, label: String? = null) {
+    val name = when (stage) {
         WebAppFactory.Stage.RENDERING_ICON -> R.string.stage_rendering_icon
         WebAppFactory.Stage.BUILDING -> R.string.stage_building
         WebAppFactory.Stage.SIGNING -> R.string.stage_signing
@@ -158,7 +175,7 @@ private fun StageRow(stage: WebAppFactory.Stage, current: WebAppFactory.Stage?) 
         WebAppFactory.Stage.INSTALLING -> R.string.stage_installing
     }
     StepRow(
-        stringResource(label),
+        label ?: stringResource(name),
         done = current != null && stage.ordinal < current.ordinal,
         current = stage == current,
         reached = current != null && stage.ordinal <= current.ordinal,
@@ -191,34 +208,37 @@ private fun StepRow(label: String, done: Boolean, current: Boolean, reached: Boo
 }
 
 /**
- * The system installer is waiting for the user's confirmation (R6.5). Once Shrimpl is back in front
- * (the user left the installer unfinished), offers to show the installer again or cancel the install.
- * The short delay keeps this hidden while the installer's own screen is still opening.
+ * Whether the user has left the system's confirmation screen unfinished (R6.5), while it waits for
+ * them. Shrimpl coming back to the front after that screen covered it counts once it has stayed in
+ * front for [RETURN_MS]: approving also brings Shrimpl back, and the install that follows usually ends
+ * the wait sooner. Staying in front for [UNCOVERED_MS] counts too, for a screen that never covers
+ * Shrimpl (a window beside it). The screen opening, which takes a moment, doesn't count.
  */
 @Composable
-private fun WaitingForUser(uninstalling: Boolean, onShowInstaller: () -> Unit, onCancel: () -> Unit) {
-    var resumed by remember { mutableStateOf(false) }
+private fun leftUnfinished(): Boolean {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Composed as the wait starts, often just as the screen covers Shrimpl: start from where it stands.
+    var resumed by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    var covered by rememberSaveable { mutableStateOf(!resumed) }
     LifecycleResumeEffect(Unit) {
         resumed = true
-        onPauseOrDispose { resumed = false }
+        onPauseOrDispose {
+            resumed = false
+            covered = true
+        }
     }
-    val stalled by produceState(false, resumed) {
+    val left by produceState(false, resumed, covered) {
         value = false
         if (resumed) {
-            delay(STALL_MS)
+            delay(if (covered) RETURN_MS else UNCOVERED_MS)
             value = true
         }
     }
-    if (!stalled) return
-    Text(stringResource(if (uninstalling) R.string.build_waiting_for_uninstall else R.string.build_waiting_for_user), style = MaterialTheme.typography.bodyMedium)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
-        Spacer(Modifier.width(8.dp))
-        Button(onClick = onShowInstaller, shape = AppShapes.Control) { Text(stringResource(R.string.action_show_installer)) }
-    }
+    return left
 }
 
-private const val STALL_MS = 600L
+private const val RETURN_MS = 1500L
+private const val UNCOVERED_MS = 3000L
 
 /** Explains the permission (R6.3), opens its settings page, and continues on return. */
 @Composable
