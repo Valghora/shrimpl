@@ -4,35 +4,34 @@
 
 ### New
 
-- A new icon for Shrimpl, and a choice of 23 others in Settings, under Appearance.
-- When a site has no icon of its own and its Website icon is a letter, you can now set the letter's Glyph color and Background color.
-- Pull to refresh: pull down at the top of a page to reload it. Turn it on or off in App options or on an app's edit page. It starts off while a mouse or trackpad is connected and on otherwise. Update your apps to get this.
+- Shrimpl has a new icon, and you can choose from 23 others under Settings, Appearance.
+- A new color picker with hues, a grid of swatches and sliders replaces the 20 preset colors.
+- You can set the Glyph color and Background color of a letter icon.
+- Pull down at the top of a page to reload it. Update your apps to get this.
 
 ### Changed
 
-- In the Changelog sheet, Done floats over the notes instead of sitting in its own band.
-- Opening a version in the Changelog scrolls to the start of its notes.
-- In the Changelog, a ring marks the changes your apps get once you update them, in place of a sentence saying so.
-- Shrimpl's bottom sheets (Changelog, choosing an icon) open at full height and have a handle at the top.
-- App options and Hidden elements open at full height and have a handle at the top. Update your apps to get this.
-- In Settings, selecting Shrimpl's version opens the changelog. The separate Changelog item is gone.
+- Done floats over the notes in the Changelog.
+- Opening a version in the Changelog scrolls to its start.
+- A ring in the Changelog marks changes your apps get once you update them.
+- Shrimpl's bottom sheets open at full height with a handle.
+- App options and Hidden elements open at full height with a handle. Update your apps to get this.
+- Selecting Shrimpl's version in Settings opens the Changelog.
 - The Shevery install method is now called Shizuku.
-- Pages slide in and out instead of fading. The back gesture slides the page along with your finger.
-- The color picker has a spectrum, a grid of swatches and sliders in place of the 20 preset colors. A button beside the hex field returns to the site's own color. It works for apps created from now on; older apps return to Shrimpl's default color.
+- Pages slide in and out, following your finger on the back gesture.
 - Dialogs say Okay instead of OK.
-- Stay connected, Pause when the screen is off and Pause in battery saver now have their own Power section on an app's edit page, after Behavior.
-- Section titles in Settings, on an app's edit page and in App options are larger and have an icon.
-- App options now has switches with a check or a cross and menus like Shrimpl's, and its options stand out from the panel's background. Update your apps to get this.
-- Shrimpl's bottom sheets (Changelog, building an app, choosing an icon) use the same colors as App options.
-- Dismissing a notice, by swiping it or with Dismiss, now slides what follows smoothly into its place.
+- An app's power settings have their own Power section on its edit page.
+- Section titles are larger and have an icon.
+- App options has new switches and menus that stand out from its background. Update your apps to get this.
+- Shrimpl's bottom sheets use the same colors as App options.
+- Dismissing a notice slides what follows smoothly into its place.
 
 ### Fixed
 
-- While an app installs, its sheet no longer jumps: it keeps one height until the install ends, and "Waiting for you" shows only after you leave Android's prompt unfinished.
-- The Changelog could stop responding after opening and closing its versions.
-- Dragging the Changelog down after opening and closing versions no longer makes it twitch and spring back.
-- In wide windows, the Changelog's closed versions blended into the dialog, and Hidden elements used a different background from App options.
-- In wide windows, App options and Hidden elements no longer stretch across much of the window; they are as wide as Shrimpl's dialogs. Update your apps to get this.
+- The install sheet no longer jumps while an app installs.
+- The Changelog no longer stops responding or twitches after opening and closing versions.
+- Dialogs in wide windows no longer blend their contents into the background.
+- App options and Hidden elements no longer stretch across wide windows. Update your apps to get this.
 
 ## 1.5.9
 
