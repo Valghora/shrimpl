@@ -315,7 +315,6 @@
     <!-- A swatch as a screen reader names it: a color's name and its shade, counted from the palest. -->
     <string name="color_swatch">%1$s, shade %2$d</string>
     <!-- The color dialog's circle: the color before and the one chosen now. -->
-    <string name="color_compare">Was %1$s, now %2$s</string>
     <string name="action_reset_color">Use the site\'s color</string>
     <string name="action_reset_auto">Use the automatic color</string>
     <string name="color_red">Red</string>

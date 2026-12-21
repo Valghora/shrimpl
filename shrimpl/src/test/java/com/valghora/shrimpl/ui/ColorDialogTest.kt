@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
@@ -7,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -57,7 +60,7 @@ class ColorDialogTest {
     private fun show(initial: String = "#123456", reset: String = "#5865F2", emptyLabel: String? = null) {
         compose.setContent {
             var text by remember { mutableStateOf(initial) }
-            MaterialTheme { ColorPicker(initial, text, reset, emptyLabel) { text = it } }
+            MaterialTheme { Box(Modifier.testTag(PICKER)) { ColorPicker(initial, text, reset, emptyLabel) { text = it } } }
         }
     }
 
@@ -67,6 +70,18 @@ class ColorDialogTest {
         field().fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
 
     private fun tab(label: Int) = compose.onNode(hasText(string(label)) and hasClickAction())
+
+    /** Every tab fills the same area, so switching tabs doesn't resize the dialog. */
+    @Test
+    fun everyTabIsTheSameSize() {
+        show()
+        val sizes = listOf(R.string.color_tab_hues, R.string.color_tab_grid, R.string.color_tab_slider).map { label ->
+            tab(label).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithTag(PICKER).fetchSemanticsNode().size
+        }
+        assertEquals("the dialog's body changes size between tabs: $sizes", 1, sizes.toSet().size)
+    }
 
     @Test
     fun opensOnHuesWithTheTabsAsRadioButtons() {
@@ -123,7 +138,6 @@ class ColorDialogTest {
         compose.onNodeWithContentDescription(string(R.string.action_reset_auto)).performClick()
         assertEquals("", fieldText())
         compose.onNodeWithContentDescription(string(R.string.action_reset_auto)).assertIsNotEnabled()
-        compose.onNode(hasContentDescription(string(R.string.color_compare, "#FFFFFF", auto))).assertExists()
     }
 
     @Test
@@ -147,5 +161,9 @@ class ColorDialogTest {
         show()
         compose.onNodeWithContentDescription(string(R.string.action_reset_color)).performScrollTo().assertIsDisplayed()
         field().performScrollTo().assertIsDisplayed()
+    }
+
+    private companion object {
+        const val PICKER = "picker"
     }
 }

@@ -56,6 +56,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -65,6 +66,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -144,12 +146,14 @@ internal fun ColorPicker(initial: String, text: String, reset: String, emptyLabe
     }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         TabGroup(ColorTab.entries[tab]) { tab = it.ordinal }
+        // Every tab's picker fills the same area, so switching tabs doesn't resize the dialog.
+        val area = Modifier.fillMaxWidth().aspectRatio(PICKER_RATIO).clip(RoundedCornerShape(PICKER_CORNER))
         when (ColorTab.entries[tab]) {
-            ColorTab.SPECTRUM -> SpectrumPicker(color, ::pick)
-            ColorTab.SWATCHES -> SwatchPicker(HexColor.normalize(text), ::pick)
+            ColorTab.SPECTRUM -> SpectrumPicker(color, ::pick, area)
+            ColorTab.SWATCHES -> SwatchPicker(HexColor.normalize(text), ::pick, area)
             ColorTab.SLIDERS -> SliderPicker(color, ::pick)
         }
-        ColorRow(initial, text, reset, emptyLabel, ::type)
+        ColorRow(text, reset, emptyLabel, ::type)
     }
 }
 
@@ -193,23 +197,15 @@ private fun TabGroup(selected: ColorTab, onSelect: (ColorTab) -> Unit) {
 }
 
 /**
- * The current color beside the new one, the hex field as a pill, and the reset button, a round button
- * the field's height, as on Create's website search (R3.1).
+ * The chosen color in a circle, the hex field as a pill, and the reset button, a round button the
+ * field's height, as on Create's website search (R3.1). The circle is decoration: the field beside it
+ * says the color.
  */
 @Composable
-private fun ColorRow(initial: String, text: String, reset: String, emptyLabel: String?, onType: (String) -> Unit) {
+private fun ColorRow(text: String, reset: String, emptyLabel: String?, onType: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        val before = swatchColor(initial)
-        val after = swatchColor(text)
-        val compare = stringResource(R.string.color_compare, initial.ifEmpty { emptyLabel.orEmpty() }, text.ifEmpty { emptyLabel.orEmpty() })
-        Canvas(
-            Modifier.size(FIELD).clip(CircleShape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                .semantics { contentDescription = compare },
-        ) {
-            val empty = Color.Transparent
-            drawRect(before ?: empty, size = Size(size.width / 2, size.height))
-            drawRect(after ?: empty, topLeft = Offset(size.width / 2, 0f), size = Size(size.width / 2, size.height))
-        }
+        val chosen = swatchColor(text) ?: Color.Transparent
+        Box(Modifier.size(FIELD).clip(CircleShape).background(chosen).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape))
         AppTextField(
             value = text,
             onValueChange = onType,
@@ -264,12 +260,11 @@ private fun Modifier.plane(
 
 /** The Hues tab: hue across, white through the full color to black down ([Spectrum]). */
 @Composable
-private fun SpectrumPicker(color: Hsv, onPick: (Hsv) -> Unit) {
+private fun SpectrumPicker(color: Hsv, onPick: (Hsv) -> Unit, modifier: Modifier = Modifier) {
     val (x, y) = Spectrum.positionOf(color)
     val hues = remember { (0..6).map { Color(Hsv(it * 60f, 1f, 1f).toHex().toColorInt()) } }
     BoxWithConstraints(
-        Modifier.fillMaxWidth().aspectRatio(SPECTRUM_RATIO).clip(RoundedCornerShape(16.dp))
-            .testTag(SPECTRUM_TAG)
+        modifier.testTag(SPECTRUM_TAG)
             .plane(
                 stringResource(R.string.color_tab_hues),
                 color.toHex(),
@@ -298,7 +293,7 @@ private fun Handle(color: Hsv, x: Float, y: Float, width: Int, height: Int) {
 
 /** The Grid tab: [Swatches], with the swatch that is the current color outlined. */
 @Composable
-private fun SwatchPicker(current: String?, onPick: (Hsv) -> Unit) {
+private fun SwatchPicker(current: String?, onPick: (Hsv) -> Unit, modifier: Modifier = Modifier) {
     val chosen = current?.let(Swatches::find)
     // A screen reader hears the chosen swatch by name and shade ("Blue, shade 4"); grays count from white.
     val state = when {
@@ -311,8 +306,7 @@ private fun SwatchPicker(current: String?, onPick: (Hsv) -> Unit) {
         onPick(Hsv.of(Swatches.color(row.coerceIn(0, Swatches.ROWS - 1), column.coerceIn(0, Swatches.COLUMNS - 1)))!!)
     }
     Canvas(
-        Modifier.fillMaxWidth().aspectRatio(Swatches.COLUMNS / Swatches.ROWS.toFloat()).clip(RoundedCornerShape(12.dp))
-            .testTag(SWATCHES_TAG)
+        modifier.testTag(SWATCHES_TAG)
             .plane(
                 stringResource(R.string.color_tab_grid),
                 state,
@@ -340,11 +334,25 @@ private fun SwatchPicker(current: String?, onPick: (Hsv) -> Unit) {
     }
 }
 
-/** The Sliders tab: the new color, then hue, saturation and brightness with their values. */
+/**
+ * The Slider tab: hue, saturation and brightness with their values, centered in the other tabs' area
+ * (the circle beside the hex field shows the color). At large text sizes, where the sliders need more,
+ * the area grows with them.
+ */
 @Composable
 private fun SliderPicker(color: Hsv, onPick: (Hsv) -> Unit) {
+    Layout(content = { Sliders(color, onPick) }, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val sliders = measurables.single().measure(constraints.copy(minWidth = width, minHeight = 0, maxHeight = Constraints.Infinity))
+        val height = maxOf((width / PICKER_RATIO).roundToInt(), sliders.height)
+        layout(width, height) { sliders.place(0, (height - sliders.height) / 2) }
+    }
+}
+
+/** Hue, saturation and brightness, each a [ColorSlider]. */
+@Composable
+private fun Sliders(color: Hsv, onPick: (Hsv) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(Color(color.toHex().toColorInt())))
         val hues = (0..6).map { Color(Hsv(it * 60f, 1f, 1f).toHex().toColorInt()) }
         ColorSlider(
             stringResource(R.string.color_hue), "${color.hue.roundToInt()}°", color.hue / 360f, Brush.horizontalGradient(hues),
@@ -399,7 +407,10 @@ private val TAB_PADDING = 8.dp
 /** The smallest a tab's label shrinks to. */
 private val MIN_TAB_TEXT = 11.sp
 private val HANDLE = 28.dp
-private const val SPECTRUM_RATIO = 1.3f
+/** Every tab's picker area: the grid's shape, so its swatches are square. */
+private val PICKER_RATIO = Swatches.COLUMNS / Swatches.ROWS.toFloat()
+
+private val PICKER_CORNER = 16.dp
 private const val DEFAULT_GRAY = 0.5f
 
 /** How far an arrow key moves the Spectrum's point: a 36th of the hues across, a 20th down. */
