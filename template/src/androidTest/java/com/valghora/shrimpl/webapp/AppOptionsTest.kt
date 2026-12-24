@@ -101,16 +101,16 @@ class AppOptionsTest {
                 R.string.option_section_general, R.string.option_section_page, R.string.option_section_blocking, R.string.option_section_menu,
                 R.string.option_section_permissions, R.string.option_section_power, R.string.option_section_window,
             ).map(context::getString)
-            val tops = names.map { requireNotNull(device.findObject(By.descStartsWith("$it, "))) { "no $it" }.visibleBounds.top }
+            val tops = names.map { requireNotNull(device.findObject(optionRow(it))) { "no $it" }.visibleBounds.top }
             assertEquals("not $names from the top", tops.sorted(), tops)
 
             openAppOptionsCategory(R.string.option_section_blocking)
             menuRow(context.getString(R.string.option_ad_blocking))
-            assertTrue("the categories still show", device.wait(Until.gone(By.descStartsWith("${names.first()}, ")), 10_000))
+            assertTrue("the categories still show", device.wait(Until.gone(optionRow(names.first())), 10_000))
             device.pressBack()
-            assertTrue("Back didn't return to the categories", device.wait(Until.hasObject(By.descStartsWith("${names.first()}, ")), 10_000))
+            assertTrue("Back didn't return to the categories", device.wait(Until.hasObject(optionRow(names.first())), 10_000))
             device.pressBack()
-            assertTrue("Back didn't close App options", device.wait(Until.gone(By.text(context.getString(R.string.app_options))), 10_000))
+            assertTrue("Back didn't close App options", device.wait(Until.gone(optionRow(names.first())), 10_000))
         }
     }
 

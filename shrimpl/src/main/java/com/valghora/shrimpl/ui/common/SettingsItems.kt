@@ -13,10 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
@@ -64,6 +67,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import androidx.compose.ui.window.DialogProperties
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.theme.AppShapes
 
@@ -154,7 +158,7 @@ fun SettingsSection(title: String, @DrawableRes icon: Int, modifier: Modifier = 
 }
 
 /** The shape of item [index] of [count] in a group; one of four, made once, as layout asks on every pass. */
-private fun groupShape(index: Int, count: Int): Shape = when {
+internal fun groupShape(index: Int, count: Int): Shape = when {
     count == 1 -> SINGLE_SHAPE
     index == 0 -> FIRST_SHAPE
     index == count - 1 -> LAST_SHAPE
@@ -360,11 +364,15 @@ fun NavigationItem(title: String, onClick: () -> Unit, summary: String? = null, 
         error = error,
         enabled = enabled,
         onClick = onClick,
-        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        trailing = { Chevron() },
     )
 }
 
-/** A text value shown as the summary; tapping edits it in a dialog. */
+/** Marks an item that opens a page or a dialog. Decorative. */
+@Composable
+private fun Chevron() = Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+
+/** A text value shown as the summary; selecting it opens the dialog that edits it. */
 @Composable
 fun TextValueItem(
     title: String,
@@ -382,6 +390,7 @@ fun TextValueItem(
         error = error,
         hint = hint,
         onClick = { editing = true },
+        trailing = { Chevron() },
     )
     if (editing) {
         TextDialog(title, value, placeholder, keyboardType, onDone = {
@@ -402,24 +411,40 @@ fun TextDialog(
     onDismiss: () -> Unit,
 ) {
     var text by rememberSaveable { mutableStateOf(initial) }
+    SettingDialog(title, onOkay = { onDone(text) }, onDismiss = onDismiss) {
+        AppTextField(
+            value = text,
+            onValueChange = { text = it },
+            label = title,
+            placeholder = placeholder,
+            inDialog = true,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        )
+    }
+}
+
+/**
+ * The dialog that edits a setting's text (docs/SHRIMPL_SPEC.md R3.3): [content] under [title], with Cancel
+ * and Okay. Each is Material's widest, or the window's width less a margin, whatever it holds, and its
+ * content scrolls where the window is short.
+ */
+@Composable
+fun SettingDialog(title: String, onOkay: () -> Unit, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.width(minOf(DIALOG_WIDTH, windowWidth() - DIALOG_MARGIN * 2)),
         title = { Text(title) },
-        text = {
-            AppTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = title,
-                placeholder = placeholder,
-                inDialog = true,
-                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        confirmButton = { TextButton(onClick = { onDone(text) }) { Text(stringResource(R.string.action_ok)) } },
+        text = { Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) { content() } },
+        confirmButton = { TextButton(onClick = onOkay) { Text(stringResource(R.string.action_ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        // The platform's own width would be narrower than this one on some windows.
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     )
 }
+
+/** Material's widest dialog, and the least space it leaves at the window's sides (docs/WINDOW_SIZES.md). */
+private val DIALOG_WIDTH = 560.dp
+private val DIALOG_MARGIN = 24.dp
 
 /** A filled circle in [color], outlined so light colors show on light surfaces. */
 @Composable

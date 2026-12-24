@@ -1,12 +1,15 @@
 package com.valghora.shrimpl.webapp
 
+import android.animation.ValueAnimator
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.shape.MaterialShapeDrawable
@@ -20,8 +23,8 @@ import org.junit.runner.RunWith
 
 /**
  * How App options (docs/TEMPLATE_SPEC.md T5.8) shows in windows of several sizes: what fills the window or
- * how large the popup is (docs/WINDOW_SIZES.md), its colors, and that a resize changes the layout and keeps
- * the category on screen. The display takes each size at 160 dpi, so its pixels are dp.
+ * how large the popup is (docs/WINDOW_SIZES.md), its colors, where a search shows what it finds, and that a
+ * resize changes the layout and keeps the category or the search on screen. The display takes each size at 160 dpi, so its pixels are dp.
  */
 @RunWith(AndroidJUnit4::class)
 class AppOptionsLookTest {
@@ -29,11 +32,12 @@ class AppOptionsLookTest {
     private val device = UiDevice.getInstance(instrumentation)
 
     private val categories = listOf(
-        OptionCategory("First", R.drawable.ic_section_page, "One", listOf(OptionSwitch(OptionLabel("Switch", "Says what it does"), true) {})),
-        OptionCategory("Second", R.drawable.ic_section_blocking, "Two", listOf(OptionSwitch(OptionLabel("Other", "Says something else"), false) {})),
+        OptionCategory("First", R.drawable.ic_section_page, listOf(OptionSwitch(OptionLabel("Switch", "Says what it does"), true) {})),
+        OptionCategory("Second", R.drawable.ic_section_blocking, listOf(OptionSwitch(OptionLabel("Other", "Says something else"), false) {})),
     )
 
     private val source = object : OptionsSource {
+        override val appName = "Name of the app"
         override fun categories() = categories
         override val waiting = 0
         override fun discard() = Unit
@@ -66,7 +70,7 @@ class AppOptionsLookTest {
             lateinit var panel: AppOptionsPanel
             scenario.onActivity { panel = AppOptionsPanel(it, source) {}.also { options -> options.show() } }
             try {
-                awaitRow("First, One")
+                awaitRow("First")
                 block(scenario, panel)
             } finally {
                 scenario.onActivity { panel.dismiss() }
@@ -96,8 +100,17 @@ class AppOptionsLookTest {
 
     private fun click(view: View) = instrumentation.runOnMainSync { view.performClick() }
 
-    /** The popup: the outermost view with a rounded card of its own. */
-    private fun card(): View? = find { it.background is MaterialShapeDrawable }
+    /** The popup's rounded card, which takes the clicks its contents don't; null when App options fills the window. */
+    private fun card(): View? = find { it.background is MaterialShapeDrawable && it.isClickable && !it.isFocusable }
+
+    private fun type(text: String) {
+        val field = requireNotNull(find { it is EditText && it.isShown } as EditText?) { "no search field" }
+        instrumentation.runOnMainSync { field.setText(text) }
+    }
+
+    private fun shows(text: String) = find { it is TextView && it.isShown && it.text.toString() == text } != null
+
+    private fun string(id: Int) = instrumentation.targetContext.getString(id)
 
     private fun assertPopup(width: Int, height: Int) {
         val card = requireNotNull(card()) { "no popup" }
@@ -111,25 +124,28 @@ class AppOptionsLookTest {
 
     @Test
     fun aPhonesWindowIsFilledOneLevelAtATime() = withOptions(411, 891) { _, _ ->
-        val first = awaitRow("First, One")
-        assertEquals("the first card isn't a row", first, card())
+        val first = awaitRow("First")
+        assertNull("a popup on a phone", card())
         assertEquals("16 dp each side", 411 - 32, first.width)
-        val title = requireNotNull(find { it is TextView && it.text.toString() == it.context.getString(R.string.app_options) } as TextView?) { "no title" }
+        val title = requireNotNull(find { it is TextView && it.text.toString() == source.appName } as TextView?) { "the title isn't the app's name" }
         assertEquals("the title's color", color(title, com.google.android.material.R.attr.colorOnSurface), "#%08X".format(title.currentTextColor))
+        val back = awaitRow(string(R.string.action_back)) as MaterialButton
+        assertEquals("the back arrow's icon isn't Shrimpl's 24 dp", 24, back.iconSize)
+        assertEquals("the back arrow isn't in the title's color", title.currentTextColor, back.iconTint?.defaultColor)
         assertEquals(color(first, com.google.android.material.R.attr.colorSurfaceContainer), fill(first))
         click(first)
         awaitRow("Switch, Says what it does")
-        assertNull("the categories still show", row("First, One"))
+        awaitUntil("the categories to go", 10_000) { row("First") == null }
         assertNotNull("the switch shows no icon", (find { it is MaterialSwitch } as MaterialSwitch).thumbIconDrawable)
     }
 
     @Test
-    fun aPhoneOnItsSideIsFilledToo() = withOptions(915, 412) { _, _ -> assertEquals("a popup in a short window", row("First, One"), card()) }
+    fun aPhoneOnItsSideIsFilledToo() = withOptions(915, 412) { _, _ -> assertNull("a popup in a short window", card()) }
 
     @Test
     fun aSnappedWindowHasAPopupOfOneSizeOnEveryPage() = withOptions(881, 1015) { _, _ ->
         assertPopup(720, 480)
-        click(awaitRow("First, One"))
+        click(awaitRow("First"))
         val switch = awaitRow("Switch, Says what it does")
         assertPopup(720, 480)
         assertEquals("the rows' color", color(switch, com.google.android.material.R.attr.colorSurfaceContainerHigh), fill(switch))
@@ -138,28 +154,128 @@ class AppOptionsLookTest {
     @Test
     fun aLargeWindowHasTwoPanesWithTheFirstCategorySelected() = withOptions(1280, 1000) { _, _ ->
         assertPopup(1040, 720)
-        val first = awaitRow("First, One")
+        val first = awaitRow("First")
         assertTrue("the first category isn't selected", first.isSelected)
         assertEquals("the selection's color", color(first, com.google.android.material.R.attr.colorPrimaryContainer), fill(first))
         awaitRow("Switch, Says what it does")
-        click(awaitRow("Second, Two"))
+        click(awaitRow("Second"))
         awaitRow("Other, Says something else")
-        assertTrue("the second category isn't selected", awaitRow("Second, Two").isSelected)
+        assertTrue("the second category isn't selected", awaitRow("Second").isSelected)
     }
 
     @Test
-    fun resizingKeepsTheCategoryOnScreen() = withOptions(1280, 1000) { scenario, panel ->
-        click(awaitRow("Second, Two"))
+    fun aSearchShowsTheSettingsItFindsInPlaceOfTheCategories() = withOptions(411, 891) { _, _ ->
+        type("something")
         awaitRow("Other, Says something else")
+        assertNull("a setting without the word shows", row("Switch, Says what it does"))
+        assertNull("the categories still show", row("First"))
+        assertTrue("no category title over the setting", shows("Second"))
+        type("first")
+        awaitRow("Switch, Says what it does")
+        type("nothing says this")
+        awaitUntil("the line saying there are none") { shows(string(R.string.search_empty)) }
+        click(awaitRow(string(R.string.action_clear)))
+        awaitRow("First")
+        type("something")
+        awaitRow("Other, Says something else")
+        // The first Back may only hide the keyboard.
+        awaitUntil("Back to return to the categories", 10_000) {
+            if (row("First") == null) device.pressBack()
+            instrumentation.waitForIdleSync()
+            row("First") != null
+        }
+    }
+
+    @Test
+    fun withTwoPanesASearchShowsBesideTheCategoriesAndStaysThroughAResize() = withOptions(1280, 1000) { scenario, panel ->
+        type("something")
+        awaitRow("Other, Says something else")
+        assertTrue("the categories aren't under the app's name", shows(source.appName))
+        assertTrue("the results have no title", shows(string(R.string.search_results)))
+        assertTrue("a category is selected", !awaitRow("First").isSelected && !awaitRow("Second").isSelected)
         resize(scenario, 881, 1000)
-        // The app tells its own App options of a new size; this one is the test's.
         scenario.onActivity { panel.onConfigurationChanged() }
-        awaitUntil("the categories to make way", 10_000) { row("Second, Two") == null }
+        awaitUntil("the categories to make way", 10_000) { row("Second") == null }
         awaitRow("Other, Says something else")
         assertPopup(720, 480)
         resize(scenario, 1280, 1000)
         scenario.onActivity { panel.onConfigurationChanged() }
-        assertTrue("the category wasn't kept", awaitRow("Second, Two").isSelected)
+        click(awaitRow("First"))
+        awaitRow("Switch, Says what it does")
+        assertTrue("the category isn't selected", awaitRow("First").isSelected)
+        assertNull("the search stayed", row("Other, Says something else"))
+        assertEquals("the field kept its text", "", (find { it is EditText } as EditText).text.toString())
+    }
+
+    /** Shows App options as [withOptions] does and runs [block] with animations [scale] times as long as usual. */
+    private fun withAnimations(scale: Int, width: Int, height: Int, block: () -> Unit) = withOptions(width, height) { _, _ ->
+        // Set once the window is open: Android tells only processes that have one.
+        val setting = "global animator_duration_scale"
+        val before = device.executeShellCommand("settings get $setting").trim()
+        device.executeShellCommand("settings put $setting $scale")
+        try {
+            awaitUntil("animations to be $scale times as long, not ${ValueAnimator.getDurationScale()} (the setting was $before)", 10_000) {
+                ValueAnimator.getDurationScale() == scale.toFloat()
+            }
+            block()
+        } finally {
+            device.executeShellCommand(if (before == "null") "settings delete $setting" else "settings put $setting $before")
+        }
+    }
+
+    /** How many pixels the row [description] is from where it rests, to the right; null without such a row. */
+    private fun away(description: String): Float? {
+        val row = find { it.contentDescription?.toString() == description } ?: return null
+        return generateSequence(row) { it.parent as? View }.map { it.translationX }.sum()
+    }
+
+    /** T5.8: pages slide as Shrimpl's do, the one opened from the end over the one it leaves, and Back takes it out again. */
+    @Test
+    fun aCategorySlidesInFromTheEndAndBackOut() = withAnimations(10, 411, 891) {
+        val setting = "Switch, Says what it does"
+        click(awaitRow("First"))
+        awaitUntil("the settings on their way in", 3_000) { away(setting)?.let { it in 20f..390f } == true }
+        val under = requireNotNull(away("First")) { "the categories are gone" }
+        assertTrue("the categories don't drift toward the start: $under", under < 0f && under > -411 / 4f)
+        awaitUntil("the settings to arrive", 10_000) { away(setting) == 0f && row("First") == null }
+
+        click(awaitRow(string(R.string.action_back)))
+        awaitUntil("the settings on their way out", 3_000) { away(setting)?.let { it in 20f..390f } == true }
+        awaitUntil("the settings to be gone", 10_000) { away(setting) == null }
+        assertEquals("the categories aren't at rest", 0f, away("First"))
+    }
+
+    /** T5.8: beside the categories, a category's settings slide in within their pane. */
+    @Test
+    fun withTwoPanesACategorySlidesInWithinItsPane() = withAnimations(10, 1280, 1000) {
+        assertEquals("the first category slides in as App options opens", 0f, away("Switch, Says what it does"))
+        click(awaitRow("Second"))
+        awaitUntil("the settings on their way in", 3_000) { away("Other, Says something else")?.let { it > 20f } == true }
+        assertEquals("the categories moved", 0f, away("First"))
+        awaitUntil("the settings to arrive", 10_000) { away("Other, Says something else") == 0f }
+    }
+
+    /** T5.8: with the system's Remove animations, pages switch at once. */
+    @Test
+    fun withoutAnimationsPagesSwitchAtOnce() = withAnimations(0, 411, 891) {
+        click(awaitRow("First"))
+        assertEquals("the settings aren't at rest", 0f, away("Switch, Says what it does"))
+        assertNull("the categories still show", row("First"))
+    }
+
+    @Test
+    fun resizingKeepsTheCategoryOnScreen() = withOptions(1280, 1000) { scenario, panel ->
+        click(awaitRow("Second"))
+        awaitRow("Other, Says something else")
+        resize(scenario, 881, 1000)
+        // The app tells its own App options of a new size; this one is the test's.
+        scenario.onActivity { panel.onConfigurationChanged() }
+        awaitUntil("the categories to make way", 10_000) { row("Second") == null }
+        awaitRow("Other, Says something else")
+        assertPopup(720, 480)
+        resize(scenario, 1280, 1000)
+        scenario.onActivity { panel.onConfigurationChanged() }
+        assertTrue("the category wasn't kept", awaitRow("Second").isSelected)
         assertPopup(1040, 720)
     }
 }

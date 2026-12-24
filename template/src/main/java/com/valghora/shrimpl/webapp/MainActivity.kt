@@ -379,6 +379,7 @@ class MainActivity : AppCompatActivity() {
             applyHeaderColors()
         }
         optionsPanel?.onConfigurationChanged()
+        optionsHint?.place()
     }
 
     /** Every WebView is removed from its parent and destroyed (T6.9); pending page requests are turned down. */
@@ -1373,7 +1374,10 @@ class MainActivity : AppCompatActivity() {
             MenuAction.SAVE_IMAGE ->
                 if (extra != null) download(webView, extra, null, null) else toast(R.string.toast_download_unsupported)
             MenuAction.APP_OPTIONS -> showAppOptions()
-            MenuAction.HIDE_ELEMENT -> elementHider.start(x, y, fromKey)
+            MenuAction.HIDE_ELEMENT -> {
+                optionsHintSeen()
+                elementHider.start(x, y, fromKey)
+            }
         }
     }
 
@@ -1754,8 +1758,8 @@ class MainActivity : AppCompatActivity() {
     private var optionsHintOffered = false
 
     /**
-     * Shows the App options hint once per app, after its first page loads: a card floating over the top
-     * of the page that stays until Okay or the panel opened another way.
+     * Shows the App options hint once per app, after its first page loads: a card floating over the
+     * page that stays until Okay, the panel opened another way, or Hide element, whose bar needs the bottom.
      */
     private fun offerOptionsHint() {
         if (optionsHintOffered || prefs.optionsHintSeen || isFinishing || isDestroyed) return

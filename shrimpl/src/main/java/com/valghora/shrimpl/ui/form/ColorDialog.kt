@@ -211,7 +211,6 @@ private fun ColorRow(text: String, reset: String, emptyLabel: String?, onType: (
             onValueChange = onType,
             label = stringResource(R.string.field_hex),
             placeholder = emptyLabel,
-            shape = AppShapes.Search,
             inDialog = true,
             modifier = Modifier.weight(1f),
         )

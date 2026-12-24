@@ -170,16 +170,28 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     10 %) and its changes, on top of the zoom.
   - Pinch zoom on touch (built-in controls, no on-screen buttons) magnifies on top of the zoom, until
     the next page or zoom change.
-- T5.8 App options: the app's own settings, which users see as "Settings" everywhere (App options is their
+- T5.8 App options: the app's own settings, which users see as "Settings" wherever they open them (App options is their
   name in the code and these documents), opened by Ctrl+, (once per press, T2c), by
   "Settings" in the app icon's launcher shortcuts, and last in the context menu (T5.5): on links,
   images and empty space. The menu never takes a press the page needs.
-  - Two levels: a list of categories titled "Settings", then the settings of one category, titled
-    with its name. The categories, in order: General ("Changes the name and icon"), Page ("Changes how
-    the site looks"), Blocking ("Blocks ads, banners and elements"), Menu ("Changes the context menu"; it
-    has no settings yet and says so), Permissions ("Chooses what the site can ask for"), Power ("Chooses
-    when the site runs") and Window ("Sets the window sizes"), each with a decorative 24 dp icon, Shrimpl's
-    own for the sections they share.
+  - Two levels: a list of categories titled with the app's name (as built, on one line; screen readers
+    hear "Settings" as it opens, then the name as its heading), then the settings of one category, titled
+    with its name. The categories, in order: General, Page, Blocking, Menu (it has no settings yet and says
+    so), Permissions, Power and Window, each with a decorative 24 dp icon, Shrimpl's own for the sections
+    they share, and no description.
+  - Search, over the categories: the search of Shrimpl's New app page (docs/SHRIMPL_SPEC.md R3.1), a pill
+    labeled "Search" in the rows' color and, 8 dp after it, a round tonal button of its height (56 dp), 16 dp above the categories.
+    It finds settings as the text changes (`OptionSearch`): those with every word of it, as a part of a
+    word and in any case, in their title, their description, their menu's values or their category's title.
+    The keyboard's search key only hides the keyboard, and the button, off while the field is empty, is an
+    X that clears it.
+    - What it finds shows as the settings' own rows, working as on their category's page, each group under
+      its category's icon and title, with the legend of T5.13 above them; "No settings found" (a polite live
+      region) when there are none. A setting changed there stays until the text changes.
+    - One level at a time, they take the categories' place. With two panes they are beside the categories,
+      on a page titled "Search results", with no category selected; selecting one ends the search.
+    - Back, and the back arrow of a layout that fills the window, end the search first. A resize keeps it.
+    - The keyboard makes App options smaller, never covers it. With a hardware keyboard, focus doesn't start in the field.
   - The window's size picks the layout, never the device type (`OptionsLayout`; the sizes and their
     reasons are in docs/WINDOW_SIZES.md):
 
@@ -194,6 +206,13 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     category on screen; from two panes to one level, that category's settings show.
   - Closing: X, Esc, or selecting outside a popup. Back goes from a category's settings to the
     categories where they show one level at a time, and otherwise closes it.
+  - Pages slide as Shrimpl's do (docs/SHRIMPL_SPEC.md R1.1), on the same spring (`PageSlide`). One level at
+    a time, a category's settings slide in from the end edge, the window's or the popup's, over the
+    categories, which move a quarter of the width toward the start; Back runs it in reverse, the back
+    gesture follows the finger, and the categories keep their scroll. With two panes the categories stay
+    still and the settings slide in from the end of their pane. What floats over the bottom of the window
+    stays in place. Mirrored in right-to-left languages; with the system's Remove animations, pages
+    switch at once.
   - It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is.
     A popup of one level is on the surface container color with its items on surface container high.
     With two panes the popup is on the surface container color too, which shows as a 16 dp border and
@@ -201,14 +220,16 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     (docs/SHRIMPL_SPEC.md R1.1), their items on surface container and the selected category on primary
     container, with its title in bold and heard as selected. Filling the window it is on the surface color
     with items on surface container, as Shrimpl's settings pages. Titles are in the on surface color, as
-    Shrimpl's, and descriptions in the on surface variant color.
+    Shrimpl's, and descriptions in the on surface variant color. Icon buttons have Shrimpl's 24 dp icons in a
+    48 dp target, the back arrow and X in the title's color.
   - It looks like Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): the rows are one group of items 3 dp
     apart, the group's outer corners 20 dp and the inner ones 4 dp, each row at least 72 dp tall with its
     title over its description and its control 24 dp after them. The descriptions are the edit page's
     (R1.6): a switch's says what it does when on, and a menu's describes the selected value. Zoom's is
     "Makes the page larger or smaller". The text of a category's rows shares one wrap line, 24 dp before its
     widest control, as on the edit page; Zoom, whose three controls would leave the others no room on a
-    phone, wraps before its own (docs/DEVIATIONS.md). A row that opens a dialog ends in a chevron, one that
+    phone, wraps before its own (docs/DEVIATIONS.md). A row that opens a dialog ends in a chevron (the dialogs
+    are the edit page's, docs/SHRIMPL_SPEC.md R3.3, the same width and with the same fields, and keep that width as the window resizes), one that
     opens Shrimpl in an arrow leaving a box, and a color in a 32 dp swatch.
   - Switches are Shrimpl's, with a check when on and a cross when off, the check in the primary
     color. Menus are shaped like Shrimpl's (R1.5): 16 dp corners, 8 dp above and below the items,
@@ -238,11 +259,11 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     - **Window:** Allow multiple windows ○, Default window size ○ and Minimum window size ○, the sizes edited
       in a dialog.
   - A hint makes it known: once per app, after its first page loads, a rounded Material card floating
-    over the top of the page (`OptionsHintBanner`), 8 dp in from the top and sides and at most 600 dp
-    wide, centred, in the device's theme only (never the site's or the header's colors): a lightbulb
+    over the page (`OptionsHintBanner`), at the bottom in a window that App options fills and at the top in a
+    larger one, also as the window resizes, 8 dp in from the edges and at most 600 dp wide, centred, in the device's theme only (never the site's or the header's colors): a lightbulb
     in the theme's primary color, "Right-click or long-press to access app settings from the context menu." beside it,
     and Okay. Screen readers hear the hint once, as it appears; the lightbulb is decoration. It
-    stays until Okay or the panel opened any other way; then it never shows again in that app (kept
+    stays until Okay, the panel opened any other way, or Hide element (T5.10) chosen from the menu it names; then it never shows again in that app (kept
     in `SessionPrefs`, which a new build keeps). Apps built before it show it once too.
   - There is no Done and no Reset: each change applies as it is made, and is also saved to the app's edit page in Shrimpl
     (docs/SHRIMPL_SPEC.md R11.9), so the edit page always matches the panel.
@@ -357,8 +378,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   Shrimpl rebuilds it with all of them at once.
   - Each such setting has a 10 dp mark after its title: a ring, or a filled dot once a change of it waits. A
     category's title has the dot while a change in it waits. Above the settings of a category with marks, a
-    legend lined up with their titles says "Requires app rebuild" beside a ring, and "Waiting for rebuild"
-    beside a dot while any of the category's changes waits. Screen readers hear the same words with the setting or category.
+    legend says "Requires app rebuild" beside a ring, and "Waiting for rebuild" beside a dot while any change waits. It lines up with the settings' titles in a layout that fills the window, and with the
+    left edge of the page's title, or its back arrow, in a popup. Screen readers hear the same words with the setting or category.
   - A row shows the value it will have. Set back to what the build has, it waits no more.
   - While anything waits, every page has Rebuild with the number of settings, a filled button, and Discard, a
     text button: beside the X in a popup, and at the bottom end in a layout that fills the window, floating
@@ -374,7 +395,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     stay in the app until the rebuilt app starts, so turned down or failed they are still waiting. When Shrimpl
     gives no page (an older one, or an app it doesn't know), a snackbar says "Shrimpl can't open this app's settings".
   - Without the Shrimpl that built the app, the settings that need it are greyed out, Rebuild and Discard don't
-    show, and a notice pinned under those categories says "Shrimpl is required but isn't installed", with an info icon.
+    show, and a notice pinned under those categories says "Shrimpl is required but isn't installed", with an info icon
+    and Okay, which hides it on every category until App options opens again.
 
 ## T6 WebView, routing and media
 

@@ -16,10 +16,10 @@ import androidx.compose.ui.unit.dp
  * tooltips, snackbars).
  */
 object AppShapes {
-    /** Text fields. */
+    /** Password fields, which have messages below. */
     val Input: Shape = RoundedCornerShape(12.dp)
 
-    /** The website search field on Create, a pill like Material's search bars. */
+    /** Text fields, pills like Material's search bars. */
     val Search: Shape = CircleShape
 
     /** Buttons with a container (main actions, row buttons, the search button): fully round. */

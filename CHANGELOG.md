@@ -7,16 +7,20 @@
 - Change an app's name, address, domains, permissions and window sizes in its own Settings. Update your apps to get this.
 - Changes that need a rebuild wait together in an app's Settings until you select Rebuild. Update your apps to get this.
 - An app's Settings can change its header color and power settings. Update your apps to get this.
+- Search an app's Settings. Update your apps to get this.
 
 ### Changed
 
 - An app always shows Shrimpl's context menu, and the setting for it is gone. Update your apps to get this.
 - The permissions on an app's edit page say what they do.
+- Editing an app's name, address, domains and window sizes has a new look.
 - Header color changes reach an app without a rebuild. Update your apps to get this.
 - Right-click or long-press anywhere in an app to get a menu with Settings. Update your apps to get this.
 - App options in your apps is now called Settings and is at the bottom of the context menu. Update your apps to get this.
 - An app's Settings are sorted into seven categories. Update your apps to get this.
+- An app's Settings have the app's name as their title. Update your apps to get this.
 - An app's Settings show their categories beside them in wide windows. Update your apps to get this.
+- Pages in an app's Settings slide in and out as Shrimpl's do, following your finger on the back gesture. Update your apps to get this.
 - Every setting in an app's Settings says what it does. Update your apps to get this.
 - Two panes show once a window is wide enough for the settings to have room.
 - Settings use more of the window when Shrimpl is snapped to half the screen.
@@ -25,6 +29,7 @@
 - Save is at the bottom of an app's edit page in narrow windows.
 - An app's edit page, the Changelog and the app icon choices fade out under their buttons in narrow windows.
 - An app's Settings fade out at the bottom in small windows. Update your apps to get this.
+- The hint on how to open an app's Settings is at the bottom in small windows. Update your apps to get this.
 - The Changelog lists the last three versions.
 - Shrimpl opens in a window wide enough for two panes.
 

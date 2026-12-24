@@ -6,6 +6,7 @@ import androidx.annotation.StringRes
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.valghora.shrimpl.core.profile.Profile
@@ -70,8 +71,14 @@ fun openAppOptions(scenario: ActivityScenario<MainActivity>) {
     val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
     instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COMMA, 0, meta))
     instrumentation.sendKeySync(KeyEvent(now, now + 50, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_COMMA, 0, meta))
-    assertTrue("Ctrl+, didn't open App options", awaitText(instrumentation.targetContext.getString(R.string.app_options)))
+    assertTrue("Ctrl+, didn't open App options", UiDevice.getInstance(instrumentation).wait(Until.hasObject(optionRow(instrumentation.targetContext.getString(R.string.option_section_general))), 10_000) == true)
 }
+
+/**
+ * A row of App options titled [name], a category or a setting: screen readers hear the title, then, after a
+ * comma, whatever else it says.
+ */
+fun optionRow(name: String): BySelector = By.desc(Pattern.compile("${Pattern.quote(name)}(, .+)?", Pattern.DOTALL))
 
 /**
  * Opens the category of App options titled [title] (T5.8), whose settings show in the categories' place
@@ -83,7 +90,7 @@ fun openAppOptionsCategory(@StringRes title: Int) {
     val device = UiDevice.getInstance(instrumentation)
     val name = instrumentation.targetContext.getString(title)
     device.waitForIdle()
-    requireNotNull(device.wait(Until.findObject(By.descStartsWith("$name, ").clickable(true)), 10_000)) { "the $name category isn't on screen" }.click()
+    requireNotNull(device.wait(Until.findObject(optionRow(name).clickable(true)), 10_000)) { "the $name category isn't on screen" }.click()
     device.waitForIdle()
 }
 

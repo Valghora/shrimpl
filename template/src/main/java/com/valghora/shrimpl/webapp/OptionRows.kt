@@ -61,7 +61,7 @@ enum class RebuildMark {
 
 /**
  * What every setting's row says: its [title] over its [description], the edit page's (docs/SHRIMPL_SPEC.md
- * R1.6), the [mark] after the title, and an [error] under both. Not [enabled], it is dimmed and can't be
+ * R1.6; none if empty), the [mark] after the title, and an [error] under both. Not [enabled], it is dimmed and can't be
  * selected.
  */
 class OptionLabel(
@@ -98,9 +98,6 @@ class OptionZoom(override val label: OptionLabel, val zoom: Int, val change: (In
  */
 class OptionOpener(override val label: OptionLabel, val end: End, val onSelect: (Context, onChanged: () -> Unit) -> Dialog?) : LabeledOption {
     sealed interface End {
-        /** Nothing: a text value, as Shrimpl's (docs/SHRIMPL_SPEC.md R3.3). */
-        data object None : End
-
         /** An icon: a chevron for a dialog of its own, or the open symbol for a page in Shrimpl. */
         class Icon(@DrawableRes val icon: Int) : End
 
@@ -168,7 +165,7 @@ internal object OptionRows {
             })
         }
         val hidden = options.filterIsInstance<OptionHiddenElements>().firstOrNull()?.let { option ->
-            page.addView(sectionTitle(context, R.string.hidden_elements, R.drawable.ic_menu_hide_element))
+            page.addView(sectionTitle(context, context.getString(R.string.hidden_elements), R.drawable.ic_menu_hide_element))
             HiddenRows(context, option, itemColor, onChanged).also { page.addView(it.view) }
         }
         if (options.isEmpty()) page.addView(note(context, R.string.option_section_empty))
@@ -180,20 +177,20 @@ internal object OptionRows {
     }
 
     /** A line of text in place of a group's items, over their titles. */
-    private fun note(context: Context, @StringRes words: Int): TextView =
+    fun note(context: Context, @StringRes words: Int): TextView =
         text(context, context.getString(words), com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
             updatePadding(left = dp(context, 20), right = dp(context, 20), top = dp(context, 8), bottom = dp(context, 8))
         }
 
-    /** A second group's title, as Shrimpl's sections have (docs/SHRIMPL_SPEC.md R3.3): a decorative [icon] and the title, a heading. */
-    private fun sectionTitle(context: Context, @StringRes title: Int, @DrawableRes icon: Int): View {
+    /** The title of a group among others, as Shrimpl's sections have (docs/SHRIMPL_SPEC.md R3.3): a decorative [icon] and [title], a heading. */
+    fun sectionTitle(context: Context, title: String, @DrawableRes icon: Int): View {
         val primary = color(context, androidx.appcompat.R.attr.colorPrimary)
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPaddingRelative(dp(context, 4), dp(context, 24), 0, dp(context, 12))
             addView(icon(context, icon, androidx.appcompat.R.attr.colorPrimary), LinearLayout.LayoutParams(dp(context, 24), dp(context, 24)).apply { marginEnd = dp(context, 10) })
-            addView(text(context, context.getString(title), com.google.android.material.R.attr.textAppearanceTitleMedium).apply {
+            addView(text(context, title, com.google.android.material.R.attr.textAppearanceTitleMedium).apply {
                 setTextColor(primary)
                 ViewCompat.setAccessibilityHeading(this, true)
             })
@@ -385,14 +382,14 @@ internal object OptionRows {
     class CategoryRow(val view: View, val select: (Boolean) -> Unit, val show: (OptionCategory) -> Unit)
 
     /**
-     * A category: its decorative icon, title and summary, the whole row one button heard with both, with a
-     * dot while a change in it waits (T5.13). With a [chevron] it opens a page of its own; without, it
+     * A category: its decorative icon and title, the whole row one button, with a dot while a change in it
+     * waits (T5.13). With a [chevron] it opens a page of its own; without, it
      * sits beside its settings, and selecting it is heard and shown by more than color, with a bold title.
      */
     fun categoryRow(context: Context, category: OptionCategory, chevron: Boolean, @AttrRes itemColor: Int, onClick: () -> Unit): CategoryRow {
         val icon = icon(context, category.icon, androidx.appcompat.R.attr.colorPrimary)
         val row = Row(context, if (chevron) chevron(context) else null, leading = icon)
-        val show = { now: OptionCategory -> row.show(OptionLabel(now.title, now.summary, if (now.waiting) RebuildMark.WAITING else RebuildMark.NONE)) }
+        val show = { now: OptionCategory -> row.show(OptionLabel(now.title, "", if (now.waiting) RebuildMark.WAITING else RebuildMark.NONE)) }
         show(category)
         oneControl(row, Button::class.java.name, onClick)
         val select = { selected: Boolean ->
@@ -510,6 +507,20 @@ internal object OptionRows {
         return Bound(row) { show(it as OptionMenu) }
     }
 
+    /** A row of a list in a dialog: [title] and an X, which [remove] names for screen readers and in its tooltip. */
+    fun removableRow(context: Context, title: String, remove: String, onRemove: (View) -> Unit): View {
+        val button = iconButton(context, R.drawable.ic_close, remove)
+        return Row(context, button).apply {
+            show(OptionLabel(title, ""))
+            // The row is no control: its title and its X are heard on their own.
+            contentDescription = null
+            minimumHeight = dp(context, OptionField.HEIGHT_DP)
+            // The X's glyph, 12 dp inside its button, is as far from the row's end as the title from its start.
+            setPadding(dp(context, 20), dp(context, 4), dp(context, 8), dp(context, 4))
+            button.setOnClickListener { onRemove(this) }
+        }
+    }
+
     /** A row that opens a dialog or a page in Shrimpl: one button, with what [OptionOpener.end] says at its end. */
     private fun openerRow(context: Context, first: OptionOpener, onChanged: () -> Unit, onDialog: (Dialog) -> Unit): Bound {
         var option = first
@@ -519,7 +530,6 @@ internal object OptionRows {
             setStroke(dp(context, 1), color(context, com.google.android.material.R.attr.colorOutlineVariant))
         }
         val trailing = when (val end = first.end) {
-            OptionOpener.End.None -> null
             is OptionOpener.End.Icon -> icon(context, end.icon, com.google.android.material.R.attr.colorOnSurface)
             is OptionOpener.End.Swatch -> ImageView(context).apply { setImageDrawable(swatch) }
         }
@@ -709,12 +719,14 @@ internal object OptionRows {
 
     // ----- Shared parts -----
 
+    fun iconButton(context: Context, @DrawableRes icon: Int, @StringRes label: Int): MaterialButton = iconButton(context, icon, context.getString(label))
+
     /** An icon-only button: a 48 dp target whose [label] is its tooltip and what screen readers hear. */
-    fun iconButton(context: Context, @DrawableRes icon: Int, label: Int): MaterialButton =
+    private fun iconButton(context: Context, @DrawableRes icon: Int, label: String): MaterialButton =
         MaterialButton(context, null, com.google.android.material.R.attr.materialIconButtonStyle).apply {
             setIconResource(icon)
-            contentDescription = context.getString(label)
-            tooltipText = contentDescription
+            contentDescription = label
+            tooltipText = label
         }
 
     /**

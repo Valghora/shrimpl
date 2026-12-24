@@ -169,9 +169,9 @@ binary translation) on any device.
 
   | Role | Corners | Used for |
   |---|---|---|
-  | Input | 12 dp | text fields |
-  | Search | fully round | the website field on Create (R3.1) |
-  | Control | fully round | buttons with a container: New app, Create, Save, Update all, Fix all, row buttons, the search button, buttons in sheets and settings |
+  | Input | 12 dp | password fields |
+  | Search | fully round | every other text field (R3.1) |
+  | Control | fully round | buttons with a container: New app, Create, Save, Update all, Fix all, row buttons, the round button beside a text field, buttons in sheets and settings |
   | (chips) | Material's 8 dp | chips |
   | Item | 20 dp outside, 4 dp where grouped items meet | home tiles, settings groups |
   | Row | fully round | a home row's press, hover and selection highlight (R2.1) |
@@ -343,7 +343,7 @@ binary translation) on any device.
 - R3.1 Address.
   - A Website field (URI keyboard, `https://` assumed without a scheme) with a search button beside
     it; the IME action searches too.
-  - Text fields everywhere are filled, with Input corners (the website field a Search pill, R1.5) and
+  - Text fields everywhere are filled, Search pills (password fields have Input corners, R1.5), with 16 sp text and
     no outline; typing draws a primary edge, an error a red one with the message below. A field keeps
     one height whether its label rests in it or sits above the text, so a dialog never resizes when
     its field is focused.
@@ -382,7 +382,15 @@ binary translation) on any device.
     a bolt, Window a browser window, Permissions a shield; in Settings, Installation has a download
     arrow, Signing a key and About an info circle.
   - Each item shows its value (summary, switch, menu value or color swatch); text, color, domain and
-    window size values open dialogs. Nothing is collapsed.
+    window size values open dialogs. Nothing is collapsed. A text, domain or window size item ends in a chevron.
+  - The dialogs of text, domains and window sizes have their fields under the title, then Cancel and Okay. They
+    share one width, whatever they hold: 560 dp, or 24 dp from the window's sides (docs/WINDOW_SIZES.md). A window
+    size has two fields, width and height, side by side.
+  - The domains dialog says what the domains are for, then has a field that adds one, with a round tonal add button
+    beside it as on Create (R3.1), off while the field is blank; the keyboard's Done adds too, and Okay adds
+    what is still in the field. Under it the domains are a group of items (Item corners, 3 dp apart, 56 dp tall
+    as the field is), each with an X that removes it and names it to a screen reader. Keyboard focus moves to the
+    field after adding, and to a neighboring X after removing.
   - The color dialog has three tabs in a connected button group (one choice, each button read as a
     radio button), opening on Hues: Hues, hue across and white through the full color to black down;
     Grid, 12 by 10 swatches, grays on top and then each hue from pale to deep, read by name and shade

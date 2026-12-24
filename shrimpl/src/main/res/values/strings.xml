@@ -233,7 +233,7 @@
     <string name="section_window">Window</string>
     <string name="window_size">%1$s × %2$s dp</string>
     <string name="field_hex">Hex</string>
-    <string name="field_domains_detail">Links to these domains and their subdomains open in the app; others open in the browser. Select a domain to remove it.</string>
+    <string name="field_domains_detail">Links to these domains and their subdomains open in the app; others open in the browser.</string>
     <string name="action_ok">Okay</string>
     <string name="install_method">Method</string>
     <string name="install_shevery_detail">Installs silently through Shizuku/Shevery</string>

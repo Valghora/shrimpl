@@ -44,7 +44,7 @@ class ContextMenuTest {
             val maxWidth = (280 * context.resources.displayMetrics.density).toInt()
             assertTrue("the menu is ${options.visibleBounds.width()} px wide", options.visibleBounds.width() <= maxWidth)
             options.click()
-            val page = By.descStartsWith("${context.getString(R.string.option_section_page)}, ")
+            val page = optionRow(context.getString(R.string.option_section_page))
             assertTrue("App options didn't open", device.wait(Until.hasObject(page), 10_000))
             closeAppOptions(scenario)
         }
@@ -63,7 +63,7 @@ class ContextMenuTest {
                 requireNotNull(device.findObject(By.desc("More options"))) { "no App options and no more items" }.click()
             }
             requireNotNull(device.wait(Until.findObject(settings), 5_000)) { "no App options in the text menu" }.click()
-            assertTrue("App options didn't open", device.wait(Until.hasObject(By.descStartsWith("${context.getString(R.string.option_section_page)}, ")), 10_000))
+            assertTrue("App options didn't open", device.wait(Until.hasObject(optionRow(context.getString(R.string.option_section_page))), 10_000))
             closeAppOptions(scenario)
         }
     }

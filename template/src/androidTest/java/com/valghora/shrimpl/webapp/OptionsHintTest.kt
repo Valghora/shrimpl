@@ -12,8 +12,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The App options hint (docs/TEMPLATE_SPEC.md T5.8): a card with a lightbulb shows at the top after
- * the first page loads, and once dealt with it doesn't show again. It doesn't use
+ * The App options hint (docs/TEMPLATE_SPEC.md T5.8): a card with a lightbulb shows after the
+ * first page loads, at the bottom of a small window and the top of a larger one, and once dealt with it doesn't show again. It doesn't use
  * [PageDriver], which deals with the hint.
  */
 @RunWith(AndroidJUnit4::class)
@@ -39,6 +39,29 @@ class OptionsHintTest {
                 assertFalse("the hint showed again", device.wait(Until.hasObject(hint), 15_000))
             }
         } finally {
+            SessionPrefs(context).optionsHintSeen = true
+        }
+    }
+
+    @Test
+    fun theHintIsAtTheBottomOfASmallWindowAndTheTopOfALargerOne() {
+        SessionPrefs(context).optionsHintSeen = false
+        try {
+            // Before the app starts: the hint's own sizes are in the density it was made in.
+            device.executeShellCommand("wm density 160")
+            device.executeShellCommand("wm size 411x891")
+            ActivityScenario.launch(MainActivity::class.java).use {
+                answerPermissionPrompt("^allow$", 5_000)
+                assertTrue("the hint didn't show", device.wait(Until.hasObject(hint), 30_000))
+                fun center() = device.findObject(hint)?.visibleCenter?.y
+                awaitUntil("the hint at the bottom", 10_000) { center()?.let { it > 891 / 2 && it < 891 } == true }
+                // The window resizes without a new activity, and the hint moves in place.
+                device.executeShellCommand("wm size 881x1015")
+                awaitUntil("the hint at the top", 10_000) { center()?.let { it < 1015 / 2 } == true }
+            }
+        } finally {
+            device.executeShellCommand("wm size reset")
+            device.executeShellCommand("wm density reset")
             SessionPrefs(context).optionsHintSeen = true
         }
     }

@@ -1,23 +1,17 @@
 package com.valghora.shrimpl.webapp
 
+import android.app.Dialog
 import android.content.Context
-import android.content.res.ColorStateList
-import android.graphics.Color
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipDrawable
-import com.google.android.material.chip.ChipGroup
+import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.shape.MaterialShapeDrawable
-import com.google.android.material.shape.ShapeAppearanceModel
-import com.google.android.material.textfield.TextInputEditText
-import com.google.android.material.textfield.TextInputLayout
 import com.valghora.shrimpl.core.profile.WindowSize
 import com.valghora.shrimpl.webapp.OptionRows.dp
 
@@ -29,65 +23,89 @@ import com.valghora.shrimpl.webapp.OptionRows.dp
 internal object OptionDialogs {
     /** One text field, labelled as the dialog is. */
     fun text(context: Context, title: String, value: String, uri: Boolean, onDone: (String) -> Unit): AlertDialog {
-        val field = field(context, title, value, InputType.TYPE_CLASS_TEXT or if (uri) InputType.TYPE_TEXT_VARIATION_URI else InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
-        return dialog(context, title, listOf(field)) { onDone(field.text.trim()) }
+        val field = OptionField(context, title, value, InputType.TYPE_CLASS_TEXT or if (uri) InputType.TYPE_TEXT_VARIATION_URI else InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        return dialog(context, title, listOf(field.view)) { onDone(field.text.trim()) }
     }
 
     /** A window size: its width and its height, side by side. A field that isn't a number is 0, which no window size may be. */
     fun size(context: Context, title: String, size: WindowSize, onDone: (WindowSize) -> Unit): AlertDialog {
-        val width = field(context, context.getString(R.string.option_width_dp), size.width.toString(), InputType.TYPE_CLASS_NUMBER)
-        val height = field(context, context.getString(R.string.option_height_dp), size.height.toString(), InputType.TYPE_CLASS_NUMBER)
+        val width = OptionField(context, context.getString(R.string.option_width_dp), size.width.toString(), InputType.TYPE_CLASS_NUMBER)
+        val height = OptionField(context, context.getString(R.string.option_height_dp), size.height.toString(), InputType.TYPE_CLASS_NUMBER)
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(width, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(height, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(context, 12) })
+            addView(width.view, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(height.view, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(context, 12) })
         }
         return dialog(context, title, listOf(row)) { onDone(WindowSize(width.text.toIntOrNull() ?: 0, height.text.toIntOrNull() ?: 0)) }
     }
 
-    /** The app's domains: a chip each, whose selection removes it, and a field that adds one. A domain still in the field is added by Okay. */
+    /** The app's domains: a field that adds one, over a row each with an X that removes it. A domain still in the field is added by Okay. */
     fun domains(context: Context, title: String, initial: List<String>, onDone: (List<String>) -> Unit): AlertDialog {
-        var domains = initial
-        val chips = ChipGroup(context).apply { chipSpacingHorizontal = dp(context, 8) }
-        fun show() {
-            chips.removeAllViews()
-            domains.forEach { domain ->
-                chips.addView(chip(context, domain) {
-                    domains = domains - domain
-                    show()
-                })
-            }
-            chips.isVisible = domains.isNotEmpty()
+        val field = OptionField(context, context.getString(R.string.option_add_domain), "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        var domains = emptyList<String>()
+        val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        fun shape() {
+            OptionRows.shapeItems(rows, com.google.android.material.R.attr.colorSurfaceContainerHighest)
+            rows.isVisible = domains.isNotEmpty()
         }
-        show()
-        val field = field(context, context.getString(R.string.option_add_domain), "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
-        fun add() {
-            val domain = field.text.trim().lowercase().removePrefix("https://").removePrefix("http://").substringBefore('/')
-            if (domain.isNotEmpty() && domain !in domains) domains = domains + domain
+        fun remove(row: View, domain: String) {
+            val index = rows.indexOfChild(row)
+            val focused = row.hasFocus()
+            domains = domains - domain
+            rows.removeView(row)
+            shape()
+            // The X is gone, and would leave keyboard focus nowhere.
+            if (focused) (rows.getChildAt(minOf(index, rows.childCount - 1)) ?: field.edit).requestFocus()
+        }
+        fun add(domain: String) {
+            if (domain.isEmpty() || domain in domains) return
+            domains = domains + domain
+            rows.addView(OptionRows.removableRow(context, domain, context.getString(R.string.option_remove_domain, domain)) { remove(it, domain) })
+            shape()
+        }
+        fun addTyped() = add(field.text.trim().lowercase().removePrefix("https://").removePrefix("http://").substringBefore('/'))
+        initial.forEach(::add)
+        shape()
+        fun takeTyped() {
+            // The button is off once the field is empty, and would leave keyboard focus nowhere.
+            field.edit.requestFocus()
+            addTyped()
             field.text = ""
-            show()
+        }
+        val button = OptionField.roundButton(context).apply {
+            setIconResource(R.drawable.ic_zoom_in)
+            contentDescription = context.getString(R.string.action_add)
+            tooltipText = contentDescription
+            isEnabled = false
+            setOnClickListener { takeTyped() }
         }
         field.edit.imeOptions = EditorInfo.IME_ACTION_DONE
         field.edit.setOnEditorActionListener { _, _, _ ->
-            add()
+            takeTyped()
             true
         }
-        field.input.apply {
-            endIconMode = TextInputLayout.END_ICON_CUSTOM
-            setEndIconDrawable(R.drawable.ic_zoom_in)
-            setEndIconContentDescription(R.string.action_add)
-            setEndIconOnClickListener { add() }
-        }
+        field.edit.doAfterTextChanged { button.isEnabled = field.text.isNotBlank() }
         val explanation = OptionRows.text(
             context, context.getString(R.string.option_domains_detail), com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true,
         )
-        return dialog(context, title, listOf(explanation, chips, field)) {
-            add()
+        return dialog(context, title, listOf(explanation, field.beside(button), rows)) {
+            addTyped()
             onDone(domains)
         }
     }
 
-    /** A dialog of [parts], 12 dp apart, under [title]; [onOkay] runs when Okay is selected. */
+    /**
+     * Gives [dialog] the width of Shrimpl's (docs/WINDOW_SIZES.md), whatever it holds: Material's widest, or
+     * the window's less a margin. Once it shows, and again as the window resizes.
+     */
+    fun fit(dialog: Dialog) {
+        val context = dialog.context
+        // Material draws the dialog a margin in from each side of its window.
+        val width = minOf(WIDTH_DP + 2 * MARGIN_DP, context.resources.configuration.screenWidthDp)
+        dialog.window?.setLayout(dp(context, width), ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
+    /** A dialog of [parts], 16 dp apart, under [title], which scroll in a short window; [onOkay] runs when Okay is selected. */
     private fun dialog(context: Context, title: String, parts: List<View>, onOkay: () -> Unit): AlertDialog {
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -95,63 +113,20 @@ internal object OptionDialogs {
             setPadding(side, dp(context, 16), side, 0)
             parts.forEachIndexed { index, part ->
                 addView(part, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    if (index > 0) topMargin = dp(context, 12)
+                    if (index > 0) topMargin = dp(context, 16)
                 })
             }
         }
         return MaterialAlertDialogBuilder(context)
             .setTitle(title)
-            .setView(column)
+            .setView(ScrollView(context).apply { addView(column) })
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.action_okay) { _, _ -> onOkay() }
             .show()
+            .also(::fit)
     }
 
-    /**
-     * Shrimpl's text field (docs/SHRIMPL_SPEC.md R3.1) in a dialog: filled with surface container highest,
-     * 12 dp corners, no line under it, and a primary edge while it has focus.
-     */
-    private class Field(context: Context, label: String, value: String, type: Int) : LinearLayout(context) {
-        val input = TextInputLayout(context, null, com.google.android.material.R.attr.textInputFilledStyle).apply {
-            hint = label
-            boxBackgroundColor = OptionRows.color(context, com.google.android.material.R.attr.colorSurfaceContainerHighest)
-            val corner = dp(context, CORNER_DP).toFloat()
-            setBoxCornerRadii(corner, corner, corner, corner)
-            boxStrokeWidth = 0
-            boxStrokeWidthFocused = 0
-        }
-        val edit = TextInputEditText(input.context).apply {
-            inputType = type
-            setText(value)
-        }
-        private val edge = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(context, CORNER_DP).toFloat()).build()).apply {
-            fillColor = ColorStateList.valueOf(Color.TRANSPARENT)
-            setStroke(dp(context, 2).toFloat(), OptionRows.color(context, androidx.appcompat.R.attr.colorPrimary))
-        }
-
-        var text: String
-            get() = edit.text?.toString().orEmpty()
-            set(value) = edit.setText(value)
-
-        init {
-            input.addView(edit)
-            addView(input, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            edit.setOnFocusChangeListener { _, focused -> foreground = if (focused) edge else null }
-        }
-    }
-
-    private fun field(context: Context, label: String, value: String, type: Int) = Field(context, label, value, type)
-
-    /** A domain's chip: an outlined input chip with a decorative X, the whole of it the button that removes the domain. */
-    private fun chip(context: Context, domain: String, onRemove: () -> Unit) = Chip(context).apply {
-        setChipDrawable(ChipDrawable.createFromAttributes(context, null, 0, com.google.android.material.R.style.Widget_Material3_Chip_Input))
-        text = domain
-        isCheckable = false
-        isCloseIconVisible = true
-        contentDescription = context.getString(R.string.option_remove_domain, domain)
-        setOnClickListener { onRemove() }
-        setOnCloseIconClickListener { onRemove() }
-    }
-
-    private const val CORNER_DP = 12
+    /** Material's widest dialog, and the space at its sides in a narrower window. */
+    private const val WIDTH_DP = 560
+    private const val MARGIN_DP = 24
 }

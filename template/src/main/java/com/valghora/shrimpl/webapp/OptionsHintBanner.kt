@@ -12,11 +12,12 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
+import com.valghora.shrimpl.core.OptionsLayout
 import com.google.android.material.R as MaterialR
 
 /**
- * The App options hint (docs/TEMPLATE_SPEC.md T5.8): a rounded Material card floating over the top of
- * the page, in the device's theme only, never the site's or the header's colors. A lightbulb in the
+ * The App options hint (docs/TEMPLATE_SPEC.md T5.8): a rounded Material card floating over the page, at
+ * its bottom in a window that App options would fill and at its top in a larger one, in the device's theme only, never the site's or the header's colors. A lightbulb in the
  * theme's primary color starts the row, the hint follows, and Okay ends it. [onOkay] runs when Okay is
  * selected.
  */
@@ -74,18 +75,25 @@ class OptionsHintBanner(
     val isShowing: Boolean get() = view.parent != null
 
     /**
-     * Floats the banner [MARGIN_DP] in from the top and sides of the area below the system bars, centred
-     * once the window is wider than [MAX_WIDTH_DP].
+     * Floats the banner [MARGIN_DP] in from the edges of the area between the system bars, centred once
+     * the window is wider than [MAX_WIDTH_DP].
      */
     fun show() {
         if (isShowing) return
-        val params = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.CENTER_HORIZONTAL,
-        )
-            .apply { setMargins(dp(MARGIN_DP), dp(MARGIN_DP), dp(MARGIN_DP), 0) }
+        val params = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT)
+        params.setMargins(dp(MARGIN_DP), dp(MARGIN_DP), dp(MARGIN_DP), dp(MARGIN_DP))
         root.addView(view, params)
+        place()
+    }
+
+    /** Moves the banner to the bottom or the top, as the window's size now calls for. */
+    fun place() {
+        if (!isShowing) return
+        val window = context.resources.configuration
+        val atBottom = OptionsLayout.of(window.screenWidthDp, window.screenHeightDp) == OptionsLayout.FULL_WINDOW
+        val params = view.layoutParams as FrameLayout.LayoutParams
+        params.gravity = (if (atBottom) Gravity.BOTTOM else Gravity.TOP) or Gravity.CENTER_HORIZONTAL
+        view.layoutParams = params
     }
 
     fun dismiss() {

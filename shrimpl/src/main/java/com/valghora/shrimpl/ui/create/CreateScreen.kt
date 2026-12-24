@@ -247,7 +247,6 @@ private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, padding:
                     onValueChange = model::setUrl,
                     label = stringResource(R.string.field_website),
                     placeholder = "example.com",
-                    shape = AppShapes.Search,
                     enabled = !busy,
                     isError = invalid,
                     supportingText = if (invalid) stringResource(R.string.search_invalid_url) else null,

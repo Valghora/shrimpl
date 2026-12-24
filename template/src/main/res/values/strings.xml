@@ -48,22 +48,20 @@
 
     <!-- App options (TEMPLATE_SPEC T5.8), which users see as Settings. Descriptions are the edit page's (SHRIMPL_SPEC R1.6): a switch's says what it does when on. -->
     <string name="app_options">Settings</string>
-    <!-- Its categories, each with a summary. -->
+    <!-- Its categories. -->
     <string name="option_section_general">General</string>
-    <string name="option_section_general_summary">Changes the name and icon</string>
     <string name="option_section_page">Page</string>
-    <string name="option_section_page_summary">Changes how the site looks</string>
     <string name="option_section_blocking">Blocking</string>
-    <string name="option_section_blocking_summary">Blocks ads, banners and elements</string>
     <string name="option_section_menu">Menu</string>
-    <string name="option_section_menu_summary">Changes the context menu</string>
     <string name="option_section_permissions">Permissions</string>
-    <string name="option_section_permissions_summary">Chooses what the site can ask for</string>
     <string name="option_section_power">Power</string>
-    <string name="option_section_power_summary">Chooses when the site runs</string>
     <string name="option_section_window">Window</string>
-    <string name="option_section_window_summary">Sets the window sizes</string>
     <string name="option_section_empty">There are no settings here yet</string>
+    <!-- Its search. -->
+    <string name="action_search">Search</string>
+    <string name="action_clear">Clear</string>
+    <string name="search_results">Search results</string>
+    <string name="search_empty">No settings found</string>
     <!-- Settings that need a rebuild (TEMPLATE_SPEC T5.13): the legend's words, which a screen reader also hears on the settings and categories marked, and the buttons of the changes waiting; %1$d is how many. -->
     <string name="rebuild_required">Requires app rebuild</string>
     <string name="rebuild_waiting">Waiting for rebuild</string>
@@ -104,7 +102,7 @@
     <string name="option_name">Name</string>
     <string name="option_address">Address</string>
     <string name="option_domains">Domains</string>
-    <string name="option_domains_detail">Links to these domains and their subdomains open in the app; others open in the browser. Select a domain to remove it.</string>
+    <string name="option_domains_detail">Links to these domains and their subdomains open in the app; others open in the browser.</string>
     <string name="option_add_domain">Add a domain</string>
     <string name="option_remove_domain">Remove %1$s</string>
     <string name="option_icon">Icon</string>

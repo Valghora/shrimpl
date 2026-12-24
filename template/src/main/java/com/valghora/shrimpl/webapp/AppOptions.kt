@@ -3,7 +3,6 @@ package com.valghora.shrimpl.webapp
 import android.app.Dialog
 import android.content.Context
 import android.os.Bundle
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.graphics.toColorInt
 import androidx.core.os.bundleOf
@@ -62,6 +61,8 @@ class AppOptions(private val context: Context, private val prefs: SessionPrefs, 
     /** The profile once the waiting changes are in it. */
     private val wanted: Profile get() = prefs.waiting.applyTo(profile)
 
+    override val appName: String get() = profile.name
+
     override val waiting: Int get() = if (app.shrimplInstalled) prefs.waiting.options.size else 0
 
     override fun discard() {
@@ -86,12 +87,11 @@ class AppOptions(private val context: Context, private val prefs: SessionPrefs, 
         val changed = prefs.waiting.options
         val available = app.options.groupBy { it.group }
         return AppOptionGroup.entries.map { group ->
-            val (title, icon, summary) = group.words()
+            val (title, icon) = group.words()
             val options = available[group].orEmpty()
             OptionCategory(
                 context.getString(title),
                 icon,
-                context.getString(summary),
                 options.map { option(it, errors) },
                 waiting = options.any { it in changed },
                 needsShrimpl = !app.shrimplInstalled && options.any { it.rebuild || (it == AppOption.CUSTOM_HEADER_COLOR && profile.headerMode == HeaderMode.CUSTOM) },
@@ -99,15 +99,14 @@ class AppOptions(private val context: Context, private val prefs: SessionPrefs, 
         }
     }
 
-    private fun AppOptionGroup.words(): Triple<Int, Int, Int> = when (this) {
-        AppOptionGroup.GENERAL -> Triple(R.string.option_section_general, R.drawable.ic_section_identity, R.string.option_section_general_summary)
-        AppOptionGroup.PAGE -> Triple(R.string.option_section_page, R.drawable.ic_section_page, R.string.option_section_page_summary)
-        AppOptionGroup.BLOCKING -> Triple(R.string.option_section_blocking, R.drawable.ic_section_blocking, R.string.option_section_blocking_summary)
-        AppOptionGroup.MENU -> Triple(R.string.option_section_menu, R.drawable.ic_section_menu, R.string.option_section_menu_summary)
-        AppOptionGroup.PERMISSIONS ->
-            Triple(R.string.option_section_permissions, R.drawable.ic_section_permissions, R.string.option_section_permissions_summary)
-        AppOptionGroup.POWER -> Triple(R.string.option_section_power, R.drawable.ic_section_power, R.string.option_section_power_summary)
-        AppOptionGroup.WINDOW -> Triple(R.string.option_section_window, R.drawable.ic_section_window, R.string.option_section_window_summary)
+    private fun AppOptionGroup.words(): Pair<Int, Int> = when (this) {
+        AppOptionGroup.GENERAL -> R.string.option_section_general to R.drawable.ic_section_identity
+        AppOptionGroup.PAGE -> R.string.option_section_page to R.drawable.ic_section_page
+        AppOptionGroup.BLOCKING -> R.string.option_section_blocking to R.drawable.ic_section_blocking
+        AppOptionGroup.MENU -> R.string.option_section_menu to R.drawable.ic_section_menu
+        AppOptionGroup.PERMISSIONS -> R.string.option_section_permissions to R.drawable.ic_section_permissions
+        AppOptionGroup.POWER -> R.string.option_section_power to R.drawable.ic_section_power
+        AppOptionGroup.WINDOW -> R.string.option_section_window to R.drawable.ic_section_window
     }
 
     /** [option] as it is set, or as it will be once rebuilt, with what a change does. */
@@ -223,12 +222,11 @@ class AppOptions(private val context: Context, private val prefs: SessionPrefs, 
         return OptionMenu(label(option, title, details[selected]), labels.map(context::getString), selected) { live(change(values[it])) }
     }
 
-    private fun dialog(label: OptionLabel, @DrawableRes end: Int? = R.drawable.ic_chevron_right, show: (Context, () -> Unit) -> Dialog) =
-        OptionOpener(label, end?.let(OptionOpener.End::Icon) ?: OptionOpener.End.None, show)
+    private fun dialog(label: OptionLabel, show: (Context, () -> Unit) -> Dialog) = OptionOpener(label, OptionOpener.End.Icon(R.drawable.ic_chevron_right), show)
 
     private fun text(option: AppOption, @StringRes title: Int, value: String, error: String?, uri: Boolean = false, change: (Profile, String) -> Profile): OptionOpener {
         val name = context.getString(title)
-        return dialog(label(option, name, value, error), end = null) { context, done ->
+        return dialog(label(option, name, value, error)) { context, done ->
             OptionDialogs.text(context, name, value, uri) { typed ->
                 queue { change(it, typed) }
                 done()

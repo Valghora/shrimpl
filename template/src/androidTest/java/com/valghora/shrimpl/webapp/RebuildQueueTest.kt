@@ -102,7 +102,7 @@ class RebuildQueueTest {
     }
 
     private fun row(title: Int): UiObject2 = context.getString(title).let { name ->
-        requireNotNull(device.wait(Until.findObject(By.descStartsWith("$name, ")), 10_000)) { "$name isn't on screen" }
+        requireNotNull(device.wait(Until.findObject(optionRow(name)), 10_000)) { "$name isn't on screen" }
     }
 
     private fun awaitMark(title: Int, mark: String) = awaitUntil("${context.getString(title)} to say $mark", 10_000) { row(title).contentDescription.endsWith(", $mark") }
@@ -162,6 +162,30 @@ class RebuildQueueTest {
     }
 
     @Test
+    fun domainsAreAddedAndRemovedInTheirDialog() = withOptions {
+        val before = WebApp.profile.internalDomains
+        openAppOptionsCategory(R.string.option_section_general)
+        row(R.string.option_domains).click()
+        val add = By.desc(context.getString(R.string.action_add))
+        fun remove(domain: String) = By.desc(context.getString(R.string.option_remove_domain, domain))
+        assertFalse("Add is on with nothing typed", requireNotNull(device.wait(Until.findObject(add), 10_000)) { "no Add" }.isEnabled)
+        val field = requireNotNull(device.findObject(By.clazz(android.widget.EditText::class.java))) { "no field" }
+        // Material's dialog is drawn 24 dp in from its window, and its contents 24 dp in from that.
+        assertEquals("the dialog isn't 24 dp from the window's side", 48, field.visibleBounds.left)
+        field.text = "https://Added.example/page"
+        assertTrue("Add stayed off", device.wait(Until.hasObject(By.copy(add).enabled(true)), 10_000))
+        device.findObject(add).click()
+        assertTrue("the domain wasn't added", device.wait(Until.hasObject(remove("added.example")), 10_000))
+        requireNotNull(device.findObject(remove(before.first()))) { "no X for ${before.first()}" }.click()
+        assertTrue("the domain wasn't removed", device.wait(Until.gone(remove(before.first())), 10_000))
+        // One still in the field goes with Okay.
+        device.findObject(By.clazz(android.widget.EditText::class.java)).text = "typed.example"
+        tapText(context.getString(R.string.action_okay))
+        awaitMark(R.string.option_domains, waiting)
+        assertEquals(before.drop(1) + listOf("added.example", "typed.example"), prefs.waiting.internalDomains)
+    }
+
+    @Test
     fun anErrorShowsInItsRowAndHoldsTheRebuildBack() = withOptions {
         openAppOptionsCategory(R.string.option_section_general)
         row(R.string.option_name).click()
@@ -191,16 +215,37 @@ class RebuildQueueTest {
     }
 
     @Test
+    fun okayHidesTheNoticeUntilAppOptionsOpensAgain() {
+        app.shrimplInstalled = false
+        val notice = context.getString(R.string.rebuild_needs_shrimpl)
+        withOptions {
+            openAppOptionsCategory(R.string.option_section_permissions)
+            assertTrue("no notice", awaitText(notice))
+            tapText(context.getString(R.string.action_okay))
+            assertTrue("Okay didn't hide the notice", device.wait(Until.gone(By.text(notice)), 10_000))
+            assertFalse("Microphone can be changed", row(R.string.option_microphone).isEnabled)
+            device.pressBack()
+            openAppOptionsCategory(R.string.option_section_window)
+            row(R.string.option_window_default)
+            assertFalse("the notice is back on another category", device.hasObject(By.text(notice)))
+        }
+        withOptions {
+            openAppOptionsCategory(R.string.option_section_permissions)
+            assertTrue("no notice once App options opened again", awaitText(notice))
+        }
+    }
+
+    @Test
     fun theTitleShrinksAsThePageScrolls() = withOptions(height = 480) {
         openAppOptionsCategory(R.string.option_section_page)
         val name = context.getString(R.string.option_section_page)
         // The categories have a row of the same name; only a page's title is a heading.
-        fun find() = find { it is TextView && it.text.toString() == name && ViewCompat.isAccessibilityHeading(it) } as TextView?
+        fun find() = find { it is TextView && it.isShown && it.text.toString() == name && ViewCompat.isAccessibilityHeading(it) } as TextView?
         awaitUntil("the page's title", 10_000) { find() != null }
         fun title() = requireNotNull(find()) { "no title" }
         val large = title().textSize
         val center = title().let { it.top + it.height / 2f }
-        val scroll = requireNotNull(find { it is NestedScrollView }) as NestedScrollView
+        val scroll = requireNotNull(find { it is NestedScrollView && it.isShown }) as NestedScrollView
         instrumentation.runOnMainSync { scroll.scrollTo(0, 56) }
         instrumentation.waitForIdleSync()
         assertEquals("not Shrimpl's sizes", 32f to 22f, large to title().textSize)
@@ -223,7 +268,7 @@ class RebuildQueueTest {
             awaitClearOfTheFade("the $name category", FADE) { scroll ->
                 scroll.scrollTo(0, 0)
                 // What a view that gets focus asks of the page it scrolls in.
-                scroll.first { it.contentDescription?.startsWith("$name, ") == true }?.also { it.requestRectangleOnScreen(Rect(0, 0, it.width, it.height), true) }
+                scroll.first { it.contentDescription?.toString() == name }?.also { it.requestRectangleOnScreen(Rect(0, 0, it.width, it.height), true) }
             }
             openAppOptionsCategory(section)
             awaitClearOfTheFade("the settings of $name", FADE)
@@ -243,9 +288,9 @@ class RebuildQueueTest {
     private fun awaitClearOfTheFade(what: String, least: Int, show: (NestedScrollView) -> View? = ::scrollToEnd) {
         awaitUntil("$what to be clear of the fade", 10_000) {
             var clear = false
-            val scroll = find { it is NestedScrollView } as NestedScrollView?
+            val scroll = find { it is NestedScrollView && it.isShown } as NestedScrollView?
             instrumentation.runOnMainSync {
-                val frame = generateSequence(scroll?.parent) { it.parent }.filterIsInstance<FrameLayout>().firstOrNull { it.childCount == 2 }
+                val frame = generateSequence(scroll?.parent) { it.parent }.filterIsInstance<FrameLayout>().firstOrNull { it.childCount == 2 && it.getChildAt(0) is FrameLayout }
                 val floating = frame?.getChildAt(1)
                 if (scroll != null && floating != null && floating.isShown && floating.height >= least) {
                     clear = show(scroll)?.let { bottomOnScreen(it) <= bottomOnScreen(floating) - floating.height } == true

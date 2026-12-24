@@ -19,6 +19,45 @@
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:backgroundDimEnabled">true</item>
         <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+        <!-- The keyboard's height reaches it as insets, and the page stays where it is. -->
+        <item name="android:windowSoftInputMode">adjustResize</item>
+        <item name="materialIconButtonStyle">@style/Widget.Wrapper.IconButton</item>
+        <item name="materialIconButtonFilledTonalStyle">@style/Widget.Wrapper.IconButton.Tonal</item>
+    </style>
+
+    <!-- T5.8: icon buttons as Shrimpl's, with 24 dp icons in 40 dp, and the back arrow and X in the
+         title's color. Material's own are 20 dp, and in the primary color. -->
+    <style name="Widget.Wrapper.IconButton" parent="Widget.Material3.Button.IconButton">
+        <item name="android:paddingLeft">8dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingRight">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="iconSize">24dp</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="Widget.Wrapper.IconButton.Tonal" parent="Widget.Material3.Button.IconButton.Filled.Tonal">
+        <item name="android:paddingLeft">8dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingRight">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="iconSize">24dp</item>
+    </style>
+
+    <!-- App options' search button (T5.8): a tonal icon button that fills its 56 dp. -->
+    <style name="ThemeOverlay.Wrapper.SearchButton" parent="">
+        <item name="materialIconButtonFilledTonalStyle">@style/Widget.Wrapper.SearchButton</item>
+    </style>
+
+    <style name="Widget.Wrapper.SearchButton" parent="Widget.Wrapper.IconButton.Tonal">
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingTop">16dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:paddingBottom">16dp</item>
     </style>
 
     <!-- T6.21: what the WebView reports to the page as prefers-color-scheme, for the app's Dark mode;

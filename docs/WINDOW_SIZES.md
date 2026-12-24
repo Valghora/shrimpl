@@ -20,7 +20,9 @@ title bar included.
 | Exception: shorter than 480 (a phone on its side) | By width, as above | Bottom sheet, up to the status bar | Fills the window, one page at a time |
 
 Small dialogs (Uninstall, passwords, the color picker) are Material's own dialogs at every size, at
-most 560 wide.
+most 560 wide. Those that edit a setting's text, domains or window size, in Shrimpl and in a web app, are always 560
+wide, or 24 from the window's sides where it is narrower, so one is never wider than the next (`SettingDialog`,
+`OptionDialogs.fit`).
 
 ## Thresholds
 
@@ -61,8 +63,10 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | Space around the popup | at least 56, so a new 1280 × 800 window shows two panes about 648 tall | `POPUP_MARGIN_DP` |
 | Two panes: border and divider | 16 and 24, in the lighter color; the panes are darker cards with 16 corners, as Shrimpl's are | `PANE_BORDER_DP`, `PANE_GAP_DP`, `PANE_RADIUS_DP` |
 | Two panes: categories | 328 wide; the settings take the other 656 | `CATEGORIES_WIDTH_DP` |
+| Search, over the categories | 56 tall, as Shrimpl's New app page has it: a pill and, 8 after it, a round button; 16 above the categories | `OptionSearchField` |
 | Filling the window | the page is at most 924 wide, 16 side margins, as Shrimpl's | `PAGE_MAX_WIDTH_DP` |
 | Filling the window: the title | shrinks from 32 to 22 sp over the first 56 of scrolling, as Shrimpl's | `COLLAPSE_DISTANCE_DP` |
+| The hint that App options is in the menu | at most 600 wide, 8 from the edges; at the bottom where App options fills the window, else at the top | `OptionsHintBanner` |
 | Filling the window: the bottom | every page fades out over 56, ending 16 from the bottom, or at the top of Rebuild and Discard while they float there, 16 from the bottom; its end scrolls clear of the fade, which is measured, so large text keeps it | `FADE_DP` |
 
 `OptionsLayout` in `:core` picks the layout from the window's width and height; the other sizes are in
@@ -76,10 +80,12 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 - **Material's dialogs** are at most 560 wide. Popups go past that on purpose (docs/DEVIATIONS.md).
 - **Material's bottom sheets** are at most 640 wide, which Shrimpl keeps. The 56 gap over them is
   Shrimpl's own.
-- **Touch targets** are at least 48, and items of settings at least 72 tall, at every size.
+- **Touch targets** are at least 48, and items of settings at least 72 tall, at every size. The domains in
+  their dialog are 56, as the field over them, so that the dialog stays short.
 
 ## Resizing with something open
 
 - Shrimpl keeps what is open when a resize turns a popup into a sheet or back: the open version of the
   Changelog, the icon chosen, and where a build waits for the user.
 - App options keeps the category on screen. Coming from two panes to one page, it shows that category.
+  A search stays too, with what it finds.
