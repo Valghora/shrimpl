@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings in Android's text menu (TEMPLATE_SPEC T5.5). -->
+    <item name="text_menu_settings" type="id" />
+</resources>

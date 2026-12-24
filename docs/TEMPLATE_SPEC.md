@@ -44,10 +44,10 @@ Constructed with a `ZoomStore`, a `UaStore` and a `SessionConfig` built from the
   numpad +), ZOOM_OUT (Ctrl+- / numpad -), ZOOM_RESET (Ctrl+0 / numpad 0), PRINT (Ctrl+P),
   NEW_WINDOW (`profile.newWindowShortcut`, only with `profile.enableMultiWindow`), or NONE. Modifiers
   must match exactly. RELOAD, PRINT and NEW_WINDOW resolve only when `repeatCount == 0`.
-- d. Context menu actions per hit type, App options first and Hide element last wherever there are
-  any: link → App options, copy link, open link, hide element; image link → App options, copy link,
-  open link, save image, hide element; image → App options, save image, hide element; anything else
-  → none. Empty space (T5.5) → App options, hide element. The menu has no dividers.
+- d. Context menu actions per hit type, Hide element and then App options last wherever there are
+  any: link → copy link, open link, hide element, App options; image link → copy link, open link, save
+  image, hide element, App options; image → save image, hide element, App options; anything else
+  → none. Empty space (T5.5) → hide element, App options.
 - e. Wake state: awake = interactive and any display on and not (`profile.pauseOnPowerSave` and power
   save). Starts awake; emits SLEEP or WAKE only on change.
 - f. User agent: `resolveUa` (user choice > learned desktop > `profile.userAgentMode`; AUTO is
@@ -130,22 +130,27 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   and Window (Reload, Stop loading (Esc), Zoom in, Zoom out, Reset zoom, Print, App options, Context menu (Shift+F10)
   while the app's own menu is on, and New window when enabled).
 - T5.5 Context menu (with `profile.nativeContextMenu`, on by default, set on Shrimpl's edit page and
-  reaching the app as a live setting, T5.9; App options, T5.8, has no switch for it): App options, then Copy link, Open
-  in browser and Save image, per T2d, then Hide element (T5.10), with no dividers. Image links
+  reaching the app as a live setting, T5.9; App options, T5.8, has no switch for it): Copy link, Open
+  in browser and Save image, per T2d, then Hide element (T5.10), then "Settings" (App options) under the
+  menu's only divider, 1 dp in the outline variant color. With only Hide element and Settings there is none. Image links
   copy the anchor's href (`requestFocusNodeHref`), not the image URL.
-  - On empty space it shows App options and Hide element. Android reports a press on text and on empty space
-    alike, so the page decides (`EmptySpaceMenuBridge`): a document-start script on the internal
-    origins hears the `contextmenu` event after the site's own handlers and asks for the menu only
-    when the site showed no menu of its own (`preventDefault`) and the press isn't on text, a
-    selection, a field, a button, media, a link or an image. Text selection and the site's own menus
-    keep every such press.
+  - Every right-click and long-press opens a menu that has Settings. On anything but a link or an image the
+    app's menu has Hide element and Settings: empty space, buttons, video, frames, email links, text
+    with nothing selected. Only another menu takes its place:
+    - Android's text menu, on selected text (a long-press selects the word under it, a button's label too) and in fields, has Settings as its last item (`DesktopWebView`).
+    - The site's own menu. Many sites block the browser's menu (`preventDefault`) and show none, so that
+      alone doesn't count: a document-start script on the internal origins (`PressMenuBridge`) compares
+      what is on screen at a grid of points from the press to 0.3 s after the block, and the site
+      keeps the press only if something changed. A canvas that blocks the menu always keeps it, as what it draws can't be compared.
+  - Where the page can't answer (inside a frame, or on another site's page) the menu opens 0.6 s after the
+    press, once the finger has lifted, unless a menu is open by then.
   - Drawn as Android's own menus (`ContextMenuPopup`): the theme's dynamic colors (T3.1), a 16 dp
     container on the surface container color, as wide as its longest item (112 to 280 dp), 48 dp
     items with 12 dp rounded highlights and a Material Symbols icon each. Long-press, right-click
     and the keyboard open the same popup, at the finger or pointer, kept inside the window;
     `DesktopWebView` hands the system's context menu call to it, and with the menu left to the site
     the call goes on as WebView's own.
-  - The menu key and Shift+F10 open it for the link or image in focus. Arrow keys move, Enter
+  - The menu key and Shift+F10 open it for the link or image in focus, or with Hide element and Settings. Arrow keys move, Enter
     selects, Esc or Back closes; accessibility services hear a pane titled "Context menu".
 - T5.6 Back goes back in the page history while it can (`OnBackPressedCallback` kept in sync in
   `doUpdateVisitedHistory`); full-screen video takes Back first.
@@ -165,13 +170,15 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     10 %) and its changes, on top of the zoom.
   - Pinch zoom on touch (built-in controls, no on-screen buttons) magnifies on top of the zoom, until
     the next page or zoom change.
-- T5.8 App options: the app's own settings, opened by Ctrl+, (once per press, T2c), by
-  "App options" in the app icon's launcher shortcuts, and first in the context menu (T5.5): on links,
+- T5.8 App options: the app's own settings, which users see as "Settings" everywhere (App options is their
+  name in the code and these documents), opened by Ctrl+, (once per press, T2c), by
+  "Settings" in the app icon's launcher shortcuts, and last in the context menu (T5.5): on links,
   images and empty space. The menu never takes a press the page needs.
-  - Two levels: a list of categories titled "App options", then the settings of one category, titled
+  - Two levels: a list of categories titled "Settings", then the settings of one category, titled
     with its name. The categories, in order: Page ("Changes how the site looks"), Blocking ("Blocks ads
-    and app banners") and Hidden elements (T5.11; "4 hidden", or "None"), each with a decorative 24 dp
-    icon: a browser page, a no-entry sign and a crossed-out eye.
+    and app banners"), Menu ("Changes the context menu"; it has no settings yet and says so) and Hidden
+    elements (T5.11; "4 hidden", or "None"), each with a decorative 24 dp
+    icon: a browser page, a no-entry sign, three lines and a crossed-out eye.
   - The window's size picks the layout, never the device type (`OptionsLayout`; the sizes and their
     reasons are in docs/WINDOW_SIZES.md):
 
@@ -192,7 +199,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     a 24 dp divider around two cards on the surface color with 16 dp corners, as Shrimpl's panes are
     (docs/SHRIMPL_SPEC.md R1.1), their items on surface container and the selected category on primary
     container, with its title in bold and heard as selected. Filling the window it is on the surface color
-    with items on surface container, as Shrimpl's settings pages.
+    with items on surface container, as Shrimpl's settings pages. Titles are in the on surface color, as
+    Shrimpl's, and descriptions in the on surface variant color.
   - It looks like Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): the rows are one group of items 3 dp
     apart, the group's outer corners 20 dp and the inner ones 4 dp, each row at least 72 dp tall with its
     title over its description and its control 24 dp after them. The descriptions are the edit page's
@@ -219,7 +227,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - A hint makes it known: once per app, after its first page loads, a rounded Material card floating
     over the top of the page (`OptionsHintBanner`), 8 dp in from the top and sides and at most 600 dp
     wide, centred, in the device's theme only (never the site's or the header's colors): a lightbulb
-    in the theme's primary color, "Right-click or long-press to access live App options from the context menu." beside it,
+    in the theme's primary color, "Right-click or long-press to access app settings from the context menu." beside it,
     and Okay. Screen readers hear the hint once, as it appears; the lightbulb is decoration. It
     stays until Okay or the panel opened any other way; then it never shows again in that app (kept
     in `SessionPrefs`, which a new build keeps). Apps built before it show it once too.

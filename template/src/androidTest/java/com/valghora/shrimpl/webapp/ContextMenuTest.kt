@@ -13,9 +13,9 @@ import org.junit.runner.RunWith
 
 /**
  * The context menu (docs/TEMPLATE_SPEC.md T5.5): a long press on a link opens the app's own menu with
- * App options first, the link's actions after it and Hide element (T5.10) last, App options opens the
- * panel (T5.8), a long press on empty space opens the menu with App options and Hide element, and a
- * long press on plain text opens nothing, so the page keeps it for text selection.
+ * the link's actions first, Hide element (T5.10) after them and App options last, App options opens the
+ * panel (T5.8), and a press on anything else opens it with Hide element and App options, unless Android's text menu, which
+ * has App options too, or a menu of the site's own opens.
  */
 @RunWith(AndroidJUnit4::class)
 class ContextMenuTest {
@@ -27,7 +27,7 @@ class ContextMenuTest {
         "<div id=\"blank\" style=\"height:240px\"></div>"
 
     @Test
-    fun aLongPressOnALinkOpensTheMenuWithAppOptionsFirst() {
+    fun aLongPressOnALinkOpensTheMenuWithAppOptionsLast() {
         withProfile(WebApp.profile.copy(nativeContextMenu = true)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
@@ -36,9 +36,11 @@ class ContextMenuTest {
                 assertTrue(device.hasObject(By.text(context.getString(R.string.menu_open_link))))
                 val options = device.findObject(By.text(context.getString(R.string.app_options)))
                 val copy = device.findObject(By.text(context.getString(R.string.menu_copy_link)))
-                assertTrue("App options isn't above the link's actions", options.visibleBounds.top < copy.visibleBounds.top)
                 val hide = device.findObject(By.text(context.getString(R.string.menu_hide_element)))
                 assertTrue("Hide element isn't below the link's actions", hide.visibleBounds.top > copy.visibleBounds.top)
+                assertTrue("App options isn't last", options.visibleBounds.top > hide.visibleBounds.top)
+                val row = (48 * context.resources.displayMetrics.density).toInt()
+                assertTrue("no room for a divider above App options", options.visibleBounds.centerY() - hide.visibleBounds.centerY() > row)
                 // As wide as its longest item, within Material's 280 dp: not stretched to the screen's edge.
                 val maxWidth = (280 * context.resources.displayMetrics.density).toInt()
                 assertTrue("the menu is ${options.visibleBounds.width()} px wide", options.visibleBounds.width() <= maxWidth)
@@ -51,18 +53,67 @@ class ContextMenuTest {
     }
 
     @Test
-    fun aLongPressOnPlainTextOpensNoMenu() {
+    fun aLongPressOnPlainTextOpensAndroidsMenuWithAppOptions() {
         withProfile(WebApp.profile.copy(nativeContextMenu = true)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 PageDriver(scenario).also { it.loadTestPage(page) }.longPress("#text")
-                assertFalse("a menu opened on plain text", awaitText(context.getString(R.string.app_options), timeoutMs = 3_000))
+                assertTrue("Android's text menu didn't open", awaitText(context.getString(android.R.string.copy)))
+                assertFalse("the app's menu opened over it", awaitText(context.getString(R.string.menu_hide_element), timeoutMs = 2_000))
+                // The last item, behind the arrow when the others fill the bar.
+                val settings = By.text(context.getString(R.string.app_options))
+                if (!device.hasObject(settings)) {
+                    requireNotNull(device.findObject(By.desc("More options"))) { "no App options and no more items" }.click()
+                }
+                requireNotNull(device.wait(Until.findObject(settings), 5_000)) { "no App options in the text menu" }.click()
+                assertTrue("App options didn't open", device.wait(Until.hasObject(By.descStartsWith("${context.getString(R.string.option_section_page)}, ")), 10_000))
+                closeAppOptions(scenario)
+            }
+        }
+    }
+
+    /**
+     * A button, a page that blocks the browser's menu and shows none, a frame and an email link. Their text can't be
+     * selected here: a long press on a label that can be opens Android's text menu.
+     */
+    @Test
+    fun aLongPressOnAnythingElseOpensTheMenu() {
+        val box = "style=\"display:block;width:90%;height:90px;margin:8px;border:0;user-select:none\""
+        val body = "<button id=\"button\" $box>Press</button><div id=\"blocked\" oncontextmenu=\"event.preventDefault()\" $box></div>" +
+            "<iframe id=\"frame\" srcdoc=\"<body></body>\" $box></iframe><a id=\"mail\" href=\"mailto:a@example.com\" $box>Mail</a>"
+        withProfile(WebApp.profile.copy(nativeContextMenu = true)) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                answerPermissionPrompt("^allow$", 5_000)
+                val driver = PageDriver(scenario).also { it.loadTestPage(body) }
+                val settings = By.text(context.getString(R.string.app_options))
+                listOf("#button", "#blocked", "#frame", "#mail").forEach { selector ->
+                    driver.longPress(selector)
+                    assertTrue("no menu on $selector", device.wait(Until.hasObject(settings), 5_000))
+                    device.pressBack()
+                    assertTrue("the menu on $selector stayed", device.wait(Until.gone(settings), 5_000))
+                    assertFalse("a second menu opened on $selector", device.wait(Until.hasObject(settings), 1_500))
+                }
             }
         }
     }
 
     @Test
-    fun aLongPressOnEmptySpaceOpensTheMenuWithAppOptionsAndHideElement() {
+    fun aSitesOwnMenuKeepsThePress() {
+        val body = "<div id=\"own\" style=\"height:200px\" oncontextmenu=\"event.preventDefault();document.getElementById('menu').style.display='block'\"></div>" +
+            "<div id=\"menu\" style=\"display:none;position:fixed;inset:20%;background:gray\">Site menu</div>"
+        withProfile(WebApp.profile.copy(nativeContextMenu = true)) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                answerPermissionPrompt("^allow$", 5_000)
+                val driver = PageDriver(scenario).also { it.loadTestPage(body) }
+                driver.longPress("#own")
+                driver.awaitJs("document.getElementById('menu').style.display === 'block'", "the site's menu", 5_000)
+                assertFalse("the app's menu opened over the site's", awaitText(context.getString(R.string.app_options), timeoutMs = 3_000))
+            }
+        }
+    }
+
+    @Test
+    fun aLongPressOnEmptySpaceOpensTheMenuWithHideElementAndAppOptions() {
         withProfile(WebApp.profile.copy(nativeContextMenu = true)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
@@ -70,6 +121,10 @@ class ContextMenuTest {
                 assertTrue("no menu on empty space", awaitText(context.getString(R.string.app_options)))
                 assertTrue("no Hide element on empty space", device.hasObject(By.text(context.getString(R.string.menu_hide_element))))
                 assertFalse("link actions on empty space", device.hasObject(By.text(context.getString(R.string.menu_copy_link))))
+                val hide = device.findObject(By.text(context.getString(R.string.menu_hide_element))).visibleBounds.centerY()
+                val options = device.findObject(By.text(context.getString(R.string.app_options))).visibleBounds.centerY()
+                val row = 48 * context.resources.displayMetrics.density
+                assertTrue("a divider between the only two items", options - hide <= row + 2)
                 device.pressBack()
             }
         }

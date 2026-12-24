@@ -22,8 +22,8 @@ import com.google.android.material.shape.ShapeAppearanceModel
  * the pointer or finger, for right-click and long press alike, and keeps inside the window.
  */
 object ContextMenuPopup {
-    /** One item: its icon, label and action. The menu has no dividers (T5.5). */
-    class Item(val icon: Int, val label: String, val onClick: () -> Unit)
+    /** One item: its icon, label and action, with a divider above it when [dividerAbove]. */
+    class Item(val icon: Int, val label: String, val dividerAbove: Boolean = false, val onClick: () -> Unit)
 
     private const val CORNER_DP = 16
     private const val ITEM_CORNER_DP = 12
@@ -50,7 +50,18 @@ object ContextMenuPopup {
             updatePadding(top = dp(4), bottom = dp(4))
             accessibilityPaneTitle = context.getString(R.string.context_menu_title)
         }
-        items.forEach { item -> list.addView(row(anchor, item, ::dp) { popup.dismiss() }) }
+        items.forEach { item ->
+            if (item.dividerAbove) {
+                val line = View(context).apply {
+                    setBackgroundColor(MaterialColors.getColor(anchor, com.google.android.material.R.attr.colorOutlineVariant))
+                }
+                list.addView(
+                    line,
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply { setMargins(dp(12), dp(4), dp(12), dp(4)) },
+                )
+            }
+            list.addView(row(anchor, item, ::dp) { popup.dismiss() })
+        }
 
         val shape = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(CORNER_DP).toFloat()).build()).apply {
             fillColor = ColorStateList.valueOf(MaterialColors.getColor(anchor, com.google.android.material.R.attr.colorSurfaceContainer))

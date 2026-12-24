@@ -2,6 +2,7 @@ package com.valghora.shrimpl.webapp
 
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -106,6 +107,8 @@ class AppOptionsLookTest {
         val first = awaitRow("First, One")
         assertEquals("the first card isn't a row", first, card())
         assertEquals("16 dp each side", 411 - 32, first.width)
+        val title = requireNotNull(find { it is TextView && it.text.toString() == it.context.getString(R.string.app_options) } as TextView?) { "no title" }
+        assertEquals("the title's color", color(title, com.google.android.material.R.attr.colorOnSurface), "#%08X".format(title.currentTextColor))
         assertEquals(color(first, com.google.android.material.R.attr.colorSurfaceContainer), fill(first))
         click(first)
         awaitRow("Switch, Says what it does")

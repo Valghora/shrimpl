@@ -1,8 +1,13 @@
 package com.valghora.shrimpl.webapp
 
 import android.content.Context
+import android.graphics.Rect
 import android.util.AttributeSet
+import android.view.ActionMode
+import android.view.Menu
+import android.view.MenuItem
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import android.webkit.WebView
 import kotlin.math.hypot
@@ -23,6 +28,20 @@ class DesktopWebView @JvmOverloads constructor(
      * press (T5.5). Null when the profile leaves the menu to the site.
      */
     var contextMenuHandler: ((x: Float, y: Float) -> Boolean)? = null
+
+    /**
+     * What Settings does in Android's text menu (T5.5), which has it as its last item; null leaves that menu as
+     * Android made it.
+     */
+    var textMenuSettings: (() -> Unit)? = null
+
+    /** Android's text menu is open, or hidden only while the selection moves (T5.5). */
+    var textMenuOpen = false
+        private set
+
+    /** A finger or mouse button is down. */
+    var pressed = false
+        private set
 
     /** Where the last touch or click went down, for a long press, which reports no point of its own. */
     private var lastDownX = 0f
@@ -52,6 +71,9 @@ class DesktopWebView @JvmOverloads constructor(
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             lastDownX = event.x
             lastDownY = event.y
+            pressed = true
+        } else if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            pressed = false
         }
         val tap = tapHandler ?: return super.dispatchTouchEvent(event)
         return dispatchTap(event, tap)
@@ -103,6 +125,46 @@ class DesktopWebView @JvmOverloads constructor(
 
     override fun showContextMenu(x: Float, y: Float): Boolean =
         contextMenuHandler?.invoke(x, y) ?: super.showContextMenu(x, y)
+
+    // WebView opens its text menu, for a selection or a field, through these.
+    override fun startActionMode(callback: ActionMode.Callback): ActionMode? = super.startActionMode(TextMenu(callback))
+
+    override fun startActionMode(callback: ActionMode.Callback, type: Int): ActionMode? = super.startActionMode(TextMenu(callback), type)
+
+    /** WebView's own text menu, [web], with Settings after its items (T5.5). */
+    private inner class TextMenu(private val web: ActionMode.Callback) : ActionMode.Callback2() {
+        override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean =
+            web.onCreateActionMode(mode, menu).also {
+                textMenuOpen = it
+                if (it) addSettings(menu)
+            }
+
+        // WebView fills the menu again each time it is prepared.
+        override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = web.onPrepareActionMode(mode, menu) or addSettings(menu)
+
+        override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+            if (item.itemId != R.id.text_menu_settings) return web.onActionItemClicked(mode, item)
+            mode.finish()
+            textMenuSettings?.invoke()
+            return true
+        }
+
+        override fun onDestroyActionMode(mode: ActionMode) {
+            textMenuOpen = false
+            web.onDestroyActionMode(mode)
+        }
+
+        override fun onGetContentRect(mode: ActionMode, view: View, outRect: Rect) {
+            if (web is ActionMode.Callback2) web.onGetContentRect(mode, view, outRect) else super.onGetContentRect(mode, view, outRect)
+        }
+
+        /** Whether it added the item. */
+        private fun addSettings(menu: Menu): Boolean {
+            if (textMenuSettings == null || menu.findItem(R.id.text_menu_settings) != null) return false
+            menu.add(Menu.NONE, R.id.text_menu_settings, Menu.CATEGORY_SECONDARY, R.string.app_options)
+            return true
+        }
+    }
 
     /**
      * Follows the workspace wake state (T8.2): asleep, the page reports itself hidden so it stops rendering.

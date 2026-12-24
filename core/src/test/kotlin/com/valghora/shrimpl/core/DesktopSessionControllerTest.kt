@@ -280,14 +280,14 @@ class DesktopSessionControllerTest {
         val c = controller()
         val options = MenuAction.APP_OPTIONS
         val hide = MenuAction.HIDE_ELEMENT
-        assertEquals(listOf(options, MenuAction.COPY_LINK, MenuAction.OPEN_LINK, hide), c.contextMenuActions(HitType.ANCHOR))
+        assertEquals(listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, hide, options), c.contextMenuActions(HitType.ANCHOR))
         assertEquals(
-            listOf(options, MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE, hide),
+            listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE, hide, options),
             c.contextMenuActions(HitType.IMAGE_ANCHOR),
         )
-        assertEquals(listOf(options, MenuAction.SAVE_IMAGE, hide), c.contextMenuActions(HitType.IMAGE))
+        assertEquals(listOf(MenuAction.SAVE_IMAGE, hide, options), c.contextMenuActions(HitType.IMAGE))
         assertTrue("no menu, so the page has the press", c.contextMenuActions(HitType.OTHER).isEmpty())
-        assertEquals(listOf(options, hide), c.emptySpaceMenuActions())
+        assertEquals(listOf(hide, options), c.plainMenuActions())
     }
 
     // ----- App options (T5.8) -----

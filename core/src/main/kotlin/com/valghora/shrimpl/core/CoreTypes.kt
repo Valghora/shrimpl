@@ -90,8 +90,11 @@ enum class AppOption(val group: AppOptionGroup) {
     HIDDEN_ELEMENTS(AppOptionGroup.HIDDEN_ELEMENTS),
 }
 
-/** App options' categories, in order (T5.8): how the page shows, what it blocks, and what the user hid (T5.11). */
-enum class AppOptionGroup { PAGE, BLOCKING, HIDDEN_ELEMENTS }
+/**
+ * App options' categories, in order (T5.8): how the page shows, what it blocks, the context menu, which has
+ * no settings, and what the user hid (T5.11).
+ */
+enum class AppOptionGroup { PAGE, BLOCKING, MENU, HIDDEN_ELEMENTS }
 
 /** A change of the workspace's wake state (T8.3); NONE when nothing changed. */
 enum class WakeEvent { SLEEP, WAKE, NONE }

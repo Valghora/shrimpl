@@ -97,7 +97,7 @@ class AppOptionsTest {
             answerPermissionPrompt("^allow$", 5_000)
             PageDriver(scenario).loadTestPage()
             openAppOptions(scenario)
-            val names = listOf(R.string.option_section_page, R.string.option_section_blocking, R.string.hidden_elements).map(context::getString)
+            val names = listOf(R.string.option_section_page, R.string.option_section_blocking, R.string.option_section_menu, R.string.hidden_elements).map(context::getString)
             val tops = names.map { requireNotNull(device.findObject(By.descStartsWith("$it, "))) { "no $it" }.visibleBounds.top }
             assertEquals("not $names from the top", tops.sorted(), tops)
 
@@ -108,6 +108,19 @@ class AppOptionsTest {
             assertTrue("Back didn't return to the categories", device.wait(Until.hasObject(By.descStartsWith("${names.first()}, ")), 10_000))
             device.pressBack()
             assertTrue("Back didn't close App options", device.wait(Until.gone(By.text(context.getString(R.string.app_options))), 10_000))
+        }
+    }
+
+    /** T5.8: Menu has no settings, and says so. */
+    @Test
+    fun menuSaysItHasNoSettings() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            answerPermissionPrompt("^allow$", 5_000)
+            PageDriver(scenario).loadTestPage()
+            openAppOptions(scenario)
+            openAppOptionsCategory(R.string.option_section_menu)
+            assertTrue("Menu shows nothing", awaitText(context.getString(R.string.option_section_empty)))
+            closeAppOptions(scenario)
         }
     }
 

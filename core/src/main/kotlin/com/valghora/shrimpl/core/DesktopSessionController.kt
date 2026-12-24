@@ -157,9 +157,9 @@ class DesktopSessionController(
     // ----- Context menu -----
 
     /**
-     * The context menu items for what was pressed (T5.5): App options first, then link actions on links
-     * and Save image on images, then Hide element (T5.10). Elsewhere there are none, App options
-     * included, so the press reaches the page: text selection and the site's own menu.
+     * The context menu items for what was pressed (T5.5): link actions on links and Save image on
+     * images, then Hide element (T5.10), and App options last. Elsewhere there are none, so
+     * the press reaches the page first: text selection, the site's own menu, or [plainMenuActions].
      */
     fun contextMenuActions(hit: HitType): List<MenuAction> {
         val actions = when (hit) {
@@ -168,11 +168,11 @@ class DesktopSessionController(
             HitType.IMAGE -> listOf(MenuAction.SAVE_IMAGE)
             HitType.OTHER -> emptyList()
         }
-        return if (actions.isEmpty()) actions else listOf(MenuAction.APP_OPTIONS) + actions + MenuAction.HIDE_ELEMENT
+        return if (actions.isEmpty()) actions else actions + plainMenuActions()
     }
 
-    /** The menu on empty space (T5.5), when the page found nothing under the press: App options and Hide element (T5.10). */
-    fun emptySpaceMenuActions(): List<MenuAction> = listOf(MenuAction.APP_OPTIONS, MenuAction.HIDE_ELEMENT)
+    /** The menu of every press nothing else shows a menu for (T5.5): Hide element (T5.10) and App options. */
+    fun plainMenuActions(): List<MenuAction> = listOf(MenuAction.HIDE_ELEMENT, MenuAction.APP_OPTIONS)
 
     // ----- App options (T5.8) -----
 

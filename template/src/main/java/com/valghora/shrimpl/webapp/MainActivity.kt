@@ -541,7 +541,7 @@ class MainActivity : AppCompatActivity() {
         if (WebApp.profile.headerMode == HeaderMode.DYNAMIC) PageColors(controller, ::onPageColors).install(webView)
         AdBlocker.observe(hidingListener)
         installHiding()
-        EmptySpaceMenuBridge(controller, ::showEmptySpaceMenu).install(webView)
+        PressMenuBridge(controller, ::onPagePress).install(webView)
         PageScrollBridge(controller, pullLayout).install(webView)
         elementHider = ElementHider(this, webView, root, controller, ::onElementHidden) { snackbar(R.string.hide_nothing) }
         elementHider.installRules(WebApp.profile.hiddenElements)
@@ -1284,7 +1284,7 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Shows the app's context menu (T5.5) for what is at [x], [y] in the WebView (a link, an image), or false
-     * when there is nothing for it, so the page has the press: text selection and the site's own menu.
+     * when the page has the press first: text selection and the site's own menu. [awaitPressMenu] follows it.
      */
     private fun showContextMenu(x: Float, y: Float): Boolean {
         val result = webView.hitTestResult
@@ -1295,24 +1295,51 @@ class MainActivity : AppCompatActivity() {
             else -> HitType.OTHER
         }
         val actions = controller.contextMenuActions(hit)
-        if (actions.isEmpty()) return false
-        val extra = result.extra
         val fromKey = menuFromKey
+        if (actions.isEmpty()) {
+            awaitPressMenu(x, y, fromKey)
+            return false
+        }
+        val extra = result.extra
         showMenu(x, y, actions) { action -> performMenuAction(action, hit, extra, x, y, fromKey) }
         return true
     }
 
+    /** Shows the menu for a press nothing else has shown a menu for; see [awaitPressMenu]. */
+    private var pressMenu: Runnable? = null
+
+    /** A press on the page, as the page saw it ([PressMenuBridge]). Site leaves every press to it. */
+    private fun onPagePress(press: PressMenuBridge.Press, x: Float, y: Float) {
+        if (webView.contextMenuHandler == null) return
+        pressMenu?.let(webView::removeCallbacks)
+        when (press) {
+            PressMenuBridge.Press.APP -> showPlainMenu(x, y, fromKey = false)
+            PressMenuBridge.Press.TEXT -> awaitPressMenu(x, y, fromKey = false)
+            PressMenuBridge.Press.SITE -> Unit
+        }
+    }
+
     /**
-     * Shows the menu on empty space (T5.5), with App options and Hide element, when the page found nothing
-     * under the press (EmptySpaceMenuBridge). Only while the app's own menu is on; Site leaves every press to it.
+     * Shows the menu for a press at [x], [y] unless another has it by then (T5.5): Android's text menu opens once
+     * the finger lifts, and [onPagePress] answers for the page. A press in a frame or on another site's page
+     * gets no such answer, so this is what shows its menu.
      */
-    private fun showEmptySpaceMenu(x: Float, y: Float) {
-        if (webView.contextMenuHandler == null || isFinishing) return
-        showMenu(x, y, controller.emptySpaceMenuActions()) { action -> performMenuAction(action, HitType.OTHER, null, x, y, fromKey = false) }
+    private fun awaitPressMenu(x: Float, y: Float, fromKey: Boolean) {
+        pressMenu?.let(webView::removeCallbacks)
+        pressMenu = Runnable { if (webView.pressed) awaitPressMenu(x, y, fromKey) else showPlainMenu(x, y, fromKey) }
+            .also { webView.postDelayed(it, PRESS_MENU_WAIT_MS) }
+    }
+
+    /** Shows the menu with Hide element and App options (T5.5), unless a menu is open already. */
+    private fun showPlainMenu(x: Float, y: Float, fromKey: Boolean) {
+        if (!webViewAlive || webView.contextMenuHandler == null || webView.textMenuOpen || contextPopup?.isShowing == true || isFinishing) return
+        showMenu(x, y, controller.plainMenuActions()) { action -> performMenuAction(action, HitType.OTHER, null, x, y, fromKey) }
     }
 
     /** The menu of [actions] at [x], [y] (T5.5). */
     private fun showMenu(x: Float, y: Float, actions: List<MenuAction>, perform: (MenuAction) -> Unit) {
+        // Two items need no divider between them.
+        val divided = actions != controller.plainMenuActions()
         val items = actions.map { action ->
             val (icon, label) = when (action) {
                 MenuAction.APP_OPTIONS -> R.drawable.ic_menu_app_options to R.string.app_options
@@ -1321,7 +1348,7 @@ class MainActivity : AppCompatActivity() {
                 MenuAction.SAVE_IMAGE -> R.drawable.ic_menu_save_image to R.string.menu_save_image
                 MenuAction.HIDE_ELEMENT -> R.drawable.ic_menu_hide_element to R.string.menu_hide_element
             }
-            ContextMenuPopup.Item(icon, getString(label)) { perform(action) }
+            ContextMenuPopup.Item(icon, getString(label), dividerAbove = divided && action == MenuAction.APP_OPTIONS) { perform(action) }
         }
         contextPopup?.dismiss()
         contextPopup = ContextMenuPopup.show(webView, x, y, items)
@@ -1383,7 +1410,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         // T5.5: the menu key and Shift+F10 open the context menu for the link or image in focus; with
-        // nothing there, or the menu left to the site, the key goes on to the page.
+        // nothing there the page has the key first, and with the menu left to the site it has it alone.
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && webView.contextMenuHandler != null &&
             (event.keyCode == KeyEvent.KEYCODE_MENU || (event.keyCode == KeyEvent.KEYCODE_F10 && event.isShiftPressed))
         ) {
@@ -1644,6 +1671,8 @@ class MainActivity : AppCompatActivity() {
                     Triple(R.string.option_section_page, R.drawable.ic_section_page, getString(R.string.option_section_page_summary))
                 AppOptionGroup.BLOCKING ->
                     Triple(R.string.option_section_blocking, R.drawable.ic_section_blocking, getString(R.string.option_section_blocking_summary))
+                AppOptionGroup.MENU ->
+                    Triple(R.string.option_section_menu, R.drawable.ic_section_menu, getString(R.string.option_section_menu_summary))
                 AppOptionGroup.HIDDEN_ELEMENTS -> Triple(
                     R.string.hidden_elements,
                     R.drawable.ic_menu_hide_element,
@@ -1792,6 +1821,7 @@ class MainActivity : AppCompatActivity() {
      */
     private fun applyLinkMenu() {
         webView.contextMenuHandler = if (WebApp.profile.nativeContextMenu) ::showContextMenu else null
+        webView.textMenuSettings = if (WebApp.profile.nativeContextMenu) ::showAppOptions else null
     }
 
     /**
@@ -1955,6 +1985,9 @@ class MainActivity : AppCompatActivity() {
         val cookieWriter: ExecutorService = Executors.newSingleThreadExecutor()
         const val STORE_REDIRECT_WINDOW_MS = 10_000L
         const val POPUP_FRACTION = 0.9f
+
+        /** How long another menu has to open before the app shows its own (T5.5); longer than the page takes to answer. */
+        const val PRESS_MENU_WAIT_MS = 600L
 
         /** The Ad blocking menu's values, in order (T5.8): Off, Standard, Strict. */
         val AD_BLOCKING_LEVELS = listOf(AdBlocking.OFF, AdBlocking.ADS, AdBlocking.ADS_AND_TRACKERS)

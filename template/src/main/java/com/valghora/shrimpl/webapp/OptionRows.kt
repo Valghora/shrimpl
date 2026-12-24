@@ -19,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.AttrRes
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.ListPopupWindow
 import androidx.core.graphics.drawable.toDrawable
@@ -84,7 +85,7 @@ internal object OptionRows {
     private const val INNER_RADIUS_DP = 4
     private const val ITEM_GAP_DP = 3
 
-    /** [options] as one group of items in [itemColor]. [onHiddenChanged] runs after an element shows again. */
+    /** [options] as one group of items in [itemColor], or a line saying there are none. [onHiddenChanged] runs after an element shows again. */
     fun group(context: Context, options: List<PanelOption>, @AttrRes itemColor: Int, onHiddenChanged: () -> Unit): View {
         val group = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         options.forEach { option ->
@@ -95,9 +96,17 @@ internal object OptionRows {
                 is OptionHiddenElements -> hiddenRows(context, group, option, itemColor, onHiddenChanged)
             }
         }
+        if (options.isEmpty()) group.addView(note(context, R.string.option_section_empty))
         shapeItems(group, itemColor)
         return group
     }
+
+    /** A line of text in place of a group's items. */
+    private fun note(context: Context, @StringRes words: Int): TextView =
+        text(context, context.getString(words), com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
+            updatePadding(left = dp(context, 4), right = dp(context, 4), top = dp(context, 4), bottom = dp(context, 4))
+            tag = NOT_AN_ITEM
+        }
 
     /** Rounds [group]'s items as one group, with the gap between them. */
     fun shapeItems(group: ViewGroup, @AttrRes itemColor: Int) {
@@ -223,10 +232,8 @@ internal object OptionRows {
             orientation = LinearLayout.VERTICAL
             tag = NOT_AN_ITEM
         }
-        val empty = text(context, context.getString(R.string.hidden_empty), com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
+        val empty = note(context, R.string.hidden_empty).apply {
             isVisible = option.list.isEmpty()
-            updatePadding(left = dp(context, 4), right = dp(context, 4), top = dp(context, 4), bottom = dp(context, 4))
-            tag = NOT_AN_ITEM
             // Heard when the last row goes and it shows.
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
@@ -457,11 +464,15 @@ internal object OptionRows {
             tooltipText = contentDescription
         }
 
-    /** A text in the theme's [appearance] (an attribute), in the variant color when [secondary]. */
+    /**
+     * A text in the theme's [appearance] (an attribute), in the color of Shrimpl's titles, or the variant one when
+     * [secondary]. An appearance's own color is grayer for some sizes.
+     */
     fun text(context: Context, value: String, @AttrRes appearance: Int, secondary: Boolean = false): TextView = TextView(context).apply {
         text = value
         setTextAppearance(resolve(context, appearance))
-        if (secondary) setTextColor(color(context, com.google.android.material.R.attr.colorOnSurfaceVariant))
+        val on = if (secondary) com.google.android.material.R.attr.colorOnSurfaceVariant else com.google.android.material.R.attr.colorOnSurface
+        setTextColor(color(context, on))
     }
 
     /** The theme's color for [attribute]. */

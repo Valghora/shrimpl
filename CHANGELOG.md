@@ -4,9 +4,11 @@
 
 ### Changed
 
-- App options opens as its own settings with a category for Page, Blocking and Hidden elements. Update your apps to get this.
-- App options shows its categories beside their settings in wide windows. Update your apps to get this.
-- Every setting in App options says what it does. Update your apps to get this.
+- Right-click or long-press anywhere in an app to get a menu with Settings. Update your apps to get this.
+- App options in your apps is now called Settings and is at the bottom of the context menu. Update your apps to get this.
+- An app's Settings are sorted into Page, Blocking, Menu and Hidden elements. Update your apps to get this.
+- An app's Settings show their categories beside them in wide windows. Update your apps to get this.
+- Every setting in an app's Settings says what it does. Update your apps to get this.
 - Two panes show once a window is wide enough for the settings to have room.
 - Settings use more of the window when Shrimpl is snapped to half the screen.
 - The Changelog, App icon, build progress and custom icon choices open in centered windows beside two panes.

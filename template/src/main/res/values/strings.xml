@@ -52,15 +52,18 @@
     <string name="shortcut_print">Print</string>
     <string name="shortcut_new_window">New window</string>
 
-    <!-- App options (TEMPLATE_SPEC T5.8). Descriptions are the edit page's (SHRIMPL_SPEC R1.6): a switch's says what it does when on. -->
-    <string name="app_options">App options</string>
+    <!-- App options (TEMPLATE_SPEC T5.8), which users see as Settings. Descriptions are the edit page's (SHRIMPL_SPEC R1.6): a switch's says what it does when on. -->
+    <string name="app_options">Settings</string>
     <!-- Its categories, each with a summary. -->
     <string name="option_section_page">Page</string>
     <string name="option_section_page_summary">Changes how the site looks</string>
     <string name="option_section_blocking">Blocking</string>
     <string name="option_section_blocking_summary">Blocks ads and app banners</string>
+    <string name="option_section_menu">Menu</string>
+    <string name="option_section_menu_summary">Changes the context menu</string>
+    <string name="option_section_empty">There are no settings here yet</string>
     <string name="page_loading">Loading</string>
-    <string name="options_hint">Right-click or long-press to access live App options from the context menu.</string>
+    <string name="options_hint">Right-click or long-press to access app settings from the context menu.</string>
     <string name="options_hint_okay">Okay</string>
     <!-- Site layout is a menu, as on Shrimpl's edit page: its description says what the selected layout does (R1.6). -->
     <string name="option_site_layout">Site layout</string>
