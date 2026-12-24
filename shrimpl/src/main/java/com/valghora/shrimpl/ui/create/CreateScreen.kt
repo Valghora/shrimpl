@@ -43,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,7 +56,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -113,6 +116,7 @@ fun CreateScreen(onClose: () -> Unit, onBackUpKey: () -> Unit) {
     BoxWithConstraints(page) {
         val paneWidth = maxWidth
         val scroll = rememberScrollState()
+        var createHeight by remember { mutableIntStateOf(0) }
         Scaffold(
             topBar = {
                 PageTopBar(
@@ -136,6 +140,7 @@ fun CreateScreen(onClose: () -> Unit, onBackUpKey: () -> Unit) {
                         text = stringResource(R.string.action_create),
                         icon = Icons.Filled.Check,
                         onClick = { if (!model.create()) scope.launch { snackbar.showSnackbar(invalidMessage) } },
+                        modifier = Modifier.onSizeChanged { createHeight = it.height },
                     )
                 } else if (step is CreateViewModel.Step.Failed) {
                     // R3.2: after a failed search, Continue is the one next step (Retry is the search button).
@@ -160,6 +165,7 @@ fun CreateScreen(onClose: () -> Unit, onBackUpKey: () -> Unit) {
                         storedImage = null,
                         bottomInset = padding.calculateBottomPadding(),
                         scrollState = scroll,
+                        buttonHeight = with(LocalDensity.current) { createHeight.toDp() },
                     )
                 }
             } else {

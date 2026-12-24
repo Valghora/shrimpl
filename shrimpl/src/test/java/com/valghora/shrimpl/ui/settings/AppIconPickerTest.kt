@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.data.AppIcon
@@ -21,6 +22,7 @@ import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -86,6 +88,17 @@ class AppIconPickerTest(private val width: Int, private val height: Int) {
         }
         assertEquals(expected, perRow)
         assertEquals("the rows come out even", 0, AppIcon.entries.size % perRow)
+    }
+
+    /** In the sheet, the icons fade out over the 56 dp above the buttons; scrolled to the end, none is left under it. */
+    @Test
+    fun theLastIconScrollsClearOfTheFade() {
+        compose.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, END) }
+        compose.waitForIdle()
+        if (width >= EXPANDED_WIDTH && height >= MEDIUM_HEIGHT) return // The popup's buttons are under the icons, with no fade.
+        val name = compose.onNodeWithText(label(AppIcon.CLEAR)).getUnclippedBoundsInRoot()
+        val buttons = compose.onNodeWithText(string(R.string.action_apply)).getUnclippedBoundsInRoot()
+        assertTrue("the last name ends ${buttons.top - name.bottom} above the buttons", buttons.top - name.bottom >= 56.dp)
     }
 
     companion object {

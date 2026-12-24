@@ -60,6 +60,9 @@ import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.ui.common.AppTextField
+import com.valghora.shrimpl.ui.common.BUTTON_FADE
+import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
+import com.valghora.shrimpl.ui.common.LocalInPane
 import com.valghora.shrimpl.ui.common.rememberFinePointer
 import com.valghora.shrimpl.ui.common.Browser
 import com.valghora.shrimpl.ui.common.ColorSwatch
@@ -82,8 +85,10 @@ import com.valghora.shrimpl.ui.icons.IconTiles
  * A web app's settings (docs/SHRIMPL_SPEC.md R3.3), shared by the configuration and edit pages, as
  * grouped settings items. [hints] are discovery sources shown under low- and medium-confidence values.
  * Wide enough (R3.5), the sections form the settings column ([FormColumnLayout]), which a
- * [floatingButton] (Create) never covers. [bottomInset] (the navigation
- * bar) is added inside the scroll, so the form scrolls behind the bar and ends above it.
+ * [floatingButton] (Create) never covers. With one pane the page's button, [buttonHeight] tall (0 while it
+ * doesn't show), floats over the form, which fades out under it and ends above the fade (R1.3).
+ * [bottomInset] (the navigation bar) is added inside the scroll, so the form scrolls behind the bar and
+ * ends above it.
  * [storedVersion] names the saved record [storedImage] reads from (Edit), so icon previews of
  * another app or an earlier save aren't reused. [colorRequest] opens the custom header color's dialog
  * (R11.11), once for each value.
@@ -100,6 +105,7 @@ fun ProfileFormFields(
     bottomInset: Dp = 0.dp,
     scrollState: ScrollState = rememberScrollState(),
     floatingButton: Boolean = true,
+    buttonHeight: Dp = 0.dp,
     colorRequest: String? = null,
 ) {
     val form = draft.form
@@ -135,13 +141,16 @@ fun ProfileFormFields(
             hints["allowMicrophone"], hints["allowCamera"], hints["allowNotifications"], hints["allowLocation"], update,
         )
     }
-    // With one pane a floating button (Create) floats over the form; leave room below it.
+    val fade = BUTTON_FADE + buttonHeight + BUTTON_MARGIN + bottomInset
+    // In a pane too narrow for the column, Create floats over the form without a fade; leave room below it.
+    val paneBottom = (if (floatingButton) 96.dp else 32.dp) + bottomInset
     FormColumnLayout(
         modifier,
         scrollState,
         floatingButton = floatingButton,
-        fullWidthBottom = (if (floatingButton) 96.dp else 32.dp) + bottomInset,
+        fullWidthBottom = if (LocalInPane.current) paneBottom else fade,
         columnBottom = 32.dp + bottomInset,
+        fade = fade,
     ) { sections() }
 }
 

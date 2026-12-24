@@ -1,6 +1,8 @@
 package com.valghora.shrimpl.ui.common
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -29,13 +32,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -99,6 +109,59 @@ fun FullSheet(
     }
 }
 
+/**
+ * A sheet's page whose [buttons] float at the bottom end over its [content], which fades out under them
+ * (docs/SHRIMPL_SPEC.md R1.3), as a web app's settings do under Rebuild and Discard (docs/TEMPLATE_SPEC.md
+ * T5.13). The content gets the space to leave under what scrolls, as tall as the buttons and their fade
+ * at any text size, so its end scrolls clear of both.
+ */
+@Composable
+fun FloatingButtonsLayout(buttons: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.(clearance: Dp) -> Unit) {
+    var floating by remember { mutableIntStateOf(0) }
+    val clearance = with(LocalDensity.current) { floating.toDp() }
+    val color = sheetColor()
+    Box(Modifier.fillMaxSize().padding(horizontal = 16.dp).navigationBarsPadding()) {
+        Column { ScrollsClearOf(clearance) { content(clearance) } }
+        Row(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .fillMaxWidth()
+                .onSizeChanged { floating = it.height }
+                .buttonFade(color)
+                .padding(top = BUTTON_FADE, bottom = BUTTON_MARGIN),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+            content = buttons,
+        )
+    }
+}
+
+/**
+ * The fade under floating buttons, from clear at the top to solid [color] where the buttons' upper part
+ * is, and solid below, so what scrolls under them doesn't run into their words (docs/SHRIMPL_SPEC.md R1.3).
+ */
+fun Modifier.buttonFade(color: Color): Modifier = drawBehind {
+    val end = (BUTTON_FADE + BUTTON_MARGIN).toPx()
+    drawRect(Brush.verticalGradient(0f to color.copy(alpha = 0f), 0.7f to color.copy(alpha = 0.94f), 1f to color, endY = end))
+}
+
+/**
+ * Lists in [content] scroll what gets keyboard focus clear of the last [clearance] of their height, where
+ * buttons and their fade are over them, instead of leaving it under those (docs/SHRIMPL_SPEC.md R1.3).
+ */
+@Composable
+fun ScrollsClearOf(clearance: Dp, content: @Composable () -> Unit) {
+    val usual = LocalBringIntoViewSpec.current
+    val covered = with(LocalDensity.current) { clearance.toPx() }
+    val clear = remember(usual, covered) {
+        object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+                usual.calculateScrollDistance(offset, size, (containerSize - covered).coerceAtLeast(0f))
+        }
+    }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides clear, content = content)
+}
+
 /** Measures the content with [pixels] less room, so the sheet around it ends that much lower. */
 private fun Modifier.reserveHeight(pixels: Int): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(maxHeight = (constraints.maxHeight - pixels).coerceAtLeast(constraints.minHeight)))
@@ -160,6 +223,12 @@ fun CenteredPopup(
 
 /** How far below the title bar a bottom sheet stops. */
 internal val SHEET_TOP_GAP = 56.dp
+
+/** How far above floating buttons the content starts to fade. */
+val BUTTON_FADE = 56.dp
+
+/** The space under floating buttons. */
+val BUTTON_MARGIN = 16.dp
 
 /** The Changelog's and App icon's popup: as wide as the settings column (R3.5). */
 internal val POPUP_WIDTH = 720.dp

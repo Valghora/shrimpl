@@ -22,7 +22,10 @@
 - Settings use more of the window when Shrimpl is snapped to half the screen.
 - The Changelog, App icon, build progress and custom icon choices open in centered windows beside two panes.
 - Bottom sheets stop below the status bar, and short of the title bar in wide windows.
-- Done is at the top of the Changelog, beside its title.
+- Save is at the bottom of an app's edit page in narrow windows.
+- An app's edit page, the Changelog and the app icon choices fade out under their buttons in narrow windows.
+- An app's Settings fade out at the bottom in small windows. Update your apps to get this.
+- The Changelog lists the last three versions.
 - Shrimpl opens in a window wide enough for two panes.
 
 ## 1.7.0

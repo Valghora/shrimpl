@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -49,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.data.AppIcon
 import com.valghora.shrimpl.ui.common.CenteredPopup
+import com.valghora.shrimpl.ui.common.FloatingButtonsLayout
 import com.valghora.shrimpl.ui.common.FullSheet
 import com.valghora.shrimpl.ui.common.rememberFullSheetState
 import com.valghora.shrimpl.ui.common.showsPopups
@@ -59,7 +58,7 @@ import kotlinx.coroutines.launch
  * The App icon picker (docs/SHRIMPL_SPEC.md R2.7): every icon, [current] marked, the one tapped ringed
  * as the web app icon tiles are (R10.1). Apply hands the choice to [onApply], only once it differs
  * from [current]; Cancel or dismissing calls [onDismiss]. A full-height bottom sheet, its buttons
- * floating over the icons, or a popup where the window shows two panes (R1.1, R1.3).
+ * floating over the icons, which fade out under them, or a popup where the window shows two panes (R1.1, R1.3).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,31 +85,19 @@ fun AppIconPicker(current: AppIcon, onApply: (AppIcon) -> Unit, onDismiss: () ->
         // Both buttons slide the sheet away before it leaves the composition, as a swipe or Back does.
         val close: (() -> Unit) -> Unit = { then -> scope.launch { sheetState.hide() }.invokeOnCompletion { then() } }
         FullSheet(onDismiss, sheetState) {
-            // The buttons float over the icons with nothing behind them, as Done does in the Changelog:
-            // the icons scroll under them, and the space under the last row lets it scroll clear.
-            Box(Modifier.fillMaxSize().padding(horizontal = 16.dp).navigationBarsPadding()) {
-                Column {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp).semantics { heading() },
-                    )
-                    Note(Modifier.padding(horizontal = 8.dp).padding(bottom = 16.dp))
-                    IconGrid(
-                        chosen,
-                        current,
-                        { chosen = it },
-                        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = BUTTON_CLEARANCE),
-                    )
-                }
-                Row(
-                    Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+            FloatingButtonsLayout(
+                buttons = {
                     TextButton(onClick = { close(onDismiss) }) { Text(cancel) }
                     Button(onClick = { close { onApply(chosen) } }, enabled = chosen != current) { Text(apply) }
-                }
+                },
+            ) { clearance ->
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp).semantics { heading() },
+                )
+                Note(Modifier.padding(horizontal = 8.dp).padding(bottom = 16.dp))
+                IconGrid(chosen, current, { chosen = it }, Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = clearance))
             }
         }
     }
@@ -224,6 +211,3 @@ private val CHECKER_LIGHT = Color(0xFF5F6368)
 private val ICON_SIZE = 56.dp
 private val RING_SIZE = 72.dp
 private val CELL_MIN = 80.dp
-
-/** Room under the last row for the floating buttons, so it can scroll clear of them. */
-private val BUTTON_CLEARANCE = 80.dp

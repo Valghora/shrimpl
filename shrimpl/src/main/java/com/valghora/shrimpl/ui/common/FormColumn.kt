@@ -2,6 +2,8 @@ package com.valghora.shrimpl.ui.common
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -20,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -41,7 +45,8 @@ import androidx.compose.ui.unit.dp
  * A scrolling page of settings sections in the settings column. With one pane, or in a pane too narrow
  * for the column, the sections take the full width with a 16 dp margin and [fullWidthBottom] below them;
  * beside the list they form the column, with [columnBottom] below it. [scrollState] is shared with the
- * page's [PageTopBar], which collapses as the page scrolls.
+ * page's [PageTopBar], which collapses as the page scrolls. With one pane, a page whose button floats at
+ * the bottom fades out across the last [fade] of the window, whether the button shows or not (R1.3).
  */
 @Composable
 fun FormColumnLayout(
@@ -50,6 +55,7 @@ fun FormColumnLayout(
     floatingButton: Boolean = true,
     fullWidthBottom: Dp = 32.dp,
     columnBottom: Dp = 32.dp,
+    fade: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val inPane = LocalInPane.current
@@ -58,13 +64,22 @@ fun FormColumnLayout(
         val scroll = Modifier.fillMaxSize().verticalScroll(scrollState)
         if (column == null) {
             val side = if (inPane) FULL_WIDTH_MARGIN else onePaneMargin(maxWidth)
-            Column(scroll.padding(horizontal = side).padding(bottom = fullWidthBottom), content = content)
+            val usual = LocalBringIntoViewSpec.current
+            ScrollsClearOf(if (inPane) 0.dp else fade) {
+                Column(scroll.padding(horizontal = side).padding(bottom = fullWidthBottom)) {
+                    // Only the page itself is under the button, not a row in it that scrolls sideways.
+                    CompositionLocalProvider(LocalBringIntoViewSpec provides usual) { content() }
+                }
+            }
         } else {
             // The scroll area fills the pane; the column inside it gets its own width (a width set after
             // fillMaxSize on the same modifier can't shrink it).
             Column(scroll) {
                 Column(Modifier.padding(start = column.start, bottom = columnBottom).width(column.width), content = content)
             }
+        }
+        if (!inPane && fade > 0.dp) {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(fade).buttonFade(MaterialTheme.colorScheme.surface))
         }
     }
 }

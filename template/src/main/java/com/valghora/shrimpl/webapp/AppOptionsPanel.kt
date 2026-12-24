@@ -14,6 +14,7 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.transition.TransitionManager
 import android.util.TypedValue
@@ -129,6 +130,9 @@ class AppOptionsPanel(
     /** Discard and Rebuild on the pages showing, or along the bottom of the window. */
     private var queueButtons = emptyList<QueueButtons>()
 
+    /** Filling the window: [notice], over the bottom of the page with the queue's buttons. */
+    private var floatingNotice: View? = null
+
     /** Filling the window: the window's color, with the top bar's behind the status bar and the bar. */
     private val fullBackground = BarsBackground()
 
@@ -220,6 +224,7 @@ class AppOptionsPanel(
         pageHolder = null
         topBar = null
         fullContent = null
+        floatingNotice = null
         queueButtons = emptyList()
         when (layout) {
             OptionsLayout.TWO_PANES -> addTwoPanes(context)
@@ -267,18 +272,34 @@ class AppOptionsPanel(
         pane.addView(settingsPage(context, index, CONTAINER, PANE_PAGE, onBack = null, onClose = ::dismiss))
     }
 
-    /** The categories, or the open one's settings, as the only page. Filling the window, Discard and Rebuild float over its bottom. */
+    /**
+     * The categories, or the open one's settings, as the only page. Filling the window, every page fades
+     * out at its bottom, where the notice and Discard and Rebuild float once there is reason to (T5.13).
+     */
     private fun addOnePage(context: Context) {
         if (layout != OptionsLayout.FULL_WINDOW) {
             pageHolder = addCard(context, ONE_PAGE_WIDTH_DP, ONE_PAGE_HEIGHT_DP, onePage(context))
             return
         }
+        val shrimplNotice = shrimplNotice(context).also { it.isVisible = false }
+        floatingNotice = shrimplNotice
         val holder = FrameLayout(context).apply { addView(onePage(context)) }
-        val frame = CappedLayout(context, dp(context, PAGE_MAX_WIDTH_DP + 2 * FULL_PAGE.side), Int.MAX_VALUE)
+        val buttons = QueueButtons(context, floating = true)
+        val floating = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            val side = dp(context, FULL_PAGE.side)
+            setPadding(side, dp(context, FADE_DP), side, side)
+            background = Fade(OptionRows.color(context, SURFACE), dp(context, FADE_DP) + side)
+            // The gap between the notice and the buttons, should both show.
+            dividerDrawable = GradientDrawable().apply { setSize(0, dp(context, 12)) }
+            showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+            addView(shrimplNotice, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(buttons.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        val frame = FadingPage(context, floating)
         frame.addView(holder)
-        val floating = QueueButtons(context, floating = true)
-        frame.addView(floating.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
-        queueButtons = listOf(floating)
+        frame.addView(floating, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        queueButtons = listOf(buttons)
         root.addView(frame, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
         pageHolder = holder
     }
@@ -295,13 +316,15 @@ class AppOptionsPanel(
         settings = null
         legend = null
         notice = null
+        floatingNotice?.isVisible = false
         val list = categoryGroup(context, chevron = true, items) { turnPage(forward = true) { open = it } }
         return page(context, context.getString(R.string.app_options), list, style, onBack = if (full) ::dismiss else null, onClose = close)
     }
 
     /**
      * The page of the category at [index]: what its rings mean when it has any (T5.13), its settings, and
-     * along its bottom, while Shrimpl isn't installed, that some of them need it.
+     * along its bottom, or floating over it when it fills the window, while Shrimpl isn't installed, that
+     * some of them need it.
      */
     private fun settingsPage(context: Context, index: Int, @AttrRes items: Int, style: PageStyle, onBack: (() -> Unit)?, onClose: (() -> Unit)?): View {
         val category = source.categories()[index]
@@ -315,9 +338,9 @@ class AppOptionsPanel(
                 addView(group.view)
             }
         } ?: group.view
-        val shrimplNotice = shrimplNotice(context).apply { isVisible = category.needsShrimpl }
-        notice = shrimplNotice
-        return page(context, category.title, content, style, onBack, onClose, shrimplNotice, contentTop = if (category.marked) 0 else style.contentTop)
+        val shown = (floatingNotice ?: shrimplNotice(context)).also { it.isVisible = category.needsShrimpl }
+        notice = shown
+        return page(context, category.title, content, style, onBack, onClose, bottom = shown.takeIf { floatingNotice == null }, contentTop = if (category.marked) 0 else style.contentTop)
     }
 
     /** Returns from a category's settings to the categories, with keyboard focus on the one it came from. */
@@ -427,12 +450,10 @@ class AppOptionsPanel(
         addView(barFrame)
         val holder = FrameLayout(context).apply {
             val side = dp(context, style.side)
-            // Filling the window, the last setting scrolls clear of the floating buttons.
-            val clear = if (full && source.waiting > 0) dp(context, CLEARANCE_DP) else side
-            setPadding(side, dp(context, contentTop), side, clear)
+            setPadding(side, dp(context, contentTop), side, side)
             addView(content)
         }
-        val scroll = NestedScrollView(context).apply {
+        val scroll = PageScroll(context, clear = { if (full) holder.paddingBottom else 0 }).apply {
             isFillViewport = true
             addView(holder)
         }
@@ -456,7 +477,7 @@ class AppOptionsPanel(
         }
     }
 
-    /** Filling the window: what scrolls, padded to clear the floating buttons while they show. */
+    /** Filling the window: what scrolls, which [FadingPage] pads to clear the fade and what floats in it. */
     private var fullContent: View? = null
 
     /**
@@ -529,8 +550,7 @@ class AppOptionsPanel(
 
     /**
      * Discard, a text button, and Rebuild with the number of waiting changes, a filled one, shown while
-     * any wait: in a page's bar before its X, or [floating] over the bottom of the window with a fade
-     * behind them, so the settings scrolling under them don't run into their words.
+     * any wait: in a page's bar before its X, or [floating] over the bottom of the window.
      */
     private inner class QueueButtons(context: Context, private val floating: Boolean) {
         private val rebuild = MaterialButton(context).apply { setOnClickListener { source.rebuild() } }
@@ -549,10 +569,6 @@ class AppOptionsPanel(
                 marginStart = dp(context, 8)
                 marginEnd = if (floating) 0 else dp(context, 4)
             })
-            if (floating) {
-                setPadding(dp(context, FULL_PAGE.side), dp(context, FADE_DP), dp(context, FULL_PAGE.side), dp(context, FULL_PAGE.side))
-                background = Fade(OptionRows.color(context, SURFACE), dp(context, FADE_DP + FULL_PAGE.side))
-            }
         }
 
         init {
@@ -562,7 +578,6 @@ class AppOptionsPanel(
         fun show(waiting: Int) {
             view.isVisible = waiting > 0
             rebuild.text = view.context.getString(R.string.action_rebuild_count, waiting)
-            if (floating) fullContent?.updatePadding(bottom = dp(view.context, if (waiting > 0) CLEARANCE_DP else FULL_PAGE.side))
         }
     }
 
@@ -621,12 +636,32 @@ class AppOptionsPanel(
         val contentTop: Int,
     )
 
-    /** As large as its parent allows, up to [maxWidth] by [maxHeight] pixels. */
-    private class CappedLayout(context: Context, private val maxWidth: Int, private val maxHeight: Int) : FrameLayout(context) {
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
-            super.onMeasure(cap(widthMeasureSpec, maxWidth), cap(heightMeasureSpec, maxHeight))
+    /**
+     * The page filling the window, with [floating] over its bottom. What scrolls gets as much room at its
+     * end as [floating] is tall at this width and text size, so its last setting scrolls clear of the fade.
+     */
+    private inner class FadingPage(context: Context, private val floating: View) :
+        CappedLayout(context, dp(context, PAGE_MAX_WIDTH_DP + 2 * FULL_PAGE.side), Int.MAX_VALUE) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val width = capped(widthMeasureSpec, maxWidth)
+            floating.measure(width, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            fullContent?.updatePadding(bottom = floating.measuredHeight)
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
 
-        private fun cap(spec: Int, max: Int) = MeasureSpec.makeMeasureSpec(minOf(MeasureSpec.getSize(spec), max), MeasureSpec.EXACTLY)
+    /** Scrolls what gets keyboard focus clear of the last [clear] pixels, where the fade and what floats in it are over the page. */
+    private class PageScroll(context: Context, private val clear: () -> Int) : NestedScrollView(context) {
+        override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int =
+            super.computeScrollDeltaToGetChildRectOnScreen(Rect(rect).apply { bottom += clear() })
+    }
+
+    /** As large as its parent allows, up to [maxWidth] by [maxHeight] pixels. */
+    private open class CappedLayout(context: Context, protected val maxWidth: Int, private val maxHeight: Int) : FrameLayout(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
+            super.onMeasure(capped(widthMeasureSpec, maxWidth), capped(heightMeasureSpec, maxHeight))
+
+        protected fun capped(spec: Int, max: Int) = MeasureSpec.makeMeasureSpec(minOf(MeasureSpec.getSize(spec), max), MeasureSpec.EXACTLY)
     }
 
     private companion object {
@@ -650,9 +685,8 @@ class AppOptionsPanel(
         /** How far a page scrolls before its title is fully collapsed, as Shrimpl's. */
         const val COLLAPSE_DISTANCE_DP = 56
 
-        /** The fade over the floating buttons, and the room a page's end leaves for them: a 48 dp button, 16 dp under and over it. */
+        /** The fade over the bottom of a page that fills the window, above what floats there. */
         const val FADE_DP = 56
-        const val CLEARANCE_DP = 80
 
         const val CARD_RADIUS_DP = 28
         const val PANE_RADIUS_DP = 16

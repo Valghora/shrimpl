@@ -49,6 +49,7 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | Gap over a bottom sheet, from 600 wide and 480 tall | 56 below the title bar | the sheet stays clear of the title bar | `SHEET_TOP_GAP` |
 | Gap over a bottom sheet in a smaller window | none: it stops at the status bar | the sheet keeps the height it needs and never runs under the bar | `FullSheet` |
 | App icons in a row | as many of at least 80 as fit and leave no row short: 8 in the popup, 6 in a wide sheet, 4 on a phone | 24 icons in even rows | `CELL_MIN` |
+| Buttons floating at the bottom with one pane: the Changelog's Done, App icon's Cancel and Apply, Save and Create on a web app's settings | 16 from the bottom, under a 56 fade; as in a web app's own Settings, below | one fade under floating buttons everywhere; the clearance is measured, so large text keeps it | `BUTTON_FADE`, `BUTTON_MARGIN` |
 | A new window | 1280 × 800, centered; on wider screens Android 17 makes it up to three quarters of the screen wide (docs/BUILD_NOTES.md) | room for two panes, and the size web apps open at | `<layout>` in `shrimpl/src/main/AndroidManifest.xml` |
 
 ## App options in web apps
@@ -62,7 +63,7 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | Two panes: categories | 328 wide; the settings take the other 656 | `CATEGORIES_WIDTH_DP` |
 | Filling the window | the page is at most 924 wide, 16 side margins, as Shrimpl's | `PAGE_MAX_WIDTH_DP` |
 | Filling the window: the title | shrinks from 32 to 22 sp over the first 56 of scrolling, as Shrimpl's | `COLLAPSE_DISTANCE_DP` |
-| Filling the window: Rebuild and Discard | float at the bottom end; the page fades out over the last 56 above them and scrolls 80 clear | `FADE_DP`, `CLEARANCE_DP` |
+| Filling the window: the bottom | every page fades out over 56, ending 16 from the bottom, or at the top of Rebuild and Discard while they float there, 16 from the bottom; its end scrolls clear of the fade, which is measured, so large text keeps it | `FADE_DP` |
 
 `OptionsLayout` in `:core` picks the layout from the window's width and height; the other sizes are in
 `template/src/main/java/com/valghora/shrimpl/webapp/AppOptionsPanel.kt`.

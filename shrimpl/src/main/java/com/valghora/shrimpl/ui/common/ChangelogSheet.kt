@@ -8,11 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -65,7 +63,7 @@ import kotlinx.coroutines.launch
  * The Changelog (docs/SHRIMPL_SPEC.md R14.7): the [releases] given, newest first, each in a card that opens to
  * its notes. The newest opens first, and opening one closes the one that was open. Unreleased notes
  * are titled with the installed [version]. A bottom sheet, or a popup where the window shows two panes
- * (R1.1). Done or dismissing calls [onDone]. When any note requires an app update, a legend under the
+ * (R1.1). Done, floating over the notes in the sheet, or dismissing calls [onDone]. When any note requires an app update, a legend under the
  * title explains its mark.
  *
  * Either fills its full height whatever the cards hold, so opening or closing one never moves where the
@@ -94,17 +92,14 @@ fun ChangelogSheet(releases: List<Changelog.Release>, version: String, onDone: (
         // Done slides the sheet away before it leaves the composition, as a swipe or Back does.
         val close: () -> Unit = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDone() } }
         FullSheet(onDone, sheetState) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).navigationBarsPadding()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).semantics { heading() })
-                    Button(onClick = close) { Text(stringResource(R.string.action_done)) }
-                }
+            FloatingButtonsLayout(buttons = { Button(onClick = close) { Text(stringResource(R.string.action_done)) } }) { clearance ->
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 12.dp).semantics { heading() },
+                )
                 if (marked) Legend(Modifier.padding(horizontal = 8.dp).padding(bottom = 12.dp))
-                Versions(releases, version, open, scroll, Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 16.dp))
+                Versions(releases, version, open, scroll, Modifier.weight(1f).verticalScroll(scroll).padding(bottom = clearance))
             }
         }
     }

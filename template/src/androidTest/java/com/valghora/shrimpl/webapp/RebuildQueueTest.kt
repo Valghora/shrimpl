@@ -1,9 +1,11 @@
 package com.valghora.shrimpl.webapp
 
+import android.graphics.Rect
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.view.inspector.WindowInspector
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.widget.NestedScrollView
@@ -205,13 +207,71 @@ class RebuildQueueTest {
         assertEquals("the title moved", center, title().let { it.top + it.height / 2f }, 1f)
     }
 
+    /**
+     * Filling the window, each page fades out at its bottom, buttons or not; its last setting scrolls clear
+     * of the fade, and so does a row that gets focus.
+     */
+    @Test
+    fun everyPageEndsClearOfItsFade() = withOptions(height = 480) {
+        awaitClearOfTheFade("the categories", FADE)
+        val sections = listOf(
+            R.string.option_section_general, R.string.option_section_page, R.string.option_section_blocking, R.string.option_section_menu,
+            R.string.option_section_permissions, R.string.option_section_power, R.string.option_section_window,
+        )
+        for (section in sections) {
+            val name = context.getString(section)
+            awaitClearOfTheFade("the $name category", FADE) { scroll ->
+                scroll.scrollTo(0, 0)
+                // What a view that gets focus asks of the page it scrolls in.
+                scroll.first { it.contentDescription?.startsWith("$name, ") == true }?.also { it.requestRectangleOnScreen(Rect(0, 0, it.width, it.height), true) }
+            }
+            openAppOptionsCategory(section)
+            awaitClearOfTheFade("the settings of $name", FADE)
+            device.pressBack()
+        }
+        awaitClearOfTheFade("the categories", FADE)
+        openAppOptionsCategory(R.string.option_section_power)
+        row(R.string.option_stay_connected).click()
+        assertTrue("no Rebuild (1)", device.wait(Until.hasObject(rebuildButton(1)), 10_000))
+        awaitClearOfTheFade("Power with a change waiting", FADE + 40)
+    }
+
+    /**
+     * Waits until what [show] scrolls to, by default the page's end, is above what floats over the page's
+     * bottom, which is at least [least] dp tall.
+     */
+    private fun awaitClearOfTheFade(what: String, least: Int, show: (NestedScrollView) -> View? = ::scrollToEnd) {
+        awaitUntil("$what to be clear of the fade", 10_000) {
+            var clear = false
+            val scroll = find { it is NestedScrollView } as NestedScrollView?
+            instrumentation.runOnMainSync {
+                val frame = generateSequence(scroll?.parent) { it.parent }.filterIsInstance<FrameLayout>().firstOrNull { it.childCount == 2 }
+                val floating = frame?.getChildAt(1)
+                if (scroll != null && floating != null && floating.isShown && floating.height >= least) {
+                    clear = show(scroll)?.let { bottomOnScreen(it) <= bottomOnScreen(floating) - floating.height } == true
+                }
+            }
+            clear
+        }
+    }
+
+    private fun scrollToEnd(scroll: NestedScrollView): View? {
+        val page = scroll.getChildAt(0) as ViewGroup
+        scroll.scrollTo(0, page.height)
+        return page.getChildAt(0)
+    }
+
+    private fun bottomOnScreen(view: View) = IntArray(2).also(view::getLocationOnScreen)[1] + view.height
+
     /** The view of App options' window, the last one opened, that [matches], if any; found on the main thread, which may be turning a page. */
     private fun find(matches: (View) -> Boolean): View? {
-        fun View.first(): View? = if (matches(this)) this else (this as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { group.getChildAt(it).first() } }
         var found: View? = null
-        instrumentation.runOnMainSync { found = WindowInspector.getGlobalWindowViews().last().first() }
+        instrumentation.runOnMainSync { found = WindowInspector.getGlobalWindowViews().last().first(matches) }
         return found
     }
+
+    private fun View.first(matches: (View) -> Boolean): View? =
+        if (matches(this)) this else (this as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { group.getChildAt(it).first(matches) } }
 
     @Test
     fun theHeaderColorOpensShrimplOnlyWhenItIsCustom() {
@@ -229,5 +289,10 @@ class RebuildQueueTest {
                 assertTrue(app.opened.single().second.getBoolean(AppOptionsSync.KEY_HEADER_COLOR))
             }
         }
+    }
+
+    private companion object {
+        /** The fade at the bottom of a page with nothing floating there: 56 dp and the page's 16 dp margin. */
+        const val FADE = 72
     }
 }

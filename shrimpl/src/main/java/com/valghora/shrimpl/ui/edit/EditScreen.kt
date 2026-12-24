@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,7 +38,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -46,6 +49,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.data.InstalledApps
+import com.valghora.shrimpl.ui.common.LocalInPane
+import com.valghora.shrimpl.ui.common.MainActionButton
 import com.valghora.shrimpl.ui.common.UninstallDialog
 import com.valghora.shrimpl.ui.common.AppMenu
 import com.valghora.shrimpl.ui.common.AppMenuItem
@@ -120,6 +125,18 @@ fun EditScreen(appId: String, colorRequest: String? = null, onBack: () -> Unit) 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val paneWidth = maxWidth
         val scroll = rememberScrollState()
+        // R2.3: once something is changed, Save floats at the bottom with one pane, where Create does, and
+        // sits in the bar before the menu beside the list.
+        val saveFloats = !LocalInPane.current
+        var saveHeight by remember { mutableIntStateOf(0) }
+        // R11.10: live settings save at once; anything else asks before the rebuild.
+        val save: () -> Unit = {
+            when (model.saveKind()) {
+                EditViewModel.SaveKind.INVALID -> scope.launch { snackbar.showSnackbar(invalidMessage) }
+                EditViewModel.SaveKind.LIVE -> model.saveLive()
+                EditViewModel.SaveKind.REBUILD -> confirmRebuild = true
+            }
+        }
         Scaffold(
             topBar = {
                 PageTopBar(
@@ -134,21 +151,8 @@ fun EditScreen(appId: String, colorRequest: String? = null, onBack: () -> Unit) 
                         }
                     },
                     actions = {
-                        // R2.3: Save sits in the bar, before the menu, once something is changed; the page
-                        // has no floating button, so the form's column is centred like Settings'.
-                        if (dirty) {
-                            Button(
-                                // R11.10: live settings save at once; anything else asks before the rebuild.
-                                onClick = {
-                                    when (model.saveKind()) {
-                                        EditViewModel.SaveKind.INVALID -> scope.launch { snackbar.showSnackbar(invalidMessage) }
-                                        EditViewModel.SaveKind.LIVE -> model.saveLive()
-                                        EditViewModel.SaveKind.REBUILD -> confirmRebuild = true
-                                    }
-                                },
-                                shape = AppShapes.Control,
-                                modifier = Modifier.padding(end = 4.dp),
-                            ) {
+                        if (dirty && !saveFloats) {
+                            Button(onClick = save, shape = AppShapes.Control, modifier = Modifier.padding(end = 4.dp)) {
                                 Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                                 Text(stringResource(R.string.action_save))
@@ -188,6 +192,11 @@ fun EditScreen(appId: String, colorRequest: String? = null, onBack: () -> Unit) 
                     },
                 )
             },
+            floatingActionButton = {
+                if (dirty && saveFloats) {
+                    MainActionButton(stringResource(R.string.action_save), Icons.Filled.Check, save, Modifier.onSizeChanged { saveHeight = it.height })
+                }
+            },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
             Box(Modifier.padding(padding.withoutBottom()).fillMaxSize()) {
@@ -206,6 +215,7 @@ fun EditScreen(appId: String, colorRequest: String? = null, onBack: () -> Unit) 
                     bottomInset = padding.calculateBottomPadding(),
                     scrollState = scroll,
                     floatingButton = false,
+                    buttonHeight = if (dirty) with(LocalDensity.current) { saveHeight.toDp() } else 0.dp,
                     colorRequest = colorRequest,
                 )
             }

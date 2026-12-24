@@ -362,7 +362,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - A row shows the value it will have. Set back to what the build has, it waits no more.
   - While anything waits, every page has Rebuild with the number of settings, a filled button, and Discard, a
     text button: beside the X in a popup, and at the bottom end in a layout that fills the window, floating
-    over the page, which fades out under them and scrolls clear of them.
+    over the page.
+  - In a layout that fills the window, the categories and every category's settings fade out across the 56 dp
+    above what floats at the bottom, and at the bottom of the window while nothing does, and scroll clear of
+    the fade, as does a row that gets keyboard focus. The notice that Shrimpl is needed floats there too.
   - Closing App options, or the app, keeps what waits; Discard forgets all of it and leaves the live
     settings alone. A build drops only the changes it has (`RebuildChanges.against`), so an update made for another reason loses none.
   - Values are checked as the edit page checks them (docs/SHRIMPL_SPEC.md R4.2): what is wrong shows in the

@@ -47,7 +47,7 @@ class AppOptionsTest {
             PageDriver(scenario).loadTestPage()
             openAppOptions(scenario)
             openAppOptionsCategory(R.string.option_section_page)
-            val zoom = requireNotNull(device.findObject(By.text(context.getString(R.string.option_zoom))))
+            val zoom = requireNotNull(device.wait(Until.findObject(By.text(context.getString(R.string.option_zoom))), 10_000)) { "Zoom isn't on screen" }
             assertTrue("Site layout isn't above Zoom", siteLayoutRow().visibleBounds.top < zoom.visibleBounds.top)
             val started = siteLayout()
             val other = if (started == desktop) mobile else desktop

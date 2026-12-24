@@ -143,6 +143,11 @@ binary translation) on any device.
     stops at the status bar (or a desktop window's title bar), so a sheet never runs under it, and 56 dp
     below it in a window at least 600 dp wide and 480 dp tall. A sheet slides away
     before it closes, whether by Done, a swipe or Back.
+  - On slim screens (one pane), action buttons are at the bottom where possible, in reach of a thumb: in a
+    sheet that scrolls (the Changelog, App icon) and on a web app's settings (Save, R2.3; Create, R3.4)
+    they float at the bottom end, over contents that fade out under them across the 56 dp above and
+    scroll clear of the fade. A web app's settings fade out at the bottom while no button shows too.
+    What gets keyboard focus scrolls clear of the fade as well.
   - A popup is centered, with 28 dp corners, its title at the top, text buttons at the bottom end, and
     the contents scrolling between them. It is 720 dp wide and at most 800 dp tall (480 dp wide for
     build progress and the sources of a custom icon), and stays at least 56 dp from the window's sides,
@@ -251,8 +256,9 @@ binary translation) on any device.
   - For an installed app signed with another key (R11.7) it offers Fix, then Remove; a Caution
     notice says that saving or fixing uninstalls the app (its settings are kept, not its site data);
     and Save fixes it with the changes.
-  - Once something is changed, a Save button appears in the top bar, before the ⋮ button (the page
-    has no floating button, so its column is centred like Settings'). When only live settings changed
+  - Once something is changed, a Save button appears: with one pane it floats at the bottom end, as
+    Create does (R1.3), and beside the list it is in the top bar, before the ⋮ button, so the column
+    there is centred like Settings'. When only live settings changed
     (R11.10) in an installed app, Save saves them at once, with nothing built. Otherwise Save first asks
     `Rebuild <name>?` ("Some of these changes only take effect once <name> is rebuilt. Shrimpl builds
     it again and updates it; the app's data stays."; Cancel or Rebuild), then rebuilds with the next
@@ -263,7 +269,7 @@ binary translation) on any device.
   - The page closes when its app leaves the list while it is open, from home or anywhere else.
 - R2.4 New app, Update all.
   - "New app" opens the configuration page (R3), titled "Create app". Its tooltip names Ctrl+N.
-  - New app, Create and Update all share one design: a filled button with Control corners (R1.5)
+  - New app, Create, Save (with one pane) and Update all share one design: a filled button with Control corners (R1.5)
     and an icon, in the theme's primary color (Update all in its secondary container color).
   - Where New app sits: with one pane, at the bottom right of the list. With two panes, in exactly
     one place: in the empty detail pane, or at the bottom right of the list while the detail pane
@@ -330,7 +336,7 @@ binary translation) on any device.
     selects it and rings it, as the web app icon tiles do (R10.1); the icons are one radio group.
   - Apply, enabled once the selection differs from the icon in use, switches the launcher entry
     without stopping Shrimpl; Cancel, Back, a swipe or selecting outside leaves it. In the sheet, Cancel and Apply float
-    at the bottom end over the icons, which scroll clear of them.
+    at the bottom end over the icons, which fade out under them (R1.3).
 
 ## R3 Configuration page
 
@@ -486,7 +492,7 @@ binary translation) on any device.
     needed (at least 24 dp from the left edge), so the button never covers an option.
   - With one pane (a phone, or any window too narrow for two panes), or in a pane too narrow for a
     360 dp column, the form takes the full width (16 dp margins) and the button floats over it, with
-    room below the last section. With one pane it is at most 924 dp wide, centred, with the top bar's
+    room below the last section; with one pane it fades out under the button (R1.3). With one pane it is at most 924 dp wide, centred, with the top bar's
     arrow and buttons over it, so the settings fill every Googlebook window snapped to half the
     screen (docs/WINDOW_SIZES.md).
   - The top bar holds a back arrow and the page's title (the app's name, Settings, or Create app) in
@@ -986,9 +992,9 @@ the standard build does (R12.8); Google Play updates its build.
   does nothing. Debug builds, signed with another key, refuse with "Debug builds can't install a
   release. Install the release APK from GitHub instead."
 - R14.7 Changelog: the releases of `CHANGELOG.md` (bundled into the APK at build time), titled
-  "Changelog", with Done. A bottom sheet, where Done is at the end of the title's row and stays there
-  while the notes scroll, or a popup beside two panes (R1.1), where it is at the bottom end as in every popup (R1.3). Either fills its full height whatever its
-  cards hold, so opening or closing one never moves it. The five
+  "Changelog", with Done. A bottom sheet, where Done floats at the bottom end over the notes, which
+  fade out under it (R1.3), or a popup beside two panes (R1.1), where it is at the bottom end as in every popup (R1.3). Either fills its full height whatever its
+  cards hold, so opening or closing one never moves it. The three
   newest releases are listed, newest first, each in a card titled "Shrimpl <version>" (`## Unreleased` takes the
   installed version) that opens to its notes under their headings. The newest card opens first, and
   opening one closes the one that was open and scrolls the list to the opened card's top; the open

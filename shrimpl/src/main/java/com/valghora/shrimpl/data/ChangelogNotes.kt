@@ -44,7 +44,7 @@ class ChangelogNotes(private val context: Context, private val settings: AppSett
         private const val ASSET = "CHANGELOG.md"
 
         /** How many releases the Changelog lists. */
-        const val SHOWN = 5
+        const val SHOWN = 3
 
         /** The newest [SHOWN] releases in the bundled change log, newest first; none if it can't be read. */
         fun releases(context: Context): List<Changelog.Release> = all(context).take(SHOWN)

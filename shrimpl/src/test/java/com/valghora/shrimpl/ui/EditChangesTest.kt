@@ -2,6 +2,7 @@ package com.valghora.shrimpl.ui
 
 import android.hardware.input.InputManager
 import android.view.InputDevice
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
@@ -9,7 +10,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -17,6 +20,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
@@ -291,17 +296,20 @@ class EditChangesTest {
         assertTrue("the change is still unsaved", saveShown)
     }
 
-    /** R2.3: Save appears in the top bar, above the form, once something is changed. */
+    /** R1.3, R2.3: with one pane Save floats at the bottom once something is changed, and the form ends above the 56 dp fade over it. */
     @Test
-    fun saveAppearsInTheTopBar() {
+    fun saveFloatsAtTheBottomAndTheFormScrollsClearOfItsFade() {
         openSquoosh()
         assertFalse("no Save before a change", saveShown)
         camera().performScrollTo().performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { saveShown }
-        val save = compose.onNode(hasClickAction() and hasText(string(R.string.action_save))).fetchSemanticsNode().boundsInRoot
-        // The page title: the topmost visible "Squoosh" (the list behind the page lays out at zero size).
-        val title = compose.onAllNodes(hasText("Squoosh")).fetchSemanticsNodes().map { it.boundsInRoot }.filter { it.height > 0f }.minBy { it.top }
-        assertTrue("on the title's line", save.top < title.bottom && save.bottom > title.top)
+        val save = compose.onNode(hasClickAction() and hasText(string(R.string.action_save))).getUnclippedBoundsInRoot()
+        assertTrue("Save at $save isn't at the bottom", save.bottom.value in 900f - 40f..900f - 16f)
+        // The form is the page with the Camera switch; the list behind it scrolls too.
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText(string(R.string.field_camera)))).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+        compose.waitForIdle()
+        val last = compose.onNode(hasText(string(R.string.field_location)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).getUnclippedBoundsInRoot()
+        assertTrue("the last setting at $last is under the fade over Save at $save", save.top - last.bottom >= 56.dp)
     }
 
     /** R2.3: undoing a change by hand takes Save away again: nothing differs from the saved app. */

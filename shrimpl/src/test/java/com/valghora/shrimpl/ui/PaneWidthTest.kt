@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -212,6 +213,19 @@ class PaneWidthTest {
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists("Fillerc") && exists(string(R.string.field_name)) }
         camera().assertIsOn()
         assertTrue("Save still offered", saveShown)
+    }
+
+    /** R2.3: beside the list Save is in the top bar, right before the ⋮ button. */
+    @Test
+    fun besideTheListSaveIsInTheTopBar() {
+        launch(1280)
+        settingsColumn()
+        camera().performScrollTo().performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { saveShown }
+        val save = compose.onNode(hasClickAction() and hasText(string(R.string.action_save))).fetchSemanticsNode().boundsInRoot
+        val more = compose.onNodeWithContentDescription(string(R.string.action_more)).fetchSemanticsNode().boundsInRoot
+        assertEquals("on one line", more.center.y, save.center.y, 1f)
+        assertTrue("Save at $save isn't before the menu at $more", save.right <= more.left)
     }
 
     private fun camera() = compose.onNode(hasText(string(R.string.field_camera)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
