@@ -70,20 +70,25 @@ fun FormColumnLayout(
 }
 
 /**
- * The widest the settings grow, with one pane or two (R3.5): a description beside a value then runs
- * about 70 characters a line, within comfortable reading length, and every Googlebook window snapped
- * to half the screen (849 to about 956 dp, docs/GOOGLEBOOKS.md) shows the settings at this one width.
+ * The widest the settings grow beside the list (R3.5): a description beside a value then runs about 70
+ * characters a line, within comfortable reading length.
  */
 private val MAX_COLUMN = 720.dp
+
+/**
+ * The widest the settings grow with one pane (R3.5): the widest Googlebook window snapped to half the
+ * screen (about 956 dp, docs/GOOGLEBOOKS.md) less its margins, so the settings fill all of them.
+ */
+private val MAX_ONE_PANE_COLUMN = 924.dp
 
 /** The margin of a page that takes the full width: with one pane, or in a pane too narrow for the column. */
 private val FULL_WIDTH_MARGIN = 16.dp
 
 /**
  * The side margin of a page with one pane [width] wide: 16 dp, or more on a wide window so the page
- * is never wider than [MAX_COLUMN], the limit two panes keep too (R3.5).
+ * is never wider than [MAX_ONE_PANE_COLUMN] (R3.5).
  */
-private fun onePaneMargin(width: Dp): Dp = maxOf(FULL_WIDTH_MARGIN, (width - MAX_COLUMN) / 2)
+private fun onePaneMargin(width: Dp): Dp = maxOf(FULL_WIDTH_MARGIN, (width - MAX_ONE_PANE_COLUMN) / 2)
 
 /** Narrower than this, the page takes the full width instead. */
 private val MIN_COLUMN = 360.dp

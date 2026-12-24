@@ -165,39 +165,57 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     10 %) and its changes, on top of the zoom.
   - Pinch zoom on touch (built-in controls, no on-screen buttons) magnifies on top of the zoom, until
     the next page or zoom change.
-- T5.8 App options: a panel of the app's own options, opened by Ctrl+, (once per press, T2c), by
+- T5.8 App options: the app's own settings, opened by Ctrl+, (once per press, T2c), by
   "App options" in the app icon's launcher shortcuts, and first in the context menu (T5.5): on links,
   images and empty space. The menu never takes a press the page needs.
-  - Titled "App options". A bottom sheet in a window narrower than 600 dp, a dialog in a wider one,
-    560 dp wide, Material's widest dialog and the width of Shrimpl's, rather than a share of the window.
-    It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is.
-  - It looks like Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): each section has a heading (in the
-    primary color at 16 sp, after a decorative 24 dp icon in the same color 10 dp before it: a
-    browser page for Page, a no-entry sign for Blocking; heard as a heading), then its rows as one group of items 3 dp apart, the group's
-    outer corners 20 dp and the inner ones 4 dp, each row at least 72 dp tall with its title and its
-    control 24 dp after it. No row has a description. As a bottom sheet it opens at full height,
-    with no half-open stop, under a drag handle that stays put while the rest scrolls when it
-    doesn't fit, as Shrimpl's sheets do (docs/SHRIMPL_SPEC.md R1.3).
-  - The sheet or dialog is on the surface container color and its items on surface container high,
-    as Shrimpl's bottom sheets are (docs/SHRIMPL_SPEC.md R1.3), so the groups stand out from it.
-    Switches are Shrimpl's, with a check when on and a cross when off, the check in the primary
+  - Two levels: a list of categories titled "App options", then the settings of one category, titled
+    with its name. The categories, in order: Page ("Changes how the site looks"), Blocking ("Blocks ads
+    and app banners") and Hidden elements (T5.11; "4 hidden", or "None"), each with a decorative 24 dp
+    icon: a browser page, a no-entry sign and a crossed-out eye.
+  - The window's size picks the layout, never the device type (`OptionsLayout`; the sizes and their
+    reasons are in docs/WINDOW_SIZES.md):
+
+    | Window | App options |
+    |---|---|
+    | Narrower than 600 dp, or shorter than 480 dp | fills the window, one level at a time: a back arrow and a large title, as Shrimpl's settings pages with one pane |
+    | From 600 dp | a centered popup, 720 by 480 dp on every page: one level at a time, with a back arrow on a category's settings and an X that closes it |
+    | From 1200 dp | a centered popup, 1040 by 720 dp, with two panes: the categories, one selected (Page at first), and its settings, with an X that closes it |
+
+    A popup keeps at least 56 dp from the window's sides, title bar and bottom, and shrinks to do so. Its
+    contents scroll under its title. Resizing the window changes the layout in place and keeps the
+    category on screen; from two panes to one level, that category's settings show.
+  - Closing: X, Esc, or selecting outside a popup. Back goes from a category's settings to the
+    categories where they show one level at a time, and otherwise closes it.
+  - It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is.
+    A popup of one level is on the surface container color with its items on surface container high.
+    With two panes the popup is on the surface container color too, which shows as a 16 dp border and
+    a 24 dp divider around two cards on the surface color with 16 dp corners, as Shrimpl's panes are
+    (docs/SHRIMPL_SPEC.md R1.1), their items on surface container and the selected category on primary
+    container, with its title in bold and heard as selected. Filling the window it is on the surface color
+    with items on surface container, as Shrimpl's settings pages.
+  - It looks like Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): the rows are one group of items 3 dp
+    apart, the group's outer corners 20 dp and the inner ones 4 dp, each row at least 72 dp tall with its
+    title over its description and its control 24 dp after them. The descriptions are the edit page's
+    (R1.6): a switch's says what it does when on, and a menu's describes the selected value. Zoom's is
+    "Makes the page larger or smaller".
+  - Switches are Shrimpl's, with a check when on and a cross when off, the check in the primary
     color. Menus are shaped like Shrimpl's (R1.5): 16 dp corners, 8 dp above and below the items,
     each item's text 18 dp from the menu's sides and its highlight a 12 dp shape 6 dp in from them;
     on surface container highest, above the rows.
+  - Screen readers hear the title of each page as it opens, and as a heading. With a keyboard, focus
+    moves to the page that opened, and back to the category it came from.
   - Each option applies at once and is remembered in `SessionPrefs`. A switch has a fixed label; the
-    whole row toggles it, and accessibility services hear one switch with its label and state. A menu
+    whole row toggles it, and accessibility services hear one switch with its label, description and state. A menu
     has its label, then the value and a down arrow at the end; the whole row opens a menu that checks
-    the selected value, and accessibility services hear one drop-down list with the label and value.
+    the selected value, and accessibility services hear one drop-down list with the label, value and description.
     The zoom row has its label, then Zoom out, the zoom in percent ("125%", on one line) and Zoom in,
     the buttons round and tonal, each a 48 dp target with a tooltip; the percentage resets to 100 %
     ("Reset to 100%") and is a polite live region, and a button that can't zoom further is disabled.
-  - Its sections and options, in order. Page: Site layout, when the profile allows the toggle
-    (T6.11), a menu of Desktop and Mobile; Zoom (T5.7); Dark mode (T6.21); Pull to refresh (T5.12).
-    Blocking: Ad blocking, a
-    menu of Off, Standard (EasyList) and Strict (EasyList and EasyPrivacy, T6.19); Hide app banners
-    (T6.22); Hidden elements, with a chevron, which closes the panel and opens the Hidden elements
-    page (T5.11). All but Site layout are in every app. Zoom is the app's own and isn't sent to
-    Shrimpl. Hidden elements is a button, heard with its title.
+  - Its options, in order. Page: Site layout, when the profile allows the toggle (T6.11), a menu of
+    Desktop and Mobile; Zoom (T5.7); Dark mode (T6.21); Pull to refresh (T5.12). Blocking: Ad
+    blocking, a menu of Off, Standard (EasyList) and Strict (EasyList and EasyPrivacy, T6.19); Hide
+    app banners (T6.22). All but Site layout are in every app. Zoom is the app's own and isn't sent to
+    Shrimpl.
   - A hint makes it known: once per app, after its first page loads, a rounded Material card floating
     over the top of the page (`OptionsHintBanner`), 8 dp in from the top and sides and at most 600 dp
     wide, centred, in the device's theme only (never the site's or the header's colors): a lightbulb
@@ -205,10 +223,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     and Okay. Screen readers hear the hint once, as it appears; the lightbulb is decoration. It
     stays until Okay or the panel opened any other way; then it never shows again in that app (kept
     in `SessionPrefs`, which a new build keeps). Apps built before it show it once too.
-  - Done closes it. There is no Reset: each change is also saved to the app's edit page in Shrimpl
+  - There is no Done and no Reset: each change applies as it is made, and is also saved to the app's edit page in Shrimpl
     (docs/SHRIMPL_SPEC.md R11.9), so the edit page always matches the panel.
-  - The panel's changes apply in the app at once, and are sent together when it closes: with Done,
-    or Back, a tap outside or swiping the sheet down, so the edit page never misses one. They go, off
+  - The changes apply in the app at once, and are sent together when App options closes, however it
+    closes, so the edit page never misses one. They go, off
     the main thread, to the App options provider (found by the action
     `com.valghora.shrimpl.action.APP_OPTIONS`) of the Shrimpl that built the app (T5.9), which saves
     them. Without it, the choice holds in the app until its next build.
@@ -280,12 +298,11 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     whole list to the builder's App options provider at once, so the app's edit page shows it
     (docs/SHRIMPL_SPEC.md R11.9) and a rebuild keeps it. Live settings carry it back; an answer
     without it, from an older Shrimpl, leaves the app's own list and its choice in place.
-- T5.11 Hidden elements page: what Hide element hid, oldest first, opened from App options (T5.8).
-  - Titled "Hidden elements"; a bottom sheet in a window narrower than 600 dp, a dialog in a wider
-    one, in the app's own theme, its colors, width, full height and drag handle as App options has them.
-  - Each row shows the element's label and an X, a 48 dp icon button with the tooltip "Show again",
-    which shows the element again and which screen readers hear as "Show again:" and the label.
-    Changes apply to the page showing at once, without a reload.
+- T5.11 Hidden elements: what Hide element hid, oldest first, a category of App options (T5.8).
+  - Each row is an item with the element's label, on at most two lines, and an X, a 48 dp icon button
+    with the tooltip "Show again", which shows the element again and which screen readers hear as "Show
+    again:" and the label. Changes apply to the page showing at once, without a reload, and the
+    category's count follows. With a keyboard, focus moves to the next row's X.
   - With nothing hidden it says "Nothing is hidden. To hide part of a page, right-click or
     long-press it. Then select Hide element.", a polite live region, so it is heard when the last row
     goes.

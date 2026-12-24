@@ -22,17 +22,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,72 +64,66 @@ import kotlinx.coroutines.launch
 /**
  * The Changelog (docs/SHRIMPL_SPEC.md R14.7): the [releases] given, newest first, each in a card that opens to
  * its notes. The newest opens first, and opening one closes the one that was open. Unreleased notes
- * are titled with the installed [version]. A bottom sheet in a compact window, a dialog in a wider one,
- * by the window size class (R1.1). The sheet opens at full height with a drag handle (R1.3); Done or
- * dismissing calls [onDone]. When any note requires an app update, a legend under the title explains
- * its mark.
+ * are titled with the installed [version]. A bottom sheet, or a popup where the window shows two panes
+ * (R1.1). Done or dismissing calls [onDone]. When any note requires an app update, a legend under the
+ * title explains its mark.
+ *
+ * Either fills its full height whatever the cards hold, so opening or closing one never moves where the
+ * sheet rests, which could leave it fighting a drag, nor makes the popup jump.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChangelogSheet(releases: List<Changelog.Release>, version: String, onDone: () -> Unit) {
     val title = stringResource(R.string.changelog_title)
     val scroll = rememberScrollState()
+    // The open card's index, held here so it survives a resize that swaps the popup and the sheet.
+    val open = rememberSaveable { mutableIntStateOf(0) }
     val marked = releases.any { release -> release.sections.any { section -> section.items.any(Changelog::requiresAppUpdate) } }
-    if (isMediumWidth()) {
-        AlertDialog(
-            onDismissRequest = onDone,
-            // On the sheet's color, not the dialog default (surfaceContainerHigh), which would hide the closed cards.
-            containerColor = sheetColor(),
-            title = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(title, Modifier.semantics { heading() })
-                    if (marked) Legend()
-                }
-            },
-            text = { Versions(releases, version, scroll, Modifier.verticalScroll(scroll)) },
-            confirmButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.action_done)) } },
-        )
+    if (showsPopups()) {
+        CenteredPopup(
+            title = title,
+            onDismiss = onDone,
+            fullHeight = true,
+            scroll = scroll,
+            subtitle = if (marked) ({ Legend() }) else null,
+            buttons = { TextButton(onClick = onDone) { Text(stringResource(R.string.action_done)) } },
+        ) { Versions(releases, version, open, scroll) }
     } else {
         val sheetState = rememberFullSheetState()
         val scope = rememberCoroutineScope()
         // Done slides the sheet away before it leaves the composition, as a swipe or Back does.
         val close: () -> Unit = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDone() } }
-        ModalBottomSheet(onDismissRequest = onDone, sheetState = sheetState, containerColor = sheetColor()) {
-            // Done floats over the notes, with nothing behind it: they scroll under it, and the space
-            // under the last card lets that card scroll clear of it. The sheet fills its full height
-            // whatever the cards hold, so opening or closing one never moves where the sheet rests,
-            // which could leave it fighting a drag.
-            Box(Modifier.fillMaxSize().padding(horizontal = 16.dp).navigationBarsPadding()) {
-                Column {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 12.dp).semantics { heading() },
-                    )
-                    if (marked) Legend(Modifier.padding(horizontal = 8.dp).padding(bottom = 12.dp))
-                    Versions(
-                        releases,
-                        version,
-                        scroll,
-                        Modifier.weight(1f).verticalScroll(scroll).padding(bottom = DONE_CLEARANCE),
-                    )
+        FullSheet(onDone, sheetState) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).navigationBarsPadding()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).semantics { heading() })
+                    Button(onClick = close) { Text(stringResource(R.string.action_done)) }
                 }
-                Button(onClick = close, modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp)) {
-                    Text(stringResource(R.string.action_done))
-                }
+                if (marked) Legend(Modifier.padding(horizontal = 8.dp).padding(bottom = 12.dp))
+                Versions(releases, version, open, scroll, Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 16.dp))
             }
         }
     }
 }
 
 /**
- * One card per release; [open] is the index of the open one, kept across recreation. Opening a card
+ * One card per release; [openCard] is the index of the open one, -1 for none. Opening a card
  * scrolls [scroll], the list's own, to that card's top (R14.7): closing the card that was open above
  * it would otherwise leave the view in the middle of the new card's notes.
  */
 @Composable
-private fun Versions(releases: List<Changelog.Release>, version: String, scroll: ScrollState, modifier: Modifier) {
-    var open by rememberSaveable { mutableIntStateOf(0) }
+private fun Versions(
+    releases: List<Changelog.Release>,
+    version: String,
+    openCard: MutableIntState,
+    scroll: ScrollState,
+    modifier: Modifier = Modifier,
+) {
+    var open by openCard
     // Set only by a tap, so the newest card opening by itself, or recreation, doesn't move the list.
     var opened by remember { mutableStateOf(false) }
     // Read only when a card opens, so not state: written on every placement, it mustn't invalidate anything.
@@ -266,6 +259,3 @@ private fun Note(item: String) {
 
 /** The width a mark takes before its text. */
 private val MARK_WIDTH = 18.dp
-
-/** The space under the last card: Done's height and the margin under it, and a gap above it. */
-private val DONE_CLEARANCE = 80.dp

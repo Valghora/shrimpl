@@ -31,7 +31,7 @@ What the lineup has in common, for layout:
 ## In dp
 
 Shrimpl lays out by window width in dp (a window sharing the screen, as snapped windows do, shows two
-panes from 1000 dp; SHRIMPL_SPEC R1.1), so the system's
+panes from 1200 dp; SHRIMPL_SPEC R1.1, docs/WINDOW_SIZES.md), so the system's
 display scale decides what a user sees. The user can change it (Settings, Display, Display size).
 
 Confirmed on the owner's device, a Dell XPS Googlebook at its default display size: snapped to half
@@ -39,14 +39,17 @@ the screen, Shrimpl's window is 849 dp. Half of 2560 px is 1280 px, so the scale
 full screen is about 1707 dp, and snapping leaves about 4 dp between the two windows. Snapping offers
 halves and full screen only; quarters aren't possible (confirmed on the device).
 
-No source gives the default scale of the 2880 px models. At the same 1.5 they would be 1920 dp wide;
-scaled up for their slightly higher density (243 ppi against the Dell's 225), 1.625 (260 dpi), 1772 dp.
+Confirmed on the owner's HP Googlebook 14 from a screenshot: the scale is 1.625 (260 dpi; a 560 dp
+dialog is 910 px wide), so the full screen is about 1772 dp and a snapped window 881 dp (1432 px). Its
+title bar is 40 dp tall. The other 14" 2880 px models have the same panel, so likely the same scale;
+the Lenovo's larger one may be scaled less.
 
-| Model | Scale | Full screen | Snapped to half | Panes snapped (sharing the screen: from 1000 dp) |
+| Model | Scale | Full screen | Snapped to half | Panes snapped (sharing the screen: from 1200 dp) |
 |---|---|---|---|---|
 | Dell XPS (confirmed) | 1.5 | 1707 dp | 849 dp | One |
-| 14" 2880 px models, same scale as the Dell | 1.5 | 1920 dp | about 956 dp | One |
-| 14" 2880 px models, scaled for density | 1.625 | 1772 dp | about 884 dp | One |
+| HP 14 (confirmed) | 1.625 | 1772 dp | 881 dp | One |
+| Acer and ASUS 14, the HP's panel | 1.625 | 1772 dp | about 881 dp | One |
+| 14" 2880 px models set to the Dell's scale | 1.5 | 1920 dp | about 956 dp | One |
 | Lenovo 15 (lower density, likely 1.5 or less) | 1.5 | 1920 dp | about 956 dp | One |
 
 At full screen every model is in Material's Extra-large width class (1600 dp and up), where the list
@@ -56,20 +59,23 @@ screen is under 1600 dp, and it keeps three tiles.
 
 So at the default display size every snapped window shows one pane and every full screen two, with
 the settings at their maximum width. A user who makes the display size much smaller (a scale under
-about 1.4 on the 2880 px models) gets two panes when snapped.
+1.2 on the 2880 px models) gets two panes when snapped. One who makes it much larger gets one pane in
+a desktop window as wide as the screen, once that is under 1200 dp: a scale over 2.4 on the 2880 px
+models, or over 2.1 on the Dell.
 
 ## Tested
 
 On the emulator (docs/TESTING.md): `WindowSizesTest` checks the full screens in the table above, and
 `WindowSnappingTest` the snapped ones. The emulator can't snap like Googlebook OS, so it shares the
 screen the ways Android can: split screen on the Dell's screen (about 849 dp) and freeform windows of
-956 and 1100 dp. `PaneWidthTest` (Robolectric) checks the same rule's widths without a window manager.
+956 and 1240 dp. `PaneWidthTest` (Robolectric) checks the same rule's widths without a window manager.
 
 ## To confirm on a device
 
-- The default scale of the 2880 px models: Settings, Display, Display size, or over adb `wm size` and
-  `wm density` (density / 160 is the scale).
-- The caption bar's height, which takes from the window's height, not its width.
+- The default scale of the Acer, ASUS and Lenovo models: Settings, Display, Display size, or over adb
+  `wm size` and `wm density` (density / 160 is the scale).
+- Whether Googlebook OS opens a new window at the size an app asks for (1280 by 800 dp,
+  docs/WINDOW_SIZES.md).
 
 ## Sources
 

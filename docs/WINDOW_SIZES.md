@@ -1,0 +1,82 @@
+# Window sizes: thresholds, popups and sheets
+
+Every size that decides a layout in Shrimpl and its web apps, in one place: what changes at which
+width, how large popups and bottom sheets are, and why each number was picked. The specs say what the
+screens do (docs/SHRIMPL_SPEC.md R1.1, R1.3 and R3.5, docs/TEMPLATE_SPEC.md T5.8); docs/GOOGLEBOOKS.md
+has the screens these numbers were chosen for. A change to a number here changes its constant in the
+same commit.
+
+All sizes are in dp and are the window's, never the device's. A window is the whole app window, its
+title bar included.
+
+## At a glance
+
+| Window | Shrimpl's panes | Shrimpl's Changelog, App icon, build progress and Custom icon | App options in a web app |
+|---|---|---|---|
+| Narrower than 600 | One | Bottom sheet, up to the status bar | Fills the window, one page at a time |
+| 600 to 1199 (every Googlebook window snapped to half the screen) | One, its settings at most 924 wide | Bottom sheet that stops 56 below the title bar | Popup, 720 × 480, one page at a time |
+| From 1200 | Two | Centered popup | Popup, 1040 × 720, two panes |
+| Exception: filling a tablet or foldable, 840 to 1199 | Two | Centered popup | Popup, 720 × 480, one page at a time |
+| Exception: shorter than 480 (a phone on its side) | By width, as above | Bottom sheet, up to the status bar | Fills the window, one page at a time |
+
+Small dialogs (Uninstall, passwords, the color picker) are Material's own dialogs at every size, at
+most 560 wide.
+
+## Thresholds
+
+| Size | What changes there | Why this number | Constant |
+|---|---|---|---|
+| 600 wide | Bottom sheets keep a gap under the title bar; App options becomes a popup | Material's Medium width class | `WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND`; `OptionsLayout.POPUP_MIN_WIDTH_DP` |
+| 840 wide | Shrimpl shows two panes when it fills the screen | Material's Expanded width class | Material's `calculatePaneScaffoldDirective` |
+| 1200 wide | Shrimpl shows two panes when it shares the screen; App options shows two panes | Material's Large width class. The owner found it on the HP Googlebook: at 1000 the settings looked squashed, at about 1225 they had room (list 412, settings about 720) | `SHARED_TWO_PANE_MIN_WIDTH`; `OptionsLayout.TWO_PANE_MIN_WIDTH_DP` |
+| 1600 wide | The list pane widens from 412 to 540, four tiles across | Material's Extra-large width class | `EXTRA_LARGE_WIDTH` |
+| 480 tall | Below it there are no popups and no gap over a sheet | Material's Medium height class. A phone on its side is wide enough for a popup and about 400 tall, so a popup would show barely two settings | `WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND`; `OptionsLayout.POPUP_MIN_HEIGHT_DP` |
+
+A separating hinge splits Shrimpl's panes whatever the width, and popups go with two panes there too.
+
+## Shrimpl
+
+| What | Size | Why | Constant |
+|---|---|---|---|
+| List pane | 412, or 540 from 1600 | Material's list pane, three tiles across; four of the same tiles | `LIST_PANE_WIDTH`, `WIDE_LIST_PANE_WIDTH` |
+| Gap between the panes | 24 | Material's spacer | `PANE_GAP` |
+| Settings beside the list | at most 720 wide | about 70 characters a line beside a value | `MAX_COLUMN` |
+| Settings with one pane | at most 924 wide, 16 side margins | fills every snapped Googlebook window: 817 on the Dell (849), 849 on the HP (881), 924 at 956 | `MAX_ONE_PANE_COLUMN` |
+| Popup: Changelog, App icon | 720 wide, at most 800 tall | one width for every Googlebook, the settings column's; the Changelog always takes the full height, so it never jumps as versions open and close, and App icon is as tall as its icons | `POPUP_WIDTH`, `POPUP_MAX_HEIGHT` |
+| Popup: build progress, Custom icon | 480 wide, as tall as its contents | a few short lines; 720 would be mostly empty | `SMALL_POPUP_WIDTH` |
+| Space around a popup | at least 56 from the window's sides, its title bar and its bottom | the window stays recognizable behind it, with somewhere to select to close it | `POPUP_MARGIN` |
+| Bottom sheet | at most 640 wide | Material's limit | Material's `BottomSheetDefaults.SheetMaxWidth` |
+| Gap over a bottom sheet, from 600 wide and 480 tall | 56 below the title bar | the sheet stays clear of the title bar | `SHEET_TOP_GAP` |
+| Gap over a bottom sheet in a smaller window | none: it stops at the status bar | the sheet keeps the height it needs and never runs under the bar | `FullSheet` |
+| App icons in a row | as many of at least 80 as fit and leave no row short: 8 in the popup, 6 in a wide sheet, 4 on a phone | 24 icons in even rows | `CELL_MIN` |
+| A new window | 1280 × 800, centered; on wider screens Android 17 makes it up to three quarters of the screen wide (docs/BUILD_NOTES.md) | room for two panes, and the size web apps open at | `<layout>` in `shrimpl/src/main/AndroidManifest.xml` |
+
+## App options in web apps
+
+| What | Size | Constant |
+|---|---|---|
+| One page at a time | 720 × 480 on every page, so it never jumps | `ONE_PAGE_WIDTH_DP`, `ONE_PAGE_HEIGHT_DP` |
+| Two panes | 1040 × 720 | `TWO_PANE_WIDTH_DP`, `TWO_PANE_HEIGHT_DP` |
+| Space around the popup | at least 56, so a new 1280 × 800 window shows two panes about 648 tall | `POPUP_MARGIN_DP` |
+| Two panes: border and divider | 16 and 24, in the lighter color; the panes are darker cards with 16 corners, as Shrimpl's are | `PANE_BORDER_DP`, `PANE_GAP_DP`, `PANE_RADIUS_DP` |
+| Two panes: categories | 328 wide; the settings take the other 656 | `CATEGORIES_WIDTH_DP` |
+| Filling the window | the page is at most 924 wide, 16 side margins, as Shrimpl's | `PAGE_MAX_WIDTH_DP` |
+
+`OptionsLayout` in `:core` picks the layout from the window's width and height; the other sizes are in
+`template/src/main/java/com/valghora/shrimpl/webapp/AppOptionsPanel.kt`.
+
+## Standards behind the sizes
+
+- **Material's width classes** start at 600, 840, 1200 and 1600, and its height classes at 480 and 900.
+  Every threshold above is one of them; only what happens at 1200 differs from Material's list-detail,
+  which splits at 840 (docs/DEVIATIONS.md).
+- **Material's dialogs** are at most 560 wide. Popups go past that on purpose (docs/DEVIATIONS.md).
+- **Material's bottom sheets** are at most 640 wide, which Shrimpl keeps. The 56 gap over them is
+  Shrimpl's own.
+- **Touch targets** are at least 48, and items of settings at least 72 tall, at every size.
+
+## Resizing with something open
+
+- Shrimpl keeps what is open when a resize turns a popup into a sheet or back: the open version of the
+  Changelog, the icon chosen, and where a build waits for the user.
+- App options keeps the category on screen. Coming from two panes to one page, it shows that category.

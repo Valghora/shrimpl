@@ -27,12 +27,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Shrimpl in a window that shares the screen (docs/SHRIMPL_SPEC.md R1.1): from 1000 dp it shows two
+ * Shrimpl in a window that shares the screen (docs/SHRIMPL_SPEC.md R1.1): from 1200 dp it shows two
  * panes, below that one, so every Googlebook window snapped to half the screen shows one
  * (docs/GOOGLEBOOKS.md). The emulator can't snap like Googlebook OS, but two of Android's own ways to
  * share the screen put the app in multi-window mode just the same: split screen, which halves the Dell
  * XPS's screen (2560 x 1600 at 1.5) into an 848 dp window, as snapping it does (849 dp, confirmed on the
- * device); and a freeform window resized to an exact width on either side of 1000 dp.
+ * device); and a freeform window resized to an exact width on either side of 1200 dp.
  */
 @RunWith(AndroidJUnit4::class)
 class WindowSnappingTest {
@@ -180,13 +180,13 @@ class WindowSnappingTest {
     }
 
     @Test
-    fun aSharedWindowJustUnder1000DpShowsOnePane() {
+    fun aSnapped2880PixelWindowShowsOnePane() {
         // The 2880 px Googlebooks snapped at the Dell's scale: about 956 dp, one pane (docs/GOOGLEBOOKS.md).
         assertEquals("panes in a shared 956 dp window", false, freeformPanes(956))
     }
 
     @Test
-    fun aSharedWindowFrom1000DpShowsTwoPanes() {
-        assertEquals("panes in a shared 1100 dp window", true, freeformPanes(1100))
+    fun aSharedWindowFrom1200DpShowsTwoPanes() {
+        assertEquals("panes in a shared 1240 dp window", true, freeformPanes(1240))
     }
 }

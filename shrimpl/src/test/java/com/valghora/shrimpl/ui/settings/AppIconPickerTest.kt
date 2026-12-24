@@ -30,8 +30,8 @@ import org.robolectric.RuntimeEnvironment
 
 /**
  * docs/SHRIMPL_SPEC.md R2.7: the App icon picker in the testing-setup skill's nine window sizes. Every
- * icon, the last included, can be reached and applied; Apply waits for a change; the icons fill rows of
- * four in a phone's sheet and six in the dialog of a wider window.
+ * icon, the last included, can be reached and applied; Apply waits for a change; the icons fill even
+ * rows: four in a phone's sheet, six in a wide one and eight in the popup beside two panes.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class AppIconPickerTest(private val width: Int, private val height: Int) {
@@ -74,16 +74,24 @@ class AppIconPickerTest(private val width: Int, private val height: Int) {
     }
 
     @Test
-    fun iconsFillRowsOfFourInTheSheetAndSixInTheDialog() {
+    fun iconsFillRowsOfFourOrSixInTheSheetAndEightInThePopup() {
         val top = { icon: AppIcon -> compose.onNodeWithText(label(icon)).getUnclippedBoundsInRoot().top }
         val first = top(AppIcon.entries.first())
         val perRow = AppIcon.entries.takeWhile { top(it) == first }.size
-        assertEquals(if (width < MEDIUM_WIDTH) 4 else 6, perRow)
+        // R1.1: two panes, and so a popup, from 840 dp, but never in a window shorter than 480 dp.
+        val expected = when {
+            width < MEDIUM_WIDTH -> 4
+            width >= EXPANDED_WIDTH && height >= MEDIUM_HEIGHT -> 8
+            else -> 6
+        }
+        assertEquals(expected, perRow)
         assertEquals("the rows come out even", 0, AppIcon.entries.size % perRow)
     }
 
     companion object {
         private const val MEDIUM_WIDTH = 600
+        private const val EXPANDED_WIDTH = 840
+        private const val MEDIUM_HEIGHT = 480
         private const val TIMEOUT_MS = 5_000L
         private const val END = 100_000f
 

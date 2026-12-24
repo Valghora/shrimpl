@@ -36,7 +36,13 @@
         <activity
             android:name=".ShrimplActivity"
             android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustResize">
+            <!-- R1.1: a new desktop window has room for two panes (docs/WINDOW_SIZES.md). -->
+            <layout
+                android:defaultWidth="1280dp"
+                android:defaultHeight="800dp"
+                android:gravity="center" />
+        </activity>
 
         <!-- The launcher entries, one per app icon (R2.7), only one enabled at a time. Original keeps
              the name the launcher entry had before there was a choice, so shortcuts to it survive. -->

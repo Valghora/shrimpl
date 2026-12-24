@@ -37,10 +37,12 @@ stand one tone above what they sit on:
 | Where | Background | Items, cards and groups | Above the items (open card, menu) |
 |---|---|---|---|
 | Pages (Settings, the edit page, Create) | `surface` | `surfaceContainer` | `surfaceContainerHigh` (menus) |
-| Bottom sheets, in Shrimpl and the web apps' App options (wide-window App options too) | `surfaceContainer` | `surfaceContainerHigh` | `surfaceContainerHighest` |
+| Bottom sheets and popups in Shrimpl, and App options in a web app as a popup of one page | `surfaceContainer` | `surfaceContainerHigh` | `surfaceContainerHighest` |
+| App options with two panes | `surfaceContainer` around and between the panes, `surface` in them | `surfaceContainer`; the selected category `primaryContainer` | `surfaceContainerHighest` (menus) |
+| App options filling a phone's window | `surface` | `surfaceContainer` | `surfaceContainerHighest` (menus) |
 
-- In Shrimpl a bottom sheet takes `sheetColor()` (`ui/common/Sheets.kt`); in the template, App options
-  sets its colors in `AppOptionsPanel` and `themes.xml` (docs/TEMPLATE_SPEC.md T5.8).
+- In Shrimpl a bottom sheet or popup takes `sheetColor()` (`ui/common/Sheets.kt`); in the template, App
+  options sets its colors in `AppOptionsPanel` (docs/TEMPLATE_SPEC.md T5.8).
 - In the template's Views, never put a sheet or dialog on `colorSurface`: Material lightens a
   `colorSurface` background with the primary color by its elevation, which in a monochrome theme turns
   it the items' grey. Name the container role (`colorSurfaceContainer`) instead.

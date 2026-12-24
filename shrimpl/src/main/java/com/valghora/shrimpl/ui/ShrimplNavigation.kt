@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
@@ -19,9 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,6 +37,8 @@ import com.valghora.shrimpl.ui.common.PaneCard
 import com.valghora.shrimpl.ui.common.PaneSide
 import com.valghora.shrimpl.ui.common.PitchText
 import com.valghora.shrimpl.ui.common.paneBackground
+import com.valghora.shrimpl.ui.common.paneDirective
+import com.valghora.shrimpl.ui.common.windowWidth
 import com.valghora.shrimpl.ui.create.CreateScreen
 import com.valghora.shrimpl.ui.edit.EditScreen
 import com.valghora.shrimpl.ui.home.HomeScreen
@@ -80,22 +78,15 @@ enum class AppShortcut { NEW_WEB_APP, SETTINGS }
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun ShrimplNavigation(shortcuts: Flow<AppShortcut>, sharingScreen: Boolean = false) {
+fun ShrimplNavigation(shortcuts: Flow<AppShortcut>) {
     val backStack = rememberNavBackStack(HomeKey)
     // R1.1: the list pane is Material's 412 dp, three tiles across as on a phone, and the detail takes
     // the rest; an Extra-large window (a Googlebook's full screen) widens it to four tiles of the same
-    // size, as the detail has room to spare beside its 720 dp column. An app filling the screen (a tablet, an unfolded foldable) splits at Material's 840 dp. A
-    // window sharing the screen ([sharingScreen]: snapped, split screen, a desktop window) needs
-    // SHARED_TWO_PANE_MIN_WIDTH, so a window snapped to half a Googlebook's screen (849 to about 956 dp,
-    // docs/GOOGLEBOOKS.md) shows one pane at a time. On a dual-screen phone or a foldable half-open like a book, the default
-    // hinge policy splits the panes along the hinge, whatever the width.
+    // size, as the detail has room to spare beside its 720 dp column.
     val startInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Start).asPaddingValues()
         .calculateStartPadding(LocalLayoutDirection.current)
-    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val materialDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
-    val roomForTwo = !sharingScreen || windowWidth >= SHARED_TWO_PANE_MIN_WIDTH || materialDirective.excludedBounds.isNotEmpty()
-    val directive = materialDirective.copy(
-        maxHorizontalPartitions = if (roomForTwo) materialDirective.maxHorizontalPartitions else 1,
+    val windowWidth = windowWidth()
+    val directive = paneDirective().copy(
         defaultPanePreferredWidth = startInset + if (windowWidth >= EXTRA_LARGE_WIDTH) WIDE_LIST_PANE_WIDTH else LIST_PANE_WIDTH,
         horizontalPartitionSpacerSize = PANE_GAP,
     )
@@ -226,12 +217,3 @@ private val WIDE_LIST_PANE_WIDTH = 540.dp
 
 /** Material's Extra-large width class; every Googlebook's full screen (1707 dp or more) is in it. */
 private val EXTRA_LARGE_WIDTH = 1600.dp
-
-/**
- * The narrowest window sharing the screen with two panes: wider than any Googlebook window snapped to
- * half the screen (about 956 dp at most), so snapping always gives one pane, and narrower than any
- * Googlebook's full screen (1707 dp at least). There the detail pane is 548 dp beside the list.
- * Material splits from 840 dp, as Shrimpl does when it fills the screen; docs/DEVIATIONS.md records why
- * a shared window waits.
- */
-private val SHARED_TWO_PANE_MIN_WIDTH = 1000.dp

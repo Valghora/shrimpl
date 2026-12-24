@@ -108,7 +108,7 @@ class WindowSizeTest(private val width: Int, private val height: Int) {
     }
 
     companion object {
-        /** Filling the screen, Shrimpl splits at Material's 840 dp (a window sharing it waits for 1000, PaneWidthTest). */
+        /** Filling the screen, Shrimpl splits at Material's 840 dp (a window sharing it waits for 1200, PaneWidthTest). */
         private const val EXPANDED_WIDTH = 840
         private const val LOAD_TIMEOUT_MS = 5_000L
         private val SLACK = Offset(0.5f, 0.5f)

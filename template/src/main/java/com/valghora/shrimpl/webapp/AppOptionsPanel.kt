@@ -1,426 +1,382 @@
 package com.valghora.shrimpl.webapp
 
-import android.app.Dialog
+import android.app.Activity
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
-import android.graphics.Color
-import android.graphics.drawable.Drawable
-import android.graphics.drawable.InsetDrawable
-import android.graphics.drawable.RippleDrawable
-import android.graphics.drawable.StateListDrawable
-import android.util.TypedValue
+import android.content.res.Configuration
+import android.transition.TransitionManager
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
-import android.widget.ImageView
+import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextView
+import androidx.activity.ComponentDialog
+import androidx.activity.OnBackPressedCallback
+import androidx.annotation.AttrRes
 import androidx.annotation.DrawableRes
-import androidx.appcompat.content.res.AppCompatResources
-import androidx.appcompat.widget.ListPopupWindow
-import androidx.core.graphics.drawable.toDrawable
-import androidx.core.view.AccessibilityDelegateCompat
+import androidx.appcompat.view.ContextThemeWrapper
 import androidx.core.view.ViewCompat
-import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
-import androidx.core.widget.TextViewCompat
-import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
-import com.valghora.shrimpl.core.DesktopSessionController
+import com.google.android.material.transition.platform.MaterialSharedAxis
+import com.valghora.shrimpl.core.OptionsLayout
+import com.valghora.shrimpl.webapp.OptionRows.dp
 
-/** One row of the App options panel (T5.8). */
-sealed interface PanelOption
-
-/** A switch: its fixed [title], which says what it does without a description, its state, and what a change does. */
-class OptionSwitch(val title: String, val checked: Boolean, val onChange: (Boolean) -> Unit) : PanelOption
-
-/** A row that opens a page of its own: its [title] and what selecting it does. */
-class OptionLink(val title: String, val onClick: () -> Unit) : PanelOption
+/** A category of App options (T5.8): its [title], decorative [icon] and [summary], and its settings. */
+class OptionCategory(val title: String, @DrawableRes val icon: Int, val summary: String, val options: List<PanelOption>)
 
 /**
- * A choice from a menu, as on Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3) but without a description
- * of the selected value: [labels] name the values, and [onChange] gets the new index.
- */
-class OptionMenu(
-    val title: String,
-    val labels: List<String>,
-    val selected: Int,
-    val onChange: (Int) -> Unit,
-) : PanelOption
-
-/**
- * The page zoom (T5.7): zoom out, the zoom in percent, which resets it, and zoom in. [zoom] is the zoom
- * now; [change] zooms out (-1), resets (0) or zooms in (1), and returns the new zoom.
- */
-class OptionZoom(val title: String, val zoom: Int, val change: (Int) -> Int) : PanelOption
-
-/**
- * A group of the panel's rows under its [title], as Shrimpl's edit page groups its items, with the
- * decorative [icon] (a drawable resource) before the title.
- */
-class OptionSection(val title: String, @DrawableRes val icon: Int, val options: List<PanelOption>)
-
-/**
- * The App options panel (docs/TEMPLATE_SPEC.md T5.8): the app's own options, which apply at once,
- * and Done. A bottom sheet in a compact window, a dialog in a wider one (the window
- * size class, never the device type). Built in code, like the rest of the template's UI (T3.1). It
- * takes the device's light or dark theme, not the app's Dark mode (T6.21), which is the site's.
+ * App options (docs/TEMPLATE_SPEC.md T5.8): the app's own settings in two levels, the categories and the
+ * settings of one, which apply at once. The window's size picks the layout ([OptionsLayout]): filling a
+ * phone's window, a popup of one level at a time, or a larger popup with the two side by side. Resizing
+ * the window changes the layout in place ([onConfigurationChanged]) and keeps the category on screen. The
+ * sizes and their reasons are in docs/WINDOW_SIZES.md.
  *
- * It looks like Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): each section's heading, then its rows
- * as one group of rounded items, the group's outer corners round and the inner ones small; each row a
- * title and its control at the end.
+ * It takes the device's light or dark theme, not the app's Dark mode (T6.21), which is the site's.
+ * [categories] is read again for every page, so a page shows the options as they are; [onDismiss] runs
+ * once App options has closed, however it closed.
  */
-object AppOptionsPanel {
-    /** Below this width the panel is a bottom sheet, Material's compact window class. */
-    private const val SHEET_BELOW_DP = 600
+class AppOptionsPanel(
+    private val activity: Activity,
+    private val categories: () -> List<OptionCategory>,
+    private val onDismiss: (AppOptionsPanel) -> Unit,
+) {
+    private val dialog = ComponentDialog(activity, R.style.ThemeOverlay_Wrapper_Options)
 
-    /**
-     * The space between a row's text and its control, as in Shrimpl's settings (the wrap line of
-     * docs/SHRIMPL_SPEC.md R3.3), so a label wraps well clear of the control.
-     */
-    private const val TEXT_GAP_DP = 24
+    /** Fills the dialog's window: the space around a popup, a tap on which closes it. */
+    private val root = FrameLayout(activity)
 
-    /** The edit page's item shape: 20 dp outer corners, 4 dp inner ones, 3 dp between items. */
-    private const val OUTER_RADIUS_DP = 20
-    private const val INNER_RADIUS_DP = 4
-    private const val ITEM_GAP_DP = 3
+    /** The space kept around the card, on top of the window's bars. */
+    private var margin = 0
 
-    /** Shows the panel with [sections] over [activity]. Returns it, to dismiss later. */
-    fun show(activity: Context, sections: List<OptionSection>): Dialog {
-        // The activity's theme is the device's light or dark one (T5.8): Dark mode changes only the site.
-        val context = activity
-        val compact = context.resources.configuration.screenWidthDp < SHEET_BELOW_DP
-        return if (compact) sheet(context, sections) else dialog(context, sections)
+    private var layout = OptionsLayout.FULL_WINDOW
+    private var configuration = Configuration()
+
+    /** The category whose settings show; null while only the categories do. */
+    private var open: Int? = null
+
+    /** The categories' rows while they show, in order. */
+    private var rows = emptyList<OptionRows.CategoryRow>()
+
+    /** With two panes, holds the settings beside the categories. */
+    private var settingsPane: ViewGroup? = null
+
+    /** With one level at a time, holds the page showing. */
+    private var pageHolder: ViewGroup? = null
+
+    /** Back from a category's settings to the categories; with nothing to go back to, Back closes. */
+    private val backToCategories = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = showCategories()
     }
 
-    private fun dialog(context: Context, sections: List<OptionSection>): Dialog {
-        val body = body(context, sections, com.google.android.material.R.attr.colorSurfaceContainerHigh)
-        val builder = MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_Wrapper_OptionsDialog)
-            .setTitle(R.string.app_options)
-            .setView(NestedScrollView(context).apply { addView(body) })
-            .setPositiveButton(R.string.action_done, null)
-        return builder.showCapped()
-    }
-
-    private fun sheet(context: Context, sections: List<OptionSection>): Dialog {
-        val sheet = sheetDialog(context)
-        val content = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            updatePadding(bottom = dp(context, 16))
-            addView(text(context, context.getString(R.string.app_options), com.google.android.material.R.attr.textAppearanceHeadlineSmall).apply {
-                updatePadding(left = dp(context, 24), right = dp(context, 24))
-                ViewCompat.setAccessibilityHeading(this, true)
-            })
-            addView(body(context, sections, com.google.android.material.R.attr.colorSurfaceContainerHigh))
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                updatePadding(left = dp(context, 12), right = dp(context, 12), top = dp(context, 8))
-                addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
-                addView(textButton(context, R.string.action_done) { sheet.dismiss() })
-            })
-        }
-        sheet.showFull(NestedScrollView(context).apply { addView(content) })
-        return sheet
-    }
-
-    /** Each section: its heading, then its rows as one group, in [itemColor] (an attribute). */
-    private fun body(context: Context, sections: List<OptionSection>, itemColor: Int): View =
-        LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            updatePadding(left = dp(context, 16), right = dp(context, 16))
-            sections.filter { it.options.isNotEmpty() }.forEach { section ->
-                addView(text(context, section.title, com.google.android.material.R.attr.textAppearanceTitleMedium).apply {
-                    val primary = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
-                    setTextColor(primary)
-                    // A compound drawable, so a screen reader hears the title alone.
-                    setCompoundDrawablesRelativeWithIntrinsicBounds(section.icon, 0, 0, 0)
-                    TextViewCompat.setCompoundDrawableTintList(this, ColorStateList.valueOf(primary))
-                    compoundDrawablePadding = dp(context, 10)
-                    gravity = Gravity.CENTER_VERTICAL
-                    updatePadding(left = dp(context, 4), top = dp(context, 24), bottom = dp(context, 12))
-                    ViewCompat.setAccessibilityHeading(this, true)
-                })
-                section.options.forEachIndexed { index, option ->
-                    val row = when (option) {
-                        is OptionSwitch -> switchRow(context, option)
-                        is OptionLink -> linkRow(context, option)
-                        is OptionMenu -> menuRow(context, option)
-                        is OptionZoom -> zoomRow(context, option)
-                    }
-                    row.background = itemShape(context, itemColor, first = index == 0, last = index == section.options.lastIndex)
-                    // The row's ripple stays inside its rounded shape.
-                    row.clipToOutline = true
-                    addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        if (index > 0) topMargin = dp(context, ITEM_GAP_DP)
-                    })
-                }
-            }
-        }
-
-    /** An item's background: [first] and [last] round its outer corners, as the edit page's groups do. */
-    private fun itemShape(context: Context, colorAttr: Int, first: Boolean, last: Boolean): MaterialShapeDrawable {
-        val outer = dp(context, OUTER_RADIUS_DP).toFloat()
-        val inner = dp(context, INNER_RADIUS_DP).toFloat()
-        val top = if (first) outer else inner
-        val bottom = if (last) outer else inner
-        val shape = ShapeAppearanceModel.builder()
-            .setTopLeftCornerSize(top).setTopRightCornerSize(top)
-            .setBottomLeftCornerSize(bottom).setBottomRightCornerSize(bottom)
-            .build()
-        return MaterialShapeDrawable(shape).apply {
-            fillColor = ColorStateList.valueOf(MaterialColors.getColor(context, colorAttr, 0))
-        }
-    }
-
-    /**
-     * An item's row, as on the edit page: [title] and [trailing] at the end, at least 72 dp tall. The
-     * title wraps [TEXT_GAP_DP] before the control.
-     */
-    private fun row(context: Context, title: String, trailing: View?): LinearLayout =
-        LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(context, 72)
-            updatePadding(left = dp(context, 20), right = dp(context, 20), top = dp(context, 14), bottom = dp(context, 14))
-            addView(
-                text(context, title, com.google.android.material.R.attr.textAppearanceTitleMedium),
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (trailing != null) marginEnd = dp(context, TEXT_GAP_DP) },
+    /** Opens App options on its categories, with two panes beside the first one's settings. */
+    fun show() {
+        // The clicks on the space around the card are a shortcut for X, which screen readers and keyboards have.
+        root.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        root.isSoundEffectsEnabled = false
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.captionBar() or WindowInsetsCompat.Type.displayCutout(),
             )
-            trailing?.let(::addView)
+            view.setPadding(bars.left + margin, bars.top + margin, bars.right + margin, bars.bottom + margin)
+            WindowInsetsCompat.CONSUMED
         }
+        dialog.setContentView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        dialog.window?.let {
+            it.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            WindowCompat.enableEdgeToEdge(it)
+        }
+        dialog.onBackPressedDispatcher.addCallback(dialog, backToCategories)
+        dialog.setOnDismissListener { onDismiss(this) }
+        render()
+        dialog.show()
+    }
 
-    /**
-     * Makes the whole [row] one control: the row is the target, and accessibility services hear one
-     * [className] named by the row's description; [info] adds its state.
-     */
-    private fun oneControl(row: View, className: String, onClick: () -> Unit, info: (AccessibilityNodeInfoCompat) -> Unit = {}) {
-        row.isFocusable = true
-        row.isClickable = true
-        row.foreground = selectableBackground(row.context)
-        (row as ViewGroup).forEachDescendant { it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-        row.setOnClickListener { onClick() }
-        ViewCompat.setAccessibilityDelegate(row, object : AccessibilityDelegateCompat() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, node: AccessibilityNodeInfoCompat) {
-                super.onInitializeAccessibilityNodeInfo(host, node)
-                node.className = className
-                info(node)
+    /** Closes App options. */
+    fun dismiss() = dialog.dismiss()
+
+    /** Lays App options out again when the window's new size calls for another layout, or its theme changed. */
+    fun onConfigurationChanged() {
+        val now = activity.resources.configuration
+        val restyled = configuration.diff(now) and RESTYLES != 0
+        if (restyled || layoutFor(now) != layout) render()
+    }
+
+    private fun layoutFor(configuration: Configuration) = OptionsLayout.of(configuration.screenWidthDp, configuration.screenHeightDp)
+
+    // ----- Layouts -----
+
+    /** Builds the whole of App options for the window as it is now. */
+    private fun render() {
+        configuration = Configuration(activity.resources.configuration)
+        layout = layoutFor(configuration)
+        val context = themed()
+        val full = layout == OptionsLayout.FULL_WINDOW
+        margin = if (full) 0 else dp(context, POPUP_MARGIN_DP)
+        root.setBackgroundColor(if (full) OptionRows.color(context, SURFACE) else 0)
+        if (full) {
+            root.setOnClickListener(null)
+            root.isClickable = false
+        } else {
+            root.setOnClickListener { dismiss() }
+            root.isFocusable = false
+        }
+        styleBars(context, full)
+        root.removeAllViews()
+        settingsPane = null
+        pageHolder = null
+        when (layout) {
+            OptionsLayout.TWO_PANES -> addTwoPanes(context)
+            OptionsLayout.ONE_PAGE, OptionsLayout.FULL_WINDOW -> addOnePage(context)
+        }
+        ViewCompat.requestApplyInsets(root)
+    }
+
+    /** The bars' icons: the page's own when it fills the window, else as the app has them behind the popup. */
+    private fun styleBars(context: Context, full: Boolean) {
+        val window = dialog.window ?: return
+        val app = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+        val light = MaterialColors.isColorLight(OptionRows.color(context, SURFACE))
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = if (full) light else app.isAppearanceLightStatusBars
+            isAppearanceLightNavigationBars = if (full) light else app.isAppearanceLightNavigationBars
+        }
+    }
+
+    /** The categories in one darker card and the open one's settings in another, on the popup's lighter color. */
+    private fun addTwoPanes(context: Context) {
+        val categories = categories()
+        val settings = pane(context)
+        val panes = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            val border = dp(context, PANE_BORDER_DP)
+            setPadding(border, border, border, border)
+            val list = pane(context).apply {
+                addView(page(context, context.getString(R.string.app_options), categoryGroup(context, categories, chevron = false, CONTAINER) { selectBeside(context, it) }, PANE_PAGE))
             }
-        })
+            addView(list, LinearLayout.LayoutParams(dp(context, CATEGORIES_WIDTH_DP), ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(settings, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = dp(context, PANE_GAP_DP) })
+        }
+        settingsPane = settings
+        addCard(context, TWO_PANE_WIDTH_DP, TWO_PANE_HEIGHT_DP, panes)
+        selectBeside(context, open ?: 0)
     }
 
-    private fun ViewGroup.forEachDescendant(action: (View) -> Unit) {
-        for (index in 0 until childCount) {
-            val child = getChildAt(index)
-            action(child)
-            if (child is ViewGroup) child.forEachDescendant(action)
-        }
+    /** With two panes, shows the settings of the category at [index]. The categories' rows stay, so focus does too. */
+    private fun selectBeside(context: Context, index: Int) {
+        val pane = settingsPane ?: return
+        val category = categories()[index]
+        open = index
+        backToCategories.isEnabled = false
+        rows.forEachIndexed { at, row -> row.select(at == index) }
+        pane.removeAllViews()
+        pane.addView(page(context, category.title, settingsGroup(context, category, CONTAINER), PANE_PAGE, onClose = ::dismiss))
     }
 
-    /** A row that opens a page: the title and a chevron, the whole row a button heard by its title. */
-    private fun linkRow(context: Context, option: OptionLink): View {
-        val chevron = ImageView(context).apply { setImageResource(R.drawable.ic_chevron_right) }
-        return row(context, option.title, chevron).apply {
-            contentDescription = option.title
-            oneControl(this, android.widget.Button::class.java.name, option.onClick)
-        }
-    }
-
-    /**
-     * A menu row: the title, then the value and a down arrow at the end. The whole row opens the menu,
-     * and accessibility services hear one drop-down list named by the title and the value. The menu marks
-     * the selected value with a check, and a choice applies at once.
-     */
-    private fun menuRow(context: Context, option: OptionMenu): View {
-        var selected = option.selected
-        val value = text(context, option.labels[selected], com.google.android.material.R.attr.textAppearanceBodyLarge).apply {
-            setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_arrow_drop_down, 0)
-            compoundDrawablePadding = dp(context, 8)
-            TextViewCompat.setCompoundDrawableTintList(this, textColors)
-        }
-        return row(context, option.title, value).apply {
-            val describe = { contentDescription = "${option.title}, ${option.labels[selected]}" }
-            describe()
-            oneControl(this, android.widget.Spinner::class.java.name, {
-                menu(context, value, option.labels, selected) { index ->
-                    if (index == selected) return@menu
-                    selected = index
-                    value.text = option.labels[index]
-                    describe()
-                    option.onChange(index)
-                }
-            })
-        }
-    }
-
-    /** The menu of [labels] at [anchor]'s end, the [selected] one checked; [onPick] gets the index picked. */
-    private fun menu(context: Context, anchor: View, labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
-        val popup = ListPopupWindow(context)
-        popup.anchorView = anchor
-        popup.isModal = true
-        popup.setContentWidth(dp(context, 200))
-        popup.setDropDownGravity(Gravity.END)
-        // Shrimpl's menus' shape: 16 dp corners, 8 dp above and below the items, each item's highlight
-        // its own 12 dp shape inset 6 dp from the menu's sides; on surfaceContainerHighest, above the rows.
-        popup.setBackgroundDrawable(
-            MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(context, 16).toFloat()).build()).apply {
-                fillColor = ColorStateList.valueOf(MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceContainerHighest, 0))
-                setPadding(0, dp(context, 8), 0, dp(context, 8))
-            },
-        )
-        popup.setListSelector(Color.TRANSPARENT.toDrawable())
-        popup.setAdapter(object : ArrayAdapter<String>(context, android.R.layout.simple_list_item_1, labels) {
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
-                (super.getView(position, convertView, parent) as TextView).apply {
-                    minHeight = dp(context, 48)
-                    // The background first: setting it resets the padding to the highlight's 6 dp inset.
-                    background = menuItemHighlight(context)
-                    setPaddingRelative(dp(context, 18), 0, dp(context, 18), 0)
-                    setTextAppearance(resolve(context, com.google.android.material.R.attr.textAppearanceBodyLarge))
-                    setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface))
-                    val check = if (position == selected) R.drawable.ic_check else 0
-                    setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, check, 0)
-                    TextViewCompat.setCompoundDrawableTintList(
-                        this,
-                        ColorStateList.valueOf(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant)),
-                    )
-                    isSelected = position == selected
-                }
-        })
-        popup.setOnItemClickListener { _, _, position, _ ->
-            popup.dismiss()
-            onPick(position)
-        }
-        popup.show()
-    }
-
-    /** A menu item's press, hover and focus highlight: a 12 dp shape, inset 6 dp from the menu's sides. */
-    private fun menuItemHighlight(context: Context): Drawable {
-        val shape = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(context, 12).toFloat()).build()).apply {
-            fillColor = ColorStateList.valueOf(Color.WHITE)
-        }
-        val inset = dp(context, 6)
-        val highlight = ColorStateList.valueOf(MaterialColors.getColor(context, androidx.appcompat.R.attr.colorControlHighlight, 0))
-        return RippleDrawable(highlight, null, InsetDrawable(shape, inset, 0, inset, 0))
-    }
-
-    /**
-     * The zoom row: the title, then zoom out, the zoom in percent and zoom in, each a 48 dp target
-     * (accessibility skill): two tonal round buttons with the percentage between them. Tapping the
-     * percentage resets the zoom to 100 %; each has a tooltip and is heard by what it does, and the
-     * percentage is a polite live region, so a change is heard. A button that can't change the zoom
-     * further is disabled.
-     */
-    private fun zoomRow(context: Context, option: OptionZoom): View {
-        fun button(icon: Int, label: String) =
-            MaterialButton(context, null, com.google.android.material.R.attr.materialIconButtonFilledTonalStyle).apply {
-                setIconResource(icon)
-                contentDescription = label
-                tooltipText = label
+    /** The categories, or the open one's settings, as the only page. */
+    private fun addOnePage(context: Context) {
+        val page = onePage(context)
+        pageHolder = if (layout == OptionsLayout.FULL_WINDOW) {
+            CappedLayout(context, dp(context, PAGE_MAX_WIDTH_DP + 2 * FULL_PAGE.side), Int.MAX_VALUE).also {
+                it.addView(page)
+                root.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
             }
-        val zoomOut = button(R.drawable.ic_zoom_out, context.getString(R.string.shortcut_zoom_out))
-        val zoomIn = button(R.drawable.ic_zoom_in, context.getString(R.string.shortcut_zoom_in))
-        val reset = text(context, "", com.google.android.material.R.attr.textAppearanceTitleMedium).apply {
-            gravity = Gravity.CENTER
-            maxLines = 1
-            minWidth = dp(context, 64)
-            minHeight = dp(context, 48)
-            isClickable = true
-            isFocusable = true
-            background = selectableBackground(context)
-            tooltipText = context.getString(R.string.option_zoom_reset)
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
-                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
-                    super.onInitializeAccessibilityNodeInfo(host, info)
-                    info.className = android.widget.Button::class.java.name
-                }
-            })
+        } else {
+            addCard(context, ONE_PAGE_WIDTH_DP, ONE_PAGE_HEIGHT_DP, page)
         }
-        val show = { zoom: Int ->
-            val percent = context.getString(R.string.option_zoom_percent, zoom)
-            reset.text = percent
-            reset.contentDescription = "${option.title} $percent, ${context.getString(R.string.option_zoom_reset)}"
-            zoomOut.isEnabled = zoom > DesktopSessionController.ZOOM_LEVELS.first()
-            zoomIn.isEnabled = zoom < DesktopSessionController.ZOOM_LEVELS.last()
+    }
+
+    private fun onePage(context: Context): View {
+        val categories = categories()
+        val category = open?.let(categories::getOrNull)
+        backToCategories.isEnabled = category != null
+        val full = layout == OptionsLayout.FULL_WINDOW
+        val style = if (full) FULL_PAGE else POPUP_PAGE
+        val items = if (full) CONTAINER else CONTAINER_HIGH
+        // Filling the window, the back arrow also closes, as on Shrimpl's settings pages, so there is no X.
+        val close = if (full) null else ::dismiss
+        return if (category == null) {
+            val list = categoryGroup(context, categories, chevron = true, items) { turnPage(forward = true) { open = it } }
+            page(context, context.getString(R.string.app_options), list, style, onBack = if (full) ::dismiss else null, onClose = close)
+        } else {
+            page(context, category.title, settingsGroup(context, category, items), style, onBack = ::showCategories, onClose = close)
         }
-        show(option.zoom)
-        zoomOut.setOnClickListener { show(option.change(-1)) }
-        reset.setOnClickListener { show(option.change(0)) }
-        zoomIn.setOnClickListener { show(option.change(1)) }
-        val controls = LinearLayout(context).apply {
+    }
+
+    /** Returns from a category's settings to the categories, with keyboard focus on the one it came from. */
+    private fun showCategories() {
+        val from = open
+        turnPage(forward = false) { open = null }
+        if (from != null && !root.isInTouchMode) rows.getOrNull(from)?.view?.requestFocus()
+    }
+
+    /** Slides to the page [change] leads to, in Material's forward or backward motion, as Shrimpl's pages do. */
+    private fun turnPage(forward: Boolean, change: () -> Unit) {
+        val holder = pageHolder ?: return
+        change()
+        TransitionManager.beginDelayedTransition(holder, MaterialSharedAxis(MaterialSharedAxis.X, forward))
+        holder.removeAllViews()
+        holder.addView(onePage(themed()))
+        // The control that had keyboard focus is gone; without this, focus would leave the page.
+        if (!root.isInTouchMode) holder.requestFocus()
+    }
+
+    // ----- Parts -----
+
+    /** Themed anew each time: a theme copied from the activity earlier keeps the light or dark colors it had. */
+    private fun themed(): Context = ContextThemeWrapper(activity, R.style.ThemeOverlay_Wrapper_Options)
+
+    /** Adds the popup's card, at most [widthDp] by [heightDp], in the middle of the window. */
+    private fun addCard(context: Context, widthDp: Int, heightDp: Int, content: View): ViewGroup =
+        CappedLayout(context, dp(context, widthDp), dp(context, heightDp)).also {
+            it.background = rounded(context, CARD_RADIUS_DP, CONTAINER)
+            it.clipToOutline = true
+            // Takes the clicks its contents don't, which would otherwise reach the space around it and close it.
+            it.isClickable = true
+            it.isFocusable = false
+            it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            it.addView(content)
+            root.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+        }
+
+    /** One of the two panes: a darker card on the popup, as Shrimpl's panes are (docs/SHRIMPL_SPEC.md R1.1). */
+    private fun pane(context: Context) = FrameLayout(context).apply {
+        background = rounded(context, PANE_RADIUS_DP, SURFACE)
+        clipToOutline = true
+    }
+
+    private fun rounded(context: Context, radiusDp: Int, @AttrRes color: Int) =
+        MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(context, radiusDp).toFloat()).build()).apply {
+            fillColor = ColorStateList.valueOf(OptionRows.color(context, color))
+        }
+
+    /** The categories as one group of rows; [onOpen] gets the index of the one selected. */
+    private fun categoryGroup(
+        context: Context,
+        categories: List<OptionCategory>,
+        chevron: Boolean,
+        @AttrRes itemColor: Int,
+        onOpen: (Int) -> Unit,
+    ): View {
+        rows = categories.mapIndexed { index, category -> OptionRows.categoryRow(context, category, chevron, itemColor) { onOpen(index) } }
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            rows.forEach { addView(it.view) }
+            OptionRows.shapeItems(this, itemColor)
+            rows.forEach { it.select(false) }
+        }
+    }
+
+    /** [category]'s settings as one group of rows. Its summary beside them follows a hidden element shown again. */
+    private fun settingsGroup(context: Context, category: OptionCategory, @AttrRes itemColor: Int): View =
+        OptionRows.group(context, category.options, itemColor) {
+            val index = open
+            if (index != null && settingsPane != null) rows.getOrNull(index)?.summarize(categories()[index].summary)
+        }
+
+    /** A page: [title] as a heading, after a back arrow and before an X where it has them, over [content], which scrolls. */
+    private fun page(
+        context: Context,
+        title: String,
+        content: View,
+        style: PageStyle,
+        onBack: (() -> Unit)? = null,
+        onClose: (() -> Unit)? = null,
+    ): View = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        // Heard as the page opens.
+        ViewCompat.setAccessibilityPaneTitle(this, title)
+        addView(LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(zoomOut)
-            addView(reset)
-            addView(zoomIn)
-        }
-        return row(context, option.title, controls)
-    }
-
-    /**
-     * A switch row: the whole row toggles, and accessibility services hear one switch named by its
-     * title, with its state (accessibility skill).
-     */
-    private fun switchRow(context: Context, option: OptionSwitch): View {
-        val switch = MaterialSwitch(context).apply {
-            // Shrimpl's switches: a check when on and a cross when off, the check in the primary color.
-            setThumbIconDrawable(
-                StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_checked), AppCompatResources.getDrawable(context, R.drawable.ic_check))
-                    addState(intArrayOf(), AppCompatResources.getDrawable(context, R.drawable.ic_close))
+            minimumHeight = dp(context, style.barHeight)
+            updatePadding(left = dp(context, style.buttonEdge), right = dp(context, style.buttonEdge), top = dp(context, style.barTop))
+            onBack?.let { back ->
+                addView(OptionRows.iconButton(context, R.drawable.ic_arrow_back, R.string.action_back).apply { setOnClickListener { back() } })
+            }
+            addView(
+                OptionRows.text(context, title, style.titleAppearance).apply { ViewCompat.setAccessibilityHeading(this, true) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dp(context, if (onBack == null) style.titleStart - style.buttonEdge else style.titleGap)
                 },
             )
-            thumbIconSize = dp(context, 16)
-            thumbIconTintList = ColorStateList(
-                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                intArrayOf(
-                    MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0),
-                    MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceContainerHighest, 0),
-                ),
-            )
-            isChecked = option.checked
-            isClickable = false
-            isFocusable = false
-        }
-        return row(context, option.title, switch).apply {
-            contentDescription = option.title
-            oneControl(this, android.widget.Switch::class.java.name, {
-                switch.isChecked = !switch.isChecked
-                option.onChange(switch.isChecked)
-                sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED)
-            }) { info ->
-                info.isCheckable = true
-                info.setChecked(
-                    if (switch.isChecked) AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE else AccessibilityNodeInfoCompat.CHECKED_STATE_FALSE,
-                )
+            onClose?.let { close ->
+                addView(OptionRows.iconButton(context, R.drawable.ic_close, R.string.action_close).apply { setOnClickListener { close() } })
             }
-        }
+        })
+        addView(
+            NestedScrollView(context).apply {
+                isFillViewport = true
+                addView(FrameLayout(context).apply {
+                    val side = dp(context, style.side)
+                    setPadding(side, dp(context, style.contentTop), side, side)
+                    addView(content)
+                })
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
+        )
     }
 
-    private fun text(context: Context, value: String, appearance: Int, secondary: Boolean = false) = TextView(context).apply {
-        text = value
-        setTextAppearance(resolve(context, appearance))
-        if (secondary) setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant))
+    /** A page's measures in dp: its bar, where the title starts without a back arrow and [titleGap] after one, and its margins. */
+    private class PageStyle(
+        @AttrRes val titleAppearance: Int,
+        val barHeight: Int,
+        val barTop: Int,
+        val buttonEdge: Int,
+        val titleStart: Int,
+        val titleGap: Int,
+        val side: Int,
+        val contentTop: Int,
+    )
+
+    /** As large as its parent allows, up to [maxWidth] by [maxHeight] pixels. */
+    private class CappedLayout(context: Context, private val maxWidth: Int, private val maxHeight: Int) : FrameLayout(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
+            super.onMeasure(cap(widthMeasureSpec, maxWidth), cap(heightMeasureSpec, maxHeight))
+
+        private fun cap(spec: Int, max: Int) = MeasureSpec.makeMeasureSpec(minOf(MeasureSpec.getSize(spec), max), MeasureSpec.EXACTLY)
     }
 
-    private fun textButton(context: Context, label: Int, onClick: () -> Unit) =
-        MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
-            setText(label)
-            setOnClickListener { onClick() }
-        }
+    private companion object {
+        /** The least space between a popup and the window's edges and bars. */
+        const val POPUP_MARGIN_DP = 56
 
-    private fun selectableBackground(context: Context) =
-        context.obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackground)).use { it.getDrawable(0) }
+        /** The popup of one page, the same on every page so it never jumps. */
+        const val ONE_PAGE_WIDTH_DP = 720
+        const val ONE_PAGE_HEIGHT_DP = 480
 
-    private fun resolve(context: Context, attr: Int): Int =
-        TypedValue().also { context.theme.resolveAttribute(attr, it, true) }.resourceId
+        /** The popup of two panes, its border and divider, and the categories' width in it. */
+        const val TWO_PANE_WIDTH_DP = 1040
+        const val TWO_PANE_HEIGHT_DP = 720
+        const val PANE_BORDER_DP = 16
+        const val PANE_GAP_DP = 24
+        const val CATEGORIES_WIDTH_DP = 328
 
-    private fun dp(context: Context, value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
+        /** The page's widest filling the window, as Shrimpl's settings with one pane (docs/SHRIMPL_SPEC.md R3.5). */
+        const val PAGE_MAX_WIDTH_DP = 924
+
+        const val CARD_RADIUS_DP = 28
+        const val PANE_RADIUS_DP = 16
+
+        val SURFACE = com.google.android.material.R.attr.colorSurface
+        val CONTAINER = com.google.android.material.R.attr.colorSurfaceContainer
+        val CONTAINER_HIGH = com.google.android.material.R.attr.colorSurfaceContainerHigh
+
+        val HEADLINE_SMALL = com.google.android.material.R.attr.textAppearanceHeadlineSmall
+        val HEADLINE_LARGE = com.google.android.material.R.attr.textAppearanceHeadlineLarge
+
+        val FULL_PAGE = PageStyle(HEADLINE_LARGE, barHeight = 64, barTop = 0, buttonEdge = 4, titleStart = 16, titleGap = 8, side = 16, contentTop = 12)
+        val POPUP_PAGE = PageStyle(HEADLINE_SMALL, barHeight = 80, barTop = 8, buttonEdge = 16, titleStart = 28, titleGap = 4, side = 24, contentTop = 8)
+        val PANE_PAGE = PageStyle(HEADLINE_SMALL, barHeight = 72, barTop = 4, buttonEdge = 8, titleStart = 20, titleGap = 4, side = 16, contentTop = 0)
+
+        /** The configuration changes that restyle App options; a new size alone only moves it. */
+        const val RESTYLES = ActivityInfo.CONFIG_UI_MODE or ActivityInfo.CONFIG_DENSITY or ActivityInfo.CONFIG_FONT_SCALE or
+            ActivityInfo.CONFIG_LAYOUT_DIRECTION or ActivityInfo.CONFIG_LOCALE
+    }
 }

@@ -77,8 +77,8 @@ enum class HitType { ANCHOR, IMAGE_ANCHOR, IMAGE, OTHER }
 enum class MenuAction { APP_OPTIONS, COPY_LINK, OPEN_LINK, SAVE_IMAGE, HIDE_ELEMENT }
 
 /**
- * A row of the App options panel (T5.8), in the panel's order: its switches and choices, then
- * HIDDEN_ELEMENTS, which opens the Hidden elements page (T5.11).
+ * One of App options' settings (T5.8), in the order they show, with its category; HIDDEN_ELEMENTS stands
+ * for the list of what the user hid (T5.11).
  */
 enum class AppOption(val group: AppOptionGroup) {
     SITE_LAYOUT(AppOptionGroup.PAGE),
@@ -87,11 +87,11 @@ enum class AppOption(val group: AppOptionGroup) {
     PULL_TO_REFRESH(AppOptionGroup.PAGE),
     AD_BLOCKING(AppOptionGroup.BLOCKING),
     APP_BANNERS(AppOptionGroup.BLOCKING),
-    HIDDEN_ELEMENTS(AppOptionGroup.BLOCKING),
+    HIDDEN_ELEMENTS(AppOptionGroup.HIDDEN_ELEMENTS),
 }
 
-/** The App options panel's sections (T5.8): how the page shows, then what it blocks. */
-enum class AppOptionGroup { PAGE, BLOCKING }
+/** App options' categories, in order (T5.8): how the page shows, what it blocks, and what the user hid (T5.11). */
+enum class AppOptionGroup { PAGE, BLOCKING, HIDDEN_ELEMENTS }
 
 /** A change of the workspace's wake state (T8.3); NONE when nothing changed. */
 enum class WakeEvent { SLEEP, WAKE, NONE }
@@ -143,7 +143,7 @@ interface OptionStore {
     /** The Pull to refresh switch (T5.12). */
     var pullToRefreshChoice: Boolean?
 
-    /** What Hide element (T5.10) and the Hidden elements page (T5.11) left hidden: the whole list. */
+    /** What Hide element (T5.10) and App options (T5.11) left hidden: the whole list. */
     var hiddenElementsChoice: List<HiddenElement>?
 
     /** The build the panel's choices were made in; a new build brings the settings Shrimpl has now. */

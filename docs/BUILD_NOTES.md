@@ -83,6 +83,12 @@ verification metadata ("Dependency verification").
   caption-bar insets give the header color (T3). From API 36, `resizeableActivity` is ignored on
   displays of 600 dp and wider, and API 37 ignores orientation and aspect ratio limits on large
   screens. `singleInstancePerTask` plus `FLAG_ACTIVITY_MULTIPLE_TASK` gives multiple windows.
+- **A new window's size (2026-12-22).** Read from Android 17's code (`LaunchParamsUtil`): no app can ask
+  to open maximized. A `<layout>` size of 100% counts as none, and the app gets three quarters of the
+  screen; moving or resizing its own window (`AppTask.moveTaskTo`, API 37) needs
+  `REPOSITION_SELF_WINDOWS`, which only the system and apps with certain roles hold. A default width in dp counts only while
+  it is less than the screen's height in dp, else the window is three quarters of the screen wide: 1280
+  by 800 dp opens 1280 dp wide on a 1707 dp screen and 1440 dp on a 1920 dp one. The height is as asked.
 - **Dark Reader (T6.21).** `template/src/main/assets/darkreader/darkreader.js` is the npm package's
   own `darkreader.js` 4.9.135, unchanged (tarball sha1 `2dbcb11b6eb0eae383af28a9b214eb1caa24064c`,
   as the registry lists it), with its `LICENSE`. It is plain JavaScript, so R0 holds; 362 KB, about

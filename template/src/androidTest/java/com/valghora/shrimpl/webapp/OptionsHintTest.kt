@@ -1,7 +1,5 @@
 package com.valghora.shrimpl.webapp
 
-import android.os.SystemClock
-import android.view.KeyEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -49,17 +47,13 @@ class OptionsHintTest {
     fun openingAppOptionsDismissesTheBanner() {
         SessionPrefs(context).optionsHintSeen = false
         try {
-            ActivityScenario.launch(MainActivity::class.java).use {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 assertTrue("the hint didn't show", device.wait(Until.hasObject(hint), 30_000))
-                val now = SystemClock.uptimeMillis()
-                val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
-                instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COMMA, 0, meta))
-                instrumentation.sendKeySync(KeyEvent(now, now + 50, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_COMMA, 0, meta))
-                assertTrue("Ctrl+, didn't open App options", awaitText(context.getString(R.string.app_options)))
+                openAppOptions(scenario)
                 assertTrue("the hint stayed", device.wait(Until.gone(hint), 10_000))
                 assertTrue("opening App options didn't count", SessionPrefs(context).optionsHintSeen)
-                tapText(context.getString(R.string.action_done))
+                closeAppOptions(scenario)
             }
         } finally {
             SessionPrefs(context).optionsHintSeen = true

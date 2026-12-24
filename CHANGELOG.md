@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- App options opens as its own settings with a category for Page, Blocking and Hidden elements. Update your apps to get this.
+- App options shows its categories beside their settings in wide windows. Update your apps to get this.
+- Every setting in App options says what it does. Update your apps to get this.
+- Two panes show once a window is wide enough for the settings to have room.
+- Settings use more of the window when Shrimpl is snapped to half the screen.
+- The Changelog, App icon, build progress and custom icon choices open in centered windows beside two panes.
+- Bottom sheets stop below the status bar, and short of the title bar in wide windows.
+- Done is at the top of the Changelog, beside its title.
+- Shrimpl opens in a window wide enough for two panes.
+
 ## 1.7.0
 
 ### New

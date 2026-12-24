@@ -11,23 +11,14 @@
         <item name="android:minWidth">0dp</item>
     </style>
 
-    <!-- T5.8, T5.11: App options and Hidden elements, as sheets and as dialogs, sit on surfaceContainer, its items a tone above it. Not
-         colorSurface: Material lightens a surface-colored sheet with the primary color, which in a
-         monochrome theme makes it the items' own grey. -->
-    <style name="ThemeOverlay.Wrapper.Sheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
-        <item name="bottomSheetStyle">@style/Widget.Wrapper.Sheet</item>
-    </style>
-
-    <style name="Widget.Wrapper.Sheet" parent="Widget.Material3.BottomSheet.Modal">
-        <item name="backgroundTint">?attr/colorSurfaceContainer</item>
-    </style>
-
-    <style name="ThemeOverlay.Wrapper.OptionsDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
-        <item name="alertDialogStyle">@style/Widget.Wrapper.OptionsDialog</item>
-    </style>
-
-    <style name="Widget.Wrapper.OptionsDialog" parent="MaterialAlertDialog.Material3">
-        <item name="backgroundTint">?attr/colorSurfaceContainer</item>
+    <!-- T5.8: App options fills the window with its own background and lays out the popup in it; what
+         shows around the popup is the page, dimmed. -->
+    <style name="ThemeOverlay.Wrapper.Options" parent="">
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
     </style>
 
     <!-- T6.21: what the WebView reports to the page as prefers-color-scheme, for the app's Dark mode;

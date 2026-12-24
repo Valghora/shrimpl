@@ -305,8 +305,8 @@ class DesktopSessionControllerTest {
             c.appOptions(uaToggle = false),
         )
         assertEquals(
-            "Page, then Blocking",
-            listOf(AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.BLOCKING, AppOptionGroup.BLOCKING, AppOptionGroup.BLOCKING),
+            "Page, Blocking, then Hidden elements",
+            listOf(AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.BLOCKING, AppOptionGroup.BLOCKING, AppOptionGroup.HIDDEN_ELEMENTS),
             c.appOptions(uaToggle = true).map { it.group },
         )
     }

@@ -22,13 +22,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,8 +54,11 @@ import androidx.core.graphics.drawable.toBitmap
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.icons.IconException
 import com.valghora.shrimpl.icons.IconImages
+import com.valghora.shrimpl.ui.common.CenteredPopup
+import com.valghora.shrimpl.ui.common.FullSheet
+import com.valghora.shrimpl.ui.common.SMALL_POPUP_WIDTH
 import com.valghora.shrimpl.ui.common.rememberFullSheetState
-import com.valghora.shrimpl.ui.common.sheetColor
+import com.valghora.shrimpl.ui.common.showsPopups
 import com.valghora.shrimpl.ui.theme.AppShapes
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +71,8 @@ private data class IconPackApp(val packageName: String, val label: String, val i
 /**
  * Where a custom icon can come from (docs/SHRIMPL_SPEC.md R10.1): Photos and Files for a standalone
  * image, and every installed icon pack that answers the launchers' "pick icon" request, which opens
- * the pack's own picker. [onPicked] gets the image bytes, whether the image fills the icon shape,
+ * the pack's own picker. A bottom sheet, or a popup with Cancel where the window shows two panes (R1.1).
+ * [onPicked] gets the image bytes, whether the image fills the icon shape,
  * and where it came from.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -75,9 +81,10 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val sheetState = rememberFullSheetState()
-    // Slides the sheet away before it leaves the composition.
+    val popup = showsPopups()
+    // Slides the sheet away before it leaves the composition; a popup just closes.
     fun close() {
-        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+        if (popup) onDismiss() else scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
     }
     val packs by produceState(emptyList<IconPackApp>()) { value = withContext(Dispatchers.IO) { iconPacks(context) } }
 
@@ -117,31 +124,43 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = sheetColor()) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
-            Text(stringResource(R.string.icon_choose_from), style = MaterialTheme.typography.titleMedium)
-            FlowRow(
-                Modifier.fillMaxWidth().padding(top = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Source(photoOrigin, onClick = {
-                    photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }) {
-                    Icon(painterResource(R.drawable.ic_source_photos), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+    val sources: @Composable (Modifier) -> Unit = { modifier ->
+        FlowRow(
+            modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Source(photoOrigin, onClick = {
+                photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }) {
+                Icon(painterResource(R.drawable.ic_source_photos), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            Source(fileOrigin, onClick = { files.launch(arrayOf("image/*")) }) {
+                Icon(painterResource(R.drawable.ic_source_files), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            packs.forEach { app ->
+                Source(app.label, onClick = {
+                    pendingPack = app.packageName
+                    pack.launch(Intent(ACTION_PICK_ICON).setPackage(app.packageName))
+                }, tinted = false) {
+                    val bitmap = remember(app) { app.icon.toBitmap(144, 144).asImageBitmap() }
+                    Image(bitmap, contentDescription = null, modifier = Modifier.size(SOURCE_SIZE))
                 }
-                Source(fileOrigin, onClick = { files.launch(arrayOf("image/*")) }) {
-                    Icon(painterResource(R.drawable.ic_source_files), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-                packs.forEach { app ->
-                    Source(app.label, onClick = {
-                        pendingPack = app.packageName
-                        pack.launch(Intent(ACTION_PICK_ICON).setPackage(app.packageName))
-                    }, tinted = false) {
-                        val bitmap = remember(app) { app.icon.toBitmap(144, 144).asImageBitmap() }
-                        Image(bitmap, contentDescription = null, modifier = Modifier.size(SOURCE_SIZE))
-                    }
-                }
+            }
+        }
+    }
+    if (popup) {
+        CenteredPopup(
+            title = stringResource(R.string.icon_choose_from),
+            onDismiss = onDismiss,
+            width = SMALL_POPUP_WIDTH,
+            buttons = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        ) { sources(Modifier) }
+    } else {
+        FullSheet(onDismiss, sheetState) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
+                Text(stringResource(R.string.icon_choose_from), style = MaterialTheme.typography.titleMedium)
+                sources(Modifier.padding(top = 20.dp))
             }
         }
     }

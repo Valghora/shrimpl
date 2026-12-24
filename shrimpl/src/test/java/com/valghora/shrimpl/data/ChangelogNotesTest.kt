@@ -133,20 +133,25 @@ class ChangelogNotesTest {
     }
 
     /**
-     * Done floats over the notes without a band behind it (docs/SHRIMPL_SPEC.md R14.7), so the notes end with
-     * room for it: scrolled to the bottom, the last note sits above Done instead of under it.
+     * Done sits in the sheet's top bar, at the end of the title's row (docs/SHRIMPL_SPEC.md R14.7), and stays
+     * there while the notes scroll under it, down to the last one.
      */
     @Test
     @Config(qualifiers = "w411dp-h891dp")
-    fun scrolledToTheEndTheLastNoteClearsDone() {
+    fun doneStaysBesideTheTitleWhileTheNotesScroll() {
         val notes = (1..30).map { "Change number $it, described at some length so it takes a full line or two." }
         val releases = listOf(Changelog.Release(null, listOf(Changelog.Section("New", notes))))
         compose.setContent { ShrimplTheme(ThemeSetting.DARK) { ChangelogSheet(releases, "1.1.6") {} } }
+        fun done() = compose.onNodeWithText(string(R.string.action_done)).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val start = done()
+        val title = compose.onNodeWithText(string(R.string.changelog_title)).getUnclippedBoundsInRoot()
+        assertTrue("Done at $start isn't beside the title at $title", start.left >= title.right && start.top <= title.top && start.bottom >= title.bottom)
+        assertEquals("16 dp from the end", 411f - 16f, start.right.value, 1f)
+
         repeat(10) { compose.onNode(hasScrollAction()).performTouchInput { swipeUp() } }
         compose.waitForIdle()
-        val last = compose.onNodeWithText(notes.last()).assertIsDisplayed().getUnclippedBoundsInRoot()
-        val done = compose.onNodeWithText(string(R.string.action_done)).assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertTrue("the last note ends at ${last.bottom}, under Done at ${done.top}", last.bottom <= done.top)
+        compose.onNodeWithText(notes.last()).assertIsDisplayed()
+        assertEquals("scrolling moved Done", start, done())
     }
 
     /**

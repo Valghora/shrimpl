@@ -2,9 +2,7 @@ package com.valghora.shrimpl.webapp
 
 import android.content.Context
 import android.content.res.Configuration
-import android.os.SystemClock
 import android.view.ContextThemeWrapper
-import android.view.KeyEvent
 import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,7 +15,6 @@ import com.google.android.material.color.MaterialColors
 import com.valghora.shrimpl.core.DarkMode
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -132,20 +129,9 @@ class DarkModeTest {
                 answerPermissionPrompt("^allow$", 5_000)
                 val page = PageDriver(scenario).also { it.loadTestPage() }
                 assertEquals("false", page.js("matchMedia('(prefers-color-scheme: dark)').matches"))
-                awaitUntil("the app's window to have focus", 10_000) {
-                    var focused = false
-                    scenario.onActivity { focused = it.hasWindowFocus() }
-                    focused
-                }
-                val now = SystemClock.uptimeMillis()
-                val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
-                instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COMMA, 0, meta))
-                instrumentation.sendKeySync(KeyEvent(now, now + 50, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_COMMA, 0, meta))
-                // The panel slides up as it opens: tap the switch row once it has settled, or the tap lands
-                // where the row was a moment before (found in CI, 2026-12-17).
-                assertTrue("Ctrl+, didn't open the panel", awaitText(context.getString(R.string.app_options)))
-                device.waitForIdle()
-                val row = By.desc(context.getString(R.string.option_dark_mode)).checkable(true)
+                openAppOptions(scenario)
+                openAppOptionsCategory(R.string.option_section_page)
+                val row = By.descStartsWith("${context.getString(R.string.option_dark_mode)}, ").checkable(true)
                 requireNotNull(device.wait(Until.findObject(row), 10_000)) { "the Dark mode switch isn't on screen" }.click()
                 try {
                     page.awaitJs("matchMedia('(prefers-color-scheme: dark)').matches", "the page to hear the dark theme")

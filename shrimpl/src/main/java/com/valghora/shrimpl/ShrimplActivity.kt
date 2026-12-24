@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +22,7 @@ import com.valghora.shrimpl.data.ChangelogNotes
 import com.valghora.shrimpl.ui.AppShortcut
 import com.valghora.shrimpl.ui.ShrimplNavigation
 import com.valghora.shrimpl.ui.common.ChangelogSheet
+import com.valghora.shrimpl.ui.common.LocalSharingScreen
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
 import com.valghora.shrimpl.ui.theme.isDark
 import kotlinx.coroutines.channels.Channel
@@ -57,12 +59,14 @@ class ShrimplActivity : ComponentActivity() {
                 onDispose {}
             }
             ShrimplTheme(theme) {
-                ShrimplNavigation(shortcuts.receiveAsFlow(), sharingScreen = sharingScreen.value)
-                // R14.7: the Changelog after an update, once, over whatever screen opened first.
-                val unseen by container.changelogNotes.pending.collectAsStateWithLifecycle()
-                if (unseen) {
-                    val releases = remember { ChangelogNotes.releases(this) }
-                    ChangelogSheet(releases, BuildConfig.VERSION_NAME, container.changelogNotes::dismiss)
+                CompositionLocalProvider(LocalSharingScreen provides sharingScreen.value) {
+                    ShrimplNavigation(shortcuts.receiveAsFlow())
+                    // R14.7: the Changelog after an update, once, over whatever screen opened first.
+                    val unseen by container.changelogNotes.pending.collectAsStateWithLifecycle()
+                    if (unseen) {
+                        val releases = remember { ChangelogNotes.releases(this) }
+                        ChangelogSheet(releases, BuildConfig.VERSION_NAME, container.changelogNotes::dismiss)
+                    }
                 }
             }
         }

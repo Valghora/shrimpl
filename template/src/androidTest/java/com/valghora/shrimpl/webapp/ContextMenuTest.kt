@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,8 +43,9 @@ class ContextMenuTest {
                 val maxWidth = (280 * context.resources.displayMetrics.density).toInt()
                 assertTrue("the menu is ${options.visibleBounds.width()} px wide", options.visibleBounds.width() <= maxWidth)
                 options.click()
-                assertTrue("App options didn't open the panel", awaitText(context.getString(R.string.action_done)))
-                tapText(context.getString(R.string.action_done))
+                val page = By.descStartsWith("${context.getString(R.string.option_section_page)}, ")
+                assertTrue("App options didn't open", device.wait(Until.hasObject(page), 10_000))
+                closeAppOptions(scenario)
             }
         }
     }

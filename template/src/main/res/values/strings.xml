@@ -16,7 +16,7 @@
     <string name="hide_done">Hidden</string>
     <string name="hide_nothing">Nothing here can be hidden</string>
     <string name="hide_select">Select part of the page to hide it.</string>
-    <!-- What an element with no name of its own is called on the bar and the Hidden elements page. -->
+    <!-- What an element with no name of its own is called on the bar and in Hidden elements. -->
     <string name="hide_kind_image">Image</string>
     <string name="hide_kind_video">Video</string>
     <string name="hide_kind_frame">Embedded content</string>
@@ -30,11 +30,16 @@
     <string name="hide_kind_link">Link</string>
     <string name="hide_kind_element">Page element</string>
 
-    <!-- The Hidden elements page (TEMPLATE_SPEC T5.11), opened from App options. -->
+    <!-- Hidden elements (TEMPLATE_SPEC T5.11), a category of App options. -->
     <string name="hidden_elements">Hidden elements</string>
     <string name="hidden_empty">Nothing is hidden. To hide part of a page, right-click or long-press it. Then select Hide element.</string>
     <string name="hidden_show_again">Show again</string>
-    <!-- Under an element whose selector matched nothing on the page showing when the page opened. -->
+    <!-- The category's summary: how many elements are hidden. -->
+    <string name="hidden_none">None</string>
+    <plurals name="hidden_count">
+        <item quantity="one">%1$d hidden</item>
+        <item quantity="other">%1$d hidden</item>
+    </plurals>
     <!-- Show again as a screen reader hears it; %1$s is the element's label. -->
     <string name="hidden_show_again_named">Show again: %1$s</string>
 
@@ -47,8 +52,13 @@
     <string name="shortcut_print">Print</string>
     <string name="shortcut_new_window">New window</string>
 
-    <!-- App options (TEMPLATE_SPEC T5.8). Switches have no description: their names say what they do. -->
+    <!-- App options (TEMPLATE_SPEC T5.8). Descriptions are the edit page's (SHRIMPL_SPEC R1.6): a switch's says what it does when on. -->
     <string name="app_options">App options</string>
+    <!-- Its categories, each with a summary. -->
+    <string name="option_section_page">Page</string>
+    <string name="option_section_page_summary">Changes how the site looks</string>
+    <string name="option_section_blocking">Blocking</string>
+    <string name="option_section_blocking_summary">Blocks ads and app banners</string>
     <string name="page_loading">Loading</string>
     <string name="options_hint">Right-click or long-press to access live App options from the context menu.</string>
     <string name="options_hint_okay">Okay</string>
@@ -56,10 +66,11 @@
     <string name="option_site_layout">Site layout</string>
     <string name="option_site_layout_desktop">Desktop</string>
     <string name="option_site_layout_mobile">Mobile</string>
+    <string name="option_site_layout_desktop_detail">Asks for the site\'s desktop layout</string>
+    <string name="option_site_layout_mobile_detail">Asks for the site\'s mobile layout</string>
     <!-- Zoom (TEMPLATE_SPEC T5.7): zoom out, the zoom, which resets it, and zoom in. -->
-    <string name="option_section_page">Page</string>
-    <string name="option_section_blocking">Blocking</string>
     <string name="option_zoom">Zoom</string>
+    <string name="option_zoom_detail">Makes the page larger or smaller</string>
     <string name="option_zoom_percent">%1$d%%</string>
     <string name="option_zoom_reset">Reset to 100%</string>
     <!-- Ad blocking is a choice: its description says what the selected level does (R1.6). -->
@@ -67,10 +78,17 @@
     <string name="option_ad_blocking_off">Off</string>
     <string name="option_ad_blocking_standard">Standard</string>
     <string name="option_ad_blocking_strict">Strict</string>
+    <string name="option_ad_blocking_off_detail">Loads everything the site asks for</string>
+    <string name="option_ad_blocking_standard_detail">Blocks ads with EasyList</string>
+    <string name="option_ad_blocking_strict_detail">Blocks ads and trackers with EasyList/EasyPrivacy</string>
     <string name="option_app_banners">Hide app banners</string>
+    <string name="option_app_banners_detail">Hides banners and popups that ask you to use the site\'s app</string>
     <string name="option_pull_to_refresh">Pull to refresh</string>
+    <string name="option_pull_to_refresh_detail">Reloads the page when you pull down from its top</string>
     <string name="option_dark_mode">Dark mode</string>
-    <string name="action_done">Done</string>
+    <string name="option_dark_mode_detail">Shows the site dark, using its own dark design where it has one.</string>
+    <string name="action_back">Back</string>
+    <string name="action_close">Close</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_undo">Undo</string>
 

@@ -177,11 +177,10 @@ class DesktopSessionController(
     // ----- App options (T5.8) -----
 
     /**
-     * The options the App options panel shows, in its order: in Page, Site layout when the profile
-     * allows the desktop/mobile toggle ([uaToggle], T6.11), Zoom (T5.7), Dark mode (T6.21) and Pull to
-     * refresh (T5.12); in
-     * Blocking, Ad blocking (T6.19), Hide app banners (T6.22) and the row that opens the Hidden elements
-     * page (T5.11).
+     * What App options shows, in its order: in Page, Site layout when the profile allows the
+     * desktop/mobile toggle ([uaToggle], T6.11), Zoom (T5.7), Dark mode (T6.21) and Pull to refresh
+     * (T5.12); in Blocking, Ad blocking (T6.19) and Hide app banners (T6.22); in Hidden elements, what
+     * Hide element hid (T5.11).
      * The context menu (T5.5) is set on Shrimpl's edit page only.
      */
     fun appOptions(uaToggle: Boolean): List<AppOption> =

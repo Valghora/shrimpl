@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -23,7 +24,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,7 +51,8 @@ import kotlinx.coroutines.delay
 
 /**
  * Build progress, result and recovery (docs/SHRIMPL_SPEC.md R3.4, R6.2, R6.3, R11.7): the stages with
- * the current one spinning, then Open and Done, or the failure with what can be done about it.
+ * the current one spinning, then Open and Done, or the failure with what can be done about it. A bottom
+ * sheet, or a popup where the window shows two panes (R1.1). While it builds, only Cancel ends it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,100 +65,157 @@ fun BuildSheet(
     onOpen: (String) -> Unit,
     onDone: () -> Unit,
 ) {
-    val sheetState = rememberFullSheetState()
     val running = state is BuildState.Running
-    ModalBottomSheet(
-        containerColor = sheetColor(),
-        onDismissRequest = { if (!running) onDone() },
-        sheetState = sheetState,
-    ) {
-        // Only a change of state (built, failed) changes the sheet's height, and it eases there; a build's
-        // own steps keep one height (R3.4).
-        Column(
-            Modifier.fillMaxWidth().animateContentSize().padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    val dismiss = { if (!running) onDone() }
+    // Both are held above the sheet and the popup, so they survive a resize that swaps the two.
+    val waiting = state is BuildState.Running && state.waitingForUser && leftUnfinished()
+    val openPermission = if (state is BuildState.NeedsUnknownSources) permissionRequest { onRetry(false) } else null
+    val buttons: @Composable RowScope.(popup: Boolean) -> Unit = { popup ->
+        BuildButtons(state, popup, waiting, openPermission, onCancel, onShowInstaller, onRetry, onFix, onOpen, onDone)
+    }
+    if (showsPopups()) {
+        CenteredPopup(
+            title = buildTitle(state),
+            onDismiss = dismiss,
+            width = SMALL_POPUP_WIDTH,
+            leading = if (state is BuildState.Failed) ({ FailedIcon() }) else null,
+            buttons = { buttons(true) },
         ) {
-            when (state) {
-                is BuildState.Running -> {
-                    val title = when (state.kind) {
-                        BuildKind.CREATE -> stringResource(R.string.build_title_creating, state.name)
-                        BuildKind.UPDATE -> state.batch?.let { stringResource(R.string.build_title_updating, state.name, it.index, it.total) }
-                            ?: stringResource(R.string.build_title_updating_one, state.name)
-                        BuildKind.REINSTALL -> state.batch?.let { stringResource(R.string.build_title_reinstalling, state.name, it.index, it.total) }
-                            ?: stringResource(R.string.build_title_reinstalling_one, state.name)
-                    }
-                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
-                    val waiting = state.waitingForUser && leftUnfinished()
-                    val waitingLabel = stringResource(R.string.step_waiting_for_you)
-                    // Fix (R11.7) uninstalls the old copy first; the build's stages wait until it's gone.
-                    state.uninstalling?.let { inProgress ->
-                        val label = if (waiting && inProgress) waitingLabel else stringResource(R.string.stage_uninstalling)
-                        StepRow(label, done = !inProgress, current = inProgress, reached = true)
-                    }
-                    WebAppFactory.Stage.entries.forEach { stage ->
-                        val current = if (state.uninstalling == true) null else state.stage
-                        StageRow(stage, current, waitingLabel.takeIf { waiting && stage == current && stage == WebAppFactory.Stage.INSTALLING })
-                    }
-                    // One row of buttons at every step, so the sheet keeps its height (R6.5). While the system
-                    // is in charge, Cancel waits until the user has left its screen unfinished.
-                    Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = onCancel, enabled = !state.withSystem || waiting) { Text(stringResource(R.string.action_cancel)) }
-                        AnimatedVisibility(waiting, enter = fadeIn(), exit = fadeOut()) {
-                            Button(onClick = onShowInstaller, shape = AppShapes.Control) { Text(stringResource(R.string.action_show_installer)) }
-                        }
-                    }
+            // Only a change of state changes the height, and it eases there, as in the sheet.
+            Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { BuildDetail(state, waiting) }
+        }
+    } else {
+        FullSheet(onDismiss = dismiss, dismissible = !running) {
+            // Only a change of state (built, failed) changes the sheet's height, and it eases there; a build's
+            // own steps keep one height (R3.4).
+            Column(
+                Modifier.fillMaxWidth().animateContentSize().padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (state is BuildState.Failed) FailedIcon()
+                    Text(buildTitle(state), style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
                 }
-                is BuildState.Done -> {
-                    Text(stringResource(R.string.build_title_done, state.record.profile.name), style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
-                    Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = onDone) { Text(stringResource(R.string.action_done)) }
-                        Button(onClick = { onOpen(state.record.packageName) }, shape = AppShapes.Control) { Text(stringResource(R.string.action_open)) }
-                    }
-                }
-                is BuildState.BatchDone -> {
-                    Text(
-                        pluralStringResource(if (state.fixed) R.plurals.batch_fixed else R.plurals.batch_updated, state.updated.size, state.updated.size),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.asHeading(),
-                    )
-                    if (state.updated.isNotEmpty()) Text(state.updated.joinToString(", "), style = MaterialTheme.typography.bodyMedium)
-                    if (state.failed.isNotEmpty()) {
-                        Text(stringResource(R.string.batch_failed), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
-                        state.failed.forEach { (name, why) -> Text(stringResource(R.string.batch_failed_item, name, why), style = MaterialTheme.typography.bodyMedium) }
-                    }
-                    TextButton(onClick = onDone, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.action_done)) }
-                }
-                BuildState.NeedsUnknownSources -> UnknownSources(onRetry = { onRetry(false) }, onDone = onDone)
-                is BuildState.Failed -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                        Spacer(Modifier.width(12.dp))
-                        val title = if (state.otherKey) R.string.build_title_other_key else R.string.build_title_failed
-                        Text(stringResource(title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
-                    }
-                    // Android's own message names a code, not what to do; for another key the sheet says both.
-                    val detail = when {
-                        !state.otherKey -> state.message
-                        state.canFix -> stringResource(R.string.build_other_key_detail)
-                        else -> stringResource(R.string.build_other_key_detail_no_fix)
-                    }
-                    Text(detail, style = MaterialTheme.typography.bodyMedium)
-                    if (state.offerSystemInstaller) Text(stringResource(R.string.build_method_unavailable))
-                    Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = onDone) { Text(stringResource(R.string.action_close)) }
-                        // Trying again fails the same way every time: Fix is the way forward, when Shrimpl can do it.
-                        if (state.otherKey) {
-                            if (state.canFix) Button(onClick = onFix, shape = AppShapes.Control) { Text(stringResource(R.string.action_fix)) }
-                        } else {
-                            if (state.offerSystemInstaller) {
-                                OutlinedButton(onClick = { onRetry(true) }, shape = AppShapes.Control) { Text(stringResource(R.string.action_use_system_installer)) }
-                            }
-                            Button(onClick = { onRetry(false) }, shape = AppShapes.Control) { Text(stringResource(R.string.action_try_again)) }
-                        }
-                    }
-                }
+                BuildDetail(state, waiting)
+                Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(false) }
             }
         }
+    }
+}
+
+@Composable
+private fun FailedIcon() = Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+
+@Composable
+private fun buildTitle(state: BuildState): String = when (state) {
+    is BuildState.Running -> when (state.kind) {
+        BuildKind.CREATE -> stringResource(R.string.build_title_creating, state.name)
+        BuildKind.UPDATE -> state.batch?.let { stringResource(R.string.build_title_updating, state.name, it.index, it.total) }
+            ?: stringResource(R.string.build_title_updating_one, state.name)
+        BuildKind.REINSTALL -> state.batch?.let { stringResource(R.string.build_title_reinstalling, state.name, it.index, it.total) }
+            ?: stringResource(R.string.build_title_reinstalling_one, state.name)
+    }
+    is BuildState.Done -> stringResource(R.string.build_title_done, state.record.profile.name)
+    is BuildState.BatchDone ->
+        pluralStringResource(if (state.fixed) R.plurals.batch_fixed else R.plurals.batch_updated, state.updated.size, state.updated.size)
+    BuildState.NeedsUnknownSources -> stringResource(R.string.build_title_permission)
+    is BuildState.Failed -> stringResource(if (state.otherKey) R.string.build_title_other_key else R.string.build_title_failed)
+}
+
+/** What shows between the title and the buttons: the stages, or what came of the build. */
+@Composable
+private fun BuildDetail(state: BuildState, waiting: Boolean) {
+    when (state) {
+        is BuildState.Running -> {
+            val waitingLabel = stringResource(R.string.step_waiting_for_you)
+            // Fix (R11.7) uninstalls the old copy first; the build's stages wait until it's gone.
+            state.uninstalling?.let { inProgress ->
+                val label = if (waiting && inProgress) waitingLabel else stringResource(R.string.stage_uninstalling)
+                StepRow(label, done = !inProgress, current = inProgress, reached = true)
+            }
+            WebAppFactory.Stage.entries.forEach { stage ->
+                val current = if (state.uninstalling == true) null else state.stage
+                StageRow(stage, current, waitingLabel.takeIf { waiting && stage == current && stage == WebAppFactory.Stage.INSTALLING })
+            }
+        }
+        is BuildState.Done -> Unit
+        is BuildState.BatchDone -> {
+            if (state.updated.isNotEmpty()) Text(state.updated.joinToString(", "), style = MaterialTheme.typography.bodyMedium)
+            if (state.failed.isNotEmpty()) {
+                Text(stringResource(R.string.batch_failed), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+                state.failed.forEach { (name, why) -> Text(stringResource(R.string.batch_failed_item, name, why), style = MaterialTheme.typography.bodyMedium) }
+            }
+        }
+        BuildState.NeedsUnknownSources -> Text(stringResource(R.string.build_permission_detail))
+        is BuildState.Failed -> {
+            // Android's own message names a code, not what to do; for another key the sheet says both.
+            val detail = when {
+                !state.otherKey -> state.message
+                state.canFix -> stringResource(R.string.build_other_key_detail)
+                else -> stringResource(R.string.build_other_key_detail_no_fix)
+            }
+            Text(detail, style = MaterialTheme.typography.bodyMedium)
+            if (state.offerSystemInstaller) Text(stringResource(R.string.build_method_unavailable))
+        }
+    }
+}
+
+/** The buttons of [state], one row at every step of a build, so the sheet or popup keeps its height (R6.5). */
+@Composable
+private fun BuildButtons(
+    state: BuildState,
+    popup: Boolean,
+    waiting: Boolean,
+    openPermission: (() -> Unit)?,
+    onCancel: () -> Unit,
+    onShowInstaller: () -> Unit,
+    onRetry: (withSystemInstaller: Boolean) -> Unit,
+    onFix: () -> Unit,
+    onOpen: (String) -> Unit,
+    onDone: () -> Unit,
+) {
+    when (state) {
+        is BuildState.Running -> {
+            // While the system is in charge, Cancel waits until the user has left its screen unfinished.
+            TextButton(onClick = onCancel, enabled = !state.withSystem || waiting) { Text(stringResource(R.string.action_cancel)) }
+            AnimatedVisibility(waiting, enter = fadeIn(), exit = fadeOut()) { MainButton(R.string.action_show_installer, popup, onShowInstaller) }
+        }
+        is BuildState.Done -> {
+            TextButton(onClick = onDone) { Text(stringResource(R.string.action_done)) }
+            MainButton(R.string.action_open, popup) { onOpen(state.record.packageName) }
+        }
+        is BuildState.BatchDone -> TextButton(onClick = onDone) { Text(stringResource(R.string.action_done)) }
+        BuildState.NeedsUnknownSources -> {
+            TextButton(onClick = onDone) { Text(stringResource(R.string.action_cancel)) }
+            MainButton(R.string.action_open_settings, popup) { openPermission?.invoke() }
+        }
+        is BuildState.Failed -> {
+            TextButton(onClick = onDone) { Text(stringResource(R.string.action_close)) }
+            // Trying again fails the same way every time: Fix is the way forward, when Shrimpl can do it.
+            if (state.otherKey) {
+                if (state.canFix) MainButton(R.string.action_fix, popup, onFix)
+            } else {
+                if (state.offerSystemInstaller) {
+                    val label: @Composable RowScope.() -> Unit = { Text(stringResource(R.string.action_use_system_installer)) }
+                    if (popup) {
+                        TextButton(onClick = { onRetry(true) }, content = label)
+                    } else {
+                        OutlinedButton(onClick = { onRetry(true) }, shape = AppShapes.Control, content = label)
+                    }
+                }
+                MainButton(R.string.action_try_again, popup) { onRetry(false) }
+            }
+        }
+    }
+}
+
+/** The button that carries on: filled in a sheet, a text button in a popup as in Material's dialogs. */
+@Composable
+private fun MainButton(label: Int, popup: Boolean, onClick: () -> Unit) {
+    if (popup) {
+        TextButton(onClick = onClick) { Text(stringResource(label)) }
+    } else {
+        Button(onClick = onClick, shape = AppShapes.Control) { Text(stringResource(label)) }
     }
 }
 
@@ -240,25 +298,17 @@ private fun leftUnfinished(): Boolean {
 private const val RETURN_MS = 1500L
 private const val UNCOVERED_MS = 3000L
 
-/** Explains the permission (R6.3), opens its settings page, and continues on return. */
+/** Asks for the permission to install apps (R6.3): the result opens its settings page, and [onGranted] runs on return with it. */
 @Composable
-private fun UnknownSources(onRetry: () -> Unit, onDone: () -> Unit) {
+private fun permissionRequest(onGranted: () -> Unit): () -> Unit {
     val context = LocalContext.current
     var opened by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
-        if (opened && context.packageManager.canRequestPackageInstalls()) onRetry()
+        if (opened && context.packageManager.canRequestPackageInstalls()) onGranted()
         onPauseOrDispose { }
     }
-    Text(stringResource(R.string.build_title_permission), style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
-    Text(stringResource(R.string.build_permission_detail))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        TextButton(onClick = onDone) { Text(stringResource(R.string.action_cancel)) }
-        Spacer(Modifier.width(8.dp))
-        Button(onClick = {
-            opened = true
-            context.startActivity(
-                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()),
-            )
-        }, shape = AppShapes.Control) { Text(stringResource(R.string.action_open_settings)) }
+    return {
+        opened = true
+        context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()))
     }
 }

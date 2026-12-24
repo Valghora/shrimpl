@@ -93,7 +93,7 @@ binary translation) on any device.
     | Window | Two panes from |
     |---|---|
     | Filling the screen (a tablet, an unfolded foldable) | 840 dp, Material's Expanded width |
-    | Sharing the screen (snapped, split screen, a desktop window) | 1000 dp, so every Googlebook window snapped to half the screen shows one pane (docs/DEVIATIONS.md) |
+    | Sharing the screen (snapped, split screen, a desktop window) | 1200 dp, Material's Large width, so the settings have room beside the list and every Googlebook window snapped to half the screen shows one pane (docs/DEVIATIONS.md) |
     | With a separating hinge (a dual-screen phone, a foldable half-open like a book) | always: one pane on each side of the hinge |
 
   - With two panes, the list and the detail are rounded cards on the window background, 24 dp apart.
@@ -105,6 +105,16 @@ binary translation) on any device.
 
     The detail takes the rest, so an app's settings always get at least a phone's width. The panes
     can't be resized; resizing the window keeps what each pane shows and any unsaved changes.
+  - The Changelog (R14.7), the App icon picker (R2.7), build progress (R3.4) and the sources of a
+    custom icon (R10.1) open as a centered popup where the window shows two panes and as a bottom
+    sheet where it shows one. In a window shorter than 480 dp (a phone on its side) they are bottom
+    sheets either way. Resizing the window keeps what is open and what was picked in it. Small
+    dialogs are Material's at every size.
+  - A new window opens at 1280 by 800 dp, centered, where the system lets an app choose (a desktop
+    window), so it has room for two panes. It has no smallest size of its own. Android has no standard
+    way for an app to open maximized (docs/BUILD_NOTES.md).
+    *Outside code:* `shrimpl/src/main/AndroidManifest.xml`.
+  - Every width, height and threshold, with its reason, is in docs/WINDOW_SIZES.md.
   - The detail pane shows an app's edit page (R2.3), the configuration page (R3) or Shrimpl's
     settings (R2.5), each replacing the previous one. The list is always one Back away: Back closes
     what the detail pane shows and leaves it empty; it doesn't leave Shrimpl. Every page in the
@@ -125,11 +135,19 @@ binary translation) on any device.
   *Outside code:* a rule for the whole repository.
 - R1.3 Material 3 in Jetpack Compose (latest stable, Expressive components where stable), dynamic
   color, light and dark themes.
-  - Bottom sheets, and the dialogs that stand in for them in wider windows, are on surfaceContainer, their cards and items on surfaceContainerHigh, and an open
-    card or a menu over items on surfaceContainerHighest, in both themes, as the web apps' App
-    options panel (docs/TEMPLATE_SPEC.md T5.8).
-  - Every bottom sheet opens at full height, with no half-open stop, and has a drag handle, as App
-    options does. A sheet slides away before it closes, whether by Done, a swipe or Back.
+  - Bottom sheets, and the popups that stand in for them beside two panes (R1.1), are on
+    surfaceContainer, their cards and items on surfaceContainerHigh, and an open card or a menu over
+    items on surfaceContainerHighest, in both themes, as the web apps' App options
+    (docs/TEMPLATE_SPEC.md T5.8).
+  - Every bottom sheet opens at full height, with no half-open stop, and has a drag handle. Full height
+    stops at the status bar (or a desktop window's title bar), so a sheet never runs under it, and 56 dp
+    below it in a window at least 600 dp wide and 480 dp tall. A sheet slides away
+    before it closes, whether by Done, a swipe or Back.
+  - A popup is centered, with 28 dp corners, its title at the top, text buttons at the bottom end, and
+    the contents scrolling between them. It is 720 dp wide and at most 800 dp tall (480 dp wide for
+    build progress and the sources of a custom icon), and stays at least 56 dp from the window's sides,
+    title bar and bottom. Back, Esc or selecting outside it closes it, except while a build runs
+    (R3.4).
   - The status and navigation bars (the 3-button bar included) are transparent with no contrast
     scrim, so the screen's body color shows through; their icons follow Shrimpl's Theme setting.
   - Navigation is Jetpack Navigation 3 with Material's list-detail scene strategy
@@ -304,14 +322,14 @@ binary translation) on any device.
     the name the launcher entry had before (`.MainActivity`), so a home screen shortcut to it survives
     the update that brought the choice. The package manager's component states are the only record:
     a reinstall starts from Original.
-  - The picker is a full-height bottom sheet in a compact window and a dialog in a wider one (R1.1,
+  - The picker is a full-height bottom sheet, or a popup as tall as its icons beside two panes (R1.1,
     R1.3), titled App icon, with the note "Your home screen may take a moment to show the new icon.
     Some launchers remove a shortcut you placed." Its icons sit in as many columns of at least 80 dp
-    as fit (four on a phone, six in the dialog): each a 56 dp circle with its name below, the one in
+    as fit and leave no row short (four on a phone, six in a wide sheet, eight in the popup): each a 56 dp circle with its name below, the one in
     use also labeled Current, and Clear on a grey checkerboard so its white shrimp shows. Tapping one
     selects it and rings it, as the web app icon tiles do (R10.1); the icons are one radio group.
   - Apply, enabled once the selection differs from the icon in use, switches the launcher entry
-    without stopping Shrimpl; Cancel, Back or a swipe leaves it. In the sheet, Cancel and Apply float
+    without stopping Shrimpl; Cancel, Back, a swipe or selecting outside leaves it. In the sheet, Cancel and Apply float
     at the bottom end over the icons, which scroll clear of them.
 
 ## R3 Configuration page
@@ -441,14 +459,15 @@ binary translation) on any device.
       sign in and install the site as an app (Android lets no other app start that install). Without
       Chrome it reads Open in browser, the text says "your browser" and "the browser's menu", and the
       default browser opens; with no browser, a toast says so. Create stays available.
-- R3.4 Create builds, signs and installs (R8, R6), in a bottom sheet.
+- R3.4 Create builds, signs and installs (R8, R6), in a bottom sheet, or a popup beside two panes (R1.1).
   - Its title: "Creating an app for <name>…", "Updating <name>…" for an update, or "Reinstalling
     <name>…" for a known app that isn't installed, with "(n of m)" during Update all and Reinstall
     all.
   - It shows each stage (drawing, building, signing, checking, installing; each on screen for at least
     0.5 s), or the failure.
-  - While it builds, one row of buttons sits under the stages at every step, so the sheet keeps one
-    height until the build ends (R6.5); Cancel there is unavailable while the system's own screen is
+  - While it builds, only Cancel ends it: Back, Esc, a swipe and selecting outside do nothing.
+  - While it builds, one row of buttons sits under the stages at every step, so the sheet or popup keeps
+    one height until the build ends (R6.5); Cancel there is unavailable while the system's own screen is
     in charge. Only the change to the result changes the height, and it eases there.
   - On success: Open and Done, with no build number (build numbers are internal, R11.3). A new app
     from the Create app page instead drops the user back on the app list, after the one-time backup
@@ -468,9 +487,9 @@ binary translation) on any device.
     needed (at least 24 dp from the left edge), so the button never covers an option.
   - With one pane (a phone, or any window too narrow for two panes), or in a pane too narrow for a
     360 dp column, the form takes the full width (16 dp margins) and the button floats over it, with
-    room below the last section. With one pane it is still at most 720 dp wide, centred, so every
-    Googlebook window snapped to half the screen shows the settings at the same width, with the top
-    bar's arrow and buttons over it.
+    room below the last section. With one pane it is at most 924 dp wide, centred, with the top bar's
+    arrow and buttons over it, so the settings fill every Googlebook window snapped to half the
+    screen (docs/WINDOW_SIZES.md).
   - The top bar holds a back arrow and the page's title (the app's name, Settings, or Create app) in
     large type on one line, with the edit page's ⋮ at the end.
   - With one pane the arrow starts the bar; as the page scrolls, the title shrinks to the usual size
@@ -646,7 +665,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   |---|---|---|
   | **Brand** | the simple-icons glyph (or the site's mask-icon glyph) in the Glyph color on the Background color. The default when found; not shown when the site has no brand glyph. | Glyph color, Background color |
   | **Website** | the site's own icon: the best square web manifest icon, apple-touch-icon or icon link of at least 192 px (R9.2); a letter on the background color when the site has none. Selected when there is no brand glyph. Changing the name updates a letter icon. | for a letter, Glyph color and Background color, as for Brand; for an image, Fill icon canvas: a switch, on for maskable manifest icons, that enlarges the image to fill the whole icon shape instead of keeping it inside the safe zone |
-  | **Custom** | a dashed tile with a plus until an icon is picked. Tapping it (empty, or again once selected) opens a sheet of sources: Photos (the Photo Picker) and Files (any image), cropped to a centered square and filling the icon shape, and every installed icon pack (R10.2). | Background color, behind and around the picked image |
+  | **Custom** | a dashed tile with a plus until an icon is picked. Tapping it (empty, or again once selected) opens a sheet, or a popup with Cancel beside two panes (R1.1), of sources: Photos (the Photo Picker) and Files (any image), cropped to a centered square and filling the icon shape, and every installed icon pack (R10.2). | Background color, behind and around the picked image |
 
   The selected option's settings show under the tiles.
 - R10.2 Icon packs: installed apps answering the launchers' `org.adw.launcher.icons.ACTION_PICK_ICON`
@@ -946,9 +965,9 @@ the standard build does (R12.8); Google Play updates its build.
   does nothing. Debug builds, signed with another key, refuse with "Debug builds can't install a
   release. Install the release APK from GitHub instead."
 - R14.7 Changelog: the releases of `CHANGELOG.md` (bundled into the APK at build time), titled
-  "Changelog", with Done. A bottom sheet in a compact window, filling its full height whatever its
-  cards hold (so opening or closing one never moves the sheet), where Done floats at the bottom end over
-  the notes with nothing behind it, and a dialog in a wider one (R1.1). The five
+  "Changelog", with Done. A bottom sheet, where Done is at the end of the title's row and stays there
+  while the notes scroll, or a popup beside two panes (R1.1), where it is at the bottom end as in every popup (R1.3). Either fills its full height whatever its
+  cards hold, so opening or closing one never moves it. The five
   newest releases are listed, newest first, each in a card titled "Shrimpl <version>" (`## Unreleased` takes the
   installed version) that opens to its notes under their headings. The newest card opens first, and
   opening one closes the one that was open and scrolls the list to the opened card's top; the open

@@ -1,11 +1,16 @@
 package com.valghora.shrimpl.webapp
 
+import android.os.SystemClock
+import android.view.KeyEvent
+import androidx.annotation.StringRes
+import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.valghora.shrimpl.core.profile.Profile
 import java.util.regex.Pattern
+import org.junit.Assert.assertTrue
 
 /**
  * Runs [block] with the template using [profile] instead of the neutral one it ships with, then puts the
@@ -55,4 +60,41 @@ fun awaitText(text: String, timeoutMs: Long = 10_000): Boolean =
 fun tapText(text: String, timeoutMs: Long = 10_000) {
     val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     requireNotNull(device.wait(Until.findObject(By.text(text)), timeoutMs)) { "\"$text\" isn't on screen" }.click()
+}
+
+/** Opens App options (T5.8) with Ctrl+, once the app's window has focus: just after a dialog closes, the key is lost. */
+fun openAppOptions(scenario: ActivityScenario<MainActivity>) {
+    awaitAppFocus(scenario)
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val now = SystemClock.uptimeMillis()
+    val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+    instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COMMA, 0, meta))
+    instrumentation.sendKeySync(KeyEvent(now, now + 50, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_COMMA, 0, meta))
+    assertTrue("Ctrl+, didn't open App options", awaitText(instrumentation.targetContext.getString(R.string.app_options)))
+}
+
+/**
+ * Opens the category of App options titled [title] (T5.8), whose settings show in the categories' place
+ * or beside them. It waits for the screen to be still, or the tap lands where the row was a moment before
+ * (found in CI, 2026-12-17), and again once the page has slid in.
+ */
+fun openAppOptionsCategory(@StringRes title: Int) {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val device = UiDevice.getInstance(instrumentation)
+    val name = instrumentation.targetContext.getString(title)
+    device.waitForIdle()
+    requireNotNull(device.wait(Until.findObject(By.descStartsWith("$name, ").clickable(true)), 10_000)) { "the $name category isn't on screen" }.click()
+    device.waitForIdle()
+}
+
+/** Closes App options with Esc, whatever page it is on (T5.8). */
+fun closeAppOptions(scenario: ActivityScenario<MainActivity>) {
+    UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressKeyCode(KeyEvent.KEYCODE_ESCAPE)
+    awaitAppFocus(scenario)
+}
+
+private fun awaitAppFocus(scenario: ActivityScenario<MainActivity>) = awaitUntil("the app's window to have focus", 10_000) {
+    var focused = false
+    scenario.onActivity { focused = it.hasWindowFocus() }
+    focused
 }

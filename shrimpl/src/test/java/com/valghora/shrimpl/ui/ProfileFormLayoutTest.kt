@@ -25,8 +25,8 @@ import org.robolectric.annotation.Config
 
 /**
  * docs/SHRIMPL_SPEC.md R3.5: the app settings form is one column of at most 720 dp, centred or moved
- * left so the floating button (192 dp at the right) never covers it, beside the list; full width with
- * one pane and on narrow panes.
+ * left so the floating button (192 dp at the right) never covers it, beside the list; with one pane it fills
+ * the window, to 924 dp at most.
  */
 // A screen wider than every pane tried, so each pane gets its full width (Robolectric's default is 320 dp).
 @Config(qualifiers = "w1600dp-h1200dp")
@@ -95,11 +95,18 @@ class ProfileFormLayoutTest {
     }
 
     @Test
-    fun onePaneOnAWideWindowStopsAt720DpCentred() {
-        // R3.5: a wide one-pane window (under 840 dp filling the screen, or a snapped window) keeps the 720 dp limit.
-        val (left, right) = nameItemEdges(820.dp, inPane = false)
-        assertEquals(720f, right - left, 1f)
-        assertEquals((820f - 720f) / 2, left, 1f)
+    fun onePaneFillsASnappedWindow() {
+        // R3.5: one pane shows under 840 dp filling the screen, and under 1200 dp sharing it.
+        val (left, right) = nameItemEdges(881.dp, inPane = false)
+        assertEquals(881f - 32f, right - left, 1f)
+        assertEquals(16f, left, 1f)
+    }
+
+    @Test
+    fun onePaneOnAWiderWindowStopsAt924DpCentred() {
+        val (left, right) = nameItemEdges(1100.dp, inPane = false)
+        assertEquals(924f, right - left, 1f)
+        assertEquals((1100f - 924f) / 2, left, 1f)
     }
 
     private companion object {

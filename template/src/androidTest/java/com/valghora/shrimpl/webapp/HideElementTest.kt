@@ -1,7 +1,6 @@
 package com.valghora.shrimpl.webapp
 
 import android.content.Context
-import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -22,12 +21,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Hide element (docs/TEMPLATE_SPEC.md T5.10), the Hidden elements page (T5.11) and the stylesheet of
+ * Hide element (docs/TEMPLATE_SPEC.md T5.10), the Hidden elements of App options (T5.11) and the stylesheet of
  * what the user hid (T6.20), in the real activity and WebView: the context menu's Hide element hides
  * the pressed element and Undo shows it again, Larger hides its parent, which stays hidden on the next
  * page load with ad blocking Off, an element alone in a slot hides the slot with it, Esc leaves the
  * bar, a tap while it shows outlines another element the page never hears of, a press on nothing opens
- * the bar to select something, and the Hidden elements page shows one again.
+ * the bar to select something, and App options shows one again.
  */
 @RunWith(AndroidJUnit4::class)
 class HideElementTest {
@@ -61,27 +60,6 @@ class HideElementTest {
         driver.longPress(selector)
         tapText(context.getString(R.string.menu_hide_element))
         assertTrue("the bar didn't show", awaitText(context.getString(R.string.hide_bar_title)))
-    }
-
-    /** Ctrl+, opens App options once the app's window has focus again (as AppOptionsTest does). */
-    private fun openPanel(scenario: ActivityScenario<MainActivity>) {
-        awaitUntil("the app's window to have focus", 10_000) {
-            var focused = false
-            scenario.onActivity { focused = it.hasWindowFocus() }
-            focused
-        }
-        val now = SystemClock.uptimeMillis()
-        val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
-        instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COMMA, 0, meta))
-        instrumentation.sendKeySync(KeyEvent(now, now + 50, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_COMMA, 0, meta))
-        assertTrue("Ctrl+, didn't open the panel", awaitText(context.getString(R.string.app_options)))
-    }
-
-    /** A row of App options that opens something: one button, heard by its title and detail. */
-    private fun tapPanelRow(title: Int) {
-        requireNotNull(device.wait(Until.findObject(By.descStartsWith(context.getString(title))), 10_000)) {
-            "the ${context.getString(title)} row isn't on screen"
-        }.click()
     }
 
     /** The bar's view: the one titled as the Hide element pane. */
@@ -246,23 +224,27 @@ class HideElementTest {
     }
 
     @Test
-    fun theHiddenElementsPageListsWhatIsHiddenAndShowsAnElementAgain() {
+    fun appOptionsListsWhatIsHiddenAndShowsAnElementAgain() {
         val hidden = listOf(HiddenElement("#banner", "Banner"), HiddenElement("#gone", "Gone"))
         withProfile(profile(hidden)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 val driver = PageDriver(scenario).also { it.loadTestPage(page, atOrigin = true) }
                 assertTrue("the banner shows", hidden(driver, "banner"))
-                openPanel(scenario)
-                assertTrue(device.hasObject(By.descStartsWith(context.getString(R.string.hidden_elements))))
-                tapPanelRow(R.string.hidden_elements)
-                assertTrue("the page didn't open", awaitText("Banner"))
+                openAppOptions(scenario)
+                val name = context.getString(R.string.hidden_elements)
+                fun count(hidden: Int) = By.desc("$name, ${context.resources.getQuantityString(R.plurals.hidden_count, hidden, hidden)}")
+                assertTrue("not counted", device.wait(Until.hasObject(count(2)), 10_000))
+                openAppOptionsCategory(R.string.hidden_elements)
+                assertTrue("the category didn't open", awaitText("Banner"))
                 assertTrue(awaitText("Gone"))
 
                 device.findObject(By.desc(context.getString(R.string.hidden_show_again_named, "Banner"))).click()
                 awaitHidden(driver, "banner", hidden = false)
                 assertEquals(listOf("#gone"), SessionPrefs(context).hiddenElementsChoice?.map { it.selector })
-                tapText(context.getString(R.string.action_done))
+                device.pressBack()
+                assertTrue("the count didn't follow", device.wait(Until.hasObject(count(1)), 10_000))
+                closeAppOptions(scenario)
             }
         }
     }
