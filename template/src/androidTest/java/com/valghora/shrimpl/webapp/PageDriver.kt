@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.webapp
 
+import android.animation.ValueAnimator
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -8,6 +9,7 @@ import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
@@ -179,6 +181,25 @@ class PageDriver(private val scenario: ActivityScenario<MainActivity>) {
 
     private companion object {
         const val ORIGIN = "https://example.com"
+    }
+}
+
+/**
+ * Runs [block] with animations [scale] times as long as usual. Call it once a window of the app is open:
+ * Android tells only processes that have one.
+ */
+fun withAnimatorScale(scale: Int, block: () -> Unit) {
+    val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    val setting = "global animator_duration_scale"
+    val before = device.executeShellCommand("settings get $setting").trim()
+    device.executeShellCommand("settings put $setting $scale")
+    try {
+        awaitUntil("animations to be $scale times as long, not ${ValueAnimator.getDurationScale()} (the setting was $before)", 10_000) {
+            ValueAnimator.getDurationScale() == scale.toFloat()
+        }
+        block()
+    } finally {
+        device.executeShellCommand(if (before == "null") "settings delete $setting" else "settings put $setting $before")
     }
 }
 

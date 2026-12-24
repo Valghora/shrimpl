@@ -10,7 +10,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * One turn between App options' pages (docs/TEMPLATE_SPEC.md T5.8), moving as Shrimpl's pages do
+ * One turn between App options' pages (docs/TEMPLATE_SPEC.md T5.8) or a backup's steps (T5.14), moving as Shrimpl's pages do
  * (docs/SHRIMPL_SPEC.md R1.1): opening, [page] slides in from the end edge over [under], which drifts a
  * quarter of the width toward the start; [closing] runs it in reverse. The back gesture scrubs a closing
  * turn ([seek]) before it plays or is undone. Mirrored in right-to-left languages, and over at once with

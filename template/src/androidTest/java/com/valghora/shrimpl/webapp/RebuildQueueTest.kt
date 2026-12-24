@@ -18,6 +18,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.records.AppBackup
 import com.valghora.shrimpl.core.records.AppOptionsSync
 import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.core.records.RebuildChanges
@@ -63,6 +64,16 @@ class RebuildQueueTest {
         override fun say(message: Int) {
             said = message
         }
+
+        /** T5.14 is BackupTest's. */
+        override val backups = object : BackupActions {
+            override val appName = WebApp.profile.name
+            override val shrimplInstalled = true
+            override fun saveThisApp() = Unit
+            override fun openForThisApp() = Unit
+            override fun openInShrimpl(restore: Boolean, itsOwn: Boolean) = Unit
+            override fun restore(backup: AppBackup, rebuild: Boolean) = Unit
+        }
     }
 
     private val app = TestApp()
@@ -79,16 +90,16 @@ class RebuildQueueTest {
         forget()
     }
 
-    /** Shows App options in a phone's window [height] dp tall, runs [block], and closes it. */
-    private fun withOptions(height: Int = 891, block: () -> Unit) {
+    /** Shows App options in a window [width] by [height] dp, a phone's by default, runs [block], and closes it. */
+    private fun withOptions(height: Int = 891, width: Int = 411, block: () -> Unit) {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000)
             device.executeShellCommand("wm density 160")
-            device.executeShellCommand("wm size 411x$height")
-            awaitUntil("the window to be 411 by $height dp") {
+            device.executeShellCommand("wm size ${width}x$height")
+            awaitUntil("the window to be $width by $height dp") {
                 var size = 0 to 0
                 scenario.onActivity { size = it.window.decorView.width to it.window.decorView.height }
-                size == 411 to height
+                size == width to height
             }
             lateinit var panel: AppOptionsPanel
             fun show() = scenario.onActivity { panel = AppOptionsPanel(it, AppOptions(it, prefs, app)) {}.also { options -> options.show() } }
@@ -281,6 +292,22 @@ class RebuildQueueTest {
         awaitClearOfTheFade("Power with a change waiting", FADE + 40)
     }
 
+    /** T5.13: in a popup Rebuild and Discard are at its bottom end too, over a fade that shows only with them. */
+    @Test
+    fun aPopupHasRebuildAndDiscardAtItsBottom() = withOptions(height = 1000, width = 1280) {
+        openAppOptionsCategory(R.string.option_section_power)
+        val row = row(R.string.option_stay_connected)
+        row.click()
+        val rebuild = requireNotNull(device.wait(Until.findObject(rebuildButton(1)), 10_000)) { "no Rebuild (1)" }.visibleBounds
+        val discard = requireNotNull(device.findObject(By.text(context.getString(R.string.action_discard)))) { "no Discard" }.visibleBounds
+        assertTrue("Discard isn't before Rebuild", discard.right <= rebuild.left)
+        // The popup is 720 dp tall in the middle of the window.
+        assertTrue("Rebuild isn't at the popup's bottom: $rebuild", rebuild.bottom in 780..860)
+        awaitClearOfTheFade("Power with a change waiting", FADE + 40)
+        tapText(context.getString(R.string.action_discard))
+        assertTrue("Rebuild stayed", device.wait(Until.gone(rebuildButton(1)), 10_000))
+    }
+
     /**
      * Waits until what [show] scrolls to, by default the page's end, is above what floats over the page's
      * bottom, which is at least [least] dp tall.
@@ -288,10 +315,10 @@ class RebuildQueueTest {
     private fun awaitClearOfTheFade(what: String, least: Int, show: (NestedScrollView) -> View? = ::scrollToEnd) {
         awaitUntil("$what to be clear of the fade", 10_000) {
             var clear = false
-            val scroll = find { it is NestedScrollView && it.isShown } as NestedScrollView?
+            // Beside the settings, the categories scroll with nothing over them.
+            val scroll = find { it is NestedScrollView && it.isShown && floatingOver(it) != null } as NestedScrollView?
             instrumentation.runOnMainSync {
-                val frame = generateSequence(scroll?.parent) { it.parent }.filterIsInstance<FrameLayout>().firstOrNull { it.childCount == 2 && it.getChildAt(0) is FrameLayout }
-                val floating = frame?.getChildAt(1)
+                val floating = scroll?.let(::floatingOver)
                 if (scroll != null && floating != null && floating.isShown && floating.height >= least) {
                     clear = show(scroll)?.let { bottomOnScreen(it) <= bottomOnScreen(floating) - floating.height } == true
                 }
@@ -299,6 +326,10 @@ class RebuildQueueTest {
             clear
         }
     }
+
+    /** What floats over the bottom of the pages [scroll] is in, if they have such a layer. */
+    private fun floatingOver(scroll: View): View? =
+        generateSequence(scroll.parent) { it.parent }.filterIsInstance<FrameLayout>().firstOrNull { it.childCount == 2 && it.getChildAt(0) is FrameLayout }?.getChildAt(1)
 
     private fun scrollToEnd(scroll: NestedScrollView): View? {
         val page = scroll.getChildAt(0) as ViewGroup

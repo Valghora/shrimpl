@@ -194,6 +194,53 @@
     <string name="stage_installing">Installing</string>
     <string name="step_waiting_for_you">Waiting for you</string>
 
+    <!-- Backing up and restoring settings (R11.12) -->
+    <string name="backup_or_restore">Backup or restore</string>
+    <string name="backup_this_app">This app</string>
+    <string name="backup_multiple_apps">Multiple apps</string>
+    <string name="backup_apps">Apps</string>
+    <string name="backup_shrimpl">Shrimpl</string>
+    <string name="backup_title">Backup</string>
+    <string name="backup_restore_title">Restore</string>
+    <string name="backup_select_all">Select all</string>
+    <!-- %1$d is how many apps are selected. -->
+    <string name="backup_save_count">Backup (%1$d)</string>
+    <string name="backup_next">Next (%1$d)</string>
+    <string name="backup_restore_named">Restore %1$s</string>
+    <plurals name="backup_restore_count">
+        <item quantity="one">Restore %1$d app</item>
+        <item quantity="other">Restore %1$d apps</item>
+    </plurals>
+    <string name="backup_import">Import</string>
+    <string name="backup_import_detail">Apps will wait to be rebuilt manually if needed</string>
+    <string name="backup_rebuild_detail">Apps will automatically be rebuilt if needed</string>
+    <string name="backup_import_detail_one">App will wait to be rebuilt manually if needed</string>
+    <string name="backup_rebuild_detail_one">App will automatically be rebuilt if needed</string>
+    <plurals name="backup_rebuild_count">
+        <item quantity="one">Rebuild %1$d app?</item>
+        <item quantity="other">Rebuild %1$d apps?</item>
+    </plurals>
+    <string name="backup_rebuild_text">You are about to rebuild one or more applications simultaneously. If the apps are open, they will be closed and reinstalled with your desired settings. Ensure that you do not have any unsaved work in any currently open apps before proceeding.</string>
+    <string name="backup_none_in_file">None of the apps in this backup are installed</string>
+    <string name="backup_none_installed">None of your apps are installed</string>
+    <plurals name="backup_saved">
+        <item quantity="one">Settings of %1$d app backed up</item>
+        <item quantity="other">Settings of %1$d apps backed up</item>
+    </plurals>
+    <plurals name="backup_restored">
+        <item quantity="one">Settings of %1$d app restored</item>
+        <item quantity="other">Settings of %1$d apps restored</item>
+    </plurals>
+    <string name="backup_shrimpl_saved">Shrimpl settings backed up</string>
+    <string name="backup_shrimpl_restored">Shrimpl settings restored</string>
+    <string name="backup_not_saved">The backup couldn\'t be saved</string>
+    <string name="backup_other_app">This app isn\'t in this backup</string>
+    <string name="backup_no_apps">This backup has no app settings</string>
+    <string name="backup_no_shrimpl">This backup has no Shrimpl settings</string>
+    <string name="backup_unreadable">This file can\'t be read</string>
+    <string name="backup_not_a_backup">This file isn\'t a settings backup</string>
+    <string name="backup_too_new">This backup needs a newer version of Shrimpl</string>
+
     <!-- Backup prompt -->
     <string name="backup_prompt_title">Back up your signing key</string>
     <string name="backup_prompt_text">Apps can only be updated with the key that signed them. If Shrimpl is uninstalled or this device is reset without a backup, your apps must be uninstalled to be updated.</string>

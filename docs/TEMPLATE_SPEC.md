@@ -67,11 +67,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 
 - T3.1 The UI is built in code: a root `FrameLayout` holding one `DesktopWebView` (MATCH_PARENT). No
   action bar, toolbar or XML layout. The theme is `Theme.Wrapper` (Material3 DayNight NoActionBar)
-  with the user's dynamic colors (`DynamicColors`), so the template's menus, dialogs, snackbars and
+  with the user's dynamic colors (`DynamicColors`), so the template's menus, dialogs, messages and
   App options panel follow the user's Material theme, as Shrimpl does. The app's own theme always
-  follows the device's light or dark theme; Dark mode (T6.21) changes only the site. Snackbars are
-  at most 600 dp wide on every screen and centred along the bottom, as Shrimpl's are, and no wider
-  than a narrow window (`Widget.Wrapper.Snackbar`).
+  follows the device's light or dark theme; Dark mode (T6.21) changes only the site.
 - T3.2 Edge to edge: system bar styles follow the header colors (dark or light icons as each color
   needs); the root pads for system bars, caption bar, display cutout and IME insets, and consumes them.
 - T3.3 Header colors, from `profile.headerMode`, a live setting (T5.8, T5.9): a change recolors the header at
@@ -93,6 +91,15 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   Labels that name the app (task description, notification channel, the site's shortcut group) use
   `profile.name`.
   *Outside code:* the template's resources; lint's UnusedResources at 0.
+- T3.5 Messages: a short text about what just happened shows as a card like Shrimpl's (docs/SHRIMPL_SPEC.md
+  R1.7), with its shape, icons and colors, one at a time (`MessageHost`).
+  - Over the page it is at the bottom of the window, 16 dp in from the edges and at most 600 dp wide, centred.
+    While App options is open it is there instead, at the bottom of its page above Discard and Rebuild, as
+    wide as the settings.
+  - A button at its end, if any, is in the card's text color, as is its background under a pointer, a press or
+    keyboard focus: Undo, or Okay on a message that stays until it is selected. The others go by themselves after 4 seconds, or 10 with a button, and later where the user
+    asked Android for more time to read or act.
+  - Screen readers hear it as it appears (a polite live region).
 
 ## T4 Manifest and windowing
 
@@ -176,7 +183,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   images and empty space. The menu never takes a press the page needs.
   - Two levels: a list of categories titled with the app's name (as built, on one line; screen readers
     hear "Settings" as it opens, then the name as its heading), then the settings of one category, titled
-    with its name. The categories, in order: General, Page, Blocking, Menu (it has no settings yet and says
+    with its name. The title of the categories has Backup or restore (T5.14) at its end, before the X where there is
+    one. The categories, in order: General, Page, Blocking, Menu (it has no settings yet and says
     so), Permissions, Power and Window, each with a decorative 24 dp icon, Shrimpl's own for the sections
     they share, and no description.
   - Search, over the categories: the search of Shrimpl's New app page (docs/SHRIMPL_SPEC.md R3.1), a pill
@@ -287,6 +295,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   answer the app keeps what it has; an answer from a Shrimpl older than Pause when the screen is off
   leaves that setting as the app has it, and one without Pull to refresh (no choice stored yet, or an
   older Shrimpl) leaves the app following the input connected.
+  - The app sends the changes waiting for a rebuild (T5.13) as it asks, and with App options' changes, so a backup
+    made in Shrimpl has them (docs/SHRIMPL_SPEC.md R11.12).
   - Only the builder answers: Shrimpl puts its package name and the SHA-256 digest of its signing
     certificate in `assets/shrimpl/builder.json` at build time, and the app sends App options changes
     to (T5.8), asks for live settings from, and copies lists from (T6.19) only a provider in that
@@ -299,15 +309,15 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     counts as its outermost `svg`; inside a shadow root or a frame from another site, as its host or
     frame. Not the page's `body`: with nothing there to outline, the bar below opens titled "Hide
     element", with "Select part of the page to hide it." and only Cancel on, and a tap outlines what
-    it lands on. Only on the app's own sites; on any other page a snackbar says "Nothing here can be
+    it lands on. Only on the app's own sites; on any other page a message (T3.5) says "Nothing here can be
     hidden".
   - It then outlines the outermost box that holds nothing else that shows (no text, and no other
     element with a size that isn't hidden), such as an ad's slot that keeps its height or a padded
     wrapper, so hiding it leaves no empty space. It stops below the page's main areas: a `main`
     element (or role), a child of `body`, or a box larger than half the window. Smaller steps back in
     to the element pressed. A later tap (below) picks the same way.
-  - A bar floats at the bottom of the window, at most 600 dp wide and centred as snackbars are
-    (T3.1), on the surface container color with 16 dp corners: "Hide this?" and, 4 dp below, the element's
+  - A bar floats at the bottom of the window, at most 600 dp wide and centred as messages are
+    (T3.5), on the surface container color with 16 dp corners: "Hide this?" and, 4 dp below, the element's
     label (a polite live region), then a row of Smaller and Larger (filled tonal buttons, as App options'
     zoom buttons, T5.7) and a row of Cancel and Hide (text buttons), each at
     least 48 dp tall. Smaller and Larger start 20 dp below the words, and the labels of Cancel and Hide sit 12 dp above the bar's bottom, as on
@@ -333,7 +343,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     characters, else its kind: Image, Video, Embedded content, Navigation, Sidebar, Header, Footer,
     Dialog, Form, Button, Link or Page element.
   - Hide adds the element to `profile.hiddenElements` (selector and label; `core/.../adblock/
-    HiddenElements.kt`) and hides it at once; a snackbar says "Hidden", with Undo. The app takes only
+    HiddenElements.kt`) and hides it at once; a message (T3.5) says "Hidden", with Undo. The app takes only
     a selector a list's `##` rule could be (T6.20), at most 1,000 characters; the list keeps at most
     200, dropping the oldest, and a selector hidden again moves to the end.
   - The list is a choice like the panel's (T5.8): kept in `SessionPrefs` and applied at once, until
@@ -382,21 +392,47 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     left edge of the page's title, or its back arrow, in a popup. Screen readers hear the same words with the setting or category.
   - A row shows the value it will have. Set back to what the build has, it waits no more.
   - While anything waits, every page has Rebuild with the number of settings, a filled button, and Discard, a
-    text button: beside the X in a popup, and at the bottom end in a layout that fills the window, floating
-    over the page.
+    text button before it, at the bottom end of the window or the popup, floating over the page; with two panes, over
+    the settings.
   - In a layout that fills the window, the categories and every category's settings fade out across the 56 dp
     above what floats at the bottom, and at the bottom of the window while nothing does, and scroll clear of
-    the fade, as does a row that gets keyboard focus. The notice that Shrimpl is needed floats there too.
+    the fade, as does a row that gets keyboard focus. The notice that Shrimpl is needed floats there too. In a popup the
+    same fade is there while something floats at its bottom, and only then.
   - Closing App options, or the app, keeps what waits; Discard forgets all of it and leaves the live
     settings alone. A build drops only the changes it has (`RebuildChanges.against`), so an update made for another reason loses none.
   - Values are checked as the edit page checks them (docs/SHRIMPL_SPEC.md R4.2): what is wrong shows in the
     setting's row in the error color, and Rebuild then says "Fix the highlighted settings first".
   - Rebuild asks the builder's provider for its rebuild page and opens it (docs/SHRIMPL_SPEC.md R11.11). The changes
     stay in the app until the rebuilt app starts, so turned down or failed they are still waiting. When Shrimpl
-    gives no page (an older one, or an app it doesn't know), a snackbar says "Shrimpl can't open this app's settings".
+    gives no page (an older one, or an app it doesn't know), a message (T3.5) says "Shrimpl can't open this app's settings".
   - Without the Shrimpl that built the app, the settings that need it are greyed out, Rebuild and Discard don't
     show, and a notice pinned under those categories says "Shrimpl is required but isn't installed", with an info icon
     and Okay, which hides it on every category until App options opens again.
+- T5.14 Backup or restore: a 48 dp icon button at the end of the categories' title (T5.8) backs up and restores the
+  app's settings, or opens Shrimpl's page for several apps or for Shrimpl's own settings.
+  - It is a step at a time, each two or three rows with an icon: "Backup or restore" with Backup and Restore; each of those with This
+    app, Multiple apps and Shrimpl; and "Restore <name>" with Import and Rebuild, once a file is picked. A back arrow and Back
+    go one step back.
+  - It is a bottom sheet where App options fills the window, and elsewhere a centered popup, both with Cancel at the
+    bottom end. Every step has the same height, that of Shrimpl's own steps (docs/WINDOW_SIZES.md).
+  - Steps slide as App options' pages do (T5.8, `PageSlide`), and the back gesture moves them with the finger. The sheet's
+    handle and Cancel stay.
+  - The file is Shrimpl's (docs/SHRIMPL_SPEC.md R11.12, `SettingsBackup`): the live settings (T5.9) and the changes
+    waiting for a rebuild (T5.13), called the app's name, "settings", the date and ".json". Not the icon, the page zoom or
+    anything of the site's. Android's file picker chooses it, so the app needs no permission.
+  - Backup, This app asks where to save the file. "Settings backed up" stays until Okay is selected. With a setting to fix (T5.13)
+    it says so instead.
+  - Restore, This app asks for a file. What is wrong with it shows under This app in the error color: "This file can't be
+    read", "This file isn't a settings backup", "Update this app to use this backup" for a later format, or "This app isn't in this
+    backup".
+  - Import ("App will wait to be rebuilt manually if needed") applies the live settings at once and puts the
+    rest in place of the changes waiting. "Settings restored" has Undo, which brings back both.
+  - Rebuild ("App will automatically be rebuilt if needed") does the same, then opens Shrimpl's rebuild page (T5.13)
+    when any setting needs it. Otherwise it is an Import.
+  - Multiple apps and Shrimpl open Shrimpl's backup page (docs/SHRIMPL_SPEC.md R11.12). Without the Shrimpl that built the
+    app, both and Rebuild are greyed out and say "Shrimpl is required but isn't installed".
+  - A restore made in Shrimpl comes with the live settings (T5.9), numbered: the app takes its waiting changes once,
+    and tells Shrimpl at once which it took.
 
 ## T6 WebView, routing and media
 
@@ -436,7 +472,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     2. after one "Don't allow", a dialog explains first ("Use your camera and microphone?", the
        page's host and the app's name; Not now or Continue). Continue brings Android's prompt back;
        Not now, Back or tapping outside turns the page down;
-    3. once Android no longer asks (a second "Don't allow"), the page is turned down and a snackbar
+    3. once Android no longer asks (a second "Don't allow"), the page is turned down and a message (T3.5)
        says so ("Camera and microphone are off for <app>") with Settings, which opens the app's info
        page. It shows once per window for each permission.
   - The app remembers which permissions it asked for, since Android can't tell "never asked" from

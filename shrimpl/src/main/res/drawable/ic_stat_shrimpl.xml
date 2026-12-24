@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shrimpl's glyph for the status bar (docs/SHRIMPL_SPEC.md R14.5): the launcher's monochrome glyph,
+<!-- Shrimpl's glyph for the status bar (docs/SHRIMPL_SPEC.md R14.5) and its own row in a backup (R11.12): the launcher's monochrome glyph,
      enlarged to fill the icon box, which has no safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"

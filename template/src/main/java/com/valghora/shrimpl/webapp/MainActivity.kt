@@ -81,7 +81,6 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.snackbar.Snackbar
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.CaptureChoice
@@ -106,12 +105,15 @@ import com.valghora.shrimpl.core.profile.sessionConfig
 import com.valghora.shrimpl.core.profile.uaFeaturesActive
 import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.core.records.LiveSettings
+import com.valghora.shrimpl.core.records.RebuildChanges
+import com.valghora.shrimpl.core.records.SettingsBackup
 import java.io.File
 import java.net.URISyntaxException
 import java.util.Collections
 import java.util.WeakHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -234,6 +236,25 @@ class MainActivity : AppCompatActivity() {
     /** Permissions whose "off" message this window showed already: once each per window (T6.5). */
     private val offShown = mutableSetOf<String>()
 
+    /** Backing up and restoring this app's settings (T5.14), and the files they are in. */
+    private lateinit var backups: AppBackups
+
+    private val saveBackupLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument(SettingsBackup.MIME_TYPE)) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val saving = backups.saving()
+        withFile({ saving.write { contentResolver.openOutputStream(uri, "wt") } }, backups::saved)
+    }
+
+    private val openBackupLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) withFile({ AppBackups.read { contentResolver.openInputStream(uri) } }, backups::opened)
+    }
+
+    /** Runs [work] with a file on a thread of its own, then hands what it returned to [done] here, unless the window has closed. */
+    private fun <T> withFile(work: () -> T, done: (T) -> Unit) = thread(name = "backup") {
+        val result = work()
+        runOnUiThread { if (!isDestroyed) done(result) }
+    }
+
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -247,7 +268,9 @@ class MainActivity : AppCompatActivity() {
         // T5.8: a new build carries the settings Shrimpl has now, which include the panel's choices.
         controller.startBuild(packageManager.getPackageInfo(packageName, 0).longVersionCode, WebApp.profile)
         optionsSender = AppOptionsSender(applicationContext)
-        appOptions = AppOptions(this, prefs, OptionsHost())
+        val host = OptionsHost()
+        appOptions = AppOptions(this, prefs, host)
+        backups = AppBackups(this, prefs, host)
         // T6.19, T6.21: what App options changed in this build holds until Shrimpl's answer replaces it.
         WebApp.takeLiveSettings(LiveSettings.of(prefs.liveChoices.applyTo(WebApp.profile)))
         controller.pauseOnPowerSave(WebApp.profile.pauseOnPowerSave)
@@ -342,7 +365,8 @@ class MainActivity : AppCompatActivity() {
         // would wait for its next heartbeat to find its connection gone.
         if (hiddenSinceStop && webViewAlive && controller.isAwake) webView.evaluateJavascript(WAKE_SCRIPT, null)
         hiddenSinceStop = false
-        optionsSender.fetch(::applyAnswer)
+        optionsSender.fetch(prefs, ::applyAnswer)
+        waitingSent = prefs.waiting
         optionsSender.findShrimpl { installed ->
             if (installed == shrimplInstalled) return@findShrimpl
             shrimplInstalled = installed
@@ -553,7 +577,7 @@ class MainActivity : AppCompatActivity() {
         installHiding()
         PressMenuBridge(controller, ::onPagePress).install(webView)
         PageScrollBridge(controller, pullLayout).install(webView)
-        elementHider = ElementHider(this, webView, root, controller, ::onElementHidden) { snackbar(R.string.hide_nothing) }
+        elementHider = ElementHider(this, webView, root, controller, ::onElementHidden) { tell(AppMessage(getString(R.string.hide_nothing), MessageTone.INFO)) }
         elementHider.installRules(WebApp.profile.hiddenElements)
         darkTheme = DarkTheme(this, controller)
         darkTheme.install(webView)
@@ -1081,7 +1105,7 @@ class MainActivity : AppCompatActivity() {
     /**
      * Gets Android's [missing] permissions for a page on [host], then [finish]es its request. The first
      * time Android asks directly; after one refusal a dialog explains first ("Not now" turns the page
-     * down); once Android no longer asks, a snackbar says the permission is off, with Settings.
+     * down); once Android no longer asks, a message says the permission is off, with Settings.
      * [finish] answers this request only, so a dialog replaced by another request's turns its own down.
      */
     private fun requestForPage(host: String, missing: List<String>, launch: (Array<String>) -> Unit, finish: () -> Unit) {
@@ -1115,11 +1139,9 @@ class MainActivity : AppCompatActivity() {
     /** Says [permissions] are off for this app, once per window each, with a way to its Settings page. */
     private fun showPermissionOff(permissions: List<String>) {
         if (!offShown.addAll(permissions)) return
-        snackbar(getString(PermissionLabels.of(permissions).off, WebApp.profile.name), Snackbar.LENGTH_LONG)
-            .setAction(R.string.action_settings) {
-                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-            }
-            .show()
+        tell(AppMessage(getString(PermissionLabels.of(permissions).off, WebApp.profile.name), MessageTone.INFO, R.string.action_settings) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        })
     }
 
     /** The words and icon for a set of permissions: camera, microphone, both, or location. */
@@ -1655,6 +1677,9 @@ class MainActivity : AppCompatActivity() {
     /** What App options changed, sent to Shrimpl once it closes (T5.8) or opens a page there. */
     private var unsent = LiveChanges()
 
+    /** What waited for a rebuild (T5.13) when Shrimpl was last told, in [AppOptionsSender.fetch] or with [unsent]. */
+    private var waitingSent = RebuildChanges()
+
     /** Whether the Shrimpl that built this app is installed (T5.13); taken to be until the first answer. */
     private var shrimplInstalled = true
 
@@ -1671,7 +1696,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** What App options reads from this window and does to it. */
-    private inner class OptionsHost : AppOptions.App {
+    private inner class OptionsHost : AppOptions.App, AppBackups.App {
         override val options: List<AppOption> get() = controller.appOptions(uaToggleEnabled)
         override val siteLayout: UaMode get() = resolvedMode
         override val zoom: Int get() = controller.zoom
@@ -1687,6 +1712,34 @@ class MainActivity : AppCompatActivity() {
             changeLiveSettings(changes)
         }
 
+        override val backups: BackupActions get() = this@MainActivity.backups
+
+        override fun pickNewFile(name: String) = pick { saveBackupLauncher.launch(name) }
+
+        // Other apps may have given the file one of the general types.
+        override fun pickFile() = pick { openBackupLauncher.launch(arrayOf(SettingsBackup.MIME_TYPE, "text/plain", "application/octet-stream")) }
+
+        private fun pick(launch: () -> Unit) = try {
+            launch()
+        } catch (e: ActivityNotFoundException) {
+            Log.w(WebApp.profile.appId, "This device has no file picker: ${e.message}")
+            say(R.string.backup_no_picker)
+        }
+
+        override fun tell(message: AppMessage) {
+            if (optionsPanel == null) showAppOptions()
+            optionsPanel?.tell(message)
+        }
+
+        override fun ask(step: BackupStep) {
+            if (optionsPanel == null) showAppOptions()
+            optionsPanel?.askBackup(step)
+        }
+
+        override fun refresh() {
+            optionsPanel?.refresh()
+        }
+
         override fun openShrimpl(method: String, extras: Bundle) {
             // What Shrimpl shows and rebuilds has the live settings as they are here.
             sendOptionChanges()
@@ -1695,7 +1748,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        override fun say(message: Int) = Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+        override fun say(message: Int) = tell(AppMessage(getString(message), MessageTone.ERROR))
     }
 
     /** Opens the page Shrimpl made for this app (docs/SHRIMPL_SPEC.md R11.11), over this window; false when it can't. */
@@ -1733,9 +1786,7 @@ class MainActivity : AppCompatActivity() {
         val after = HiddenElements.add(before, element)
         if (after == before) return
         changeHiddenElements(after)
-        snackbar(getString(R.string.hide_done), Snackbar.LENGTH_LONG)
-            .setAction(R.string.action_undo) { changeHiddenElements(before) }
-            .show()
+        tell(AppMessage(getString(R.string.hide_done), MessageTone.SUCCESS, R.string.action_undo) { changeHiddenElements(before) })
     }
 
     /**
@@ -1745,7 +1796,7 @@ class MainActivity : AppCompatActivity() {
     private fun changeHiddenElements(list: List<HiddenElement>) {
         val changes = LiveChanges(hiddenElements = list)
         changeLiveSettings(changes)
-        optionsSender.send(changes)
+        optionsSender.send(changes, prefs)
         optionsPanel?.refresh()
     }
 
@@ -1774,20 +1825,20 @@ class MainActivity : AppCompatActivity() {
         optionsHint = null
     }
 
-    private fun snackbar(message: Int) {
-        snackbar(getString(message), Snackbar.LENGTH_SHORT).show()
+    /** Messages over the page (T3.5). */
+    private val messages by lazy {
+        MessageHost(this, MessageHost.MAX_WIDTH_DP).also { host ->
+            val params = FrameLayout.LayoutParams(MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+            val margin = OptionRows.dp(this, MessageHost.MARGIN_DP)
+            params.setMargins(margin, margin, margin, margin)
+            root.addView(host.view, params)
+        }
     }
 
-    /**
-     * A snackbar centred along the bottom. The theme caps it at 600 dp (`Widget.Wrapper.Snackbar`, T3.1), as
-     * Compose caps Shrimpl's; Material's layout below 600 dp screens fills the width and sits at the
-     * start, so a capped one there would hug the left edge without this gravity.
-     */
-    private fun snackbar(message: CharSequence, length: Int): Snackbar = Snackbar.make(root, message, length).apply {
-        (view.layoutParams as? FrameLayout.LayoutParams)?.let {
-            it.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            view.layoutParams = it
-        }
+    /** Shows [message] over the bottom of the page, in front of what else is there. */
+    private fun tell(message: AppMessage) {
+        messages.show(message)
+        messages.view.bringToFront()
     }
 
     /**
@@ -1796,9 +1847,10 @@ class MainActivity : AppCompatActivity() {
      * change that already applies here.
      */
     private fun sendOptionChanges() {
-        if (unsent == LiveChanges()) return
-        optionsSender.send(unsent)
+        if (unsent == LiveChanges() && prefs.waiting == waitingSent) return
+        optionsSender.send(unsent, prefs)
         unsent = LiveChanges()
+        waitingSent = prefs.waiting
     }
 
     /**
@@ -1811,6 +1863,13 @@ class MainActivity : AppCompatActivity() {
         WebApp.takeLiveSettings(LiveSettings.of(unsent.applyTo(answer.settings.applyTo(before))))
         prefs.liveChoices = unsent
         applyLiveSettings(before)
+        answer.restored?.takeIf { it.id != prefs.restored }?.let { restored ->
+            // T5.14: restored in Shrimpl, for this build; Shrimpl stops sending it once it is told that it was taken.
+            prefs.waiting = RebuildChanges.between(WebApp.profile, restored.waiting.applyTo(WebApp.profile))
+            prefs.restored = restored.id
+            optionsSender.send(LiveChanges(), prefs)
+            waitingSent = prefs.waiting
+        }
         AdBlocker.update(this, answer.authority, answer.listVersions)
         optionsPanel?.refresh()
     }

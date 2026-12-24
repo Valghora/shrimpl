@@ -52,11 +52,16 @@ class AppOptions(private val context: Context, private val prefs: SessionPrefs, 
         /** Asks Shrimpl for the page [method] opens (docs/SHRIMPL_SPEC.md R11.11), with [extras], and opens it. */
         fun openShrimpl(method: String, extras: Bundle)
 
-        /** Says [message] for a moment. */
+        /** Says [message], about something that can't be done, for a moment. */
         fun say(@StringRes message: Int)
+
+        /** What Back up or restore does (T5.14). */
+        val backups: BackupActions
     }
 
     private val profile: Profile get() = WebApp.profile
+
+    override val backups: BackupActions get() = app.backups
 
     /** The profile once the waiting changes are in it. */
     private val wanted: Profile get() = prefs.waiting.applyTo(profile)

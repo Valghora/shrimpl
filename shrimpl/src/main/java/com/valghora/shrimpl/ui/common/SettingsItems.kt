@@ -76,7 +76,7 @@ import com.valghora.shrimpl.ui.theme.AppShapes
 // the outside and tight where its items meet.
 
 /** The gap between items in a group. */
-private val ITEM_GAP = 3.dp
+internal val ITEM_GAP = 3.dp
 
 /**
  * A section's wrap line (R3.3): its items report the width of what they show at their end, and every
@@ -179,7 +179,7 @@ private val LAST_SHAPE = itemShape(top = false, bottom = true)
 /**
  * One item: [title], an optional [summary] (and an error or hint below it), and [trailing] at the end.
  * Clickable when [onClick] is set; dimmed when not [enabled]. [summaryColor] colors the summary, for a
- * status (R14.3).
+ * status (R14.3). [container]: the item's own color, one tone over what it sits on (docs/UI_TEXT.md).
  */
 @Composable
 fun SettingsItem(
@@ -195,6 +195,7 @@ fun SettingsItem(
     enabled: Boolean = true,
     role: Role? = null,
     onClick: (() -> Unit)? = null,
+    container: Color = MaterialTheme.colorScheme.surfaceContainer,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -210,7 +211,7 @@ fun SettingsItem(
             .fillMaxWidth()
             // Inside a SettingsSection, the section clips each item to its place in the group.
             .then(if (LocalInGroup.current) Modifier else Modifier.clip(AppShapes.Item))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(container)
             .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = role, onClick = onClick) else Modifier)
             .heightIn(min = 72.dp)
             .padding(horizontal = 20.dp, vertical = 14.dp)
@@ -370,7 +371,7 @@ fun NavigationItem(title: String, onClick: () -> Unit, summary: String? = null, 
 
 /** Marks an item that opens a page or a dialog. Decorative. */
 @Composable
-private fun Chevron() = Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+fun Chevron() = Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
 
 /** A text value shown as the summary; selecting it opens the dialog that edits it. */
 @Composable

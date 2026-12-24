@@ -29,6 +29,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.ListPopupWindow
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
@@ -283,8 +284,8 @@ internal object OptionRows {
             error.text = label.error
             error.isVisible = label.error != null
             isEnabled = label.enabled
-            // The item keeps its color; what it holds is dimmed.
-            children.forEach { it.alpha = if (label.enabled) 1f else DISABLED_ALPHA }
+            // The item keeps its color, and an error, which says why, its contrast; the rest is dimmed.
+            (children.filter { it !== words } + title + description).forEach { it.alpha = if (label.enabled) 1f else DISABLED_ALPHA }
             val mark = when (label.mark) {
                 RebuildMark.NONE -> null
                 RebuildMark.REQUIRED -> context.getString(R.string.rebuild_required)
@@ -400,6 +401,15 @@ internal object OptionRows {
                 ColorStateList.valueOf(color(context, if (selected) com.google.android.material.R.attr.colorPrimaryContainer else itemColor))
         }
         return CategoryRow(row, select, show)
+    }
+
+    /** Something to do, with a decorative [icon] before its [label] and, if it leads on, an [end] icon: one button. */
+    fun actionRow(context: Context, @DrawableRes icon: Int, label: OptionLabel, @DrawableRes end: Int?, onClick: () -> Unit): View {
+        val trailing = end?.let { icon(context, it, com.google.android.material.R.attr.colorOnSurface) }
+        return Row(context, trailing, leading = icon(context, icon, androidx.appcompat.R.attr.colorPrimary)).apply {
+            show(label)
+            oneControl(this, Button::class.java.name, onClick)
+        }
     }
 
     private fun chevron(context: Context) = icon(context, R.drawable.ic_chevron_right, com.google.android.material.R.attr.colorOnSurface)
@@ -728,6 +738,22 @@ internal object OptionRows {
             contentDescription = label
             tooltipText = label
         }
+
+    /**
+     * Gives a text [button] on a colored card the [color] of the card's words, and what shows under a pointer,
+     * a press and keyboard focus with it: the theme's primary, Material's color for those, hardly shows there.
+     */
+    fun colorButton(button: MaterialButton, @ColorInt color: Int) {
+        button.setTextColor(color)
+        val usual = button.rippleColor ?: return
+        val states = arrayOf(
+            intArrayOf(android.R.attr.state_pressed),
+            intArrayOf(android.R.attr.state_focused),
+            intArrayOf(android.R.attr.state_hovered),
+            intArrayOf(),
+        )
+        button.rippleColor = ColorStateList(states, IntArray(states.size) { ColorUtils.setAlphaComponent(color, Color.alpha(usual.getColorForState(states[it], color))) })
+    }
 
     /**
      * A text in the theme's [appearance] (an attribute), in the color of Shrimpl's titles, or the variant one when

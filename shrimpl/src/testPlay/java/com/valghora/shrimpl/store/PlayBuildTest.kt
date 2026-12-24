@@ -8,7 +8,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import com.valghora.shrimpl.BuildConfig
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.core.records.ShrimplBackup
+import com.valghora.shrimpl.core.update.UpdateFrequency
 import com.valghora.shrimpl.data.InstallMethod
+import com.valghora.shrimpl.data.ThemeSetting
+import com.valghora.shrimpl.data.restoreShrimpl
+import com.valghora.shrimpl.data.shrimplBackup
 import com.valghora.shrimpl.install.Installers
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.TestApps.string
@@ -73,9 +78,21 @@ class PlayBuildTest {
         assertEquals(InstallMethod.SESSION, installers.preferred().method)
     }
 
+    /** R11.12: a backup from a standard build brings no install method or update check, and this build's has neither. */
+    @Test
+    fun aRestoreOfShrimplLeavesOutWhatThisBuildDoesntHave() {
+        val asks = app.container.restoreShrimpl(ShrimplBackup(theme = ThemeSetting.DARK.name, installMethod = InstallMethod.SHEVERY.name, updateFrequency = UpdateFrequency.DAY.name))
+        assertFalse("it asks to allow notifications", asks)
+        assertEquals(ThemeSetting.DARK, app.container.settings.theme.value)
+        assertEquals(InstallMethod.SESSION, app.container.settings.installMethod.value)
+        val backup = app.container.shrimplBackup()
+        assertNull(backup.installMethod)
+        assertNull(backup.updateFrequency)
+    }
+
     @Test
     fun settingsShowTheVersionWithoutInstallMethodOrUpdateChecks() {
-        compose.setContent { MaterialTheme { SettingsScreen(inPane = false, onBack = {}) } }
+        compose.setContent { MaterialTheme { SettingsScreen(inPane = false, onBack = {}, onBackup = {}) } }
         compose.onNodeWithText(string(R.string.update_current, BuildConfig.VERSION_NAME)).performScrollTo().assertExists()
         compose.onNodeWithText(string(R.string.install_method)).assertDoesNotExist()
         compose.onNodeWithText(string(R.string.update_check)).assertDoesNotExist()

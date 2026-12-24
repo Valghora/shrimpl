@@ -18,6 +18,7 @@ import com.valghora.shrimpl.core.records.AppOptionsSync
 import com.valghora.shrimpl.core.records.BuilderIdentity
 import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.core.records.LiveSettings
+import com.valghora.shrimpl.core.records.RebuildChanges
 import java.util.concurrent.Executors
 
 /**
@@ -32,11 +33,21 @@ class AppOptionsSender(private val context: Context) {
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
-    /** Sends the live settings that changed. Off the main thread, never failing. */
-    fun send(changes: LiveChanges) {
-        val extras = Bundle().apply {
+    /**
+     * What waits for a rebuild in the app (T5.13), and the number of the restore it last took (T5.14), as
+     * Shrimpl is told them.
+     */
+    private fun held(prefs: SessionPrefs) = Bundle().apply {
+        putString(AppOptionsSync.KEY_CHANGES, prefs.waiting.encode())
+        prefs.restored?.let { putLong(AppOptionsSync.KEY_RESTORED, it) }
+    }
+
+    /** Sends the live settings that changed, and what waits for a rebuild. Off the main thread, never failing. */
+    fun send(changes: LiveChanges, prefs: SessionPrefs) {
+        val extras = held(prefs).apply {
             changes.userAgentMode?.let { putBoolean(AppOptionsSync.KEY_DESKTOP_SITE, it == UaMode.DESKTOP) }
             changes.headerMode?.let { putString(AppOptionsSync.KEY_HEADER_MODE, it.name) }
+            changes.headerColor?.let { putString(AppOptionsSync.KEY_HEADER_COLOR, it) }
             changes.darkMode?.let { putString(AppOptionsSync.KEY_DARK_MODE, it.name) }
             changes.pullToRefresh?.let { putBoolean(AppOptionsSync.KEY_PULL_TO_REFRESH, it) }
             changes.adBlocking?.let { putString(AppOptionsSync.KEY_AD_BLOCKING, it.name) }
@@ -77,18 +88,26 @@ class AppOptionsSender(private val context: Context) {
         null
     }
 
-    /** Shrimpl's answer to [fetch]: the live settings, who answered, and the versions of its lists (R15.3). */
-    class Answer(val settings: LiveSettings, val authority: String, val listVersions: Map<FilterList, Long>)
+    /**
+     * Shrimpl's answer to [fetch]: the live settings, who answered, the versions of its lists (R15.3), and
+     * the restore there that this app has yet to take, if any.
+     */
+    class Answer(val settings: LiveSettings, val authority: String, val listVersions: Map<FilterList, Long>, val restored: Restored?)
+
+    /** The restore numbered [id] in Shrimpl (docs/SHRIMPL_SPEC.md R11.12): [waiting] replaces what waits for a rebuild. */
+    class Restored(val id: Long, val waiting: RebuildChanges)
 
     /**
      * Asks the Shrimpl that built this app for its live settings (T5.9) and hands them to [onAnswer]
      * on the main thread; without an answer nothing happens. One thread for both directions, so a
-     * change sent when the panel closed is saved before the settings are read back.
+     * change sent when the panel closed is saved before the settings are read back. Shrimpl hears what
+     * waits for a rebuild with it.
      */
-    fun fetch(onAnswer: (Answer) -> Unit) {
+    fun fetch(prefs: SessionPrefs, onAnswer: (Answer) -> Unit) {
+        val held = held(prefs)
         io.execute {
             val answer = builderAuthorities().firstNotNullOfOrNull { authority ->
-                call(authority, AppOptionsSync.METHOD_SETTINGS, null)?.let { bundle -> liveSettings(bundle)?.let { Answer(it, authority, listVersions(bundle)) } }
+                call(authority, AppOptionsSync.METHOD_SETTINGS, held)?.let { bundle -> liveSettings(bundle)?.let { Answer(it, authority, listVersions(bundle), restored(bundle)) } }
             }
             if (answer != null) main.post { onAnswer(answer) }
         }
@@ -130,6 +149,11 @@ class AppOptionsSender(private val context: Context) {
             headerMode = HeaderMode.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_HEADER_MODE) } ?: WebApp.profile.headerMode,
             headerColor = answer.getString(AppOptionsSync.KEY_HEADER_COLOR) ?: WebApp.profile.headerColor,
         )
+    }
+
+    private fun restored(answer: Bundle): Restored? {
+        if (!answer.containsKey(AppOptionsSync.KEY_RESTORED)) return null
+        return RebuildChanges.decode(answer.getString(AppOptionsSync.KEY_CHANGES))?.let { Restored(answer.getLong(AppOptionsSync.KEY_RESTORED), it) }
     }
 
     /** The version of each list the answer names; a list Shrimpl has no copy of yet is 0. */

@@ -1,0 +1,669 @@
+package com.valghora.shrimpl.ui
+
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.net.Uri
+import androidx.activity.BackEventCompat
+import androidx.activity.ComponentDialog
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onLast
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ActivityScenario
+import com.valghora.shrimpl.R
+import com.valghora.shrimpl.ShrimplActivity
+import com.valghora.shrimpl.core.DarkMode
+import com.valghora.shrimpl.core.records.AppBackup
+import com.valghora.shrimpl.core.records.LiveChanges
+import com.valghora.shrimpl.core.records.RebuildChanges
+import com.valghora.shrimpl.core.records.SettingsBackup
+import com.valghora.shrimpl.core.records.ShrimplBackup
+import com.valghora.shrimpl.core.records.WebAppRecord
+import com.valghora.shrimpl.data.AppIcon
+import com.valghora.shrimpl.data.AppScreen
+import com.valghora.shrimpl.data.BadgeTheme
+import com.valghora.shrimpl.data.ClickAction
+import com.valghora.shrimpl.data.HomeLayout
+import com.valghora.shrimpl.data.ThemeSetting
+import com.valghora.shrimpl.data.restoreShrimpl
+import com.valghora.shrimpl.data.shrimplBackup
+import com.valghora.shrimpl.ui.TestApps.awaitHome
+import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.backup.BackupViewModel
+import com.valghora.shrimpl.ui.backup.LIST_POPUP_HEIGHT
+import com.valghora.shrimpl.ui.backup.LIST_SHEET_HEIGHT
+import com.valghora.shrimpl.ui.backup.STEP_POPUP_HEIGHT
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
+
+/**
+ * docs/SHRIMPL_SPEC.md R11.12: backing up and restoring several apps at once, one, or Shrimpl itself. Only installed apps are listed, a
+ * backup holds what waits for a rebuild, a restore reaches the records, a rebuild asks first, a file of
+ * another kind changes nothing, each step keeps the height docs/WINDOW_SIZES.md gives it, and steps slide.
+ */
+@Config(qualifiers = "w411dp-h891dp")
+// The heights depend on where text wraps, which only real fonts show.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@RunWith(RobolectricTestRunner::class)
+class BackupPageTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private var scenario: ActivityScenario<ShrimplActivity>? = null
+    private val app get() = TestApps.app
+    private val example get() = requireNotNull(app.container.store.get(TestApps.example.appId))
+    private val file = Uri.parse("content://documents/backup")
+
+    @Before
+    fun setUp() = TestApps.save()
+
+    @After
+    fun tearDown() {
+        scenario?.close()
+    }
+
+    // ----- Helpers -----
+
+    private fun open(restore: Boolean, shrimpl: Boolean = false) {
+        val screen = AppScreen.Backup(TestApps.example.appId, restore, shrimpl)
+        scenario = ActivityScenario.launch(shadowOf(app.container.appScreens.pendingIntent(app, screen)).savedIntent)
+        compose.waitForIdle()
+    }
+
+    /** Saves and installs [count] more apps. */
+    private fun install(count: Int) {
+        TestApps.saveMany(count)
+        app.container.store.records.value.filter { it.profile.name.startsWith("Filler") }.forEach { record ->
+            shadowOf(app.packageManager).installPackage(
+                PackageInfo().apply {
+                    packageName = record.packageName
+                    applicationInfo = ApplicationInfo().apply { packageName = record.packageName }
+                },
+            )
+            shadowOf(app.packageManager).setApplicationIcon(record.packageName, ColorDrawable(Color.RED))
+        }
+    }
+
+    /** Answers the file picker Shrimpl opened, which asked for [action], with [file], or with nothing when it is null. */
+    private fun pick(action: String, file: Uri?): Intent {
+        lateinit var asked: Intent
+        // A sheet slides away before the picker opens.
+        compose.waitForIdle()
+        requireNotNull(scenario).onActivity { activity ->
+            asked = shadowOf(activity).nextStartedActivityForResult.intent
+            assertEquals(action, asked.action)
+            val result = if (file == null) Activity.RESULT_CANCELED else Activity.RESULT_OK
+            shadowOf(activity).receiveResult(asked, result, Intent().setData(file))
+        }
+        compose.waitForIdle()
+        return asked
+    }
+
+    private fun restoreFrom(text: String) {
+        shadowOf(app.contentResolver).registerInputStream(file, ByteArrayInputStream(text.toByteArray()))
+        open(restore = true)
+        pick(Intent.ACTION_OPEN_DOCUMENT, file)
+    }
+
+    /** A backup in which Example is dark and may use the camera, and Squoosh, not installed, is as it is. */
+    private fun backup() = SettingsBackup.write(
+        listOf(
+            AppBackup(TestApps.example.appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(allowCamera = true)),
+            TestApps.squoosh.backup(),
+        ),
+    )
+
+    private fun exists(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun await(text: String) = compose.waitUntil(TIMEOUT_MS) { exists(text) }
+
+    private fun click(text: String) = compose.onNode(hasText(text) and hasClickAction()).performClick()
+
+    private fun plural(id: Int, count: Int) = app.resources.getQuantityString(id, count, count)
+
+    private fun update(change: (WebAppRecord) -> WebAppRecord) = runBlocking { app.container.store.save(change(example), emptyMap()) }
+
+    /** The height of the sheet or popup that shows [text], in dp. */
+    private fun height(text: String): Float {
+        val window = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle) and hasAnyDescendant(hasText(text)))
+            .fetchSemanticsNodes().maxBy { it.boundsInRoot.top }
+        return window.boundsInRoot.height / window.layoutInfo.density.density
+    }
+
+    // ----- Backup -----
+
+    @Test
+    fun aBackupHoldsTheSelectedAppsAndWhatWaitsInThem() {
+        update { it.copy(waiting = RebuildChanges(allowCamera = true)) }
+        open(restore = false)
+        await(string(R.string.backup_select_all))
+        assertTrue("an app that isn't installed is listed", compose.onAllNodes(hasText("Squoosh") and isToggleable()).fetchSemanticsNodes().isEmpty())
+
+        click(string(R.string.backup_select_all))
+        compose.onNodeWithText(string(R.string.backup_save_count, 0)).assertIsNotEnabled()
+        compose.onNode(hasText("Example") and isToggleable()).performClick()
+        compose.onNodeWithText(string(R.string.backup_save_count, 1)).assertIsEnabled()
+
+        scenario?.recreate()
+        await(string(R.string.backup_save_count, 1))
+        click(string(R.string.backup_save_count, 1))
+        val written = ByteArrayOutputStream()
+        shadowOf(app.contentResolver).registerOutputStream(file, written)
+        val asked = pick(Intent.ACTION_CREATE_DOCUMENT, file)
+        assertTrue(asked.getStringExtra(Intent.EXTRA_TITLE).orEmpty().startsWith("App settings "))
+
+        await(plural(R.plurals.backup_saved, 1))
+        val apps = (SettingsBackup.read(written.toString()) as SettingsBackup.Result.Read).apps
+        assertEquals(listOf(TestApps.example.appId), apps.map { it.appId })
+        assertEquals(true, apps.single().rebuild.allowCamera)
+
+        // The message stays until it is read.
+        compose.mainClock.advanceTimeBy(60_000)
+        click(string(R.string.action_ok))
+        compose.waitUntil(TIMEOUT_MS) { !exists(plural(R.plurals.backup_saved, 1)) }
+    }
+
+    @Test
+    fun withoutAnInstalledAppThereIsNothingToBackUp() {
+        shadowOf(app.packageManager).removePackage(TestApps.example.packageName)
+        open(restore = false)
+        await(string(R.string.backup_none_installed))
+        click(string(R.string.action_close))
+        compose.waitUntil(TIMEOUT_MS) { !exists(string(R.string.backup_none_installed)) }
+    }
+
+    // ----- From a top bar (R11.12) -----
+
+    /** Selects Backup or restore on Settings, or on Example's edit page. */
+    private fun openFromBar(edit: Boolean) {
+        scenario = ActivityScenario.launch(ShrimplActivity::class.java)
+        compose.awaitHome()
+        if (edit) {
+            compose.onNode(hasContentDescription(string(R.string.action_app_options, "Example"))).performClick()
+            click(string(R.string.action_edit))
+            await(string(R.string.field_name))
+        } else {
+            compose.onNode(hasContentDescription(string(R.string.settings_title))).performClick()
+            await(string(R.string.settings_appearance))
+        }
+        compose.onNode(hasContentDescription(string(R.string.backup_or_restore))).performClick()
+        await(string(R.string.backup_or_restore))
+    }
+
+    private fun back() {
+        compose.onNode(hasContentDescription(string(R.string.action_back)) and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))).performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun settingsAsksWhichThenListsTheAppsAndGoesBack() {
+        openFromBar(edit = false)
+        click(string(R.string.backup_title))
+        await(string(R.string.backup_apps))
+        assertFalse("This app shows with no app to mean", exists(string(R.string.backup_this_app)))
+        click(string(R.string.backup_apps))
+        await(string(R.string.backup_save_count, 1))
+        back()
+        await(string(R.string.backup_apps))
+        back()
+        await(string(R.string.backup_or_restore))
+
+        shadowOf(app.contentResolver).registerInputStream(file, ByteArrayInputStream(backup().toByteArray()))
+        click(string(R.string.backup_restore_title))
+        await(string(R.string.backup_apps))
+        click(string(R.string.backup_apps))
+        // No file picked: it asks again.
+        pick(Intent.ACTION_OPEN_DOCUMENT, null)
+        await(string(R.string.backup_apps))
+        click(string(R.string.backup_apps))
+        pick(Intent.ACTION_OPEN_DOCUMENT, file)
+        await(string(R.string.backup_next, 1))
+    }
+
+    @Test
+    fun anAppsPageBacksUpThatAppAlone() {
+        install(2)
+        openFromBar(edit = true)
+        click(string(R.string.backup_title))
+        await(string(R.string.backup_this_app))
+        scenario?.recreate()
+        await(string(R.string.backup_this_app))
+        val written = ByteArrayOutputStream()
+        shadowOf(app.contentResolver).registerOutputStream(file, written)
+        click(string(R.string.backup_this_app))
+        val asked = pick(Intent.ACTION_CREATE_DOCUMENT, file)
+        assertTrue(asked.getStringExtra(Intent.EXTRA_TITLE).orEmpty().startsWith("Example settings "))
+        await(plural(R.plurals.backup_saved, 1))
+        assertEquals(listOf(TestApps.example.appId), (SettingsBackup.read(written.toString()) as SettingsBackup.Result.Read).apps.map { it.appId })
+    }
+
+    @Test
+    fun anAppsPageBacksUpSeveralToo() {
+        install(2)
+        openFromBar(edit = true)
+        click(string(R.string.backup_title))
+        await(string(R.string.backup_multiple_apps))
+        click(string(R.string.backup_multiple_apps))
+        await(string(R.string.backup_save_count, 3))
+        back()
+        await(string(R.string.backup_this_app))
+        back()
+        await(string(R.string.backup_or_restore))
+    }
+
+    @Test
+    fun anAppsPageRestoresThatAppAlone() {
+        openFromBar(edit = true)
+        shadowOf(app.contentResolver).registerInputStream(file, ByteArrayInputStream(backup().toByteArray()))
+        click(string(R.string.backup_restore_title))
+        await(string(R.string.backup_this_app))
+        click(string(R.string.backup_this_app))
+        pick(Intent.ACTION_OPEN_DOCUMENT, file)
+        await(string(R.string.backup_restore_named, "Example"))
+        await(string(R.string.backup_import_detail_one))
+        click(string(R.string.backup_import))
+        await(plural(R.plurals.backup_restored, 1))
+        assertEquals(DarkMode.DARK, example.profile.darkMode)
+    }
+
+    @Test
+    fun aBackupWithoutTheAppSaysSoOnItsPage() {
+        openFromBar(edit = true)
+        shadowOf(app.contentResolver).registerInputStream(file, ByteArrayInputStream(SettingsBackup.write(listOf(TestApps.squoosh.backup())).toByteArray()))
+        click(string(R.string.backup_restore_title))
+        await(string(R.string.backup_this_app))
+        click(string(R.string.backup_this_app))
+        pick(Intent.ACTION_OPEN_DOCUMENT, file)
+        await(string(R.string.backup_other_app))
+        assertEquals(TestApps.example, example)
+    }
+
+    // ----- Shrimpl's own settings (R11.12) -----
+
+    /** Selects Shrimpl after Backup, or with [restore] Restore, in the page that asks. Settings has a badge theme of that name. */
+    private fun chooseShrimpl(restore: Boolean) {
+        click(string(if (restore) R.string.backup_restore_title else R.string.backup_title))
+        await(string(R.string.backup_apps))
+        compose.onNode(hasText(string(R.string.backup_shrimpl)) and hasClickAction() and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))).performClick()
+    }
+
+    /** Every setting a backup of Shrimpl holds, changed. */
+    private val changed = ShrimplBackup(
+        theme = ThemeSetting.DARK.name, badgeTheme = BadgeTheme.MONO.name, appIcon = AppIcon.LIME.name, clickAction = ClickAction.OPEN.name,
+        resolveOnTap = true, hapticFeedback = false, homeLayout = HomeLayout.TILES.name,
+    )
+
+    @Test
+    fun shrimplsSettingsAreSavedAndRestoredAtOnce() {
+        openFromBar(edit = false)
+        val before = app.container.shrimplBackup()
+        val written = ByteArrayOutputStream()
+        shadowOf(app.contentResolver).registerOutputStream(file, written)
+        chooseShrimpl(restore = false)
+        // No place picked: it asks again.
+        pick(Intent.ACTION_CREATE_DOCUMENT, null)
+        await(string(R.string.backup_apps))
+        back()
+        chooseShrimpl(restore = false)
+        val asked = pick(Intent.ACTION_CREATE_DOCUMENT, file)
+        assertTrue(asked.getStringExtra(Intent.EXTRA_TITLE).orEmpty().startsWith("Shrimpl settings "))
+        await(string(R.string.backup_shrimpl_saved))
+        assertEquals(SettingsBackup.Result.Read(emptyList(), before), SettingsBackup.read(written.toString()))
+
+        shadowOf(app.contentResolver).registerInputStream(file, ByteArrayInputStream(SettingsBackup.write(changed).toByteArray()))
+        compose.onNode(hasContentDescription(string(R.string.backup_or_restore))).performClick()
+        await(string(R.string.backup_or_restore))
+        chooseShrimpl(restore = true)
+        pick(Intent.ACTION_OPEN_DOCUMENT, file)
+        await(string(R.string.backup_shrimpl_restored))
+        val after = app.container.shrimplBackup()
+        assertEquals(changed.copy(installMethod = before.installMethod, updateFrequency = before.updateFrequency), after)
+    }
+
+    @Test
+    fun aSettingShrimplDoesntKnowStaysAsItIs() {
+        val before = app.container.shrimplBackup()
+        app.container.restoreShrimpl(ShrimplBackup(theme = "PLAID", appIcon = "UNKNOWN", installMethod = "PIGEON", updateFrequency = "YEARLY"))
+        assertEquals(before, app.container.shrimplBackup())
+    }
+
+    @Test
+    fun eachKindOfFileIsTurnedDownForTheOther() {
+        shadowOf(app.contentResolver).registerInputStream(file, ByteArrayInputStream(backup().toByteArray()))
+        open(restore = true, shrimpl = true)
+        val before = app.container.shrimplBackup()
+        pick(Intent.ACTION_OPEN_DOCUMENT, file)
+        await(string(R.string.backup_no_shrimpl))
+        assertEquals(before, app.container.shrimplBackup())
+        scenario?.close()
+
+        restoreFrom(SettingsBackup.write(changed))
+        await(string(R.string.backup_no_apps))
+        assertEquals(before, app.container.shrimplBackup())
+    }
+
+    // ----- Restore -----
+
+    @Test
+    fun anImportReachesTheRecordAndTheAppsRebuildWaits() {
+        restoreFrom(backup())
+        await(string(R.string.backup_next, 1))
+        click(string(R.string.backup_next, 1))
+        await(plural(R.plurals.backup_restore_count, 1))
+
+        // The arrow goes back to the list, which keeps what is selected.
+        compose.onNode(hasContentDescription(string(R.string.action_back))).performClick()
+        await(string(R.string.backup_next, 1))
+        click(string(R.string.backup_next, 1))
+
+        await(string(R.string.backup_import))
+        click(string(R.string.backup_import))
+        await(plural(R.plurals.backup_restored, 1))
+        assertEquals(DarkMode.DARK, example.profile.darkMode)
+        assertFalse("it needs a rebuild", example.profile.allowCamera)
+        assertEquals(RebuildChanges(allowCamera = true), example.waiting)
+        assertTrue("the app wouldn't take it", example.restored != null)
+        assertEquals("an app that isn't installed changed", TestApps.squoosh, app.container.store.get(TestApps.squoosh.appId))
+    }
+
+    @Test
+    fun aRebuildAsksFirstAndCancelChangesNothing() {
+        restoreFrom(backup())
+        await(string(R.string.backup_next, 1))
+        click(string(R.string.backup_next, 1))
+        await(string(R.string.action_rebuild))
+        click(string(R.string.action_rebuild))
+        await(plural(R.plurals.backup_rebuild_count, 1))
+        click(string(R.string.action_cancel))
+        compose.waitUntil(TIMEOUT_MS) { !exists(plural(R.plurals.backup_rebuild_count, 1)) }
+        assertEquals(TestApps.example, example)
+    }
+
+    @Test
+    fun aRebuildRestoresTheSettingsThenBuildsTheApps() {
+        // The tag plays the build back (R13).
+        update { it.copy(profile = it.profile.copy(name = "update Example")) }
+        restoreFrom(backup())
+        await(string(R.string.backup_next, 1))
+        click(string(R.string.backup_next, 1))
+        await(string(R.string.action_rebuild))
+        click(string(R.string.action_rebuild))
+        await(plural(R.plurals.backup_rebuild_count, 1))
+        click(string(R.string.action_rebuild))
+        await(string(R.string.build_title_updating_one, "update Example"))
+        assertEquals(DarkMode.DARK, example.profile.darkMode)
+        await(string(R.string.build_title_done, "update Example"))
+        click(string(R.string.action_done))
+        compose.waitUntil(TIMEOUT_MS) { !exists(string(R.string.build_title_done, "update Example")) }
+    }
+
+    @Test
+    fun aBackupWithNothingToRebuildRestoresWithoutAsking() {
+        restoreFrom(SettingsBackup.write(listOf(AppBackup(TestApps.example.appId, LiveChanges(darkMode = DarkMode.DARK)))))
+        await(string(R.string.backup_next, 1))
+        click(string(R.string.backup_next, 1))
+        await(string(R.string.action_rebuild))
+        click(string(R.string.action_rebuild))
+        await(plural(R.plurals.backup_restored, 1))
+        assertEquals(DarkMode.DARK, example.profile.darkMode)
+        assertNull(example.waiting)
+    }
+
+    @Test
+    fun aFileThatIsntABackupChangesNothingAndSaysSo() {
+        restoreFrom("{}")
+        await(string(R.string.backup_not_a_backup))
+        assertEquals(TestApps.example, example)
+    }
+
+    @Test
+    fun aBackupOfALaterVersionSaysSo() {
+        restoreFrom(backup().replaceFirst(Regex("\"version\": \\d+"), "\"version\": 999"))
+        await(string(R.string.backup_too_new))
+    }
+
+    @Test
+    fun aBackupOfAppsThatArentInstalledSaysSo() {
+        restoreFrom(SettingsBackup.write(listOf(TestApps.squoosh.backup())))
+        await(string(R.string.backup_none_in_file))
+    }
+
+    @Test
+    fun pickingNoFileClosesThePage() {
+        open(restore = true)
+        pick(Intent.ACTION_OPEN_DOCUMENT, null)
+        assertFalse(exists(string(R.string.backup_select_all)))
+        scenario?.recreate()
+        compose.waitForIdle()
+        requireNotNull(scenario).onActivity { assertNull("it asked again", shadowOf(it).nextStartedActivityForResult) }
+    }
+
+    /** Cancel brings back the web app that opened the page. After one did, a page opened in Shrimpl stays in Shrimpl. */
+    @Test
+    fun onlyAPageAWebAppOpenedLeavesShrimplOnCancel() = runBlocking {
+        val model = BackupViewModel(app.container, app.contentResolver, SavedStateHandle())
+        model.open(restore = true, shrimpl = false)
+        model.cancel()
+        assertNotNull(withTimeoutOrNull(500) { model.left.first() })
+        // With no place picked for Shrimpl's settings, nothing is left to show.
+        model.open(restore = false, shrimpl = true)
+        model.save(null)
+        assertNotNull(withTimeoutOrNull(500) { model.left.first() })
+
+        model.start(appId = null)
+        model.choose(restore = false)
+        model.cancel()
+        assertNull(withTimeoutOrNull(500) { model.left.first() })
+    }
+
+    // ----- Turning steps (R1.1, R11.12) -----
+
+    private fun left(text: String) = compose.onNode(hasText(text) and hasClickAction()).fetchSemanticsNode().positionInRoot.x
+
+    private fun cancel() = compose.onNode(hasText(string(R.string.action_cancel)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+
+    /** Runs [act], then [check] with the turn it starts held midway, and lets that end. */
+    private fun midway(act: () -> Unit, check: () -> Unit) {
+        compose.mainClock.autoAdvance = false
+        act()
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(MIDWAY_MS)
+        check()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
+    private fun assertAStepSlidesWhileCancelStays() {
+        openFromBar(edit = false)
+        val cancel = cancel()
+        val rest = left(string(R.string.backup_title))
+        midway({ click(string(R.string.backup_title)) }) {
+            assertTrue("not on its way in from the end", left(string(R.string.backup_apps)) > rest + 20f)
+            assertTrue("the last step doesn't drift toward the start", left(string(R.string.backup_restore_title)) < rest)
+            assertEquals("Cancel moved", cancel, cancel())
+        }
+        assertEquals(rest, left(string(R.string.backup_apps)), 0.5f)
+        assertFalse("the last step stayed", exists(string(R.string.backup_or_restore)))
+        // Settings, beside the list, has a back arrow as well; the popup is over it.
+        midway({ compose.onAllNodes(hasContentDescription(string(R.string.action_back)) and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))).onLast().performClick() }) {
+            assertTrue("not on its way out to the end", left(string(R.string.backup_apps)) > rest + 20f)
+        }
+        assertFalse("the step stayed", exists(string(R.string.backup_apps)))
+    }
+
+    @Test
+    fun aSheetsStepSlidesWhileCancelStays() = assertAStepSlidesWhileCancelStays()
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun aPopupsStepSlidesWhileCancelStays() = assertAStepSlidesWhileCancelStays()
+
+    @Test
+    fun theHeightEasesFromTheListsWhileCancelStaysAtTheBottom() {
+        install(20)
+        openFromBar(edit = false)
+        val gap = height(string(R.string.backup_or_restore)) - cancel().bottom
+        click(string(R.string.backup_title))
+        await(string(R.string.backup_apps))
+        click(string(R.string.backup_apps))
+        await(string(R.string.backup_save_count, 21))
+        assertEquals(LIST_SHEET_HEIGHT.value, height(string(R.string.backup_select_all)), 0.5f)
+        val atList = cancel().bottom
+        midway({ compose.onNode(hasContentDescription(string(R.string.action_back)) and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))).performClick() }) {
+            val between = height(string(R.string.backup_select_all))
+            assertTrue("the height jumps to $between", between > STEP_SHEET_HEIGHT + 10 && between < LIST_SHEET_HEIGHT.value - 10)
+            assertEquals("Cancel left the bottom", atList, cancel().bottom, 1f)
+        }
+        assertEquals(STEP_SHEET_HEIGHT, height(string(R.string.backup_apps)), 1f)
+        assertEquals(gap, height(string(R.string.backup_apps)) - cancel().bottom, 1f)
+    }
+
+    private fun assertTheBackGestureMovesTheStep() {
+        openFromBar(edit = false)
+        val rest = left(string(R.string.backup_title))
+        click(string(R.string.backup_title))
+        await(string(R.string.backup_apps))
+        val dispatcher = (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher
+        fun event(progress: Float) = BackEventCompat(0f, 0f, progress, BackEventCompat.EDGE_LEFT)
+        fun drag() {
+            compose.runOnUiThread { dispatcher.dispatchOnBackStarted(event(0f)) }
+            compose.waitForIdle()
+            compose.runOnUiThread { dispatcher.dispatchOnBackProgressed(event(0.3f)) }
+            compose.waitForIdle()
+        }
+        drag()
+        assertTrue("the step doesn't follow the finger", left(string(R.string.backup_apps)) > rest + 20f)
+        assertTrue("the step before isn't under it", exists(string(R.string.backup_or_restore)))
+        compose.runOnUiThread { dispatcher.dispatchOnBackCancelled() }
+        compose.waitForIdle()
+        assertEquals(rest, left(string(R.string.backup_apps)), 0.5f)
+        drag()
+        compose.runOnUiThread { dispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(rest, left(string(R.string.backup_title)), 0.5f)
+        assertFalse("the step stayed", exists(string(R.string.backup_apps)))
+    }
+
+    @Test
+    fun theBackGestureMovesASheetsStep() = assertTheBackGestureMovesTheStep()
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun theBackGestureMovesAPopupsStep() = assertTheBackGestureMovesTheStep()
+
+    // ----- Sizes (docs/WINDOW_SIZES.md) -----
+
+    /** Walks a restore of Example and asserts every step but the list has the height of the first. */
+    private fun assertStepsHaveOneHeight(): Float {
+        click(string(R.string.backup_next, 1))
+        await(string(R.string.backup_import))
+        val height = height(string(R.string.backup_import))
+        click(string(R.string.action_rebuild))
+        await(plural(R.plurals.backup_rebuild_count, 1))
+        assertEquals("the question's height", height, height(plural(R.plurals.backup_rebuild_count, 1)), 0.5f)
+        return height
+    }
+
+    @Test
+    fun everyStepOfASheetButTheListHasOneHeight() {
+        restoreFrom(backup())
+        await(string(R.string.backup_next, 1))
+        val height = assertStepsHaveOneHeight()
+        assertEquals("the web apps' sheet is as tall", STEP_SHEET_HEIGHT, height, 1f)
+    }
+
+    /** The two questions, one with two rows and one with three, are [height] tall with Cancel in one place. */
+    private fun assertQuestionsHaveOneHeight(height: Float) {
+        openFromBar(edit = true)
+        fun cancel() = compose.onNode(hasText(string(R.string.action_cancel)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        val cancel = cancel()
+        assertEquals("two rows", height, height(string(R.string.backup_restore_title)), 1f)
+        click(string(R.string.backup_title))
+        await(string(R.string.backup_this_app))
+        assertEquals("three rows", height, height(string(R.string.backup_this_app)), 1f)
+        assertEquals("Cancel moved", cancel, cancel())
+        click(string(R.string.action_cancel))
+        compose.waitUntil(TIMEOUT_MS) { !exists(string(R.string.backup_this_app)) }
+    }
+
+    @Test
+    fun theQuestionsSheetHasOneHeight() = assertQuestionsHaveOneHeight(STEP_SHEET_HEIGHT)
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun theQuestionsPopupHasOneHeight() = assertQuestionsHaveOneHeight(STEP_POPUP_HEIGHT.value)
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp")
+    fun aShortWindowsSheetFitsIt() {
+        openFromBar(edit = false)
+        assertTrue("the sheet is taller than the window has room for", height(string(R.string.backup_restore_title)) <= 411f)
+        compose.onNode(hasText(string(R.string.backup_restore_title)) and hasClickAction()).assertIsDisplayed()
+    }
+
+    @Test
+    fun aLongListsSheetStopsAtItsMostAndAShortOnesIsShorter() {
+        open(restore = false)
+        await(string(R.string.backup_select_all))
+        assertTrue("one app's list is as tall as many", height(string(R.string.backup_select_all)) < 400f)
+        scenario?.close()
+        install(20)
+        open(restore = false)
+        await(string(R.string.backup_save_count, 21))
+        assertEquals(LIST_SHEET_HEIGHT.value, height(string(R.string.backup_select_all)), 0.5f)
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-h900dp")
+    fun fromTheMediumWidthItIsAPopupOfTwoHeights() {
+        restoreFrom(backup())
+        await(string(R.string.backup_next, 1))
+        assertEquals(LIST_POPUP_HEIGHT.value, height(string(R.string.backup_select_all)), 0.5f)
+        val height = assertStepsHaveOneHeight()
+        assertEquals("the web apps' popup is as tall", STEP_POPUP_HEIGHT.value, height, 0.5f)
+    }
+
+    private companion object {
+        const val TIMEOUT_MS = 10_000L
+
+        /** About a third of the way through the spring. */
+        const val MIDWAY_MS = 100L
+
+        /** Every step but the list, on a phone (docs/WINDOW_SIZES.md). */
+        const val STEP_SHEET_HEIGHT = 415f
+    }
+}

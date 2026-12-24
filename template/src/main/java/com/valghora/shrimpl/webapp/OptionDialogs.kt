@@ -95,13 +95,13 @@ internal object OptionDialogs {
     }
 
     /**
-     * Gives [dialog] the width of Shrimpl's (docs/WINDOW_SIZES.md), whatever it holds: Material's widest, or
+     * Gives [dialog] the width of Shrimpl's (docs/WINDOW_SIZES.md), whatever it holds: [widthDp], or
      * the window's less a margin. Once it shows, and again as the window resizes.
      */
-    fun fit(dialog: Dialog) {
+    fun fit(dialog: Dialog, widthDp: Int = WIDTH_DP) {
         val context = dialog.context
         // Material draws the dialog a margin in from each side of its window.
-        val width = minOf(WIDTH_DP + 2 * MARGIN_DP, context.resources.configuration.screenWidthDp)
+        val width = minOf(widthDp + 2 * MARGIN_DP, context.resources.configuration.screenWidthDp)
         dialog.window?.setLayout(dp(context, width), ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 

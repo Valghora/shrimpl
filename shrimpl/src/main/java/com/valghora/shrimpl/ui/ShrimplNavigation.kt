@@ -75,11 +75,11 @@ data object SettingsKey : NavKey
  * the list pane, and a web app's settings, a new web app or Shrimpl's settings the detail pane, side
  * by side when the window has room and one at a time otherwise. Each entry gets its own saved state
  * and ViewModels. [pages]: what keyboard shortcuts (R1.1, Tier 2 Keyboard_Shortcuts), notifications and
- * web apps open.
+ * web apps open. [onBackup]: a page asks for the backup page (R11.12), of the app whose page it is, if any.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun ShrimplNavigation(pages: Flow<NavKey>) {
+fun ShrimplNavigation(pages: Flow<NavKey>, onBackup: (appId: String?) -> Unit) {
     val backStack = rememberNavBackStack(HomeKey)
     // R1.1: the list pane is Material's 412 dp, three tiles across as on a phone, and the detail takes
     // the rest; an Extra-large window (a Googlebook's full screen) widens it to four tiles of the same
@@ -150,6 +150,7 @@ fun ShrimplNavigation(pages: Flow<NavKey>) {
                         appId = key.appId,
                         colorRequest = key.colorRequest,
                         onBack = { backStack.remove(key) },
+                        onBackup = onBackup,
                     )
                 }
             }
@@ -166,7 +167,7 @@ fun ShrimplNavigation(pages: Flow<NavKey>) {
             }
             entry<SettingsKey>(metadata = detailPane) {
                 detailCard {
-                    SettingsScreen(inPane = twoPane, onBack = { backStack.remove(SettingsKey) })
+                    SettingsScreen(inPane = twoPane, onBack = { backStack.remove(SettingsKey) }, onBackup = { onBackup(null) })
                 }
             }
         },

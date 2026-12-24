@@ -8,9 +8,14 @@
 - Changes that need a rebuild wait together in an app's Settings until you select Rebuild. Update your apps to get this.
 - An app's Settings can change its header color and power settings. Update your apps to get this.
 - Search an app's Settings. Update your apps to get this.
+- Back up and restore an app's settings from its own Settings. Update your apps to get this.
+- Back up and restore the settings of one app or several with the button at the top of Shrimpl's Settings and of an app's edit page.
+- Back up and restore Shrimpl's own settings with the same button.
 
 ### Changed
 
+- Short messages have a new look with a color and an icon that show whether something worked.
+- Short messages in your apps match Shrimpl's. Update your apps to get this.
 - An app always shows Shrimpl's context menu, and the setting for it is gone. Update your apps to get this.
 - The permissions on an app's edit page say what they do.
 - Editing an app's name, address, domains and window sizes has a new look.
@@ -22,6 +27,7 @@
 - An app's Settings show their categories beside them in wide windows. Update your apps to get this.
 - Pages in an app's Settings slide in and out as Shrimpl's do, following your finger on the back gesture. Update your apps to get this.
 - Every setting in an app's Settings says what it does. Update your apps to get this.
+- Choosing a custom icon has Cancel in narrow windows too.
 - Two panes show once a window is wide enough for the settings to have room.
 - Settings use more of the window when Shrimpl is snapped to half the screen.
 - The Changelog, App icon, build progress and custom icon choices open in centered windows beside two panes.
@@ -32,6 +38,10 @@
 - The hint on how to open an app's Settings is at the bottom in small windows. Update your apps to get this.
 - The Changelog lists the last three versions.
 - Shrimpl opens in a window wide enough for two panes.
+
+### Fixed
+
+- Buttons on colored messages show a background when you point at or press them.
 
 ## 1.7.0
 

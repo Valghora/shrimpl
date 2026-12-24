@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
@@ -132,11 +133,22 @@ fun NoticeCard(
     }
 }
 
+/**
+ * A text button on a card of [tone]. The color is the button's own, not only its label's, so what shows
+ * under a pointer, a press and keyboard focus has it too: the theme's primary hardly shows on a pastel.
+ */
+@Composable
+fun ToneButton(label: String, tone: Tone, onClick: () -> Unit) {
+    TextButton(onClick = onClick, colors = ButtonDefaults.textButtonColors(contentColor = tone.content)) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
 @Composable
 private fun NoticeContent(notice: Notice, modifier: Modifier, onDismiss: (() -> Unit)?, action: Pair<String, () -> Unit>?) {
     val color = notice.kind.tone.content
     val button: @Composable (String, () -> Unit) -> Unit = { label, onClick ->
-        TextButton(onClick = onClick) { Text(label, color = color, style = MaterialTheme.typography.labelLarge) }
+        ToneButton(label, notice.kind.tone, onClick)
     }
     val dismissLabel = stringResource(R.string.action_dismiss)
     val labelLine = MaterialTheme.typography.labelLarge.lineHeight
@@ -220,7 +232,7 @@ private fun Notice.Kind.label() = when (this) {
 }
 
 /** Material's "error" symbol (an exclamation mark in a circle); material-icons-core doesn't include it. */
-private val ErrorIcon: ImageVector = ImageVector.Builder("Error", 24.dp, 24.dp, 24f, 24f)
+internal val ErrorIcon: ImageVector = ImageVector.Builder("Error", 24.dp, 24.dp, 24f, 24f)
     .addPath(
         PathParser().parsePathString("M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM13,17h-2v-2h2v2zM13,13h-2L11,7h2v6z").toNodes(),
         fill = SolidColor(Color.Black),

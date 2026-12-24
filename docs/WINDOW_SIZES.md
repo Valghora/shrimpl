@@ -19,6 +19,9 @@ title bar included.
 | Exception: filling a tablet or foldable, 840 to 1199 | Two | Centered popup | Popup, 720 × 480, one page at a time |
 | Exception: shorter than 480 (a phone on its side) | By width, as above | Bottom sheet, up to the status bar | Fills the window, one page at a time |
 
+Backing up and restoring settings, in Shrimpl and in a web app, is a centered popup from 600 wide and 480
+tall, with one pane too, and a bottom sheet in a smaller window.
+
 Small dialogs (Uninstall, passwords, the color picker) are Material's own dialogs at every size, at
 most 560 wide. Those that edit a setting's text, domains or window size, in Shrimpl and in a web app, are always 560
 wide, or 24 from the window's sides where it is narrower, so one is never wider than the next (`SettingDialog`,
@@ -46,6 +49,12 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | Settings with one pane | at most 924 wide, 16 side margins | fills every snapped Googlebook window: 817 on the Dell (849), 849 on the HP (881), 924 at 956 | `MAX_ONE_PANE_COLUMN` |
 | Popup: Changelog, App icon | 720 wide, at most 800 tall | one width for every Googlebook, the settings column's; the Changelog always takes the full height, so it never jumps as versions open and close, and App icon is as tall as its icons | `POPUP_WIDTH`, `POPUP_MAX_HEIGHT` |
 | Popup: build progress, Custom icon | 480 wide, as tall as its contents | a few short lines; 720 would be mostly empty | `SMALL_POPUP_WIDTH` |
+| Popup: the list of apps to back up or restore | 480 × 520 | one height whatever is in it, about five apps before it scrolls | `LIST_POPUP_HEIGHT` |
+| Popup: every other step of a backup or restore, here and in a web app | 480 × 379 | as tall as three rows with Cancel, its tallest step, so it never changes size on the way, nor between an app's three choices and Settings' two | `STEP_POPUP_HEIGHT`; `BackupWindow.POPUP_HEIGHT_DP` |
+| Bottom sheet: the list of apps to back up or restore | as tall as its apps need, at most 600 | the screen under it stays in sight on a phone | `LIST_SHEET_HEIGHT` |
+| Bottom sheet: every other step of a backup or restore, here and in a web app | 415 over the navigation bar at the usual text size | the popup's rows and Cancel, under the drag handle; one height for all of them, measured, so large text keeps it | `OneHeight`; `BackupWindow` |
+| Beside the rows of a bottom sheet | 16, its title 24 | the Changelog's; the longest description fits one line on a phone 411 wide | `SHEET_SIDE`; `BackupWindow.SHEET_SIDE_DP` |
+| Message | at most 600 wide, 16 from the edges, at least 56 tall; in App options as wide as the settings | a line much longer is slow to read across | `MESSAGE_WIDTH`; `MessageHost.MAX_WIDTH_DP` |
 | Space around a popup | at least 56 from the window's sides, its title bar and its bottom | the window stays recognizable behind it, with somewhere to select to close it | `POPUP_MARGIN` |
 | Bottom sheet | at most 640 wide | Material's limit | Material's `BottomSheetDefaults.SheetMaxWidth` |
 | Gap over a bottom sheet, from 600 wide and 480 tall | 56 below the title bar | the sheet stays clear of the title bar | `SHEET_TOP_GAP` |

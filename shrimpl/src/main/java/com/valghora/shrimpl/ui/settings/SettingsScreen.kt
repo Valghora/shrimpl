@@ -23,13 +23,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,7 +52,9 @@ import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.ui.common.AppSecureTextField
 import com.valghora.shrimpl.ui.common.DropdownItem
 import com.valghora.shrimpl.ui.common.FormColumnLayout
+import com.valghora.shrimpl.ui.common.MessageHost
 import com.valghora.shrimpl.ui.common.NavigationItem
+import com.valghora.shrimpl.ui.common.BackupButton
 import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.SettingsSection
@@ -67,10 +66,10 @@ import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlinx.coroutines.flow.StateFlow
 
-/** Shrimpl's settings page (docs/SHRIMPL_SPEC.md R2.5). */
+/** Shrimpl's settings page (docs/SHRIMPL_SPEC.md R2.5). [onBackup] opens the page that backs up or restores settings (R11.12). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(inPane: Boolean, onBack: () -> Unit) {
+fun SettingsScreen(inPane: Boolean, onBack: () -> Unit, onBackup: () -> Unit) {
     val context = LocalContext.current
     val model = viewModel { SettingsViewModel(context.container) }
     val method by model.installMethod.collectAsStateWithLifecycle()
@@ -82,9 +81,7 @@ fun SettingsScreen(inPane: Boolean, onBack: () -> Unit) {
     val appIcon by model.appIcon.collectAsStateWithLifecycle()
     var pickingIcon by rememberSaveable { mutableStateOf(false) }
     val fingerprint by model.fingerprint.collectAsStateWithLifecycle()
-    val message by model.message.collectAsStateWithLifecycle()
     val pendingRestore by model.pendingRestore.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
 
     // Export: password first, then where to save. Restore: the file first, then its password.
     var askExportPassword by rememberSaveable { mutableStateOf(false) }
@@ -94,13 +91,6 @@ fun SettingsScreen(inPane: Boolean, onBack: () -> Unit) {
         if (uri != null && password != null) model.export(context.contentResolver, uri, password) else password?.fill('\u0000')
     }
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoreUri = uri }
-
-    LaunchedEffect(message) {
-        message?.let {
-            snackbar.showSnackbar(it)
-            model.messageShown()
-        }
-    }
 
     // The same column, title and top bar layout as an app's settings page (R2.5, R3.5).
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -120,9 +110,10 @@ fun SettingsScreen(inPane: Boolean, onBack: () -> Unit) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                         }
                     },
+                    actions = { BackupButton(onBackup) },
                 )
             },
-            snackbarHost = { SnackbarHost(snackbar) },
+            snackbarHost = { MessageHost(model.messages) },
         ) { padding ->
             FormColumnLayout(
                 Modifier.padding(padding.withoutBottom()),

@@ -147,12 +147,16 @@ binary translation) on any device.
     sheet that scrolls (the Changelog, App icon) and on a web app's settings (Save, R2.3; Create, R3.4)
     they float at the bottom end, over contents that fade out under them across the 56 dp above and
     scroll clear of the fade. A web app's settings fade out at the bottom while no button shows too.
-    What gets keyboard focus scrolls clear of the fade as well.
+    What gets keyboard focus scrolls clear of the fade as well. The list of apps to back up or restore
+    (R11.12) has the same fade under its buttons, in its popup too.
+  - A sheet that asks something has Cancel at the bottom end, as its popup does, though a swipe closes it too: the
+    same step has the same buttons in both.
   - A popup is centered, with 28 dp corners, its title at the top, text buttons at the bottom end, and
     the contents scrolling between them. It is 720 dp wide and at most 800 dp tall (480 dp wide for
     build progress and the sources of a custom icon), and stays at least 56 dp from the window's sides,
     title bar and bottom. Back, Esc or selecting outside it closes it, except while a build runs
-    (R3.4).
+    (R3.4). The backup page (R11.12) is a popup from 600 dp wide and 480 dp tall, with one pane too, as the
+    same steps are in a web app.
   - The status and navigation bars (the 3-button bar included) are transparent with no contrast
     scrim, so the screen's body color shows through; their icons follow Shrimpl's Theme setting.
   - Navigation is Jetpack Navigation 3 with Material's list-detail scene strategy
@@ -164,8 +168,8 @@ binary translation) on any device.
 - R1.4 Three install methods behind one interface (R6): System (the platform installer), Shevery and
   Root.
 - R1.5 Shapes: rounded corners from Material's shape scale, one size per role, all defined in
-  `ui/theme/Shapes.kt`, which also sets Material's theme shapes so dialogs, sheets, chips, tooltips
-  and snackbars follow.
+  `ui/theme/Shapes.kt`, which also sets Material's theme shapes so dialogs, sheets, chips and
+  tooltips follow.
 
   | Role | Corners | Used for |
   |---|---|---|
@@ -175,7 +179,7 @@ binary translation) on any device.
   | (chips) | Material's 8 dp | chips |
   | Item | 20 dp outside, 4 dp where grouped items meet | home tiles, settings groups |
   | Row | fully round | a home row's press, hover and selection highlight (R2.1) |
-  | Notice | a pill when one line, at any text size; 28 dp when taller | notices (R3.3) |
+  | Notice | a pill when one line, at any text size; 28 dp when taller | notices (R3.3), messages (R1.7) |
   | Menu | 16 dp, and 12 dp for an item's highlight inside it | menus; also the press highlight of icon option tiles and custom icon sources |
   | Pane | 16 dp, tighter than sheets so the desktop layout stays crisp | the two-pane cards |
   | Surface | 28 dp | bottom sheets and dialogs |
@@ -194,6 +198,17 @@ binary translation) on any device.
   - "Select" is the pointing verb, since Googlebooks have touch and a trackpad; labels are sentence
     case.
   *Outside code:* the wording of `shrimpl/src/main/res/values/strings.xml`, kept by review.
+- R1.7 Messages: a short text about what just happened shows as a card at the bottom of the screen, over
+  its contents and above its floating button, 16 dp in from the edges and at most 600 dp wide, centered.
+  - It has the shape of a notice, an icon that is decoration, and the colors of what it is about: Success (a
+    check in a circle), Error (an exclamation mark in a circle) or Info (docs/UI_TEXT.md).
+  - One shows at a time, a new one in place of the last. It goes by itself after 4 seconds, or later where
+    the user asked Android for more time to read. "Settings of 4 apps backed up" stays until its Okay is
+    selected. Okay, as every button on a notice (R3.3), has the color of the card's words, and so does its
+    background under a pointer, a press or keyboard focus (`ToneButton`).
+  - Screen readers hear it as it appears (a polite live region).
+  - One that belongs to no screen shows on the screen in front, and with two panes on the list only.
+  - The web apps' messages look the same (docs/TEMPLATE_SPEC.md T3.5).
 
 ## R2 Home
 
@@ -265,7 +280,7 @@ binary translation) on any device.
     build number and installs it as an update (same package and key, so the app keeps its data).
   - Changes not saved are discarded on leaving the page; recreating the window (rotation, resize)
     keeps them.
-  - Its back arrow leaves the page, in two panes too.
+  - Its back arrow leaves the page, in two panes too, and its top bar has Backup or restore (R11.12) before the ⋮ button.
   - The page closes when its app leaves the list while it is open, from home or anywhere else.
 - R2.4 New app, Update all.
   - "New app" opens the configuration page (R3), titled "Create app". Its tooltip names Ctrl+N.
@@ -283,7 +298,8 @@ binary translation) on any device.
     Shizuku or Root via Settings.", with Cancel and Update all. The Google Play build, which has only
     System, asks "Android will ask you for permission to perform each update" (R12.8).
   - Fix all (R11.7) sits in the same place and works the same way.
-- R2.5 Settings, from the top bar button or Ctrl+,. Descriptions are quoted exactly and follow R1.6.
+- R2.5 Settings, from the top bar button or Ctrl+,. Descriptions are quoted exactly and follow R1.6. Its top bar
+  has Backup or restore (R11.12) at the end.
 
   | Section | Setting | Values | Behavior |
   |---|---|---|---|
@@ -678,7 +694,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   |---|---|---|
   | **Brand** | the simple-icons glyph (or the site's mask-icon glyph) in the Glyph color on the Background color. The default when found; not shown when the site has no brand glyph. | Glyph color, Background color |
   | **Website** | the site's own icon: the best square web manifest icon, apple-touch-icon or icon link of at least 192 px (R9.2); a letter on the background color when the site has none. Selected when there is no brand glyph. Changing the name updates a letter icon. | for a letter, Glyph color and Background color, as for Brand; for an image, Fill icon canvas: a switch, on for maskable manifest icons, that enlarges the image to fill the whole icon shape instead of keeping it inside the safe zone |
-  | **Custom** | a dashed tile with a plus until an icon is picked. Tapping it (empty, or again once selected) opens a sheet, or a popup with Cancel beside two panes (R1.1), of sources: Photos (the Photo Picker) and Files (any image), cropped to a centered square and filling the icon shape, and every installed icon pack (R10.2). | Background color, behind and around the picked image |
+  | **Custom** | a dashed tile with a plus until an icon is picked. Tapping it (empty, or again once selected) opens a sheet, or a popup beside two panes (R1.1), with Cancel, of sources: Photos (the Photo Picker) and Files (any image), cropped to a centered square and filling the icon shape, and every installed icon pack (R10.2). | Background color, behind and around the picked image |
 
   The selected option's settings show under the tiles.
 - R10.2 Icon packs: installed apps answering the launchers' `org.adw.launcher.icons.ACTION_PICK_ICON`
@@ -701,7 +717,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     updated times;
   - the colors discovery found on the site when the app was created (its brand color and theme
     color), which the color dialog's reset button returns to (R3.3); a record saved before they were
-    kept has none.
+    kept has none;
+  - the changes waiting for a rebuild in the app, and the number of a restore it hasn't taken yet (R11.12).
 
   Older profiles and records are upgraded when read.
 - R11.2 The app ID comes from the name (lowercase letters and digits, starting with a letter),
@@ -770,7 +787,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
 - R11.9 App options changes (docs/TEMPLATE_SPEC.md T5.8) reach the app's record, so its edit page
   shows them: Site layout sets the user agent to Desktop or Mobile, and Header color, Dark mode, Pull to
   refresh, Ad blocking, Hide app banners, Pause when the screen is off and Pause in battery saver set
-  theirs. Hide element and the app's Hidden elements (T5.10, T5.11) send the whole list of hidden elements at
+  theirs. Custom header color, which only a restore changes in the app (docs/TEMPLATE_SPEC.md T5.14), sets
+  the record's when it is a color (R4.2). Hide element and the app's Hidden elements (T5.10, T5.11) send the whole list of hidden elements at
   once, which replaces the record's; only entries the app could have made are kept (the checks of T5.10). A
   web app sends them to Shrimpl's exported App options provider. It
   saves a change only for the caller itself: a package of one of its records, signed with the key
@@ -805,6 +823,60 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - The page asked for survives recreation and Shrimpl's process ending; a build doesn't, and it asks again.
   - **Edit page:** for the icon, and for the custom header color, whose dialog is open. Unsaved edits
     on an edit page of the same app stay.
+  - **Backup page:** R11.12.
+- R11.12 Backing up and restoring settings, of several apps at once, of one, or Shrimpl's own: from Settings (R2.5),
+  the edit page (R2.3), or "Multiple apps" and "Shrimpl" in a web app's own Settings (docs/TEMPLATE_SPEC.md T5.14), which
+  open the page as R11.11 does.
+  - **Backup or restore**, an icon button in the top bar of Settings and the edit page, asks which first, with
+    the rows and icons of T5.14, then whose settings: Apps or Shrimpl in Settings, and This app, Multiple apps or Shrimpl
+    on the edit page of an installed app, the only page with an app for This app to mean. This app
+    skips the list: a backup goes straight to the file picker, named as the app's own would be, and a restore goes on
+    to "Restore <name>", or says "This app isn't in this backup". With no file picked it asks again. Multiple
+    apps and Shrimpl in a web app skip the questions.
+  - **Shrimpl** has no list either. A backup goes straight to the file picker, and "Shrimpl settings backed up"
+    stays until Okay is selected. A restore applies as soon as the file is picked, as nothing needs a rebuild, and
+    says "Shrimpl settings restored".
+    - It holds every choice in Settings (R2.5), the app icon (R2.7) and the home layout (R2.6), but not the
+      certificate, which has its own export behind a password (R5.2).
+    - A restore changes only what the file has and this version and build know: the Google Play build leaves out the
+      install method and the update check (R12.8), and takes neither. A restored update check asks to allow
+      notifications, as choosing it does (R14.5). Shizuku or Root that isn't allowed yet shows its Request item.
+    - A file of apps says "This backup has no Shrimpl settings", and Shrimpl's own, picked for several apps, "This
+      backup has no app settings".
+  - **The file** is JSON (`SettingsBackup`), the same kind a web app writes for itself: a format name, a
+    version, and Shrimpl's settings, or for each app its ID and its settings, those that apply at once and those that
+    need a rebuild. The changes waiting for a rebuild are in it as if they were made, unless they make no valid
+    app (R4.2). The icon and the page zoom are not, nor is anything of the site's, such as sign-ins. It is
+    called "App settings", or "Shrimpl settings" for Shrimpl's own, the date and ".json". Android's file picker chooses where it goes and which
+    one is read, so Shrimpl needs no storage permission.
+  - A file comes from anywhere: at most 16 MB are read, anything but a backup says "This file isn't a
+    settings backup", a later format "This backup needs a newer version of Shrimpl", and each app's settings
+    are checked as the edit page checks them. A setting the file doesn't have stays as it is.
+  - **Backup** lists the installed apps, with their icons, under Select all; all are selected at first.
+    Cancel and Backup with the number selected, off at none, float under the list. Then the file picker
+    opens, and a message (R1.7) says how many apps were backed up.
+  - **Restore** opens the file picker first, then lists the installed apps the file has valid settings for,
+    with Cancel and Next. With none it says so, and has Close.
+    - "Restore 4 apps" has two rows: Import ("Apps will wait to be rebuilt manually if needed") and Rebuild
+      ("Apps will automatically be rebuilt if needed").
+    - Import saves each app's live settings to its record and keeps the rest as changes waiting in the app.
+    - Rebuild does the same, then rebuilds the apps that need it, as Update all does (R2.4). It asks first,
+      "Rebuild 4 apps?", and says that open apps close and to have no unsaved work in them. When none needs it, it
+      is an Import.
+  - An app takes a restore from Shrimpl's answer (R11.10) the next time it comes to the front, live settings
+    and waiting changes alike. Its record numbers the restore, and the answer has it until the app says it
+    took that number, so what the app sends from before can't undo it.
+  - An app sends the changes waiting in it with its live settings (R11.9, R11.10) and as it opens the backup
+    page, so a backup made here has them; one built before it did has none to send.
+  - The page is one step at a time, in a popup or a bottom sheet (R1.3) of two heights: the list's, and one
+    for every other step, however many rows it has (docs/WINDOW_SIZES.md). Every step has Cancel at the bottom end.
+    The back arrow and Back go one step back, to the first question where there was one. Opened from a web
+    app, Cancel brings the app back.
+  - Steps slide as pages do (R1.1), inside the popup or the sheet: the title and what is under it move, and the sheet's
+    handle and Cancel stay. A button that carries on fades in beside Cancel. The height eases to the list's and back on
+    the same spring.
+  - The step, the file and what is selected survive recreation and Shrimpl's process ending.
+  - The provider answers only a web app Shrimpl built (R11.9), and tells it nothing about the others.
 
 ## R12 Repository, CI and releases
 

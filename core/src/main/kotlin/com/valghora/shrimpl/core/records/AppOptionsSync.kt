@@ -55,7 +55,7 @@ object AppOptionsSync {
     /** The Header color choice (T3.3), and [LiveSettings.headerMode], as the [HeaderMode] name. */
     const val KEY_HEADER_MODE = "header_mode"
 
-    /** [LiveSettings.headerColor]; the app shows it and Shrimpl's color dialog sets it. */
+    /** [LiveSettings.headerColor]; the app shows it, and Shrimpl's color dialog or a restored backup sets it. */
     const val KEY_HEADER_COLOR = "header_color"
 
     /** The path, under the provider's authority, of a list's file (R15.3), followed by the list's id. */
@@ -88,8 +88,26 @@ object AppOptionsSync {
      */
     const val METHOD_REBUILD = "rebuild"
 
-    /** The changes waiting for a rebuild, as [RebuildChanges.encode] writes them. */
+    /**
+     * The changes waiting for a rebuild, as [RebuildChanges.encode] writes them. The app also sends them
+     * with [METHOD] and [METHOD_SETTINGS], so a backup made in Shrimpl has them (R11.12).
+     */
     const val KEY_CHANGES = "changes"
+
+    /**
+     * Which restore in Shrimpl [KEY_CHANGES] is of (R11.12). The answer to [METHOD_SETTINGS] has both until
+     * the app has sent the same number back with [METHOD].
+     */
+    const val KEY_RESTORED = "restored"
+
+    /**
+     * The provider call that asks for Shrimpl's list of apps to back up, or with [KEY_RESTORE] true to
+     * restore (R11.12); the answer has the page in [KEY_SCREEN]. With [KEY_SHRIMPL] true it is for Shrimpl's own
+     * settings instead.
+     */
+    const val METHOD_BACKUP = "backup"
+    const val KEY_RESTORE = "restore"
+    const val KEY_SHRIMPL = "shrimpl"
 
     /**
      * The provider call that asks for the app's edit page in Shrimpl (R11.11), for what only Shrimpl can
@@ -109,6 +127,8 @@ object AppOptionsSync {
 data class LiveChanges(
     val userAgentMode: UaMode? = null,
     val headerMode: HeaderMode? = null,
+    /** Only a restored backup changes it here (R11.12); App options opens Shrimpl's color dialog for it. */
+    val headerColor: String? = null,
     val darkMode: DarkMode? = null,
     val pullToRefresh: Boolean? = null,
     val adBlocking: AdBlocking? = null,
@@ -122,6 +142,7 @@ data class LiveChanges(
     fun applyTo(profile: Profile): Profile = profile.copy(
         userAgentMode = userAgentMode ?: profile.userAgentMode,
         headerMode = headerMode ?: profile.headerMode,
+        headerColor = headerColor ?: profile.headerColor,
         darkMode = darkMode ?: profile.darkMode,
         pullToRefresh = pullToRefresh ?: profile.pullToRefresh,
         adBlocking = adBlocking ?: profile.adBlocking,
@@ -135,6 +156,7 @@ data class LiveChanges(
     operator fun plus(newer: LiveChanges) = LiveChanges(
         userAgentMode = newer.userAgentMode ?: userAgentMode,
         headerMode = newer.headerMode ?: headerMode,
+        headerColor = newer.headerColor ?: headerColor,
         darkMode = newer.darkMode ?: darkMode,
         pullToRefresh = newer.pullToRefresh ?: pullToRefresh,
         adBlocking = newer.adBlocking ?: adBlocking,
@@ -148,6 +170,39 @@ data class LiveChanges(
     fun encode(): String = CHANGES_JSON.encodeToString(serializer(), this)
 
     companion object {
+        /** Every live setting as [profile] has it. */
+        fun of(profile: Profile) = LiveChanges(
+            userAgentMode = profile.userAgentMode,
+            headerMode = profile.headerMode,
+            headerColor = profile.headerColor,
+            darkMode = profile.darkMode,
+            pullToRefresh = profile.pullToRefresh,
+            adBlocking = profile.adBlocking,
+            hideAppBanners = profile.hideAppBanners,
+            pauseWhenScreenOff = profile.pauseWhenScreenOff,
+            pauseOnPowerSave = profile.pauseOnPowerSave,
+            hiddenElements = profile.hiddenElements,
+        )
+
+        /** The live settings that [after] has and [before] doesn't. */
+        fun between(before: Profile, after: Profile): LiveChanges {
+            val old = of(before)
+            return of(after).run {
+                LiveChanges(
+                    userAgentMode = userAgentMode.takeIf { it != old.userAgentMode },
+                    headerMode = headerMode.takeIf { it != old.headerMode },
+                    headerColor = headerColor.takeIf { it != old.headerColor },
+                    darkMode = darkMode.takeIf { it != old.darkMode },
+                    pullToRefresh = pullToRefresh.takeIf { it != old.pullToRefresh },
+                    adBlocking = adBlocking.takeIf { it != old.adBlocking },
+                    hideAppBanners = hideAppBanners.takeIf { it != old.hideAppBanners },
+                    pauseWhenScreenOff = pauseWhenScreenOff.takeIf { it != old.pauseWhenScreenOff },
+                    pauseOnPowerSave = pauseOnPowerSave.takeIf { it != old.pauseOnPowerSave },
+                    hiddenElements = hiddenElements.takeIf { it != old.hiddenElements },
+                )
+            }
+        }
+
         /** What [encode] wrote, or no changes when [text] is null or isn't that. */
         fun decode(text: String?): LiveChanges = decodeChanges(text, serializer()) ?: LiveChanges()
     }

@@ -22,8 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,21 +56,24 @@ import com.valghora.shrimpl.ui.common.AppState
 import com.valghora.shrimpl.ui.common.appMenu
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.RecoveredAppsConfirmation
+import com.valghora.shrimpl.ui.common.AppMessage
+import com.valghora.shrimpl.ui.common.MessageHost
 import com.valghora.shrimpl.ui.common.Notice
+import com.valghora.shrimpl.ui.common.BackupButton
 import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.TooltipIconButton
 import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.form.ProfileFormFields
 import com.valghora.shrimpl.ui.theme.AppShapes
-import kotlinx.coroutines.launch
 
 /**
  * A web app's settings (docs/SHRIMPL_SPEC.md R2.3): change, save as the next build, uninstall. A
- * [colorRequest] opens the custom header color's dialog, once for each value (R11.11).
+ * [colorRequest] opens the custom header color's dialog, once for each value (R11.11). [onBackup] opens
+ * the backup page (R11.12), given the app when it is installed.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditScreen(appId: String, colorRequest: String? = null, onBack: () -> Unit) {
+fun EditScreen(appId: String, colorRequest: String? = null, onBack: () -> Unit, onBackup: (appId: String?) -> Unit) {
     val context = LocalContext.current
     val model = viewModel(key = "edit-$appId") { EditViewModel(context.container, appId) }
     val record by model.record.collectAsStateWithLifecycle()
@@ -81,14 +81,11 @@ fun EditScreen(appId: String, colorRequest: String? = null, onBack: () -> Unit) 
     val installed by model.installed.collectAsStateWithLifecycle()
     val otherKey by model.otherKey.collectAsStateWithLifecycle()
     val buildState by model.build.state.collectAsStateWithLifecycle()
-    val message by model.message.collectAsStateWithLifecycle()
     val dirty by model.dirty.collectAsStateWithLifecycle()
     val removed by model.removed.collectAsStateWithLifecycle()
     var confirmUninstall by rememberSaveable { mutableStateOf(false) }
     var confirmRebuild by rememberSaveable { mutableStateOf(false) }
     var menu by rememberSaveable { mutableStateOf(false) }
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     val invalidMessage = stringResource(R.string.create_fix_fields)
 
     // R2.3: changes not saved are discarded on leaving the page (not when the window is only
@@ -106,13 +103,6 @@ fun EditScreen(appId: String, colorRequest: String? = null, onBack: () -> Unit) 
     LaunchedEffect(removed) {
         if (removed) onBack()
     }
-    LaunchedEffect(message) {
-        message?.let {
-            snackbar.showSnackbar(it)
-            model.messageShown()
-        }
-    }
-
     val current = record
     val form = draft
     if (current == null || form == null) {
@@ -132,7 +122,7 @@ fun EditScreen(appId: String, colorRequest: String? = null, onBack: () -> Unit) 
         // R11.10: live settings save at once; anything else asks before the rebuild.
         val save: () -> Unit = {
             when (model.saveKind()) {
-                EditViewModel.SaveKind.INVALID -> scope.launch { snackbar.showSnackbar(invalidMessage) }
+                EditViewModel.SaveKind.INVALID -> model.messages.show(AppMessage.error(invalidMessage))
                 EditViewModel.SaveKind.LIVE -> model.saveLive()
                 EditViewModel.SaveKind.REBUILD -> confirmRebuild = true
             }
@@ -158,6 +148,7 @@ fun EditScreen(appId: String, colorRequest: String? = null, onBack: () -> Unit) 
                                 Text(stringResource(R.string.action_save))
                             }
                         }
+                        BackupButton { onBackup(appId.takeIf { installed == true }) }
                         // Invariant: the menu sits in a Box with its button, so it opens under the button. A
                         // DropdownMenu anchors to its parent; in the bar's Row that is the whole bar, which put
                         // the menu at the bar's start (found on a device, 2026-11-03).
@@ -197,7 +188,7 @@ fun EditScreen(appId: String, colorRequest: String? = null, onBack: () -> Unit) 
                     MainActionButton(stringResource(R.string.action_save), Icons.Filled.Check, save, Modifier.onSizeChanged { saveHeight = it.height })
                 }
             },
-            snackbarHost = { SnackbarHost(snackbar) },
+            snackbarHost = { MessageHost(model.messages) },
         ) { padding ->
             Box(Modifier.padding(padding.withoutBottom()).fillMaxSize()) {
                 ProfileFormFields(
@@ -230,7 +221,7 @@ fun EditScreen(appId: String, colorRequest: String? = null, onBack: () -> Unit) 
             confirmButton = {
                 TextButton(onClick = {
                     confirmRebuild = false
-                    if (!model.save()) scope.launch { snackbar.showSnackbar(invalidMessage) }
+                    if (!model.save()) model.messages.show(AppMessage.error(invalidMessage))
                 }) { Text(stringResource(R.string.action_rebuild)) }
             },
             dismissButton = { TextButton(onClick = { confirmRebuild = false }) { Text(stringResource(R.string.action_cancel)) } },

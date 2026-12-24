@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -122,4 +123,10 @@ private fun StyledEmptyStateText(text: AnnotatedString, title: Boolean) {
         color = if (title) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
     )
+}
+
+/** The top bar button for backing up or restoring settings (R11.12), the same as in an app's own settings. */
+@Composable
+fun BackupButton(onClick: () -> Unit) = TooltipIconButton(stringResource(R.string.backup_or_restore), onClick) {
+    Icon(painterResource(R.drawable.ic_section_backup), contentDescription = stringResource(R.string.backup_or_restore))
 }

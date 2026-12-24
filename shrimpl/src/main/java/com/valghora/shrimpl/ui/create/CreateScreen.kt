@@ -36,8 +36,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,7 +44,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,6 +72,9 @@ import com.valghora.shrimpl.ui.common.AppTextField
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.ui.common.MainActionButton
+import com.valghora.shrimpl.ui.common.AppMessage
+import com.valghora.shrimpl.ui.common.MessageHost
+import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.TooltipIconButton
@@ -83,7 +83,6 @@ import com.valghora.shrimpl.ui.common.progressStep
 import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.form.ProfileFormFields
 import com.valghora.shrimpl.ui.theme.AppShapes
-import kotlinx.coroutines.launch
 
 /** The configuration page (docs/SHRIMPL_SPEC.md R3), opened from the home screen's button. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,8 +94,7 @@ fun CreateScreen(onClose: () -> Unit, onBackUpKey: () -> Unit) {
     val draft by model.draft.collectAsStateWithLifecycle()
     val buildState by model.build.state.collectAsStateWithLifecycle()
     val backupPrompt by model.showBackupPrompt.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
+    val messages = remember { MessageState() }
     val invalidMessage = stringResource(R.string.create_fix_fields)
 
     val reviewing = step == CreateViewModel.Step.Review
@@ -139,7 +137,7 @@ fun CreateScreen(onClose: () -> Unit, onBackUpKey: () -> Unit) {
                     MainActionButton(
                         text = stringResource(R.string.action_create),
                         icon = Icons.Filled.Check,
-                        onClick = { if (!model.create()) scope.launch { snackbar.showSnackbar(invalidMessage) } },
+                        onClick = { if (!model.create()) messages.show(AppMessage.error(invalidMessage)) },
                         modifier = Modifier.onSizeChanged { createHeight = it.height },
                     )
                 } else if (step is CreateViewModel.Step.Failed) {
@@ -151,7 +149,7 @@ fun CreateScreen(onClose: () -> Unit, onBackUpKey: () -> Unit) {
                     )
                 }
             },
-            snackbarHost = { SnackbarHost(snackbar) },
+            snackbarHost = { MessageHost(messages) },
         ) { padding ->
             val current = draft
             if (reviewing && current != null) {

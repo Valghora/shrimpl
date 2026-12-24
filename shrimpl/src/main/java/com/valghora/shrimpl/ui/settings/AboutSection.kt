@@ -1,9 +1,5 @@
 package com.valghora.shrimpl.ui.settings
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,6 +21,7 @@ import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.SettingsSection
 import com.valghora.shrimpl.ui.common.StatusButton
 import com.valghora.shrimpl.ui.common.Tone
+import com.valghora.shrimpl.ui.common.rememberAskForNotifications
 import com.valghora.shrimpl.update.UpdateResult
 import com.valghora.shrimpl.update.UpdateStatus
 import com.valghora.shrimpl.update.UpdateWork
@@ -57,13 +54,7 @@ fun AboutSection(model: SettingsViewModel) {
     }
     val frequency by model.updateFrequency.collectAsStateWithLifecycle()
     val status by model.updateStatus.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    val askForNotifications = {
-        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
+    val askForNotifications = rememberAskForNotifications()
     SettingsSection(stringResource(R.string.settings_about), R.drawable.ic_section_about) {
         VersionItem(
             status,

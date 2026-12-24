@@ -27,7 +27,7 @@ import org.robolectric.shadows.ShadowBinder
 
 /**
  * The App options provider saves for, and answers the live settings of, only a web app Shrimpl built
- * (docs/SHRIMPL_SPEC.md R11.9, R11.10): any other caller is turned down, and other calls get no answer.
+ * (docs/SHRIMPL_SPEC.md R11.9 to R11.12): any other caller is turned down, and other calls get no answer.
  */
 @RunWith(RobolectricTestRunner::class)
 class AppOptionsProviderTest {
@@ -53,6 +53,7 @@ class AppOptionsProviderTest {
         val changes = Bundle().apply { putString(AppOptionsSync.KEY_CHANGES, RebuildChanges(name = "Another").encode()) }
         assertNull(provider.call(AppOptionsSync.METHOD_REBUILD, null, changes))
         assertNull(provider.call(AppOptionsSync.METHOD_EDIT, null, null))
+        assertNull(provider.call(AppOptionsSync.METHOD_BACKUP, null, changes))
     }
 
     /** Runs [block] as Example, installed and signed as its record says. */
@@ -125,6 +126,57 @@ class AppOptionsProviderTest {
         assertEquals(saved.headerColor, answer.getString(AppOptionsSync.KEY_HEADER_COLOR))
         assertEquals("an app from when the menu was a setting would take no answer", true, answer.getBoolean(AppOptionsSync.KEY_LINK_MENU))
     }
+
+    /** R11.12: the page to back up or restore several apps on, which holds what waits in the app that opens it. */
+    @Test
+    fun anAppOpensTheBackupPageAndSaysWhatWaitsInIt() = asExample {
+        val changes = RebuildChanges(allowCamera = true)
+        val waiting = Bundle().apply { putString(AppOptionsSync.KEY_CHANGES, changes.encode()) }
+        assertEquals(AppScreen.Backup(TestApps.example.appId, restore = false), screenOf(provider.call(AppOptionsSync.METHOD_BACKUP, null, waiting)))
+        assertEquals(changes, record().waiting)
+        val restore = Bundle().apply { putBoolean(AppOptionsSync.KEY_RESTORE, true) }
+        assertEquals(AppScreen.Backup(TestApps.example.appId, restore = true), screenOf(provider.call(AppOptionsSync.METHOD_BACKUP, null, restore)))
+        val shrimpl = Bundle(restore).apply { putBoolean(AppOptionsSync.KEY_SHRIMPL, true) }
+        assertEquals(AppScreen.Backup(TestApps.example.appId, restore = true, shrimpl = true), screenOf(provider.call(AppOptionsSync.METHOD_BACKUP, null, shrimpl)))
+        assertEquals("an app that says nothing changed what waits", changes, record().waiting)
+    }
+
+    /** R11.12: what a restore in Shrimpl leaves waiting reaches the app, which it replaces until the app has taken it. */
+    @Test
+    fun aRestoreIsAnsweredUntilTheAppHasTakenIt() = asExample {
+        val changes = RebuildChanges(allowCamera = true)
+        runBlocking { TestApps.app.container.store.save(record().copy(waiting = changes, restored = 42), emptyMap()) }
+        // The app's own word is from before the restore.
+        val own = Bundle().apply { putString(AppOptionsSync.KEY_CHANGES, RebuildChanges(name = "Another").encode()) }
+        repeat(2) {
+            val answer = requireNotNull(provider.call(AppOptionsSync.METHOD_SETTINGS, null, own))
+            assertEquals(42L, answer.getLong(AppOptionsSync.KEY_RESTORED))
+            assertEquals(changes, RebuildChanges.decode(answer.getString(AppOptionsSync.KEY_CHANGES)))
+        }
+
+        val taken = Bundle().apply {
+            putString(AppOptionsSync.KEY_CHANGES, changes.encode())
+            putLong(AppOptionsSync.KEY_RESTORED, 42)
+        }
+        val answer = requireNotNull(provider.call(AppOptionsSync.METHOD_SETTINGS, null, taken))
+        assertEquals("the restore came again", false, answer.containsKey(AppOptionsSync.KEY_RESTORED))
+        assertEquals(changes, record().waiting)
+        assertNull(record().restored)
+        provider.call(AppOptionsSync.METHOD_SETTINGS, null, own)
+        assertEquals(RebuildChanges(name = "Another"), record().waiting)
+    }
+
+    /** R11.9: a restored header color is saved, and nothing that isn't a color. */
+    @Test
+    fun onlyAColorIsSavedAsTheHeaderColor() = asExample {
+        fun send(color: String) = provider.call(AppOptionsSync.METHOD, null, Bundle().apply { putString(AppOptionsSync.KEY_HEADER_COLOR, color) })
+        send("#123456")
+        assertEquals("#123456", record().profile.headerColor)
+        send("not a color")
+        assertEquals("#123456", record().profile.headerColor)
+    }
+
+    private fun record() = requireNotNull(TestApps.app.container.store.get(TestApps.example.appId))
 
     @Test
     fun anyOtherCallGetsNoAnswer() {

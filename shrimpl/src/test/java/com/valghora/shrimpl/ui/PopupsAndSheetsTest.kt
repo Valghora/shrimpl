@@ -161,6 +161,15 @@ class PopupsAndSheetsTest {
     }
 
     @Test
+    fun theCustomIconSheetHasCancelToo() {
+        show(411, 891) { CustomIconSheet(onPicked = { _, _, _ -> }, onDismiss = { dismissed++ }) }
+        compose.onNodeWithText(string(R.string.action_cancel)).performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        assertEquals(1, dismissed)
+    }
+
+    @Test
     fun aSnappedWindowsSheetStops56DpBelowTheTop() {
         show(881, 1015, content = changelog())
         assertFalse("a popup in one pane", isPopup(changelogTitle))

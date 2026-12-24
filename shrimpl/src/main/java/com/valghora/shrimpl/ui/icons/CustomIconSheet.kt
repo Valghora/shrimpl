@@ -158,9 +158,10 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
         ) { sources(Modifier) }
     } else {
         FullSheet(onDismiss, sheetState) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
                 Text(stringResource(R.string.icon_choose_from), style = MaterialTheme.typography.titleMedium)
                 sources(Modifier.padding(top = 20.dp))
+                TextButton(onClick = ::close, Modifier.align(Alignment.End).padding(top = 16.dp)) { Text(stringResource(R.string.action_cancel)) }
             }
         }
     }

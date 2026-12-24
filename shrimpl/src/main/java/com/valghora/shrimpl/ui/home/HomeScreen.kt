@@ -42,8 +42,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -122,6 +120,7 @@ import com.valghora.shrimpl.ui.common.LargeTitleBar
 import com.valghora.shrimpl.ui.common.LocalInPane
 import com.valghora.shrimpl.ui.common.MainActionButton
 import com.valghora.shrimpl.ui.common.NEW_APP_BUTTON_HEIGHT
+import com.valghora.shrimpl.ui.common.MessageHost
 import com.valghora.shrimpl.ui.common.NewWebAppButton
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.NoticeCard
@@ -158,7 +157,6 @@ fun HomeScreen(
     val apps by model.apps.collectAsStateWithLifecycle()
     val records = apps.records
     val buildState by model.build.state.collectAsStateWithLifecycle()
-    val message by model.message.collectAsStateWithLifecycle()
     val clickAction by model.clickAction.collectAsStateWithLifecycle()
     val resolveOnTap by model.resolveOnTap.collectAsStateWithLifecycle()
     val updates by model.updates.collectAsStateWithLifecycle()
@@ -176,7 +174,6 @@ fun HomeScreen(
     val toFix = apps.toFix
     var confirmUpdateAll by rememberSaveable { mutableStateOf(false) }
     var confirmUninstall by rememberSaveable { mutableStateOf<String?>(null) }
-    val snackbar = remember { SnackbarHostState() }
     val inPane = LocalInPane.current
     // R2.1: with one pane the large title shrinks to the usual bar size as the list scrolls, as on the
     // settings pages; beside the detail pane it stays put while the list scrolls under it.
@@ -200,13 +197,6 @@ fun HomeScreen(
     }
     val buildRunning = buildState is BuildState.Running
     LaunchedEffect(records, buildRunning) { if (!buildRunning) model.refresh() }
-    LaunchedEffect(message) {
-        message?.let {
-            snackbar.showSnackbar(it)
-            model.messageShown()
-        }
-    }
-
     // R2.5: the Badge theme colors every status badge and row button below (badgeColors).
     CompositionLocalProvider(LocalBadgeTheme provides badgeTheme) {
         Scaffold(
@@ -239,7 +229,7 @@ fun HomeScreen(
                     onCreate = onCreate,
                 )
             },
-            snackbarHost = { SnackbarHost(snackbar) },
+            snackbarHost = { MessageHost(model.messages, showsShared = true) },
         ) { padding ->
             // R14.4: a newer Shrimpl release, until updated or dismissed; above the apps, or the empty state.
             val updateNotice: @Composable (Modifier) -> Unit = { modifier ->

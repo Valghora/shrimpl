@@ -17,7 +17,9 @@ import com.valghora.shrimpl.install.InstallResult
 import com.valghora.shrimpl.install.Installer
 import com.valghora.shrimpl.testing.TestMode
 import com.valghora.shrimpl.ui.common.AppState
+import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BuildController
+import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.update.UpdateStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -175,10 +177,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.store.delete(record.appId) }
     }
 
-    private val _message = MutableStateFlow<String?>(null)
-
-    /** The outcome of a failed uninstall, shown once. */
-    val message: StateFlow<String?> = _message.asStateFlow()
+    /** What went wrong, such as an uninstall that failed. */
+    val messages = MessageState()
 
     /**
      * Uninstalls the web app (R2.2) with [installer], the method chosen in Settings, and, unless the
@@ -200,14 +200,9 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                     refresh()
                 }
                 InstallResult.NeedsUnknownSources, InstallResult.Cancelled -> Unit
-                is InstallResult.Failure -> _message.value = result.message
+                is InstallResult.Failure -> messages.show(AppMessage.error(result.message))
             }
         }
-    }
-
-    /** The message was shown; it isn't shown again. */
-    fun messageShown() {
-        _message.value = null
     }
 }
 

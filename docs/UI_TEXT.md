@@ -29,6 +29,9 @@ Success and Update (blue, Shrimpl's own updates) use pastel containers with dark
 status text on plain surfaces is pastel in dark theme and deep in light theme. None is harmonized with
 the theme, except home badges and row buttons under the Badge theme setting (R2.5).
 
+A short message (docs/SHRIMPL_SPEC.md R1.7, docs/TEMPLATE_SPEC.md T3.5) takes the Success, Error or Info
+colors, its button's label included.
+
 ### Surfaces
 
 Each surface takes one of Material's surface roles, the same in light and dark themes, so its items

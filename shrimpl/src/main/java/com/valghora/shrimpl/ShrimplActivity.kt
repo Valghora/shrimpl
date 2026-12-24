@@ -31,6 +31,9 @@ import com.valghora.shrimpl.ui.SettingsKey
 import com.valghora.shrimpl.ui.ShrimplNavigation
 import com.valghora.shrimpl.ui.common.ChangelogSheet
 import com.valghora.shrimpl.ui.common.LocalSharingScreen
+import com.valghora.shrimpl.ui.backup.BackupPage
+import com.valghora.shrimpl.ui.backup.BackupViewModel
+import com.valghora.shrimpl.ui.common.LocalMessages
 import com.valghora.shrimpl.ui.rebuild.RebuildPage
 import com.valghora.shrimpl.ui.rebuild.RebuildViewModel
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
@@ -54,6 +57,11 @@ class ShrimplActivity : ComponentActivity() {
         viewModelFactory { initializer { RebuildViewModel(container, createSavedStateHandle()) } }
     }
 
+    /** Backing up and restoring apps (R11.12), over whatever screen shows. */
+    private val backup: BackupViewModel by viewModels {
+        viewModelFactory { initializer { BackupViewModel(container, application.contentResolver, createSavedStateHandle()) } }
+    }
+
     /** Whether the window shares the screen (snapped, split screen, a desktop window), which sets when two panes show (R1.1). */
     private val sharingScreen = mutableStateOf(false)
 
@@ -74,9 +82,10 @@ class ShrimplActivity : ComponentActivity() {
                 onDispose {}
             }
             ShrimplTheme(theme) {
-                CompositionLocalProvider(LocalSharingScreen provides sharingScreen.value) {
-                    ShrimplNavigation(pages.receiveAsFlow())
+                CompositionLocalProvider(LocalSharingScreen provides sharingScreen.value, LocalMessages provides backup.messages) {
+                    ShrimplNavigation(pages.receiveAsFlow(), onBackup = backup::start)
                     RebuildPage(rebuild, onLeave = { moveTaskToBack(true) })
+                    BackupPage(backup, onLeave = { moveTaskToBack(true) })
                     // R14.7: the Changelog after an update, once, over whatever screen opened first.
                     val unseen by container.changelogNotes.pending.collectAsStateWithLifecycle()
                     if (unseen) {
@@ -96,7 +105,7 @@ class ShrimplActivity : ComponentActivity() {
     /**
      * Opens the page an intent asks for: Settings from the update notification (docs/SHRIMPL_SPEC.md
      * R14.5), whose Update action goes through UpdateActionActivity instead, or a page a web app was let
-     * open (R11.11). Any app can send this activity an intent through the launcher entries, so none may
+     * open (R11.11, R11.12). Any app can send this activity an intent through the launcher entries, so none may
      * start an update, and a web app's page opens only for the token of an [AppScreen] Shrimpl made.
      */
     private fun handlePageIntent(intent: Intent) {
@@ -107,6 +116,7 @@ class ShrimplActivity : ComponentActivity() {
                 when (val screen = container.appScreens.take(token)) {
                     is AppScreen.Rebuild -> rebuild.open(screen.appId, screen.changes)
                     is AppScreen.Edit -> pages.trySend(EditKey(screen.appId, colorRequest = token.takeIf { screen.headerColor }))
+                    is AppScreen.Backup -> backup.open(screen.restore, screen.shrimpl)
                     null -> Unit
                 }
             }

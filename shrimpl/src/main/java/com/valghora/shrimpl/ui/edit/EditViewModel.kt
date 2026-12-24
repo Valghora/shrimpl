@@ -7,7 +7,9 @@ import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.install.InstallResult
 import com.valghora.shrimpl.install.Installer
+import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BuildController
+import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.core.records.LiveSettings
 import com.valghora.shrimpl.core.records.SiteColors
 import com.valghora.shrimpl.core.records.WebAppDraft
@@ -52,8 +54,8 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     val otherKey: StateFlow<Boolean> = _otherKey.asStateFlow()
 
     /** The outcome of the last uninstall, shown once. */
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
+    /** What went wrong, such as an uninstall that failed. */
+    val messages = MessageState()
 
     private val _removed = MutableStateFlow(false)
 
@@ -221,7 +223,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
                     remove(onRemoved)
                 }
                 InstallResult.NeedsUnknownSources, InstallResult.Cancelled -> Unit
-                is InstallResult.Failure -> _message.value = result.message
+                is InstallResult.Failure -> messages.show(AppMessage.error(result.message))
             }
         }
     }
@@ -232,11 +234,6 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
             container.store.delete(appId)
             onRemoved()
         }
-    }
-
-    /** The message was shown; it isn't shown again. */
-    fun messageShown() {
-        _message.value = null
     }
 
     private fun draftOf(record: WebAppRecord) = WebAppDraft(ProfileForm.from(record.profile, container.largeOrPc), record.iconOptions, siteColors = record.siteColors ?: SiteColors())

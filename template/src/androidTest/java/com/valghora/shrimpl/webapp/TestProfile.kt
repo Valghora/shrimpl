@@ -53,7 +53,7 @@ fun answerPermissionPrompt(button: String, timeoutMs: Long = 10_000): Boolean {
     return true
 }
 
-/** Waits for [text] anywhere on screen, such as the template's own dialogs and snackbars. */
+/** Waits for [text] anywhere on screen, such as the template's own dialogs and messages. */
 fun awaitText(text: String, timeoutMs: Long = 10_000): Boolean =
     UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).wait(Until.hasObject(By.text(text)), timeoutMs) == true
 

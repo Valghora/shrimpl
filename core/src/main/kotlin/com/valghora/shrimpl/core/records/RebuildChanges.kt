@@ -80,6 +80,21 @@ data class RebuildChanges(
             minWindowDp = wanted.minWindowDp.takeIf { it != built.minWindowDp },
         )
 
+        /** Every setting that needs a rebuild as [profile] has it. */
+        fun of(profile: Profile) = RebuildChanges(
+            name = profile.name,
+            startUrl = profile.startUrl,
+            internalDomains = profile.internalDomains,
+            allowMicrophone = profile.allowMicrophone,
+            allowCamera = profile.allowCamera,
+            allowNotifications = profile.allowNotifications,
+            allowLocation = profile.allowLocation,
+            stayConnected = profile.stayConnected,
+            enableMultiWindow = profile.enableMultiWindow,
+            defaultWindowDp = profile.defaultWindowDp,
+            minWindowDp = profile.minWindowDp,
+        )
+
         /** What [encode] wrote, or null when [text] is null or isn't that. */
         fun decode(text: String?): RebuildChanges? = decodeChanges(text, serializer())
     }

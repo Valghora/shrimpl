@@ -1,6 +1,5 @@
 package com.valghora.shrimpl.webapp
 
-import android.animation.ValueAnimator
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -13,6 +12,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.shape.MaterialShapeDrawable
+import com.valghora.shrimpl.core.records.AppBackup
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -42,6 +42,14 @@ class AppOptionsLookTest {
         override val waiting = 0
         override fun discard() = Unit
         override fun rebuild() = Unit
+        override val backups = object : BackupActions {
+            override val appName = "Name of the app"
+            override val shrimplInstalled = true
+            override fun saveThisApp() = Unit
+            override fun openForThisApp() = Unit
+            override fun openInShrimpl(restore: Boolean, itsOwn: Boolean) = Unit
+            override fun restore(backup: AppBackup, rebuild: Boolean) = Unit
+        }
     }
 
     @After
@@ -208,20 +216,8 @@ class AppOptionsLookTest {
     }
 
     /** Shows App options as [withOptions] does and runs [block] with animations [scale] times as long as usual. */
-    private fun withAnimations(scale: Int, width: Int, height: Int, block: () -> Unit) = withOptions(width, height) { _, _ ->
-        // Set once the window is open: Android tells only processes that have one.
-        val setting = "global animator_duration_scale"
-        val before = device.executeShellCommand("settings get $setting").trim()
-        device.executeShellCommand("settings put $setting $scale")
-        try {
-            awaitUntil("animations to be $scale times as long, not ${ValueAnimator.getDurationScale()} (the setting was $before)", 10_000) {
-                ValueAnimator.getDurationScale() == scale.toFloat()
-            }
-            block()
-        } finally {
-            device.executeShellCommand(if (before == "null") "settings delete $setting" else "settings put $setting $before")
-        }
-    }
+    private fun withAnimations(scale: Int, width: Int, height: Int, block: () -> Unit) =
+        withOptions(width, height) { _, _ -> withAnimatorScale(scale, block) }
 
     /** How many pixels the row [description] is from where it rests, to the right; null without such a row. */
     private fun away(description: String): Float? {

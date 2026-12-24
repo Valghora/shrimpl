@@ -15,7 +15,7 @@ import org.junit.runner.RunWith
  * allows them ([profileAllowingEverything]) and with the neutral one, which allows neither.
  *
  * The microphone goes through all three steps of the template's flow: Android asks directly; after one
- * "Don't allow", the template explains first; after a second, the page is turned down with a snackbar.
+ * "Don't allow", the template explains first; after a second, the page is turned down with a message.
  * It is the microphone because the camera was already granted earlier in the run (FileChooserCameraTest),
  * and a granted permission can't be taken back without ending the test process.
  */
@@ -50,11 +50,11 @@ class PagePermissionsTest {
             assertTrue("Android didn't ask again after Continue", answerPermissionPrompt("^don.t allow$"))
             assertEquals("error:NotAllowedError", page.microphoneAnswer())
 
-            // 3. Android no longer asks: the page is turned down, and a snackbar says the microphone is off.
+            // 3. Android no longer asks: the page is turned down, and a message says the microphone is off.
             page.askForMicrophone()
             assertEquals("error:NotAllowedError", page.microphoneAnswer())
             assertTrue(
-                "no snackbar said the microphone is off",
+                "no message said the microphone is off",
                 awaitText(context.getString(R.string.permission_off_microphone, WebApp.profile.name)),
             )
         }

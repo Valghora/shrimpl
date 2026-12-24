@@ -46,7 +46,7 @@ class UpdatesTest {
         container.settings.setUpdateFrequency(UpdateFrequency.DEFAULT)
     }
 
-    private fun settings() = compose.setContent { MaterialTheme { SettingsScreen(inPane = false, onBack = {}) } }
+    private fun settings() = compose.setContent { MaterialTheme { SettingsScreen(inPane = false, onBack = {}, onBackup = {}) } }
 
     private fun home() = compose.setContent {
         MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onEdit = {}) }

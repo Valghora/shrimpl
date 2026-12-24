@@ -6,6 +6,7 @@ import com.valghora.shrimpl.core.icons.IconSource
 import com.valghora.shrimpl.core.icons.SvgGlyph
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileCodec
+import com.valghora.shrimpl.core.profile.ProfileValidator
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -147,6 +148,10 @@ data class WebAppRecord(
     val unverified: Boolean = false,
     /** The colors found on the site when the app was created (R3.3); null in records saved before they were kept. */
     val siteColors: SiteColors? = null,
+    /** The changes waiting for a rebuild in the app (R11.12), as it last said or as a restore left them; null when none do. */
+    val waiting: RebuildChanges? = null,
+    /** The restore [waiting] is of, until the app has taken it (R11.12); null when the app's own word counts. */
+    val restored: Long? = null,
 ) {
     val appId: String get() = profile.appId
     val packageName: String get() = WebAppBuilder.packageNameFor(profile.appId)
@@ -162,6 +167,26 @@ data class WebAppRecord(
      */
     fun trusted(currentKey: String?): Boolean = !unverified || signerFingerprint == currentKey
 
+    /** The app's settings for a backup (R11.12): with the changes that wait, unless they make no valid app. */
+    fun backup(): AppBackup {
+        val wanted = waiting?.applyTo(profile)?.takeIf { ProfileValidator.validate(it).isEmpty() }
+        return AppBackup.of(wanted ?: profile)
+    }
+
+    /**
+     * The record after a restore of [backup] in Shrimpl, numbered [id] (R11.12): the app takes its live
+     * settings and [waiting] the next time it opens. Null when the backup makes no valid app.
+     */
+    fun restored(backup: AppBackup, id: Long): WebAppRecord? =
+        backup.planFor(profile)?.let { copy(profile = it.applied, waiting = it.waiting.takeIf { changes -> changes != RebuildChanges() }, restored = id) }
+
+    /**
+     * The record after the app said that [changes] wait in it (R11.12), having taken the restore [taken], if
+     * any. One it hasn't taken yet stays: what the app says is from before it.
+     */
+    fun appWaits(changes: RebuildChanges, taken: Long?): WebAppRecord =
+        if (restored != null && restored != taken) this else copy(waiting = changes.takeIf { it != RebuildChanges() }, restored = null)
+
     /** True when [bundledTemplateVersion] is newer than the template this app was built with. */
     fun updateAvailable(bundledTemplateVersion: Int) = templateVersion < bundledTemplateVersion
 
@@ -169,6 +194,7 @@ data class WebAppRecord(
     fun installed(profile: Profile, icons: IconOptions, built: Int, templateVersion: Int, signerFingerprint: String, now: Long) = copy(
         profile = profile, icon = icons.icon, icons = icons, buildNumber = built, templateVersion = templateVersion,
         signerFingerprint = signerFingerprint, updatedAt = now, unverified = false,
+        waiting = waiting?.against(profile)?.takeIf { it != RebuildChanges() },
     )
 
     companion object {

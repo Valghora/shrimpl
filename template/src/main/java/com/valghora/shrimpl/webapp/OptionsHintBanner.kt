@@ -26,7 +26,7 @@ class OptionsHintBanner(
     private val root: FrameLayout,
     private val onOkay: () -> Unit,
 ) {
-    // At most MAX_WIDTH_DP wide and centred, as snackbars are; measured each time, since
+    // At most MAX_WIDTH_DP wide and centred, as messages are (T3.5); measured each time, since
     // the window resizes without recreating the activity.
     private val view: LinearLayout = object : LinearLayout(context) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

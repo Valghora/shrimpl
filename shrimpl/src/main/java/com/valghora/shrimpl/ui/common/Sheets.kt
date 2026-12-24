@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -113,10 +114,13 @@ fun FullSheet(
  * A sheet's page whose [buttons] float at the bottom end over its [content], which fades out under them
  * (docs/SHRIMPL_SPEC.md R1.3), as a web app's settings do under Rebuild and Discard (docs/TEMPLATE_SPEC.md
  * T5.13). The content gets the space to leave under what scrolls, as tall as the buttons and their fade
- * at any text size, so its end scrolls clear of both.
+ * at any text size, so its end scrolls clear of both. The page is as tall as it can be.
  */
 @Composable
-fun FloatingButtonsLayout(buttons: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.(clearance: Dp) -> Unit) {
+fun FloatingButtonsLayout(
+    buttons: @Composable RowScope.() -> Unit,
+    content: @Composable ColumnScope.(clearance: Dp) -> Unit,
+) {
     var floating by remember { mutableIntStateOf(0) }
     val clearance = with(LocalDensity.current) { floating.toDp() }
     val color = sheetColor()
@@ -139,10 +143,13 @@ fun FloatingButtonsLayout(buttons: @Composable RowScope.() -> Unit, content: @Co
 /**
  * The fade under floating buttons, from clear at the top to solid [color] where the buttons' upper part
  * is, and solid below, so what scrolls under them doesn't run into their words (docs/SHRIMPL_SPEC.md R1.3).
+ * [strength], from 0 to 1, is how much of the fade shows over the buttons, for ones that stay while the page
+ * under them changes; behind the buttons themselves it is always solid then.
  */
-fun Modifier.buttonFade(color: Color): Modifier = drawBehind {
+fun Modifier.buttonFade(color: Color, strength: () -> Float = { 1f }): Modifier = drawBehind {
     val end = (BUTTON_FADE + BUTTON_MARGIN).toPx()
-    drawRect(Brush.verticalGradient(0f to color.copy(alpha = 0f), 0.7f to color.copy(alpha = 0.94f), 1f to color, endY = end))
+    drawRect(Brush.verticalGradient(0f to color.copy(alpha = 0f), 0.7f to color.copy(alpha = 0.94f), 1f to color, endY = end), alpha = strength())
+    if (strength() < 1f) drawRect(color, topLeft = Offset(0f, BUTTON_FADE.toPx()))
 }
 
 /**
@@ -174,8 +181,6 @@ private fun Modifier.reserveHeight(pixels: Int): Modifier = layout { measurable,
  * [width] wide and [POPUP_MAX_HEIGHT] tall, and always [POPUP_MARGIN] clear of the window's edges and
  * bars; as tall as its content, or, with [fullHeight], as tall as it can be. Back, Esc or a tap outside
  * calls [onDismiss].
- *
- * Its own dialog rather than Material's, which is never wider than 560 dp (docs/DEVIATIONS.md).
  */
 @Composable
 fun CenteredPopup(
@@ -189,6 +194,38 @@ fun CenteredPopup(
     buttons: @Composable RowScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    PopupWindow(title, onDismiss, width) {
+        Column {
+            Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    leading?.invoke(this)
+                    Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.asHeading())
+                }
+                subtitle?.invoke()
+            }
+            Column(Modifier.weight(1f, fill = fullHeight).verticalScroll(scroll).padding(horizontal = 24.dp), content = content)
+            Row(
+                Modifier.align(Alignment.End).padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                content = buttons,
+            )
+        }
+    }
+}
+
+/**
+ * The window of a popup (docs/SHRIMPL_SPEC.md R1.3), for one that lays out its own [content]: named [title]
+ * for screen readers, at most [width] wide and [POPUP_MAX_HEIGHT] tall, and otherwise as tall as that is.
+ *
+ * Its own dialog rather than Material's, which is never wider than 560 dp (docs/DEVIATIONS.md).
+ */
+@Composable
+fun PopupWindow(
+    title: String,
+    onDismiss: () -> Unit,
+    width: Dp,
+    content: @Composable () -> Unit,
+) {
     val dismiss by rememberUpdatedState(onDismiss)
     // The dialog fills the window, so the margins are measured from the window's own edges and bars.
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -199,23 +236,8 @@ fun CenteredPopup(
                     shape = AppShapes.Surface,
                     color = sheetColor(),
                     modifier = Modifier.widthIn(max = width).fillMaxWidth().heightIn(max = POPUP_MAX_HEIGHT).semantics { paneTitle = title },
-                ) {
-                    Column {
-                        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                leading?.invoke(this)
-                                Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.asHeading())
-                            }
-                            subtitle?.invoke()
-                        }
-                        Column(Modifier.weight(1f, fill = fullHeight).verticalScroll(scroll).padding(horizontal = 24.dp), content = content)
-                        Row(
-                            Modifier.align(Alignment.End).padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            content = buttons,
-                        )
-                    }
-                }
+                    content = content,
+                )
             }
         }
     }
@@ -233,7 +255,7 @@ val BUTTON_MARGIN = 16.dp
 /** The Changelog's and App icon's popup: as wide as the settings column (R3.5). */
 internal val POPUP_WIDTH = 720.dp
 
-/** A popup of a few short lines: build progress and the sources of a custom icon. */
+/** A popup of a few short lines: build progress, the sources of a custom icon and a backup (R11.12). */
 internal val SMALL_POPUP_WIDTH = 480.dp
 
 internal val POPUP_MAX_HEIGHT = 800.dp

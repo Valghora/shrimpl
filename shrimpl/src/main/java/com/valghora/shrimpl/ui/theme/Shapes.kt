@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
  *
  * Invariant: every corner in Shrimpl's UI that isn't fully round comes from this file, directly or
  * through [MaterialShapes] for the Material components that read the theme (dialogs, sheets, chips,
- * tooltips, snackbars).
+ * tooltips).
  */
 object AppShapes {
     /** Password fields, which have messages below. */

@@ -16,6 +16,9 @@ import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.SigningKeyStore
 import com.valghora.shrimpl.data.ThemeSetting
+import com.valghora.shrimpl.ui.common.AppMessage
+import com.valghora.shrimpl.ui.common.MessageState
+import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.update.UpdateResult
 import com.valghora.shrimpl.update.UpdateStatus
 import java.io.IOException
@@ -79,8 +82,12 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     /** The signing certificate's SHA-256, or null before the first web app. */
     val fingerprint: StateFlow<String?> = _fingerprint.asStateFlow()
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
+    /** What came of exporting or importing the key. */
+    val messages = MessageState()
+
+    private fun done(text: String, stays: Boolean = false) = AppMessage(Tone.SUCCESS, stays) { text }
+
+    private fun failed(e: Exception) = AppMessage.error(e.message ?: e.javaClass.simpleName)
 
     /** A backup that holds a different key while web apps exist: the user must confirm (R5.2). */
     private val _pendingRestore = MutableStateFlow<SigningKey?>(null)
@@ -150,22 +157,23 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
      */
     fun export(resolver: ContentResolver, uri: Uri, password: CharArray) {
         viewModelScope.launch {
-            _message.value = withContext(Dispatchers.IO) {
+            val outcome = withContext(Dispatchers.IO) {
                 try {
                     val bytes = container.keys.export(password)
                     requireNotNull(resolver.openOutputStream(uri, "wt")) { "The file can't be opened" }.use { it.write(bytes) }
                     container.settings.setKeyBackedUp(true)
-                    "Signing key saved"
+                    done("Signing key saved")
                 } catch (e: IOException) {
-                    "Saving failed: ${e.message}"
+                    AppMessage.error("Saving failed: ${e.message}")
                 } catch (e: IllegalArgumentException) {
-                    e.message
+                    failed(e)
                 } catch (e: SigningKeyException) {
-                    e.message
+                    failed(e)
                 } finally {
                     password.fill('\u0000')
                 }
             }
+            messages.show(outcome)
             loadFingerprint()
         }
     }
@@ -185,7 +193,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
                     when {
                         current?.fingerprint == key.fingerprint -> {
                             container.settings.setKeyBackedUp(true)
-                            "This backup holds the key already in use"
+                            AppMessage(Tone.INFO) { "This backup holds the key already in use" }
                         }
                         current != null && container.store.records.value.isNotEmpty() -> {
                             _pendingRestore.value = key
@@ -194,20 +202,20 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
                         else -> {
                             container.keys.replace(key)
                             container.settings.setKeyBackedUp(true)
-                            "Signing key restored"
+                            done("Signing key restored")
                         }
                     }
                 } catch (e: IOException) {
-                    "Reading failed: ${e.message}"
+                    AppMessage.error("Reading failed: ${e.message}")
                 } catch (e: IllegalArgumentException) {
-                    e.message
+                    failed(e)
                 } catch (e: SigningKeyException) {
-                    e.message
+                    failed(e)
                 } finally {
                     password.fill('\u0000')
                 }
             }
-            if (outcome != null) _message.value = outcome
+            if (outcome != null) messages.show(outcome)
             loadFingerprint()
         }
     }
@@ -221,7 +229,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
                 container.keys.replace(key)
                 container.settings.setKeyBackedUp(true)
             }
-            _message.value = "Signing key restored. Apps signed with the old key must be uninstalled before they can be updated."
+            messages.show(done("Signing key restored. Apps signed with the old key must be uninstalled before they can be updated.", stays = true))
             loadFingerprint()
         }
     }
@@ -229,11 +237,6 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     /** Keeps the current key; the backup that held another one is dropped. */
     fun cancelRestore() {
         _pendingRestore.value = null
-    }
-
-    /** The message was shown; it isn't shown again. */
-    fun messageShown() {
-        _message.value = null
     }
 
     private fun loadFingerprint() {

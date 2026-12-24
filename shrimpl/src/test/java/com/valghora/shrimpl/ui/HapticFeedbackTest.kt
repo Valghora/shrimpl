@@ -98,7 +98,7 @@ class HapticFeedbackTest {
 
     @Test
     fun theSwitchIsOnByDefaultAndSaved() {
-        compose.setContent { MaterialTheme { SettingsScreen(inPane = false, onBack = {}) } }
+        compose.setContent { MaterialTheme { SettingsScreen(inPane = false, onBack = {}, onBackup = {}) } }
         val switch = compose.onNode(hasText(string(R.string.haptic_feedback)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
         switch.performScrollTo().assertIsOn()
         switch.performClick()

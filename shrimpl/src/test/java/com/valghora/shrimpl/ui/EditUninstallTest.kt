@@ -46,8 +46,8 @@ class EditUninstallTest {
         val model = EditViewModel(TestApps.app.container, TestApps.example.appId)
         var removed = false
         model.uninstall(keep = false, onRemoved = { removed = true }, installer = FakeInstaller { error("installer gone") })
-        settle { model.message.value != null }
-        assertEquals("installer gone", model.message.value)
+        settle { model.messages.current != null }
+        assertEquals("installer gone", model.messages.current?.text?.invoke(TestApps.app.resources))
         assertFalse(removed)
         assertNotNull(TestApps.app.container.store.get(TestApps.example.appId))
     }
