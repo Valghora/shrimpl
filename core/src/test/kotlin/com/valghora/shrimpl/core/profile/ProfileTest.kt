@@ -294,6 +294,12 @@ class ProfileTest {
     }
 
     @Test
+    fun profilesFromBeforeTheMenuWasAlwaysOnDropTheirContextMenuSetting() {
+        val base = """"name":"A","appId":"a","startUrl":"https://a.com/","internalDomains":["a.com"],"iconBackground":"#123456""""
+        assertEquals(ProfileCodec.decode("{$base}"), ProfileCodec.decode("{$base,\"nativeContextMenu\":false}"))
+    }
+
+    @Test
     fun overrideDisablesUaFeatures() {
         assertFalse(minimal.copy(userAgentOverride = "Custom/1.0").uaFeaturesActive)
     }

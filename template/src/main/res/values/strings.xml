@@ -30,16 +30,10 @@
     <string name="hide_kind_link">Link</string>
     <string name="hide_kind_element">Page element</string>
 
-    <!-- Hidden elements (TEMPLATE_SPEC T5.11), a category of App options. -->
+    <!-- Hidden elements (TEMPLATE_SPEC T5.11), in the Blocking category of App options. -->
     <string name="hidden_elements">Hidden elements</string>
     <string name="hidden_empty">Nothing is hidden. To hide part of a page, right-click or long-press it. Then select Hide element.</string>
     <string name="hidden_show_again">Show again</string>
-    <!-- The category's summary: how many elements are hidden. -->
-    <string name="hidden_none">None</string>
-    <plurals name="hidden_count">
-        <item quantity="one">%1$d hidden</item>
-        <item quantity="other">%1$d hidden</item>
-    </plurals>
     <!-- Show again as a screen reader hears it; %1$s is the element's label. -->
     <string name="hidden_show_again_named">Show again: %1$s</string>
 
@@ -55,13 +49,29 @@
     <!-- App options (TEMPLATE_SPEC T5.8), which users see as Settings. Descriptions are the edit page's (SHRIMPL_SPEC R1.6): a switch's says what it does when on. -->
     <string name="app_options">Settings</string>
     <!-- Its categories, each with a summary. -->
+    <string name="option_section_general">General</string>
+    <string name="option_section_general_summary">Changes the name and icon</string>
     <string name="option_section_page">Page</string>
     <string name="option_section_page_summary">Changes how the site looks</string>
     <string name="option_section_blocking">Blocking</string>
-    <string name="option_section_blocking_summary">Blocks ads and app banners</string>
+    <string name="option_section_blocking_summary">Blocks ads, banners and elements</string>
     <string name="option_section_menu">Menu</string>
     <string name="option_section_menu_summary">Changes the context menu</string>
+    <string name="option_section_permissions">Permissions</string>
+    <string name="option_section_permissions_summary">Chooses what the site can ask for</string>
+    <string name="option_section_power">Power</string>
+    <string name="option_section_power_summary">Chooses when the site runs</string>
+    <string name="option_section_window">Window</string>
+    <string name="option_section_window_summary">Sets the window sizes</string>
     <string name="option_section_empty">There are no settings here yet</string>
+    <!-- Settings that need a rebuild (TEMPLATE_SPEC T5.13): the legend's words, which a screen reader also hears on the settings and categories marked, and the buttons of the changes waiting; %1$d is how many. -->
+    <string name="rebuild_required">Requires app rebuild</string>
+    <string name="rebuild_waiting">Waiting for rebuild</string>
+    <string name="action_rebuild_count">Rebuild (%1$d)</string>
+    <string name="action_discard">Discard</string>
+    <string name="rebuild_fix_settings">Fix the highlighted settings first</string>
+    <string name="rebuild_needs_shrimpl">Shrimpl is required but isn\'t installed</string>
+    <string name="rebuild_no_shrimpl_page">Shrimpl can\'t open this app\'s settings</string>
     <string name="page_loading">Loading</string>
     <string name="options_hint">Right-click or long-press to access app settings from the context menu.</string>
     <string name="options_hint_okay">Okay</string>
@@ -90,6 +100,50 @@
     <string name="option_pull_to_refresh_detail">Reloads the page when you pull down from its top</string>
     <string name="option_dark_mode">Dark mode</string>
     <string name="option_dark_mode_detail">Shows the site dark, using its own dark design where it has one.</string>
+    <!-- General: the app's name, start address, domains and icon. -->
+    <string name="option_name">Name</string>
+    <string name="option_address">Address</string>
+    <string name="option_domains">Domains</string>
+    <string name="option_domains_detail">Links to these domains and their subdomains open in the app; others open in the browser. Select a domain to remove it.</string>
+    <string name="option_add_domain">Add a domain</string>
+    <string name="option_remove_domain">Remove %1$s</string>
+    <string name="option_icon">Icon</string>
+    <string name="option_icon_detail">Opens this app in Shrimpl</string>
+    <!-- Header color is a menu: its description says what the selected mode does (R1.6). -->
+    <string name="option_header_color">Header color</string>
+    <string name="option_header_system">System</string>
+    <string name="option_header_dynamic">Dynamic</string>
+    <string name="option_header_custom">Custom</string>
+    <string name="option_header_system_detail">Matches the system\'s light or dark theme</string>
+    <string name="option_header_dynamic_detail">Uses the site\'s own colors</string>
+    <string name="option_header_custom_detail">Uses the color you choose below</string>
+    <string name="option_custom_header">Custom header color</string>
+    <string name="option_custom_header_needs">Set Header color to Custom to use this</string>
+    <!-- Permissions, Power and Window. -->
+    <string name="option_microphone">Microphone</string>
+    <string name="option_microphone_detail">Lets the site ask to use the microphone</string>
+    <string name="option_camera">Camera</string>
+    <string name="option_camera_detail">Lets the site ask to use the camera</string>
+    <string name="option_notifications">Notifications</string>
+    <string name="option_notifications_detail">Lets the site send notifications</string>
+    <string name="option_location">Location</string>
+    <string name="option_location_detail">Lets the site ask where you are</string>
+    <string name="option_stay_connected">Stay connected</string>
+    <string name="option_stay_connected_detail">Keeps chat, calls and audio going while the app is hidden. Shows a notification.</string>
+    <string name="option_pause_screen_off">Pause when the screen is off</string>
+    <string name="option_pause_screen_off_detail">Pauses the site when every screen is off. A closed lid with a monitor connected keeps it running.</string>
+    <string name="option_pause_screen_off_needs">Turn on Stay connected to use this</string>
+    <string name="option_pause_power_save">Pause in battery saver</string>
+    <string name="option_pause_power_save_detail">Pauses the site while battery saver is on. Saves battery, but notifications don\'t arrive until you open the app again.</string>
+    <string name="option_multi_window">Allow multiple windows</string>
+    <string name="option_multi_window_detail">Lets the app open in more than one window</string>
+    <string name="option_window_default">Default window size</string>
+    <string name="option_window_min">Minimum window size</string>
+    <string name="option_window_size">%1$d × %2$d dp</string>
+    <string name="option_width_dp">Width (dp)</string>
+    <string name="option_height_dp">Height (dp)</string>
+    <string name="action_okay">Okay</string>
+    <string name="action_add">Add</string>
     <string name="action_back">Back</string>
     <string name="action_close">Close</string>
     <string name="action_cancel">Cancel</string>

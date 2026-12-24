@@ -1,50 +1,97 @@
 package com.valghora.shrimpl.webapp
 
 import android.app.Activity
+import android.app.Dialog
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.Shader
+import android.graphics.drawable.Drawable
+import android.text.TextUtils
 import android.transition.TransitionManager
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.AttrRes
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.appcompat.view.ContextThemeWrapper
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.children
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
 import com.google.android.material.transition.platform.MaterialSharedAxis
 import com.valghora.shrimpl.core.OptionsLayout
 import com.valghora.shrimpl.webapp.OptionRows.dp
+import kotlin.math.roundToInt
 
-/** A category of App options (T5.8): its [title], decorative [icon] and [summary], and its settings. */
-class OptionCategory(val title: String, @DrawableRes val icon: Int, val summary: String, val options: List<PanelOption>)
+/**
+ * A category of App options (T5.8): its [title], decorative [icon] and [summary], and its settings.
+ * [waiting]: a change in it waits for a rebuild (T5.13). [needsShrimpl]: some of its settings can't be
+ * changed, as Shrimpl isn't installed.
+ */
+class OptionCategory(
+    val title: String,
+    @DrawableRes val icon: Int,
+    val summary: String,
+    val options: List<PanelOption>,
+    val waiting: Boolean = false,
+    val needsShrimpl: Boolean = false,
+) {
+    /** Whether it has a setting that needs a rebuild, so its page says what the rings mean. */
+    val marked: Boolean get() = options.any { it is LabeledOption && it.label.mark != RebuildMark.NONE }
+}
+
+/** The app's side of App options: the settings as they are, and the changes waiting for a rebuild (T5.13). */
+interface OptionsSource {
+    /** Read again after every change and for every page, so what shows is what is set. */
+    fun categories(): List<OptionCategory>
+
+    /** How many changes wait for a rebuild that can be asked for now. */
+    val waiting: Int
+
+    /** Forgets every waiting change. */
+    fun discard()
+
+    /** Opens Shrimpl's rebuild page with the waiting changes. */
+    fun rebuild()
+}
 
 /**
  * App options (docs/TEMPLATE_SPEC.md T5.8): the app's own settings in two levels, the categories and the
- * settings of one, which apply at once. The window's size picks the layout ([OptionsLayout]): filling a
- * phone's window, a popup of one level at a time, or a larger popup with the two side by side. Resizing
- * the window changes the layout in place ([onConfigurationChanged]) and keeps the category on screen. The
- * sizes and their reasons are in docs/WINDOW_SIZES.md.
+ * settings of one, which apply at once or wait for a rebuild (T5.13). The window's size picks the layout
+ * ([OptionsLayout]): filling a phone's window, a popup of one level at a time, or a larger popup with the
+ * two side by side. Resizing the window changes the layout in place ([onConfigurationChanged]) and keeps
+ * the category on screen. The sizes and their reasons are in docs/WINDOW_SIZES.md.
  *
  * It takes the device's light or dark theme, not the app's Dark mode (T6.21), which is the site's.
- * [categories] is read again for every page, so a page shows the options as they are; [onDismiss] runs
- * once App options has closed, however it closed.
+ * [onDismiss] runs once App options has closed, however it closed.
  */
 class AppOptionsPanel(
     private val activity: Activity,
-    private val categories: () -> List<OptionCategory>,
+    private val source: OptionsSource,
     private val onDismiss: (AppOptionsPanel) -> Unit,
 ) {
     private val dialog = ComponentDialog(activity, R.style.ThemeOverlay_Wrapper_Options)
@@ -70,6 +117,28 @@ class AppOptionsPanel(
     /** With one level at a time, holds the page showing. */
     private var pageHolder: ViewGroup? = null
 
+    /** The settings showing, if any. */
+    private var settings: OptionRows.Group? = null
+
+    /** Says that Shrimpl isn't installed, at the bottom of the settings showing. */
+    private var notice: View? = null
+
+    /** The legend over the settings showing, if they need one. */
+    private var legend: Legend? = null
+
+    /** Discard and Rebuild on the pages showing, or along the bottom of the window. */
+    private var queueButtons = emptyList<QueueButtons>()
+
+    /** Filling the window: the window's color, with the top bar's behind the status bar and the bar. */
+    private val fullBackground = BarsBackground()
+
+    /** Filling the window: the page's top bar, padded for the bars above it, [topInset]. */
+    private var topBar: View? = null
+    private var topInset = 0
+
+    /** The dialog editing a setting, which stays through a resize and goes with App options. */
+    private var editor: Dialog? = null
+
     /** Back from a category's settings to the categories; with nothing to go back to, Back closes. */
     private val backToCategories = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = showCategories()
@@ -84,7 +153,10 @@ class AppOptionsPanel(
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.captionBar() or WindowInsetsCompat.Type.displayCutout(),
             )
-            view.setPadding(bars.left + margin, bars.top + margin, bars.right + margin, bars.bottom + margin)
+            // Filling the window, the top bar's color runs up behind the status bar, so the bar takes that padding.
+            topInset = if (layout == OptionsLayout.FULL_WINDOW) bars.top else 0
+            view.setPadding(bars.left + margin, bars.top - topInset + margin, bars.right + margin, bars.bottom + margin)
+            topBar?.updatePadding(top = topInset)
             WindowInsetsCompat.CONSUMED
         }
         dialog.setContentView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -93,13 +165,26 @@ class AppOptionsPanel(
             WindowCompat.enableEdgeToEdge(it)
         }
         dialog.onBackPressedDispatcher.addCallback(dialog, backToCategories)
-        dialog.setOnDismissListener { onDismiss(this) }
+        dialog.setOnDismissListener {
+            editor?.dismiss()
+            onDismiss(this)
+        }
         render()
         dialog.show()
     }
 
     /** Closes App options. */
     fun dismiss() = dialog.dismiss()
+
+    /** Shows the settings as they are now, after a change here, in Shrimpl, or of Shrimpl itself. The rows stay, so focus and the scroll do. */
+    fun refresh() {
+        val categories = source.categories()
+        rows.zip(categories).forEach { (row, category) -> row.show(category) }
+        settings?.refresh?.invoke()
+        legend?.show(waiting = source.waiting > 0)
+        queueButtons.forEach { it.show(source.waiting) }
+        notice?.isVisible = open?.let { categories[it].needsShrimpl } == true
+    }
 
     /** Lays App options out again when the window's new size calls for another layout, or its theme changed. */
     fun onConfigurationChanged() {
@@ -119,7 +204,9 @@ class AppOptionsPanel(
         val context = themed()
         val full = layout == OptionsLayout.FULL_WINDOW
         margin = if (full) 0 else dp(context, POPUP_MARGIN_DP)
-        root.setBackgroundColor(if (full) OptionRows.color(context, SURFACE) else 0)
+        fullBackground.bottom = OptionRows.color(context, SURFACE)
+        fullBackground.top = fullBackground.bottom
+        root.background = if (full) fullBackground else null
         if (full) {
             root.setOnClickListener(null)
             root.isClickable = false
@@ -131,6 +218,9 @@ class AppOptionsPanel(
         root.removeAllViews()
         settingsPane = null
         pageHolder = null
+        topBar = null
+        fullContent = null
+        queueButtons = emptyList()
         when (layout) {
             OptionsLayout.TWO_PANES -> addTwoPanes(context)
             OptionsLayout.ONE_PAGE, OptionsLayout.FULL_WINDOW -> addOnePage(context)
@@ -151,14 +241,13 @@ class AppOptionsPanel(
 
     /** The categories in one darker card and the open one's settings in another, on the popup's lighter color. */
     private fun addTwoPanes(context: Context) {
-        val categories = categories()
         val settings = pane(context)
         val panes = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             val border = dp(context, PANE_BORDER_DP)
             setPadding(border, border, border, border)
             val list = pane(context).apply {
-                addView(page(context, context.getString(R.string.app_options), categoryGroup(context, categories, chevron = false, CONTAINER) { selectBeside(context, it) }, PANE_PAGE))
+                addView(page(context, context.getString(R.string.app_options), categoryGroup(context, chevron = false, CONTAINER) { selectBeside(context, it) }, PANE_PAGE))
             }
             addView(list, LinearLayout.LayoutParams(dp(context, CATEGORIES_WIDTH_DP), ViewGroup.LayoutParams.MATCH_PARENT))
             addView(settings, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = dp(context, PANE_GAP_DP) })
@@ -171,42 +260,64 @@ class AppOptionsPanel(
     /** With two panes, shows the settings of the category at [index]. The categories' rows stay, so focus does too. */
     private fun selectBeside(context: Context, index: Int) {
         val pane = settingsPane ?: return
-        val category = categories()[index]
         open = index
         backToCategories.isEnabled = false
         rows.forEachIndexed { at, row -> row.select(at == index) }
         pane.removeAllViews()
-        pane.addView(page(context, category.title, settingsGroup(context, category, CONTAINER), PANE_PAGE, onClose = ::dismiss))
+        pane.addView(settingsPage(context, index, CONTAINER, PANE_PAGE, onBack = null, onClose = ::dismiss))
     }
 
-    /** The categories, or the open one's settings, as the only page. */
+    /** The categories, or the open one's settings, as the only page. Filling the window, Discard and Rebuild float over its bottom. */
     private fun addOnePage(context: Context) {
-        val page = onePage(context)
-        pageHolder = if (layout == OptionsLayout.FULL_WINDOW) {
-            CappedLayout(context, dp(context, PAGE_MAX_WIDTH_DP + 2 * FULL_PAGE.side), Int.MAX_VALUE).also {
-                it.addView(page)
-                root.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
-            }
-        } else {
-            addCard(context, ONE_PAGE_WIDTH_DP, ONE_PAGE_HEIGHT_DP, page)
+        if (layout != OptionsLayout.FULL_WINDOW) {
+            pageHolder = addCard(context, ONE_PAGE_WIDTH_DP, ONE_PAGE_HEIGHT_DP, onePage(context))
+            return
         }
+        val holder = FrameLayout(context).apply { addView(onePage(context)) }
+        val frame = CappedLayout(context, dp(context, PAGE_MAX_WIDTH_DP + 2 * FULL_PAGE.side), Int.MAX_VALUE)
+        frame.addView(holder)
+        val floating = QueueButtons(context, floating = true)
+        frame.addView(floating.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        queueButtons = listOf(floating)
+        root.addView(frame, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+        pageHolder = holder
     }
 
     private fun onePage(context: Context): View {
-        val categories = categories()
-        val category = open?.let(categories::getOrNull)
-        backToCategories.isEnabled = category != null
+        val index = open
+        backToCategories.isEnabled = index != null
         val full = layout == OptionsLayout.FULL_WINDOW
         val style = if (full) FULL_PAGE else POPUP_PAGE
         val items = if (full) CONTAINER else CONTAINER_HIGH
         // Filling the window, the back arrow also closes, as on Shrimpl's settings pages, so there is no X.
         val close = if (full) null else ::dismiss
-        return if (category == null) {
-            val list = categoryGroup(context, categories, chevron = true, items) { turnPage(forward = true) { open = it } }
-            page(context, context.getString(R.string.app_options), list, style, onBack = if (full) ::dismiss else null, onClose = close)
-        } else {
-            page(context, category.title, settingsGroup(context, category, items), style, onBack = ::showCategories, onClose = close)
-        }
+        if (index != null) return settingsPage(context, index, items, style, onBack = ::showCategories, onClose = close)
+        settings = null
+        legend = null
+        notice = null
+        val list = categoryGroup(context, chevron = true, items) { turnPage(forward = true) { open = it } }
+        return page(context, context.getString(R.string.app_options), list, style, onBack = if (full) ::dismiss else null, onClose = close)
+    }
+
+    /**
+     * The page of the category at [index]: what its rings mean when it has any (T5.13), its settings, and
+     * along its bottom, while Shrimpl isn't installed, that some of them need it.
+     */
+    private fun settingsPage(context: Context, index: Int, @AttrRes items: Int, style: PageStyle, onBack: (() -> Unit)?, onClose: (() -> Unit)?): View {
+        val category = source.categories()[index]
+        val group = OptionRows.group(context, { source.categories()[index].options }, items, ::refresh) { editor = it }
+        settings = group
+        legend = if (category.marked) Legend(context).also { it.show(waiting = source.waiting > 0) } else null
+        val content = legend?.let { legend ->
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(legend)
+                addView(group.view)
+            }
+        } ?: group.view
+        val shrimplNotice = shrimplNotice(context).apply { isVisible = category.needsShrimpl }
+        notice = shrimplNotice
+        return page(context, category.title, content, style, onBack, onClose, shrimplNotice, contentTop = if (category.marked) 0 else style.contentTop)
     }
 
     /** Returns from a category's settings to the categories, with keyboard focus on the one it came from. */
@@ -257,30 +368,20 @@ class AppOptionsPanel(
         }
 
     /** The categories as one group of rows; [onOpen] gets the index of the one selected. */
-    private fun categoryGroup(
-        context: Context,
-        categories: List<OptionCategory>,
-        chevron: Boolean,
-        @AttrRes itemColor: Int,
-        onOpen: (Int) -> Unit,
-    ): View {
-        rows = categories.mapIndexed { index, category -> OptionRows.categoryRow(context, category, chevron, itemColor) { onOpen(index) } }
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
+    private fun categoryGroup(context: Context, chevron: Boolean, @AttrRes itemColor: Int, onOpen: (Int) -> Unit): View {
+        rows = source.categories().mapIndexed { index, category -> OptionRows.categoryRow(context, category, chevron, itemColor) { onOpen(index) } }
+        return OptionRows.ItemGroup(context).apply {
             rows.forEach { addView(it.view) }
             OptionRows.shapeItems(this, itemColor)
             rows.forEach { it.select(false) }
         }
     }
 
-    /** [category]'s settings as one group of rows. Its summary beside them follows a hidden element shown again. */
-    private fun settingsGroup(context: Context, category: OptionCategory, @AttrRes itemColor: Int): View =
-        OptionRows.group(context, category.options, itemColor) {
-            val index = open
-            if (index != null && settingsPane != null) rows.getOrNull(index)?.summarize(categories()[index].summary)
-        }
-
-    /** A page: [title] as a heading, after a back arrow and before an X where it has them, over [content], which scrolls. */
+    /**
+     * A page: [title] as a heading, after a back arrow and before Discard, Rebuild and an X where it has
+     * them, over [content], which scrolls, and [bottom] under it. Filling the window, the title shrinks as
+     * the page scrolls ([CollapsingTitle]).
+     */
     private fun page(
         context: Context,
         title: String,
@@ -288,11 +389,19 @@ class AppOptionsPanel(
         style: PageStyle,
         onBack: (() -> Unit)? = null,
         onClose: (() -> Unit)? = null,
+        bottom: View? = null,
+        contentTop: Int = style.contentTop,
     ): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         // Heard as the page opens.
         ViewCompat.setAccessibilityPaneTitle(this, title)
-        addView(LinearLayout(context).apply {
+        val full = style === FULL_PAGE
+        val words = OptionRows.text(context, title, style.titleAppearance).apply {
+            ViewCompat.setAccessibilityHeading(this, true)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val bar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(context, style.barHeight)
@@ -301,25 +410,202 @@ class AppOptionsPanel(
                 addView(OptionRows.iconButton(context, R.drawable.ic_arrow_back, R.string.action_back).apply { setOnClickListener { back() } })
             }
             addView(
-                OptionRows.text(context, title, style.titleAppearance).apply { ViewCompat.setAccessibilityHeading(this, true) },
+                words,
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                     marginStart = dp(context, if (onBack == null) style.titleStart - style.buttonEdge else style.titleGap)
                 },
             )
             onClose?.let { close ->
+                val buttons = QueueButtons(context, floating = false)
+                queueButtons = listOf(buttons)
+                addView(buttons.view)
                 addView(OptionRows.iconButton(context, R.drawable.ic_close, R.string.action_close).apply { setOnClickListener { close() } })
             }
-        })
+        }
+        // The bar's padding for the status bar comes on top of its own height.
+        val barFrame = FrameLayout(context).apply { addView(bar) }
+        addView(barFrame)
+        val holder = FrameLayout(context).apply {
+            val side = dp(context, style.side)
+            // Filling the window, the last setting scrolls clear of the floating buttons.
+            val clear = if (full && source.waiting > 0) dp(context, CLEARANCE_DP) else side
+            setPadding(side, dp(context, contentTop), side, clear)
+            addView(content)
+        }
+        val scroll = NestedScrollView(context).apply {
+            isFillViewport = true
+            addView(holder)
+        }
+        addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        bottom?.let {
+            addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                val side = dp(context, style.side)
+                setMargins(side, dp(context, 12), side, side)
+            })
+        }
+        if (full) {
+            topBar = barFrame
+            fullContent = holder
+            barFrame.updatePadding(top = topInset)
+            barFrame.addOnLayoutChangeListener { _, _, top, _, bottomEdge, _, _, _, _ ->
+                fullBackground.topHeight = bottomEdge - top
+                fullBackground.invalidateSelf()
+            }
+            val collapsing = CollapsingTitle(context, words)
+            scroll.setOnScrollChangeListener(NestedScrollView.OnScrollChangeListener { _, _, y, _, _ -> collapsing.scrolledTo(y) })
+        }
+    }
+
+    /** Filling the window: what scrolls, padded to clear the floating buttons while they show. */
+    private var fullContent: View? = null
+
+    /**
+     * Filling the window: shrinks [title] from the large size to the usual bar size as the page scrolls,
+     * while the bar goes from the page's color to the container color, as Shrimpl's title bar
+     * (docs/SHRIMPL_SPEC.md R3.5). The bar keeps its height, so the back arrow stays where it is.
+     */
+    private inner class CollapsingTitle(private val context: Context, private val title: TextView) {
+        private val large = OptionRows.text(context, "", HEADLINE_LARGE)
+        private val small = OptionRows.text(context, "", TITLE_LARGE)
+        private val surface = OptionRows.color(context, SURFACE)
+        private val container = OptionRows.color(context, CONTAINER)
+        private var collapsed = -1f
+
+        init {
+            scrolledTo(0)
+        }
+
+        /** The page is scrolled [y] pixels down; past [COLLAPSE_DISTANCE_DP] nothing changes any more. */
+        fun scrolledTo(y: Int) {
+            val amount = (y / dp(context, COLLAPSE_DISTANCE_DP).toFloat()).coerceIn(0f, 1f)
+            if (amount == collapsed) return
+            collapsed = amount
+            title.setTextSize(TypedValue.COMPLEX_UNIT_PX, between(large.textSize, small.textSize))
+            title.setLineHeight(between(large.lineHeight.toFloat(), small.lineHeight.toFloat()).roundToInt())
+            fullBackground.top = ColorUtils.blendARGB(surface, container, amount)
+            fullBackground.invalidateSelf()
+        }
+
+        private fun between(from: Float, to: Float) = from + (to - from) * collapsed
+    }
+
+    // ----- The changes waiting for a rebuild (T5.13) -----
+
+    /** What the ring after a setting's title means, and the dot while any change waits, one under the other when they don't fit on a line. */
+    private class Legend(context: Context) : LinearLayout(context) {
+        private val waiting = entry(context, RebuildMark.WAITING, R.string.rebuild_waiting)
+
+        init {
+            setPadding(dp(context, 20), 0, dp(context, 20), dp(context, 12))
+            addView(entry(context, RebuildMark.REQUIRED, R.string.rebuild_required))
+            addView(waiting)
+        }
+
+        fun show(waiting: Boolean) {
+            this.waiting.isVisible = waiting
+        }
+
+        private fun entry(context: Context, mark: RebuildMark, @StringRes words: Int) = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(ImageView(context).apply { setImageDrawable(OptionRows.mark(context, mark)) }, LayoutParams(dp(context, 10), dp(context, 10)).apply { marginEnd = dp(context, 8) })
+            addView(OptionRows.text(context, context.getString(words), com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true))
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val entries = children.filter { it.isVisible }.toList()
+            entries.forEach { it.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED) }
+            val gap = dp(context, 20)
+            val room = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+            val fits = entries.sumOf { it.measuredWidth } + gap * (entries.size - 1) <= room
+            orientation = if (fits) HORIZONTAL else VERTICAL
+            (waiting.layoutParams as LayoutParams).apply {
+                marginStart = if (fits) gap else 0
+                resolveLayoutDirection(layoutDirection)
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
+
+    /**
+     * Discard, a text button, and Rebuild with the number of waiting changes, a filled one, shown while
+     * any wait: in a page's bar before its X, or [floating] over the bottom of the window with a fade
+     * behind them, so the settings scrolling under them don't run into their words.
+     */
+    private inner class QueueButtons(context: Context, private val floating: Boolean) {
+        private val rebuild = MaterialButton(context).apply { setOnClickListener { source.rebuild() } }
+
+        val view = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL or Gravity.END
+            addView(MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
+                setText(R.string.action_discard)
+                setOnClickListener {
+                    source.discard()
+                    refresh()
+                }
+            })
+            addView(rebuild, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginStart = dp(context, 8)
+                marginEnd = if (floating) 0 else dp(context, 4)
+            })
+            if (floating) {
+                setPadding(dp(context, FULL_PAGE.side), dp(context, FADE_DP), dp(context, FULL_PAGE.side), dp(context, FULL_PAGE.side))
+                background = Fade(OptionRows.color(context, SURFACE), dp(context, FADE_DP + FULL_PAGE.side))
+            }
+        }
+
+        init {
+            show(source.waiting)
+        }
+
+        fun show(waiting: Int) {
+            view.isVisible = waiting > 0
+            rebuild.text = view.context.getString(R.string.action_rebuild_count, waiting)
+            if (floating) fullContent?.updatePadding(bottom = dp(view.context, if (waiting > 0) CLEARANCE_DP else FULL_PAGE.side))
+        }
+    }
+
+    /** [color] from clear at the top to solid [height] pixels down, and solid below. */
+    private class Fade(private val color: Int, private val height: Int) : Drawable() {
+        private val paint = Paint()
+
+        override fun onBoundsChange(bounds: Rect) {
+            val clear = ColorUtils.setAlphaComponent(color, 0)
+            val top = bounds.top.toFloat()
+            paint.shader = LinearGradient(0f, top, 0f, top + height, intArrayOf(clear, ColorUtils.setAlphaComponent(color, 240), color), floatArrayOf(0f, 0.7f, 1f), Shader.TileMode.CLAMP)
+        }
+
+        override fun draw(canvas: Canvas) = canvas.drawRect(bounds, paint)
+
+        override fun setAlpha(alpha: Int) = Unit
+
+        override fun setColorFilter(colorFilter: ColorFilter?) = Unit
+
+        @Deprecated("Deprecated in Drawable")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+
+    /** Shrimpl's info notice (docs/SHRIMPL_SPEC.md R3.3), without a button: the settings above it need Shrimpl. */
+    private fun shrimplNotice(context: Context): View = LinearLayout(context).apply {
+        val content = OptionRows.color(context, com.google.android.material.R.attr.colorOnSecondaryContainer)
+        orientation = LinearLayout.HORIZONTAL
+        setPadding(dp(context, 16), dp(context, 12), dp(context, 16), dp(context, 12))
+        background = rounded(context, CARD_RADIUS_DP, com.google.android.material.R.attr.colorSecondaryContainer)
         addView(
-            NestedScrollView(context).apply {
-                isFillViewport = true
-                addView(FrameLayout(context).apply {
-                    val side = dp(context, style.side)
-                    setPadding(side, dp(context, style.contentTop), side, side)
-                    addView(content)
-                })
+            ImageView(context).apply {
+                setImageResource(R.drawable.ic_info)
+                imageTintList = ColorStateList.valueOf(content)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
+            LinearLayout.LayoutParams(dp(context, 24), dp(context, 24)).apply {
+                topMargin = dp(context, 2)
+                marginEnd = dp(context, 12)
+            },
+        )
+        addView(
+            OptionRows.text(context, context.getString(R.string.rebuild_needs_shrimpl), com.google.android.material.R.attr.textAppearanceBodyMedium).apply { setTextColor(content) },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { topMargin = dp(context, 3) },
         )
     }
 
@@ -361,6 +647,13 @@ class AppOptionsPanel(
         /** The page's widest filling the window, as Shrimpl's settings with one pane (docs/SHRIMPL_SPEC.md R3.5). */
         const val PAGE_MAX_WIDTH_DP = 924
 
+        /** How far a page scrolls before its title is fully collapsed, as Shrimpl's. */
+        const val COLLAPSE_DISTANCE_DP = 56
+
+        /** The fade over the floating buttons, and the room a page's end leaves for them: a 48 dp button, 16 dp under and over it. */
+        const val FADE_DP = 56
+        const val CLEARANCE_DP = 80
+
         const val CARD_RADIUS_DP = 28
         const val PANE_RADIUS_DP = 16
 
@@ -369,6 +662,7 @@ class AppOptionsPanel(
         val CONTAINER_HIGH = com.google.android.material.R.attr.colorSurfaceContainerHigh
 
         val HEADLINE_SMALL = com.google.android.material.R.attr.textAppearanceHeadlineSmall
+        val TITLE_LARGE = com.google.android.material.R.attr.textAppearanceTitleLarge
         val HEADLINE_LARGE = com.google.android.material.R.attr.textAppearanceHeadlineLarge
 
         val FULL_PAGE = PageStyle(HEADLINE_LARGE, barHeight = 64, barTop = 0, buttonEdge = 4, titleStart = 16, titleGap = 8, side = 16, contentTop = 12)

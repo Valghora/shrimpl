@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 /**
  * App options (docs/TEMPLATE_SPEC.md T5.8): Ctrl+, opens its categories, Page's Site layout menu (T6.11)
  * comes first and keeps what was chosen, Back goes a level at a time, and it has no context menu switch
- * (T5.5 is set on Shrimpl's edit page). Saving the choice to Shrimpl's edit page (docs/SHRIMPL_SPEC.md R11.9) needs Shrimpl's own build of the app,
+ * (T5.5: the menu is always on). Saving the choice to Shrimpl's edit page (docs/SHRIMPL_SPEC.md R11.9) needs Shrimpl's own build of the app,
  * so it isn't tested here.
  */
 @RunWith(AndroidJUnit4::class)
@@ -97,7 +97,10 @@ class AppOptionsTest {
             answerPermissionPrompt("^allow$", 5_000)
             PageDriver(scenario).loadTestPage()
             openAppOptions(scenario)
-            val names = listOf(R.string.option_section_page, R.string.option_section_blocking, R.string.option_section_menu, R.string.hidden_elements).map(context::getString)
+            val names = listOf(
+                R.string.option_section_general, R.string.option_section_page, R.string.option_section_blocking, R.string.option_section_menu,
+                R.string.option_section_permissions, R.string.option_section_power, R.string.option_section_window,
+            ).map(context::getString)
             val tops = names.map { requireNotNull(device.findObject(By.descStartsWith("$it, "))) { "no $it" }.visibleBounds.top }
             assertEquals("not $names from the top", tops.sorted(), tops)
 

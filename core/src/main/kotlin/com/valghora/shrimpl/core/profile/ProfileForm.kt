@@ -35,7 +35,6 @@ data class ProfileForm(
     val pauseWhenScreenOff: Boolean,
     val pauseOnPowerSave: Boolean,
     val enableMultiWindow: Boolean,
-    val nativeContextMenu: Boolean,
     val adBlocking: AdBlocking,
     val darkMode: DarkMode,
     val hideAppBanners: Boolean,
@@ -51,6 +50,38 @@ data class ProfileForm(
     /** Settings the form doesn't show, carried over from the profile it was made from. */
     val base: Profile,
 ) {
+    /**
+     * This form with what changed [from] one saved form to another, [to], over its own values
+     * (R11.9, R11.11): the settings a web app can change itself. The rest of the edits stay.
+     */
+    fun withChanges(from: ProfileForm, to: ProfileForm): ProfileForm {
+        fun <T> pick(value: (ProfileForm) -> T): T = value(if (value(from) == value(to)) this else to)
+        return copy(
+            name = pick { it.name },
+            startUrl = pick { it.startUrl },
+            internalDomains = pick { it.internalDomains },
+            userAgentMode = pick { it.userAgentMode },
+            headerMode = pick { it.headerMode },
+            darkMode = pick { it.darkMode },
+            pullToRefresh = pick { it.pullToRefresh },
+            adBlocking = pick { it.adBlocking },
+            hideAppBanners = pick { it.hideAppBanners },
+            hiddenElements = pick { it.hiddenElements },
+            allowMicrophone = pick { it.allowMicrophone },
+            allowCamera = pick { it.allowCamera },
+            allowNotifications = pick { it.allowNotifications },
+            allowLocation = pick { it.allowLocation },
+            stayConnected = pick { it.stayConnected },
+            pauseWhenScreenOff = pick { it.pauseWhenScreenOff },
+            pauseOnPowerSave = pick { it.pauseOnPowerSave },
+            enableMultiWindow = pick { it.enableMultiWindow },
+            defaultWidth = pick { it.defaultWidth },
+            defaultHeight = pick { it.defaultHeight },
+            minWidth = pick { it.minWidth },
+            minHeight = pick { it.minHeight },
+        )
+    }
+
     data class Result(val profile: Profile?, val errors: List<FieldError>) {
         fun errorFor(field: String): String? = errors.firstOrNull { it.field == field }?.message
     }
@@ -89,7 +120,6 @@ data class ProfileForm(
             pauseWhenScreenOff = pauseWhenScreenOff,
             pauseOnPowerSave = pauseOnPowerSave,
             enableMultiWindow = enableMultiWindow,
-            nativeContextMenu = nativeContextMenu,
             adBlocking = adBlocking,
             darkMode = darkMode,
             hideAppBanners = hideAppBanners,
@@ -144,7 +174,6 @@ data class ProfileForm(
             pauseWhenScreenOff = profile.pauseWhenScreenOff,
             pauseOnPowerSave = profile.pauseOnPowerSave,
             enableMultiWindow = profile.enableMultiWindow,
-            nativeContextMenu = profile.nativeContextMenu,
             adBlocking = profile.adBlocking,
             darkMode = profile.darkMode,
             hideAppBanners = profile.hideAppBanners,

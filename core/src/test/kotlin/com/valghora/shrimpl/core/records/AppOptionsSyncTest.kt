@@ -4,14 +4,17 @@ import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.profile.ProfileForm
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * What App options sends to Shrimpl (R11.9, T5.8): the Desktop site (T6.11) and Context menu (T5.5)
- * switches, the hidden elements (T5.10), and the live settings (R11.10, T5.9) with ad blocking (T6.19)
- * and dark mode (T6.21), and Pull to refresh (T5.12).
+ * What App options changes at once and sends to Shrimpl ([LiveChanges], R11.9, T5.8), and the live
+ * settings Shrimpl answers with ([LiveSettings], R11.10, T5.9).
  */
 class AppOptionsSyncTest {
     private val profile = Profile(
@@ -22,83 +25,84 @@ class AppOptionsSyncTest {
         iconBackground = "#3367D6",
     )
 
+    /** Every live setting App options can change, each away from [profile]'s. */
+    private val everyChange = LiveChanges(
+        userAgentMode = UaMode.DESKTOP,
+        headerMode = HeaderMode.SYSTEM,
+        darkMode = DarkMode.DARK,
+        pullToRefresh = false,
+        adBlocking = AdBlocking.ADS,
+        hideAppBanners = true,
+        pauseWhenScreenOff = false,
+        pauseOnPowerSave = true,
+        hiddenElements = listOf(HiddenElement("#banner", "Banner")),
+    )
+
     @Test
-    fun desktopSiteOnIsDesktopAndOffIsMobile() {
-        assertEquals(UaMode.DESKTOP, AppOptionsSync.apply(profile, desktopSite = true, linkMenu = null).userAgentMode)
-        assertEquals(UaMode.MOBILE, AppOptionsSync.apply(profile, desktopSite = false, linkMenu = null).userAgentMode)
+    fun everyChangeReachesTheProfileAndNoneNeedsARebuild() {
+        val changed = everyChange.applyTo(profile)
+        assertEquals(UaMode.DESKTOP, changed.userAgentMode)
+        assertEquals(HeaderMode.SYSTEM, changed.headerMode)
+        assertEquals(DarkMode.DARK, changed.darkMode)
+        assertEquals(false, changed.pullToRefresh)
+        assertEquals(AdBlocking.ADS, changed.adBlocking)
+        assertTrue(changed.hideAppBanners)
+        assertFalse(changed.pauseWhenScreenOff)
+        assertTrue(changed.pauseOnPowerSave)
+        assertEquals(everyChange.hiddenElements, changed.hiddenElements)
+        assertFalse(LiveSettings.needsRebuild(profile, changed))
     }
 
     @Test
-    fun theLinkMenuSwitchSetsTheMenu() {
-        assertEquals(true, AppOptionsSync.apply(profile, desktopSite = null, linkMenu = true).nativeContextMenu)
-        assertEquals(false, AppOptionsSync.apply(profile.copy(nativeContextMenu = true), null, linkMenu = false).nativeContextMenu)
+    fun aSettingThatDidntChangeStaysAsItIs() {
+        assertEquals(profile, LiveChanges().applyTo(profile))
+        val changed = everyChange.applyTo(profile)
+        assertEquals(changed, LiveChanges().applyTo(changed))
     }
 
     @Test
-    fun aSwitchNotSentLeavesItsSetting() {
-        assertEquals(profile, AppOptionsSync.apply(profile, desktopSite = null, linkMenu = null))
+    fun newerChangesGoOverOlderOnesAndLeaveTheRest() {
+        val newer = LiveChanges(darkMode = DarkMode.LIGHT, hiddenElements = emptyList())
+        assertEquals(everyChange.copy(darkMode = DarkMode.LIGHT, hiddenElements = emptyList()), everyChange + newer)
+        assertEquals(everyChange, LiveChanges() + everyChange)
+        assertEquals(everyChange, everyChange + LiveChanges())
+    }
+
+    @Test
+    fun changesAreReadBackAsWritten() {
+        assertEquals(everyChange, LiveChanges.decode(everyChange.encode()))
+        assertEquals(LiveChanges(), LiveChanges.decode(null))
+        assertEquals("damaged text is no change", LiveChanges(), LiveChanges.decode("{"))
+        assertEquals("a value this build doesn't know is no change", LiveChanges(), LiveChanges.decode("""{"darkMode":"purple"}"""))
     }
 
     @Test
     fun onlyChangesOutsideTheLiveSettingsNeedARebuild() {
-        val live = profile.copy(userAgentMode = UaMode.DESKTOP, nativeContextMenu = true, pauseWhenScreenOff = false, pauseOnPowerSave = true)
-        assertEquals(false, LiveSettings.needsRebuild(profile, live))
-        assertEquals("Stay connected changes the manifest", true, LiveSettings.needsRebuild(profile, profile.copy(stayConnected = true)))
-        assertEquals(false, LiveSettings.needsRebuild(profile, profile))
-        assertEquals(true, LiveSettings.needsRebuild(profile, profile.copy(name = "Example 2")))
-        assertEquals(true, LiveSettings.needsRebuild(profile, live.copy(headerColor = "#000000")))
+        assertFalse(LiveSettings.needsRebuild(profile, profile))
+        assertFalse(LiveSettings.needsRebuild(profile, profile.copy(headerMode = HeaderMode.CUSTOM, headerColor = "#000000")))
+        assertTrue("Stay connected changes the manifest", LiveSettings.needsRebuild(profile, profile.copy(stayConnected = true)))
+        assertTrue(LiveSettings.needsRebuild(profile, profile.copy(name = "Example 2")))
     }
 
     @Test
     fun liveSettingsRoundTripThroughAProfile() {
-        val settings = LiveSettings(UaMode.MOBILE, nativeContextMenu = true, pauseWhenScreenOff = false, pauseOnPowerSave = true)
+        val settings = LiveSettings.of(everyChange.applyTo(profile).copy(headerColor = "#336699"))
         assertEquals(settings, LiveSettings.of(settings.applyTo(profile)))
+        assertEquals("#336699", settings.applyTo(profile).headerColor)
     }
 
     @Test
-    fun thePanelSetsTheAdBlockingLevelAndDarkModeLive() {
-        assertEquals(AdBlocking.ADS, AppOptionsSync.apply(profile, null, null, AdBlocking.ADS).adBlocking)
-        assertEquals(DarkMode.DARK, AppOptionsSync.apply(profile, null, null, darkMode = DarkMode.DARK).darkMode)
-        assertEquals(DarkMode.LIGHT, AppOptionsSync.apply(profile, null, null).darkMode)
-        assertEquals(false, LiveSettings.needsRebuild(profile, profile.copy(adBlocking = AdBlocking.ADS_AND_TRACKERS)))
-        assertEquals(false, LiveSettings.needsRebuild(profile, profile.copy(darkMode = DarkMode.DARK)))
-        assertEquals(true, AppOptionsSync.apply(profile, null, null, appBanners = true).hideAppBanners)
-        assertEquals(false, AppOptionsSync.apply(profile, null, null).hideAppBanners)
-        assertEquals(false, LiveSettings.needsRebuild(profile, profile.copy(hideAppBanners = true)))
-        val dark = LiveSettings.of(profile).copy(darkMode = DarkMode.DARK, hideAppBanners = true)
-        assertEquals(dark, LiveSettings.of(dark.applyTo(profile)))
+    fun pullToRefreshStaysUnsetUntilChosen() {
+        assertEquals(null, profile.pullToRefresh)
+        assertEquals(null, LiveSettings.of(profile).pullToRefresh)
+        assertEquals(null, LiveChanges(darkMode = DarkMode.DARK).applyTo(profile).pullToRefresh)
     }
 
     @Test
     fun theSiteLayoutReplacesAutoWithThisDevicesLayout() {
         val auto = profile.copy(userAgentMode = UaMode.AUTO)
-        assertEquals(UaMode.DESKTOP, com.valghora.shrimpl.core.profile.ProfileForm.from(auto, largeOrPc = true).userAgentMode)
-        assertEquals(UaMode.MOBILE, com.valghora.shrimpl.core.profile.ProfileForm.from(auto, largeOrPc = false).userAgentMode)
-        val chosen = profile.copy(userAgentMode = UaMode.MOBILE)
-        assertEquals(UaMode.MOBILE, com.valghora.shrimpl.core.profile.ProfileForm.from(chosen, largeOrPc = true).userAgentMode)
-    }
-
-    @Test
-    fun pullToRefreshIsALiveSettingThatStaysUnsetUntilChosen() {
-        assertEquals(null, profile.pullToRefresh)
-        assertEquals(false, AppOptionsSync.apply(profile, null, null, pullToRefresh = false).pullToRefresh)
-        assertEquals(true, AppOptionsSync.apply(profile, null, null, pullToRefresh = true).pullToRefresh)
-        assertEquals("a switch not sent leaves the record's", false, AppOptionsSync.apply(profile.copy(pullToRefresh = false), null, null).pullToRefresh)
-        assertEquals(false, LiveSettings.needsRebuild(profile, profile.copy(pullToRefresh = true)))
-        val off = LiveSettings.of(profile).copy(pullToRefresh = false)
-        assertEquals(off, LiveSettings.of(off.applyTo(profile)))
-        assertEquals(null, LiveSettings.of(profile).pullToRefresh)
-    }
-
-    @Test
-    fun hiddenElementsReplaceTheListAndAreALiveSetting() {
-        val list = listOf(HiddenElement("#banner", "Banner"), HiddenElement(".promo", "Promo"))
-        val withList = profile.copy(hiddenElements = list)
-        assertEquals(list, AppOptionsSync.apply(profile, null, null, hiddenElements = list).hiddenElements)
-        assertEquals(emptyList<HiddenElement>(), AppOptionsSync.apply(withList, null, null, hiddenElements = emptyList()).hiddenElements)
-        assertEquals("a list not sent leaves the record's", list, AppOptionsSync.apply(withList, null, null).hiddenElements)
-        assertEquals(false, LiveSettings.needsRebuild(profile, withList))
-        assertEquals(list, LiveSettings.of(withList).hiddenElements)
-        assertEquals(withList, LiveSettings.of(withList).applyTo(profile))
+        assertEquals(UaMode.DESKTOP, ProfileForm.from(auto, largeOrPc = true).userAgentMode)
+        assertEquals(UaMode.MOBILE, ProfileForm.from(auto, largeOrPc = false).userAgentMode)
+        assertEquals(UaMode.MOBILE, ProfileForm.from(profile.copy(userAgentMode = UaMode.MOBILE), largeOrPc = true).userAgentMode)
     }
 }

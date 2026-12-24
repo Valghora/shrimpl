@@ -62,10 +62,13 @@ import com.valghora.shrimpl.ui.form.ProfileFormFields
 import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlinx.coroutines.launch
 
-/** A web app's settings (docs/SHRIMPL_SPEC.md R2.3): change, save as the next build, uninstall. */
+/**
+ * A web app's settings (docs/SHRIMPL_SPEC.md R2.3): change, save as the next build, uninstall. A
+ * [colorRequest] opens the custom header color's dialog, once for each value (R11.11).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditScreen(appId: String, onBack: () -> Unit) {
+fun EditScreen(appId: String, colorRequest: String? = null, onBack: () -> Unit) {
     val context = LocalContext.current
     val model = viewModel(key = "edit-$appId") { EditViewModel(context.container, appId) }
     val record by model.record.collectAsStateWithLifecycle()
@@ -203,6 +206,7 @@ fun EditScreen(appId: String, onBack: () -> Unit) {
                     bottomInset = padding.calculateBottomPadding(),
                     scrollState = scroll,
                     floatingButton = false,
+                    colorRequest = colorRequest,
                 )
             }
         }

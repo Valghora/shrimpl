@@ -25,7 +25,7 @@ class DesktopWebView @JvmOverloads constructor(
 
     /**
      * Shows the app's context menu at a point in this view, or returns false for the page to have the
-     * press (T5.5). Null when the profile leaves the menu to the site.
+     * press (T5.5). Null leaves the menu to WebView.
      */
     var contextMenuHandler: ((x: Float, y: Float) -> Boolean)? = null
 

@@ -414,8 +414,7 @@ binary translation) on any device.
       Mobile, "Asks for the site's mobile layout"). There is no Auto: a new app gets Desktop on a PC
       or a screen at least 600 dp across and Mobile otherwise, the rule the template's Auto uses
       (T6.12); an app stored with Auto shows that layout and keeps Auto until its page is saved.
-      Context menu (Shrimpl, the default, "Shows Shrimpl's menu on links and images, to copy, open or
-      save them."; Site, "Shows the site's own menu on right-click and long-press.", T5.5); Pull to
+      The context menu is always Shrimpl's (T5.5) and has no setting. Pull to
       refresh, a switch ("Reloads the page when you pull down from its top", T5.12): an app with no
       choice stored, new or existing, shows it off while a mouse or trackpad is connected and on with
       touch alone (pointer precision, as the adaptive guidance decides, never the device type), and is
@@ -431,9 +430,9 @@ binary translation) on any device.
       keeps the values it has.
     - **Window:** Allow multiple windows ("Lets the app open in more than one window", off by
       default), default and minimum window size.
-    - **Permissions:** Microphone, Camera, Notifications and Location, off by default, with no
-      description; one that discovery turned on shows the line naming where that came from, and
-      one it left off shows nothing.
+    - **Permissions:** Microphone ("Lets the site ask to use the microphone"), Camera, Notifications and
+      Location, off by default, described as in the app's own settings (T5.8); one that discovery turned
+      on shows the line naming where that came from instead.
   - Site keyboard shortcuts (`appShortcuts`) are not editable in the form; a profile keeps any it has.
   - Values discovered with low or medium confidence say where they came from (a permission only when
     discovery turned it on); discovery's notes
@@ -755,21 +754,43 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - Recovery (R11.6) reads a web app's template version from its versionName in any of its forms:
     `1.0.0.12` (template 1.0.0, build 12), `1.0.12` (a `major.minor` template) or `19.12`.
 - R11.9 App options changes (docs/TEMPLATE_SPEC.md T5.8) reach the app's record, so its edit page
-  shows them: Site layout sets the user agent to Desktop or Mobile, Ad blocking sets that level, and Hide app banners, Dark mode and Pull to refresh set theirs. Hide element and the app's Hidden elements page (T5.10, T5.11) send the whole list of hidden elements at once, which replaces the record's; only entries the app could have made are kept (the checks of T5.10). A web app sends them to Shrimpl's exported App options provider, which
-  also takes a Context menu change, which only apps from template 1.1.5 or older send. It
+  shows them: Site layout sets the user agent to Desktop or Mobile, and Header color, Dark mode, Pull to
+  refresh, Ad blocking, Hide app banners, Pause when the screen is off and Pause in battery saver set
+  theirs. Hide element and the app's Hidden elements (T5.10, T5.11) send the whole list of hidden elements at
+  once, which replaces the record's; only entries the app could have made are kept (the checks of T5.10). A
+  web app sends them to Shrimpl's exported App options provider. It
   saves a change only for the caller itself: a package of one of its records, signed with the key
   that record names. An edit page that is open takes the new settings at once; with edits of its own,
-  it takes only the panel's settings. The change applies in the app already, so saving it needs no
+  it takes only what the app changed. The change applies in the app already, so saving it needs no
   rebuild.
-- R11.10 Live settings: the Behavior and Power sections (Site layout, Context menu, Pull to refresh,
-  Ad blocking, Hide app banners, Pause when the screen is off, Pause in battery saver) and Hidden
+- R11.10 Live settings: the Behavior and Power sections (Site layout, Pull to refresh,
+  Ad blocking, Hide app banners, Pause when the screen is off, Pause in battery saver), Header color, Custom
+  header color, Hidden
   elements and Dark mode reach an installed app without a rebuild; Pull to refresh is left out of the answer while the
-  record has no choice, so the app follows the input connected (T5.12); Stay connected, which changes the manifest (R7.3), needs one. Apps
-  built before Stay connected require the old Run in background value in the answer, so it is sent as
-  off and those apps pause when hidden. Save stores them in the record
+  record has no choice, so the app follows the input connected (T5.12); Stay connected, which changes the manifest (R7.3), needs one. Older
+  apps require some values in the answer: the old Run in background, sent as off (built before Stay connected,
+  they pause when hidden), and the context menu setting, sent as on (T5.5). Save stores them in the record
   (R2.3); the app asks the same provider for them whenever it comes to the front (docs/TEMPLATE_SPEC.md
   T5.9), and the provider answers only the caller about itself, as in R11.9. Everything else (identity,
-  icon, header color, window, permissions, shortcuts) is in the APK and needs a rebuild.
+  icon, window, permissions, shortcuts) is in the APK and needs a rebuild.
+- R11.11 Pages a web app opens in Shrimpl from its own Settings (docs/TEMPLATE_SPEC.md T5.13), over the screen Shrimpl shows:
+  - The app asks the App options provider, which answers only the caller about itself (R11.9), with a
+    `PendingIntent` the app launches. Shrimpl's activity is reachable by any app (R2.7's launcher entries), so the
+    intent names its page by a random token that opens once and that Shrimpl keeps in memory (`AppScreens`);
+    an intent made up by another app opens nothing.
+  - **Rebuild page:** the build sheet of R3.4 with a step before the others, Confirmation, where it starts and
+    waits. Titled `Rebuild <name>?`, then "Updating <name>…", it says "Save your work in <name>. It
+    closes for the rebuild and opens again when the rebuild is done." until the build ends. Cancel and Rebuild, then
+    Cancel alone, as in R3.4; it keeps one height from the question to the last step. The provider turns
+    down changes that make no valid app (R4.2) or change nothing.
+  - The changes join the app's record as it is by then, and are saved with the installed build, as every
+    update is (R11.3). Cancel closes the page, brings the web app back and changes nothing. A failure also says
+    "<name> keeps its earlier version, and your changes are still waiting in its Settings.", with Close and Try again.
+  - Once installed, Shrimpl opens the app again and the page closes; when Shrimpl isn't in front by then, the
+    page offers Open instead.
+  - The page asked for survives recreation and Shrimpl's process ending; a build doesn't, and it asks again.
+  - **Edit page:** for the icon, and for the custom header color, whose dialog is open. Unsaved edits
+    on an edit page of the same app stay.
 
 ## R12 Repository, CI and releases
 

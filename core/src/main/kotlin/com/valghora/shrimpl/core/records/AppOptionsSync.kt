@@ -4,7 +4,9 @@ import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.profile.Profile
+import kotlinx.serialization.Serializable
 
 /**
  * What a web app's App options panel (docs/TEMPLATE_SPEC.md T5.8) tells the Shrimpl that built it, so
@@ -20,7 +22,10 @@ object AppOptionsSync {
     /** The Desktop site switch (T6.11): on is the Desktop user agent, off is Mobile. */
     const val KEY_DESKTOP_SITE = "desktop_site"
 
-    /** The Context menu switch (T5.5). */
+    /**
+     * The Context menu setting, which is gone: the app's menu is always on (T5.5). Apps built while it
+     * existed read no answer without this key, so Shrimpl still sends it, always true.
+     */
     const val KEY_LINK_MENU = "link_menu"
 
     /** The Ad blocking choice (T6.19), and [LiveSettings.adBlocking], as the [AdBlocking] name. */
@@ -47,6 +52,12 @@ object AppOptionsSync {
      */
     const val KEY_HIDDEN_ELEMENTS = "hidden_elements"
 
+    /** The Header color choice (T3.3), and [LiveSettings.headerMode], as the [HeaderMode] name. */
+    const val KEY_HEADER_MODE = "header_mode"
+
+    /** [LiveSettings.headerColor]; the app shows it and Shrimpl's color dialog sets it. */
+    const val KEY_HEADER_COLOR = "header_color"
+
     /** The path, under the provider's authority, of a list's file (R15.3), followed by the list's id. */
     const val LIST_PATH = "adblock"
 
@@ -65,49 +76,92 @@ object AppOptionsSync {
      */
     const val KEY_KEEP_ALIVE = "keep_alive"
 
-    /** [LiveSettings.pauseWhenScreenOff]; an older Shrimpl doesn't send it. */
+    /** The Pause when the screen is off switch (T8.3), and [LiveSettings.pauseWhenScreenOff]; an older Shrimpl doesn't send it. */
     const val KEY_PAUSE_SCREEN_OFF = "pause_screen_off"
 
-    /** [LiveSettings.pauseOnPowerSave]. */
+    /** The Pause in battery saver switch (T8.3), and [LiveSettings.pauseOnPowerSave]. */
     const val KEY_PAUSE_POWER_SAVE = "pause_power_save"
 
     /**
-     * [profile] with the panel's switches and the hidden elements applied; a null leaves its setting as
-     * it is.
+     * The provider call that asks for Shrimpl's rebuild page (docs/SHRIMPL_SPEC.md R11.11), with the
+     * changes waiting for a rebuild in [KEY_CHANGES]; the answer has the page in [KEY_SCREEN].
      */
-    fun apply(
-        profile: Profile,
-        desktopSite: Boolean?,
-        linkMenu: Boolean?,
-        adBlocking: AdBlocking? = null,
-        darkMode: DarkMode? = null,
-        appBanners: Boolean? = null,
-        hiddenElements: List<HiddenElement>? = null,
-        pullToRefresh: Boolean? = null,
-    ): Profile = profile.copy(
-        userAgentMode = when (desktopSite) {
-            true -> UaMode.DESKTOP
-            false -> UaMode.MOBILE
-            null -> profile.userAgentMode
-        },
-        nativeContextMenu = linkMenu ?: profile.nativeContextMenu,
-        adBlocking = adBlocking ?: profile.adBlocking,
+    const val METHOD_REBUILD = "rebuild"
+
+    /** The changes waiting for a rebuild, as [RebuildChanges.encode] writes them. */
+    const val KEY_CHANGES = "changes"
+
+    /**
+     * The provider call that asks for the app's edit page in Shrimpl (R11.11), for what only Shrimpl can
+     * edit: the icon, and with [KEY_HEADER_COLOR] true the custom header color, whose dialog then opens.
+     */
+    const val METHOD_EDIT = "edit"
+
+    /** The answer's key: the `PendingIntent` that opens the page asked for. */
+    const val KEY_SCREEN = "screen"
+}
+
+/**
+ * What App options changed of the live settings (docs/TEMPLATE_SPEC.md T5.8); a null is unchanged. The
+ * app keeps them until Shrimpl answers, and sends them to it.
+ */
+@Serializable
+data class LiveChanges(
+    val userAgentMode: UaMode? = null,
+    val headerMode: HeaderMode? = null,
+    val darkMode: DarkMode? = null,
+    val pullToRefresh: Boolean? = null,
+    val adBlocking: AdBlocking? = null,
+    val hideAppBanners: Boolean? = null,
+    val pauseWhenScreenOff: Boolean? = null,
+    val pauseOnPowerSave: Boolean? = null,
+    /** What is hidden (T5.10, T5.11): the whole list. */
+    val hiddenElements: List<HiddenElement>? = null,
+) {
+    /** [profile] with these changes. */
+    fun applyTo(profile: Profile): Profile = profile.copy(
+        userAgentMode = userAgentMode ?: profile.userAgentMode,
+        headerMode = headerMode ?: profile.headerMode,
         darkMode = darkMode ?: profile.darkMode,
-        hideAppBanners = appBanners ?: profile.hideAppBanners,
-        hiddenElements = hiddenElements ?: profile.hiddenElements,
         pullToRefresh = pullToRefresh ?: profile.pullToRefresh,
+        adBlocking = adBlocking ?: profile.adBlocking,
+        hideAppBanners = hideAppBanners ?: profile.hideAppBanners,
+        pauseWhenScreenOff = pauseWhenScreenOff ?: profile.pauseWhenScreenOff,
+        pauseOnPowerSave = pauseOnPowerSave ?: profile.pauseOnPowerSave,
+        hiddenElements = hiddenElements ?: profile.hiddenElements,
     )
+
+    /** These changes with [newer] ones over them. */
+    operator fun plus(newer: LiveChanges) = LiveChanges(
+        userAgentMode = newer.userAgentMode ?: userAgentMode,
+        headerMode = newer.headerMode ?: headerMode,
+        darkMode = newer.darkMode ?: darkMode,
+        pullToRefresh = newer.pullToRefresh ?: pullToRefresh,
+        adBlocking = newer.adBlocking ?: adBlocking,
+        hideAppBanners = newer.hideAppBanners ?: hideAppBanners,
+        pauseWhenScreenOff = newer.pauseWhenScreenOff ?: pauseWhenScreenOff,
+        pauseOnPowerSave = newer.pauseOnPowerSave ?: pauseOnPowerSave,
+        hiddenElements = newer.hiddenElements ?: hiddenElements,
+    )
+
+    /** These changes as the app stores them; [decode] reads them back. */
+    fun encode(): String = CHANGES_JSON.encodeToString(serializer(), this)
+
+    companion object {
+        /** What [encode] wrote, or no changes when [text] is null or isn't that. */
+        fun decode(text: String?): LiveChanges = decodeChanges(text, serializer()) ?: LiveChanges()
+    }
 }
 
 /**
  * The settings Shrimpl can change in an installed web app without a rebuild (docs/SHRIMPL_SPEC.md
- * R11.10): the edit page's Behavior section. The app reads them from the profile while it runs, so it
+ * R11.10): the header color, Dark mode, the hidden elements, and the edit page's Behavior and Power
+ * sections without Stay connected. The app reads them from the profile while it runs, so it
  * takes new ones when it comes back to the front (docs/TEMPLATE_SPEC.md T5.9). Everything else lives in
  * the APK (its manifest, resources or the profile read once at start) and needs a rebuild.
  */
 data class LiveSettings(
     val userAgentMode: UaMode,
-    val nativeContextMenu: Boolean,
     val pauseWhenScreenOff: Boolean,
     val pauseOnPowerSave: Boolean,
     val adBlocking: AdBlocking = AdBlocking.OFF,
@@ -116,11 +170,12 @@ data class LiveSettings(
     val hiddenElements: List<HiddenElement> = emptyList(),
     /** Null: no choice yet, so the app follows the input connected (T5.12). */
     val pullToRefresh: Boolean? = null,
+    val headerMode: HeaderMode = HeaderMode.DYNAMIC,
+    val headerColor: String = Profile.DEFAULT_HEADER_COLOR,
 ) {
     /** [profile] with these settings. */
     fun applyTo(profile: Profile): Profile = profile.copy(
         userAgentMode = userAgentMode,
-        nativeContextMenu = nativeContextMenu,
         pauseWhenScreenOff = pauseWhenScreenOff,
         pauseOnPowerSave = pauseOnPowerSave,
         adBlocking = adBlocking,
@@ -128,13 +183,14 @@ data class LiveSettings(
         hideAppBanners = hideAppBanners,
         hiddenElements = hiddenElements,
         pullToRefresh = pullToRefresh,
+        headerMode = headerMode,
+        headerColor = headerColor,
     )
 
     companion object {
         /** [profile]'s live settings. */
         fun of(profile: Profile) = LiveSettings(
             profile.userAgentMode,
-            profile.nativeContextMenu,
             profile.pauseWhenScreenOff,
             profile.pauseOnPowerSave,
             profile.adBlocking,
@@ -142,6 +198,8 @@ data class LiveSettings(
             profile.hideAppBanners,
             profile.hiddenElements,
             profile.pullToRefresh,
+            profile.headerMode,
+            profile.headerColor,
         )
 
         /**

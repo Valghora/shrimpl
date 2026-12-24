@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.valghora.shrimpl.build.WebAppFactory
+import com.valghora.shrimpl.data.AppScreens
 import com.valghora.shrimpl.data.AppSettings
 import com.valghora.shrimpl.data.LauncherIcons
 import com.valghora.shrimpl.data.FilterListSchedule
@@ -62,6 +63,7 @@ class AppContainer(context: Context) {
     /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8). */
     val updates: SelfUpdates? = Store.selfUpdates(context, installers)
     val filterLists = FilterListStore(context)
+    val appScreens = AppScreens()
     val changelogNotes = ChangelogNotes(context, settings, BuildConfig.VERSION_CODE)
 
     /**

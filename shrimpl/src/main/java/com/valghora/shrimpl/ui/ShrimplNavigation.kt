@@ -55,9 +55,12 @@ data object HomeKey : NavKey
 
 // Edit, Create and Settings are detail panes: beside the list on wide windows, full screen otherwise.
 
-/** A web app's settings. */
+/**
+ * A web app's settings. [colorRequest]: the app asked for its custom header color (R11.11), whose dialog
+ * then opens; a value of its own for each time it asks.
+ */
 @Serializable
-data class EditKey(val appId: String) : NavKey
+data class EditKey(val appId: String, val colorRequest: String? = null) : NavKey
 
 /** The configuration page for a new web app. */
 @Serializable
@@ -67,18 +70,16 @@ data object CreateKey : NavKey
 @Serializable
 data object SettingsKey : NavKey
 
-/** App-wide keyboard shortcuts (R1.1, Tier 2 Keyboard_Shortcuts). */
-enum class AppShortcut { NEW_WEB_APP, SETTINGS }
-
 /**
  * Navigation 3 with Material's list-detail scene strategy (adaptive skill step 4): "My Web Apps" is
  * the list pane, and a web app's settings, a new web app or Shrimpl's settings the detail pane, side
  * by side when the window has room and one at a time otherwise. Each entry gets its own saved state
- * and ViewModels.
+ * and ViewModels. [pages]: what keyboard shortcuts (R1.1, Tier 2 Keyboard_Shortcuts), notifications and
+ * web apps open.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun ShrimplNavigation(shortcuts: Flow<AppShortcut>) {
+fun ShrimplNavigation(pages: Flow<NavKey>) {
     val backStack = rememberNavBackStack(HomeKey)
     // R1.1: the list pane is Material's 412 dp, three tiles across as on a phone, and the detail takes
     // the rest; an Extra-large window (a Googlebook's full screen) widens it to four tiles of the same
@@ -104,12 +105,7 @@ fun ShrimplNavigation(shortcuts: Flow<AppShortcut>) {
     val show: (NavKey) -> Unit = { key -> backStack.showDetail(key, replace = currentTwoPane) }
 
     LaunchedEffect(backStack) {
-        shortcuts.collect { shortcut ->
-            when (shortcut) {
-                AppShortcut.NEW_WEB_APP -> show(CreateKey)
-                AppShortcut.SETTINGS -> show(SettingsKey)
-            }
-        }
+        pages.collect { page -> show(page) }
     }
 
     val motion = rememberPageMotion()
@@ -147,10 +143,12 @@ fun ShrimplNavigation(shortcuts: Flow<AppShortcut>) {
                     )
                 }
             }
-            entry<EditKey>(metadata = detailPane) { key ->
+            // One entry for each app, so asking for its header color keeps the page and its unsaved changes.
+            entry<EditKey>(clazzContentKey = { key -> "edit-${key.appId}" }, metadata = { detailPane }) { key ->
                 detailCard {
                     EditScreen(
                         appId = key.appId,
+                        colorRequest = key.colorRequest,
                         onBack = { backStack.remove(key) },
                     )
                 }

@@ -1,0 +1,233 @@
+package com.valghora.shrimpl.webapp
+
+import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
+import android.view.inspector.WindowInspector
+import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.widget.NestedScrollView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import com.valghora.shrimpl.core.AppOption
+import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.records.AppOptionsSync
+import com.valghora.shrimpl.core.records.LiveChanges
+import com.valghora.shrimpl.core.records.RebuildChanges
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The changes waiting for a rebuild (docs/TEMPLATE_SPEC.md T5.13): what waits and is marked, what Discard
+ * and Rebuild do, that closing App options keeps them, the settings' dialogs, and what shows without
+ * Shrimpl. The test stands in for the app around App options, as no Shrimpl built this one.
+ */
+@RunWith(AndroidJUnit4::class)
+class RebuildQueueTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val device = UiDevice.getInstance(instrumentation)
+
+    private val prefs get() = SessionPrefs(context)
+    private val required get() = context.getString(R.string.rebuild_required)
+    private val waiting get() = context.getString(R.string.rebuild_waiting)
+
+    private inner class TestApp : AppOptions.App {
+        val opened = mutableListOf<Pair<String, Bundle>>()
+        var said: Int? = null
+        override val options = AppOption.entries.toList()
+        override val siteLayout = UaMode.MOBILE
+        override val zoom = 100
+        override val pullsToRefresh = true
+        override var shrimplInstalled = true
+        override fun zoomBy(direction: Int) = Unit
+        override fun change(changes: LiveChanges) = Unit
+
+        override fun openShrimpl(method: String, extras: Bundle) {
+            opened += method to extras
+        }
+
+        override fun say(message: Int) {
+            said = message
+        }
+    }
+
+    private val app = TestApp()
+
+    @Before
+    fun forget() {
+        context.deleteSharedPreferences("${WebApp.profile.appId}_session")
+    }
+
+    @After
+    fun restore() {
+        device.executeShellCommand("wm size reset")
+        device.executeShellCommand("wm density reset")
+        forget()
+    }
+
+    /** Shows App options in a phone's window [height] dp tall, runs [block], and closes it. */
+    private fun withOptions(height: Int = 891, block: () -> Unit) {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            answerPermissionPrompt("^allow$", 5_000)
+            device.executeShellCommand("wm density 160")
+            device.executeShellCommand("wm size 411x$height")
+            awaitUntil("the window to be 411 by $height dp") {
+                var size = 0 to 0
+                scenario.onActivity { size = it.window.decorView.width to it.window.decorView.height }
+                size == 411 to height
+            }
+            lateinit var panel: AppOptionsPanel
+            fun show() = scenario.onActivity { panel = AppOptionsPanel(it, AppOptions(it, prefs, app)) {}.also { options -> options.show() } }
+            show()
+            try {
+                block()
+            } finally {
+                scenario.onActivity { panel.dismiss() }
+            }
+        }
+    }
+
+    private fun row(title: Int): UiObject2 = context.getString(title).let { name ->
+        requireNotNull(device.wait(Until.findObject(By.descStartsWith("$name, ")), 10_000)) { "$name isn't on screen" }
+    }
+
+    private fun awaitMark(title: Int, mark: String) = awaitUntil("${context.getString(title)} to say $mark", 10_000) { row(title).contentDescription.endsWith(", $mark") }
+
+    private fun rebuildButton(count: Int) = By.text(context.getString(R.string.action_rebuild_count, count))
+
+    @Test
+    fun changesWaitTogetherUntilDiscardForgetsThem() = withOptions {
+        openAppOptionsCategory(R.string.option_section_permissions)
+        assertTrue("no legend", awaitText(required))
+        assertFalse("something waits already", device.hasObject(By.text(waiting)))
+        row(R.string.option_camera).click()
+        awaitMark(R.string.option_camera, waiting)
+        assertTrue("no Rebuild (1)", device.wait(Until.hasObject(rebuildButton(1)), 10_000))
+        assertTrue("the legend has no dot", awaitText(waiting))
+        row(R.string.option_location).click()
+        assertTrue("no Rebuild (2)", device.wait(Until.hasObject(rebuildButton(2)), 10_000))
+
+        // Set back to what the build has, it waits no more.
+        row(R.string.option_camera).click()
+        awaitMark(R.string.option_camera, required)
+        assertTrue("Rebuild still counts it", device.wait(Until.hasObject(rebuildButton(1)), 10_000))
+
+        device.pressBack()
+        awaitMark(R.string.option_section_permissions, waiting)
+        assertFalse("Power is marked", row(R.string.option_section_power).contentDescription.endsWith(waiting))
+        assertEquals(RebuildChanges(allowLocation = !WebApp.profile.allowLocation), prefs.waiting)
+
+        tapText(context.getString(R.string.action_discard))
+        assertTrue("Rebuild stayed", device.wait(Until.gone(rebuildButton(1)), 10_000))
+        assertFalse("Discard stayed", device.hasObject(By.text(context.getString(R.string.action_discard))))
+        assertEquals(RebuildChanges(), prefs.waiting)
+    }
+
+    @Test
+    fun closingAppOptionsKeepsTheChangesAndRebuildHandsThemToShrimpl() {
+        val changes = RebuildChanges(name = "Another name", stayConnected = !WebApp.profile.stayConnected)
+        withOptions {
+            openAppOptionsCategory(R.string.option_section_power)
+            row(R.string.option_stay_connected).click()
+            device.pressBack()
+            openAppOptionsCategory(R.string.option_section_general)
+            row(R.string.option_name).click()
+            requireNotNull(device.wait(Until.findObject(By.clazz(android.widget.EditText::class.java)), 10_000)) { "no field" }.text = "Another name"
+            tapText(context.getString(R.string.action_okay))
+            awaitMark(R.string.option_name, waiting)
+            assertTrue("the row doesn't show the new name", row(R.string.option_name).contentDescription.contains("Another name"))
+        }
+        assertEquals("closing App options lost them", changes, prefs.waiting)
+        withOptions {
+            requireNotNull(device.wait(Until.findObject(rebuildButton(2)), 10_000)) { "no Rebuild (2)" }.click()
+            awaitUntil("Shrimpl to be asked", 10_000) { app.opened.isNotEmpty() }
+            val (method, extras) = app.opened.single()
+            assertEquals(AppOptionsSync.METHOD_REBUILD, method)
+            assertEquals(changes, RebuildChanges.decode(extras.getString(AppOptionsSync.KEY_CHANGES)))
+        }
+    }
+
+    @Test
+    fun anErrorShowsInItsRowAndHoldsTheRebuildBack() = withOptions {
+        openAppOptionsCategory(R.string.option_section_general)
+        row(R.string.option_name).click()
+        requireNotNull(device.wait(Until.findObject(By.clazz(android.widget.EditText::class.java)), 10_000)) { "no field" }.text = " "
+        tapText(context.getString(R.string.action_okay))
+        assertTrue("the row doesn't say what is wrong", awaitText("must not be empty"))
+        requireNotNull(device.wait(Until.findObject(rebuildButton(1)), 10_000)) { "no Rebuild (1)" }.click()
+        awaitUntil("a message", 10_000) { app.said == R.string.rebuild_fix_settings }
+        assertTrue("Shrimpl was asked all the same", app.opened.isEmpty())
+    }
+
+    @Test
+    fun withoutShrimplWhatNeedsARebuildIsOffAndSaysWhy() {
+        app.shrimplInstalled = false
+        prefs.waiting = RebuildChanges(allowCamera = !WebApp.profile.allowCamera)
+        withOptions {
+            awaitMark(R.string.option_section_permissions, waiting)
+            openAppOptionsCategory(R.string.option_section_permissions)
+            assertTrue("no notice", awaitText(context.getString(R.string.rebuild_needs_shrimpl)))
+            assertFalse("Microphone can be changed", row(R.string.option_microphone).isEnabled)
+            assertFalse("Rebuild shows", device.hasObject(rebuildButton(1)))
+            device.pressBack()
+            openAppOptionsCategory(R.string.option_section_blocking)
+            assertTrue("Hide app banners is off too", row(R.string.option_app_banners).isEnabled)
+            assertFalse("the notice shows where nothing needs Shrimpl", device.hasObject(By.text(context.getString(R.string.rebuild_needs_shrimpl))))
+        }
+    }
+
+    @Test
+    fun theTitleShrinksAsThePageScrolls() = withOptions(height = 480) {
+        openAppOptionsCategory(R.string.option_section_page)
+        val name = context.getString(R.string.option_section_page)
+        // The categories have a row of the same name; only a page's title is a heading.
+        fun find() = find { it is TextView && it.text.toString() == name && ViewCompat.isAccessibilityHeading(it) } as TextView?
+        awaitUntil("the page's title", 10_000) { find() != null }
+        fun title() = requireNotNull(find()) { "no title" }
+        val large = title().textSize
+        val center = title().let { it.top + it.height / 2f }
+        val scroll = requireNotNull(find { it is NestedScrollView }) as NestedScrollView
+        instrumentation.runOnMainSync { scroll.scrollTo(0, 56) }
+        instrumentation.waitForIdleSync()
+        assertEquals("not Shrimpl's sizes", 32f to 22f, large to title().textSize)
+        assertEquals("the title moved", center, title().let { it.top + it.height / 2f }, 1f)
+    }
+
+    /** The view of App options' window, the last one opened, that [matches], if any; found on the main thread, which may be turning a page. */
+    private fun find(matches: (View) -> Boolean): View? {
+        fun View.first(): View? = if (matches(this)) this else (this as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { group.getChildAt(it).first() } }
+        var found: View? = null
+        instrumentation.runOnMainSync { found = WindowInspector.getGlobalWindowViews().last().first() }
+        return found
+    }
+
+    @Test
+    fun theHeaderColorOpensShrimplOnlyWhenItIsCustom() {
+        withOptions {
+            openAppOptionsCategory(R.string.option_section_page)
+            assertFalse("the color can be picked with another header", row(R.string.option_custom_header).isEnabled)
+            assertNull(app.said)
+        }
+        withProfile(WebApp.profile.copy(headerMode = com.valghora.shrimpl.core.profile.HeaderMode.CUSTOM)) {
+            withOptions {
+                openAppOptionsCategory(R.string.option_section_page)
+                row(R.string.option_custom_header).click()
+                awaitUntil("Shrimpl to be asked", 10_000) { app.opened.isNotEmpty() }
+                assertEquals(AppOptionsSync.METHOD_EDIT, app.opened.single().first)
+                assertTrue(app.opened.single().second.getBoolean(AppOptionsSync.KEY_HEADER_COLOR))
+            }
+        }
+    }
+}

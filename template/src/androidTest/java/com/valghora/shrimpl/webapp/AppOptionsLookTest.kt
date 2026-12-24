@@ -29,9 +29,16 @@ class AppOptionsLookTest {
     private val device = UiDevice.getInstance(instrumentation)
 
     private val categories = listOf(
-        OptionCategory("First", R.drawable.ic_section_page, "One", listOf(OptionSwitch("Switch", "Says what it does", true) {})),
-        OptionCategory("Second", R.drawable.ic_section_blocking, "Two", listOf(OptionSwitch("Other", "Says something else", false) {})),
+        OptionCategory("First", R.drawable.ic_section_page, "One", listOf(OptionSwitch(OptionLabel("Switch", "Says what it does"), true) {})),
+        OptionCategory("Second", R.drawable.ic_section_blocking, "Two", listOf(OptionSwitch(OptionLabel("Other", "Says something else"), false) {})),
     )
+
+    private val source = object : OptionsSource {
+        override fun categories() = categories
+        override val waiting = 0
+        override fun discard() = Unit
+        override fun rebuild() = Unit
+    }
 
     @After
     fun restoreTheDisplay() {
@@ -57,7 +64,7 @@ class AppOptionsLookTest {
             answerPermissionPrompt("^allow$", 5_000)
             resize(scenario, width, height)
             lateinit var panel: AppOptionsPanel
-            scenario.onActivity { panel = AppOptionsPanel(it, { categories }) {}.also { options -> options.show() } }
+            scenario.onActivity { panel = AppOptionsPanel(it, source) {}.also { options -> options.show() } }
             try {
                 awaitRow("First, One")
                 block(scenario, panel)

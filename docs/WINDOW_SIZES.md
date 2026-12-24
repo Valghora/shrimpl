@@ -61,6 +61,8 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | Two panes: border and divider | 16 and 24, in the lighter color; the panes are darker cards with 16 corners, as Shrimpl's are | `PANE_BORDER_DP`, `PANE_GAP_DP`, `PANE_RADIUS_DP` |
 | Two panes: categories | 328 wide; the settings take the other 656 | `CATEGORIES_WIDTH_DP` |
 | Filling the window | the page is at most 924 wide, 16 side margins, as Shrimpl's | `PAGE_MAX_WIDTH_DP` |
+| Filling the window: the title | shrinks from 32 to 22 sp over the first 56 of scrolling, as Shrimpl's | `COLLAPSE_DISTANCE_DP` |
+| Filling the window: Rebuild and Discard | float at the bottom end; the page fades out over the last 56 above them and scrolls 80 clear | `FADE_DP`, `CLEARANCE_DP` |
 
 `OptionsLayout` in `:core` picks the layout from the window's width and height; the other sizes are in
 `template/src/main/java/com/valghora/shrimpl/webapp/AppOptionsPanel.kt`.

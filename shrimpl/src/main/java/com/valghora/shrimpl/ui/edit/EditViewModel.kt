@@ -79,8 +79,8 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     init {
-        // R11.9: the app's App options panel can change its record while this page is open. Unedited,
-        // the page shows the new settings; with edits of its own, the page takes just the panel's.
+        // R11.9, R11.11: the app's own settings can change its record while this page is open. Unedited,
+        // the page shows the new settings; with edits of its own, it takes just the ones that changed.
         viewModelScope.launch {
             container.store.records.collect { records ->
                 val shown = _record.value ?: return@collect
@@ -92,21 +92,9 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
                 if (saved == shown) return@collect
                 val draft = _draft.value
                 _record.value = saved
-                _draft.value = if (draft == null || draft == draftOf(shown)) {
-                    draftOf(saved)
-                } else {
-                    draft.copy(
-                        form = draft.form.copy(
-                            userAgentMode = saved.profile.userAgentMode,
-                            nativeContextMenu = saved.profile.nativeContextMenu,
-                            adBlocking = saved.profile.adBlocking,
-                            darkMode = saved.profile.darkMode,
-                            hideAppBanners = saved.profile.hideAppBanners,
-                            pullToRefresh = saved.profile.pullToRefresh,
-                            hiddenElements = saved.profile.hiddenElements,
-                        ),
-                    )
-                }
+                val before = draftOf(shown)
+                val now = draftOf(saved)
+                _draft.value = if (draft == null || draft == before) now else draft.copy(form = draft.form.withChanges(before.form, now.form))
             }
         }
     }

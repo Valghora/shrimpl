@@ -85,7 +85,8 @@ import com.valghora.shrimpl.ui.icons.IconTiles
  * [floatingButton] (Create) never covers. [bottomInset] (the navigation
  * bar) is added inside the scroll, so the form scrolls behind the bar and ends above it.
  * [storedVersion] names the saved record [storedImage] reads from (Edit), so icon previews of
- * another app or an earlier save aren't reused.
+ * another app or an earlier save aren't reused. [colorRequest] opens the custom header color's dialog
+ * (R11.11), once for each value.
  */
 @Composable
 fun ProfileFormFields(
@@ -99,6 +100,7 @@ fun ProfileFormFields(
     bottomInset: Dp = 0.dp,
     scrollState: ScrollState = rememberScrollState(),
     floatingButton: Boolean = true,
+    colorRequest: String? = null,
 ) {
     val form = draft.form
     // Validating parses every field: once per change to the form, not on every recomposition.
@@ -120,9 +122,9 @@ fun ProfileFormFields(
         )
         icon()
         AppearanceSection(
-            form.headerMode, form.headerColor, draft.siteColors.headerOrDefault, error("headerColor"), form.darkMode, form.hiddenElements, update,
+            form.headerMode, form.headerColor, draft.siteColors.headerOrDefault, error("headerColor"), form.darkMode, form.hiddenElements, colorRequest, update,
         )
-        BehaviorSection(form.userAgentMode, form.nativeContextMenu, form.pullToRefresh, form.adBlocking, form.hideAppBanners, update)
+        BehaviorSection(form.userAgentMode, form.pullToRefresh, form.adBlocking, form.hideAppBanners, update)
         PowerSection(form.stayConnected, form.pauseWhenScreenOff, form.pauseOnPowerSave, update)
         WindowSection(
             form.enableMultiWindow, form.defaultWidth, form.defaultHeight, form.minWidth, form.minHeight,
@@ -281,13 +283,22 @@ private fun PermissionsSection(
     update: FormUpdate,
 ) {
     SettingsSection(stringResource(R.string.section_permissions), R.drawable.ic_section_permissions) {
-        SwitchItem(stringResource(R.string.field_microphone), microphone, { on -> update { it.copy(allowMicrophone = on) } }, hint = microphoneHint)
-        SwitchItem(stringResource(R.string.field_camera), camera, { on -> update { it.copy(allowCamera = on) } }, hint = cameraHint)
+        SwitchItem(
+            stringResource(R.string.field_microphone), microphone, { on -> update { it.copy(allowMicrophone = on) } },
+            summary = stringResource(R.string.field_microphone_detail), hint = microphoneHint,
+        )
+        SwitchItem(
+            stringResource(R.string.field_camera), camera, { on -> update { it.copy(allowCamera = on) } },
+            summary = stringResource(R.string.field_camera_detail), hint = cameraHint,
+        )
         SwitchItem(
             stringResource(R.string.field_notifications), notifications, { on -> update { it.copy(allowNotifications = on) } },
-            hint = notificationsHint,
+            summary = stringResource(R.string.field_notifications_detail), hint = notificationsHint,
         )
-        SwitchItem(stringResource(R.string.field_location), location, { on -> update { it.copy(allowLocation = on) } }, hint = locationHint)
+        SwitchItem(
+            stringResource(R.string.field_location), location, { on -> update { it.copy(allowLocation = on) } },
+            summary = stringResource(R.string.field_location_detail), hint = locationHint,
+        )
     }
 }
 
@@ -301,6 +312,7 @@ private fun AppearanceSection(
     headerColorError: String?,
     darkMode: DarkMode,
     hiddenElements: List<HiddenElement>,
+    colorRequest: String?,
     update: FormUpdate,
 ) {
     SettingsSection(stringResource(R.string.section_appearance), R.drawable.ic_section_appearance) {
@@ -326,6 +338,7 @@ private fun AppearanceSection(
             reset = siteHeaderColor,
             enabled = headerMode == HeaderMode.CUSTOM,
             disabledSummary = stringResource(R.string.field_custom_header_needs),
+            request = colorRequest,
         )
         // T6.21: one switch, for the site alone and apart from the device's theme.
         SwitchItem(
@@ -339,11 +352,10 @@ private fun AppearanceSection(
     }
 }
 
-/** The Behavior section: the user agent, the native context menu, pull to refresh, ad blocking and app banners. */
+/** The Behavior section: the user agent, pull to refresh, ad blocking and app banners. */
 @Composable
 private fun BehaviorSection(
     userAgentMode: UaMode,
-    nativeContextMenu: Boolean,
     pullToRefresh: Boolean?,
     adBlocking: AdBlocking,
     hideAppBanners: Boolean,
@@ -360,14 +372,6 @@ private fun BehaviorSection(
             ),
             { mode -> update { it.copy(userAgentMode = mode) } },
             summary = stringResource(if (userAgentMode == UaMode.MOBILE) R.string.ua_mobile_detail else R.string.ua_desktop_detail),
-        )
-        // Whose menu a long press or right-click opens on a link or image: Shrimpl's or the site's.
-        DropdownItem(
-            stringResource(R.string.field_context_menu),
-            nativeContextMenu,
-            listOf(true to stringResource(R.string.context_menu_shrimpl), false to stringResource(R.string.context_menu_site)),
-            { native -> update { it.copy(nativeContextMenu = native) } },
-            summary = stringResource(if (nativeContextMenu) R.string.context_menu_shrimpl_detail else R.string.context_menu_site_detail),
         )
         // T5.12: with no choice yet the switch shows what the app does with the input connected, off
         // with a mouse or trackpad and on with touch alone; the choice is stored only once the user flips it.
@@ -486,8 +490,10 @@ private fun ColorItem(
     enabled: Boolean = true,
     /** What a disabled item says in place of its value: what to change above to use it (R1.6). */
     disabledSummary: String? = null,
+    /** Opens the dialog, once for each value (R11.11). */
+    request: String? = null,
 ) {
-    var editing by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable(request) { mutableStateOf(request != null) }
     SettingsItem(
         title = title,
         summary = when {

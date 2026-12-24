@@ -45,15 +45,15 @@ object ProfileCodec {
      * Upgrades fields older profiles wrote; anything else is returned unchanged. Before header modes
      * there was only `headerColor`: `"system"`, or a color that was always used; those get the matching
      * `headerMode`. Before Stay connected there was `keepAliveWhenHidden`, which is dropped: those apps
-     * pause when hidden (T8.5).
+     * pause when hidden (T8.5). `nativeContextMenu` is dropped too: the app's menu is always on (T5.5).
      */
     fun upgrade(element: JsonElement): JsonElement {
         if (element !is JsonObject) return element
-        val current = if (KEEP_ALIVE in element) JsonObject(element - KEEP_ALIVE) else element
-        return upgradeHeader(current)
+        return upgradeHeader(JsonObject(element - DROPPED))
     }
 
-    private const val KEEP_ALIVE = "keepAliveWhenHidden"
+    /** Fields that no longer exist. */
+    private val DROPPED = setOf("keepAliveWhenHidden", "nativeContextMenu")
 
     private fun upgradeHeader(element: JsonObject): JsonObject {
         if ("headerMode" in element) return element

@@ -25,6 +25,9 @@ import kotlinx.coroutines.withContext
 
 /** What the build sheet shows (docs/SHRIMPL_SPEC.md R3.4). */
 sealed interface BuildState {
+    /** The rebuild page's first step (R11.11): it asks whether to rebuild [name]. */
+    data class Confirming(val name: String) : BuildState
+
     /**
      * Building [name], as a new app, an update or a reinstall ([kind]). [batch]: which app of an
      * Update all or Fix all it is; null for a single build. [uninstalling]: for Fix (R11.7), whether
@@ -62,6 +65,8 @@ sealed interface BuildState {
         val offerSystemInstaller: Boolean,
         val otherKey: Boolean = false,
         val canFix: Boolean = false,
+        /** The app's name. */
+        val name: String? = null,
     ) : BuildState
 }
 
@@ -255,6 +260,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
                     offerSystemInstaller,
                     otherKey = otherKey,
                     canFix = otherKey && failedItem?.request?.existing != null,
+                    name = batchFailed.first().first,
                 )
                 else -> null
             }

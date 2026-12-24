@@ -55,6 +55,19 @@ class RecordsAndFormTest {
         assertFalse(draft.hashCode() == draft.copy(siteColors = SiteColors()).hashCode())
     }
 
+    /** R11.9: what the web app changed joins the form being edited; what was being edited, and the app didn't change, stays. */
+    @Test
+    fun theAppsOwnChangesJoinAnOpenForm() {
+        val saved = ProfileForm.from(profile)
+        val editing = saved.copy(name = "Being typed", allowCamera = !saved.allowCamera, minWidth = "777")
+        val changed = saved.copy(name = "From the app", stayConnected = !saved.stayConnected, headerMode = HeaderMode.CUSTOM)
+        assertEquals(
+            editing.copy(name = "From the app", stayConnected = changed.stayConnected, headerMode = HeaderMode.CUSTOM),
+            editing.withChanges(saved, changed),
+        )
+        assertEquals(editing, editing.withChanges(saved, saved))
+    }
+
     @Test
     fun recordRoundTripAndBuildNumbers() {
         val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100)

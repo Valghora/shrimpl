@@ -2,6 +2,7 @@ package com.valghora.shrimpl.data
 
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.Context
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
@@ -11,10 +12,15 @@ import android.os.ParcelFileDescriptor
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
+import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.FilterList
 import com.valghora.shrimpl.core.adblock.HiddenElements
+import com.valghora.shrimpl.core.profile.HeaderMode
+import com.valghora.shrimpl.core.profile.ProfileValidator
 import com.valghora.shrimpl.core.records.AppOptionsSync
+import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.core.records.LiveSettings
+import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.WebAppRecord
 import java.io.FileNotFoundException
 import kotlinx.coroutines.runBlocking
@@ -22,8 +28,8 @@ import kotlinx.coroutines.runBlocking
 /**
  * A web app's link to the Shrimpl that built it: it saves what the app's App options panel changed to
  * the app's record, so its edit page shows it (docs/SHRIMPL_SPEC.md R11.9), answers the app's live
- * settings, so a change saved on the edit page reaches it without a rebuild (R11.10), and hands it the
- * ad blocking lists it uses (R15.3). The provider is
+ * settings, so a change saved on the edit page reaches it without a rebuild (R11.10), hands it the
+ * ad blocking lists it uses (R15.3), and opens its rebuild and edit pages (R11.11). The provider is
  * exported, so it answers only the caller itself, about itself: a package of one of Shrimpl's records,
  * signed with the key that record was built with (android-permissions-security skill). It holds no
  * data; [call] is its only entry point.
@@ -34,6 +40,8 @@ class AppOptionsProvider : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? = when (method) {
         AppOptionsSync.METHOD -> extras?.let(::saveOptions)
         AppOptionsSync.METHOD_SETTINGS -> liveSettings()
+        AppOptionsSync.METHOD_REBUILD -> rebuildScreen(RebuildChanges.decode(extras?.getString(AppOptionsSync.KEY_CHANGES)))
+        AppOptionsSync.METHOD_EDIT -> editScreen(headerColor = extras?.getBoolean(AppOptionsSync.KEY_HEADER_COLOR) == true)
         else -> null
     }
 
@@ -44,7 +52,8 @@ class AppOptionsProvider : ContentProvider() {
         val settings = LiveSettings.of(record.profile)
         return Bundle().apply {
             putString(AppOptionsSync.KEY_USER_AGENT_MODE, settings.userAgentMode.name)
-            putBoolean(AppOptionsSync.KEY_LINK_MENU, settings.nativeContextMenu)
+            // Always on now (T5.5). An app built while it was a setting takes no answer without it.
+            putBoolean(AppOptionsSync.KEY_LINK_MENU, true)
             putBoolean(AppOptionsSync.KEY_KEEP_ALIVE, false)
             putBoolean(AppOptionsSync.KEY_PAUSE_SCREEN_OFF, settings.pauseWhenScreenOff)
             putBoolean(AppOptionsSync.KEY_PAUSE_POWER_SAVE, settings.pauseOnPowerSave)
@@ -53,6 +62,8 @@ class AppOptionsProvider : ContentProvider() {
             putBoolean(AppOptionsSync.KEY_APP_BANNERS, settings.hideAppBanners)
             // T5.12: left out until the user chooses, so the app follows the input connected.
             settings.pullToRefresh?.let { putBoolean(AppOptionsSync.KEY_PULL_TO_REFRESH, it) }
+            putString(AppOptionsSync.KEY_HEADER_MODE, settings.headerMode.name)
+            putString(AppOptionsSync.KEY_HEADER_COLOR, settings.headerColor)
             putString(AppOptionsSync.KEY_HIDDEN_ELEMENTS, HiddenElements.encode(settings.hiddenElements))
             // R15.3: the version of each list the app's settings use; 0 until Shrimpl has a copy.
             FilterList.forSettings(settings.adBlocking, settings.hideAppBanners).forEach { list ->
@@ -81,15 +92,19 @@ class AppOptionsProvider : ContentProvider() {
         val context = context ?: return null
         val store = context.container.store
         val record = callerRecord(store.records.value) ?: return saved(false)
-        val desktopSite = extras.flag(AppOptionsSync.KEY_DESKTOP_SITE)
-        val linkMenu = extras.flag(AppOptionsSync.KEY_LINK_MENU)
-        val adBlocking = extras.getString(AppOptionsSync.KEY_AD_BLOCKING)?.let { name -> AdBlocking.entries.firstOrNull { it.name == name } }
-        val darkMode = extras.getString(AppOptionsSync.KEY_DARK_MODE)?.let { name -> DarkMode.entries.firstOrNull { it.name == name } }
-        val appBanners = extras.flag(AppOptionsSync.KEY_APP_BANNERS)
-        val pullToRefresh = extras.flag(AppOptionsSync.KEY_PULL_TO_REFRESH)
-        // T5.10: decode keeps only entries the app could have made, so a caller can't store anything else.
-        val hiddenElements = extras.getString(AppOptionsSync.KEY_HIDDEN_ELEMENTS)?.let(HiddenElements::decode)
-        val profile = AppOptionsSync.apply(record.profile, desktopSite, linkMenu, adBlocking, darkMode, appBanners, hiddenElements, pullToRefresh)
+        val changes = LiveChanges(
+            userAgentMode = extras.flag(AppOptionsSync.KEY_DESKTOP_SITE)?.let { if (it) UaMode.DESKTOP else UaMode.MOBILE },
+            headerMode = extras.choice<HeaderMode>(AppOptionsSync.KEY_HEADER_MODE),
+            darkMode = extras.choice<DarkMode>(AppOptionsSync.KEY_DARK_MODE),
+            pullToRefresh = extras.flag(AppOptionsSync.KEY_PULL_TO_REFRESH),
+            adBlocking = extras.choice<AdBlocking>(AppOptionsSync.KEY_AD_BLOCKING),
+            hideAppBanners = extras.flag(AppOptionsSync.KEY_APP_BANNERS),
+            pauseWhenScreenOff = extras.flag(AppOptionsSync.KEY_PAUSE_SCREEN_OFF),
+            pauseOnPowerSave = extras.flag(AppOptionsSync.KEY_PAUSE_POWER_SAVE),
+            // T5.10: decode keeps only entries the app could have made, so a caller can't store anything else.
+            hiddenElements = extras.getString(AppOptionsSync.KEY_HIDDEN_ELEMENTS)?.let(HiddenElements::decode),
+        )
+        val profile = changes.applyTo(record.profile)
         if (profile != record.profile) {
             // A binder thread: blocking it for one small atomic write is fine, and the web app waits off
             // its main thread.
@@ -97,6 +112,25 @@ class AppOptionsProvider : ContentProvider() {
         }
         return saved(true)
     }
+
+    /** The rebuild page for the caller with its [changes] (R11.11), or null when they change nothing or make no valid app. */
+    private fun rebuildScreen(changes: RebuildChanges?): Bundle? {
+        val context = context ?: return null
+        val record = callerRecord(context.container.store.records.value) ?: return null
+        if (changes == null || changes.options.isEmpty()) return null
+        if (ProfileValidator.validate(changes.applyTo(record.profile)).isNotEmpty()) return null
+        return screen(context, AppScreen.Rebuild(record.appId, changes))
+    }
+
+    /** The caller's edit page (R11.11). */
+    private fun editScreen(headerColor: Boolean): Bundle? {
+        val context = context ?: return null
+        val record = callerRecord(context.container.store.records.value) ?: return null
+        return screen(context, AppScreen.Edit(record.appId, headerColor))
+    }
+
+    private fun screen(context: Context, screen: AppScreen) =
+        Bundle().apply { putParcelable(AppOptionsSync.KEY_SCREEN, context.container.appScreens.pendingIntent(context, screen)) }
 
     /** The answer to [saveOptions]: whether this Shrimpl built the caller and saved the change. */
     private fun saved(value: Boolean) = Bundle().apply { putBoolean(AppOptionsSync.KEY_SAVED, value) }
@@ -118,6 +152,9 @@ class AppOptionsProvider : ContentProvider() {
         }
         return record.takeIf { InstalledApps.signerFingerprint(info) == it.signerFingerprint }
     }
+
+    /** The value [key] names, or null when it names none of [T]'s. */
+    private inline fun <reified T : Enum<T>> Bundle.choice(key: String): T? = getString(key)?.let { name -> enumValues<T>().firstOrNull { it.name == name } }
 
     private fun Bundle.flag(key: String): Boolean? = if (containsKey(key)) getBoolean(key) else null
 

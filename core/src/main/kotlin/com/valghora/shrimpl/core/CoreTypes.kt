@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.core
 
-import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.records.LiveChanges
+import com.valghora.shrimpl.core.records.RebuildChanges
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -78,23 +79,37 @@ enum class MenuAction { APP_OPTIONS, COPY_LINK, OPEN_LINK, SAVE_IMAGE, HIDE_ELEM
 
 /**
  * One of App options' settings (T5.8), in the order they show, with its category; HIDDEN_ELEMENTS stands
- * for the list of what the user hid (T5.11).
+ * for the list of what the user hid (T5.11). [rebuild]: a change waits until the app is rebuilt (T5.13);
+ * the others apply at once.
  */
-enum class AppOption(val group: AppOptionGroup) {
+enum class AppOption(val group: AppOptionGroup, val rebuild: Boolean = false) {
+    NAME(AppOptionGroup.GENERAL, rebuild = true),
+    ADDRESS(AppOptionGroup.GENERAL, rebuild = true),
+    DOMAINS(AppOptionGroup.GENERAL, rebuild = true),
+    ICON(AppOptionGroup.GENERAL, rebuild = true),
     SITE_LAYOUT(AppOptionGroup.PAGE),
     ZOOM(AppOptionGroup.PAGE),
+    HEADER_COLOR(AppOptionGroup.PAGE),
+    CUSTOM_HEADER_COLOR(AppOptionGroup.PAGE),
     DARK_MODE(AppOptionGroup.PAGE),
     PULL_TO_REFRESH(AppOptionGroup.PAGE),
     AD_BLOCKING(AppOptionGroup.BLOCKING),
     APP_BANNERS(AppOptionGroup.BLOCKING),
-    HIDDEN_ELEMENTS(AppOptionGroup.HIDDEN_ELEMENTS),
+    HIDDEN_ELEMENTS(AppOptionGroup.BLOCKING),
+    MICROPHONE(AppOptionGroup.PERMISSIONS, rebuild = true),
+    CAMERA(AppOptionGroup.PERMISSIONS, rebuild = true),
+    NOTIFICATIONS(AppOptionGroup.PERMISSIONS, rebuild = true),
+    LOCATION(AppOptionGroup.PERMISSIONS, rebuild = true),
+    STAY_CONNECTED(AppOptionGroup.POWER, rebuild = true),
+    PAUSE_SCREEN_OFF(AppOptionGroup.POWER),
+    PAUSE_POWER_SAVE(AppOptionGroup.POWER),
+    MULTI_WINDOW(AppOptionGroup.WINDOW, rebuild = true),
+    DEFAULT_WINDOW(AppOptionGroup.WINDOW, rebuild = true),
+    MIN_WINDOW(AppOptionGroup.WINDOW, rebuild = true),
 }
 
-/**
- * App options' categories, in order (T5.8): how the page shows, what it blocks, the context menu, which has
- * no settings, and what the user hid (T5.11).
- */
-enum class AppOptionGroup { PAGE, BLOCKING, MENU, HIDDEN_ELEMENTS }
+/** App options' categories, in order (T5.8). MENU has no settings yet. */
+enum class AppOptionGroup { GENERAL, PAGE, BLOCKING, MENU, PERMISSIONS, POWER, WINDOW }
 
 /** A change of the workspace's wake state (T8.3); NONE when nothing changed. */
 enum class WakeEvent { SLEEP, WAKE, NONE }
@@ -132,35 +147,23 @@ interface UaStore {
     var learnedDesktop: Boolean
 }
 
-/** What the App options panel's other switches changed (T5.8); null is the profile's setting. */
+/** What App options keeps between launches (T5.8). */
 interface OptionStore {
-    /** The Ad blocking choice (T6.19): the level it set. */
-    var adBlockingChoice: AdBlocking?
+    /** The live settings it changed, until Shrimpl's answer replaces them (T5.9). */
+    var liveChoices: LiveChanges
 
-    /** The Dark mode switch (T6.21): the mode it set. */
-    var darkModeChoice: DarkMode?
+    /** The changes waiting for a rebuild (T5.13). */
+    var waiting: RebuildChanges
 
-    /** The Hide app banners switch (T6.22). */
-    var appBannersChoice: Boolean?
-
-    /** The Pull to refresh switch (T5.12). */
-    var pullToRefreshChoice: Boolean?
-
-    /** What Hide element (T5.10) and App options (T5.11) left hidden: the whole list. */
-    var hiddenElementsChoice: List<HiddenElement>?
-
-    /** The build the panel's choices were made in; a new build brings the settings Shrimpl has now. */
+    /** The build [liveChoices] were made in; a new build brings the settings Shrimpl has now. */
     var optionsBuild: Long?
 }
 
 /** An [OptionStore] that keeps nothing, for sessions without the panel. */
 class UnsavedOptions(
     override var optionsBuild: Long? = null,
-    override var adBlockingChoice: AdBlocking? = null,
-    override var darkModeChoice: DarkMode? = null,
-    override var appBannersChoice: Boolean? = null,
-    override var pullToRefreshChoice: Boolean? = null,
-    override var hiddenElementsChoice: List<HiddenElement>? = null,
+    override var liveChoices: LiveChanges = LiveChanges(),
+    override var waiting: RebuildChanges = RebuildChanges(),
 ) : OptionStore
 
 /** The config values the controller depends on, injectable so tests can cover every branch. */

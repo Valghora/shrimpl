@@ -5,6 +5,9 @@ import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import com.valghora.shrimpl.core.profile.HeaderMode
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,5 +51,29 @@ class PageColorsTest {
                 assertTrue("the status bar is #%06X, not the body's #101418".format(color and 0xFFFFFF), near(color, dark))
             }
         }
+    }
+
+    /** T5.8: Header color is a live setting, so choosing Dynamic in App options colors the bar with the page's color at once. */
+    @Test
+    fun choosingDynamicInAppOptionsColorsTheStatusBar() {
+        val context = instrumentation.targetContext
+        val device = UiDevice.getInstance(instrumentation)
+        val header = context.getString(R.string.option_header_color)
+        val dynamic = context.getString(R.string.option_header_dynamic)
+        context.deleteSharedPreferences("${WebApp.profile.appId}_session")
+        withProfile(WebApp.profile.copy(headerMode = HeaderMode.SYSTEM)) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                answerPermissionPrompt("^allow$", 5_000)
+                PageDriver(scenario).loadTestPage("<style>html { background: #7A1020 }</style>")
+                openAppOptions(scenario)
+                openAppOptionsCategory(R.string.option_section_page)
+                requireNotNull(device.wait(Until.findObject(By.descStartsWith("$header, ")), 10_000)) { "no Header color" }.click()
+                tapText(dynamic)
+                assertTrue("the row didn't follow", device.wait(Until.hasObject(By.descStartsWith("$header, $dynamic, ")), 10_000))
+                closeAppOptions(scenario)
+                awaitUntil("the status bar to take the page's color", 10_000) { near(statusBarColor(), Color.rgb(0x7A, 0x10, 0x20)) }
+            }
+        }
+        context.deleteSharedPreferences("${WebApp.profile.appId}_session")
     }
 }

@@ -92,9 +92,13 @@
     <string name="field_domains">Domains</string>
     <string name="field_add_domain">Add a domain</string>
     <string name="field_microphone">Microphone</string>
+    <string name="field_microphone_detail">Lets the site ask to use the microphone</string>
     <string name="field_camera">Camera</string>
+    <string name="field_camera_detail">Lets the site ask to use the camera</string>
     <string name="field_notifications">Notifications</string>
+    <string name="field_notifications_detail">Lets the site send notifications</string>
     <string name="field_location">Location</string>
+    <string name="field_location_detail">Lets the site ask where you are</string>
     <string name="field_header_color">Header color</string>
     <string name="header_system">System</string>
     <string name="header_dynamic">Dynamic</string>
@@ -110,16 +114,11 @@
     <string name="ua_mobile">Mobile</string>
     <string name="ua_desktop_detail">Asks for the site\'s desktop layout</string>
     <string name="ua_mobile_detail">Asks for the site\'s mobile layout</string>
-    <string name="context_menu_shrimpl">Shrimpl</string>
-    <string name="context_menu_site">Site</string>
-    <string name="context_menu_shrimpl_detail">Shows Shrimpl\'s menu on links and images, to copy, open or save them.</string>
-    <string name="context_menu_site_detail">Shows the site\'s own menu on right-click and long-press.</string>
     <string name="field_stay_connected">Stay connected</string>
     <string name="field_pause_screen_off">Pause when the screen is off</string>
     <string name="field_pause_power_save">Pause in battery saver</string>
     <string name="field_multi_window">Allow multiple windows</string>
     <string name="field_multi_window_detail">Lets the app open in more than one window</string>
-    <string name="field_context_menu">Context menu</string>
     <string name="field_ad_blocking">Ad blocking</string>
     <string name="ad_blocking_off">Off</string>
     <string name="ad_blocking_standard">Standard</string>
@@ -180,6 +179,10 @@
     <string name="build_title_permission">Allow Shrimpl to install apps</string>
     <string name="build_permission_detail">Android asks once: turn on \"Allow from this source\" for Shrimpl, then come back.</string>
     <string name="build_method_unavailable">The chosen install method stopped working. The system installer can install this one.</string>
+    <!-- The rebuild page a web app opens from its Settings (R11.11); %1$s is the app. Its first step waits for the user. -->
+    <string name="stage_confirmation">Confirmation</string>
+    <string name="rebuild_page_text">Save your work in %1$s. It closes for the rebuild and opens again when the rebuild is done.</string>
+    <string name="rebuild_page_failed">%1$s keeps its earlier version, and your changes are still waiting in its Settings.</string>
     <string name="stage_uninstalling">Uninstalling</string>
     <string name="action_fix">Fix</string>
     <string name="action_fix_all">Fix all</string>

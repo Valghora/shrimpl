@@ -45,11 +45,11 @@ class BuildSheetHeightTest {
     private val waitingLabel get() = string(R.string.step_waiting_for_you)
     private val showInstaller get() = string(R.string.action_show_installer)
 
-    private fun show() {
+    private fun show(fromApp: Boolean = false) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             ShrimplTheme(ThemeSetting.DARK) {
-                BuildSheet(state, onCancel = {}, onShowInstaller = {}, onRetry = {}, onFix = {}, onOpen = {}, onDone = {})
+                BuildSheet(state, onCancel = {}, onShowInstaller = {}, onRetry = {}, onFix = {}, onOpen = {}, onDone = {}, fromApp = fromApp)
             }
         }
         settle(1000)
@@ -97,5 +97,22 @@ class BuildSheetHeightTest {
         settle(1000)
         compose.onNodeWithText(waitingLabel).assertExists()
         compose.onNodeWithText(showInstaller).assertExists()
+    }
+
+    /** R11.11: the rebuild page starts by asking, at the height it keeps through the build. */
+    @Test
+    fun theRebuildPageKeepsItsHeightFromTheQuestionOn() {
+        state = BuildState.Confirming("Wikipedia")
+        show(fromApp = true)
+        val asked = compose.onNodeWithText(string(R.string.rebuild_title, "Wikipedia")).getUnclippedBoundsInRoot().top
+        val confirmation = compose.onNodeWithText(string(R.string.stage_confirmation)).getUnclippedBoundsInRoot().top
+        compose.onNodeWithText(string(R.string.action_rebuild)).assertIsEnabled()
+
+        state = running(WebAppFactory.Stage.RENDERING_ICON)
+        settle(1000)
+        assertEquals("the build starting moved the sheet", asked, titleTop())
+        assertEquals("the first step moved", confirmation, compose.onNodeWithText(string(R.string.stage_confirmation)).getUnclippedBoundsInRoot().top)
+        compose.onNodeWithText(string(R.string.rebuild_page_text, "Wikipedia")).assertExists()
+        compose.onNodeWithText(string(R.string.action_rebuild)).assertDoesNotExist()
     }
 }

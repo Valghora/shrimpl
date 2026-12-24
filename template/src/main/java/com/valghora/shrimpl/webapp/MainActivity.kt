@@ -5,12 +5,15 @@ import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.ActivityManager
+import android.app.ActivityOptions
 import android.app.Dialog
 import android.app.DownloadManager
+import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -81,9 +84,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.AppOption
-import com.valghora.shrimpl.core.AppOptionGroup
 import com.valghora.shrimpl.core.CaptureChoice
-import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.HexColor
 import com.valghora.shrimpl.core.HitType
@@ -98,10 +99,12 @@ import com.valghora.shrimpl.core.adblock.FilterList
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.adblock.HiddenElements
 import com.valghora.shrimpl.core.profile.HeaderMode
+import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.allowedOriginRules
 import com.valghora.shrimpl.core.profile.newWindowShortcutSpec
 import com.valghora.shrimpl.core.profile.sessionConfig
 import com.valghora.shrimpl.core.profile.uaFeaturesActive
+import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.core.records.LiveSettings
 import java.io.File
 import java.net.URISyntaxException
@@ -242,14 +245,13 @@ class MainActivity : AppCompatActivity() {
         // T5.7: page text starts at the system font size (accessibility skill), not a fixed 100 %.
         controller = DesktopSessionController(prefs, prefs, WebApp.profile.sessionConfig(), fontScalePercent(), optionStore = prefs)
         // T5.8: a new build carries the settings Shrimpl has now, which include the panel's choices.
-        controller.startBuild(packageManager.getPackageInfo(packageName, 0).longVersionCode)
+        controller.startBuild(packageManager.getPackageInfo(packageName, 0).longVersionCode, WebApp.profile)
         optionsSender = AppOptionsSender(applicationContext)
-        // T6.19, T6.21: the panel's choices made in this build hold until Shrimpl's answer replaces them.
-        prefs.adBlockingChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(adBlocking = it)) }
-        prefs.darkModeChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(darkMode = it)) }
-        prefs.appBannersChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hideAppBanners = it)) }
-        prefs.pullToRefreshChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(pullToRefresh = it)) }
-        prefs.hiddenElementsChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hiddenElements = it)) }
+        appOptions = AppOptions(this, prefs, OptionsHost())
+        // T6.19, T6.21: what App options changed in this build holds until Shrimpl's answer replaces it.
+        WebApp.takeLiveSettings(LiveSettings.of(prefs.liveChoices.applyTo(WebApp.profile)))
+        controller.pauseOnPowerSave(WebApp.profile.pauseOnPowerSave)
+        controller.runWithScreenOff(WebApp.profile.sessionConfig().runWithScreenOff)
         AdBlocker.start(this)
         watchServiceWorkers()
         pageDownloads = PageDownloadBridge(this, controller)
@@ -341,6 +343,11 @@ class MainActivity : AppCompatActivity() {
         if (hiddenSinceStop && webViewAlive && controller.isAwake) webView.evaluateJavascript(WAKE_SCRIPT, null)
         hiddenSinceStop = false
         optionsSender.fetch(::applyAnswer)
+        optionsSender.findShrimpl { installed ->
+            if (installed == shrimplInstalled) return@findShrimpl
+            shrimplInstalled = installed
+            optionsPanel?.refresh()
+        }
     }
 
     override fun onStop() {
@@ -421,12 +428,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun barStyle(color: Int) = if (isDark(color)) SystemBarStyle.dark(TRANSPARENT) else SystemBarStyle.light(TRANSPARENT, TRANSPARENT)
 
-    /** Dynamic header: the page's edge colors arrived or changed; without a caption bar, the bars fade to them. */
+    /** The page's edge colors arrived or changed; with a Dynamic header and no caption bar, the bars fade to them. */
     private fun onPageColors(top: Int, bottom: Int) {
         if (pageColors == top to bottom) return
         pageColors = top to bottom
         tintLoadingBar()
-        if (!hasCaptionBar) fadeBarsTo(top, bottom)
+        if (WebApp.profile.headerMode == HeaderMode.DYNAMIC && !hasCaptionBar) fadeBarsTo(top, bottom)
     }
 
     private fun fadeBarsTo(top: Int, bottom: Int) {
@@ -524,7 +531,8 @@ class MainActivity : AppCompatActivity() {
             if (event.action == DragEvent.ACTION_DROP) requestDragAndDropPermissions(event)
             false
         }
-        applyLinkMenu()
+        webView.contextMenuHandler = ::showContextMenu
+        webView.textMenuSettings = ::showAppOptions
         onBackPressedDispatcher.addCallback(this, backCallback)
         // Ctrl + mouse wheel (or trackpad scroll) zooms like Ctrl +/- (T5.7, Tier 2 Content_Zoom); pinch
         // zoom is WebView's own.
@@ -538,7 +546,8 @@ class MainActivity : AppCompatActivity() {
         pageDownloads.install(webView)
         shareBridge.install(webView)
         fileAccess.install(webView)
-        if (WebApp.profile.headerMode == HeaderMode.DYNAMIC) PageColors(controller, ::onPageColors).install(webView)
+        // Also without a Dynamic header, which is a live setting: its colors are then known as it is chosen (T3.3).
+        PageColors(controller, ::onPageColors).install(webView)
         AdBlocker.observe(hidingListener)
         installHiding()
         PressMenuBridge(controller, ::onPagePress).install(webView)
@@ -1310,7 +1319,6 @@ class MainActivity : AppCompatActivity() {
 
     /** A press on the page, as the page saw it ([PressMenuBridge]). Site leaves every press to it. */
     private fun onPagePress(press: PressMenuBridge.Press, x: Float, y: Float) {
-        if (webView.contextMenuHandler == null) return
         pressMenu?.let(webView::removeCallbacks)
         when (press) {
             PressMenuBridge.Press.APP -> showPlainMenu(x, y, fromKey = false)
@@ -1332,7 +1340,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Shows the menu with Hide element and App options (T5.5), unless a menu is open already. */
     private fun showPlainMenu(x: Float, y: Float, fromKey: Boolean) {
-        if (!webViewAlive || webView.contextMenuHandler == null || webView.textMenuOpen || contextPopup?.isShowing == true || isFinishing) return
+        if (!webViewAlive || webView.textMenuOpen || contextPopup?.isShowing == true || isFinishing) return
         showMenu(x, y, controller.plainMenuActions()) { action -> performMenuAction(action, HitType.OTHER, null, x, y, fromKey) }
     }
 
@@ -1410,8 +1418,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         // T5.5: the menu key and Shift+F10 open the context menu for the link or image in focus; with
-        // nothing there the page has the key first, and with the menu left to the site it has it alone.
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && webView.contextMenuHandler != null &&
+        // nothing there the page has the key first.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
             (event.keyCode == KeyEvent.KEYCODE_MENU || (event.keyCode == KeyEvent.KEYCODE_F10 && event.isShiftPressed))
         ) {
             menuFromKey = true
@@ -1582,14 +1590,10 @@ class MainActivity : AppCompatActivity() {
                 KeyboardShortcutInfo(getString(R.string.shortcut_zoom_reset), KeyEvent.KEYCODE_0, KeyEvent.META_CTRL_ON),
                 KeyboardShortcutInfo(getString(R.string.shortcut_print), KeyEvent.KEYCODE_P, KeyEvent.META_CTRL_ON),
                 KeyboardShortcutInfo(getString(R.string.app_options), KeyEvent.KEYCODE_COMMA, KeyEvent.META_CTRL_ON),
-            ) + contextMenuShortcutInfo() + newWindowShortcutInfo(),
+                KeyboardShortcutInfo(getString(R.string.context_menu_title), KeyEvent.KEYCODE_F10, KeyEvent.META_SHIFT_ON),
+            ) + newWindowShortcutInfo(),
         )
     }
-
-    /** Shift+F10 for the context menu (T5.5), listed only while the app's own menu is on. */
-    private fun contextMenuShortcutInfo(): List<KeyboardShortcutInfo> =
-        if (webView.contextMenuHandler == null) emptyList()
-        else listOf(KeyboardShortcutInfo(getString(R.string.context_menu_title), KeyEvent.KEYCODE_F10, KeyEvent.META_SHIFT_ON))
 
     private fun newWindowShortcutInfo(): List<KeyboardShortcutInfo> {
         val shortcut = WebApp.profile.newWindowShortcutSpec ?: return emptyList()
@@ -1644,109 +1648,77 @@ class MainActivity : AppCompatActivity() {
     private var hiddenSinceStop = false
     private lateinit var optionsSender: AppOptionsSender
 
-    /** What the open panel changed, sent to Shrimpl once it closes (T5.8); null is unchanged. */
-    private var unsentDesktopSite: Boolean? = null
-    private var unsentAdBlocking: AdBlocking? = null
-    private var unsentDarkMode: DarkMode? = null
-    private var unsentAppBanners: Boolean? = null
-    private var unsentPullToRefresh: Boolean? = null
+    /** What App options changed, sent to Shrimpl once it closes (T5.8) or opens a page there. */
+    private var unsent = LiveChanges()
+
+    /** Whether the Shrimpl that built this app is installed (T5.13); taken to be until the first answer. */
+    private var shrimplInstalled = true
+
+    private lateinit var appOptions: AppOptions
 
     /** Opens App options (T5.8) with the options this app has, replacing one already open. */
     private fun showAppOptions() {
         optionsPanel?.dismiss()
         optionsHintSeen()
-        optionsPanel = AppOptionsPanel(this, ::appOptionCategories) { closed ->
+        optionsPanel = AppOptionsPanel(this, appOptions) { closed ->
             if (optionsPanel === closed) optionsPanel = null
             sendOptionChanges()
         }.also { it.show() }
     }
 
-    /** App options' categories (T5.8) with this app's options as they are set. */
-    private fun appOptionCategories(): List<OptionCategory> {
-        val options = controller.appOptions(uaToggleEnabled)
-        return AppOptionGroup.entries.map { group ->
-            val hidden = WebApp.profile.hiddenElements.size
-            val (title, icon, summary) = when (group) {
-                AppOptionGroup.PAGE ->
-                    Triple(R.string.option_section_page, R.drawable.ic_section_page, getString(R.string.option_section_page_summary))
-                AppOptionGroup.BLOCKING ->
-                    Triple(R.string.option_section_blocking, R.drawable.ic_section_blocking, getString(R.string.option_section_blocking_summary))
-                AppOptionGroup.MENU ->
-                    Triple(R.string.option_section_menu, R.drawable.ic_section_menu, getString(R.string.option_section_menu_summary))
-                AppOptionGroup.HIDDEN_ELEMENTS -> Triple(
-                    R.string.hidden_elements,
-                    R.drawable.ic_menu_hide_element,
-                    if (hidden == 0) getString(R.string.hidden_none) else resources.getQuantityString(R.plurals.hidden_count, hidden, hidden),
-                )
+    /** What App options reads from this window and does to it. */
+    private inner class OptionsHost : AppOptions.App {
+        override val options: List<AppOption> get() = controller.appOptions(uaToggleEnabled)
+        override val siteLayout: UaMode get() = resolvedMode
+        override val zoom: Int get() = controller.zoom
+        override val pullsToRefresh: Boolean get() = WebApp.profile.pullToRefreshOn(hasFinePointer(this@MainActivity))
+        override val shrimplInstalled: Boolean get() = this@MainActivity.shrimplInstalled
+
+        override fun zoomBy(direction: Int) {
+            this@MainActivity.zoom(direction)
+        }
+
+        override fun change(changes: LiveChanges) {
+            unsent += changes
+            changeLiveSettings(changes)
+        }
+
+        override fun openShrimpl(method: String, extras: Bundle) {
+            // What Shrimpl shows and rebuilds has the live settings as they are here.
+            sendOptionChanges()
+            optionsSender.screen(method, extras) { screen ->
+                if (!isDestroyed && !openScreen(screen)) say(R.string.rebuild_no_shrimpl_page)
             }
-            OptionCategory(getString(title), icon, summary, options.filter { it.group == group }.map(::panelOption))
+        }
+
+        override fun say(message: Int) = Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+    }
+
+    /** Opens the page Shrimpl made for this app (docs/SHRIMPL_SPEC.md R11.11), over this window; false when it can't. */
+    private fun openScreen(screen: PendingIntent?): Boolean {
+        if (screen == null) return false
+        val options = ActivityOptions.makeBasic()
+            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE)
+        return try {
+            startIntentSender(screen.intentSender, null, 0, 0, 0, options.toBundle())
+            true
+        } catch (e: IntentSender.SendIntentException) {
+            Log.w(WebApp.profile.appId, "Shrimpl's page can't open: ${e.message}")
+            false
         }
     }
 
-    /** [option] as App options shows it, set as it is, with what a change does. */
-    private fun panelOption(option: AppOption): PanelOption = when (option) {
-        AppOption.AD_BLOCKING -> OptionMenu(
-            getString(R.string.option_ad_blocking),
-            listOf(R.string.option_ad_blocking_off, R.string.option_ad_blocking_standard, R.string.option_ad_blocking_strict).map(::getString),
-            listOf(R.string.option_ad_blocking_off_detail, R.string.option_ad_blocking_standard_detail, R.string.option_ad_blocking_strict_detail)
-                .map(::getString),
-            AD_BLOCKING_LEVELS.indexOf(WebApp.profile.adBlocking),
-        ) { index ->
-            val level = AD_BLOCKING_LEVELS[index]
-            prefs.adBlockingChoice = level
-            WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(adBlocking = level))
-            AdBlocker.start(this)
-            unsentAdBlocking = level
-            // Requests the page already made stay; reloading shows the page as the new level loads it.
-            webView.reload()
-        }
-        AppOption.SITE_LAYOUT -> OptionMenu(
-            getString(R.string.option_site_layout),
-            listOf(R.string.option_site_layout_desktop, R.string.option_site_layout_mobile).map(::getString),
-            listOf(R.string.option_site_layout_desktop_detail, R.string.option_site_layout_mobile_detail).map(::getString),
-            SITE_LAYOUTS.indexOf(resolvedMode),
-        ) { index ->
-            val mode = SITE_LAYOUTS[index]
-            prefs.userChoice = mode
-            switchSite(mode)
-            unsentDesktopSite = mode == UaMode.DESKTOP
-        }
-        AppOption.ZOOM -> OptionZoom(getString(R.string.option_zoom), getString(R.string.option_zoom_detail), controller.zoom, ::zoom)
-        AppOption.APP_BANNERS -> OptionSwitch(
-            getString(R.string.option_app_banners),
-            getString(R.string.option_app_banners_detail),
-            WebApp.profile.hideAppBanners,
-        ) { on ->
-            prefs.appBannersChoice = on
-            WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hideAppBanners = on))
-            AdBlocker.start(this)
-            unsentAppBanners = on
-            // A banner already showing stays until the page loads again with the new lists.
-            webView.reload()
-        }
-        AppOption.DARK_MODE -> OptionSwitch(
-            getString(R.string.option_dark_mode),
-            getString(R.string.option_dark_mode_detail),
-            WebApp.profile.darkMode.isOn(),
-        ) { on ->
-            val mode = DarkMode.of(on)
-            prefs.darkModeChoice = mode
-            WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(darkMode = mode))
-            unsentDarkMode = mode
-            applyDarkMode(reload = true)
-        }
-        AppOption.PULL_TO_REFRESH -> OptionSwitch(
-            getString(R.string.option_pull_to_refresh),
-            getString(R.string.option_pull_to_refresh_detail),
-            WebApp.profile.pullToRefreshOn(hasFinePointer(this)),
-        ) { on ->
-            prefs.pullToRefreshChoice = on
-            WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(pullToRefresh = on))
-            unsentPullToRefresh = on
-        }
-        AppOption.HIDDEN_ELEMENTS -> OptionHiddenElements(WebApp.profile.hiddenElements) { element ->
-            changeHiddenElements(HiddenElements.remove(WebApp.profile.hiddenElements, element.selector))
-        }
+    /** Makes [changes] to the live settings here (T5.8): applied to the page showing, and kept in this build until Shrimpl answers. */
+    private fun changeLiveSettings(changes: LiveChanges) {
+        val before = WebApp.profile
+        prefs.liveChoices += changes
+        WebApp.takeLiveSettings(LiveSettings.of(changes.applyTo(before)))
+        val lists = WebApp.profile.adBlocking != before.adBlocking || WebApp.profile.hideAppBanners != before.hideAppBanners
+        if (lists) AdBlocker.start(this)
+        applyLiveSettings(before)
+        // Requests the page already made stay, as does a banner already showing; reloading shows the
+        // page as the new lists load it.
+        if (lists) webView.reload()
     }
 
     // ----- Hidden elements (T5.10, T5.11) -----
@@ -1763,15 +1735,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Makes [list] what is hidden (T5.10, T5.11): applied to the page showing at once, kept in this build
-     * until Shrimpl answers, and sent to Shrimpl at once, so the edit page and a rebuild keep it
-     * (docs/SHRIMPL_SPEC.md R11.9).
+     * Makes [list] what is hidden (T5.10), and sends it to Shrimpl at once, so the edit page and a rebuild
+     * keep it (docs/SHRIMPL_SPEC.md R11.9).
      */
     private fun changeHiddenElements(list: List<HiddenElement>) {
-        prefs.hiddenElementsChoice = list
-        WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hiddenElements = list))
-        elementHider.installRules(list)
-        optionsSender.send(hiddenElements = list)
+        val changes = LiveChanges(hiddenElements = list)
+        changeLiveSettings(changes)
+        optionsSender.send(changes)
+        optionsPanel?.refresh()
     }
 
     // ----- App options hint (T5.8) -----
@@ -1816,64 +1787,42 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Gives long presses and right-clicks to the template's context menu only while it is on (T5.5), as
-     * set on Shrimpl's edit page; off, they reach the page, for text selection and the site's own menu.
-     */
-    private fun applyLinkMenu() {
-        webView.contextMenuHandler = if (WebApp.profile.nativeContextMenu) ::showContextMenu else null
-        webView.textMenuSettings = if (WebApp.profile.nativeContextMenu) ::showAppOptions else null
-    }
-
-    /**
-     * Sends the panel's changes to Shrimpl when it closes, with Done or any other way (Back, a tap
-     * outside, swiping the sheet down, the activity ending), so the edit page never misses a change
-     * that already applies here.
+     * Sends App options' changes to Shrimpl when it closes in any way (its close button, Back, a tap
+     * outside, the activity ending) and before it opens a page there, so the edit page never misses a
+     * change that already applies here.
      */
     private fun sendOptionChanges() {
-        val unsent = listOf(unsentDesktopSite, unsentAdBlocking, unsentDarkMode, unsentAppBanners, unsentPullToRefresh)
-        if (unsent.all { it == null }) return
-        optionsSender.send(
-            desktopSite = unsentDesktopSite,
-            adBlocking = unsentAdBlocking,
-            darkMode = unsentDarkMode,
-            appBanners = unsentAppBanners,
-            pullToRefresh = unsentPullToRefresh,
-        )
-        unsentDesktopSite = null
-        unsentAdBlocking = null
-        unsentDarkMode = null
-        unsentAppBanners = null
-        unsentPullToRefresh = null
+        if (unsent == LiveChanges()) return
+        optionsSender.send(unsent)
+        unsent = LiveChanges()
     }
 
     /**
-     * Takes the live settings Shrimpl has now (T5.9). They already hold what the App options panel chose
-     * (docs/SHRIMPL_SPEC.md R11.9), so the panel's own choices give way to them.
+     * Takes the live settings Shrimpl has now (T5.9). They already hold what App options chose
+     * (docs/SHRIMPL_SPEC.md R11.9), so its own choices give way to them, except any not sent yet.
      */
     private fun applyAnswer(answer: AppOptionsSender.Answer) {
-        applyLiveSettings(answer.settings, answer.hasHiddenElements)
+        if (!webViewAlive) return
+        val before = WebApp.profile
+        WebApp.takeLiveSettings(LiveSettings.of(unsent.applyTo(answer.settings.applyTo(before))))
+        prefs.liveChoices = unsent
+        applyLiveSettings(before)
         AdBlocker.update(this, answer.authority, answer.listVersions)
+        optionsPanel?.refresh()
     }
 
-    /** [hiddenElements]: the settings came with Shrimpl's hidden elements, which replace the app's own (T5.10). */
-    private fun applyLiveSettings(settings: LiveSettings, hiddenElements: Boolean) {
-        if (!webViewAlive) return
-        val darkBefore = WebApp.profile.darkMode
-        val hiddenBefore = WebApp.profile.hiddenElements
-        WebApp.takeLiveSettings(settings)
-        prefs.clearPanelChoices(hiddenElements)
-        if (settings.hiddenElements != hiddenBefore) elementHider.installRules(settings.hiddenElements)
-        controller.pauseOnPowerSave(settings.pauseOnPowerSave)
-        controller.runWithScreenOff(WebApp.profile.sessionConfig().runWithScreenOff)
-        applyLinkMenu()
-        if (settings.darkMode != darkBefore) applyDarkMode(reload = true)
-        val mode = controller.resolveUa(
-            WebApp.profile.userAgentMode,
-            isLargeOrPc,
-            prefs.userChoice,
-            prefs.learnedDesktop,
-            WebApp.profile.userAgentOverride,
-        ).mode
+    /** Applies to the page showing the live settings that changed since [before], but not the block lists, which the caller loads. */
+    private fun applyLiveSettings(before: Profile) {
+        val now = WebApp.profile
+        if (now.hiddenElements != before.hiddenElements) elementHider.installRules(now.hiddenElements)
+        if (now.pauseOnPowerSave != before.pauseOnPowerSave || now.pauseWhenScreenOff != before.pauseWhenScreenOff) {
+            controller.pauseOnPowerSave(now.pauseOnPowerSave)
+            controller.runWithScreenOff(now.sessionConfig().runWithScreenOff)
+            workspaceMonitor.isWorkspaceAwake(this)
+        }
+        if (now.headerMode != before.headerMode || now.headerColor != before.headerColor) applyHeaderColors()
+        if (now.darkMode != before.darkMode) applyDarkMode(reload = true)
+        val mode = controller.resolveUa(now.userAgentMode, isLargeOrPc, prefs.userChoice, prefs.learnedDesktop, now.userAgentOverride).mode
         switchSite(mode)
     }
 

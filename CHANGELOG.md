@@ -2,11 +2,20 @@
 
 ## Unreleased
 
+### New
+
+- Change an app's name, address, domains, permissions and window sizes in its own Settings. Update your apps to get this.
+- Changes that need a rebuild wait together in an app's Settings until you select Rebuild. Update your apps to get this.
+- An app's Settings can change its header color and power settings. Update your apps to get this.
+
 ### Changed
 
+- An app always shows Shrimpl's context menu, and the setting for it is gone. Update your apps to get this.
+- The permissions on an app's edit page say what they do.
+- Header color changes reach an app without a rebuild. Update your apps to get this.
 - Right-click or long-press anywhere in an app to get a menu with Settings. Update your apps to get this.
 - App options in your apps is now called Settings and is at the bottom of the context menu. Update your apps to get this.
-- An app's Settings are sorted into Page, Blocking, Menu and Hidden elements. Update your apps to get this.
+- An app's Settings are sorted into seven categories. Update your apps to get this.
 - An app's Settings show their categories beside them in wide windows. Update your apps to get this.
 - Every setting in an app's Settings says what it does. Update your apps to get this.
 - Two panes show once a window is wide enough for the settings to have room.

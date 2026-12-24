@@ -37,9 +37,9 @@ stand one tone above what they sit on:
 | Where | Background | Items, cards and groups | Above the items (open card, menu) |
 |---|---|---|---|
 | Pages (Settings, the edit page, Create) | `surface` | `surfaceContainer` | `surfaceContainerHigh` (menus) |
-| Bottom sheets and popups in Shrimpl, and App options in a web app as a popup of one page | `surfaceContainer` | `surfaceContainerHigh` | `surfaceContainerHighest` |
-| App options with two panes | `surfaceContainer` around and between the panes, `surface` in them | `surfaceContainer`; the selected category `primaryContainer` | `surfaceContainerHighest` (menus) |
-| App options filling a phone's window | `surface` | `surfaceContainer` | `surfaceContainerHighest` (menus) |
+| Bottom sheets and popups in Shrimpl, and App options in a web app as a popup of one page | `surfaceContainer` | `surfaceContainerHigh` | `surfaceContainerHighest`; App options' menus `surfaceContainerHigh`, with a shadow |
+| App options with two panes | `surfaceContainer` around and between the panes, `surface` in them | `surfaceContainer`; the selected category `primaryContainer` | `surfaceContainerHigh` (menus) |
+| App options filling a phone's window | `surface` | `surfaceContainer` | `surfaceContainerHigh` (menus) |
 
 - In Shrimpl a bottom sheet or popup takes `sheetColor()` (`ui/common/Sheets.kt`); in the template, App
   options sets its colors in `AppOptionsPanel` (docs/TEMPLATE_SPEC.md T5.8).

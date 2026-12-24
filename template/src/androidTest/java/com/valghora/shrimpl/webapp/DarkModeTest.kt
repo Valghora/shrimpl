@@ -1,9 +1,7 @@
 package com.valghora.shrimpl.webapp
 
-import android.content.Context
 import android.content.res.Configuration
 import android.view.ContextThemeWrapper
-import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -13,6 +11,7 @@ import androidx.test.uiautomator.Until
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.valghora.shrimpl.core.DarkMode
+import com.valghora.shrimpl.core.records.LiveChanges
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -33,7 +32,7 @@ class DarkModeTest {
     @Before
     @After
     fun forgetThePanelsChoice() {
-        context.getSharedPreferences("${WebApp.profile.appId}_session", Context.MODE_PRIVATE).edit { remove("dark_mode") }
+        SessionPrefs(context).liveChoices = LiveChanges()
     }
 
     private fun withDarkMode(mode: DarkMode, body: String = "", check: (PageDriver) -> Unit) =

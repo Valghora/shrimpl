@@ -53,6 +53,8 @@ import kotlinx.coroutines.delay
  * Build progress, result and recovery (docs/SHRIMPL_SPEC.md R3.4, R6.2, R6.3, R11.7): the stages with
  * the current one spinning, then Open and Done, or the failure with what can be done about it. A bottom
  * sheet, or a popup where the window shows two panes (R1.1). While it builds, only Cancel ends it.
+ * [fromApp]: the rebuild page a web app opened (R11.11), which starts with the Confirmation step, for
+ * [onConfirm], and says what becomes of the app.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,6 +66,8 @@ fun BuildSheet(
     onFix: () -> Unit,
     onOpen: (String) -> Unit,
     onDone: () -> Unit,
+    fromApp: Boolean = false,
+    onConfirm: () -> Unit = {},
 ) {
     val running = state is BuildState.Running
     val dismiss = { if (!running) onDone() }
@@ -71,7 +75,7 @@ fun BuildSheet(
     val waiting = state is BuildState.Running && state.waitingForUser && leftUnfinished()
     val openPermission = if (state is BuildState.NeedsUnknownSources) permissionRequest { onRetry(false) } else null
     val buttons: @Composable RowScope.(popup: Boolean) -> Unit = { popup ->
-        BuildButtons(state, popup, waiting, openPermission, onCancel, onShowInstaller, onRetry, onFix, onOpen, onDone)
+        BuildButtons(state, popup, waiting, openPermission, onCancel, onShowInstaller, onRetry, onFix, onOpen, onDone, onConfirm)
     }
     if (showsPopups()) {
         CenteredPopup(
@@ -82,7 +86,7 @@ fun BuildSheet(
             buttons = { buttons(true) },
         ) {
             // Only a change of state changes the height, and it eases there, as in the sheet.
-            Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { BuildDetail(state, waiting) }
+            Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { BuildDetail(state, waiting, fromApp) }
         }
     } else {
         FullSheet(onDismiss = dismiss, dismissible = !running) {
@@ -96,7 +100,7 @@ fun BuildSheet(
                     if (state is BuildState.Failed) FailedIcon()
                     Text(buildTitle(state), style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
                 }
-                BuildDetail(state, waiting)
+                BuildDetail(state, waiting, fromApp)
                 Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(false) }
             }
         }
@@ -108,6 +112,7 @@ private fun FailedIcon() = Icon(Icons.Filled.Warning, contentDescription = null,
 
 @Composable
 private fun buildTitle(state: BuildState): String = when (state) {
+    is BuildState.Confirming -> stringResource(R.string.rebuild_title, state.name)
     is BuildState.Running -> when (state.kind) {
         BuildKind.CREATE -> stringResource(R.string.build_title_creating, state.name)
         BuildKind.UPDATE -> state.batch?.let { stringResource(R.string.build_title_updating, state.name, it.index, it.total) }
@@ -124,9 +129,19 @@ private fun buildTitle(state: BuildState): String = when (state) {
 
 /** What shows between the title and the buttons: the stages, or what came of the build. */
 @Composable
-private fun BuildDetail(state: BuildState, waiting: Boolean) {
+private fun BuildDetail(state: BuildState, waiting: Boolean, fromApp: Boolean) {
     when (state) {
+        is BuildState.Confirming -> {
+            RebuildText(state.name)
+            ConfirmationRow(done = false)
+            WebAppFactory.Stage.entries.forEach { StageRow(it, current = null) }
+        }
         is BuildState.Running -> {
+            // The rebuild page's text and first step stay, so it keeps its height as the build starts.
+            if (fromApp) {
+                RebuildText(state.name)
+                ConfirmationRow(done = true)
+            }
             val waitingLabel = stringResource(R.string.step_waiting_for_you)
             // Fix (R11.7) uninstalls the old copy first; the build's stages wait until it's gone.
             state.uninstalling?.let { inProgress ->
@@ -155,10 +170,19 @@ private fun BuildDetail(state: BuildState, waiting: Boolean) {
                 else -> stringResource(R.string.build_other_key_detail_no_fix)
             }
             Text(detail, style = MaterialTheme.typography.bodyMedium)
+            if (fromApp) state.name?.let { Text(stringResource(R.string.rebuild_page_failed, it), style = MaterialTheme.typography.bodyMedium) }
             if (state.offerSystemInstaller) Text(stringResource(R.string.build_method_unavailable))
         }
     }
 }
+
+/** What rebuilding does to the app [name], which is open while its Settings ask for it (R11.11). */
+@Composable
+private fun RebuildText(name: String) =
+    Text(stringResource(R.string.rebuild_page_text, name), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+private fun ConfirmationRow(done: Boolean) = StepRow(stringResource(R.string.stage_confirmation), done, current = !done, reached = true)
 
 /** The buttons of [state], one row at every step of a build, so the sheet or popup keeps its height (R6.5). */
 @Composable
@@ -173,8 +197,13 @@ private fun BuildButtons(
     onFix: () -> Unit,
     onOpen: (String) -> Unit,
     onDone: () -> Unit,
+    onConfirm: () -> Unit,
 ) {
     when (state) {
+        is BuildState.Confirming -> {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
+            MainButton(R.string.action_rebuild, popup, onConfirm)
+        }
         is BuildState.Running -> {
             // While the system is in charge, Cancel waits until the user has left its screen unfinished.
             TextButton(onClick = onCancel, enabled = !state.withSystem || waiting) { Text(stringResource(R.string.action_cancel)) }
@@ -220,7 +249,7 @@ private fun MainButton(label: Int, popup: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * One build stage; [current] null: the build hasn't started (Fix is still uninstalling). [label]
+ * One build stage; [current] null: the build hasn't started (Fix is still uninstalling, or the rebuild page asks). [label]
  * replaces the stage's name, for Installing while the system waits for the user.
  */
 @Composable
