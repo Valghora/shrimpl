@@ -182,3 +182,6 @@ private fun SupportingText(text: String?, isError: Boolean) {
         modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp),
     )
 }
+
+/** An [AppTextField]'s height at the default text size, which the round button beside one matches. */
+internal val FIELD_HEIGHT = 56.dp

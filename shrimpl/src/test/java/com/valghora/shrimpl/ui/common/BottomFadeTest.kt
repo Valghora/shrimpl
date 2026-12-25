@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -57,7 +58,19 @@ class BottomFadeTest {
 
     @Test
     fun aFocusedSettingStopsAtTheFade() {
-        compose.setContent { ShrimplTheme(ThemeSetting.DARK) { FormColumnLayout(fullWidthBottom = 128.dp, fade = 128.dp) { Items() } } }
+        compose.setContent { ShrimplTheme(ThemeSetting.DARK) { FormColumnLayout(bottom = 128.dp, fade = 128.dp) { Items() } } }
+        focusItem()
+        assertEquals(900f - 128f, compose.onNodeWithTag(ITEM).getUnclippedBoundsInRoot().bottom.value, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "w900dp-h900dp")
+    fun aFocusedSettingBesideTheListStopsAtTheFadeToo() {
+        compose.setContent {
+            ShrimplTheme(ThemeSetting.DARK) {
+                CompositionLocalProvider(LocalInPane provides true) { FormColumnLayout(bottom = 128.dp, fade = 128.dp) { Items() } }
+            }
+        }
         focusItem()
         assertEquals(900f - 128f, compose.onNodeWithTag(ITEM).getUnclippedBoundsInRoot().bottom.value, 1f)
     }

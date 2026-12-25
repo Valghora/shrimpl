@@ -218,6 +218,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 | T6.4: the file chooser offers the camera for photo and video inputs once the camera permission is granted, opens it alone for `capture`, and leaves it out without the permission (a real tap opens the chooser) | `FileChooserCameraTest` |
 | T6.6: a popup on the app's own site opens in a dialog at 90 % of the window and closes when the page closes it; one to another site goes to the browser | `PopupsTest` |
 | R2.3, AGENTS.md rule 2: a dialog's half-typed text survives the activity being recreated | `DialogDraftTest` |
+| R3.3: the color dialog's field, reset and Okay on the edit page; R11.11: an app's request for its header color opens the dialog once | `ColorDialogFlowTest` |
 | T7: a fresh launch asks for the notification permission, the page is told it may notify, and its `new Notification` becomes an Android notification with its title, body and channel | `NotificationsTest` |
 | T6.5: the microphone through all three steps (Android asks; after one refusal the template explains first; after two the page is turned down with a message), and location given only when the profile allows it | `PagePermissionsTest` |
 | R1.1: a window sharing the screen shows two panes only from 1200 dp: split screen on half the Dell's screen (about 849 dp, as snapped) shows one, freeform windows of 956 dp (a 2880 px Googlebook snapped) and 1240 dp show one and two | `WindowSnappingTest` |

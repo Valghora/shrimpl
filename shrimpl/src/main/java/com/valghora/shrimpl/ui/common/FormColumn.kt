@@ -18,7 +18,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -31,10 +35,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.valghora.shrimpl.R
 
 // The settings column (docs/SHRIMPL_SPEC.md R3.5), shared by every page of settings items: an app's
 // settings, the configuration page and Shrimpl's own settings. Beside the list the page is one column,
@@ -42,43 +48,40 @@ import androidx.compose.ui.unit.dp
 // definition keeps the pages in step.
 
 /**
- * A scrolling page of settings sections in the settings column. With one pane, or in a pane too narrow
- * for the column, the sections take the full width with a 16 dp margin and [fullWidthBottom] below them;
- * beside the list they form the column, with [columnBottom] below it. [scrollState] is shared with the
- * page's [PageTopBar], which collapses as the page scrolls. With one pane, a page whose button floats at
- * the bottom fades out across the last [fade] of the window, whether the button shows or not (R1.3).
+ * A scrolling page of settings sections in the settings column, with [bottom] below them. With one pane, or
+ * in a pane too narrow for the column, the sections take the full width with a 16 dp margin. [scrollState]
+ * is shared with the page's [PageTopBar], which collapses as the page scrolls. A page whose button floats
+ * at the bottom fades out across the last [fade] of its height (R1.3).
  */
 @Composable
 fun FormColumnLayout(
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
-    floatingButton: Boolean = true,
-    fullWidthBottom: Dp = 32.dp,
-    columnBottom: Dp = 32.dp,
+    bottom: Dp = 32.dp,
     fade: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val inPane = LocalInPane.current
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val column = formColumn(maxWidth, inPane, floatingButton)
-        val scroll = Modifier.fillMaxSize().verticalScroll(scrollState)
-        if (column == null) {
-            val side = if (inPane) FULL_WIDTH_MARGIN else onePaneMargin(maxWidth)
-            val usual = LocalBringIntoViewSpec.current
-            ScrollsClearOf(if (inPane) 0.dp else fade) {
-                Column(scroll.padding(horizontal = side).padding(bottom = fullWidthBottom)) {
+        val column = formColumn(maxWidth, inPane)
+        val margin = if (inPane) FULL_WIDTH_MARGIN else onePaneMargin(maxWidth)
+        val usual = LocalBringIntoViewSpec.current
+        ScrollsClearOf(fade) {
+            // The scroll area fills the pane; the column inside it gets its own width (a width set after
+            // fillMaxSize on the same modifier can't shrink it).
+            Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
+                val sections = if (column == null) {
+                    Modifier.fillMaxWidth().padding(horizontal = margin)
+                } else {
+                    Modifier.padding(start = column.start).width(column.width)
+                }
+                Column(sections.padding(bottom = bottom)) {
                     // Only the page itself is under the button, not a row in it that scrolls sideways.
                     CompositionLocalProvider(LocalBringIntoViewSpec provides usual) { content() }
                 }
             }
-        } else {
-            // The scroll area fills the pane; the column inside it gets its own width (a width set after
-            // fillMaxSize on the same modifier can't shrink it).
-            Column(scroll) {
-                Column(Modifier.padding(start = column.start, bottom = columnBottom).width(column.width), content = content)
-            }
         }
-        if (!inPane && fade > 0.dp) {
+        if (fade > 0.dp) {
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(fade).buttonFade(MaterialTheme.colorScheme.surface))
         }
     }
@@ -108,51 +111,61 @@ private fun onePaneMargin(width: Dp): Dp = maxOf(FULL_WIDTH_MARGIN, (width - MAX
 /** Narrower than this, the page takes the full width instead. */
 private val MIN_COLUMN = 360.dp
 
-/** Kept clear at the right for the floating button: its width, its 16 dp margin and a gap. */
-private val FAB_CLEARANCE = 192.dp
-
-/** The least space at the left of the column. */
+/** The least space on either side of the column. */
 private val SIDE_MARGIN = 24.dp
 
 /** Where the form's column sits in a pane: [start] from the pane's start edge, [width] wide (R3.5). */
 data class FormColumn(val start: Dp, val width: Dp)
 
 /**
- * The form's column in a pane [paneWidth] wide beside the list ([inPane]): at most 720 dp, centred, or,
- * on a page with a [floatingButton] (Create), moved left so the button never covers it. Null with
- * one pane, or a pane too narrow: the form then takes the full width and the button floats over it.
+ * The form's column in a pane [paneWidth] wide beside the list ([inPane]): at most 720 dp, centred. Null
+ * with one pane, or a pane too narrow: the form then takes the full width.
  */
-fun formColumn(paneWidth: Dp, inPane: Boolean, floatingButton: Boolean = true): FormColumn? {
+fun formColumn(paneWidth: Dp, inPane: Boolean): FormColumn? {
     if (!inPane) return null
-    val clearance = if (floatingButton) FAB_CLEARANCE else SIDE_MARGIN
-    val width = minOf(MAX_COLUMN, paneWidth - clearance - SIDE_MARGIN)
+    val width = minOf(MAX_COLUMN, paneWidth - SIDE_MARGIN * 2)
     if (width < MIN_COLUMN) return null
-    return FormColumn(minOf((paneWidth - width) / 2, paneWidth - clearance - width), width)
+    return FormColumn((paneWidth - width) / 2, width)
 }
 
 /**
- * The top bar of every settings page (R3.5): the back arrow and the page's large [title] on one line,
- * with [actions] at its end.
+ * Puts a page's floating button at the end of what [FormColumnLayout] shows in a pane [paneWidth] wide, not
+ * of the pane (R3.5). For the scaffold's floating button, which has a margin of its own.
+ */
+@Composable
+fun Modifier.atContentEnd(paneWidth: Dp): Modifier {
+    val inPane = LocalInPane.current
+    val side = formColumn(paneWidth, inPane)?.start ?: if (inPane) FULL_WIDTH_MARGIN else onePaneMargin(paneWidth)
+    return padding(end = (side - SCAFFOLD_BUTTON_MARGIN).coerceAtLeast(0.dp))
+}
+
+/** The space Material's scaffold leaves beside a floating button. */
+private val SCAFFOLD_BUTTON_MARGIN = 16.dp
+
+/**
+ * The top bar of every settings page (R3.5): the page's large [title], with [actions] at its end.
  *
- * With one pane the arrow sits at the bar's start and the title follows; as [scroll] moves the page,
- * the title shrinks to the usual top bar size and the bar takes the container color, as Material's
- * large top app bar does. Beside the list the bar stays as it is while the page scrolls under it: the
- * arrow's glyph starts where the section labels do, the title follows it, and the last action sits
- * over the items' trailing chevrons ([floatingButton] as for [formColumn]).
+ * With one pane a back arrow starts the bar, which goes to the page before, [onBack], or closes this one,
+ * [onClose]. As [scroll] moves the page, the title shrinks to the usual top bar size and the bar takes the
+ * container color, as Material's large top app bar does.
+ *
+ * Beside the list the bar stays as it is while the page scrolls under it. The title starts where the section
+ * labels do, and an X, which closes the detail pane, ends the bar over the items' trailing chevrons. Before
+ * the X is a back arrow, only where there is a page to go back to ([onBack] isn't null).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PageTopBar(
     title: String,
     paneWidth: Dp,
-    navigation: @Composable () -> Unit,
+    onBack: (() -> Unit)?,
+    onClose: () -> Unit,
     modifier: Modifier = Modifier,
     scroll: ScrollState? = null,
-    floatingButton: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val inPane = LocalInPane.current
-    val column = formColumn(paneWidth, inPane, floatingButton)
+    val column = formColumn(paneWidth, inPane)
     val density = LocalDensity.current
     // 0 at the top of the page, 1 once it has scrolled by COLLAPSE_DISTANCE (one pane only). Derived, so
     // the bar recomposes only while the title is between sizes, not on every scrolled pixel.
@@ -169,13 +182,26 @@ fun PageTopBar(
     LargeTitleBar(
         title = title,
         collapsed = collapsed,
-        navigation = navigation,
+        navigation = { if (!inPane) BackButton(onBack ?: onClose) },
         modifier = modifier,
-        start = column?.let { (it.start + SECTION_LABEL_INSET - GLYPH_INSET).coerceAtLeast(0.dp) } ?: BAR_EDGE + onePaneShift,
+        start = if (inPane) (column?.start ?: FULL_WIDTH_MARGIN) + SECTION_LABEL_INSET - TITLE_GAP else BAR_EDGE + onePaneShift,
         // A 48 dp button centred over the chevrons, 32 dp in from the column's end, ends 8 dp before it.
         end = column?.let { (paneWidth - (it.start + it.width) + CHEVRON_INSET - BUTTON_HALF).coerceAtLeast(0.dp) } ?: BAR_EDGE + onePaneShift,
-        actions = actions,
+        actions = {
+            actions()
+            if (inPane) {
+                onBack?.let { BackButton(it) }
+                TooltipIconButton(stringResource(R.string.action_close), onClose) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close))
+                }
+            }
+        },
     )
+}
+
+@Composable
+private fun BackButton(onBack: () -> Unit) = TooltipIconButton(stringResource(R.string.action_back), onBack) {
+    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
 }
 
 /**
@@ -211,7 +237,7 @@ fun LargeTitleBar(
             .padding(start = start, end = end),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        navigation()
+        TooltipsBelow(navigation)
         Text(
             title,
             style = lerp(typography.headlineLarge, typography.titleLarge, collapsed),
@@ -220,7 +246,7 @@ fun LargeTitleBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = TITLE_GAP).asHeading(),
         )
-        actions()
+        TooltipsBelow { actions() }
     }
 }
 
@@ -233,14 +259,13 @@ private val BAR_HEIGHT = 64.dp
 /** The bar's start and end padding with one pane, as Material's top app bar has. */
 private val BAR_EDGE = 4.dp
 
-/** Between the back arrow's button and the title. */
+/** Before the title, after the back arrow's button where there is one. */
 private val TITLE_GAP = 8.dp
 
 /** The section labels sit 4 dp in from the column's edge (SettingsSection). */
-private val SECTION_LABEL_INSET = 4.dp
+val SECTION_LABEL_INSET = 4.dp
 
-/** An icon button's glyph (24 dp) sits 12 dp inside its 48 dp touch target. */
-private val GLYPH_INSET = 12.dp
+/** Half an icon button's 48 dp touch target. */
 private val BUTTON_HALF = 24.dp
 
 /** The items' trailing chevrons are centred this far in from the column's end. */

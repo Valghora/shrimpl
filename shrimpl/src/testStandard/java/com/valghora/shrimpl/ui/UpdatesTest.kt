@@ -52,7 +52,7 @@ class UpdatesTest {
         container.settings.setPreReleases(false)
     }
 
-    private fun settings() = compose.setContent { MaterialTheme { SettingsScreen(inPane = false, onBack = {}, onBackup = {}) } }
+    private fun settings() = compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
 
     private fun home() = compose.setContent {
         MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onEdit = {}) }

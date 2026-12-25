@@ -19,6 +19,7 @@ import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.data.HomeLayout
 import com.valghora.shrimpl.ui.TestApps.awaitInstalledState
+import com.valghora.shrimpl.ui.TestApps.openCategory
 import com.valghora.shrimpl.ui.TestApps.string
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -81,13 +82,13 @@ class PaneWidthTest {
         return tops.count { kotlin.math.abs(it - tops.min()) < 1f }
     }
 
-    /** Opens Squoosh's settings and returns the width of its Name item, the settings column's width, in dp. */
+    /** Opens Squoosh's settings and returns the width of a category's item, the settings column's width, in dp. */
     private fun settingsColumn(): Float {
         // Tiles have no ⋮ button; a long press opens the same menu.
         compose.onNodeWithText("Squoosh").performTouchInput { longClick() }
         compose.onNodeWithText(string(R.string.action_edit)).performClick()
-        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.field_name)) }
-        return compose.onNode(hasText(string(R.string.field_name)) and hasClickAction()).fetchSemanticsNode().boundsInRoot.width / density
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.section_general)) }
+        return compose.onNode(hasText(string(R.string.section_general)) and hasClickAction()).fetchSemanticsNode().boundsInRoot.width / density
     }
 
     private val twoPanes get() = exists(string(R.string.home_pick_app))
@@ -114,7 +115,7 @@ class PaneWidthTest {
         launch(1199)
         assertFalse("one pane", twoPanes)
         assertEquals(924f, settingsColumn(), 1f)
-        val left = compose.onNode(hasText(string(R.string.field_name)) and hasClickAction()).fetchSemanticsNode().boundsInRoot.left / density
+        val left = compose.onNode(hasText(string(R.string.section_general)) and hasClickAction()).fetchSemanticsNode().boundsInRoot.left / density
         assertEquals("centred", (1199f - 924f) / 2, left, 1f)
     }
 
@@ -164,7 +165,7 @@ class PaneWidthTest {
     @Test
     fun theNarrowestTwoPaneWindow() {
         threeTilesAndRoomForSettings(1200)
-        val column = compose.onNode(hasText(string(R.string.field_name)) and hasClickAction()).fetchSemanticsNode().boundsInRoot.width / density
+        val column = compose.onNode(hasText(string(R.string.section_general)) and hasClickAction()).fetchSemanticsNode().boundsInRoot.width / density
         assertTrue("the settings are $column dp wide", column >= 680f)
     }
 
@@ -188,8 +189,8 @@ class PaneWidthTest {
     @Test
     fun anExtraLargeWindowWithTheSettingsAtTheirMaximum() {
         threeTilesAndRoomForSettings(1920)
-        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.field_name)) }
-        assertEquals(720f, compose.onNode(hasText(string(R.string.field_name)) and hasClickAction()).fetchSemanticsNode().boundsInRoot.width / density, 2f)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.section_general)) }
+        assertEquals(720f, compose.onNode(hasText(string(R.string.section_general)) and hasClickAction()).fetchSemanticsNode().boundsInRoot.width / density, 2f)
     }
 
     /** Narrowing the window to one pane and widening it again keeps the open settings and their edits. */
@@ -197,35 +198,39 @@ class PaneWidthTest {
     fun resizingKeepsTheOpenSettingsAndTheirChanges() {
         launch(1280)
         settingsColumn()
+        compose.openCategory(R.string.section_permissions)
         camera().performScrollTo().performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { saveShown }
 
-        // Narrow: the settings fill the window, with the change kept.
+        // Narrow: the open category fills the window, with the change kept.
         RuntimeEnvironment.setQualifiers("w600dp-h900dp")
         scenario!!.recreate()
-        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.field_name)) }
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.field_camera)) }
         assertFalse("one pane", twoPanes)
         camera().assertIsOn()
 
         // Wide again: the list returns beside the same settings, still changed.
         RuntimeEnvironment.setQualifiers("w1280dp-h900dp")
         scenario!!.recreate()
-        compose.waitUntil(LOAD_TIMEOUT_MS) { exists("Fillerc") && exists(string(R.string.field_name)) }
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists("Fillerc") && exists(string(R.string.field_camera)) }
         camera().assertIsOn()
         assertTrue("Save still offered", saveShown)
     }
 
-    /** R2.3: beside the list Save is in the top bar, right before the ⋮ button. */
+    /** R2.3: beside the list Save is at the bottom end of the settings, over a category's and the categories, in one place. */
     @Test
-    fun besideTheListSaveIsInTheTopBar() {
+    fun besideTheListSaveIsAtTheEndOfTheSettings() {
         launch(1280)
         settingsColumn()
+        compose.openCategory(R.string.section_permissions)
         camera().performScrollTo().performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { saveShown }
-        val save = compose.onNode(hasClickAction() and hasText(string(R.string.action_save))).fetchSemanticsNode().boundsInRoot
-        val more = compose.onNodeWithContentDescription(string(R.string.action_more)).fetchSemanticsNode().boundsInRoot
-        assertEquals("on one line", more.center.y, save.center.y, 1f)
-        assertTrue("Save at $save isn't before the menu at $more", save.right <= more.left)
+        fun save() = compose.onNode(hasClickAction() and hasText(string(R.string.action_save))).fetchSemanticsNode().boundsInRoot
+        val save = save()
+        compose.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        val category = compose.onNode(hasText(string(R.string.section_general)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        assertEquals("Save isn't at the end of the settings", category.right, save.right, 1f)
+        assertEquals("Save moved", save, save())
     }
 
     private fun camera() = compose.onNode(hasText(string(R.string.field_camera)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))

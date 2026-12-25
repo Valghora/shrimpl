@@ -108,7 +108,7 @@ enum class AppOption(val group: AppOptionGroup, val rebuild: Boolean = false) {
     MIN_WINDOW(AppOptionGroup.WINDOW, rebuild = true),
 }
 
-/** App options' categories, in order (T5.8). MENU has no settings yet. */
+/** The categories of App options (T5.8) and of Shrimpl's edit page (docs/SHRIMPL_SPEC.md R2.3), in order. MENU has no settings yet. */
 enum class AppOptionGroup { GENERAL, PAGE, BLOCKING, MENU, PERMISSIONS, POWER, WINDOW }
 
 /** A change of the workspace's wake state (T8.3); NONE when nothing changed. */

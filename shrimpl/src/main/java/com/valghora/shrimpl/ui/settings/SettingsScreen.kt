@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -66,10 +65,13 @@ import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlinx.coroutines.flow.StateFlow
 
-/** Shrimpl's settings page (docs/SHRIMPL_SPEC.md R2.5). [onBackup] opens the page that backs up or restores settings (R11.12). */
+/**
+ * Shrimpl's settings page (docs/SHRIMPL_SPEC.md R2.5), with [onBack] and [onClose] as in [PageTopBar]. [onBackup]
+ * opens the page that backs up or restores settings (R11.12).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(inPane: Boolean, onBack: () -> Unit, onBackup: () -> Unit) {
+fun SettingsScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackup: () -> Unit) {
     val context = LocalContext.current
     val model = viewModel { SettingsViewModel(context.container) }
     val method by model.installMethod.collectAsStateWithLifecycle()
@@ -103,13 +105,8 @@ fun SettingsScreen(inPane: Boolean, onBack: () -> Unit, onBackup: () -> Unit) {
                     title = stringResource(R.string.settings_title),
                     paneWidth = paneWidth,
                     scroll = scroll,
-                    floatingButton = false,
-                    // Beside the list the arrow closes the detail pane (docs/DEVIATIONS.md).
-                    navigation = {
-                        TooltipIconButton(stringResource(R.string.action_back), onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                        }
-                    },
+                    onBack = onBack,
+                    onClose = onClose,
                     actions = { BackupButton(onBackup) },
                 )
             },
@@ -118,9 +115,7 @@ fun SettingsScreen(inPane: Boolean, onBack: () -> Unit, onBackup: () -> Unit) {
             FormColumnLayout(
                 Modifier.padding(padding.withoutBottom()),
                 scrollState = scroll,
-                floatingButton = false,
-                fullWidthBottom = 32.dp + padding.calculateBottomPadding(),
-                columnBottom = 32.dp + padding.calculateBottomPadding(),
+                bottom = 32.dp + padding.calculateBottomPadding(),
             ) {
                 SettingsSection(stringResource(R.string.settings_appearance), R.drawable.ic_section_appearance) {
                     DropdownItem(

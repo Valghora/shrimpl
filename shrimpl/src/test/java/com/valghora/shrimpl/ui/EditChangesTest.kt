@@ -13,6 +13,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -21,15 +22,19 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.profile.WindowSize
 import com.valghora.shrimpl.ui.TestApps.awaitHome
+import com.valghora.shrimpl.ui.TestApps.openCategory
 import com.valghora.shrimpl.ui.TestApps.string
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -67,29 +72,101 @@ class EditChangesTest {
 
     private val saveShown get() = compose.onAllNodes(hasClickAction() and hasText(string(R.string.action_save))).fetchSemanticsNodes().isNotEmpty()
 
-    private fun openSquoosh() {
+    /** Opens Squoosh's edit page, and its category [category] if given. */
+    private fun openSquoosh(category: Int? = null) {
         compose.onNodeWithContentDescription(string(R.string.action_app_options, "Squoosh")).performClick()
         compose.onNodeWithText(string(R.string.action_edit)).performClick()
-        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.field_name)) }
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.section_general)) }
+        category?.let { compose.openCategory(it) }
     }
 
     @Test
     fun changesSurviveRecreationAndAreDiscardedOnLeaving() {
-        openSquoosh()
+        openSquoosh(R.string.section_permissions)
         camera().assertIsOff()
         camera().performScrollTo().performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { saveShown }
 
         scenario.recreate()
-        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.field_name)) }
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.field_camera)) }
         camera().assertIsOn()
         assertTrue("Save still offered after recreation", saveShown)
 
-        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        // Back goes to the categories first, which keep the change, and only then leaves the page.
+        back()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.section_general)) }
+        assertTrue("Save is offered over the categories too", saveShown)
+        back()
         compose.awaitHome()
-        openSquoosh()
+        openSquoosh(R.string.section_permissions)
         camera().assertIsOff()
         assertFalse("nothing left to save", saveShown)
+    }
+
+    private fun back() {
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    /** R2.3, T5.8: the app's own seven categories, in order, each opening its settings alone. */
+    @Test
+    fun theCategoriesAreTheAppsOwn() {
+        openSquoosh()
+        val categories = listOf(
+            R.string.section_general to R.string.field_name, R.string.section_page to R.string.field_user_agent,
+            R.string.section_blocking to R.string.field_ad_blocking, R.string.section_menu to R.string.section_empty,
+            R.string.section_permissions to R.string.field_camera, R.string.section_power to R.string.field_stay_connected,
+            R.string.section_window to R.string.field_multi_window,
+        )
+        val tops = categories.map { (title, _) -> compose.onNode(hasText(string(title)) and hasClickAction()).getUnclippedBoundsInRoot().top }
+        assertEquals(tops.sorted(), tops)
+        for ((title, content) in categories) {
+            compose.openCategory(title)
+            compose.onNode(hasText(string(title)) and isHeading()).assertExists()
+            categories.forEach { (_, other) -> assertEquals(string(other), other == content, exists(string(other))) }
+            compose.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+            compose.waitUntil(LOAD_TIMEOUT_MS) { !exists(string(content)) }
+        }
+        assertTrue("the arrow went past the categories", exists(string(R.string.section_general)))
+    }
+
+    /** R2.3: the search shows what it finds as working settings in place of the categories, and Back ends it first. */
+    @Test
+    fun theSearchFindsSettingsInEveryCategory() {
+        openSquoosh()
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextReplacement("lets site CAMERA")
+        camera().performClick()
+        camera().assertIsOn()
+        compose.onNode(hasText(string(R.string.section_permissions)) and isHeading()).assertExists()
+        assertFalse("not found, but shown", exists(string(R.string.field_location)))
+        assertFalse("the categories show beside the results", exists(string(R.string.section_power)))
+        assertTrue("the change waits for Save", saveShown)
+        scenario.recreate()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.field_camera)) }
+
+        compose.onNode(hasSetTextAction()).performTextReplacement("icon")
+        compose.onNode(hasText(string(R.string.section_icon)) and isHeading()).assertExists()
+        assertFalse(exists(string(R.string.field_name)))
+        compose.onNode(hasSetTextAction()).performTextReplacement("zzz")
+        assertTrue(exists(string(R.string.settings_search_empty)))
+        back()
+        assertTrue("Back left the page", exists(string(R.string.section_power)))
+        assertFalse(exists(string(R.string.settings_search_empty)))
+    }
+
+    /** R2.3: saving with something to fix in another category opens that category, where the setting says what is wrong. */
+    @Test
+    fun saveOpensTheCategoryToFix() {
+        val broken = TestApps.squoosh.copy(profile = TestApps.squoosh.profile.copy(minWindowDp = WindowSize(5000, 5000)))
+        runBlocking { TestApps.app.container.store.save(broken, emptyMap()) }
+        openSquoosh(R.string.section_permissions)
+        camera().performScrollTo().performClick()
+        compose.onNode(hasClickAction() and hasText(string(R.string.action_save))).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.field_window_min)) }
+        assertTrue(exists(string(R.string.create_fix_fields)))
+        back()
+        assertTrue("Back doesn't go to the categories", exists(string(R.string.section_general)))
     }
 
     /**
@@ -98,7 +175,7 @@ class EditChangesTest {
      */
     @Test
     fun siteLayoutShowsThisDevicesLayoutInPlaceOfAuto() {
-        openSquoosh()
+        openSquoosh(R.string.section_page)
         compose.onNode(hasText(string(R.string.field_user_agent))).performScrollTo()
         assertTrue(exists(string(R.string.ua_mobile_detail)))
         compose.onNode(hasClickAction() and hasText(string(R.string.ua_mobile))).performClick()
@@ -107,10 +184,10 @@ class EditChangesTest {
         assertFalse("showing the layout made a change", saveShown)
     }
 
-    /** R3.3, T6.19: Ad blocking is a choice in Behavior, Off by default, its summary naming the level. */
+    /** R3.3, T6.19: Ad blocking is a choice in Blocking, Off by default, its summary naming the level. */
     @Test
     fun adBlockingIsAChoiceThatStartsOff() {
-        openSquoosh()
+        openSquoosh(R.string.section_blocking)
         compose.onNode(hasText(string(R.string.field_ad_blocking))).performScrollTo()
         assertTrue(exists(string(R.string.ad_blocking_off_detail)))
         compose.onNode(hasClickAction() and hasText(string(R.string.ad_blocking_off))).performClick()
@@ -119,10 +196,10 @@ class EditChangesTest {
         assertTrue("the change waits for Save", saveShown)
     }
 
-    /** R3.3, T6.22: Hide app banners is a switch in Behavior, off by default, and turning it on waits for Save. */
+    /** R3.3, T6.22: Hide app banners is a switch in Blocking, off by default, and turning it on waits for Save. */
     @Test
     fun hideAppBannersStartsOff() {
-        openSquoosh()
+        openSquoosh(R.string.section_blocking)
         val banners = compose.onNode(hasText(string(R.string.field_app_banners)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
         banners.performScrollTo().assertIsOff()
         assertTrue(exists(string(R.string.field_app_banners_detail)))
@@ -132,12 +209,12 @@ class EditChangesTest {
     }
 
     /**
-     * R3.3, T5.12: Pull to refresh is a switch in Behavior. Squoosh has no choice stored, so with touch
+     * R3.3, T5.12: Pull to refresh is a switch in Page. Squoosh has no choice stored, so with touch
      * alone it shows on, with nothing to save; turning it off waits for Save.
      */
     @Test
     fun pullToRefreshIsOnWithTouchAlone() {
-        openSquoosh()
+        openSquoosh(R.string.section_page)
         pullToRefresh().performScrollTo().assertIsOn()
         assertTrue(exists(string(R.string.field_pull_to_refresh_detail)))
         assertFalse("showing the device's default made a change", saveShown)
@@ -165,7 +242,7 @@ class EditChangesTest {
         val input = RuntimeEnvironment.getApplication().getSystemService(InputManager::class.java)
         shadowOf(input).addInputDevice(device)
         try {
-            openSquoosh()
+            openSquoosh(R.string.section_page)
             pullToRefresh().performScrollTo().assertIsOff()
             assertFalse("showing the default made a change", saveShown)
         } finally {
@@ -179,7 +256,7 @@ class EditChangesTest {
      */
     @Test
     fun pauseWhenTheScreenIsOffWaitsForStayConnected() {
-        openSquoosh()
+        openSquoosh(R.string.section_power)
         val toggle = { label: Int -> compose.onNode(hasText(string(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)) }
         val stay = toggle(R.string.field_stay_connected)
         val pause = toggle(R.string.field_pause_screen_off)
@@ -195,42 +272,35 @@ class EditChangesTest {
         assertTrue("the change waits for Save", saveShown)
     }
 
-    /**
-     * R3.3: Power follows Behavior and holds Stay connected, Pause when the screen is off and Pause in
-     * battery saver, in that order, before Window.
-     */
+    /** R3.3: Power holds Stay connected, Pause when the screen is off and Pause in battery saver, in that order. */
     @Test
-    fun powerFollowsBehaviorWithItsThreeSwitches() {
-        openSquoosh()
-        compose.onNode(hasText(string(R.string.section_power))).performScrollTo()
-        val tops = listOf(
-            R.string.field_app_banners, R.string.section_power, R.string.field_stay_connected,
-            R.string.field_pause_screen_off, R.string.field_pause_power_save, R.string.section_window,
-        ).map { label -> string(label) to compose.onNode(hasText(string(label))).getUnclippedBoundsInRoot().top }
-        tops.zipWithNext().forEach { (above, below) -> assertTrue("${above.first} not above ${below.first}", above.second < below.second) }
-        compose.onNode(hasText(string(R.string.section_power)) and isHeading()).assertExists()
+    fun powerHasItsThreeSwitches() {
+        openSquoosh(R.string.section_power)
+        val tops = listOf(R.string.field_stay_connected, R.string.field_pause_screen_off, R.string.field_pause_power_save)
+            .map { label -> compose.onNode(hasText(string(label))).getUnclippedBoundsInRoot().top }
+        assertEquals(tops.sorted(), tops)
     }
 
     /** R1.6: Custom header color is greyed out unless Header color is Custom, and says what to set. */
     @Test
     fun customHeaderColorSaysWhatToSetAbove() {
-        openSquoosh()
+        openSquoosh(R.string.section_page)
         compose.onNode(hasText(string(R.string.field_custom_header))).performScrollTo()
         assertTrue(exists(string(R.string.field_custom_header_needs)))
     }
 
     /**
-     * R3.3, T6.21: Dark mode, in Appearance between Custom header color and Hidden elements, is off for an
+     * R3.3, T6.21: Dark mode, in Page between Custom header color and Pull to refresh, is off for an
      * app that never set it, and turning it on waits for Save.
      */
     @Test
     fun darkModeStartsOff() {
-        openSquoosh()
+        openSquoosh(R.string.section_page)
         darkMode().performScrollTo().assertIsOff()
         val top = { text: String -> compose.onNode(hasText(text)).getUnclippedBoundsInRoot().top }
         val item = top(string(R.string.field_dark_mode))
         assertTrue("not after Custom header color", item > top(string(R.string.field_custom_header)))
-        assertTrue("not before Hidden elements", item < top(string(R.string.field_hidden_elements)))
+        assertTrue("not before Pull to refresh", item < top(string(R.string.field_pull_to_refresh)))
         assertTrue(exists(string(R.string.field_dark_mode_detail)))
         darkMode().performClick()
         darkMode().assertIsOn()
@@ -238,14 +308,14 @@ class EditChangesTest {
     }
 
     /**
-     * R3.3, T5.10: Hidden elements, last in Appearance, counts what the app hides, lists it, and Show
+     * R3.3, T5.10: Hidden elements, last in Blocking, counts what the app hides, lists it, and Show
      * again takes one off, a change that waits for Save.
      */
     @Test
     fun hiddenElementsCanBeShownAgain() {
         val hidden = listOf(HiddenElement("#banner", "Banner"), HiddenElement(".promo", "Promo"))
         runBlocking { TestApps.app.container.store.save(TestApps.squoosh.copy(profile = TestApps.squoosh.profile.copy(hiddenElements = hidden)), emptyMap()) }
-        openSquoosh()
+        openSquoosh(R.string.section_blocking)
         compose.onNode(hasText(string(R.string.field_hidden_elements))).performScrollTo()
         assertTrue(exists(TestApps.app.resources.getQuantityString(R.plurals.hidden_elements_count, 2, 2)))
         compose.onNode(hasClickAction() and hasText(string(R.string.field_hidden_elements))).performClick()
@@ -261,17 +331,16 @@ class EditChangesTest {
     }
 
     /**
-     * R3.3: Hidden elements is the last item of Appearance, before Behavior; with nothing hidden, it says
+     * R3.3: Hidden elements is the last item of Blocking; with nothing hidden, it says
      * None and its dialog says how to hide something in the app.
      */
     @Test
     fun withNothingHiddenTheItemSaysHowToHide() {
-        openSquoosh()
+        openSquoosh(R.string.section_blocking)
         compose.onNode(hasText(string(R.string.field_hidden_elements))).performScrollTo()
         val top = { text: String -> compose.onNode(hasText(text)).getUnclippedBoundsInRoot().top }
         val item = top(string(R.string.field_hidden_elements))
-        assertTrue("not after Custom header color", item > top(string(R.string.field_custom_header)))
-        assertTrue("not before Behavior", item < top(string(R.string.section_browser)))
+        assertTrue("not after Hide app banners", item > top(string(R.string.field_app_banners)))
         assertTrue(exists(string(R.string.hidden_elements_none)))
         compose.onNode(hasClickAction() and hasText(string(R.string.field_hidden_elements))).performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.hidden_elements_empty)) }
@@ -283,7 +352,7 @@ class EditChangesTest {
     /** R2.3, R11.10: a change that needs a rebuild asks first; Cancel keeps the change unsaved. */
     @Test
     fun saveAsksBeforeARebuild() {
-        openSquoosh()
+        openSquoosh(R.string.section_permissions)
         camera().performScrollTo().performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { saveShown }
         compose.onNode(hasClickAction() and hasText(string(R.string.action_save))).performClick()
@@ -296,10 +365,16 @@ class EditChangesTest {
         assertTrue("the change is still unsaved", saveShown)
     }
 
-    /** R1.3, R2.3: with one pane Save floats at the bottom once something is changed, and the form ends above the 56 dp fade over it. */
+    /** R1.3, R2.3: Save floats at the bottom once something is changed, with one pane and beside the list, and the form ends above the 56 dp fade over it. */
     @Test
-    fun saveFloatsAtTheBottomAndTheFormScrollsClearOfItsFade() {
-        openSquoosh()
+    fun saveFloatsAtTheBottomAndTheFormScrollsClearOfItsFade() = assertSaveFloats()
+
+    @Test
+    @Config(qualifiers = "w1280dp-h900dp")
+    fun besideTheListSaveFloatsAtTheBottomToo() = assertSaveFloats()
+
+    private fun assertSaveFloats() {
+        openSquoosh(R.string.section_permissions)
         assertFalse("no Save before a change", saveShown)
         camera().performScrollTo().performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { saveShown }
@@ -315,7 +390,7 @@ class EditChangesTest {
     /** R2.3: undoing a change by hand takes Save away again: nothing differs from the saved app. */
     @Test
     fun undoingAChangeHidesSave() {
-        openSquoosh()
+        openSquoosh(R.string.section_permissions)
         camera().performScrollTo().performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { saveShown }
         camera().performClick()

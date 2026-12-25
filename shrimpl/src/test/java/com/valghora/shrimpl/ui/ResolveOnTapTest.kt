@@ -83,7 +83,7 @@ class ResolveOnTapTest {
 
     @Test
     fun theSwitchIsOffByDefaultAndSaysWhatItDoes() {
-        compose.setContent { MaterialTheme { SettingsScreen(inPane = false, onBack = {}, onBackup = {}) } }
+        compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
         val switch = compose.onNode(hasText(string(R.string.resolve_on_tap)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
         switch.performScrollTo().assertIsOff()
         compose.onNodeWithText(string(R.string.resolve_on_tap_detail)).assertExists()

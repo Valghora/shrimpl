@@ -40,6 +40,7 @@ import com.valghora.shrimpl.ui.common.paneBackground
 import com.valghora.shrimpl.ui.common.paneDirective
 import com.valghora.shrimpl.ui.common.windowWidth
 import com.valghora.shrimpl.ui.create.CreateScreen
+import com.valghora.shrimpl.ui.edit.EditRequest
 import com.valghora.shrimpl.ui.edit.EditScreen
 import com.valghora.shrimpl.ui.home.HomeScreen
 import com.valghora.shrimpl.ui.settings.SettingsScreen
@@ -55,12 +56,9 @@ data object HomeKey : NavKey
 
 // Edit, Create and Settings are detail panes: beside the list on wide windows, full screen otherwise.
 
-/**
- * A web app's settings. [colorRequest]: the app asked for its custom header color (R11.11), whose dialog
- * then opens; a value of its own for each time it asks.
- */
+/** A web app's settings, their categories first, or where the app asked for them ([request], R11.11). */
 @Serializable
-data class EditKey(val appId: String, val colorRequest: String? = null) : NavKey
+data class EditKey(val appId: String, val request: EditRequest? = null) : NavKey
 
 /** The configuration page for a new web app. */
 @Serializable
@@ -98,11 +96,14 @@ fun ShrimplNavigation(pages: Flow<NavKey>, onBackup: (appId: String?) -> Unit) {
         backNavigationBehavior = BackNavigationBehavior.PopUntilContentChange,
         directive = directive,
     )
-    // Two panes: both are cards on the window background, and the detail has no back arrow (adaptive
-    // skill: detail screens in a list-detail layout must not show one), as the entries below set.
+    // Two panes: both are cards on the window background.
     val twoPane = directive.maxHorizontalPartitions > 1
     val currentTwoPane by rememberUpdatedState(twoPane)
     val show: (NavKey) -> Unit = { key -> backStack.showDetail(key, replace = currentTwoPane) }
+
+    // R3.5: a detail page has one to go back to only when another is under it: opened over it with one pane.
+    val before: (NavKey) -> (() -> Unit)? = { key -> if (backStack.indexOf(key) > 1) ({ backStack.remove(key) }) else null }
+    val close = { while (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
 
     LaunchedEffect(backStack) {
         pages.collect { page -> show(page) }
@@ -143,13 +144,14 @@ fun ShrimplNavigation(pages: Flow<NavKey>, onBackup: (appId: String?) -> Unit) {
                     )
                 }
             }
-            // One entry for each app, so asking for its header color keeps the page and its unsaved changes.
+            // One entry for each app, so asking for its icon or header color keeps the page and its unsaved changes.
             entry<EditKey>(clazzContentKey = { key -> "edit-${key.appId}" }, metadata = { detailPane }) { key ->
                 detailCard {
                     EditScreen(
                         appId = key.appId,
-                        colorRequest = key.colorRequest,
-                        onBack = { backStack.remove(key) },
+                        request = key.request,
+                        onBack = before(key),
+                        onClose = close,
                         onBackup = onBackup,
                     )
                 }
@@ -157,7 +159,8 @@ fun ShrimplNavigation(pages: Flow<NavKey>, onBackup: (appId: String?) -> Unit) {
             entry<CreateKey>(metadata = detailPane) {
                 detailCard {
                     CreateScreen(
-                        onClose = { backStack.remove(CreateKey) },
+                        onBack = before(CreateKey),
+                        onClose = close,
                         onBackUpKey = {
                             backStack.remove(CreateKey)
                             show(SettingsKey)
@@ -167,7 +170,7 @@ fun ShrimplNavigation(pages: Flow<NavKey>, onBackup: (appId: String?) -> Unit) {
             }
             entry<SettingsKey>(metadata = detailPane) {
                 detailCard {
-                    SettingsScreen(inPane = twoPane, onBack = { backStack.remove(SettingsKey) }, onBackup = { onBackup(null) })
+                    SettingsScreen(onBack = before(SettingsKey), onClose = close, onBackup = { onBackup(null) })
                 }
             }
         },

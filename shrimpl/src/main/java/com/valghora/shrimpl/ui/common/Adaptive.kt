@@ -20,6 +20,7 @@ import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +28,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.FocusState
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -109,11 +116,25 @@ fun TooltipIconButton(
     WithTooltip(tooltip, modifier) { IconButton(onClick = onClick, enabled = enabled, content = icon) }
 }
 
+/** Where [WithTooltip] opens: above its control, or below it in a top bar ([TooltipsBelow]). */
+@OptIn(ExperimentalMaterial3Api::class)
+private val LocalTooltipPosition = staticCompositionLocalOf { TooltipAnchorPosition.Above }
+
+/**
+ * Opens the tooltips in [content], a top bar's buttons, below them (R1.1). Above, they would reach under a
+ * desktop window's title bar, and Shrimpl can't rely on being told how tall that is (found on a device,
+ * 2026-12-23: a tooltip opened above its button there, although [BelowTheTopBars] measures the insets).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TooltipsBelow(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalTooltipPosition provides TooltipAnchorPosition.Below, content = content)
+
 /** Wraps exactly one icon-only control (a FAB, say) in a plain tooltip above it, or below it near the top. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WithTooltip(tooltip: String, modifier: Modifier = Modifier, control: @Composable () -> Unit) {
-    val above = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above, TOOLTIP_SPACING)
+    val above = TooltipDefaults.rememberTooltipPositionProvider(LocalTooltipPosition.current, TOOLTIP_SPACING)
     val density = LocalDensity.current
     val topInset = WindowInsets.safeDrawing.getTop(density)
     val spacing = with(density) { TOOLTIP_SPACING.roundToPx() }
@@ -139,6 +160,48 @@ internal class BelowTheTopBars(private val above: PopupPositionProvider, private
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
         val position = above.calculatePosition(anchorBounds, windowSize, layoutDirection, popupContentSize)
         return if (position.y < topInset) position.copy(y = anchorBounds.bottom + spacing) else position
+    }
+}
+
+/**
+ * Keyboard focus for a page whose controls come and go. Focus that a control loses by going away, or by
+ * being turned off, goes to the window's first control, which can be in the other pane and opens its
+ * tooltip (R1.1). [hold] keeps it on the page instead, from where Tab goes on to the page's controls.
+ */
+class PageFocus {
+    private val requester = FocusRequester()
+
+    /** Only while it holds focus can the page have it, so it is never a Tab stop of its own. */
+    private var canHold by mutableStateOf(false)
+    private var holding = false
+
+    /** Whether the page or a control in it has focus. */
+    var isInPage = false
+        private set
+
+    val modifier: Modifier = Modifier
+        .focusRequester(requester)
+        .onFocusChanged(::onFocus)
+        .focusProperties { canFocus = canHold }
+        .focusTarget()
+
+    /** Takes the focus. Call it before the control that has it goes away. */
+    fun hold() {
+        canHold = true
+        if (!requester.requestFocus()) canHold = false
+    }
+
+    // Invariant: only focus the page has had can be lost. As it moves here from a control in the page,
+    // Compose first reports the page without focus; letting go then sends it to the other pane
+    // (CreateFocusTest).
+    private fun onFocus(state: FocusState) {
+        isInPage = state.hasFocus
+        if (state.isFocused) {
+            holding = true
+        } else if (holding) {
+            holding = false
+            canHold = false
+        }
     }
 }
 

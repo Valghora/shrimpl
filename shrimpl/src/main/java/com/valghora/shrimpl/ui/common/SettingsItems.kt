@@ -129,28 +129,37 @@ fun SettingsSection(title: String, @DrawableRes icon: Int, modifier: Modifier = 
                 modifier = Modifier.asHeading(),
             )
         }
-        val wrapLine = remember { WrapLine() }
-        Layout(content = { CompositionLocalProvider(LocalInGroup provides true, LocalWrapLine provides wrapLine, content = content) }) { measurables, constraints ->
-            val placeables = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
-            // Dialogs and popups an item opens leave empty nodes; they take no place in the group.
-            val count = placeables.count { it.height > 0 }
-            val gap = ITEM_GAP.roundToPx()
-            val height = placeables.sumOf { it.height } + gap * (count - 1).coerceAtLeast(0)
-            val width = if (constraints.hasBoundedWidth) constraints.maxWidth else placeables.maxOfOrNull { it.width } ?: 0
-            layout(width, height) {
-                var y = 0
-                var index = 0 // among the items that take place
-                placeables.forEach { placeable ->
-                    if (placeable.height == 0) {
-                        placeable.place(0, y)
-                    } else {
-                        val position = index++
-                        placeable.placeWithLayer(0, y) {
-                            shape = groupShape(position, count)
-                            clip = true
-                        }
-                        y += placeable.height + gap
+        SettingsGroup(content = content)
+    }
+}
+
+/** A [SettingsSection]'s items without a title over them, for a page whose own title says what they are. */
+@Composable
+fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val wrapLine = remember { WrapLine() }
+    Layout(
+        content = { CompositionLocalProvider(LocalInGroup provides true, LocalWrapLine provides wrapLine, content = content) },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
+        // Dialogs and popups an item opens leave empty nodes; they take no place in the group.
+        val count = placeables.count { it.height > 0 }
+        val gap = ITEM_GAP.roundToPx()
+        val height = placeables.sumOf { it.height } + gap * (count - 1).coerceAtLeast(0)
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else placeables.maxOfOrNull { it.width } ?: 0
+        layout(width, height) {
+            var y = 0
+            var index = 0 // among the items that take place
+            placeables.forEach { placeable ->
+                if (placeable.height == 0) {
+                    placeable.place(0, y)
+                } else {
+                    val position = index++
+                    placeable.placeWithLayer(0, y) {
+                        shape = groupShape(position, count)
+                        clip = true
                     }
+                    y += placeable.height + gap
                 }
             }
         }
@@ -356,15 +365,23 @@ fun <T> DropdownItem(
     )
 }
 
-/** An item that opens another page or a dialog: a chevron at the end. */
+/** An item that opens another page or a dialog: a chevron at the end, and a decorative [icon], if any, before the title. */
 @Composable
-fun NavigationItem(title: String, onClick: () -> Unit, summary: String? = null, error: String? = null, enabled: Boolean = true) {
+fun NavigationItem(
+    title: String,
+    onClick: () -> Unit,
+    summary: String? = null,
+    error: String? = null,
+    enabled: Boolean = true,
+    @DrawableRes icon: Int? = null,
+) {
     SettingsItem(
         title = title,
         summary = summary,
         error = error,
         enabled = enabled,
         onClick = onClick,
+        leading = icon?.let { { Icon(painterResource(it), contentDescription = null, tint = MaterialTheme.colorScheme.primary) } },
         trailing = { Chevron() },
     )
 }

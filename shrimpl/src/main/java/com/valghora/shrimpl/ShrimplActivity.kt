@@ -27,6 +27,7 @@ import com.valghora.shrimpl.data.AppScreen
 import com.valghora.shrimpl.data.ChangelogNotes
 import com.valghora.shrimpl.ui.CreateKey
 import com.valghora.shrimpl.ui.EditKey
+import com.valghora.shrimpl.ui.edit.EditRequest
 import com.valghora.shrimpl.ui.SettingsKey
 import com.valghora.shrimpl.ui.ShrimplNavigation
 import com.valghora.shrimpl.ui.common.ChangelogSheet
@@ -115,7 +116,7 @@ class ShrimplActivity : ComponentActivity() {
                 val token = intent.getStringExtra(EXTRA_SCREEN) ?: return
                 when (val screen = container.appScreens.take(token)) {
                     is AppScreen.Rebuild -> rebuild.open(screen.appId, screen.changes)
-                    is AppScreen.Edit -> pages.trySend(EditKey(screen.appId, colorRequest = token.takeIf { screen.headerColor }))
+                    is AppScreen.Edit -> pages.trySend(EditKey(screen.appId, EditRequest(token, screen.headerColor)))
                     is AppScreen.Backup -> backup.open(screen.restore, screen.shrimpl)
                     null -> Unit
                 }

@@ -45,7 +45,7 @@ class IconSettingsTest {
         compose.setContent {
             MaterialTheme {
                 Box(Modifier.height(4000.dp)) {
-                    ProfileFormFields(draft, onChange = {}, hints = emptyMap(), notes = emptyList(), storedImage = null)
+                    ProfileFormFields(draft, onChange = {}, hints = emptyMap(), notes = emptyList())
                 }
             }
         }

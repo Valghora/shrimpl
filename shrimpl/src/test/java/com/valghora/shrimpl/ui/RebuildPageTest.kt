@@ -4,17 +4,18 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplActivity
-import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.data.AppScreen
+import com.valghora.shrimpl.ui.TestApps.openCategory
 import com.valghora.shrimpl.ui.TestApps.string
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -130,18 +131,19 @@ class RebuildPageTest {
         assertNull(app.container.appScreens.take(token))
     }
 
+    /** R11.11: the icon is in General, which the app's request opens, also over another category; Back goes to the categories. */
     @Test
-    fun aRequestForTheHeaderColorOpensItsDialogOnTheEditPage() {
-        runBlocking { app.container.store.save(TestApps.example.copy(profile = TestApps.example.profile.copy(headerMode = HeaderMode.CUSTOM)), emptyMap()) }
-        open(intentFor(AppScreen.Edit(TestApps.example.appId, headerColor = true)))
-        val hex = hasText(string(R.string.field_hex)) and hasSetTextAction()
-        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(hex).fetchSemanticsNodes().isNotEmpty() }
-        click(R.string.action_cancel)
-        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(hex).fetchSemanticsNodes().isEmpty() }
+    fun aRequestForTheIconOpensGeneral() {
+        open(intentFor(AppScreen.Edit(TestApps.example.appId, headerColor = false)))
+        await(string(R.string.section_icon))
         await(string(R.string.field_name))
-        scenario?.recreate()
+        compose.onNode(hasContentDescription(string(R.string.action_back))).performClick()
+        compose.openCategory(R.string.section_power)
+        await(string(R.string.field_stay_connected))
+        val again = intentFor(AppScreen.Edit(TestApps.example.appId, headerColor = false))
+        scenario?.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, again) }
         await(string(R.string.field_name))
-        assertFalse("the dialog opened again", compose.onAllNodes(hex).fetchSemanticsNodes().isNotEmpty())
+        assertFalse(exists(string(R.string.field_stay_connected)))
     }
 
     private companion object {

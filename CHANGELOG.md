@@ -28,13 +28,19 @@
 - An app's Settings show their categories beside them in wide windows. Update your apps to get this.
 - Pages in an app's Settings slide in and out as Shrimpl's do, following your finger on the back gesture. Update your apps to get this.
 - Every setting in an app's Settings says what it does. Update your apps to get this.
+- Beside the app list, an X closes a page and a back arrow shows only when there is a page to go back to.
+- My Apps fades out under New app in narrow windows.
 - Choosing a custom icon has Cancel in narrow windows too.
+- An app's edit page is sorted into the same seven categories as the app's own Settings, with a search over them.
+- Create app groups its settings the same way.
+- Resizing Shrimpl between one pane and two keeps your place on the open page.
+- Create app has the same centered column as other pages, with its button at the end of it.
 - Two panes show once a window is wide enough for the settings to have room.
 - Settings use more of the window when Shrimpl is snapped to half the screen.
 - The Changelog, App icon, build progress and custom icon choices open in centered windows beside two panes.
 - Bottom sheets stop below the status bar, and short of the title bar in wide windows.
-- Save is at the bottom of an app's edit page in narrow windows.
-- An app's edit page, the Changelog and the app icon choices fade out under their buttons in narrow windows.
+- Save is at the bottom of an app's edit page, which fades out under it.
+- The Changelog and the app icon choices fade out under their buttons in narrow windows.
 - An app's Settings fade out at the bottom in small windows. Update your apps to get this.
 - The hint on how to open an app's Settings is at the bottom in small windows. Update your apps to get this.
 - The Changelog lists the last three versions.
@@ -42,6 +48,9 @@
 
 ### Fixed
 
+- Searching for a website with Enter no longer opens the tooltip of a button in the app list.
+- Tooltips of the buttons at the top open below them, clear of the window's title bar.
+- The address and search steps of a new app line up with its title.
 - Buttons on colored messages show a background when you point at or press them.
 
 ## 1.7.0

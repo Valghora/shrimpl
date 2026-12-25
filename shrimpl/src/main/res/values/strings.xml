@@ -37,6 +37,7 @@
     <string name="action_restore_key">Import…</string>
     <string name="action_save">Save</string>
     <string name="action_search">Search</string>
+    <string name="action_clear">Clear</string>
     <string name="action_try_again">Try again</string>
     <string name="action_uninstall">Uninstall</string>
     <string name="action_update">Update</string>
@@ -82,10 +83,14 @@
     <string name="uninstall_keep">Keep in app list</string>
 
     <!-- Form -->
-    <string name="section_identity">Identity</string>
+    <string name="section_general">General</string>
+    <string name="section_page">Page</string>
+    <string name="section_blocking">Blocking</string>
+    <string name="section_menu">Menu</string>
+    <string name="section_empty">There are no settings here yet</string>
+    <string name="settings_search_empty">No settings found</string>
     <string name="section_icon">Icon</string>
     <string name="section_permissions">Permissions</string>
-    <string name="section_appearance">Appearance</string>
     <string name="field_name">Name</string>
     <string name="field_website">Website</string>
     <string name="field_start_url">Address</string>

@@ -69,7 +69,7 @@ class GoogleSignInNoticeTest {
     private fun form(): @Composable () -> Unit = {
         MaterialTheme {
             Box(Modifier.width(420.dp).height(1600.dp)) {
-                ProfileFormFields(draft, onChange = {}, hints = emptyMap(), notes = listOf(note), storedImage = null)
+                ProfileFormFields(draft, onChange = {}, hints = emptyMap(), notes = listOf(note))
             }
         }
     }

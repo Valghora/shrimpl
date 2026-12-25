@@ -4,9 +4,13 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
 import com.valghora.shrimpl.core.profile.Profile
@@ -56,6 +60,12 @@ internal object TestApps {
     }
 
     fun string(id: Int, vararg args: Any): String = app.getString(id, *args)
+
+    /** Selects the category [title] on an open edit page (R2.3), and waits for its page. */
+    fun ComposeTestRule.openCategory(title: Int) {
+        onNode(hasText(string(title)) and hasClickAction()).performScrollTo().performClick()
+        waitForIdle()
+    }
 
     /**
      * Home reads the installed apps and the signing key off the main thread; waits until Example

@@ -93,7 +93,7 @@ class PlayBuildTest {
 
     @Test
     fun settingsShowTheVersionWithoutInstallMethodOrUpdateChecks() {
-        compose.setContent { MaterialTheme { SettingsScreen(inPane = false, onBack = {}, onBackup = {}) } }
+        compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
         compose.onNodeWithText(string(R.string.update_current, BuildConfig.VERSION_NAME)).performScrollTo().assertExists()
         compose.onNodeWithText(string(R.string.install_method)).assertDoesNotExist()
         compose.onNodeWithText(string(R.string.update_check)).assertDoesNotExist()

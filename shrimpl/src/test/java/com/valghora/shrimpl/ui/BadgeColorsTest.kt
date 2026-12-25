@@ -101,7 +101,7 @@ class BadgeColorsTest {
 
     @Test
     fun theSettingIsShrimplByDefaultAndSaysWhatItDoes() {
-        compose.setContent { MaterialTheme { SettingsScreen(inPane = false, onBack = {}, onBackup = {}) } }
+        compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
         compose.onNodeWithText(string(R.string.badge_theme)).performScrollTo()
         compose.onNodeWithText(string(R.string.badge_theme_shrimpl_detail)).assertExists()
         assertEquals(BadgeTheme.SHRIMPL, TestApps.app.container.settings.badgeTheme.value)

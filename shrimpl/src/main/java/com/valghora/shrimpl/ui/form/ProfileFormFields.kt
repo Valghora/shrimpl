@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -26,9 +27,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.AdBlocking
+import com.valghora.shrimpl.core.AppOption
+import com.valghora.shrimpl.core.AppOptionGroup
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
-import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
@@ -38,7 +40,6 @@ import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.ui.common.AppTextField
 import com.valghora.shrimpl.ui.common.BUTTON_FADE
 import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
-import com.valghora.shrimpl.ui.common.LocalInPane
 import com.valghora.shrimpl.ui.common.rememberFinePointer
 import com.valghora.shrimpl.ui.common.Browser
 import com.valghora.shrimpl.ui.common.ColorSwatch
@@ -49,6 +50,7 @@ import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.NoticeCard
 import com.valghora.shrimpl.ui.common.NoticeSetSaver
 import com.valghora.shrimpl.ui.common.SettingDialog
+import com.valghora.shrimpl.ui.common.SettingsGroup
 import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.SettingsSection
 import com.valghora.shrimpl.ui.common.SwitchItem
@@ -57,16 +59,11 @@ import com.valghora.shrimpl.ui.icons.CustomIconSheet
 import com.valghora.shrimpl.ui.icons.IconTiles
 
 /**
- * A web app's settings (docs/SHRIMPL_SPEC.md R3.3), shared by the configuration and edit pages, as
- * grouped settings items. [hints] are discovery sources shown under low- and medium-confidence values.
- * Wide enough (R3.5), the sections form the settings column ([FormColumnLayout]), which a
- * [floatingButton] (Create) never covers. With one pane the page's button, [buttonHeight] tall (0 while it
- * doesn't show), floats over the form, which fades out under it and ends above the fade (R1.3).
- * [bottomInset] (the navigation bar) is added inside the scroll, so the form scrolls behind the bar and
- * ends above it.
- * [storedVersion] names the saved record [storedImage] reads from (Edit), so icon previews of
- * another app or an earlier save aren't reused. [colorRequest] opens the custom header color's dialog
- * (R11.11), once for each value.
+ * The settings of a web app that isn't built yet (docs/SHRIMPL_SPEC.md R3.3), every category's on the
+ * configuration page. [hints] are discovery sources shown under low- and medium-confidence values.
+ * Wide enough (R3.5), they form the settings column ([FormColumnLayout]). They fade out under the page's
+ * button, [buttonHeight] tall, and end above the fade (R1.3). [bottomInset] (the navigation bar) is added
+ * inside the scroll, so the form scrolls behind the bar and ends above it.
  */
 @Composable
 fun ProfileFormFields(
@@ -74,61 +71,168 @@ fun ProfileFormFields(
     onChange: (WebAppDraft) -> Unit,
     hints: Map<String, String>,
     notes: List<Notice>,
-    storedImage: ((String) -> ByteArray)?,
     modifier: Modifier = Modifier,
-    storedVersion: Any? = null,
     bottomInset: Dp = 0.dp,
     scrollState: ScrollState = rememberScrollState(),
-    floatingButton: Boolean = true,
     buttonHeight: Dp = 0.dp,
-    colorRequest: String? = null,
 ) {
+    // Nothing is stored yet: every image is in the draft.
+    val settings = rememberAppSettings(draft, onChange, storedImage = null, hints = hints)
+    val fade = BUTTON_FADE + buttonHeight + BUTTON_MARGIN + bottomInset
+    FormColumnLayout(modifier, scrollState, bottom = fade, fade = fade) {
+        Notes(notes)
+        AppOptionGroup.entries.forEach { CategorySettings(it, settings, titled = true) }
+    }
+}
+
+/** What a web app's settings show and how they change it; [rememberAppSettings] makes one. */
+internal class AppSettings(
+    val draft: WebAppDraft,
+    val onChange: (WebAppDraft) -> Unit,
+    val hints: Map<String, String>,
+    val loadImage: (String) -> ByteArray,
+    val storedVersion: Any?,
+    val result: ProfileForm.Result,
+    /** Applies a change to the form: the same on each recomposition, so an item whose value is unchanged skips. */
+    val update: FormUpdate,
+    /** Whether the custom header color's dialog opens, and what hears that it did (R11.11). */
+    val openColor: Boolean,
+    val onColorOpened: () -> Unit,
+)
+
+/**
+ * The settings of [draft], whose changes go to [onChange]. [storedImage] reads the images of the saved record
+ * named by [storedVersion], so icon previews of another app or an earlier save aren't reused; null while
+ * nothing is saved. [openColor] opens the custom header color's dialog, which [onColorOpened] then hears.
+ */
+@Composable
+internal fun rememberAppSettings(
+    draft: WebAppDraft,
+    onChange: (WebAppDraft) -> Unit,
+    storedImage: ((String) -> ByteArray)?,
+    storedVersion: Any? = null,
+    hints: Map<String, String> = emptyMap(),
+    openColor: Boolean = false,
+    onColorOpened: () -> Unit = {},
+): AppSettings {
     val form = draft.form
     // Validating parses every field: once per change to the form, not on every recomposition.
     val result = remember(form) { form.result() }
-    val error = result::errorFor
-    // One callback for every section, the same on each recomposition, so a section whose values are
-    // unchanged skips; it applies its change to the latest draft.
+    // Applies its change to the latest draft.
     val latestDraft by rememberUpdatedState(draft)
     val latestOnChange by rememberUpdatedState(onChange)
     val update: FormUpdate = remember { { change -> latestOnChange(latestDraft.withForm(change(latestDraft.form))) } }
     // Images not yet saved are in the draft; the rest are read from the stored record.
     val loadImage: (String) -> ByteArray = { file -> draft.newImages[file] ?: requireNotNull(storedImage) { "no image $file" }(file) }
-    val icon: @Composable () -> Unit = { IconSection(draft, onChange, loadImage, storedVersion, result::errorFor, hints) }
-    val sections: @Composable () -> Unit = {
-        Notes(notes)
-        IdentitySection(
-            form.name, form.startUrl, form.internalDomains, error("name"), error("startUrl"), error("internalDomains"),
-            hints["name"], hints["startUrl"], update,
-        )
-        icon()
-        AppearanceSection(
-            form.headerMode, form.headerColor, draft.siteColors.headerOrDefault, error("headerColor"), form.darkMode, form.hiddenElements, colorRequest, update,
-        )
-        BehaviorSection(form.userAgentMode, form.pullToRefresh, form.adBlocking, form.hideAppBanners, update)
-        PowerSection(form.stayConnected, form.pauseWhenScreenOff, form.pauseOnPowerSave, update)
-        WindowSection(
-            form.enableMultiWindow, form.defaultWidth, form.defaultHeight, form.minWidth, form.minHeight,
-            error("defaultWindowDp"), error("minWindowDp"), update,
-        )
-        PermissionsSection(
-            form.allowMicrophone, form.allowCamera, form.allowNotifications, form.allowLocation,
-            hints["allowMicrophone"], hints["allowCamera"], hints["allowNotifications"], hints["allowLocation"], update,
-        )
-    }
-    val fade = BUTTON_FADE + buttonHeight + BUTTON_MARGIN + bottomInset
-    // In a pane too narrow for the column, Create floats over the form without a fade; leave room below it.
-    val paneBottom = (if (floatingButton) 96.dp else 32.dp) + bottomInset
-    FormColumnLayout(
-        modifier,
-        scrollState,
-        floatingButton = floatingButton,
-        fullWidthBottom = if (LocalInPane.current) paneBottom else fade,
-        columnBottom = 32.dp + bottomInset,
-        fade = fade,
-    ) { sections() }
+    return AppSettings(draft, onChange, hints, loadImage, storedVersion, result, update, openColor, onColorOpened)
 }
 
+/**
+ * [group]'s [options], in order (R3.3): one group of items, under the category's title when [titled], then the
+ * icon's options as a section of their own. Nothing for a category without settings.
+ */
+@Composable
+internal fun CategorySettings(group: AppOptionGroup, settings: AppSettings, titled: Boolean, options: List<AppOption> = group.settings) {
+    val items = options - AppOption.ICON
+    val rows: @Composable () -> Unit = { items.forEach { option -> key(option) { Setting(option, settings) } } }
+    when {
+        items.isEmpty() -> Unit
+        titled -> SettingsSection(stringResource(group.title), group.icon, content = rows)
+        else -> SettingsGroup(Modifier.padding(top = 8.dp), rows)
+    }
+    if (AppOption.ICON in options) {
+        IconSection(settings.draft, settings.onChange, settings.loadImage, settings.storedVersion, settings.result::errorFor, settings.hints)
+    }
+}
+
+/** The item of one setting (R3.3). */
+@Composable
+private fun Setting(option: AppOption, settings: AppSettings) {
+    val form = settings.draft.form
+    val update = settings.update
+    val error = settings.result::errorFor
+    val hints = settings.hints
+    when (option) {
+        AppOption.NAME -> TextValueItem(
+            stringResource(R.string.field_name), form.name, { value -> update { it.copy(name = value) } }, error("name"), hints["name"],
+        )
+        AppOption.ADDRESS -> TextValueItem(
+            stringResource(R.string.field_start_url), form.startUrl, { value -> update { it.copy(startUrl = value.trim()) } },
+            error("startUrl"), hints["startUrl"], keyboardType = KeyboardType.Uri,
+        )
+        AppOption.DOMAINS -> DomainsItem(form.internalDomains, error("internalDomains"), update)
+        AppOption.SITE_LAYOUT -> SiteLayoutItem(form.userAgentMode, update)
+        AppOption.HEADER_COLOR -> HeaderColorItem(form.headerMode, update)
+        AppOption.CUSTOM_HEADER_COLOR -> ColorItem(
+            stringResource(R.string.field_custom_header), form.headerColor, { color -> update { it.copy(headerColor = color) } }, error("headerColor"),
+            // The site's theme color (R3.3).
+            reset = settings.draft.siteColors.headerOrDefault,
+            enabled = form.headerMode == HeaderMode.CUSTOM,
+            disabledSummary = stringResource(R.string.field_custom_header_needs),
+            open = settings.openColor,
+            onOpened = settings.onColorOpened,
+        )
+        // T6.21: one switch, for the site alone and apart from the device's theme.
+        AppOption.DARK_MODE -> SwitchItem(
+            stringResource(R.string.field_dark_mode), form.darkMode.isOn(), { on -> update { it.copy(darkMode = DarkMode.of(on)) } },
+            summary = stringResource(R.string.field_dark_mode_detail),
+        )
+        AppOption.PULL_TO_REFRESH -> PullToRefreshItem(form.pullToRefresh, update)
+        AppOption.AD_BLOCKING -> AdBlockingItem(form.adBlocking, update)
+        // T6.22: AdGuard's list, apart from the ad blocking level, so it works with ads let through.
+        AppOption.APP_BANNERS -> SwitchItem(
+            stringResource(R.string.field_app_banners), form.hideAppBanners, { on -> update { it.copy(hideAppBanners = on) } },
+            summary = stringResource(R.string.field_app_banners_detail),
+        )
+        // T5.10: hidden in the app; these pages only show elements again.
+        AppOption.HIDDEN_ELEMENTS -> HiddenElementsItem(form.hiddenElements) { list -> update { it.copy(hiddenElements = list) } }
+        AppOption.MICROPHONE -> SwitchItem(
+            stringResource(R.string.field_microphone), form.allowMicrophone, { on -> update { it.copy(allowMicrophone = on) } },
+            summary = stringResource(R.string.field_microphone_detail), hint = hints["allowMicrophone"],
+        )
+        AppOption.CAMERA -> SwitchItem(
+            stringResource(R.string.field_camera), form.allowCamera, { on -> update { it.copy(allowCamera = on) } },
+            summary = stringResource(R.string.field_camera_detail), hint = hints["allowCamera"],
+        )
+        AppOption.NOTIFICATIONS -> SwitchItem(
+            stringResource(R.string.field_notifications), form.allowNotifications, { on -> update { it.copy(allowNotifications = on) } },
+            summary = stringResource(R.string.field_notifications_detail), hint = hints["allowNotifications"],
+        )
+        AppOption.LOCATION -> SwitchItem(
+            stringResource(R.string.field_location), form.allowLocation, { on -> update { it.copy(allowLocation = on) } },
+            summary = stringResource(R.string.field_location_detail), hint = hints["allowLocation"],
+        )
+        // T8.5: the only Power setting that needs a rebuild, since it adds the service's permissions.
+        AppOption.STAY_CONNECTED -> SwitchItem(
+            stringResource(R.string.field_stay_connected), form.stayConnected, { on -> update { it.copy(stayConnected = on) } },
+            summary = stringResource(R.string.field_stay_connected_detail),
+        )
+        // R1.6: without Stay connected a hidden app is paused anyway, so this waits, greyed, for it.
+        AppOption.PAUSE_SCREEN_OFF -> SwitchItem(
+            stringResource(R.string.field_pause_screen_off), form.pauseWhenScreenOff, { on -> update { it.copy(pauseWhenScreenOff = on) } },
+            summary = stringResource(if (form.stayConnected) R.string.field_pause_screen_off_detail else R.string.field_pause_screen_off_needs),
+            enabled = form.stayConnected,
+        )
+        AppOption.PAUSE_POWER_SAVE -> SwitchItem(
+            stringResource(R.string.field_pause_power_save), form.pauseOnPowerSave, { on -> update { it.copy(pauseOnPowerSave = on) } },
+            summary = stringResource(R.string.field_pause_power_save_detail),
+        )
+        AppOption.MULTI_WINDOW -> SwitchItem(
+            stringResource(R.string.field_multi_window), form.enableMultiWindow, { on -> update { it.copy(enableMultiWindow = on) } },
+            summary = stringResource(R.string.field_multi_window_detail),
+        )
+        AppOption.DEFAULT_WINDOW -> SizeItem(
+            stringResource(R.string.field_window_default), form.defaultWidth, form.defaultHeight,
+            { w, h -> update { it.copy(defaultWidth = w, defaultHeight = h) } }, error("defaultWindowDp"),
+        )
+        AppOption.MIN_WINDOW -> SizeItem(
+            stringResource(R.string.field_window_min), form.minWidth, form.minHeight,
+            { w, h -> update { it.copy(minWidth = w, minHeight = h) } }, error("minWindowDp"),
+        )
+        // The icon is a section (IconSection), and the zoom the app's own (T5.7).
+        AppOption.ICON, AppOption.ZOOM -> Unit
+    }
+}
 
 /**
  * Discovery's notes as dismissible notifications; a dismissed note stays hidden while the page is open.
@@ -136,7 +240,7 @@ fun ProfileFormFields(
  * Chrome, or Open in browser when Chrome isn't installed.
  */
 @Composable
-private fun Notes(notes: List<Notice>) {
+internal fun Notes(notes: List<Notice>) {
     var dismissed by rememberSaveable(notes, stateSaver = NoticeSetSaver) { mutableStateOf(emptySet<Notice>()) }
     val context = LocalContext.current
     val chrome = remember(context) { Browser.hasChrome(context) }
@@ -215,244 +319,97 @@ private fun IconSection(
     }
 }
 
-/** Applies a change to the form: the sections' one callback. */
+/** Applies a change to the form: the items' one callback. */
 private typealias FormUpdate = ((ProfileForm) -> ProfileForm) -> Unit
 
-/** The app's name and where it lives: start address and internal domains. */
 @Composable
-private fun IdentitySection(
-    name: String,
-    startUrl: String,
-    internalDomains: List<String>,
-    nameError: String?,
-    startUrlError: String?,
-    domainsError: String?,
-    nameHint: String?,
-    startUrlHint: String?,
-    update: FormUpdate,
-) {
-    var editingDomains by rememberSaveable { mutableStateOf(false) }
-    SettingsSection(stringResource(R.string.section_identity), R.drawable.ic_section_identity) {
-        TextValueItem(stringResource(R.string.field_name), name, { value -> update { it.copy(name = value) } }, nameError, nameHint)
-        TextValueItem(
-            stringResource(R.string.field_start_url), startUrl, { value -> update { it.copy(startUrl = value.trim()) } },
-            startUrlError, startUrlHint, keyboardType = KeyboardType.Uri,
-        )
-        NavigationItem(
-            stringResource(R.string.field_domains),
-            onClick = { editingDomains = true },
-            summary = internalDomains.joinToString(", "),
-            error = domainsError,
-        )
-    }
-    if (editingDomains) {
-        DomainsDialog(internalDomains, onDone = { domains ->
-            editingDomains = false
-            update { it.copy(internalDomains = domains) }
-        }, onDismiss = { editingDomains = false })
+private fun DomainsItem(domains: List<String>, error: String?, update: FormUpdate) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    NavigationItem(stringResource(R.string.field_domains), onClick = { editing = true }, summary = domains.joinToString(", "), error = error)
+    if (editing) {
+        DomainsDialog(domains, onDone = { changed ->
+            editing = false
+            update { it.copy(internalDomains = changed) }
+        }, onDismiss = { editing = false })
     }
 }
 
-/** The Permissions section: microphone, camera, notifications and location, each with its discovery hint. */
 @Composable
-private fun PermissionsSection(
-    microphone: Boolean,
-    camera: Boolean,
-    notifications: Boolean,
-    location: Boolean,
-    microphoneHint: String?,
-    cameraHint: String?,
-    notificationsHint: String?,
-    locationHint: String?,
-    update: FormUpdate,
-) {
-    SettingsSection(stringResource(R.string.section_permissions), R.drawable.ic_section_permissions) {
-        SwitchItem(
-            stringResource(R.string.field_microphone), microphone, { on -> update { it.copy(allowMicrophone = on) } },
-            summary = stringResource(R.string.field_microphone_detail), hint = microphoneHint,
-        )
-        SwitchItem(
-            stringResource(R.string.field_camera), camera, { on -> update { it.copy(allowCamera = on) } },
-            summary = stringResource(R.string.field_camera_detail), hint = cameraHint,
-        )
-        SwitchItem(
-            stringResource(R.string.field_notifications), notifications, { on -> update { it.copy(allowNotifications = on) } },
-            summary = stringResource(R.string.field_notifications_detail), hint = notificationsHint,
-        )
-        SwitchItem(
-            stringResource(R.string.field_location), location, { on -> update { it.copy(allowLocation = on) } },
-            summary = stringResource(R.string.field_location_detail), hint = locationHint,
-        )
-    }
+private fun SiteLayoutItem(mode: UaMode, update: FormUpdate) = DropdownItem(
+    stringResource(R.string.field_user_agent),
+    mode,
+    // R3.3: no Auto; the form arrives with this device's layout in its place (ProfileForm.siteLayoutFor).
+    listOf(
+        UaMode.DESKTOP to stringResource(R.string.ua_desktop),
+        UaMode.MOBILE to stringResource(R.string.ua_mobile),
+    ),
+    { chosen -> update { it.copy(userAgentMode = chosen) } },
+    summary = stringResource(if (mode == UaMode.MOBILE) R.string.ua_mobile_detail else R.string.ua_desktop_detail),
+)
+
+@Composable
+private fun HeaderColorItem(mode: HeaderMode, update: FormUpdate) = DropdownItem(
+    stringResource(R.string.field_header_color),
+    mode,
+    listOf(
+        HeaderMode.SYSTEM to stringResource(R.string.header_system),
+        HeaderMode.DYNAMIC to stringResource(R.string.header_dynamic),
+        HeaderMode.CUSTOM to stringResource(R.string.header_custom),
+    ),
+    { chosen -> update { it.copy(headerMode = chosen) } },
+    summary = stringResource(
+        when (mode) {
+            HeaderMode.SYSTEM -> R.string.header_system_detail
+            HeaderMode.DYNAMIC -> R.string.header_dynamic_detail
+            HeaderMode.CUSTOM -> R.string.header_custom_detail
+        },
+    ),
+)
+
+/**
+ * T5.12: with no choice yet ([value] null) the switch shows what the app does with the input connected, off
+ * with a mouse or trackpad and on with touch alone; the choice is stored only once the user flips it.
+ */
+@Composable
+private fun PullToRefreshItem(value: Boolean?, update: FormUpdate) {
+    val finePointer = rememberFinePointer()
+    SwitchItem(
+        stringResource(R.string.field_pull_to_refresh), value ?: Profile.pullToRefreshFor(finePointer),
+        { on -> update { it.copy(pullToRefresh = on) } },
+        summary = stringResource(R.string.field_pull_to_refresh_detail),
+    )
 }
 
-/** The Appearance section: the header color, the custom color when that is chosen, dark mode, and the hidden elements. */
+/** T6.19: which lists the app blocks with. */
 @Composable
-private fun AppearanceSection(
-    headerMode: HeaderMode,
-    headerColor: String,
-    /** What the custom header color's reset button sets: the site's theme color (R3.3). */
-    siteHeaderColor: String,
-    headerColorError: String?,
-    darkMode: DarkMode,
-    hiddenElements: List<HiddenElement>,
-    colorRequest: String?,
-    update: FormUpdate,
-) {
-    SettingsSection(stringResource(R.string.section_appearance), R.drawable.ic_section_appearance) {
-        DropdownItem(
-            stringResource(R.string.field_header_color),
-            headerMode,
-            listOf(
-                HeaderMode.SYSTEM to stringResource(R.string.header_system),
-                HeaderMode.DYNAMIC to stringResource(R.string.header_dynamic),
-                HeaderMode.CUSTOM to stringResource(R.string.header_custom),
-            ),
-            { mode -> update { it.copy(headerMode = mode) } },
-            summary = stringResource(
-                when (headerMode) {
-                    HeaderMode.SYSTEM -> R.string.header_system_detail
-                    HeaderMode.DYNAMIC -> R.string.header_dynamic_detail
-                    HeaderMode.CUSTOM -> R.string.header_custom_detail
-                },
-            ),
-        )
-        ColorItem(
-            stringResource(R.string.field_custom_header), headerColor, { color -> update { it.copy(headerColor = color) } }, headerColorError,
-            reset = siteHeaderColor,
-            enabled = headerMode == HeaderMode.CUSTOM,
-            disabledSummary = stringResource(R.string.field_custom_header_needs),
-            request = colorRequest,
-        )
-        // T6.21: one switch, for the site alone and apart from the device's theme.
-        SwitchItem(
-            stringResource(R.string.field_dark_mode),
-            darkMode.isOn(),
-            { on -> update { it.copy(darkMode = DarkMode.of(on)) } },
-            summary = stringResource(R.string.field_dark_mode_detail),
-        )
-        // T5.10: hidden in the app; the edit page only shows elements again.
-        HiddenElementsItem(hiddenElements) { list -> update { it.copy(hiddenElements = list) } }
-    }
-}
+private fun AdBlockingItem(level: AdBlocking, update: FormUpdate) = DropdownItem(
+    stringResource(R.string.field_ad_blocking),
+    level,
+    listOf(
+        AdBlocking.OFF to stringResource(R.string.ad_blocking_off),
+        AdBlocking.ADS to stringResource(R.string.ad_blocking_standard),
+        AdBlocking.ADS_AND_TRACKERS to stringResource(R.string.ad_blocking_strict),
+    ),
+    { chosen -> update { it.copy(adBlocking = chosen) } },
+    summary = stringResource(
+        when (level) {
+            AdBlocking.OFF -> R.string.ad_blocking_off_detail
+            AdBlocking.ADS -> R.string.ad_blocking_standard_detail
+            AdBlocking.ADS_AND_TRACKERS -> R.string.ad_blocking_strict_detail
+        },
+    ),
+)
 
-/** The Behavior section: the user agent, pull to refresh, ad blocking and app banners. */
+/** A window size as "1280 x 800 dp", which opens the dialog that edits it. */
 @Composable
-private fun BehaviorSection(
-    userAgentMode: UaMode,
-    pullToRefresh: Boolean?,
-    adBlocking: AdBlocking,
-    hideAppBanners: Boolean,
-    update: FormUpdate,
-) {
-    SettingsSection(stringResource(R.string.section_browser), R.drawable.ic_section_behavior) {
-        DropdownItem(
-            stringResource(R.string.field_user_agent),
-            userAgentMode,
-            // R3.3: no Auto; the form arrives with this device's layout in its place (ProfileForm.siteLayoutFor).
-            listOf(
-                UaMode.DESKTOP to stringResource(R.string.ua_desktop),
-                UaMode.MOBILE to stringResource(R.string.ua_mobile),
-            ),
-            { mode -> update { it.copy(userAgentMode = mode) } },
-            summary = stringResource(if (userAgentMode == UaMode.MOBILE) R.string.ua_mobile_detail else R.string.ua_desktop_detail),
-        )
-        // T5.12: with no choice yet the switch shows what the app does with the input connected, off
-        // with a mouse or trackpad and on with touch alone; the choice is stored only once the user flips it.
-        val finePointer = rememberFinePointer()
-        SwitchItem(
-            stringResource(R.string.field_pull_to_refresh), pullToRefresh ?: Profile.pullToRefreshFor(finePointer),
-            { on -> update { it.copy(pullToRefresh = on) } },
-            summary = stringResource(R.string.field_pull_to_refresh_detail),
-        )
-        // T6.19: which lists the app blocks with; a live setting (R11.10), like the rest of Behavior.
-        DropdownItem(
-            stringResource(R.string.field_ad_blocking),
-            adBlocking,
-            listOf(
-                AdBlocking.OFF to stringResource(R.string.ad_blocking_off),
-                AdBlocking.ADS to stringResource(R.string.ad_blocking_standard),
-                AdBlocking.ADS_AND_TRACKERS to stringResource(R.string.ad_blocking_strict),
-            ),
-            { level -> update { it.copy(adBlocking = level) } },
-            summary = stringResource(
-                when (adBlocking) {
-                    AdBlocking.OFF -> R.string.ad_blocking_off_detail
-                    AdBlocking.ADS -> R.string.ad_blocking_standard_detail
-                    AdBlocking.ADS_AND_TRACKERS -> R.string.ad_blocking_strict_detail
-                },
-            ),
-        )
-        // T6.22: AdGuard's list, apart from the ad blocking level, so it works with ads let through.
-        SwitchItem(
-            stringResource(R.string.field_app_banners), hideAppBanners, { on -> update { it.copy(hideAppBanners = on) } },
-            summary = stringResource(R.string.field_app_banners_detail),
-        )
-    }
-}
-
-/** The Power section: Stay connected and when the page pauses. */
-@Composable
-private fun PowerSection(stayConnected: Boolean, pauseWhenScreenOff: Boolean, pauseOnPowerSave: Boolean, update: FormUpdate) {
-    SettingsSection(stringResource(R.string.section_power), R.drawable.ic_section_power) {
-        // T8.5: the only Power setting that needs a rebuild, since it adds the service's permissions.
-        SwitchItem(
-            stringResource(R.string.field_stay_connected), stayConnected, { on -> update { it.copy(stayConnected = on) } },
-            summary = stringResource(R.string.field_stay_connected_detail),
-        )
-        // R1.6: without Stay connected a hidden app is paused anyway, so this waits, greyed, for it.
-        SwitchItem(
-            stringResource(R.string.field_pause_screen_off), pauseWhenScreenOff,
-            { on -> update { it.copy(pauseWhenScreenOff = on) } },
-            summary = stringResource(if (stayConnected) R.string.field_pause_screen_off_detail else R.string.field_pause_screen_off_needs),
-            enabled = stayConnected,
-        )
-        SwitchItem(
-            stringResource(R.string.field_pause_power_save), pauseOnPowerSave, { on -> update { it.copy(pauseOnPowerSave = on) } },
-            summary = stringResource(R.string.field_pause_power_save_detail),
-        )
-    }
-}
-
-/** The Window section: multi-window and the default and minimum window sizes. */
-@Composable
-private fun WindowSection(
-    multiWindow: Boolean,
-    defaultWidth: String,
-    defaultHeight: String,
-    minWidth: String,
-    minHeight: String,
-    defaultError: String?,
-    minError: String?,
-    update: FormUpdate,
-) {
-    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
-    SettingsSection(stringResource(R.string.section_window), R.drawable.ic_section_window) {
-        SwitchItem(
-            stringResource(R.string.field_multi_window), multiWindow, { on -> update { it.copy(enableMultiWindow = on) } },
-            summary = stringResource(R.string.field_multi_window_detail),
-        )
-        NavigationItem(
-            stringResource(R.string.field_window_default), { editing = R.string.field_window_default },
-            summary = stringResource(R.string.window_size, defaultWidth, defaultHeight), error = defaultError,
-        )
-        NavigationItem(
-            stringResource(R.string.field_window_min), { editing = R.string.field_window_min },
-            summary = stringResource(R.string.window_size, minWidth, minHeight), error = minError,
-        )
-    }
-    editing?.let { which ->
-        val isDefault = which == R.string.field_window_default
-        SizeDialog(
-            title = stringResource(which),
-            width = if (isDefault) defaultWidth else minWidth,
-            height = if (isDefault) defaultHeight else minHeight,
-            onDone = { w, h ->
-                editing = null
-                update { if (isDefault) it.copy(defaultWidth = w, defaultHeight = h) else it.copy(minWidth = w, minHeight = h) }
-            },
-            onDismiss = { editing = null },
-        )
+private fun SizeItem(title: String, width: String, height: String, onChange: (String, String) -> Unit, error: String?) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    NavigationItem(title, { editing = true }, summary = stringResource(R.string.window_size, width, height), error = error)
+    if (editing) {
+        SizeDialog(title, width, height, onDone = { w, h ->
+            editing = false
+            onChange(w, h)
+        }, onDismiss = { editing = false })
     }
 }
 
@@ -474,10 +431,17 @@ private fun ColorItem(
     enabled: Boolean = true,
     /** What a disabled item says in place of its value: what to change above to use it (R1.6). */
     disabledSummary: String? = null,
-    /** Opens the dialog, once for each value (R11.11). */
-    request: String? = null,
+    /** Opens the dialog, which [onOpened] then hears (R11.11). */
+    open: Boolean = false,
+    onOpened: () -> Unit = {},
 ) {
-    var editing by rememberSaveable(request) { mutableStateOf(request != null) }
+    var editing by rememberSaveable { mutableStateOf(open) }
+    LaunchedEffect(open) {
+        if (open) {
+            editing = true
+            onOpened()
+        }
+    }
     SettingsItem(
         title = title,
         summary = when {

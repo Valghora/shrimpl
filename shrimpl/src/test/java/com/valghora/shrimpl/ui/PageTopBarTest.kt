@@ -44,7 +44,7 @@ class PageTopBarTest {
                 CompositionLocalProvider(LocalInPane provides inPane) {
                     val scroll = rememberScrollState()
                     Column {
-                        PageTopBar(title = "Settings", paneWidth = 380.dp, navigation = {}, scroll = scroll, floatingButton = false)
+                        PageTopBar(title = "Settings", paneWidth = 380.dp, onBack = null, onClose = {}, scroll = scroll)
                         Column(Modifier.verticalScroll(scroll)) {
                             Spacer(Modifier.height(2000.dp))
                             Text("Bottom")

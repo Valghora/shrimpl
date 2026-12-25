@@ -18,8 +18,10 @@ import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.SiteColors
 import com.valghora.shrimpl.core.records.WebAppRecord
+import com.valghora.shrimpl.data.AppScreen
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -69,6 +71,8 @@ class ColorDialogFlowTest {
         compose.waitUntil(20_000) { shown(name) }
         compose.onNodeWithContentDescription(context.getString(R.string.action_app_options, name)).performClick()
         compose.onNodeWithText(context.getString(R.string.action_edit)).performClick()
+        compose.waitUntil(10_000) { shown(context.getString(R.string.section_page)) }
+        compose.onNodeWithText(context.getString(R.string.section_page)).performClick()
         compose.waitUntil(10_000) { shown(context.getString(R.string.field_custom_header)) }
         compose.onNodeWithText(context.getString(R.string.field_custom_header)).performScrollTo().performClick()
         compose.waitUntil(10_000) { fieldShows("#123456") }
@@ -81,5 +85,20 @@ class ColorDialogFlowTest {
         compose.onNodeWithText(context.getString(R.string.action_ok)).performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
         compose.waitUntil(10_000) { shown(siteHeader) }
+    }
+
+    /** R11.11: the app's request opens the dialog over the category it is in, once: not again when the window is recreated. */
+    @Test
+    fun anAppsRequestOpensTheDialogOnce() {
+        compose.waitUntil(20_000) { shown(name) }
+        container.appScreens.pendingIntent(context, AppScreen.Edit(appId, headerColor = true)).send()
+        compose.waitUntil(10_000) { fieldShows("#123456") }
+        compose.onNodeWithText(context.getString(R.string.action_cancel)).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(10_000) { shown(context.getString(R.string.field_custom_header)) }
+        compose.waitForIdle()
+        assertTrue("the dialog opened again", compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty())
     }
 }

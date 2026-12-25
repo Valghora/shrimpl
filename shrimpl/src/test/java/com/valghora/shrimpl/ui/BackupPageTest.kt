@@ -23,7 +23,6 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.onLast
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ActivityScenario
 import com.valghora.shrimpl.R
@@ -215,7 +214,7 @@ class BackupPageTest {
         if (edit) {
             compose.onNode(hasContentDescription(string(R.string.action_app_options, "Example"))).performClick()
             click(string(R.string.action_edit))
-            await(string(R.string.field_name))
+            await(string(R.string.section_general))
         } else {
             compose.onNode(hasContentDescription(string(R.string.settings_title))).performClick()
             await(string(R.string.settings_appearance))
@@ -518,8 +517,7 @@ class BackupPageTest {
         }
         assertEquals(rest, left(string(R.string.backup_apps)), 0.5f)
         assertFalse("the last step stayed", exists(string(R.string.backup_or_restore)))
-        // Settings, beside the list, has a back arrow as well; the popup is over it.
-        midway({ compose.onAllNodes(hasContentDescription(string(R.string.action_back)) and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))).onLast().performClick() }) {
+        midway({ compose.onNode(hasContentDescription(string(R.string.action_back)) and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))).performClick() }) {
             assertTrue("not on its way out to the end", left(string(R.string.backup_apps)) > rest + 20f)
         }
         assertFalse("the step stayed", exists(string(R.string.backup_apps)))

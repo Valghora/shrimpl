@@ -79,10 +79,12 @@ binary translation) on any device.
     - state survives configuration changes and process death: user input, open dialogs and menus,
       and the back stack are kept in saved state or a ViewModel;
     - 48 dp touch targets; every icon-only button has a tooltip, on hover, long-press and focus,
-      that names its keyboard shortcut where it has one (Settings (Ctrl+,)); it opens above the
-      button, or below it where above would reach under the status bar or a desktop window's
-      caption bar; a control that is disabled or goes away while focused (the address field during
-      a search) leaves keyboard focus on its page, never on another pane's button;
+      that names its keyboard shortcut where it has one (Settings (Ctrl+,)); it opens below
+      a top bar's button, clear of a desktop window's title bar, and above any other, or below that too
+      where above would reach under the status bar or the title bar; on the configuration page, a
+      control that is disabled or goes away while focused (the address field during a search, Cancel,
+      Continue, the button that opened the page) leaves keyboard focus on the page (`PageFocus`), never
+      on another pane's button;
     - a right-click menu on apps, the same as their long-press menu;
     - app-wide keyboard shortcuts, Ctrl+N new app and Ctrl+, settings (Ctrl alone, key repeat
       ignored), listed in the Keyboard Shortcuts Helper; Tab moves between controls, and Esc
@@ -118,7 +120,7 @@ binary translation) on any device.
   - The detail pane shows an app's edit page (R2.3), the configuration page (R3) or Shrimpl's
     settings (R2.5), each replacing the previous one. The list is always one Back away: Back closes
     what the detail pane shows and leaves it empty; it doesn't leave Shrimpl. Every page in the
-    detail pane has a back arrow, which closes it (R3.5).
+    detail pane has an X, which closes it (R3.5).
   - Pages slide, in Material's forward and backward motion on its default spatial spring. With one
     pane, an opened page slides in from the end edge over the page it leaves, which moves a quarter
     of its width toward the start; Back runs it in reverse, and the predictive back gesture follows
@@ -144,9 +146,12 @@ binary translation) on any device.
     below it in a window at least 600 dp wide and 480 dp tall. A sheet slides away
     before it closes, whether by Done, a swipe or Back.
   - On slim screens (one pane), action buttons are at the bottom where possible, in reach of a thumb: in a
-    sheet that scrolls (the Changelog, App icon) and on a web app's settings (Save, R2.3; Create, R3.4)
+    sheet that scrolls (the Changelog, App icon), on My Apps (New app, Fix all, Update all; R2.4) and on a web
+    app's settings (Save, R2.3; Create, R3.4)
     they float at the bottom end, over contents that fade out under them across the 56 dp above and
     scroll clear of the fade. A web app's settings fade out at the bottom while no button shows too.
+    Save, Create, and Continue before it (R3.2), float the same way beside the list, at the end of the settings
+    column (R3.5), where a web app's settings fade out only while Save shows. The top bar has only the page's icon buttons.
     What gets keyboard focus scrolls clear of the fade as well. The list of apps to back up or restore
     (R11.12) has the same fade under its buttons, in its popup too.
   - A sheet that asks something has Cancel at the bottom end, as its popup does, though a swipe closes it too: the
@@ -264,24 +269,35 @@ binary translation) on any device.
     matching the tile badges. The two line icons (replay, up arrow) are weighted to match the solid
     wrench.
 - R2.3 The edit page.
-  - It offers every profile setting in the form of R3.3 (the app ID is not shown) and the icon
-    options (R10).
+  - It offers every profile setting of R3.3 (the app ID is not shown) and the icon options (R10), on two
+    levels as in the app's own Settings (T5.8): the seven categories, under the app's name, each with its
+    icon and no description; then the settings of one, under its title. They show one level at a time in every window, as
+    the app list takes the place of a second pane where there is one, and slide as pages do (R1.1), inside the
+    detail pane beside the list. Save, once it shows, and messages stay in place.
+  - Search is over the categories, as in the app's own Settings: the pill and round Clear button of R3.1's
+    search, 16 dp above the categories. As the text changes it finds the settings with every word of it, as a part of a
+    word and in any case, in their title, their descriptions, their menu's values or their category's title
+    (`OptionSearch`), and shows them as working items under their category's title in the categories' place, or "No
+    settings found" (a polite live region). The keyboard's search key hides the keyboard.
+  - Back goes from a category to the categories, and ends a search first; only then does it leave the page. With
+    one pane the top bar's arrow does the same.
+  - The category on screen, the search and what is changed are kept as the window is recreated, also from two
+    panes to one and back. Opening the page again starts at the categories.
   - Its ⋮ menu offers, pending action first as on home (R2.2): Reinstall (when not installed), Open
     and Rebuild (when installed), and Uninstall (when installed; asked as in R2.2, and the page closes
     when the app leaves the list) or Remove.
   - For an installed app signed with another key (R11.7) it offers Fix, then Remove; a Caution
     notice says that saving or fixing uninstalls the app (its settings are kept, not its site data);
     and Save fixes it with the changes.
-  - Once something is changed, a Save button appears: with one pane it floats at the bottom end, as
-    Create does (R1.3), and beside the list it is in the top bar, before the ⋮ button, so the column
-    there is centred like Settings'. When only live settings changed
+  - Once something is changed, a Save button appears: it floats at the bottom end, as Create does (R1.3),
+    on the categories and on each category, with one pane and beside the list. When a setting needs fixing first, Save says so and opens its category. When only live settings changed
     (R11.10) in an installed app, Save saves them at once, with nothing built. Otherwise Save first asks
     `Rebuild <name>?` ("Some of these changes only take effect once <name> is rebuilt. Shrimpl builds
     it again and updates it; the app's data stays."; Cancel or Rebuild), then rebuilds with the next
     build number and installs it as an update (same package and key, so the app keeps its data).
   - Changes not saved are discarded on leaving the page; recreating the window (rotation, resize)
     keeps them.
-  - Its back arrow leaves the page, in two panes too, and its top bar has Backup or restore (R11.12) before the ⋮ button.
+  - The top bar of the categories has Backup or restore (R11.12) before the ⋮ button; a category's has neither.
   - The page closes when its app leaves the list while it is open, from home or anywhere else.
 - R2.4 New app, Update all.
   - "New app" opens the configuration page (R3), titled "Create app". Its tooltip names Ctrl+N.
@@ -388,16 +404,18 @@ binary translation) on any device.
     "The site denied the request".
   - On failure the heading reads "Search failed"; the search button becomes Retry (a refresh icon)
     until the address is edited; and a Continue button (defaults for the address) floats at the
-    bottom right.
+    bottom, at the end of the settings column (R3.5) rather than of the pane.
+  - The address and the checklist are in the settings column, under the page's title: the field and the
+    search button fill its width, and the words start where the section labels do.
 - R3.3 Review: a form prefilled from discovery, laid out like the system settings.
   - Titled sections of tonal items 3 dp apart, each group with Item corners (R1.5): the first item
     rounded at the top, the last at the bottom, a lone item all round. Settings (R2.5) uses the same
     sections.
   - A section's title is in the primary color at 16 sp (Title Medium), after a 24 dp icon in the same
     color with 10 dp between them. The icon is decorative: a screen reader hears the title alone, as
-    a heading. Identity has a person, Icon an image, Appearance a palette, Behavior tune sliders, Power
-    a bolt, Window a browser window, Permissions a shield; in Settings, Installation has a download
-    arrow, Signing a key and About an info circle.
+    a heading. General has a person, Icon an image, Page a page, Blocking a block sign, Menu a menu, Permissions
+    a shield, Power a bolt, Window a browser window; in Settings, Appearance has a palette, Behavior tune
+    sliders, Installation a download arrow, Signing a key and About an info circle.
   - Each item shows its value (summary, switch, menu value or color swatch); text, color, domain and
     window size values open dialogs. Nothing is collapsed. A text, domain or window size item ends in a chevron.
   - The dialogs of text, domains and window sizes have their fields under the title, then Cancel and Okay. They
@@ -426,33 +444,39 @@ binary translation) on any device.
     before the widest value, switch or chevron of any of its items, so no description runs into one
     and the section's text has one right edge. The line is measured, not fixed, so a longer value or
     a larger font moves it. The icon options are not items and are exempt.
-  - The sections, in order:
-    - **Identity:** the name, Address (the start address) and Domains (the internal domains).
-    - **Icon:** the icon options as preview tiles, then the selected option's settings (R10.1):
-      Glyph color (`#FFFFFF` by default) and Background color (the site's brand color by default)
-      for Brand and for a Website letter, Fill icon canvas for a Website image, Background color for Custom.
-    - **Appearance:** Header color (System, "Matches the system's light or dark theme"; Dynamic,
+  - The sections, in order, are the categories of the app's own Settings (T5.8), with the same names, icons and order,
+    all on the configuration page and one at a time on the edit page (R2.3):
+    - **General:** the name, Address (the start address) and Domains (the internal domains).
+    - **Icon**, part of General with a title of its own: the icon options as preview tiles, then the selected
+      option's settings (R10.1): Glyph color (`#FFFFFF` by default) and Background color (the site's brand
+      color by default) for Brand and for a Website letter, Fill icon canvas for a Website image, Background
+      color for Custom.
+    - **Page:** Site layout, the user agent (Desktop, "Asks for the site's desktop layout";
+      Mobile, "Asks for the site's mobile layout"). There is no Auto: a new app gets Desktop on a PC
+      or a screen at least 600 dp across and Mobile otherwise, the rule the template's Auto uses
+      (T6.12); an app stored with Auto shows that layout and keeps Auto until its page is saved.
+      Header color (System, "Matches the system's light or dark theme"; Dynamic,
       "Uses the site's own colors", the default, T3.3; Custom, "Uses the color you choose below") and
       Custom header color (greyed out unless Custom, R1.6); Dark mode, a switch ("Shows the site dark, using
       its own dark design where it has one."), off for a new app and apart from the device's theme
-      (T6.21); last, Hidden elements, what the app hides with
-      Hide element (T5.10), its count as the summary ("3 hidden", or "None"), opening a dialog that
+      (T6.21); Pull to refresh, a switch ("Reloads the page when you pull down from its top", T5.12): an app
+      with no choice stored, new or existing, shows it off while a mouse or trackpad is connected and on with
+      touch alone (pointer precision, as the adaptive guidance decides, never the device type), and is
+      stored only once the user flips it, so showing the default changes nothing.
+    - **Blocking:** Ad blocking (Off, "Loads everything the site asks for";
+      Standard, "Blocks ads with EasyList", the default; Strict, "Blocks ads and trackers with
+      EasyList/EasyPrivacy"; T6.19, R15); Hide app banners, a switch, on for a new app ("Hides
+      banners and popups that ask you to use the site's app", T6.22); last, Hidden elements, what the app hides
+      with Hide element (T5.10), its count as the summary ("3 hidden", or "None"), opening a dialog that
       lists each element's label with Show again (heard as "Show again:" and the label), Show all
       again after a confirmation ("Show every hidden element again?"; Show all, Cancel), and Done;
       with nothing hidden it says how to hide something in the app. Elements are hidden only in the
       app; the page shows them again, and like any change, that waits for Save.
-    - **Behavior:** Site layout, the user agent (Desktop, "Asks for the site's desktop layout";
-      Mobile, "Asks for the site's mobile layout"). There is no Auto: a new app gets Desktop on a PC
-      or a screen at least 600 dp across and Mobile otherwise, the rule the template's Auto uses
-      (T6.12); an app stored with Auto shows that layout and keeps Auto until its page is saved.
-      The context menu is always Shrimpl's (T5.5) and has no setting. Pull to
-      refresh, a switch ("Reloads the page when you pull down from its top", T5.12): an app with no
-      choice stored, new or existing, shows it off while a mouse or trackpad is connected and on with
-      touch alone (pointer precision, as the adaptive guidance decides, never the device type), and is
-      stored only once the user flips it, so showing the default changes nothing; Ad blocking (Off, "Loads everything the site asks for";
-      Standard, "Blocks ads with EasyList", the default; Strict, "Blocks ads and trackers with
-      EasyList/EasyPrivacy"; T6.19, R15); Hide app banners, a switch, on for a new app ("Hides
-      banners and popups that ask you to use the site's app", T6.22).
+    - **Menu:** no settings yet. The edit page's category says so ("There are no settings here yet"), and the
+      configuration page leaves it out. The context menu is always Shrimpl's (T5.5) and has no setting.
+    - **Permissions:** Microphone ("Lets the site ask to use the microphone"), Camera, Notifications and
+      Location, off by default, described as in the app's own settings (T5.8); one that discovery turned
+      on shows the line naming where that came from instead.
     - **Power:** Stay connected, a switch, off by
       default ("Keeps chat, calls and audio going while the app is hidden. Shows a
       notification.", T8.5); Pause when the screen is off, a switch greyed out unless Stay connected is on (R1.6),
@@ -461,9 +485,6 @@ binary translation) on any device.
       keeps the values it has.
     - **Window:** Allow multiple windows ("Lets the app open in more than one window", off by
       default), default and minimum window size.
-    - **Permissions:** Microphone ("Lets the site ask to use the microphone"), Camera, Notifications and
-      Location, off by default, described as in the app's own settings (T5.8); one that discovery turned
-      on shows the line naming where that came from instead.
   - Site keyboard shortcuts (`appShortcuts`) are not editable in the form; a profile keeps any it has.
   - Values discovered with low or medium confidence say where they came from (a permission only when
     discovery turned it on); discovery's notes
@@ -512,22 +533,23 @@ binary translation) on any device.
 - R3.5 The page layout, shared by the configuration page, the edit page and Settings (R2.5): one
   column and one top bar from the same code, so the pages always match.
   - Beside the list (two panes) the column is at most 720 dp wide, so a description beside a value
-    runs about 70 characters a line, and centred. On a page with a floating button (Create), if
-    centring would put the column under the button at the bottom right, it moves left as far as
-    needed (at least 24 dp from the left edge), so the button never covers an option.
+    runs about 70 characters a line, and centred, at least 24 dp from the pane's sides. A floating
+    button (Continue, Create, Save) is over the column's bottom end, and the page fades out under it (R1.3).
   - With one pane (a phone, or any window too narrow for two panes), or in a pane too narrow for a
-    360 dp column, the form takes the full width (16 dp margins) and the button floats over it, with
-    room below the last section; with one pane it fades out under the button (R1.3). With one pane it is at most 924 dp wide, centred, with the top bar's
-    arrow and buttons over it, so the settings fill every Googlebook window snapped to half the
+    360 dp column, the form takes the full width (16 dp margins), its floating button and fade the
+    same. With one pane it is at most 924 dp wide, centred, with the top bar's
+    arrow and buttons over it and the floating button at its end, so the settings fill every Googlebook window snapped to half the
     screen (docs/WINDOW_SIZES.md).
-  - The top bar holds a back arrow and the page's title (the app's name, Settings, or Create app) in
-    large type on one line, with the edit page's ⋮ at the end.
-  - With one pane the arrow starts the bar; as the page scrolls, the title shrinks to the usual size
+  - The top bar holds the page's title (the app's name, Settings, or Create app) in large type and the page's
+    buttons on one line.
+  - With one pane a back arrow always starts the bar; as the page scrolls, the title shrinks to the usual size
     and the bar takes the container color.
   - Beside the list the bar stays put while the page scrolls under it, in the pane's color, with no
-    divider, also in a pane too narrow for the column, where the page fills the pane. The arrow's
-    glyph starts where the section labels do, over their icons, the title follows it, and ⋮ sits over the items'
-    trailing chevrons. There the arrow closes the detail pane.
+    divider, also in a pane too narrow for the column, where the page fills the pane. The title
+    starts where the section labels do, over their icons. An X ends the bar over the items' trailing chevrons and
+    closes the detail pane. A back arrow is before the X only where there is a page to go back to: from Create
+    app's settings to its address, from a category of the edit page to the categories, or to a page this one was
+    opened over with one pane.
 
 ## R4 Modules
 
@@ -822,8 +844,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - Once installed, Shrimpl opens the app again and the page closes; when Shrimpl isn't in front by then, the
     page offers Open instead.
   - The page asked for survives recreation and Shrimpl's process ending; a build doesn't, and it asks again.
-  - **Edit page:** for the icon, and for the custom header color, whose dialog is open. Unsaved edits
-    on an edit page of the same app stay.
+  - **Edit page:** for the icon, in General, and for the custom header color, in Page with its dialog open. Unsaved edits
+    on an edit page of the same app stay, and Back goes to the categories.
   - **Backup page:** R11.12.
 - R11.12 Backing up and restoring settings, of several apps at once, of one, or Shrimpl's own: from Settings (R2.5),
   the edit page (R2.3), or "Multiple apps" and "Shrimpl" in a web app's own Settings (docs/TEMPLATE_SPEC.md T5.14), which

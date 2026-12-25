@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.common.AppTextField
+import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
 import com.valghora.shrimpl.ui.common.SettingDialog
 import com.valghora.shrimpl.ui.common.StringListSaver
 import com.valghora.shrimpl.ui.common.TooltipIconButton
@@ -129,6 +130,3 @@ private fun DomainRow(domain: String, shape: Shape, last: Boolean, onRemove: () 
         ) { Icon(Icons.Filled.Close, contentDescription = label, tint = MaterialTheme.colorScheme.onSurface) }
     }
 }
-
-/** The field's height at the default text size: its button's too, and the least of a domain's row. */
-private val FIELD_HEIGHT = 56.dp

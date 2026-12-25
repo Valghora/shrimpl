@@ -141,6 +141,12 @@ verification metadata ("Dependency verification").
   the app (`FullScreenVideoTest` in a full run, 2026-11-10: `mCurrentFocus` was
   `ImmersiveModeConfirmation`). Users see it once; the test sets
   `secure immersive_mode_confirmations` to `confirmed`, as after that first time.
+- **Saved state and the composition's shape.** `rememberSaveable` finds its value by its place in the
+  composition, so an early return or branch around a page (a card with two panes, none with one) loses all
+  the page saved when a resize recreates the window across it. `PaneCard` composes the same tree either way
+  (`PaneWidthTest`).
+- **Private navigation keys.** `rememberNavBackStack` finds a key's serializer by reflection, which fails
+  with `IllegalAccessException` for a `private` key.
 - **Compose dropdown menus.** A `DropdownMenu` opens below its anchor and adds its `offset` to the
   anchor's bottom, so offsetting the menu put it far below a tile. App menus are anchored to an empty
   box at the pressed point, kept there after the menu closes so the menu doesn't jump as it fades out

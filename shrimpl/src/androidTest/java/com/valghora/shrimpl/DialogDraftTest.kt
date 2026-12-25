@@ -61,7 +61,10 @@ class DialogDraftTest {
         compose.waitUntil(20_000) { compose.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription(context.getString(R.string.action_app_options, name)).performClick()
         compose.onNodeWithText(context.getString(R.string.action_edit)).performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(context.getString(R.string.field_name)).fetchSemanticsNodes().isNotEmpty() }
+        for (step in listOf(R.string.section_general, R.string.field_name)) {
+            compose.waitUntil(10_000) { compose.onAllNodesWithText(context.getString(step)).fetchSemanticsNodes().isNotEmpty() }
+            if (step == R.string.section_general) compose.onNodeWithText(context.getString(step)).performClick()
+        }
 
         compose.onNodeWithText(context.getString(R.string.field_name)).performClick()
         compose.waitUntil(10_000) { textFieldShows(name) }

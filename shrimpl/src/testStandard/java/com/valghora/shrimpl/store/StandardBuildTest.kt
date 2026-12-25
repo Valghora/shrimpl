@@ -49,7 +49,7 @@ class StandardBuildTest {
 
     @Test
     fun settingsOfferTheInstallMethodAndUpdateChecks() {
-        compose.setContent { MaterialTheme { SettingsScreen(inPane = false, onBack = {}, onBackup = {}) } }
+        compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
         compose.onNodeWithText(string(R.string.install_method)).performScrollTo().assertExists()
         compose.onNodeWithText(string(R.string.update_check)).performScrollTo().assertExists()
     }

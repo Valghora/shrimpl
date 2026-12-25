@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -49,6 +50,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -71,6 +73,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -103,6 +106,10 @@ import com.valghora.shrimpl.data.HomeLayout
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.data.InstalledApps
+import com.valghora.shrimpl.ui.common.BUTTON_FADE
+import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
+import com.valghora.shrimpl.ui.common.buttonFade
+import com.valghora.shrimpl.ui.common.ScrollsClearOf
 import com.valghora.shrimpl.ui.common.UninstallDialog
 import com.valghora.shrimpl.ui.common.AppMenu
 import com.valghora.shrimpl.ui.common.AppMenuItem
@@ -175,6 +182,7 @@ fun HomeScreen(
     var confirmUpdateAll by rememberSaveable { mutableStateOf(false) }
     var confirmUninstall by rememberSaveable { mutableStateOf<String?>(null) }
     val inPane = LocalInPane.current
+    var buttonsHeight by remember { mutableIntStateOf(0) }
     // R2.1: with one pane the large title shrinks to the usual bar size as the list scrolls, as on the
     // settings pages; beside the detail pane it stays put while the list scrolls under it.
     val grid = rememberLazyGridState()
@@ -221,6 +229,7 @@ fun HomeScreen(
             },
             floatingActionButton = {
                 HomeFabColumn(
+                    Modifier.onSizeChanged { buttonsHeight = it.height },
                     fixAll = toFix.size >= 2,
                     updateAll = outdated.size >= 2,
                     showCreateButton = showCreateButton,
@@ -249,7 +258,10 @@ fun HomeScreen(
                 // R2.2: uninstalled apps sit at the bottom (in rows, under a "Not installed" label), each
                 // group in name order.
                 val (present, absent) = apps.byInstalled
+                // R1.3: with one pane the apps fade out under the buttons and end above the fade.
+                val fade = if (inPane) 0.dp else BUTTON_FADE + with(density) { buttonsHeight.toDp() } + BUTTON_MARGIN + padding.calculateBottomPadding()
                 HomeGrid(
+                    fade = fade,
                     state = grid,
                     padding = padding,
                     tiles = tiles,
@@ -329,10 +341,12 @@ fun HomeScreen(
 /**
  * The apps as rows or [tiles] (R2.1, R2.6): [notices] first, across the grid, then the [present]
  * (installed) apps and the [absent] ones; in rows the absent ones sit under a "Not installed" label.
- * [notices] gets the grid's side inset, so a notice can keep 16 dp from the window's edges.
+ * [notices] gets the grid's side inset, so a notice can keep 16 dp from the window's edges. The apps fade out
+ * across the last [fade] of the window, if any.
  */
 @Composable
 private fun HomeGrid(
+    fade: Dp,
     state: LazyGridState,
     padding: PaddingValues,
     tiles: Boolean,
@@ -345,35 +359,42 @@ private fun HomeGrid(
     // Tiles sit 12 dp in from the sides; rows run edge to edge with their own inset.
     val gridInset = if (tiles) TILE_INSET else 0.dp
     val mediumWidth = isMediumWidth()
-    LazyVerticalGrid(
-        state = state,
-        columns = GridCells.Adaptive(if (!tiles) MIN_CELL_WIDTH else if (mediumWidth) WIDE_MIN_TILE_WIDTH else MIN_TILE_WIDTH),
-        // The sides keep clear of a side navigation bar or camera cutout (landscape phones), and
-        // the bottom leaves room so the last card can scroll clear of the floating buttons.
-        contentPadding = PaddingValues(
-            start = padding.calculateStartPadding(layoutDirection) + gridInset,
-            top = padding.calculateTopPadding() + 8.dp,
-            end = padding.calculateEndPadding(layoutDirection) + gridInset,
-            bottom = 168.dp,
-        ),
-        horizontalArrangement = Arrangement.spacedBy(GRID_GAP),
-        verticalArrangement = Arrangement.spacedBy(if (tiles) 8.dp else 0.dp),
-    ) {
-        notices(gridInset)
-        val contentType = if (tiles) APP_TILE else APP_ROW
-        items(present, key = { it.appId }, contentType = { contentType }) { item(it) }
-        if (tiles) {
-            items(absent, key = { it.appId }, contentType = { contentType }) { item(it) }
-        } else if (absent.isNotEmpty()) {
-            item(key = NOT_INSTALLED_LABEL, span = { GridItemSpan(maxLineSpan) }, contentType = NOT_INSTALLED_LABEL) {
-                Text(
-                    stringResource(R.string.home_not_installed),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp).asHeading(),
-                )
+    Box(Modifier.fillMaxSize()) {
+        ScrollsClearOf(fade) {
+            LazyVerticalGrid(
+                state = state,
+                columns = GridCells.Adaptive(if (!tiles) MIN_CELL_WIDTH else if (mediumWidth) WIDE_MIN_TILE_WIDTH else MIN_TILE_WIDTH),
+                // The sides keep clear of a side navigation bar or camera cutout (landscape phones), and
+                // the bottom leaves room so the last card can scroll clear of the floating buttons.
+                contentPadding = PaddingValues(
+                    start = padding.calculateStartPadding(layoutDirection) + gridInset,
+                    top = padding.calculateTopPadding() + 8.dp,
+                    end = padding.calculateEndPadding(layoutDirection) + gridInset,
+                    bottom = if (fade > 0.dp) fade else 168.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(GRID_GAP),
+                verticalArrangement = Arrangement.spacedBy(if (tiles) 8.dp else 0.dp),
+            ) {
+                notices(gridInset)
+                val contentType = if (tiles) APP_TILE else APP_ROW
+                items(present, key = { it.appId }, contentType = { contentType }) { item(it) }
+                if (tiles) {
+                    items(absent, key = { it.appId }, contentType = { contentType }) { item(it) }
+                } else if (absent.isNotEmpty()) {
+                    item(key = NOT_INSTALLED_LABEL, span = { GridItemSpan(maxLineSpan) }, contentType = NOT_INSTALLED_LABEL) {
+                        Text(
+                            stringResource(R.string.home_not_installed),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp).asHeading(),
+                        )
+                    }
+                    items(absent, key = { it.appId }, contentType = { APP_ROW }) { item(it) }
+                }
             }
-            items(absent, key = { it.appId }, contentType = { APP_ROW }) { item(it) }
+        }
+        if (fade > 0.dp) {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(fade).buttonFade(MaterialTheme.colorScheme.surface))
         }
     }
 }
@@ -419,6 +440,7 @@ private fun HomeEmptyState(inPane: Boolean, padding: PaddingValues) {
  */
 @Composable
 private fun HomeFabColumn(
+    modifier: Modifier,
     fixAll: Boolean,
     updateAll: Boolean,
     showCreateButton: Boolean,
@@ -426,7 +448,7 @@ private fun HomeFabColumn(
     onUpdateAll: () -> Unit,
     onCreate: () -> Unit,
 ) {
-    Column(Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (fixAll) {
             MainActionButton(stringResource(R.string.action_fix_all), Icons.Filled.Build, onClick = onFixAll, modifier = Modifier.fillMaxWidth(), secondary = true)
         }

@@ -27,6 +27,23 @@ most 560 wide. Those that edit a setting's text, domains or window size, in Shri
 wide, or 24 from the window's sides where it is narrower, so one is never wider than the next (`SettingDialog`,
 `OptionDialogs.fit`).
 
+## Names for the sizes
+
+What the owner calls each kind of window in a request. A name covers only its own row, so a change asked
+for on the phone leaves the others as they are.
+
+| Name | Window | Panes |
+|---|---|---|
+| Phone | Small: narrower than 600 | One |
+| Snapped | Medium with one pane: 600 to 1199 sharing the screen (a Googlebook window snapped to half), or 600 to 839 filling it (a small tablet) | One |
+| Tablet | Medium with two panes: 840 to 1199 filling the screen (a tablet or an unfolded foldable) | Two |
+| Desktop | Large (1200 to 1599) and extra large (from 1600); "large" or "extra large" means only that one | Two |
+| Landscape | A phone on its side: shorter than 480, whatever its width | One, or two from 840 |
+
+"Single pane" is phone and snapped; "dual pane" is tablet and desktop. Landscape is in neither: it is
+always named. A request that could still mean two of these, with different results, gets an answer that
+says which one was used.
+
 ## Thresholds
 
 | Size | What changes there | Why this number | Constant |
@@ -45,8 +62,9 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 |---|---|---|---|
 | List pane | 412, or 540 from 1600 | Material's list pane, three tiles across; four of the same tiles | `LIST_PANE_WIDTH`, `WIDE_LIST_PANE_WIDTH` |
 | Gap between the panes | 24 | Material's spacer | `PANE_GAP` |
-| Settings beside the list | at most 720 wide | about 70 characters a line beside a value | `MAX_COLUMN` |
+| Settings beside the list | at most 720 wide, centered, at least 24 from the pane's sides | about 70 characters a line beside a value | `MAX_COLUMN` |
 | Settings with one pane | at most 924 wide, 16 side margins | fills every snapped Googlebook window: 817 on the Dell (849), 849 on the HP (881), 924 at 956 | `MAX_ONE_PANE_COLUMN` |
+| The edit page | its categories or one category, never side by side; the search as in App options, 16 above the categories | the app list is the second pane already, and beside it a third would leave the settings narrower than their 720 | `CategoriesPage`, `CategoryPage` |
 | Popup: Changelog, App icon | 720 wide, at most 800 tall | one width for every Googlebook, the settings column's; the Changelog always takes the full height, so it never jumps as versions open and close, and App icon is as tall as its icons | `POPUP_WIDTH`, `POPUP_MAX_HEIGHT` |
 | Popup: build progress, Custom icon | 480 wide, as tall as its contents | a few short lines; 720 would be mostly empty | `SMALL_POPUP_WIDTH` |
 | Popup: the list of apps to back up or restore | 480 × 520 | one height whatever is in it, about five apps before it scrolls | `LIST_POPUP_HEIGHT` |
@@ -60,7 +78,7 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | Gap over a bottom sheet, from 600 wide and 480 tall | 56 below the title bar | the sheet stays clear of the title bar | `SHEET_TOP_GAP` |
 | Gap over a bottom sheet in a smaller window | none: it stops at the status bar | the sheet keeps the height it needs and never runs under the bar | `FullSheet` |
 | App icons in a row | as many of at least 80 as fit and leave no row short: 8 in the popup, 6 in a wide sheet, 4 on a phone | 24 icons in even rows | `CELL_MIN` |
-| Buttons floating at the bottom with one pane: the Changelog's Done, App icon's Cancel and Apply, Save and Create on a web app's settings | 16 from the bottom, under a 56 fade; as in a web app's own Settings, below | one fade under floating buttons everywhere; the clearance is measured, so large text keeps it | `BUTTON_FADE`, `BUTTON_MARGIN` |
+| Buttons floating at the bottom: with one pane New app, Fix all and Update all on My Apps, the Changelog's Done and App icon's Cancel and Apply; beside the list too Save on a web app's settings and Continue and Create on a new app's page, at the column's end | 16 from the bottom, under a 56 fade; as in a web app's own Settings, below | one fade under floating buttons everywhere; the clearance is measured, so large text keeps it | `BUTTON_FADE`, `BUTTON_MARGIN` |
 | A new window | 1280 × 800, centered; on wider screens Android 17 makes it up to three quarters of the screen wide (docs/BUILD_NOTES.md) | room for two panes, and the size web apps open at | `<layout>` in `shrimpl/src/main/AndroidManifest.xml` |
 
 ## App options in web apps
@@ -96,5 +114,7 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 
 - Shrimpl keeps what is open when a resize turns a popup into a sheet or back: the open version of the
   Changelog, the icon chosen, and where a build waits for the user.
+- A page beside the list keeps its place when the window goes to one pane and back: the category on screen,
+  a search, how far it was scrolled and an open dialog.
 - App options keeps the category on screen. Coming from two panes to one page, it shows that category.
   A search stays too, with what it finds.

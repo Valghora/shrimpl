@@ -16,7 +16,6 @@ import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.ui.common.LocalInPane
 import com.valghora.shrimpl.ui.form.ProfileFormFields
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,9 +23,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * docs/SHRIMPL_SPEC.md R3.5: the app settings form is one column of at most 720 dp, centred or moved
- * left so the floating button (192 dp at the right) never covers it, beside the list; with one pane it fills
- * the window, to 924 dp at most.
+ * docs/SHRIMPL_SPEC.md R3.5: beside the list the app settings form is one centred column of at most
+ * 720 dp; with one pane it fills the window, to 924 dp at most.
  */
 // A screen wider than every pane tried, so each pane gets its full width (Robolectric's default is 320 dp).
 @Config(qualifiers = "w1600dp-h1200dp")
@@ -55,7 +53,7 @@ class ProfileFormLayoutTest {
             MaterialTheme {
                 CompositionLocalProvider(LocalInPane provides inPane) {
                     Box(Modifier.width(pane).height(1600.dp)) {
-                        ProfileFormFields(draft, onChange = {}, hints = emptyMap(), notes = emptyList(), storedImage = null)
+                        ProfileFormFields(draft, onChange = {}, hints = emptyMap(), notes = emptyList())
                     }
                 }
             }
@@ -68,24 +66,17 @@ class ProfileFormLayoutTest {
     private fun assertBeside(pane: Dp, expectedWidth: Float) {
         val (left, right) = nameItemEdges(pane)
         assertEquals("column width in a $pane pane", expectedWidth, right - left, 1f)
-        assertTrue("column clears the floating button in a $pane pane ($right)", right <= pane.value - FAB_CLEARANCE + 1f)
-        assertTrue("column keeps its left margin in a $pane pane ($left)", left >= SIDE_MARGIN - 1f)
+        assertEquals("the column is centred in a $pane pane", (pane.value - expectedWidth) / 2, left, 1f)
     }
 
     @Test
-    fun wideDesktopPaneCentresTheWidestColumn() {
-        val pane = 1400.dp
-        val (left, right) = nameItemEdges(pane)
-        assertEquals(720f, right - left, 1f)
-        // Room on both sides for the button: exactly centred.
-        assertEquals((pane.value - 720f) / 2, left, 1f)
-    }
+    fun aWideDesktopPaneCentresTheWidestColumn() = assertBeside(1400.dp, 720f)
 
     @Test
-    fun mediumPaneShiftsTheColumnLeftToClearTheButton() = assertBeside(1100.dp, 720f)
+    fun aNewWindowsPaneDoesToo() = assertBeside(828.dp, 720f)
 
     @Test
-    fun narrowerPaneShrinksTheColumnBesideTheButton() = assertBeside(700.dp, 700f - FAB_CLEARANCE - SIDE_MARGIN)
+    fun aNarrowerPaneShrinksTheColumn() = assertBeside(700.dp, 700f - 2 * SIDE_MARGIN)
 
     @Test
     fun phoneWidthUsesTheFullWidth() {
@@ -110,7 +101,6 @@ class ProfileFormLayoutTest {
     }
 
     private companion object {
-        const val FAB_CLEARANCE = 192f
         const val SIDE_MARGIN = 24f
     }
 }
