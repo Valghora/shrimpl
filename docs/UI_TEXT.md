@@ -25,8 +25,8 @@ Rules for the text and colors of Shrimpl's screens. Settings wording is specifie
   and reasons the user can't do anything about.
 - An offer the user can take up later is turned down with "Not now", never "Later" or "No thanks".
 - What went wrong is a fixed sentence, such as "The signing key couldn't be saved", and Android's own message
-  goes to the log. A failed install or uninstall is the exception: it shows Android's reason, which Shrimpl
-  can't know otherwise.
+  goes to the log. The failed install or uninstall of one app is the exception: it shows Android's reason, which
+  Shrimpl can't know otherwise. The list of Update all and Fix all only says which apps failed.
 - The key that signs web apps is the "signing key" everywhere, never the "certificate", which is a website's.
 - Keep commas few: prefer two short sentences to one long one, and drop a clause before adding a
   third comma. This holds for the change log too, which Shrimpl shows after an update.

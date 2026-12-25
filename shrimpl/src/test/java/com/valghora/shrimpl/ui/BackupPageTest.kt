@@ -429,9 +429,9 @@ class BackupPageTest {
         click(string(R.string.action_rebuild))
         await(string(R.string.build_title_updating_one, "update Example"))
         assertEquals(DarkMode.DARK, example.profile.darkMode)
-        await(string(R.string.build_title_done, "update Example"))
+        await(string(R.string.build_title_updated))
         click(string(R.string.action_done))
-        compose.waitUntil(TIMEOUT_MS) { !exists(string(R.string.build_title_done, "update Example")) }
+        compose.waitUntil(TIMEOUT_MS) { !exists(string(R.string.build_title_updated)) }
     }
 
     @Test

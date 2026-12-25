@@ -6,10 +6,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
-import com.valghora.shrimpl.build.BuildRequest
+import com.valghora.shrimpl.build.BuildOrder
+import com.valghora.shrimpl.build.request
 import com.valghora.shrimpl.core.profile.ProfileValidator
 import com.valghora.shrimpl.core.records.RebuildChanges
+import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.ui.common.AppMessage
+import com.valghora.shrimpl.ui.common.BuildActions
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.ui.common.Tone
@@ -72,16 +75,20 @@ class RebuildViewModel(private val container: AppContainer, private val saved: S
     fun confirm() {
         val appId = asked.value ?: return
         val record = container.store.get(appId) ?: return refuse { it.getString(R.string.edit_missing) }
-        val profile = RebuildChanges.decode(saved[KEY_CHANGES])?.applyTo(record.profile)
+        val changes = RebuildChanges.decode(saved[KEY_CHANGES])
+        fun changed(record: WebAppRecord) = changes?.applyTo(record.profile)?.takeIf { ProfileValidator.validate(it).isEmpty() }
         // The provider checked them (R11.11); the record can have changed since.
-        if (profile == null || ProfileValidator.validate(profile).isNotEmpty()) {
-            return refuse { it.getString(R.string.rebuild_page_outdated, record.profile.name) }
-        }
-        build.start(BuildRequest(profile, record.iconOptions, newImages = emptyMap(), existing = record))
+        val profile = changed(record) ?: return refuse { it.getString(R.string.rebuild_page_outdated, record.profile.name) }
+        build.start(BuildOrder.again(record) { now -> now.request(changed(now) ?: profile) })
     }
 
-    /** Cancel: while the page asks, it closes; during the build, that is stopped first (R6.5). */
-    fun cancel() = if (build.state.value == null) leave() else build.cancel()
+    /** What the page's buttons do: the build's, except that the page closes with it. */
+    val actions: BuildActions = object : BuildActions by build {
+        /** While the page asks, it closes; during the build, that is stopped first (R6.5). */
+        override fun cancel() = if (build.state.value == null) leave() else build.cancel()
+
+        override fun dismiss() = if (build.state.value is BuildState.Done) finished() else build.dismiss()
+    }
 
     /** The rebuilt app is open again: the page is done. */
     fun finished() {

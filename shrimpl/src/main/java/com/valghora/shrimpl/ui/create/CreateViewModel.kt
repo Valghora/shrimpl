@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
+import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.discovery.Discovered
 import com.valghora.shrimpl.discovery.SearchFailure
@@ -189,7 +190,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
     fun create(): Boolean {
         val draft = _draft.value ?: return false
         val profile = draft.form.result().profile ?: return false
-        build.start(BuildRequest(profile, draft.icons, draft.newImages, existing = null, siteColors = draft.siteColors))
+        build.start(BuildOrder.create(BuildRequest(profile, draft.icons, draft.newImages, existing = null, siteColors = draft.siteColors)))
         return true
     }
 

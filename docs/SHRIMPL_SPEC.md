@@ -316,6 +316,8 @@ binary translation) on any device.
   - For an installed app signed with another key (R11.7) it offers Fix, then Remove; a Caution
     notice says that saving or fixing uninstalls the app (its settings are kept, not its site data);
     and Save fixes it with the changes.
+  - Rebuild, Reinstall and Fix in the menu build the saved settings. Changes that aren't saved stay on the
+    page, still to be saved.
   - Once something is changed, Discard and Save appear: they float at the bottom end, as Create does
     (R1.3), on the categories and on each category, with one pane and beside the list. Discard is a
     text button before Save, as in the app's own Settings (docs/TEMPLATE_SPEC.md T5.13). When a
@@ -344,13 +346,32 @@ binary translation) on any device.
     shows an app's settings or Shrimpl's settings (not while it shows the configuration page).
   - When two or more installed apps have a template update, "Update all" sits above New app in the
     list, the two the same width. It rebuilds those apps one after another; a failure doesn't stop
-    the rest; the build sheet shows "Updating <name> (<i> of <n>)…" and ends with what was updated and
-    what failed.
+    the rest.
+  - While Update all runs, the build sheet (R3.4) is titled "Updating apps…" and lists every app
+    with its launcher icon, its name and where it is: "Waiting", the stage it is at with a spinner,
+    "Updated" with the Success icon, or "Update failed" in the error color with the Error icon. Why
+    goes to the log, and shows when that app is updated alone (R3.4). One whose installed copy is
+    signed with another key says "Fix required", as in the list of apps (R2.2). The list and the buttons keep
+    their place from the first app to the end, and a long list scrolls the app being built into sight.
+  - Each app is built with the settings it has when its turn comes, also when trying again, as it can
+    be rebuilt from its own Settings (R11.11) while the list is open. One that has left Shrimpl's list
+    isn't built, and its row goes.
+  - Screen readers hear what came of each app and when one waits for the user, not every stage (WCAG 4.1.3).
+  - It ends on the same list, also when it is cancelled, here, in Android's installer or where it asks
+    for "Install unknown apps" (R6.3), unless nothing has come of any app yet. The title
+    reads "All apps updated", "Some apps updated" or "No apps updated", with no icon, since each row
+    has its own. The app that was cancelled says "Cancelled", those after it "Not started", and the
+    first that isn't updated scrolls into sight.
+  - Done closes it. Try again beside it builds only the apps that aren't updated, in the same list.
+    It isn't offered when each of those is signed with another key, since it would fail the same way
+    (R3.4). When the chosen install method stopped working, a line over the list says so, and Use the
+    system installer, before Try again, builds them with that (R6.2).
   - With the System install method, Update all first asks: "Android will ask you for permission to
     perform each update. To update your apps without prompts, switch your installation method to
     Shizuku or Root via Settings.", with Cancel and Update all. The Google Play build, which has only
     System, asks "Android will ask you for permission to perform each update" (R12.8).
-  - Fix all (R11.7) sits in the same place and works the same way.
+  - Fix all (R11.7) sits in the same place and works the same way, and says "fix" where Update all says
+    "update".
 - R2.5 Settings, from the top bar button or Ctrl+,. Descriptions are quoted exactly and follow R1.6.
   Its top bar has Backup or restore (R11.12) at the end.
 
@@ -555,18 +576,20 @@ binary translation) on any device.
       (R1.7) says so. Create stays available.
 - R3.4 Create builds, signs and installs (R8, R6), in a bottom sheet, or a popup beside two panes (R1.1).
   - Its title: "Creating an app for <name>…", "Updating <name>…" for an update, or "Reinstalling
-    <name>…" for a known app that isn't installed, with "(n of m)" during Update all and Reinstall
-    all.
+    <name>…" for a known app that isn't installed. Update all and Fix all have a list of their apps in
+    place of all this (R2.4).
   - It shows each stage (drawing, building, signing, checking, installing; each on screen for at least
-    0.5 s), or the failure with the Error icon (R1.7). However many apps failed, the buttons stay in
-    sight under them (R1.3).
-  - While it builds, only Cancel ends it: Back, Esc, a swipe and selecting outside do nothing.
+    0.5 s), or the failure with the Error icon (R1.7).
+  - While it builds, only Cancel ends it: Back, Esc, a swipe and selecting outside do nothing. At any
+    other step they do what its Cancel, Close or Done does.
   - While it builds, one row of buttons sits under the stages at every step, so the sheet or popup keeps
     one height until the build ends (R6.5); Cancel there is unavailable while the system's own screen is
     in charge. Only the change to the result changes the height, and it eases there.
-  - On success: Open and Done, with no build number (build numbers are internal, R11.3). A new app
-    from the Create app page instead drops the user back on the app list, after the one-time backup
-    prompt (R5.3).
+  - On success: "App updated", or "App installed" for one that wasn't installed and "App fixed" after
+    Fix (R11.7), over the app's launcher icon and name with the Success icon, then Done and Open. No
+    build number (build numbers are internal, R11.3). A new app from the Create app page instead drops
+    the user back on the app list, after the one-time backup prompt (R5.3). When the build fails or is
+    cancelled, that page stays, with everything entered on it.
   - When Android refuses the install because the installed copy is signed with another key (every
     install method passes on the code `INSTALL_FAILED_UPDATE_INCOMPATIBLE`), the failure reads "Can't
     update this app" and explains, in place of Android's message, that a different Shrimpl install
@@ -658,17 +681,22 @@ binary translation) on any device.
     acquire root" / "Failed to acquire Shizuku" in red and the button becomes Retry (red). The button keeps
     one size in every state, a spinner in its centre while the request runs, so it doesn't move.
   - If the chosen method fails at install time, Shrimpl says so and offers the system installer for
-    this install.
+    this install, or for the rest of an Update all or Fix all (R2.4). Once chosen, it holds for that
+    run: also when "Install unknown apps" comes up, and for trying again.
 - R6.3 The Session method needs "Install unknown apps"; if it's missing, the build sheet explains it,
-  opens the setting and continues when the user returns.
+  opens the setting and continues when the user returns. Fix finds out before it uninstalls the app
+  (R11.7).
 - R6.4 Uninstall uses the selected method (Session: the system's uninstall dialog).
 - R6.5 With the Session method, the install waits for the system's confirmation.
-  - Turning it down ends the build quietly: the sheet closes and nothing is saved (Update all stops,
-    listing what was updated).
+  - Turning it down ends the build quietly: the sheet closes and nothing is saved (Update all
+    stops and lists what became of each app, R2.4).
   - If the user leaves the confirmation unfinished and comes back to Shrimpl, the waiting step reads
     "Waiting for you" in place of Installing (or Uninstalling), Show installer (opens the confirmation
-    again) fades in beside Cancel, and Cancel becomes available (abandons the install session, so it
-    can't finish later without a record).
+    again) fades in beside Cancel, and Cancel becomes available.
+  - Cancel abandons the install session and waits for Android's last word, as Android finishes an
+    install that is already running: the build ends as installed then, with its record, and as
+    cancelled otherwise. When Android says nothing (10 s for an install, 2 s for an uninstall), what
+    is installed decides. Either way the run stops there.
   - It counts as left unfinished once Shrimpl has stayed in front for 1.5 s after the confirmation
     covered it (approving also brings Shrimpl back, and the install usually ends first), or for 3 s
     when it was never covered (a confirmation in a window beside Shrimpl). The confirmation opening
@@ -828,8 +856,11 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - Fix uninstalls the app (the system asks), then rebuilds it from the saved settings signed with
     the current key (the system asks again). The build sheet adds an Uninstalling step before the
     build's stages; turning the uninstall down stops with nothing changed.
+  - When the app is uninstalled and isn't built again, by a failure or a cancel, the end says so: its
+    row in Fix all reads "Uninstalled, not rebuilt" in the error color, and one app's failure adds "The
+    app is uninstalled. Try again to install it."
   - With two or more such apps, Fix all (a button above New app, like Update all, R2.4) fixes them one
-    after another and ends with what was fixed and what failed.
+    after another and ends with what became of each. Trying again doesn't uninstall an app twice.
   - Not installed (say, its Fix stopped after the uninstall), the key no longer matters: it is shown
     and reinstalled like any app that isn't installed (R2.2).
   - Home shows a Caution notice explaining both ways out (import the signing key's backup, R5.2, or

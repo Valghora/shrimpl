@@ -66,7 +66,7 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | Settings with one pane | at most 924 wide, 16 side margins | fills every snapped Googlebook window: 817 on the Dell (849), 849 on the HP (881), 924 at 956 | `MAX_ONE_PANE_COLUMN` |
 | The edit page | its categories or one category, never side by side; the search as in App options, 16 above the categories | the app list is the second pane already, and beside it a third would leave the settings narrower than their 720 | `CategoriesPage`, `CategoryPage` |
 | Popup: Changelog, App icon | 720 wide, at most 800 tall | one width for every Googlebook, the settings column's; the Changelog always takes the full height, so it never jumps as versions open and close, and App icon is as tall as its icons | `POPUP_WIDTH`, `POPUP_MAX_HEIGHT` |
-| Popup: build progress, Custom icon | 480 wide, as tall as its contents | a few short lines; 720 would be mostly empty | `SMALL_POPUP_WIDTH` |
+| Popup: build progress, Custom icon | 480 wide, as tall as its contents | a few short lines or rows; 720 would be mostly empty | `SMALL_POPUP_WIDTH` |
 | Popup: the list of apps to back up or restore | 480 × 520 | one height whatever is in it, about five apps before it scrolls | `LIST_POPUP_HEIGHT` |
 | Popup: every other step of a backup or restore, here and in a web app | 480 × 379 | as tall as three rows with Cancel, its tallest step, so it never changes size on the way, nor between an app's three choices and Settings' two | `STEP_POPUP_HEIGHT`; `BackupWindow.POPUP_HEIGHT_DP` |
 | Bottom sheet: the list of apps to back up or restore | as tall as its apps need, at most 600 | the screen under it stays in sight on a phone | `LIST_SHEET_HEIGHT` |

@@ -31,11 +31,25 @@ object InstalledApps {
         if (previous != null && previous.versionCode == info.longVersionCode && previous.lastUpdated == info.lastUpdateTime) {
             previous
         } else {
-            val px = (ICON_DP * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
-            InstalledApp(packageName, info.longVersionCode, info.lastUpdateTime, pm.getApplicationIcon(packageName).toBitmap(px, px))
+            InstalledApp(packageName, info.longVersionCode, info.lastUpdateTime, icon(context, packageName))
         }
     } catch (_: PackageManager.NameNotFoundException) {
         null
+    }
+
+    /**
+     * [packageName]'s launcher icon drawn at [ICON_DP], or Android's own for an app without one while it isn't installed,
+     * as between the two halves of a Fix (R11.7); off the main thread.
+     */
+    fun icon(context: Context, packageName: String): Bitmap {
+        val pm = context.packageManager
+        val px = (ICON_DP * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        val icon = try {
+            pm.getApplicationIcon(packageName)
+        } catch (_: PackageManager.NameNotFoundException) {
+            pm.defaultActivityIcon
+        }
+        return icon.toBitmap(px, px)
     }
 
     /** Whether [packageName] is installed, without loading its icon as [find] does. */

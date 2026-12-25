@@ -324,15 +324,7 @@ fun EditScreen(
     }
     RecoveredAppsConfirmation(model.build)
     buildState?.let { state ->
-        BuildSheet(
-            state = state,
-            onCancel = model.build::cancel,
-            onShowInstaller = model.build::showInstaller,
-            onRetry = model.build::retry,
-            onFix = model.build::fixFailed,
-            onOpen = { InstalledApps.open(context, it) },
-            onDone = model.build::dismiss,
-        )
+        BuildSheet(state, model.build, onOpen = { InstalledApps.open(context, it) })
     }
 }
 

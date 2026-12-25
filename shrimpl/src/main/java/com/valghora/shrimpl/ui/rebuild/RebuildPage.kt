@@ -50,17 +50,13 @@ fun RebuildPage(model: RebuildViewModel, onLeave: () -> Unit) {
     }
     BuildSheet(
         state = if (done == null || offersOpen) shown else BuildState.Running(WebAppFactory.Stage.INSTALLING, done.record.profile.name, BuildKind.UPDATE),
-        fromApp = true,
-        onCancel = model::cancel,
-        onConfirm = model::confirm,
-        onShowInstaller = model.build::showInstaller,
-        onRetry = model.build::retry,
-        onFix = model.build::fixFailed,
+        actions = model.actions,
         onOpen = {
             InstalledApps.open(context, it)
             model.finished()
         },
-        onDone = { if (done == null) model.cancel() else model.finished() },
+        fromApp = true,
+        onConfirm = model::confirm,
     )
 }
 

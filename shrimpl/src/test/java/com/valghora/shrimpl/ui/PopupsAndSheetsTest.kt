@@ -33,6 +33,8 @@ import com.valghora.shrimpl.core.update.Changelog
 import com.valghora.shrimpl.data.AppIcon
 import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.common.Batch
+import com.valghora.shrimpl.ui.common.BatchApp
 import com.valghora.shrimpl.ui.common.BuildKind
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.BuildState
@@ -94,7 +96,7 @@ class PopupsAndSheetsTest {
 
     private fun changelog(): @Composable () -> Unit = { ChangelogSheet(releases, "2.0.0") { dismissed++ } }
     private fun building(): @Composable () -> Unit =
-        { BuildSheet(build, onCancel = {}, onShowInstaller = {}, onRetry = {}, onFix = {}, onOpen = {}, onDone = { dismissed++ }) }
+        { BuildSheet(build, FakeBuildActions { dismissed++ }, onOpen = {}) }
 
     private fun pane(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)
 
@@ -165,12 +167,13 @@ class PopupsAndSheetsTest {
     @Config(qualifiers = "w411dp-h891dp")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun aLongListOfFailuresLeavesDoneInSight() {
-        build = BuildState.BatchDone(listOf("Claude"), (1..20).map { "App $it" to "The website couldn't be reached. Check the connection and try again." })
+        val why = BatchApp.Result.Failed("The website couldn't be reached. Check the connection and try again.")
+        build = BuildState.BatchDone(Batch((1..20).map { BatchApp("App $it", "com.example.app$it", why) }))
         for ((width, height) in listOf(411 to 891, 891 to 411, 1280 to 800)) {
             show(width, height, content = building())
-            compose.onNodeWithText("App 20:", substring = true).assertIsNotDisplayed()
+            compose.onNodeWithText("App 20").assertIsNotDisplayed()
             compose.onNodeWithText(string(R.string.action_done)).assertIsDisplayed()
-            compose.onNodeWithText("App 20:", substring = true).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("App 20").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText(string(R.string.action_done)).assertIsDisplayed()
             scenario.close()
         }

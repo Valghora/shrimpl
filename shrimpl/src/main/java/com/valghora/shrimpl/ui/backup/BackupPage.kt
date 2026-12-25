@@ -124,18 +124,10 @@ fun BackupPage(model: BackupViewModel, onLeave: () -> Unit) {
 
     RecoveredAppsConfirmation(model.build)
     building?.let { state ->
-        BuildSheet(
-            state = state,
-            onCancel = model.build::cancel,
-            onShowInstaller = model.build::showInstaller,
-            onRetry = model.build::retry,
-            onFix = model.build::fixFailed,
-            onOpen = {
-                InstalledApps.open(context, it)
-                model.build.dismiss()
-            },
-            onDone = model.build::dismiss,
-        )
+        BuildSheet(state, model.build, onOpen = {
+            InstalledApps.open(context, it)
+            model.build.dismiss()
+        })
     }
 }
 

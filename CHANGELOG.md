@@ -12,6 +12,7 @@
 - Back up and restore the settings of one app or several with the button at the top of Shrimpl's Settings and of an app's edit page.
 - Back up and restore Shrimpl's own settings with the same button.
 - Discard unsaved changes on an app's edit page with a button beside Save, or bring them back with Undo, also after leaving the page.
+- Try again after Update all or Fix all builds only the apps that are left.
 - Turn on Pre-release builds in Settings to have update checks include them.
 
 ### Changed
@@ -30,6 +31,8 @@
 - Errors have a new icon, an octagon with a cross.
 - The icon of notices that ask for caution has rounded corners.
 - The notice of a new Shrimpl on My Apps is blue, as in Settings.
+- Update all and Fix all show your apps in one list with how far each one is.
+- An app you update or install shows with its icon once it is done.
 - Notices are dark in the dark theme.
 - Status badges and buttons have stronger colors in the dark theme.
 - Messages and notices say the same in fewer words.

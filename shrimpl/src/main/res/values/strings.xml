@@ -155,8 +155,10 @@
     <string name="build_title_updating_one">Updating %1$s…</string>
     <string name="other_key_notice">Shrimpl found one or more apps that were created using a signing key that differs from your current one.\n\nIf you have a backup of that key, import it via Settings. If you don\'t, select \'Fix\' to uninstall and rebuild your app. Your app\'s settings will be preserved, but not its site data.</string>
     <string name="build_title_reinstalling_one">Reinstalling %1$s…</string>
-    <string name="build_title_reinstalling">Reinstalling %1$s (%2$d of %3$d)…</string>
-    <string name="build_title_done">%1$s is installed</string>
+    <!-- One app's build is done; the app shows under it. -->
+    <string name="build_title_installed">App installed</string>
+    <string name="build_title_updated">App updated</string>
+    <string name="build_title_fixed">App fixed</string>
     <string name="action_update_all">Update all</string>
     <plurals name="update_all_title">
         <item quantity="one">Update %1$d app?</item>
@@ -170,17 +172,23 @@
     <string name="recovered_text">Shrimpl found %1$s on this device after Shrimpl was reinstalled, but can\'t tell that Shrimpl made it, since any app can take its place. Rebuild it only if you know this app.</string>
     <string name="recovered_text_many">Shrimpl found these apps on this device after Shrimpl was reinstalled, but can\'t tell that Shrimpl made them, since any app can take their place: %1$s. Rebuild them only if you know these apps.</string>
     <string name="update_all_text">Android will ask you for permission to perform each update. To update your apps without prompts, switch your installation method to Shizuku or Root via Settings.</string>
-    <string name="build_title_updating">Updating %1$s (%2$d of %3$d)…</string>
-    <plurals name="batch_fixed">
-        <item quantity="one">%1$d app fixed</item>
-        <item quantity="other">%1$d apps fixed</item>
-    </plurals>
-    <plurals name="batch_updated">
-        <item quantity="one">%1$d app updated</item>
-        <item quantity="other">%1$d apps updated</item>
-    </plurals>
-    <string name="batch_failed">Couldn\'t update</string>
-    <string name="batch_failed_item">%1$s: %2$s</string>
+    <!-- Update all and Fix all: the title while they run, then once they end, with every app under it. -->
+    <string name="batch_updating">Updating apps…</string>
+    <string name="batch_updated">All apps updated</string>
+    <string name="batch_updated_some">Some apps updated</string>
+    <string name="batch_updated_none">No apps updated</string>
+    <string name="batch_fixing">Fixing apps…</string>
+    <string name="batch_fixed">All apps fixed</string>
+    <string name="batch_fixed_some">Some apps fixed</string>
+    <string name="batch_fixed_none">No apps fixed</string>
+    <!-- What became of each app of an Update all or Fix all; one that is being built shows its stage. -->
+    <string name="batch_app_waiting">Waiting</string>
+    <string name="batch_app_updated">Updated</string>
+    <string name="batch_app_fixed">Fixed</string>
+    <string name="batch_app_cancelled">Cancelled</string>
+    <string name="batch_app_update_failed">Update failed</string>
+    <string name="batch_app_fix_failed">Fix failed</string>
+    <string name="batch_app_uninstalled">Uninstalled, not rebuilt</string>
     <string name="build_title_failed">Something went wrong</string>
     <string name="build_title_other_key">Can\'t update this app</string>
     <string name="build_other_key_detail">This app was created by a different Shrimpl install, with a signing key that differs from your current one, so Android won\'t update it.\n\nIf you have a backup of that key, import it in Settings and try again. If you don\'t, select Fix to uninstall and rebuild the app. Your app\'s settings will be preserved, but not its site data.</string>
@@ -188,6 +196,8 @@
     <string name="build_title_permission">Allow Shrimpl to install apps</string>
     <string name="build_permission_detail">Android asks once: turn on \"Allow from this source\" for Shrimpl, then come back.</string>
     <string name="build_method_unavailable">The chosen install method stopped working. The system installer can install this one.</string>
+    <string name="batch_method_unavailable">The chosen install method stopped working. The system installer can install these.</string>
+    <string name="build_uninstalled">The app is uninstalled. Try again to install it.</string>
     <!-- The rebuild page a web app opens from its Settings (R11.11); %1$s is the app. Its first step waits for the user. -->
     <string name="stage_confirmation">Confirmation</string>
     <string name="rebuild_page_text">Save your work in %1$s. It closes for the rebuild and opens again when the rebuild is done.</string>

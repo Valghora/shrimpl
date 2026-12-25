@@ -136,7 +136,7 @@ class RebuildPageTest {
         click(R.string.action_rebuild)
         await(string(R.string.build_title_updating_one, "update Example"))
         compose.waitUntil(TIMEOUT_MS) { !exists(string(R.string.build_title_updating_one, "update Example")) }
-        assertFalse("a result to dismiss is left", exists(string(R.string.build_title_done, "update Example")))
+        assertFalse("a result to dismiss is left", exists(string(R.string.build_title_updated)))
         assertEquals(TestApps.example.packageName, shadowOf(app).nextStartedActivity?.component?.packageName)
     }
 

@@ -49,7 +49,7 @@ class BuildSheetHeightTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             ShrimplTheme(ThemeSetting.DARK) {
-                BuildSheet(state, onCancel = {}, onShowInstaller = {}, onRetry = {}, onFix = {}, onOpen = {}, onDone = {}, fromApp = fromApp)
+                BuildSheet(state, FakeBuildActions(), onOpen = {}, fromApp = fromApp)
             }
         }
         settle(1000)

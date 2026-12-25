@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.install.InstallResult
@@ -70,10 +71,13 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
      */
     val removed: StateFlow<Boolean> = _removed.asStateFlow()
 
+    /** What is on the page is being built (R2.3); Rebuild and Fix build the saved settings, and leave it unsaved. */
+    private var saving = false
+
     val build = BuildController(container, viewModelScope).apply {
         onInstalled = { saved ->
-            _record.value = saved
-            _draft.value = draftOf(saved)
+            follow(saved)
+            if (saving) _draft.value = draftOf(saved)
             _installed.value = true
             _otherKey.value = false
         }
@@ -84,24 +88,25 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     init {
-        // R11.9, R11.11: the app's own settings can change its record while this page is open. Unedited,
-        // the page shows the new settings; with edits of its own, it takes just the ones that changed.
+        // R11.9, R11.11: the app's own settings can change its record while this page is open.
         viewModelScope.launch {
             container.store.records.collect { records ->
-                val shown = _record.value ?: return@collect
+                if (_record.value == null) return@collect
                 val saved = records.firstOrNull { it.appId == appId }
-                if (saved == null) {
-                    _removed.value = true
-                    return@collect
-                }
-                if (saved == shown) return@collect
-                val draft = _draft.value
-                _record.value = saved
-                val before = draftOf(shown)
-                val now = draftOf(saved)
-                _draft.value = if (draft == null || draft == before) now else draft.copy(form = draft.form.withChanges(before.form, now.form))
+                if (saved == null) _removed.value = true else follow(saved)
             }
         }
+    }
+
+    /** Shows [saved], the app's record now: all of it when the page is unedited, else just the settings that changed. */
+    private fun follow(saved: WebAppRecord) {
+        val shown = _record.value
+        if (shown == null || saved == shown) return
+        val draft = _draft.value
+        _record.value = saved
+        val before = draftOf(shown)
+        val now = draftOf(saved)
+        _draft.value = if (draft == null || draft == before) now else draft.copy(form = draft.form.withChanges(before.form, now.form))
     }
 
     /** A stored icon image, by file name. */
@@ -208,21 +213,29 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         val record = _record.value ?: return false
         val draft = _draft.value ?: return false
         val profile = draft.form.result().profile ?: return false
-        val request = BuildRequest(profile, draft.icons, draft.newImages, existing = record)
-        if (_otherKey.value) build.startFix(listOf(request)) else build.start(request)
+        val changes = DiscardedChanges(draft, draftOf(record))
+        // What changed in the app since, before a Try again say, stays.
+        val order = BuildOrder.again(record) { now ->
+            val latest = if (now == record) draft else changes.over(draftOf(now))
+            BuildRequest(latest.form.result().profile ?: profile, latest.icons, latest.newImages, existing = now)
+        }
+        saving = true
+        if (_otherKey.value) build.startFix(listOf(order)) else build.start(order)
         return true
     }
 
     /** Fix (R11.7): uninstalls the app, then builds its saved settings with the current key. */
     fun fix() {
         val record = _record.value ?: return
-        build.startFix(listOf(BuildRequest(record.profile, record.iconOptions, newImages = emptyMap(), existing = record)))
+        saving = false
+        build.startFix(listOf(BuildOrder.again(record)))
     }
 
     /** Builds the stored settings again, e.g. after an uninstall or with a newer template. */
     fun rebuild() {
         val record = _record.value ?: return
-        build.start(BuildRequest(record.profile, record.iconOptions, newImages = emptyMap(), existing = record))
+        saving = false
+        build.start(BuildOrder.again(record))
     }
 
     /**

@@ -183,18 +183,8 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
         }
     }
     buildState?.takeIf { it !is BuildState.Done }?.let { state ->
-        BuildSheet(
-            state = state,
-            onCancel = model.build::cancel,
-            onShowInstaller = model.build::showInstaller,
-            onRetry = model.build::retry,
-            onFix = model.build::fixFailed,
-            onOpen = { InstalledApps.open(context, it) },
-            onDone = {
-                model.build.dismiss()
-                if (!backupPrompt) onClose()
-            },
-        )
+        // Closed without an app made, the page and what was entered on it stay.
+        BuildSheet(state, model.build, onOpen = { InstalledApps.open(context, it) })
     }
     if (backupPrompt && buildState == null) {
         AlertDialog(

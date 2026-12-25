@@ -1,6 +1,8 @@
 package com.valghora.shrimpl.ui.common
 
+import android.util.Log
 import com.valghora.shrimpl.AppContainer
+import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildOutcome
 import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.build.WebAppFactory
@@ -12,14 +14,18 @@ import com.valghora.shrimpl.testing.TestMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -29,8 +35,8 @@ sealed interface BuildState {
     data class Confirming(val name: String) : BuildState
 
     /**
-     * Building [name], as a new app, an update or a reinstall ([kind]). [batch]: which app of an
-     * Update all or Fix all it is; null for a single build. [uninstalling]: for Fix (R11.7), whether
+     * Building [name], as a new app, an update or a reinstall ([kind]). [batch]: the Update all or
+     * Fix all it is part of; null for a single build. [uninstalling]: for Fix (R11.7), whether
      * the old copy is still being uninstalled (true) or already is (false); null without that step.
      * [waitingForUser]: installing or uninstalling, and the system is waiting for the user to
      * confirm (R6.5).
@@ -39,7 +45,7 @@ sealed interface BuildState {
         val stage: WebAppFactory.Stage,
         val name: String,
         val kind: BuildKind,
-        val batch: BatchProgress? = null,
+        val batch: Batch? = null,
         val uninstalling: Boolean? = null,
         val waitingForUser: Boolean = false,
     ) : BuildState {
@@ -47,10 +53,11 @@ sealed interface BuildState {
         val withSystem: Boolean get() = stage == WebAppFactory.Stage.INSTALLING || uninstalling == true
     }
 
-    data class Done(val record: WebAppRecord) : BuildState
+    /** One app is installed: made, updated or installed again ([kind]), or [fixed] (R11.7). */
+    data class Done(val record: WebAppRecord, val kind: BuildKind, val fixed: Boolean = false) : BuildState
 
-    /** Update all or Fix all ([fixed]) finished: the apps that were updated or fixed, and the ones that failed with why. */
-    data class BatchDone(val updated: List<String>, val failed: List<Pair<String, String>>, val fixed: Boolean = false) : BuildState
+    /** Update all or Fix all ended, or was stopped: what became of each app. [offerSystemInstaller] is as in [Failed]. */
+    data class BatchDone(val batch: Batch, val offerSystemInstaller: Boolean = false) : BuildState
 
     /** The system installer needs "Install unknown apps" for Shrimpl (R6.3). */
     data object NeedsUnknownSources : BuildState
@@ -59,12 +66,14 @@ sealed interface BuildState {
      * [offerSystemInstaller]: Shevery or root stopped working; the system installer can do this one (R6.2).
      * [otherKey]: the installed copy is signed with another key, which trying again can't get past
      * (R3.4); [canFix]: Shrimpl has the app's record, so Fix (R11.7) can uninstall and rebuild it.
+     * [uninstalled]: Fix has uninstalled the app, and it isn't back.
      */
     data class Failed(
         val message: String,
         val offerSystemInstaller: Boolean,
         val otherKey: Boolean = false,
         val canFix: Boolean = false,
+        val uninstalled: Boolean = false,
         /** The app's name. */
         val name: String? = null,
     ) : BuildState
@@ -73,14 +82,64 @@ sealed interface BuildState {
 /** What a build does: makes a new app, updates an installed one, or installs a known one again. */
 enum class BuildKind { CREATE, UPDATE, REINSTALL }
 
-/** The app being built during Update all or Fix all: [index] (from 1) of [total]. */
-data class BatchProgress(val index: Int, val total: Int)
+/** The [apps] of an Update all, or of a Fix all ([fixing]), in the order they are built (docs/SHRIMPL_SPEC.md R2.4). */
+data class Batch(val apps: List<BatchApp>, val fixing: Boolean = false) {
+    /** How many are updated or fixed so far. */
+    val done: Int get() = apps.count { it.result == BatchApp.Result.Done }
+}
 
-/** One build of a batch; [uninstallFirst] for Fix (R11.7): the installed copy is uninstalled first. */
-private data class BatchItem(val request: BuildRequest, val uninstallFirst: Boolean)
+/** An app of a [Batch] and what has come of it so far. [uninstalled]: Fix has uninstalled it, and it isn't back (R11.7). */
+data class BatchApp(val name: String, val packageName: String, val result: Result = Result.Waiting, val uninstalled: Boolean = false) {
+    sealed interface Result {
+        /** Its turn hasn't come; once the batch has ended, it never did. */
+        data object Waiting : Result
+
+        /** It is the one [BuildState.Running] is about. */
+        data object Building : Result
+
+        data object Done : Result
+
+        /** The user turned its install or uninstall down, or cancelled its build, which stopped the batch. */
+        data object Cancelled : Result
+
+        /** [otherKey] is [BuildState.Failed.otherKey]. */
+        data class Failed(val why: String, val otherKey: Boolean = false) : Result
+    }
+
+    /** Whether building it again can work: not while it is done, nor when only Fix would help (R3.4). */
+    val canTryAgain: Boolean get() = result != Result.Done && (result as? Result.Failed)?.otherKey != true
+}
+
+/** One build of a run, the state of its [app], and [uninstallFirst] for Fix (R11.7): the installed copy still has to go. */
+private data class BatchItem(val order: BuildOrder, val uninstallFirst: Boolean, val app: BatchApp)
+
+/** What the buttons of the build sheet ([BuildSheet]) do. */
+interface BuildActions {
+    /**
+     * Stops a build before it is handed to the installer, or, while the system installer waits for
+     * the user, cancels that install (R6.5). One app alone ends with nothing to
+     * show, Update all and Fix all with what became of each app.
+     */
+    fun cancel()
+
+    /** Brings back the system installer's confirmation screen the user left unfinished (R6.5). */
+    fun showInstaller()
+
+    /**
+     * Try again: builds what can still be built, the app that failed or those of an Update all or Fix all that aren't
+     * done, [withSystemInstaller] or as before. After "Install unknown apps" it goes on where the run stopped.
+     */
+    fun retry(withSystemInstaller: Boolean = false)
+
+    /** Fix (R11.7) for the app whose update Android refused as signed with another key (R3.4). */
+    fun fixFailed()
+
+    /** Closes the build sheet once nothing is running; a running build keeps it. */
+    fun dismiss()
+}
 
 /** Runs builds for a screen's ViewModel and exposes their progress. */
-class BuildController(private val container: AppContainer, private val scope: CoroutineScope) {
+class BuildController(private val container: AppContainer, private val scope: CoroutineScope) : BuildActions {
     private val _state = MutableStateFlow<BuildState?>(null)
     val state: StateFlow<BuildState?> = combine(_state, container.installers.session.confirmation) { state, confirmation ->
         if (state is BuildState.Running && state.withSystem && confirmation != null) {
@@ -92,17 +151,20 @@ class BuildController(private val container: AppContainer, private val scope: Co
 
     private var job: Job? = null
 
-    /** Update all's or Fix all's builds not done yet, with what is done so far, to resume after a permission prompt. */
-    private var pendingBatch: List<BatchItem>? = null
+    /** The apps of the run on screen, one for a single build; kept once it has ended, for Try again. */
+    private var items = emptyList<BatchItem>()
 
-    /** A single app's build that failed, for Try again and Use system installer; past its uninstall, if it had one. */
-    private var failedItem: BatchItem? = null
-    private var batchUpdated = emptyList<String>()
-    private var batchFailed = emptyList<Pair<String, String>>()
-    private var batchTotal = 0
+    /** The run is Fix or Fix all, also once every app is uninstalled and trying again only builds. */
+    private var fixing = false
 
-    /** The batch is Fix all, kept across a resume (whose first item is no longer uninstalled first). */
-    private var batchFixing = false
+    /**
+     * What this run installs with instead of the method chosen in Settings: the system installer, once the user
+     * picked it for the run (R6.2), which holds for its Try again and after "Install unknown apps" too.
+     */
+    private var override: Installer? = null
+
+    /** Cancel came while the system installer was asked: the run stops at this app, whatever came of it. */
+    private var stopping = false
 
     /** Called with the record after each successful install. */
     var onInstalled: (WebAppRecord) -> Unit = {}
@@ -122,13 +184,13 @@ class BuildController(private val container: AppContainer, private val scope: Co
     private val confirmed = mutableSetOf<String>()
 
     /**
-     * [run]s at once (R11.6), or, when [requests] rebuild a recovered app Shrimpl can't tell a Shrimpl
+     * [run]s at once (R11.6), or, when [orders] rebuild a recovered app Shrimpl can't tell a Shrimpl
      * made ([WebAppRecord.trusted]), once the user confirms: any app can take a web app's package name,
      * and building it would sign that app's settings with Shrimpl's key.
      */
-    private fun afterConfirming(requests: List<BuildRequest>, run: () -> Unit) {
+    private fun afterConfirming(orders: List<BuildOrder>, run: () -> Unit) {
         if (job?.isActive == true || held != null) return
-        val recovered = requests.mapNotNull { it.existing }.filter { it.unverified && it.appId !in confirmed }
+        val recovered = orders.mapNotNull { it.listed }.filter { it.unverified && it.appId !in confirmed }
         if (recovered.isEmpty()) return run()
         scope.launch {
             val key = withContext(Dispatchers.IO) { container.currentKeyFingerprint() }
@@ -160,111 +222,166 @@ class BuildController(private val container: AppContainer, private val scope: Co
      * Builds and installs one app with [installer], or the method
      * chosen in Settings; does nothing while a build runs.
      */
-    fun start(request: BuildRequest, installer: Installer? = null) = startBatch(listOf(BatchItem(request, uninstallFirst = false)), installer)
+    fun start(order: BuildOrder, installer: Installer? = null) = startRun(listOf(order), uninstallFirst = false, installer)
 
     /**
-     * Update all (R2.4): builds [requests] one after another. A failure doesn't stop the rest; the
-     * sheet ends with what was updated and what failed. Only "Install unknown apps" pauses the run,
+     * Update all (R2.4): builds [orders] one after another. A failure doesn't stop the rest; the
+     * sheet ends with what became of each. Only "Install unknown apps" pauses the run,
      * which [retry] then resumes. [installer] is as in [start].
      */
-    fun startAll(requests: List<BuildRequest>, installer: Installer? = null) = startBatch(requests.map { BatchItem(it, uninstallFirst = false) }, installer)
+    fun startAll(orders: List<BuildOrder>, installer: Installer? = null) = startRun(orders, uninstallFirst = false, installer)
 
     /**
      * Fix and Fix all (R11.7): for each app signed with another key, uninstalls the installed copy,
      * then builds it again from its record with the current key. Cancelling an uninstall stops the
-     * run; one app alone ends like a single build.
+     * run; one app alone ends like a single build. [installer] is as in [start].
      */
-    fun startFix(requests: List<BuildRequest>) = startBatch(requests.map { BatchItem(it, uninstallFirst = true) })
+    fun startFix(orders: List<BuildOrder>, installer: Installer? = null) = startRun(orders, uninstallFirst = true, installer)
 
     /**
      * One build, Update all and Fix all alike: one app is a batch of one, which ends like a single build.
      * [installer] replaces the method chosen in Settings.
      */
-    private fun startBatch(items: List<BatchItem>, installer: Installer? = null) =
-        afterConfirming(items.map { it.request }) { startBatchNow(items, installer) }
-
-    private fun startBatchNow(items: List<BatchItem>, installer: Installer?) {
-        if (job?.isActive == true || items.isEmpty()) return
-        batchUpdated = emptyList()
-        batchFailed = emptyList()
-        batchTotal = items.size
-        batchFixing = items.any { it.uninstallFirst }
-        runBatch(items, installer)
+    private fun startRun(orders: List<BuildOrder>, uninstallFirst: Boolean, installer: Installer?) = afterConfirming(orders) {
+        if (job?.isActive == true || orders.isEmpty()) return@afterConfirming
+        items = orders.map { BatchItem(it, uninstallFirst, BatchApp(it.name, it.listed?.packageName.orEmpty())) }
+        fixing = uninstallFirst
+        override = installer
+        run()
     }
 
-    private fun runBatch(items: List<BatchItem>, override: Installer? = null) {
-        pendingBatch = items
-        failedItem = null
+    private fun batch() = Batch(items.map { it.app }, fixing)
+
+    private fun update(index: Int, change: (BatchItem) -> BatchItem) {
+        items = items.mapIndexed { i, item -> if (i == index) change(item) else item }
+    }
+
+    private fun result(index: Int, result: BatchApp.Result) = update(index) { it.copy(app = it.app.copy(result = result)) }
+
+    /** The list of an Update all or Fix all says only that the app failed, so [why] goes to the log. */
+    private fun failed(index: Int, why: String, otherKey: Boolean = false) {
+        Log.w(TAG, "Can't build ${items[index].app.name}: $why")
+        result(index, BatchApp.Result.Failed(why, otherKey))
+    }
+
+    /** Builds the [items] that wait, in order, with [override] or the method chosen in Settings. */
+    private fun run() {
+        val stopped = job
+        stopping = false
+        // A list goes on at once: the run before it can take a moment to stop, and its end would still show, with buttons
+        // that do nothing.
+        if (items.size > 1) {
+            val next = items.indexOfFirst { it.app.result == BatchApp.Result.Waiting }
+            result(next, BatchApp.Result.Building)
+            val fix = items[next].uninstallFirst
+            _state.value = BuildState.Running(
+                WebAppFactory.Stage.RENDERING_ICON, items[next].app.name, if (fix) BuildKind.REINSTALL else BuildKind.UPDATE, batch(), uninstalling = true.takeIf { fix },
+            )
+        }
         job = scope.launch {
+            // One that was cancelled can still be writing the file this one writes, also when this one is cancelled too.
+            withContext(NonCancellable) { stopped?.join() }
+            ensureActive()
             val installer = override ?: container.installers.preferred()
-            val single = batchTotal == 1
-            var lastInstalled: WebAppRecord? = null
+            val single = items.size == 1
+            var installed: BuildState.Done? = null
             var offerSystemInstaller = false
-            var otherKey = false
-            for ((i, item) in items.withIndex()) {
-                val request = item.request
-                val progress = if (single) null else BatchProgress(batchTotal - items.size + i + 1, batchTotal)
+            while (true) {
+                val i = items.indexOfFirst { it.app.result == BatchApp.Result.Waiting || it.app.result == BatchApp.Result.Building }
+                if (i < 0) break
+                val item = items[i]
+                val record = item.order.listed?.let { container.store.get(it.appId) }
+                if (item.order.listed != null && record == null) {
+                    // It left Shrimpl's list since the run started, so there is nothing to build.
+                    items = items.filterIndexed { at, _ -> at != i }
+                    continue
+                }
+                val request = item.order.from(record)
+                update(i) { it.copy(app = it.app.copy(name = request.profile.name, result = BatchApp.Result.Building)) }
+                val batch = if (single) null else batch()
                 val kind = if (item.uninstallFirst) BuildKind.REINSTALL else kindOf(request)
-                val uninstallStep = if (item.uninstallFirst) false else null
-                fun running(stage: WebAppFactory.Stage, uninstalling: Boolean? = uninstallStep) =
-                    BuildState.Running(stage, request.profile.name, kind, batch = progress, uninstalling = uninstalling)
+                // Stages are reported from the builder's thread too. Invariant: once this run is cancelled it shows
+                // nothing more, or a late stage would replace what cancel() shows.
+                fun show(stage: WebAppFactory.Stage, uninstalling: Boolean? = if (item.uninstallFirst) false else null) =
+                    _state.update { if (isActive) BuildState.Running(stage, request.profile.name, kind, batch, uninstalling) else it }
                 val tags = simulated(request)
                 if (item.uninstallFirst && tags == null) {
-                    _state.value = running(WebAppFactory.Stage.RENDERING_ICON, uninstalling = true)
-                    when (val result = installer.uninstall(requireNotNull(request.existing) { "Fix needs an existing app" }.packageName)) {
-                        InstallResult.Success -> Unit
+                    // Asked for only once the build is done, a permission that isn't given would leave the app uninstalled.
+                    if (installer.needsUnknownSources()) return@launch pauseForPermission(i)
+                    show(WebAppFactory.Stage.RENDERING_ICON, uninstalling = true)
+                    val result = installer.uninstall(requireNotNull(request.existing) { "Fix needs an existing app" }.packageName)
+                    ensureActive()
+                    when (result) {
+                        InstallResult.Success -> update(i) { it.copy(app = it.app.copy(uninstalled = true)) }
                         // Turning the uninstall down stops the run; this app stays as it was.
-                        InstallResult.NeedsUnknownSources, InstallResult.Cancelled -> break
+                        InstallResult.NeedsUnknownSources, InstallResult.Cancelled -> {
+                            result(i, BatchApp.Result.Cancelled)
+                            break
+                        }
                         is InstallResult.Failure -> {
-                            batchFailed = batchFailed + (request.profile.name to result.message)
-                            if (single) failedItem = item
+                            failed(i, result.message)
+                            offerSystemInstaller = offerSystemInstaller || result.methodUnavailable
+                            if (stopping) break
                             continue
                         }
                     }
+                    if (stopping) {
+                        // Cancelled too late to keep the app.
+                        update(i) { it.copy(uninstallFirst = false) }
+                        result(i, BatchApp.Result.Cancelled)
+                        break
+                    }
                 }
+                // From here on, trying again only builds.
+                update(i) { it.copy(uninstallFirst = false) }
                 val outcome = if (tags != null) {
-                    simulate(requireNotNull(request.existing), tags, item.uninstallFirst) { stage, uninstalling -> _state.value = running(stage, uninstalling) }
+                    simulate(requireNotNull(request.existing), tags, item.uninstallFirst, ::show)
                 } else {
-                    _state.value = running(WebAppFactory.Stage.RENDERING_ICON)
-                    container.factory.build(request, installer) { _state.value = running(it) }
+                    show(WebAppFactory.Stage.RENDERING_ICON)
+                    container.factory.build(request, installer) { show(it) }
                 }
+                // A cancelled build can still end by itself, when cancel() has already said how.
+                ensureActive()
                 when (outcome) {
                     is BuildOutcome.Installed -> {
-                        batchUpdated = batchUpdated + request.profile.name
-                        lastInstalled = outcome.record
+                        update(i) { it.copy(app = it.app.copy(result = BatchApp.Result.Done, uninstalled = false)) }
+                        installed = BuildState.Done(outcome.record, kind, fixing)
                         onInstalled(outcome.record)
                     }
-                    BuildOutcome.NeedsUnknownSources -> {
-                        // Resumed by retry(); this app is already uninstalled, so it isn't uninstalled again.
-                        pendingBatch = listOf(item.copy(uninstallFirst = false)) + items.drop(i + 1)
-                        _state.value = BuildState.NeedsUnknownSources
-                        return@launch
-                    }
+                    BuildOutcome.NeedsUnknownSources -> return@launch pauseForPermission(i)
                     // Cancelling one install stops the run; the rest keep their buttons.
-                    BuildOutcome.Cancelled -> break
+                    BuildOutcome.Cancelled -> {
+                        result(i, BatchApp.Result.Cancelled)
+                        break
+                    }
                     is BuildOutcome.Failed -> {
-                        batchFailed = batchFailed + (request.profile.name to outcome.message)
-                        offerSystemInstaller = outcome.installMethodUnavailable
-                        otherKey = outcome.otherKey
-                        // Its uninstall, if any, is done: trying again only builds.
-                        if (single) failedItem = item.copy(uninstallFirst = false)
+                        failed(i, outcome.message, outcome.otherKey)
+                        offerSystemInstaller = offerSystemInstaller || outcome.installMethodUnavailable
                     }
                 }
+                if (stopping) break
             }
-            pendingBatch = null
+            val failed = items.firstOrNull()?.app?.result as? BatchApp.Result.Failed
             _state.value = when {
-                !single -> BuildState.BatchDone(batchUpdated, batchFailed, fixed = batchFixing)
-                lastInstalled != null -> BuildState.Done(lastInstalled)
-                batchFailed.isNotEmpty() -> BuildState.Failed(
-                    batchFailed.first().second,
+                items.isEmpty() -> null
+                !single -> BuildState.BatchDone(batch(), offerSystemInstaller)
+                failed != null -> BuildState.Failed(
+                    failed.why,
                     offerSystemInstaller,
-                    otherKey = otherKey,
-                    canFix = otherKey && failedItem?.request?.existing != null,
-                    name = batchFailed.first().first,
+                    otherKey = failed.otherKey,
+                    canFix = failed.otherKey && items.single().order.listed != null,
+                    uninstalled = items.single().app.uninstalled,
+                    name = items.single().app.name,
                 )
-                else -> null
+                else -> installed
             }
         }
+    }
+
+    /** The run stops at item [i] until the user allows "Install unknown apps" (R6.3), and [retry] goes on from there. */
+    private fun pauseForPermission(i: Int) {
+        result(i, BatchApp.Result.Waiting)
+        _state.value = BuildState.NeedsUnknownSources
     }
 
     /**
@@ -286,7 +403,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
         record: WebAppRecord,
         tags: Set<TestTag>,
         uninstallFirst: Boolean,
-        show: (WebAppFactory.Stage, Boolean?) -> Unit,
+        show: (WebAppFactory.Stage, uninstalling: Boolean?) -> Unit,
     ): BuildOutcome {
         if (uninstallFirst) {
             show(WebAppFactory.Stage.RENDERING_ICON, true)
@@ -315,48 +432,51 @@ class BuildController(private val container: AppContainer, private val scope: Co
         else -> BuildKind.REINSTALL
     }
 
-    /** Builds the app that failed again (or resumes Update all or Fix all), optionally with the system installer. */
-    fun retry(withSystemInstaller: Boolean = false) {
+    override fun retry(withSystemInstaller: Boolean) {
         if (job?.isActive == true) return
-        val installer = if (withSystemInstaller) container.installers.session else null
-        pendingBatch?.let { return runBatch(it, installer) }
-        failedItem?.let { runBatch(listOf(it), installer) }
+        if (_state.value != BuildState.NeedsUnknownSources) {
+            items = items.map { if (it.app.canTryAgain) it.copy(app = it.app.copy(result = BatchApp.Result.Waiting)) else it }
+        }
+        if (withSystemInstaller) override = container.installers.session
+        if (items.any { it.app.result == BatchApp.Result.Waiting }) run()
     }
 
-    /** Fix (R11.7) for the app whose update Android refused as signed with another key (R3.4). */
-    fun fixFailed() {
+    override fun fixFailed() {
         if (job?.isActive == true) return
-        val item = failedItem?.takeIf { it.request.existing != null } ?: return
-        startFix(listOf(item.request))
+        val item = items.singleOrNull()?.takeIf { it.order.listed != null } ?: return
+        startFix(listOf(item.order), override)
     }
 
-    /** Brings back the system installer's confirmation screen the user left unfinished (R6.5). */
-    fun showInstaller() = container.installers.session.showConfirmation()
+    override fun showInstaller() = container.installers.session.showConfirmation()
 
-    /**
-     * Stops a build before it is handed to the installer, or, while the system installer waits for
-     * the user, cancels that install (R6.5); the build then ends as cancelled.
-     */
-    fun cancel() {
+    override fun cancel() {
         val session = container.installers.session
         if (session.confirmation.value != null && job?.isActive == true) {
+            // The run ends once Android has said what came of it.
+            stopping = true
             session.cancelConfirmation()
             return
         }
         job?.cancel()
-        pendingBatch = null
-        failedItem = null
-        _state.value = null
+        // Cancelled when "Install unknown apps" came up before the first app, there is nothing to list.
+        if (items.size > 1 && items.any { it.app.result != BatchApp.Result.Waiting || it.app.uninstalled }) {
+            items.indices.filter { items[it].app.result == BatchApp.Result.Building }.forEach { result(it, BatchApp.Result.Cancelled) }
+            _state.value = BuildState.BatchDone(batch())
+        } else {
+            items = emptyList()
+            _state.value = null
+        }
     }
 
-    /** Closes the build sheet once nothing is running; a running build keeps it. */
-    fun dismiss() {
+    override fun dismiss() {
         if (job?.isActive != true) {
-            pendingBatch = null
+            items = emptyList()
             _state.value = null
         }
     }
 }
+
+private const val TAG = "BuildController"
 
 /** How long each simulated stage shows (R13), as real stages do at least. */
 private const val SIMULATED_STEP_MS = 500L

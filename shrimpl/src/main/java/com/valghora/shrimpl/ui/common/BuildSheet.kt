@@ -6,17 +6,22 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
@@ -24,10 +29,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -36,9 +41,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -46,43 +56,50 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.WebAppFactory
+import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.ui.theme.AppShapes
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * Build progress, result and recovery (docs/SHRIMPL_SPEC.md R3.4, R6.2, R6.3, R11.7): the stages with
- * the current one spinning, then Open and Done, or the failure with what can be done about it. A bottom
+ * the current one spinning, then the app with Open and Done, or the failure with what can be done about it.
+ * Update all and Fix all (R2.4) show one list of their apps from the first build to the end instead. A bottom
  * sheet, or a popup where the window shows two panes (R1.1). While it builds, only Cancel ends it.
- * [fromApp]: the rebuild page a web app opened (R11.11), which starts with the Confirmation step, for
- * [onConfirm], and says what becomes of the app.
+ * [actions] is what the buttons do, except Open. [fromApp]: the rebuild page a web app opened (R11.11), which starts
+ * with the Confirmation step, for [onConfirm], and says what becomes of the app.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BuildSheet(
     state: BuildState,
-    onCancel: () -> Unit,
-    onShowInstaller: () -> Unit,
-    onRetry: (withSystemInstaller: Boolean) -> Unit,
-    onFix: () -> Unit,
+    actions: BuildActions,
     onOpen: (String) -> Unit,
-    onDone: () -> Unit,
     fromApp: Boolean = false,
     onConfirm: () -> Unit = {},
 ) {
     val running = state is BuildState.Running
-    val dismiss = { if (!running) onDone() }
+    // Back, Esc and a tap outside do what the button that ends it does.
+    val dismiss = {
+        when (state) {
+            is BuildState.Running -> Unit
+            is BuildState.Confirming, BuildState.NeedsUnknownSources -> actions.cancel()
+            is BuildState.Done, is BuildState.BatchDone, is BuildState.Failed -> actions.dismiss()
+        }
+    }
     // Both are held above the sheet and the popup, so they survive a resize that swaps the two.
     val waiting = state is BuildState.Running && state.waitingForUser && leftUnfinished()
-    val openPermission = if (state is BuildState.NeedsUnknownSources) permissionRequest { onRetry(false) } else null
+    val openPermission = if (state is BuildState.NeedsUnknownSources) permissionRequest { actions.retry() } else null
     val buttons: @Composable RowScope.(popup: Boolean) -> Unit = { popup ->
-        BuildButtons(state, popup, waiting, openPermission, onCancel, onShowInstaller, onRetry, onFix, onOpen, onDone, onConfirm)
+        BuildButtons(state, popup, waiting, openPermission, actions, onOpen, onConfirm)
     }
     if (showsPopups()) {
         CenteredPopup(
             title = buildTitle(state),
             onDismiss = dismiss,
             width = SMALL_POPUP_WIDTH,
-            leading = if (state is BuildState.Failed) ({ FailedIcon() }) else null,
+            leading = if (state is BuildState.Failed) ({ ResultIcon(Tone.ERROR) }) else null,
             buttons = { buttons(true) },
         ) {
             // Only a change of state changes the height, and it eases there, as in the sheet.
@@ -98,13 +115,14 @@ fun BuildSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (state is BuildState.Failed) FailedIcon()
+                    if (state is BuildState.Failed) ResultIcon(Tone.ERROR)
                     Text(buildTitle(state), style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
                 }
-                // Only what came of the build scrolls, so its buttons stay in sight however many apps it lists.
+                // Only what the build is about scrolls, so its buttons stay in sight however many apps it lists.
+                val side = if (state.listsApps) 16.dp else 24.dp
                 FadingColumn(
                     sheetColor(), Modifier.fillMaxWidth().weight(1f, fill = false),
-                    padding = PaddingValues(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN), verticalArrangement = Arrangement.spacedBy(12.dp),
+                    padding = PaddingValues(start = side, end = side, bottom = BUTTON_MARGIN), verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) { BuildDetail(state, waiting, fromApp) }
                 ButtonRow(Modifier.padding(horizontal = 24.dp)) { buttons(false) }
             }
@@ -112,27 +130,47 @@ fun BuildSheet(
     }
 }
 
+/** Whether apps show as rows, which stand further out than the text over them. */
+private val BuildState.listsApps: Boolean get() = this is BuildState.Done || this is BuildState.BatchDone || this is BuildState.Running && batch != null
+
+/** The icon of a [Tone.SUCCESS] or [Tone.ERROR] beside words that say the same. */
 @Composable
-private fun FailedIcon() = Icon(ErrorIcon, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+private fun ResultIcon(tone: Tone) =
+    Icon(if (tone == Tone.ERROR) ErrorIcon else Icons.Filled.CheckCircle, contentDescription = null, tint = tone.text)
 
 @Composable
 private fun buildTitle(state: BuildState): String = when (state) {
     is BuildState.Confirming -> stringResource(R.string.rebuild_title, state.name)
-    is BuildState.Running -> when (state.kind) {
-        BuildKind.CREATE -> stringResource(R.string.build_title_creating, state.name)
-        BuildKind.UPDATE -> state.batch?.let { stringResource(R.string.build_title_updating, state.name, it.index, it.total) }
-            ?: stringResource(R.string.build_title_updating_one, state.name)
-        BuildKind.REINSTALL -> state.batch?.let { stringResource(R.string.build_title_reinstalling, state.name, it.index, it.total) }
-            ?: stringResource(R.string.build_title_reinstalling_one, state.name)
+    is BuildState.Running -> if (state.batch != null) {
+        stringResource(if (state.batch.fixing) R.string.batch_fixing else R.string.batch_updating)
+    } else {
+        when (state.kind) {
+            BuildKind.CREATE -> stringResource(R.string.build_title_creating, state.name)
+            BuildKind.UPDATE -> stringResource(R.string.build_title_updating_one, state.name)
+            BuildKind.REINSTALL -> stringResource(R.string.build_title_reinstalling_one, state.name)
+        }
     }
-    is BuildState.Done -> stringResource(R.string.build_title_done, state.record.profile.name)
-    is BuildState.BatchDone ->
-        pluralStringResource(if (state.fixed) R.plurals.batch_fixed else R.plurals.batch_updated, state.updated.size, state.updated.size)
+    is BuildState.Done -> stringResource(
+        when {
+            state.fixed -> R.string.build_title_fixed
+            state.kind == BuildKind.UPDATE -> R.string.build_title_updated
+            else -> R.string.build_title_installed
+        },
+    )
+    is BuildState.BatchDone -> with(state.batch) {
+        stringResource(
+            when (done) {
+                apps.size -> if (fixing) R.string.batch_fixed else R.string.batch_updated
+                0 -> if (fixing) R.string.batch_fixed_none else R.string.batch_updated_none
+                else -> if (fixing) R.string.batch_fixed_some else R.string.batch_updated_some
+            },
+        )
+    }
     BuildState.NeedsUnknownSources -> stringResource(R.string.build_title_permission)
     is BuildState.Failed -> stringResource(if (state.otherKey) R.string.build_title_other_key else R.string.build_title_failed)
 }
 
-/** What shows between the title and the buttons: the stages, or what came of the build. */
+/** What shows between the title and the buttons: the stages, the apps, or what came of the build. */
 @Composable
 private fun BuildDetail(state: BuildState, waiting: Boolean, fromApp: Boolean) {
     when (state) {
@@ -141,7 +179,9 @@ private fun BuildDetail(state: BuildState, waiting: Boolean, fromApp: Boolean) {
             ConfirmationRow(done = false)
             WebAppFactory.Stage.entries.forEach { StageRow(it, current = null) }
         }
-        is BuildState.Running -> {
+        is BuildState.Running -> if (state.batch != null) {
+            BatchList(state.batch, building = state, waiting)
+        } else {
             // The rebuild page's text and first step stay, so it keeps its height as the build starts.
             if (fromApp) {
                 RebuildText(state.name)
@@ -158,15 +198,13 @@ private fun BuildDetail(state: BuildState, waiting: Boolean, fromApp: Boolean) {
                 StageRow(stage, current, waitingLabel.takeIf { waiting && stage == current && stage == WebAppFactory.Stage.INSTALLING })
             }
         }
-        is BuildState.Done -> Unit
+        is BuildState.Done -> SettingsGroup { AppRow(state.record.profile.name, state.record.packageName) { ResultIcon(Tone.SUCCESS) } }
         is BuildState.BatchDone -> {
-            if (state.updated.isNotEmpty()) Text(state.updated.joinToString(", "), style = MaterialTheme.typography.bodyMedium)
-            if (state.failed.isNotEmpty()) {
-                Text(stringResource(R.string.batch_failed), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
-                state.failed.forEach { (name, why) -> Text(stringResource(R.string.batch_failed_item, name, why), style = MaterialTheme.typography.bodyMedium) }
-            }
+            // The rows of a sheet stand further out than its text.
+            if (state.offerSystemInstaller) Explanation(stringResource(R.string.batch_method_unavailable), Modifier.padding(horizontal = if (showsPopups()) 0.dp else 8.dp))
+            BatchList(state.batch, building = null, waiting = false)
         }
-        BuildState.NeedsUnknownSources -> Text(stringResource(R.string.build_permission_detail))
+        BuildState.NeedsUnknownSources -> Explanation(stringResource(R.string.build_permission_detail))
         is BuildState.Failed -> {
             // Android's own message names a code, not what to do; for another key the sheet says both.
             val detail = when {
@@ -175,16 +213,102 @@ private fun BuildDetail(state: BuildState, waiting: Boolean, fromApp: Boolean) {
                 else -> stringResource(R.string.build_other_key_detail_no_fix)
             }
             Text(detail, style = MaterialTheme.typography.bodyMedium)
-            if (fromApp) state.name?.let { Text(stringResource(R.string.rebuild_page_failed, it), style = MaterialTheme.typography.bodyMedium) }
-            if (state.offerSystemInstaller) Text(stringResource(R.string.build_method_unavailable))
+            if (fromApp && !state.uninstalled) state.name?.let { Explanation(stringResource(R.string.rebuild_page_failed, it)) }
+            if (state.uninstalled) Explanation(stringResource(R.string.build_uninstalled))
+            if (state.offerSystemInstaller) Explanation(stringResource(R.string.build_method_unavailable))
         }
     }
 }
 
+/**
+ * Every app of [batch] and what has come of it, one list from the first build to the end, so its height stays. The
+ * app of [building] shows its stage, or that it is [waiting] for the user. The list follows the builds: each app
+ * scrolls into sight as its turn comes, and at the end the first that isn't done.
+ */
+@Composable
+private fun BatchList(batch: Batch, building: BuildState.Running?, waiting: Boolean) {
+    val current = batch.apps.indexOfFirst { it.result == BatchApp.Result.Building || building == null && it.result != BatchApp.Result.Done }
+    val inSight = remember { BringIntoViewRequester() }
+    LaunchedEffect(current) { inSight.bringIntoView() }
+    SettingsGroup {
+        batch.apps.forEachIndexed { index, app ->
+            val result = app.result
+            // While the run goes on, an app that is uninstalled can still come back.
+            val lost = app.uninstalled && building == null
+            AppRow(
+                app.name,
+                app.packageName,
+                // Read as one item, and again once it is done or waits for the user: hearing every stage of every app
+                // would be too much.
+                Modifier
+                    .semantics(mergeDescendants = true) {
+                        if (result != BatchApp.Result.Waiting && (result != BatchApp.Result.Building || waiting)) liveRegion = LiveRegionMode.Polite
+                    }
+                    .then(if (index == current) Modifier.bringIntoViewRequester(inSight) else Modifier),
+                summary = if (lost) stringResource(R.string.batch_app_uninstalled) else when (result) {
+                    BatchApp.Result.Waiting -> stringResource(if (building == null) R.string.step_not_started else R.string.batch_app_waiting)
+                    BatchApp.Result.Building -> when {
+                        waiting -> stringResource(R.string.step_waiting_for_you)
+                        building?.uninstalling == true -> stringResource(R.string.stage_uninstalling)
+                        else -> building?.stage?.let { stageName(it) }
+                    }
+                    BatchApp.Result.Done -> stringResource(if (batch.fixing) R.string.batch_app_fixed else R.string.batch_app_updated)
+                    BatchApp.Result.Cancelled -> stringResource(R.string.batch_app_cancelled)
+                    // Built alone, the app's page says why. For another key it is what My Apps shows, and Fix is there.
+                    is BatchApp.Result.Failed -> stringResource(
+                        if (result.otherKey) R.string.status_fix_required else if (batch.fixing) R.string.batch_app_fix_failed else R.string.batch_app_update_failed,
+                    )
+                },
+                summaryColor = if (lost || result is BatchApp.Result.Failed) Tone.ERROR.text else null,
+                // The icon can change with the build, as its settings do.
+                version = result == BatchApp.Result.Done,
+            ) {
+                when (result) {
+                    BatchApp.Result.Building -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    BatchApp.Result.Done -> ResultIcon(Tone.SUCCESS)
+                    is BatchApp.Result.Failed -> ResultIcon(Tone.ERROR)
+                    BatchApp.Result.Waiting, BatchApp.Result.Cancelled -> if (lost) ResultIcon(Tone.ERROR) else Spacer(Modifier.size(24.dp))
+                }
+            }
+        }
+    }
+}
+
+/** The app [name] with its launcher icon, which is loaded again for another [version]. */
+@Composable
+private fun AppRow(
+    name: String,
+    packageName: String,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    summaryColor: Color? = null,
+    version: Any? = null,
+    trailing: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val icon by produceState<ImageBitmap?>(null, packageName, version) {
+        value = withContext(Dispatchers.IO) { InstalledApps.icon(context, packageName) }.asImageBitmap()
+    }
+    SettingsItem(
+        name,
+        modifier,
+        summary = summary,
+        summaryColor = summaryColor,
+        container = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // The space is kept while it loads, so the name doesn't move.
+        leading = { Box(Modifier.size(40.dp)) { icon?.let { Image(it, contentDescription = null, Modifier.fillMaxSize()) } } },
+        trailing = trailing,
+    )
+}
+
 /** What rebuilding does to the app [name], which is open while its Settings ask for it (R11.11). */
 @Composable
-private fun RebuildText(name: String) =
-    Text(stringResource(R.string.rebuild_page_text, name), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun RebuildText(name: String) = Explanation(stringResource(R.string.rebuild_page_text, name))
+
+/** What a step means or what to do about it, under or beside what it is about. */
+@Composable
+private fun Explanation(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 private fun ConfirmationRow(done: Boolean) = StepRow(stringResource(R.string.stage_confirmation), done, current = !done, reached = true)
@@ -196,52 +320,52 @@ private fun BuildButtons(
     popup: Boolean,
     waiting: Boolean,
     openPermission: (() -> Unit)?,
-    onCancel: () -> Unit,
-    onShowInstaller: () -> Unit,
-    onRetry: (withSystemInstaller: Boolean) -> Unit,
-    onFix: () -> Unit,
+    actions: BuildActions,
     onOpen: (String) -> Unit,
-    onDone: () -> Unit,
     onConfirm: () -> Unit,
 ) {
     when (state) {
         is BuildState.Confirming -> {
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = actions::cancel) { Text(stringResource(R.string.action_cancel)) }
             MainButton(R.string.action_rebuild, popup, onConfirm)
         }
         is BuildState.Running -> {
             // While the system is in charge, Cancel waits until the user has left its screen unfinished.
-            TextButton(onClick = onCancel, enabled = !state.withSystem || waiting) { Text(stringResource(R.string.action_cancel)) }
-            AnimatedVisibility(waiting, enter = fadeIn(), exit = fadeOut()) { MainButton(R.string.action_show_installer, popup, onShowInstaller) }
+            TextButton(onClick = actions::cancel, enabled = !state.withSystem || waiting) { Text(stringResource(R.string.action_cancel)) }
+            AnimatedVisibility(waiting, enter = fadeIn(), exit = fadeOut()) { MainButton(R.string.action_show_installer, popup, actions::showInstaller) }
         }
         is BuildState.Done -> {
-            TextButton(onClick = onDone) { Text(stringResource(R.string.action_done)) }
+            TextButton(onClick = actions::dismiss) { Text(stringResource(R.string.action_done)) }
             MainButton(R.string.action_open, popup) { onOpen(state.record.packageName) }
         }
-        is BuildState.BatchDone -> MainButton(R.string.action_done, popup, onDone)
+        is BuildState.BatchDone -> if (state.batch.apps.any { it.canTryAgain }) {
+            TextButton(onClick = actions::dismiss) { Text(stringResource(R.string.action_done)) }
+            if (state.offerSystemInstaller) SystemInstallerButton(actions)
+            MainButton(R.string.action_try_again, popup) { actions.retry() }
+        } else {
+            MainButton(R.string.action_done, popup, actions::dismiss)
+        }
         BuildState.NeedsUnknownSources -> {
-            TextButton(onClick = onDone) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = actions::cancel) { Text(stringResource(R.string.action_cancel)) }
             MainButton(R.string.action_open_settings, popup) { openPermission?.invoke() }
         }
         is BuildState.Failed -> {
-            TextButton(onClick = onDone) { Text(stringResource(R.string.action_close)) }
+            TextButton(onClick = actions::dismiss) { Text(stringResource(R.string.action_close)) }
             // Trying again fails the same way every time: Fix is the way forward, when Shrimpl can do it.
             if (state.otherKey) {
-                if (state.canFix) MainButton(R.string.action_fix, popup, onFix)
+                if (state.canFix) MainButton(R.string.action_fix, popup, actions::fixFailed)
             } else {
-                if (state.offerSystemInstaller) {
-                    val label: @Composable RowScope.() -> Unit = { Text(stringResource(R.string.action_use_system_installer)) }
-                    if (popup) {
-                        TextButton(onClick = { onRetry(true) }, content = label)
-                    } else {
-                        OutlinedButton(onClick = { onRetry(true) }, shape = AppShapes.Control, content = label)
-                    }
-                }
-                MainButton(R.string.action_try_again, popup) { onRetry(false) }
+                if (state.offerSystemInstaller) SystemInstallerButton(actions)
+                MainButton(R.string.action_try_again, popup) { actions.retry() }
             }
         }
     }
 }
+
+/** Goes on with the system installer where the chosen method stopped working (R6.2). */
+@Composable
+private fun SystemInstallerButton(actions: BuildActions) =
+    TextButton(onClick = { actions.retry(withSystemInstaller = true) }) { Text(stringResource(R.string.action_use_system_installer)) }
 
 /** The button that carries on: filled in a sheet, a text button in a popup as in Material's dialogs. */
 @Composable
@@ -258,21 +382,23 @@ private fun MainButton(label: Int, popup: Boolean, onClick: () -> Unit) {
  * replaces the stage's name, for Installing while the system waits for the user.
  */
 @Composable
-private fun StageRow(stage: WebAppFactory.Stage, current: WebAppFactory.Stage?, label: String? = null) {
-    val name = when (stage) {
+private fun StageRow(stage: WebAppFactory.Stage, current: WebAppFactory.Stage?, label: String? = null) = StepRow(
+    label ?: stageName(stage),
+    done = current != null && stage.ordinal < current.ordinal,
+    current = stage == current,
+    reached = current != null && stage.ordinal <= current.ordinal,
+)
+
+@Composable
+private fun stageName(stage: WebAppFactory.Stage): String = stringResource(
+    when (stage) {
         WebAppFactory.Stage.RENDERING_ICON -> R.string.stage_rendering_icon
         WebAppFactory.Stage.BUILDING -> R.string.stage_building
         WebAppFactory.Stage.SIGNING -> R.string.stage_signing
         WebAppFactory.Stage.VERIFYING -> R.string.stage_verifying
         WebAppFactory.Stage.INSTALLING -> R.string.stage_installing
-    }
-    StepRow(
-        label ?: stringResource(name),
-        done = current != null && stage.ordinal < current.ordinal,
-        current = stage == current,
-        reached = current != null && stage.ordinal <= current.ordinal,
-    )
-}
+    },
+)
 
 /** A step of the build sheet: a check when [done], a spinner when [current], dimmed until [reached]. */
 @Composable

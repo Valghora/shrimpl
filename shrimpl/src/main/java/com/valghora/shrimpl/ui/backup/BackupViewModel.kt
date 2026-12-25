@@ -10,7 +10,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
-import com.valghora.shrimpl.build.BuildRequest
+import com.valghora.shrimpl.build.BuildOrder
+import com.valghora.shrimpl.build.request
 import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.core.records.AppBackup
 import com.valghora.shrimpl.core.records.SettingsBackup
@@ -446,7 +447,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
             }
             val (fix, ready) = records.filter { it.waiting != null }.partition { it.appId in otherKey }
             if (rebuild && ready.isNotEmpty()) {
-                build.startAll(ready.map { BuildRequest(requireNotNull(it.waiting).applyTo(it.profile), it.iconOptions, newImages = emptyMap(), existing = it) })
+                build.startAll(ready.map { app -> BuildOrder.again(app) { it.request(it.wanted) } })
                 return@launch
             }
             // Fix is for the user to do, so the message that says so stays.

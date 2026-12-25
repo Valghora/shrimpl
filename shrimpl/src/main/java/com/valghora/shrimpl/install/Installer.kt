@@ -42,6 +42,9 @@ interface Installer {
     /** Whether this method can be used now (Shevery running and permitted, root granted). */
     suspend fun availability(): Availability
 
+    /** Whether Android's "Install unknown apps" is missing for Shrimpl (R6.3), which only the system installer needs. */
+    fun needsUnknownSources(): Boolean = false
+
     /** Installs or updates [apk]; the system installer may wait for the user to confirm (R6.5). */
     suspend fun install(apk: File): InstallResult
 

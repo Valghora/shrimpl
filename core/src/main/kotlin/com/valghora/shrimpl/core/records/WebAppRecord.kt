@@ -167,11 +167,11 @@ data class WebAppRecord(
      */
     fun trusted(currentKey: String?): Boolean = !unverified || signerFingerprint == currentKey
 
-    /** The app's settings for a backup (R11.12): with the changes that wait, unless they make no valid app. */
-    fun backup(): AppBackup {
-        val wanted = waiting?.applyTo(profile)?.takeIf { ProfileValidator.validate(it).isEmpty() }
-        return AppBackup.of(wanted ?: profile)
-    }
+    /** The app's settings with the changes that wait (R11.12), unless they make no valid app. */
+    val wanted: Profile get() = waiting?.applyTo(profile)?.takeIf { ProfileValidator.validate(it).isEmpty() } ?: profile
+
+    /** The app's settings for a backup (R11.12). */
+    fun backup(): AppBackup = AppBackup.of(wanted)
 
     /**
      * The record after a restore of [backup] in Shrimpl, numbered [id] (R11.12): the app takes its live

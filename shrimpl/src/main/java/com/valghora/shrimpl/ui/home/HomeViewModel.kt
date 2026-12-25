@@ -3,7 +3,7 @@ package com.valghora.shrimpl.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
-import com.valghora.shrimpl.build.BuildRequest
+import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.core.testing.TestTag
@@ -148,7 +148,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Fix and Fix all (R11.7): uninstalls [records], then rebuilds them signed with the current key. */
     fun fix(records: List<WebAppRecord>) {
-        build.startFix(records.map(::requestFor))
+        build.startFix(records.map { BuildOrder.again(it) })
     }
 
     /** The apps the different-key notice was dismissed for (R11.7). */
@@ -159,7 +159,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Rebuilds [record] from its saved settings with the next build number: Reinstall, Update or Rebuild (R11.3, R11.4). */
     fun rebuild(record: WebAppRecord) {
-        build.start(requestFor(record))
+        build.start(BuildOrder.again(record))
     }
 
     /** The install method; Update all asks first when it is the system installer, which prompts for each app. */
@@ -167,10 +167,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Update all (R2.4): rebuilds [records] with the bundled template, one after another. */
     fun updateAll(records: List<WebAppRecord>) {
-        build.startAll(records.map(::requestFor))
+        build.startAll(records.map { BuildOrder.again(it) })
     }
-
-    private fun requestFor(record: WebAppRecord) = BuildRequest(record.profile, record.iconOptions, newImages = emptyMap(), existing = record)
 
     /** Removes [record] from Shrimpl; the installed app, if any, stays. */
     fun remove(record: WebAppRecord) {

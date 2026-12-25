@@ -29,20 +29,11 @@ class BuildOtherKeyTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private var fixes = 0
-    private var retries = 0
+    private val actions = FakeBuildActions()
 
     private fun sheet(state: BuildState.Failed) = compose.setContent {
         MaterialTheme {
-            BuildSheet(
-                state = state,
-                onCancel = {},
-                onShowInstaller = {},
-                onRetry = { retries++ },
-                onFix = { fixes++ },
-                onOpen = {},
-                onDone = {},
-            )
+            BuildSheet(state, actions, onOpen = {})
         }
     }
 
@@ -63,8 +54,7 @@ class BuildOtherKeyTest {
         assertFalse("Android's own message stays off the sheet", shown(MESSAGE))
         assertFalse(shown(string(R.string.action_try_again)))
         compose.onNodeWithText(string(R.string.action_fix)).performClick()
-        assertEquals(1, fixes)
-        assertEquals(0, retries)
+        assertEquals(listOf(FakeBuildActions.FIX), actions.pressed)
     }
 
     @Test
@@ -82,7 +72,7 @@ class BuildOtherKeyTest {
         assertTrue(shown("INSTALL_FAILED_INSUFFICIENT_STORAGE"))
         assertFalse(shown(string(R.string.action_fix)))
         compose.onNodeWithText(string(R.string.action_try_again)).performClick()
-        assertEquals(1, retries)
+        assertEquals(listOf(FakeBuildActions.RETRY), actions.pressed)
     }
 
     private companion object {
