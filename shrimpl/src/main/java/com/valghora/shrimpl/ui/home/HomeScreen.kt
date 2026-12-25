@@ -1,11 +1,15 @@
 package com.valghora.shrimpl.ui.home
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +36,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,6 +45,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -57,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Color
@@ -67,12 +72,20 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -102,9 +115,11 @@ import com.valghora.shrimpl.data.HomeLayout
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.data.InstalledApps
+import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
 import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.LocalPageRoom
 import com.valghora.shrimpl.ui.common.PageScaffold
+import com.valghora.shrimpl.ui.common.UpdateIcon
 import com.valghora.shrimpl.ui.common.buttonFade
 import com.valghora.shrimpl.ui.common.ScrollsClearOf
 import com.valghora.shrimpl.ui.common.UninstallDialog
@@ -137,6 +152,7 @@ import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.common.asHeading
 import com.valghora.shrimpl.ui.common.badgeColors
 import com.valghora.shrimpl.ui.common.isMediumWidth
+import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.icons.AdaptiveIcon
 import com.valghora.shrimpl.ui.icons.rememberIconLayers
 import com.valghora.shrimpl.ui.theme.AppShapes
@@ -253,9 +269,8 @@ fun HomeScreen(
                     )
                 }
             }
-            if (records.isEmpty()) Box(Modifier.fillMaxSize()) {
-                HomeEmptyState(inPane, padding)
-                updateCard(Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding() + 8.dp).padding(horizontal = 16.dp))
+            if (records.isEmpty()) {
+                HomeEmptyState(inPane, padding) { updateCard(Modifier.padding(horizontal = 16.dp, vertical = NOTICE_MARGIN)) }
             } else if (apps.looked.isNotEmpty()) {
                 // R2.2: uninstalled apps sit at the bottom (in rows, under a "Not installed" label), each
                 // group in name order.
@@ -272,17 +287,19 @@ fun HomeScreen(
                     notices = { spacing ->
                         if (updateNotice.shown != null) {
                             item(key = UPDATE_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = UPDATE_NOTICE) {
-                                updateCard(Modifier.padding(spacing))
+                                updateCard(Modifier.padding(spacing).padding(top = NOTICE_MARGIN - LIST_TOP, bottom = NOTICE_MARGIN))
                             }
                         }
                         // R11.6, R11.7: apps from a previous install, signed with a key Shrimpl no longer has.
                         if (keyNotice.shown != null) {
                             item(key = OTHER_KEY_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = OTHER_KEY_NOTICE) {
+                                // The space under the other notice is over this one too, until that one leaves.
+                                val over by animateDpAsState(if (updateNotice.holds) 0.dp else NOTICE_MARGIN - LIST_TOP)
                                 NoticeCard(
                                     Notice(Notice.Kind.CAUTION, stringResource(R.string.other_key_notice)),
                                     keyNotice,
                                     onDismiss = { model.dismissKeyNotice(otherKey) },
-                                    modifier = Modifier.padding(spacing),
+                                    modifier = Modifier.padding(spacing).padding(top = over, bottom = NOTICE_MARGIN),
                                     action = stringResource(R.string.action_open_settings) to onSettings,
                                 )
                             }
@@ -336,7 +353,7 @@ fun HomeScreen(
 /**
  * The apps as rows or [tiles] (R2.1, R2.6): [notices] first, across the grid, then the [present]
  * (installed) apps and the [absent] ones; in rows the absent ones sit under a "Not installed" label.
- * [notices] gets the space around a notice, which keeps 16 dp from the window's edges, and [notice] is the key of the
+ * [notices] gets the space beside a notice, which keeps 16 dp from the window's edges, and [notice] is the key of the
  * first of them, if any. The apps fade out across the last [fade] of the window, if any.
  */
 @Composable
@@ -353,7 +370,7 @@ private fun HomeGrid(
 ) {
     // Tiles sit 12 dp in from the sides; rows run edge to edge with their own inset.
     val gridInset = if (tiles) TILE_INSET else 0.dp
-    // The space between tiles is each tile's own, and a notice's is the notice's: the grid's own would stay until a
+    // The space under a tile is the tile's own, and that around a notice the notice's: the grid's own would stay until a
     // notice that shrank away is gone, and then go at once.
     val gap = if (tiles) TILE_GAP else 0.dp
     val mediumWidth = isMediumWidth()
@@ -374,7 +391,7 @@ private fun HomeGrid(
         object : PaddingValues {
             override fun calculateLeftPadding(layoutDirection: LayoutDirection) = padding.calculateLeftPadding(layoutDirection) + gridInset
             override fun calculateRightPadding(layoutDirection: LayoutDirection) = padding.calculateRightPadding(layoutDirection) + gridInset
-            override fun calculateTopPadding() = padding.calculateTopPadding() + 8.dp
+            override fun calculateTopPadding() = padding.calculateTopPadding() + LIST_TOP
             override fun calculateBottomPadding() = maxOf(least, with(density) { room.underMessage(density).toDp() }) - gap
         }
     }
@@ -387,7 +404,7 @@ private fun HomeGrid(
                 contentPadding = around,
                 horizontalArrangement = Arrangement.spacedBy(GRID_GAP),
             ) {
-                notices(PaddingValues(start = 16.dp - gridInset, end = 16.dp - gridInset, top = 8.dp, bottom = 8.dp + gap))
+                notices(PaddingValues(horizontal = 16.dp - gridInset))
                 val contentType = if (tiles) APP_TILE else APP_ROW
                 items(present, key = { it.appId }, contentType = { contentType }) { item(it) }
                 if (tiles) {
@@ -424,24 +441,24 @@ private fun UpdateAllDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> 
 }
 
 /**
- * No apps yet (R2.1). Beside the detail pane ([inPane]) the title spans the whole card, so it lines up
- * with the detail pane's text; with one pane the title and pitch are centered together, as one block,
+ * No apps yet (R2.1), under a [notice], if any. Beside the detail pane ([inPane]) the title is in the middle of the whole
+ * card, so it lines up with the detail pane's text; with one pane the title and pitch are centered together, as one block,
  * between the top bar and the top of the New app button.
  */
 @Composable
-private fun HomeEmptyState(inPane: Boolean, padding: PaddingValues) {
+private fun HomeEmptyState(inPane: Boolean, padding: PaddingValues, notice: @Composable () -> Unit) {
     if (inPane) {
-        CenteredEmptyState { EmptyStateText(stringResource(R.string.home_empty_title), title = true) }
+        CenteredEmptyState(top = padding.calculateTopPadding(), notice = notice) {
+            EmptyStateText(stringResource(R.string.home_empty_title), title = true)
+        }
         return
     }
-    Column(
-        Modifier.padding(padding).fillMaxSize()
-            .padding(start = 32.dp, end = 32.dp, bottom = FAB_MARGIN + NEW_APP_BUTTON_HEIGHT),
-        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        EmptyStateText(stringResource(R.string.home_empty_title), title = true)
-        PitchText()
+    val button = maxOf(LocalPageRoom.current.buttonHeight, NEW_APP_BUTTON_HEIGHT)
+    CenteredEmptyState(Modifier.padding(padding.withoutBottom()), buttons = button + BUTTON_MARGIN + padding.calculateBottomPadding(), notice = notice) {
+        Column(verticalArrangement = Arrangement.spacedBy(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            EmptyStateText(stringResource(R.string.home_empty_title), title = true)
+            PitchText()
+        }
     }
 }
 
@@ -466,7 +483,7 @@ private fun HomeFabColumn(
         }
         if (updateAll) {
             MainActionButton(
-                stringResource(R.string.action_update_all), Icons.Filled.Refresh, onClick = onUpdateAll,
+                stringResource(R.string.action_update_all), UpdateIcon, onClick = onUpdateAll,
                 modifier = Modifier.fillMaxWidth(), secondary = true,
             )
         }
@@ -489,7 +506,7 @@ private fun AppItem(
     hapticFeedback: Boolean,
     actions: AppActions,
 ) {
-    // The menu opens where the item was pressed.
+    // The menu opens where the item was pressed, or from the keyboard at a row's ⋮ button.
     // Invariant: the menu keeps its place after it closes, so it doesn't jump while it fades out
     // (found on a device, docs/BUILD_NOTES.md "Compose dropdown menus").
     var menuOpen by remember { mutableStateOf(false) }
@@ -531,14 +548,16 @@ private fun AppItem(
     }
     val status = state.status?.let { stringResource(it) }
     if (tile) {
-        Box(Modifier.padding(bottom = TILE_GAP)) {
-            AppTile(record, installed, state, loadImage, selected, Modifier.appGestures(record.appId, onTap, tapLabel, showOptions, hapticFeedback, showMenu, vibrate) { openMenu(DpOffset(16.dp, 64.dp)) })
+        Box(Modifier.padding(bottom = TILE_GAP).opensMenu { openMenu(DpOffset(16.dp, 64.dp)) }) {
+            AppTile(record, installed, state, loadImage, selected, Modifier.stopForTab(onTap == null).appGestures(record.appId, onTap, tapLabel, showOptions, hapticFeedback, showMenu, vibrate) { openMenu(DpOffset(16.dp, 64.dp)) })
             menu()
         }
         return
     }
+    var optionsOpen by rememberSaveable { mutableStateOf(false) }
     Box(
         Modifier
+            .opensMenu { optionsOpen = true }
             // The highlight sits 4 dp in from each side, so its rounded corners don't meet the edge.
             .padding(horizontal = ROW_INSET)
             // Borderless rows: the row's pill shows only as the press, hover and (in two panes)
@@ -568,7 +587,6 @@ private fun AppItem(
             // R2.2: Fix (R11.7), Reinstall or Update (a newer template is bundled, R11.4), as its state says.
             actions.pending(state)?.let { RowActionButton(state, it, record.profile.name) }
             val label = stringResource(R.string.action_app_options, record.profile.name)
-            var optionsOpen by rememberSaveable { mutableStateOf(false) }
             Box {
                 TooltipIconButton(label, { optionsOpen = true }) { Icon(Icons.Filled.MoreVert, contentDescription = label) }
                 AppMenu(expanded = optionsOpen, onDismissRequest = { optionsOpen = false }) {
@@ -591,6 +609,28 @@ private fun AppItem(
  */
 private fun Modifier.statusForAccessibility(status: String?): Modifier =
     if (status == null) this else semantics { stateDescription = status }
+
+/** The Menu key or Shift+F10 on what has the focus in an app's row or tile opens its menu (R1.1), through [open]. */
+private fun Modifier.opensMenu(open: () -> Unit): Modifier = onKeyEvent { event ->
+    val asks = event.key == Key.Menu || event.key == Key.F10 && event.isShiftPressed
+    if (asks && event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) open()
+    asks
+}
+
+/**
+ * Makes a tile a stop for Tab [alone], without a tap that would make it one, so that the keyboard reaches its menu. A row
+ * has its ⋮ button for that.
+ */
+@Composable
+private fun Modifier.stopForTab(alone: Boolean): Modifier {
+    if (!alone) return this
+    val inputMode = LocalInputModeManager.current
+    val interaction = remember { MutableInteractionSource() }
+    return indication(interaction, ripple())
+        // As a button is, by touch it is no target for focus.
+        .focusProperties { canFocus = inputMode.inputMode == InputMode.Keyboard }
+        .focusable(interactionSource = interaction)
+}
 
 /**
  * Right-click (secondary mouse button or two-finger trackpad tap) opens the menu at the pointer;
@@ -773,8 +813,11 @@ private val MIN_CELL_WIDTH = 360.dp
 /** The space under the last app beside a page whose button is New app's: the list has none, and doesn't fade. */
 private val NO_BUTTONS_END = 168.dp
 
-/** The space Scaffold leaves between the floating action button and the bottom of the content. */
-private val FAB_MARGIN = 16.dp
+/** The space between the top bar and the first app. */
+private val LIST_TOP = 8.dp
+
+/** The space over and under a notice. */
+private val NOTICE_MARGIN = 12.dp
 
 private const val OTHER_KEY_NOTICE = "other-key-notice"
 private const val UPDATE_NOTICE = "update-notice"

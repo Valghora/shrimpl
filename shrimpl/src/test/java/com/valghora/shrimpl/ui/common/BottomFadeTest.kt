@@ -30,7 +30,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.get
+import com.valghora.shrimpl.R
+import com.valghora.shrimpl.data.AppIcon
 import com.valghora.shrimpl.data.ThemeSetting
+import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.settings.AppIconPicker
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -99,6 +103,23 @@ class BottomFadeTest {
         val fade = compose.onNodeWithText(BUTTON).getUnclippedBoundsInRoot().top - BUTTON_FADE
         // The button's touch target is up to 8 dp taller than the button.
         assertEquals(fade.value, compose.onNodeWithTag(ITEM).getUnclippedBoundsInRoot().bottom.value, 8f)
+    }
+
+    /** R2.7: the icons go on under the buttons, where nothing of them shows. */
+    @Test
+    @Config(qualifiers = "w420dp-h500dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theAppIconsAreHiddenBehindTheirButtons() {
+        compose.setContent { ShrimplTheme(ThemeSetting.DARK) { AppIconPicker(AppIcon.entries.first(), {}, {}) } }
+        compose.waitForIdle()
+        val cancel = compose.onNodeWithText(string(R.string.action_cancel)).getUnclippedBoundsInRoot()
+        val beside = compose.runOnUiThread {
+            val view = WindowInspector.getGlobalWindowViews().last()
+            val drawn = createBitmap(view.width, view.height).also { view.draw(Canvas(it)) }
+            // The fade is solid from 16 dp under the buttons' upper edge.
+            (20 until cancel.left.value.toInt() step 2).flatMap { x -> (16..40 step 4).map { drawn[x, cancel.top.value.toInt() + it] } }
+        }
+        assertEquals("something shows beside the buttons", 1, beside.distinct().size)
     }
 
     /** How bright the middle of the window is [fromEnd] dp from its bottom: 1 for the white items, 0 for the black behind them. */

@@ -51,10 +51,9 @@ page, sheet, popup, dialog or menu that has no row here, and when a row names on
 | Build progress, one app | sheet | popup | 480 | Cancel. Then Done and Open, or Close and Try again or Fix | R3.4 | `BuildSheet` in `BuildSheet.kt` |
 | Build progress, Update all and Fix all | sheet | popup | 480 | Cancel. Then Done, and Try again while an app isn't updated | R2.4 | the same |
 | Rebuild, asked for by a web app | sheet | popup | 480 | Cancel, Rebuild | R11.11 | the same, from `RebuildPage.kt` |
-| Backup or restore | S: sheet. **M: popup** | popup | 480 | Cancel, then what the step does | R11.12 | `BackupWindow` in `backup/BackupPage.kt` |
+| Backup or restore | sheet | popup | 480 | Cancel, then what the step does | R11.12 | `BackupWindow` in `backup/BackupPage.kt` |
 
-Under 480 tall all of them are sheets. The popup at M is an exception to the standard: the same steps are a popup from 600 wide in a
-web app's settings, and one can open the other.
+Under 480 tall all of them are sheets.
 
 ## Dialogs and menus in Shrimpl
 
@@ -83,7 +82,7 @@ web app's settings, and one can open the other.
 |---|---|---|---|---|---|
 | Settings | fills the window, its categories first | popup, 720 x 480 | popup, 1040 x 720, categories 328 beside one category | T5.8 | `AppOptionsPanel` in `AppOptionsPanel.kt` |
 | Its bottom end | Discard, Rebuild, while changes wait | the same | the same, at the end of the category's card | T5.13 | the same |
-| Backup or restore | sheet | popup, 480 x 379 | the same | T5.14 | `sheet` in `BackupWindow.kt`; `popup` in `BackupWindow.kt` |
+| Backup or restore | sheet | popup, 480 x 383 | the same | T5.14 | `sheet` in `BackupWindow.kt`; `popup` in `BackupWindow.kt` |
 | A setting's dialog | 24 from the window's sides | 560 wide | the same | T5.8 | `dialog` in `OptionDialogs.kt` |
 
 | What | Where, at every size | Spec | In the code |
@@ -195,7 +194,8 @@ three waves from the back to the front, at 90 %. Clear, the last, has no backgro
 its copyable code. It also fails when Shrimpl's or the template's code has a size or color that is in no table, here or in the
 skill. It runs with the documentation checks (AGENTS.md, "Verify"), so a value changes here, in the skill and in the code in one
 commit. A value without a name in the code (72, 20 and 14 in settings, for example) can't be compared: the check only
-sees that the number is in a table, not that it is the right one in that place.
+sees that the number is in a table, not that it is the right one in that place. It doesn't see a size that is worked out
+(`(10 + 3).dp`) or given another way (`Dp(13f)`, a corner in percent), or a color from its parts or by its name (`Color.Red`).
 
 | Standard | Value | In the code |
 |---|---|---|
@@ -228,8 +228,13 @@ sees that the number is in a table, not that it is the right one in that place.
 | `touchTarget` | 48 | `TOUCH` in `ColorDialog.kt`; `TOUCH_TARGET_DP` in `ElementHider.kt` |
 | `mainButton` | 56 | `NEW_APP_BUTTON_HEIGHT` in `NewWebAppButton.kt` |
 | `buttonFade` | 56 | `BUTTON_FADE` in `Sheets.kt`; `FADE_DP` in `AppOptionsPanel.kt` |
-| `buttonMargin` | 16 | `BUTTON_MARGIN` in `Sheets.kt`; `FLOATING_BOTTOM_DP` in `AppOptionsPanel.kt`; `FAB_MARGIN` in `HomeScreen.kt` |
+| `floatsFrom` | 320 | `FLOATING_MIN_HEIGHT` in `PageScaffold.kt`; `FLOATS_FROM_DP` in `AppOptionsPanel.kt` |
+| `buttonMargin` | 16 | `BUTTON_MARGIN` in `Sheets.kt`; `FLOATING_BOTTOM_DP` in `AppOptionsPanel.kt` |
 | `field` | 56 | `FIELD_HEIGHT` in `AppTextField.kt`; `FIELD` in `ColorDialog.kt`; `HEIGHT_DP` in `OptionField.kt` |
+| `areaOutline` | 2 | `FOCUS_LINE` in `Sheets.kt` |
+| `areaOutlineSide` | 10 | `FOCUS_SIDE` in `Sheets.kt` |
+| `areaOutlineRoom` | 6 | `FOCUS_ROOM` in `Sheets.kt` |
+| `areaOutlineCorner` | 26 | `FOCUS_CORNER` in `Sheets.kt` |
 | `itemGap` | 3 | `ITEM_GAP` in `SettingsItems.kt`; `ITEM_GAP_DP` in `OptionRows.kt` |
 | `textToControl` | 24 | `TEXT_GAP` in `SettingsItems.kt`; `TEXT_GAP_DP` in `OptionRows.kt` |
 | `card` | 56 | `MIN_HEIGHT` in `ToneCard.kt`; `HEIGHT_DP` in `webapp/MessageCard.kt` |
@@ -251,16 +256,18 @@ sees that the number is in a table, not that it is the right one in that place.
 | `badgeRing` | 2 | `BADGE_RING` in `HomeScreen.kt` |
 | `badgeSymbol` | 16 | `BADGE_SYMBOL` in `HomeScreen.kt` |
 | `badgeOverhang` | 7 | `BADGE_OVERHANG` in `HomeScreen.kt` |
-| `choiceIcon` | 56 | `ICON_SIZE` in `AppIconPicker.kt`; `SOURCE_SIZE` in `CustomIconSheet.kt` |
-| `choiceRing` | 72 | `RING_SIZE` in `AppIconPicker.kt` |
+| `choiceIcon` | 56 | `ICON_SIZE` in `AppIconPicker.kt`; `ICON_SIZE` in `IconTiles.kt`; `SOURCE_SIZE` in `CustomIconSheet.kt` |
+| `choiceRing` | 72 | `RING_SIZE` in `AppIconPicker.kt`; `RING_SIZE` in `IconTiles.kt` |
 | `choiceCell` | 80 | `CELL_MIN` in `AppIconPicker.kt` |
-| `spinner` | 24 | `STEP_MARK` in `CreateScreen.kt` |
+| `spinner` | 24 | `STEP_MARK` in `StepLine.kt` |
+| `spinnerLine` | 3 | `SPINNER_LINE` in `StepLine.kt` |
 | `smallSpinner` | 18 | `SPINNER_SIZE` in `SettingsItems.kt` |
 | `Pill` | fully round | `Search` in `theme/Shapes.kt`; `Control` in `theme/Shapes.kt`; `Row` in `theme/Shapes.kt`; `NoticeOneLine` in `theme/Shapes.kt`; `Round` in `theme/Shapes.kt` |
 | `Item` | 20 | `ItemRadius` in `theme/Shapes.kt`; `OUTER_RADIUS_DP` in `OptionRows.kt` |
-| `Card` | 28 | `Notice` in `theme/Shapes.kt`; `CORNER_DP` in `webapp/MessageCard.kt` |
+| `Card` | 28 | `Notice` in `theme/Shapes.kt`; `CORNER_DP` in `webapp/MessageCard.kt`; `CORNER_DP` in `ElementHider.kt` |
 | `Surface` | 28 | `Surface` in `theme/Shapes.kt`; `CARD_RADIUS_DP` in `AppOptionsPanel.kt`; `POPUP_RADIUS_DP` in `BackupWindow.kt` |
 | `Pane` | 16 | `Pane` in `theme/Shapes.kt`; `PANE_RADIUS_DP` in `AppOptionsPanel.kt` |
+| `Picker` | 16 | `Picker` in `theme/Shapes.kt` |
 | `Menu` | 16 | `Menu` in `theme/Shapes.kt`; `CORNER_DP` in `ContextMenuPopup.kt` |
 | `MenuItem` | 12 | `MenuItem` in `theme/Shapes.kt`; `ITEM_CORNER_DP` in `ContextMenuPopup.kt` |
 
@@ -271,7 +278,7 @@ Shrimpl's own values:
 | Corners where items meet | 4 | `ItemInnerRadius` in `theme/Shapes.kt`; `INNER_RADIUS_DP` in `OptionRows.kt` |
 | List of apps to back up or restore: sheet, at most | 600 | `LIST_SHEET_HEIGHT` in `BackupPage.kt` |
 | The same as a popup | 520 | `LIST_POPUP_HEIGHT` in `BackupPage.kt` |
-| Every other step of a backup, as a popup | 379 | `STEP_POPUP_HEIGHT` in `BackupPage.kt`; `POPUP_HEIGHT_DP` in `BackupWindow.kt` |
+| Every other step of a backup, as a popup | 383 | `STEP_POPUP_HEIGHT` in `BackupPage.kt`; `POPUP_HEIGHT_DP` in `BackupWindow.kt` |
 | Web apps' settings, one page: width | 720 | `ONE_PAGE_WIDTH_DP` in `AppOptionsPanel.kt` |
 | Its height | 480 | `ONE_PAGE_HEIGHT_DP` in `AppOptionsPanel.kt` |
 | Web apps' settings, two panes: width | 1040 | `TWO_PANE_WIDTH_DP` in `AppOptionsPanel.kt` |
@@ -279,12 +286,18 @@ Shrimpl's own values:
 | Its categories | 328 | `CATEGORIES_WIDTH_DP` in `AppOptionsPanel.kt` |
 | Columns of rows on My Apps, at least | 360 | `MIN_CELL_WIDTH` in `HomeScreen.kt` |
 | Between tiles | 8 | `GRID_GAP` in `HomeScreen.kt` |
+| Over the first app on My Apps | 8 | `LIST_TOP` in `HomeScreen.kt` |
+| Over and under a notice there | 12 | `NOTICE_MARGIN` in `HomeScreen.kt` |
+| Beside the text of an empty page | 32 | `EMPTY_SIDE` in `NewWebAppButton.kt` |
+| Between that text and its button | 24 | `EMPTY_GAP` in `NewWebAppButton.kt` |
+| Icon of a web app, in a row of three | 96 | `TILE_WIDTH` in `IconTiles.kt` |
 | An app that isn't installed | 0.65 | `GREYED_ALPHA` in `HomeScreen.kt` |
 | A control that is off | 0.38 | `DISABLED_ALPHA` in `SettingsItems.kt` |
 | Selected or hovered row | 0.08 | `HOVER_ALPHA` in `HomeScreen.kt` |
 | App icon in Settings | 40 | `APP_ICON_PREVIEW` in `SettingsScreen.kt` |
 | Handle of the color picker | 28 | `HANDLE` in `ColorDialog.kt` |
 | Least text of its tabs | 11 | `MIN_TAB_TEXT` in `ColorDialog.kt` |
+| Over and under the handle of a sheet in web apps, as Material has it in Shrimpl's | 22 | `HANDLE_ROOM_DP` in `BackupWindow.kt` |
 | Swiping a message away in web apps: distance | 56 | `FAR_DP` in `webapp/SwipeAway.kt` |
 | Swiping a message away in web apps: speed a second | 125 | `FLING_DP` in `webapp/SwipeAway.kt` |
 | Over a message's text with its button under it, in web apps: `cardVertical` and `cardTextTop` | 15 | `TEXT_TOP_DP` in `webapp/MessageCard.kt` |
@@ -321,31 +334,4 @@ Colors of statuses, in the standard's order of shades:
 
 Decided, but not built. A row goes in the commit that makes the code follow. The check above insists on it for values with a name.
 
-| Standard | Decided | Code now | Where |
-|---|---|---|---|
-| Title of a sheet | Title Large, 12 under it | Custom icon: Title Medium, 20. Changelog: Headline Small, 12. App icon: Headline Small, 8 | `icons/CustomIconSheet.kt`, `common/ChangelogSheet.kt`, `settings/AppIconPicker.kt` |
-| Cards in the Changelog | 20 | 16 | `common/ChangelogSheet.kt` |
-| `Picker` | 16, in the shapes file | 16, in the dialog's file | `form/ColorDialog.kt` |
-| `Pill` | fully round | 12 | password fields: `Input` in `theme/Shapes.kt` |
-| Waiting step of a build | an empty circle | no mark | `common/BuildSheet.kt` |
-| Between the steps of a search | 12 | 14 | `create/CreateScreen.kt` |
-| Finished step | Success's color | `primary` | `common/BuildSheet.kt`, `create/CreateScreen.kt` |
-| Update all's icon | arrow up | circling arrow | `home/HomeScreen.kt` |
-| Icon of General | filled | an outline | `form/SettingCategories.kt` and the web apps' settings |
-| Under the buttons of a popup | 24 | 20 | Backup or restore: `backup/BackupPage.kt`, `BackupWindow.kt` |
-| Backup popup in web apps | `surfaceContainer`, rows `surfaceContainerHigh` | one step lighter | `BackupWindow.kt` |
-| `Card` | 28 | 16 | the "Hide this?" bar: `CORNER_DP` in `ElementHider.kt` |
-| Hidden elements in Shrimpl | cards with an X, in a dialog of 560 | rows with "Show again" | `form/HiddenElementsItem.kt` |
-| Parts of a dialog | 16 | 8 and 4 | `settings/SettingsScreen.kt`, `form/HiddenElementsItem.kt` |
-| Around a notice | 12 | 8 | My Apps: `home/HomeScreen.kt` |
-| `choiceIcon` | 56 | 60 | icons of a web app: `ICON_SIZE` in `IconTiles.kt` |
-| `choiceRing` | 72 | 76 | icons of a web app: `RING_SIZE` in `IconTiles.kt` |
-| `choiceCell` | 80 | 96 | icons of a web app: `TILE_WIDTH` in `IconTiles.kt` |
-| Name under a choice | 8 under it, Label Large | App icon: 6. Custom icon: Label Medium | `settings/AppIconPicker.kt`, `icons/CustomIconSheet.kt` |
-| `spinnerLine` | 3 | 4, Material's own | icons of a web app: `icons/IconTiles.kt` |
-| An empty state that doesn't fit | scrolls | is cut off | My Apps and the empty page pane: `home/HomeScreen.kt`, `common/NewWebAppButton.kt` |
-| Button of an empty search | a magnifier, off | an X, off | an app's settings: `edit/EditPages.kt` |
-| Enter in the only field of a dialog | Okay | nothing | text values and passwords: `common/SettingsItems.kt`, `settings/SettingsScreen.kt`, `OptionDialogs.kt` |
-| Ctrl+F | goes to the search of what is open | nothing | an app's settings in Shrimpl and in the app itself |
-| Ctrl+S | Save | nothing | an app's settings: `edit/EditScreen.kt` |
-| Menu key and Shift+F10 on an app | open its menu, at "more" | nothing | My Apps: `home/HomeScreen.kt` |
+Nothing now.

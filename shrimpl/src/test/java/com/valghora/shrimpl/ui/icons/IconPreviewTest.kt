@@ -73,7 +73,7 @@ class IconPreviewTest {
                 onCustom = {},
             )
         }
-        val pixels = with(checkNotNull(density)) { 90.dp.roundToPx() } // 1.5 times the tile's 60 dp icon
+        val pixels = with(checkNotNull(density)) { 84.dp.roundToPx() } // 1.5 times the tile's 56 dp icon
         fun cached(v: Any?) = IconLayersCache.get(IconLayersCache.Key(website, "#FFFFFF", "", v, pixels))
         compose.waitUntil(5_000) { cached("first.app" to 1L) != null }
 

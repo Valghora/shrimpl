@@ -49,7 +49,9 @@ import com.valghora.shrimpl.data.AppIcon
 import com.valghora.shrimpl.ui.common.CenteredPopup
 import com.valghora.shrimpl.ui.common.FloatingButtonsLayout
 import com.valghora.shrimpl.ui.common.FullSheet
+import com.valghora.shrimpl.ui.common.fadesUnderButtons
 import com.valghora.shrimpl.ui.common.rememberFullSheetState
+import com.valghora.shrimpl.ui.common.sheetColor
 import com.valghora.shrimpl.ui.common.showsPopups
 import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlinx.coroutines.launch
@@ -93,11 +95,11 @@ fun AppIconPicker(current: AppIcon, onApply: (AppIcon) -> Unit, onDismiss: () ->
             ) { clearance ->
                 Text(
                     title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 12.dp).semantics { heading() },
                 )
                 Note(Modifier.padding(horizontal = 8.dp).padding(bottom = 16.dp))
-                IconGrid(chosen, current, { chosen = it }, Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = clearance))
+                IconGrid(chosen, current, { chosen = it }, Modifier.weight(1f).fadesUnderButtons(sheetColor(), clearance).verticalScroll(rememberScrollState()).padding(bottom = clearance))
             }
         }
     }
@@ -138,7 +140,7 @@ private fun Tile(icon: AppIcon, selected: Boolean, current: Boolean, onClick: ()
             .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
             Modifier

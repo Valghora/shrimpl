@@ -62,6 +62,10 @@ they different blocks (24)? Never use a value between two of these.
 | `iconToText` | 16 | an icon at the start of a row or setting to its text | not recorded | Fixed |
 | `mainButtonStart` | 16 | before the icon of the main button | not recorded | Fixed |
 | `fieldEdge` | 2 | the edge of a field while typing, or when wrong | not recorded | Fixed |
+| `areaOutline` | 2 | the outline of a scrolling area that has the keyboard focus | a text field's edge | Default |
+| `areaOutlineSide` | 10 | that outline from the sides of its sheet, popup, dialog or page | 4 outside cards that are 16 in | Default |
+| `areaOutlineRoom` | 6 | the outline over and under the area | its line, and 4 clear of what scrolls | Default |
+| `areaOutlineCorner` | 26 | its corners | 4 and its line around an item's 20 | Default |
 | `rowIcon` | 48 | the picture in a list row | not recorded | Default |
 | `tileIcon` | 56 | the picture on a tile | not recorded | Default |
 | `tileMin` | 100 | a tile's least width at S | three across, even 360 wide | Default |

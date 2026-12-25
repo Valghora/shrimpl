@@ -68,6 +68,10 @@
     <dimen name="design_section_icon_gap">10dp</dimen>
     <dimen name="design_field">56dp</dimen>
     <dimen name="design_field_edge">2dp</dimen>
+    <dimen name="design_area_outline">2dp</dimen>
+    <dimen name="design_area_outline_side">10dp</dimen>
+    <dimen name="design_area_outline_room">6dp</dimen>
+    <dimen name="design_area_outline_corner">26dp</dimen>
     <dimen name="design_menu_shadow">8dp</dimen>
     <dimen name="design_menu_item_inset">6dp</dimen>
 

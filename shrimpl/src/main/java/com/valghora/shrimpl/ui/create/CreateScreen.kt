@@ -1,27 +1,21 @@
 package com.valghora.shrimpl.ui.create
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -52,7 +46,6 @@ import com.valghora.shrimpl.ui.common.AppTextField
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.ui.common.DialogBody
-import com.valghora.shrimpl.ui.common.ErrorIcon
 import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
 import com.valghora.shrimpl.ui.common.FormColumnLayout
 import com.valghora.shrimpl.ui.common.MainActionButton
@@ -62,11 +55,13 @@ import com.valghora.shrimpl.ui.common.PageFocus
 import com.valghora.shrimpl.ui.common.PageScaffold
 import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.SECTION_LABEL_INSET
+import com.valghora.shrimpl.ui.common.STEP_TEXT_INSET
 import com.valghora.shrimpl.ui.common.SideActionButton
+import com.valghora.shrimpl.ui.common.StepLine
+import com.valghora.shrimpl.ui.common.StepState
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.common.atContentEnd
-import com.valghora.shrimpl.ui.common.progressStep
 import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.form.ProfileFormFields
 import com.valghora.shrimpl.ui.theme.AppShapes
@@ -250,60 +245,29 @@ private fun SearchSteps(
     failed: SiteDiscovery.Stage? = null,
     message: String? = null,
 ) {
-    Column(Modifier.padding(horizontal = SECTION_LABEL_INSET), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.padding(horizontal = SECTION_LABEL_INSET), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(if (failed != null) R.string.search_failed else R.string.search_running), style = MaterialTheme.typography.titleLarge)
         stages.forEach { stage ->
             val state = when {
                 stage == failed -> StepState.FAILED
                 stage == current -> StepState.CURRENT
                 (failed ?: current)?.let { stage.ordinal < it.ordinal } == true -> StepState.DONE
-                else -> StepState.PENDING
+                else -> StepState.WAITING
             }
-            StepLine(stringResource(stageLabel(stage)), state)
-            if (stage == failed && message != null) {
-                Text(
-                    message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Tone.ERROR.text,
-                    modifier = Modifier.padding(start = STEP_TEXT_INSET).offset(y = (-6).dp),
-                )
+            Column {
+                StepLine(stringResource(stageLabel(stage)), state)
+                if (stage == failed && message != null) {
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Tone.ERROR.text,
+                        modifier = Modifier.padding(start = STEP_TEXT_INSET, top = 4.dp),
+                    )
+                }
             }
         }
     }
 }
-
-private enum class StepState { DONE, CURRENT, FAILED, PENDING }
-
-@Composable
-private fun StepLine(label: String, state: StepState) {
-    val spoken = stringResource(
-        when (state) {
-            StepState.DONE -> R.string.step_done
-            StepState.CURRENT -> R.string.step_in_progress
-            StepState.FAILED -> R.string.step_failed
-            StepState.PENDING -> R.string.step_not_started
-        },
-    )
-    Row(Modifier.progressStep(spoken), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        val mark = Modifier.size(STEP_MARK)
-        when (state) {
-            StepState.DONE -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = mark)
-            StepState.CURRENT -> CircularProgressIndicator(mark, strokeWidth = 3.dp)
-            StepState.FAILED -> Icon(ErrorIcon, contentDescription = null, tint = Tone.ERROR.text, modifier = mark)
-            StepState.PENDING -> Box(mark.border(2.dp, MaterialTheme.colorScheme.outline, CircleShape))
-        }
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (state == StepState.PENDING) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
-private val STEP_MARK = 24.dp
-
-/** Where a step's text starts: past its mark and the gap after it. */
-private val STEP_TEXT_INSET = STEP_MARK + 16.dp
 
 private fun stageLabel(stage: SiteDiscovery.Stage) = when (stage) {
     SiteDiscovery.Stage.FETCHING_PAGE -> R.string.discovery_fetching

@@ -36,8 +36,9 @@ NAMED = re.compile(r"`([^`]+)` in `([^`]+)`")
 CLASSES = {"WIDTH_DP_MEDIUM": "600", "WIDTH_DP_EXPANDED": "840", "WIDTH_DP_LARGE": "1200", "WIDTH_DP_EXTRA_LARGE": "1600",
            "HEIGHT_DP_MEDIUM": "480", "HEIGHT_DP_EXPANDED": "900"}
 
-# A size in the code: 12.dp, 11.sp, SIDE_DP = 16, "16dp" in XML, <dimen>16dp</dimen>.
+# A size in the code: 12.dp, 11.sp, SIDE_DP = 16, dp(16), dp(context, 16), "16dp" in XML, <dimen>16dp</dimen>.
 SIZE = re.compile(r"""(?<![\w.])(?P<kotlin>\d+(?:\.\d+)?)f?\.(?P<unit>dp|sp)\b|\b\w+_(?:DP|SP)\s*(?::\s*\w+\s*)?=\s*(?P<constant>\d+(?:\.\d+)?)f?\b(?!\s*[-+*/.])
+                      |\bdp\((?:\w+,\s*)?(?P<call>\d+(?:\.\d+)?)f?\)
                       |[">](?P<xml>\d+(?:\.\d+)?)(?P<xmlunit>dp|dip|sp)["<]""", re.X)
 COLOR_COLUMNS = {"Light", "Dark", "Pastel", "Deep", "Muted", "Bright", "Darkest"}
 
@@ -228,7 +229,7 @@ def check_code(folders):
                 continue
             for match in SIZE.finditer(line):
                 checked += 1
-                size = float(match["kotlin"] or match["constant"] or match["xml"])
+                size = float(match["kotlin"] or match["constant"] or match["call"] or match["xml"])
                 if "sp" in (match["unit"], match["xmlunit"]):
                     differs(f"{path}:{number}", f"{match.group()} is a text size of its own: use a style, or a constant with a row in the design document")
                 elif size and size not in sizes:

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
@@ -146,7 +145,7 @@ internal fun ColorPicker(initial: String, text: String, reset: String, emptyLabe
     DialogBody(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         TabGroup(ColorTab.entries[tab]) { tab = it.ordinal }
         // Every tab's picker fills the same area, so switching tabs doesn't resize the dialog.
-        val area = Modifier.fillMaxWidth().aspectRatio(PICKER_RATIO).clip(RoundedCornerShape(PICKER_CORNER))
+        val area = Modifier.fillMaxWidth().aspectRatio(PICKER_RATIO).clip(AppShapes.Picker)
         when (ColorTab.entries[tab]) {
             ColorTab.SPECTRUM -> SpectrumPicker(color, ::pick, area)
             ColorTab.SWATCHES -> SwatchPicker(HexColor.normalize(text), ::pick, area)
@@ -408,7 +407,6 @@ private val HANDLE = 28.dp
 /** Every tab's picker area: the grid's shape, so its swatches are square. */
 private val PICKER_RATIO = Swatches.COLUMNS / Swatches.ROWS.toFloat()
 
-private val PICKER_CORNER = 16.dp
 private const val DEFAULT_GRAY = 0.5f
 
 /** How far an arrow key moves the Spectrum's point: a 36th of the hues across, a 20th down. */

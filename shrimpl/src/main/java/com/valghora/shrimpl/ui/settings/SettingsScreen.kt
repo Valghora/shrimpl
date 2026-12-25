@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -23,13 +24,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -347,42 +351,48 @@ private fun methodDetail(method: InstallMethod) = when (method) {
  */
 @Composable
 private fun PasswordDialog(model: SettingsViewModel, title: Int, text: Int, confirm: Boolean, onDone: (CharArray) -> Unit, onDismiss: () -> Unit) {
-    val password = model.password.text.toString()
-    val repeat = model.passwordRepeat.text.toString()
     DisposableEffect(Unit) { onDispose(model::clearPasswordDrafts) }
-    val tooShort = password.length < SettingsViewModel.MIN_PASSWORD
-    val mismatch = confirm && repeat != password
+    val repeat = model.passwordRepeat.takeIf { confirm }
+    val usable = SettingsViewModel.usable(model.password.text, repeat?.text)
+    val done = { onDone(model.password.text.toString().toCharArray()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
         text = {
-            DialogBody(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            DialogBody(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(text))
-                AppSecureTextField(
-                    state = model.password,
-                    label = stringResource(R.string.field_password),
-                    supportingText = if (confirm) pluralStringResource(R.plurals.password_min, SettingsViewModel.MIN_PASSWORD, SettingsViewModel.MIN_PASSWORD) else null,
-                    inDialog = true,
-                )
-                if (confirm) {
-                    val showMismatch = repeat.isNotEmpty() && mismatch
-                    AppSecureTextField(
-                        state = model.passwordRepeat,
-                        label = stringResource(R.string.field_password_repeat),
-                        isError = showMismatch,
-                        supportingText = if (showMismatch) stringResource(R.string.password_mismatch) else null,
-                        inDialog = true,
-                    )
-                }
+                PasswordFields(model.password, repeat, onDone = { if (usable) done() })
             }
         },
-        confirmButton = {
-            TextButton(onClick = { onDone(password.toCharArray()) }, enabled = !(confirm && (tooShort || mismatch)) && password.isNotEmpty()) {
-                Text(stringResource(R.string.action_continue))
-            }
-        },
+        confirmButton = { TextButton(onClick = done, enabled = usable) { Text(stringResource(R.string.action_continue)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+/** A password's field, and with [repeat] one to type it again. Enter goes on from the first to the second, and from the last is [onDone]. */
+@Composable
+internal fun PasswordFields(password: TextFieldState, repeat: TextFieldState?, onDone: () -> Unit) {
+    val focus = LocalFocusManager.current
+    AppSecureTextField(
+        state = password,
+        label = stringResource(R.string.field_password),
+        supportingText = if (repeat != null) pluralStringResource(R.plurals.password_min, SettingsViewModel.MIN_PASSWORD, SettingsViewModel.MIN_PASSWORD) else null,
+        inDialog = true,
+        imeAction = if (repeat != null) ImeAction.Next else ImeAction.Done,
+        onImeAction = { if (repeat != null) focus.moveFocus(FocusDirection.Next) else onDone() },
+    )
+    if (repeat != null) {
+        val mismatch = repeat.text.isNotEmpty() && !repeat.text.contentEquals(password.text)
+        AppSecureTextField(
+            state = repeat,
+            label = stringResource(R.string.field_password_repeat),
+            isError = mismatch,
+            supportingText = if (mismatch) stringResource(R.string.password_mismatch) else null,
+            inDialog = true,
+            imeAction = ImeAction.Done,
+            onImeAction = onDone,
+        )
+    }
 }
 
 private const val PKCS12_TYPE = "application/x-pkcs12"

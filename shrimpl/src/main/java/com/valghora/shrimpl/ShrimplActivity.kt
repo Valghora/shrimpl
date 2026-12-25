@@ -35,6 +35,8 @@ import com.valghora.shrimpl.ui.common.LocalSharingScreen
 import com.valghora.shrimpl.ui.backup.BackupPage
 import com.valghora.shrimpl.ui.backup.BackupViewModel
 import com.valghora.shrimpl.ui.common.LocalMessages
+import com.valghora.shrimpl.ui.common.LocalPageShortcuts
+import com.valghora.shrimpl.ui.common.PageShortcuts
 import com.valghora.shrimpl.ui.rebuild.RebuildPage
 import com.valghora.shrimpl.ui.rebuild.RebuildViewModel
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
@@ -63,6 +65,9 @@ class ShrimplActivity : ComponentActivity() {
         viewModelFactory { initializer { BackupViewModel(container, application.contentResolver, createSavedStateHandle()) } }
     }
 
+    /** What Ctrl+F and Ctrl+S do on the page that is open (R1.1). */
+    private val shortcuts = PageShortcuts()
+
     /** Whether the window shares the screen (snapped, split screen, a desktop window), which sets when two panes show (R1.1). */
     private val sharingScreen = mutableStateOf(false)
 
@@ -83,7 +88,11 @@ class ShrimplActivity : ComponentActivity() {
                 onDispose {}
             }
             ShrimplTheme(theme) {
-                CompositionLocalProvider(LocalSharingScreen provides sharingScreen.value, LocalMessages provides backup.messages) {
+                CompositionLocalProvider(
+                    LocalSharingScreen provides sharingScreen.value,
+                    LocalMessages provides backup.messages,
+                    LocalPageShortcuts provides shortcuts,
+                ) {
                     ShrimplNavigation(pages.receiveAsFlow(), onBackup = backup::start)
                     RebuildPage(rebuild, onLeave = { moveTaskToBack(true) })
                     BackupPage(backup, onLeave = { moveTaskToBack(true) })
@@ -129,15 +138,17 @@ class ShrimplActivity : ComponentActivity() {
         sharingScreen.value = isInMultiWindowMode
     }
 
-    /** Ctrl+N: new web app. Ctrl+,: settings. Works wherever focus is. */
+    /** Ctrl+N: new web app. Ctrl+,: settings. Ctrl+F and Ctrl+S: what the open page does with them. They work wherever focus is. */
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
         if (event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed && event.repeatCount == 0) {
-            val page = when (keyCode) {
-                KeyEvent.KEYCODE_N -> CreateKey
-                KeyEvent.KEYCODE_COMMA -> SettingsKey
-                else -> null
+            val done = when (keyCode) {
+                KeyEvent.KEYCODE_N -> pages.trySend(CreateKey).isSuccess
+                KeyEvent.KEYCODE_COMMA -> pages.trySend(SettingsKey).isSuccess
+                KeyEvent.KEYCODE_F -> shortcuts.search()
+                KeyEvent.KEYCODE_S -> shortcuts.save()
+                else -> false
             }
-            if (page != null) return pages.trySend(page).isSuccess
+            if (done) return true
         }
         return super.onKeyShortcut(keyCode, event)
     }
@@ -150,6 +161,10 @@ class ShrimplActivity : ComponentActivity() {
             listOf(
                 KeyboardShortcutInfo(getString(R.string.action_new_web_app), KeyEvent.KEYCODE_N, KeyEvent.META_CTRL_ON),
                 KeyboardShortcutInfo(getString(R.string.settings_title), KeyEvent.KEYCODE_COMMA, KeyEvent.META_CTRL_ON),
+                KeyboardShortcutInfo(getString(R.string.action_search), KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON),
+                KeyboardShortcutInfo(getString(R.string.action_save), KeyEvent.KEYCODE_S, KeyEvent.META_CTRL_ON),
+                // The Menu key does the same, but not every keyboard has one.
+                KeyboardShortcutInfo(getString(R.string.action_show_options), KeyEvent.KEYCODE_F10, KeyEvent.META_SHIFT_ON),
             ),
         )
     }

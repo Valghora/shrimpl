@@ -197,7 +197,7 @@ private fun BuildDetail(state: BuildState, waiting: Boolean, fromApp: Boolean) {
             val label = if (state.withSystem) systemStep(state, waiting) else null
             // Fix (R11.7) uninstalls the old copy first; the build's stages wait until it's gone.
             state.uninstalling?.let { inProgress ->
-                StepRow(label.takeIf { inProgress } ?: stringResource(R.string.stage_uninstalling), done = !inProgress, current = inProgress, reached = true)
+                StepLine(label.takeIf { inProgress } ?: stringResource(R.string.stage_uninstalling), if (inProgress) StepState.CURRENT else StepState.DONE)
             }
             WebAppFactory.Stage.entries.forEach { stage ->
                 val current = if (state.uninstalling == true) null else state.stage
@@ -269,7 +269,7 @@ private fun BatchList(batch: Batch, building: BuildState.Running?, waiting: Bool
                 version = result == BatchApp.Result.Done,
             ) {
                 when (result) {
-                    BatchApp.Result.Building -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    BatchApp.Result.Building -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = SPINNER_LINE)
                     BatchApp.Result.Done -> ResultIcon(Tone.SUCCESS)
                     is BatchApp.Result.Failed -> ResultIcon(Tone.ERROR)
                     BatchApp.Result.Waiting, BatchApp.Result.Cancelled -> if (lost) ResultIcon(Tone.ERROR) else Spacer(Modifier.size(24.dp))
@@ -324,7 +324,7 @@ private fun Explanation(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun ConfirmationRow(done: Boolean) = StepRow(stringResource(R.string.stage_confirmation), done, current = !done, reached = true)
+private fun ConfirmationRow(done: Boolean) = StepLine(stringResource(R.string.stage_confirmation), if (done) StepState.DONE else StepState.CURRENT)
 
 /** The buttons of [state], one row at every step of a build, so the sheet or popup keeps its height (R6.5). */
 @Composable
@@ -395,11 +395,13 @@ private fun MainButton(label: Int, popup: Boolean, onClick: () -> Unit) {
  * replaces the stage's name, for Installing while the system waits for the user.
  */
 @Composable
-private fun StageRow(stage: WebAppFactory.Stage, current: WebAppFactory.Stage?, label: String? = null) = StepRow(
+private fun StageRow(stage: WebAppFactory.Stage, current: WebAppFactory.Stage?, label: String? = null) = StepLine(
     label ?: stageName(stage),
-    done = current != null && stage.ordinal < current.ordinal,
-    current = stage == current,
-    reached = current != null && stage.ordinal <= current.ordinal,
+    when {
+        current == null || stage.ordinal > current.ordinal -> StepState.WAITING
+        stage == current -> StepState.CURRENT
+        else -> StepState.DONE
+    },
 )
 
 @Composable
@@ -412,31 +414,6 @@ private fun stageName(stage: WebAppFactory.Stage): String = stringResource(
         WebAppFactory.Stage.INSTALLING -> R.string.stage_installing
     },
 )
-
-/** A step of the build sheet: a check when [done], a spinner when [current], dimmed until [reached]. */
-@Composable
-private fun StepRow(label: String, done: Boolean, current: Boolean, reached: Boolean) {
-    val state = stringResource(
-        when {
-            done -> R.string.step_done
-            current -> R.string.step_in_progress
-            else -> R.string.step_not_started
-        },
-    )
-    Row(Modifier.progressStep(state), verticalAlignment = Alignment.CenterVertically) {
-        when {
-            done -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-            current -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-            else -> Spacer(Modifier.size(24.dp))
-        }
-        Spacer(Modifier.width(16.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (reached) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
 
 /**
  * Whether the user has left the system's confirmation screen unfinished (R6.5), while it waits for

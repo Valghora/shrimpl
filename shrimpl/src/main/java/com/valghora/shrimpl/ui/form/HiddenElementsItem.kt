@@ -1,37 +1,34 @@
 package com.valghora.shrimpl.ui.form
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.adblock.HiddenElement
-import com.valghora.shrimpl.ui.common.DialogBody
+import com.valghora.shrimpl.ui.common.ITEM_GAP
 import com.valghora.shrimpl.ui.common.NavigationItem
+import com.valghora.shrimpl.ui.common.WideDialog
+import com.valghora.shrimpl.ui.common.groupShape
 
 /**
  * The edit page's Hidden elements item (docs/SHRIMPL_SPEC.md R3.3): what the app hides (T5.10), shown
- * as a count, and a dialog that lists it with Show again and Show all again. Elements are hidden in the
- * app only; here they can only be shown again, and like every change on the page, that waits for Save
- * (a live setting, R11.10). [onShowAll] shows them all, on the page, where its Undo is.
+ * as a count, and a dialog that lists it, each with an X that shows it again, and Show all again. Elements are
+ * hidden in the app only; here they can only be shown again, and like every change on the page, that waits for
+ * Save (a live setting, R11.10). [onShowAll] shows them all, on the page, where its Undo is.
  */
 @Composable
 internal fun HiddenElementsItem(hiddenElements: List<HiddenElement>, onShowAll: () -> Unit, onChange: (List<HiddenElement>) -> Unit) {
@@ -65,40 +62,36 @@ private fun HiddenElementsDialog(
     onShowAll: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.field_hidden_elements)) },
-        text = {
-            DialogBody(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (hiddenElements.isEmpty()) {
-                    // Heard when the last element is shown again and this takes the list's place.
-                    Text(
-                        stringResource(R.string.hidden_elements_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
-                hiddenElements.forEach { element ->
-                    HiddenRow(element) { onChange(hiddenElements.filterNot { it.selector == element.selector }) }
-                }
-            }
-        },
+    WideDialog(
+        stringResource(R.string.field_hidden_elements),
+        onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) } },
         dismissButton = {
             if (hiddenElements.isNotEmpty()) TextButton(onClick = onShowAll) { Text(stringResource(R.string.hidden_elements_show_all)) }
         },
-    )
-}
-
-/** One hidden element: its label, and Show again, which names the element for a screen reader. */
-@Composable
-private fun HiddenRow(element: HiddenElement, onShowAgain: () -> Unit) {
-    val named = stringResource(R.string.hidden_elements_show_again_named, element.label)
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
-        Text(element.label, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        TextButton(onClick = onShowAgain, modifier = Modifier.semantics { contentDescription = named }) {
-            Text(stringResource(R.string.hidden_elements_show_again))
+    ) {
+        if (hiddenElements.isEmpty()) {
+            // Heard when the last element is shown again and this takes the list's place.
+            Text(
+                stringResource(R.string.hidden_elements_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(ITEM_GAP)) {
+            hiddenElements.forEachIndexed { index, element ->
+                key(element.selector) {
+                    RemovableRow(
+                        element.label,
+                        stringResource(R.string.hidden_elements_show_again_named, element.label),
+                        groupShape(index, hiddenElements.size),
+                        last = index == hiddenElements.lastIndex,
+                        tooltip = stringResource(R.string.hidden_elements_show_again),
+                        maxLines = 2,
+                    ) { onChange(hiddenElements.filterNot { it.selector == element.selector }) }
+                }
+            }
         }
     }
 }

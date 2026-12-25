@@ -100,7 +100,7 @@ to Error.
 | The selected value in a menu | a check at its end | Material's | Fixed |
 | The selected one of two to five words side by side | Material's connected button group | Material's successor of segmented buttons | Default |
 | Hover, press | Material's state layers: `onSurface` at 8 % for hover, 10 % for press | | Fixed |
-| Focus by keyboard | always visible, as Material draws it: `onSurface` at 10 %, on text fields the edge of 2. The app removes none and adds none | not recorded | Default |
+| Focus by keyboard | always visible, as Material draws it: `onSurface` at 10 %, on text fields the edge of 2. The app removes none, and adds only the outline in `primary` around an area that scrolls by keyboard (`interaction.md`) | not recorded | Default |
 | A control that is off | its text and icon at 38 %, its fill as Material has it (about 10 %) | Material's | Fixed |
 | A thing that isn't there now, but can still be used (an item whose file is missing) | its picture without color, picture and name at 65 % | dimmed, while its name keeps 4.5:1 | Default |
 | A setting that is off because of another one | 38 %, and its description says what turns it on | not recorded | Fixed |

@@ -159,7 +159,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   video (T6.13), then stops a page that is loading (T6.23).
 - T5.4 The Keyboard Shortcuts Helper lists two groups: the site's shortcuts (titled `profile.name`)
   and Window (Reload, Stop loading (Esc), Zoom in, Zoom out, Reset zoom, Print, App options, Context
-  menu (Shift+F10) and New window when enabled).
+  menu (Shift+F10) and New window when enabled). While App options is open it lists that window's: Search
+  (Ctrl+F, T5.8).
 - T5.5 Context menu, always on: no setting turns it off, and a stored profile's old
   `nativeContextMenu` is dropped. Copy link, Open in browser and Save image, per T2d, then Hide
   element (T5.10), then "Settings" (App options) under the menu's only divider, 1 dp in the outline
@@ -221,7 +222,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     (56 dp), 16 dp above the categories. It finds settings as the text changes (`OptionSearch`):
     those with every word of it, as a part of a word and in any case, in their title, their
     description, their menu's values or their category's title. The keyboard's search key only hides
-    the keyboard, and the button, off while the field is empty, is an X that clears it.
+    the keyboard. The button is a magnifier that is off while the field is empty, and an X that clears it.
+    Ctrl+F goes to the field, from a category's settings back to the categories first where they show one
+    level at a time; the page has its own Ctrl+F while App options is closed.
     - What it finds shows as the settings' own rows, working as on their category's page, each group under
       its category's icon and title, with the legend of T5.13 above them; "No settings found" (a polite live
       region) when there are none. A setting changed there stays until the text changes.
@@ -270,7 +273,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     wrap line, 24 dp before its widest control, as on the edit page; Zoom, whose three controls
     would leave the others no room on a phone, wraps before its own (docs/DEVIATIONS.md). A row that
     opens a dialog ends in a chevron (the dialogs are the edit page's, docs/SHRIMPL_SPEC.md R3.3,
-    the same width and with the same fields, keep that width as the window resizes, and fade out over
+    the same width and with the same fields and the same Enter, keep that width as the window resizes, and fade out over
     their buttons when there is more to scroll to), one that
     opens Shrimpl in an arrow leaving a box, and a color in a 32 dp swatch.
   - Switches are Shrimpl's, with a check when on and a cross when off, the check in the primary
@@ -351,7 +354,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     element (or role), a child of `body`, or a box larger than half the window. Smaller steps back in
     to the element pressed. A later tap (below) picks the same way.
   - A bar floats at the bottom of the window, 16 dp in from the edges, at most 600 dp wide and
-    centred as messages are (T3.5), on the high surface container color with 16 dp corners: "Hide this?"
+    centred as messages are (T3.5), on the high surface container color with 28 dp corners: "Hide this?"
     and, 4 dp below, the element's label (a polite live region), then a row of Smaller and Larger
     (filled tonal buttons, as App options' zoom buttons, T5.7) and a row of Cancel and Hide (text
     buttons), each at least 48 dp tall. Smaller and Larger start 20 dp below the words, and the
@@ -459,8 +462,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     Restore; each of those with This app, Multiple apps and Shrimpl; and "Restore <name>" with
     Import and Rebuild, once a file is picked. A back arrow and Back go one step back.
   - It is a bottom sheet where App options fills the window, and elsewhere a centered popup, both
-    with Cancel at the bottom end. Every step has the same height, that of Shrimpl's own steps
-    (docs/WINDOW_SIZES.md). In a window too short for them the rows scroll, and fade out over Cancel as
+    with Cancel at the bottom end, on the surface container color with its rows on surface container
+    high. Every step has the same height, that of Shrimpl's own steps (docs/WINDOW_SIZES.md). In a window too short for them the rows scroll, and fade out over Cancel as
     in Shrimpl (docs/SHRIMPL_SPEC.md R1.3).
   - Steps slide as App options' pages do (T5.8, `PageSlide`), and the back gesture moves them with
     the finger. The sheet's handle and Cancel stay.

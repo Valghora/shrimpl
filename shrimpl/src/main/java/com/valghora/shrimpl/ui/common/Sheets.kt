@@ -53,9 +53,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -172,7 +176,8 @@ private fun OnEsc(onEsc: () -> Unit) {
  * A sheet's page whose [buttons] float at the bottom end over its [content], which fades out under them
  * (docs/SHRIMPL_SPEC.md R1.3), as a web app's settings do under Rebuild and Discard (docs/TEMPLATE_SPEC.md
  * T5.13). The content gets the space to leave under what scrolls, as tall as the buttons and their fade
- * at any text size, so its end scrolls clear of both. The page is as tall as it can be.
+ * at any text size, so its end scrolls clear of both, and draws the fade there ([fadesUnderButtons]). The page is as
+ * tall as it can be.
  */
 @Composable
 fun FloatingButtonsLayout(
@@ -181,14 +186,12 @@ fun FloatingButtonsLayout(
 ) {
     var floating by remember { mutableIntStateOf(0) }
     val clearance = with(LocalDensity.current) { floating.toDp() }
-    val color = sheetColor()
     Box(Modifier.fillMaxSize().padding(horizontal = 16.dp).navigationBarsPadding()) {
         Column { ScrollsClearOf(clearance) { content(clearance) } }
         ButtonRow(
             Modifier
                 .align(Alignment.BottomEnd)
                 .onSizeChanged { floating = it.height }
-                .buttonFade(color)
                 .padding(top = BUTTON_FADE, bottom = BUTTON_MARGIN),
             buttons,
         )
@@ -222,10 +225,19 @@ fun pageFade(room: PageRoom = LocalPageRoom.current): Dp =
  * [strength], from 0 to 1, is how much of the fade shows over the buttons, for ones that stay while the page
  * under them changes; behind the buttons themselves it is always solid then.
  */
-fun Modifier.buttonFade(color: Color, strength: () -> Float = { 1f }): Modifier = drawBehind {
-    val end = (BUTTON_FADE + BUTTON_MARGIN).toPx()
-    drawRect(Brush.verticalGradient(0f to color.copy(alpha = 0f), 0.7f to color.copy(alpha = 0.94f), 1f to color, endY = end), alpha = strength())
-    if (strength() < 1f) drawRect(color, topLeft = Offset(0f, BUTTON_FADE.toPx()))
+fun Modifier.buttonFade(color: Color, strength: () -> Float = { 1f }): Modifier = drawBehind { drawButtonFade(color, 0f, strength()) }
+
+/** [buttonFade] over the last [height] of what scrolls, drawn by that itself: the outline of its focus goes over it ([keyboardScroll]). */
+fun Modifier.fadesUnderButtons(color: Color, height: Dp, strength: () -> Float = { 1f }): Modifier = drawWithContent {
+    drawContent()
+    if (height > 0.dp) drawButtonFade(color, size.height - height.toPx(), strength())
+}
+
+private fun DrawScope.drawButtonFade(color: Color, top: Float, strength: Float) {
+    val end = top + (BUTTON_FADE + BUTTON_MARGIN).toPx()
+    val gradient = Brush.verticalGradient(0f to color.copy(alpha = 0f), 0.7f to color.copy(alpha = 0.94f), 1f to color, startY = top, endY = end)
+    drawRect(gradient, topLeft = Offset(0f, top), alpha = strength)
+    if (strength < 1f) drawRect(color, topLeft = Offset(0f, top + BUTTON_FADE.toPx()))
 }
 
 /**
@@ -263,7 +275,8 @@ private fun KeepsFocusClearOf(covered: (height: Float) -> Float, content: @Compo
  * What scrolls over the buttons of a sheet, popup or dialog that is as tall as its contents (docs/SHRIMPL_SPEC.md R1.3):
  * [content] in a column [padding] from the edges, with [scroll]. It fades into [color], the one behind it, right over the
  * buttons, as strongly as there is more to scroll to: not at the end, nor where everything fits, so the fade needs no
- * room of its own. What gets keyboard focus scrolls clear of it, and the keyboard scrolls what can't get it.
+ * room of its own. What gets keyboard focus scrolls clear of it, and the keyboard scrolls what can't get it
+ * ([keyboardScroll], which [beside] and [top] are for).
  */
 @Composable
 fun FadingColumn(
@@ -272,20 +285,23 @@ fun FadingColumn(
     scroll: ScrollState = rememberScrollState(),
     padding: PaddingValues = PaddingValues(),
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    beside: Dp = 0.dp,
+    top: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val full = with(LocalDensity.current) { BUTTON_FADE.toPx() }
     val fade = remember(full) { { height: Float -> minOf(full, height / FADE_SHARE) } }
     KeepsFocusClearOf(fade) {
         Column(
-            modifier.drawWithContent {
+            // Buttons are right under what ends in a space of its own, so the outline of focus takes that.
+            modifier.keyboardScroll(scroll, beside, top, bottom = minOf(padding.calculateBottomPadding(), FOCUS_ROOM)).drawWithContent {
                 drawContent()
                 val height = fade(size.height)
                 val strength = ((scroll.maxValue - scroll.value) / full).coerceIn(0f, 1f)
                 val top = Offset(0f, size.height - height)
                 val gradient = Brush.verticalGradient(0f to color.copy(alpha = 0f), 0.9f to color.copy(alpha = 0.94f), 1f to color, startY = top.y)
                 if (strength > 0f) drawRect(gradient, topLeft = top, alpha = strength)
-            }.keyboardScroll(scroll).verticalScroll(scroll).padding(padding),
+            }.verticalScroll(scroll).padding(padding),
             verticalArrangement = verticalArrangement,
             content = content,
         )
@@ -297,13 +313,17 @@ fun FadingColumn(
  * the apps of a build (docs/SHRIMPL_SPEC.md R1.3, WCAG 2.1.1). While there is more than fits, the area takes keyboard
  * focus and the arrow keys scroll it, on to its end and then to the next control. Page Up, Page Down, Home and End do
  * so from the controls in it too.
+ *
+ * An outline shows the focus (WCAG 1.4.11), [FOCUS_SIDE] from the sides of the sheet, popup, dialog or page, which the
+ * area is [beside] from, and as far over its top and bottom as the contents need to stay clear of it. [top] and [bottom]
+ * are how much of the area to leave out there: what buttons cover, and [FOCUS_ROOM] where nothing is drawn beyond it.
  */
 @Composable
-fun Modifier.keyboardScroll(scroll: ScrollState): Modifier {
+fun Modifier.keyboardScroll(scroll: ScrollState, beside: Dp = 0.dp, top: Dp = 0.dp, bottom: Dp = 0.dp): Modifier {
     val scope = rememberCoroutineScope()
     val inputMode = LocalInputModeManager.current
     val line = with(LocalDensity.current) { KEY_SCROLL.roundToPx() }
-    val layer = MaterialTheme.colorScheme.onSurface.copy(alpha = FOCUS_LAYER)
+    val outline = MaterialTheme.colorScheme.primary
     // A popup opens with the focus on its first stop, also for a mouse, so the focus shows from the first key on. The
     // Tab that brings it here is let go here too.
     var showsFocus by remember { mutableStateOf(false) }
@@ -339,14 +359,18 @@ fun Modifier.keyboardScroll(scroll: ScrollState): Modifier {
         .focusable()
         .drawWithContent {
             drawContent()
-            if (showsFocus) drawRect(layer)
+            if (!showsFocus) return@drawWithContent
+            // The middle of the line.
+            val from = Offset((FOCUS_SIDE - beside).toPx(), (top - FOCUS_ROOM).toPx()) + Offset(FOCUS_LINE.toPx() / 2, FOCUS_LINE.toPx() / 2)
+            val to = Offset(size.width - from.x, size.height - (bottom - FOCUS_ROOM + FOCUS_LINE / 2).toPx())
+            drawRoundRect(outline, from, Size(to.x - from.x, to.y - from.y), CornerRadius((FOCUS_CORNER - FOCUS_LINE / 2).toPx()), Stroke(FOCUS_LINE.toPx()))
         }
 }
 
 /** What a Material dialog says or holds: it scrolls where the window is too short for it, as a [FadingColumn] does. */
 @Composable
 fun DialogBody(modifier: Modifier = Modifier, verticalArrangement: Arrangement.Vertical = Arrangement.Top, content: @Composable ColumnScope.() -> Unit) =
-    FadingColumn(AlertDialogDefaults.containerColor, modifier, verticalArrangement = verticalArrangement, content = content)
+    FadingColumn(AlertDialogDefaults.containerColor, modifier, verticalArrangement = verticalArrangement, beside = 24.dp, content = content)
 
 /** Measures the content with [pixels] less room, so the sheet around it ends that much lower. */
 private fun Modifier.reserveHeight(pixels: Int): Modifier = layout { measurable, constraints ->
@@ -436,8 +460,15 @@ val BUTTON_MARGIN = 16.dp
 /** How far an arrow key scrolls: most of a row, so what was half in sight is whole. */
 private val KEY_SCROLL = 64.dp
 
-/** How strongly focus tints an area, as on Material's own controls. */
-private const val FOCUS_LAYER = 0.1f
+/** The outline of an area that has the focus: its line, that of a text field's edge, and its corner, around that of the items in it. */
+private val FOCUS_LINE = 2.dp
+private val FOCUS_CORNER = 26.dp
+
+/** The outline from the sides of the sheet, popup, dialog or page: 4 dp outside items that are 16 dp in. */
+private val FOCUS_SIDE = 10.dp
+
+/** The room the outline takes over and under what it is around: its line, and 4 dp. */
+val FOCUS_ROOM = 6.dp
 
 /** A [FadingColumn] fades across at most this part of its height, so what has focus stays readable over the keyboard. */
 private const val FADE_SHARE = 4

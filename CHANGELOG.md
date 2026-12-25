@@ -14,6 +14,11 @@
 - Discard unsaved changes on an app's edit page with a button beside Save, or bring them back with Undo, also after leaving the page.
 - Try again after Update all or Fix all builds only the apps that are left.
 - Turn on Pre-release builds in Settings to have update checks include them.
+- Press Ctrl+F to search an app's settings on its edit page and Ctrl+S to save them.
+- Press Ctrl+F in an app's Settings to search them. Update your apps to get this.
+- Press Enter in a dialog to select Okay.
+- Press Enter in a dialog of an app's Settings to select Okay. Update your apps to get this.
+- Press the Menu key or Shift+F10 on an app in My Apps to open its menu.
 
 ### Changed
 
@@ -68,6 +73,9 @@
 - The hint on how to open an app's Settings is at the bottom of the window. Update your apps to get this.
 - The Changelog lists the last three versions.
 - Shrimpl opens in a window wide enough for two panes.
+- Hidden elements are in a list with an X beside each to show it again.
+- Finished steps have a green check while Shrimpl searches for a website or builds an app.
+- Password fields have the same rounded shape as other text fields.
 
 ### Fixed
 
@@ -75,6 +83,7 @@
 - Tooltips of the buttons at the top open below them, clear of the window's title bar.
 - The address and search steps of a new app line up with its title.
 - Done stays in reach when many apps fail to update.
+- The text of an empty My Apps scrolls when it doesn't fit, instead of being cut off.
 - The buttons shown when an app can't be built are no longer squeezed together.
 - Buttons on colored messages show a background when you point at or press them.
 - Buttons on colored messages no longer overlap when text is large.

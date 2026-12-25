@@ -14,6 +14,13 @@ nothing else. They are the standard's values in one place: change a value there,
 | `DesignLayout.kt` | `LargeTitleBar`, `pageColumn`, `pageBarPadding`, `SheetOrPopup` |
 | `DesignComponents.kt` | section title, setting and group of settings, main button, icon button with tooltip, fade, notice and message card |
 
+The code leaves these to the project. Their sizes are in `DesignSizes.kt`:
+
+- **Contents with nothing to select** are a stop for Tab, scroll by keyboard and show an outline (`areaOutline`,
+  `interaction.md`, "Keyboard"). `SheetOrPopup`'s contents do none of it.
+- **A page less than `floatsFrom` tall** has its buttons after its last item (`layout.md`, "Floating buttons"). The button that
+  has the keyboard focus keeps it as it changes place.
+
 ## Setting up
 
 ```kotlin

@@ -58,6 +58,8 @@ import com.valghora.shrimpl.ui.common.RecoveredAppsConfirmation
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.LocalMessages
 import com.valghora.shrimpl.ui.common.PageFocus
+import com.valghora.shrimpl.ui.common.PageShortcutKeys
+import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.BackupButton
@@ -189,6 +191,19 @@ fun EditScreen(
             EditViewModel.SaveKind.REBUILD -> confirmRebuild = true
         }
     }
+    // R1.1: from a category's settings, Ctrl+F goes back to the categories, over which the search is. Ctrl+S is Save, while
+    // there is one.
+    var toSearch by remember { mutableStateOf(false) }
+    PageShortcutKeys(
+        onSearch = {
+            while (pages.size > 1) pages.removeAt(pages.lastIndex)
+            toSearch = true
+        },
+        onSave = {
+            if (dirty) save()
+            dirty
+        },
+    )
     // R3.3: shown at once, as nothing is saved yet, and Undo hides them again.
     val showAll: () -> Unit = {
         model.showAllHidden()?.let { changes ->
@@ -235,6 +250,8 @@ fun EditScreen(
                             else -> emptyList()
                         },
                         messages = model.messages,
+                        toSearch = toSearch,
+                        onAtSearch = { toSearch = false },
                         onOpen = open,
                         onBack = currentOnBack,
                         onClose = currentOnClose,
@@ -317,11 +334,13 @@ fun EditScreen(
 /** "Changes discarded" (R2.3), with an Undo that runs [undo]. */
 private fun discardedMessage(undo: () -> Unit) = AppMessage(Tone.SUCCESS, undo = undo) { it.getString(R.string.edit_discarded) }
 
-/** Discard, a text button as in a web app's own Settings (docs/TEMPLATE_SPEC.md T5.13), and Save after it. */
+/** Discard, a text button as in a web app's own Settings (docs/TEMPLATE_SPEC.md T5.13), and Save after it, with its shortcut in the tooltip. */
 @Composable
 private fun SaveButtons(onDiscard: () -> Unit, onSave: () -> Unit, modifier: Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         SideActionButton(stringResource(R.string.action_discard), onDiscard)
-        MainActionButton(stringResource(R.string.action_save), Icons.Filled.Check, onSave)
+        WithTooltip(stringResource(R.string.tooltip_save)) {
+            MainActionButton(stringResource(R.string.action_save), Icons.Filled.Check, onSave)
+        }
     }
 }

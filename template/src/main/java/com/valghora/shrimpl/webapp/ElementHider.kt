@@ -317,7 +317,7 @@ class ElementHider(
     private fun dp(value: Int): Int = (value * activity.resources.displayMetrics.density).toInt()
 
     private companion object {
-        const val CORNER_DP = 16
+        const val CORNER_DP = 28
 
         /** The bar's widest, the same as the app's messages (T3.5). */
         const val MAX_WIDTH_DP = 600

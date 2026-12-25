@@ -16,9 +16,6 @@ import androidx.compose.ui.unit.dp
  * tooltips).
  */
 object AppShapes {
-    /** Password fields, which have messages below. */
-    val Input: Shape = RoundedCornerShape(12.dp)
-
     /** Text fields, pills like Material's search bars. */
     val Search: Shape = CircleShape
 
@@ -51,6 +48,9 @@ object AppShapes {
 
     /** The two-pane cards: tighter than sheets and dialogs, so the desktop layout stays crisp. */
     val Pane: Shape = RoundedCornerShape(16.dp)
+
+    /** The areas a color is picked from. */
+    val Picker: Shape = RoundedCornerShape(16.dp)
 
     /** Bottom sheets and dialogs, set through [MaterialShapes]. */
     val Surface = RoundedCornerShape(28.dp)

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -62,6 +63,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
@@ -417,7 +419,7 @@ fun TextValueItem(
     }
 }
 
-/** A dialog with one text field; [onDone] gets the text as typed. */
+/** A dialog with one text field; [onDone] gets the text as typed, by Okay or Enter. */
 @Composable
 fun TextDialog(
     title: String,
@@ -429,31 +431,54 @@ fun TextDialog(
 ) {
     var text by rememberSaveable { mutableStateOf(initial) }
     SettingDialog(title, onOkay = { onDone(text) }, onDismiss = onDismiss) {
-        AppTextField(
-            value = text,
-            onValueChange = { text = it },
-            label = title,
-            placeholder = placeholder,
-            inDialog = true,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        )
+        DialogField(title, text, { text = it }, placeholder, keyboardType, onOkay = { onDone(text) })
     }
 }
 
+/** The one field of a dialog, where Enter and the on-screen keyboard's action key are Okay. */
+@Composable
+internal fun DialogField(label: String, text: String, onType: (String) -> Unit, placeholder: String?, keyboardType: KeyboardType, onOkay: () -> Unit) {
+    AppTextField(
+        value = text,
+        onValueChange = onType,
+        label = label,
+        placeholder = placeholder,
+        inDialog = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onOkay() }),
+        modifier = Modifier.onEnter(onOkay),
+    )
+}
+
+/** The dialog that edits a setting's text (docs/SHRIMPL_SPEC.md R3.3): a [WideDialog] with Cancel and Okay. */
+@Composable
+fun SettingDialog(title: String, onOkay: () -> Unit, onDismiss: () -> Unit, content: @Composable () -> Unit) = WideDialog(
+    title,
+    onDismiss,
+    confirmButton = { TextButton(onClick = onOkay) { Text(stringResource(R.string.action_ok)) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    content,
+)
+
 /**
- * The dialog that edits a setting's text (docs/SHRIMPL_SPEC.md R3.3): [content] under [title], with Cancel
- * and Okay. Each is Material's widest, or the window's width less a margin, whatever it holds, and its
- * content scrolls where the window is short.
+ * A setting's dialog (docs/SHRIMPL_SPEC.md R3.3): [content] under [title]. Each is Material's widest, or the window's
+ * width less a margin, whatever it holds, and its content scrolls where the window is short.
  */
 @Composable
-fun SettingDialog(title: String, onOkay: () -> Unit, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+fun WideDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.width(minOf(DIALOG_WIDTH, windowWidth() - DIALOG_MARGIN * 2)),
         title = { Text(title) },
         text = { DialogBody(Modifier.fillMaxWidth()) { content() } },
-        confirmButton = { TextButton(onClick = onOkay) { Text(stringResource(R.string.action_ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        confirmButton = confirmButton,
+        dismissButton = dismissButton,
         // The platform's own width would be narrower than this one on some windows.
         properties = DialogProperties(usePlatformDefaultWidth = false),
     )

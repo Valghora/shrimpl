@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.common.AppTextField
@@ -100,7 +101,12 @@ internal fun DomainsEditor(domains: List<String>, typed: String, onDomains: (Lis
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 domains.forEachIndexed { index, domain ->
                     key(domain) {
-                        DomainRow(domain, groupShape(index, domains.size), last = index == domains.lastIndex) { onDomains(domains - domain) }
+                        RemovableRow(
+                            domain,
+                            stringResource(R.string.action_remove_domain, domain),
+                            groupShape(index, domains.size),
+                            last = index == domains.lastIndex,
+                        ) { onDomains(domains - domain) }
                     }
                 }
             }
@@ -109,11 +115,20 @@ internal fun DomainsEditor(domains: List<String>, typed: String, onDomains: (Lis
 }
 
 /**
- * A domain and its X. An X with keyboard focus hands it to the next row's as it goes, or from the [last] to what is
- * before it.
+ * One of the things a dialog lists, [text], and an X that takes it off the list (docs/SHRIMPL_SPEC.md R3.3), named
+ * [removeLabel] for screen readers and [tooltip] for everyone else. An X with keyboard focus hands it to the next row's
+ * as it goes, or from the [last] to what is before it.
  */
 @Composable
-private fun DomainRow(domain: String, shape: Shape, last: Boolean, onRemove: () -> Unit) {
+internal fun RemovableRow(
+    text: String,
+    removeLabel: String,
+    shape: Shape,
+    last: Boolean,
+    tooltip: String = removeLabel,
+    maxLines: Int = Int.MAX_VALUE,
+    onRemove: () -> Unit,
+) {
     val focus = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
     Row(
@@ -121,15 +136,22 @@ private fun DomainRow(domain: String, shape: Shape, last: Boolean, onRemove: () 
             .heightIn(min = FIELD_HEIGHT).padding(start = 20.dp, top = 4.dp, end = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(domain, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-        val label = stringResource(R.string.action_remove_domain, domain)
+        Text(
+            text,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
         TooltipIconButton(
-            label,
+            removeLabel,
             onClick = {
                 if (focused) focus.moveFocus(if (last) FocusDirection.Previous else FocusDirection.Next)
                 onRemove()
             },
             modifier = Modifier.onFocusChanged { focused = it.hasFocus },
-        ) { Icon(Icons.Filled.Close, contentDescription = label, tint = MaterialTheme.colorScheme.onSurface) }
+            tooltip = tooltip,
+        ) { Icon(Icons.Filled.Close, contentDescription = removeLabel, tint = MaterialTheme.colorScheme.onSurface) }
     }
 }

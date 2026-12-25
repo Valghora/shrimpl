@@ -77,6 +77,7 @@ import com.valghora.shrimpl.ui.common.BUTTON_FADE
 import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.Chevron
+import com.valghora.shrimpl.ui.common.FOCUS_ROOM
 import com.valghora.shrimpl.ui.common.FadingColumn
 import com.valghora.shrimpl.ui.common.FullSheet
 import com.valghora.shrimpl.ui.common.ITEM_GAP
@@ -90,12 +91,11 @@ import com.valghora.shrimpl.ui.common.TooltipIconButton
 import com.valghora.shrimpl.ui.common.asHeading
 import com.valghora.shrimpl.ui.common.buttonFade
 import com.valghora.shrimpl.ui.common.groupShape
-import com.valghora.shrimpl.ui.common.isMediumHeight
-import com.valghora.shrimpl.ui.common.isMediumWidth
 import com.valghora.shrimpl.ui.common.launch
 import com.valghora.shrimpl.ui.common.rememberAskForNotifications
 import com.valghora.shrimpl.ui.common.rememberFullSheetState
 import com.valghora.shrimpl.ui.common.sheetColor
+import com.valghora.shrimpl.ui.common.showsPopups
 import com.valghora.shrimpl.ui.rememberPageMotion
 import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlinx.coroutines.launch
@@ -132,16 +132,15 @@ fun BackupPage(model: BackupViewModel, onLeave: () -> Unit) {
 }
 
 /**
- * The last of [steps] in a popup from the Medium width and height classes on, as the web apps' own Backup or restore
- * (docs/TEMPLATE_SPEC.md T5.14), and in a bottom sheet elsewhere. The list of apps is as tall as its apps
- * need in a sheet, up to [LIST_SHEET_HEIGHT], and [LIST_POPUP_HEIGHT] in a popup; every other step is
- * as tall as three rows and the buttons, the tallest (docs/WINDOW_SIZES.md).
+ * The last of [steps] in a bottom sheet, or a popup where the window shows two panes (R1.1, R1.3). The list of apps is
+ * as tall as its apps need in a sheet, up to [LIST_SHEET_HEIGHT], and [LIST_POPUP_HEIGHT] in a popup; every other step
+ * is as tall as three rows and the buttons, the tallest (docs/WINDOW_SIZES.md).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BackupWindow(steps: List<BackupStep>, model: BackupViewModel) {
     val listScroll = rememberScrollState()
-    if (isMediumWidth() && isMediumHeight()) {
+    if (showsPopups()) {
         PopupWindow(title(steps.last()), onDismiss = model::cancel, width = SMALL_POPUP_WIDTH) {
             StepPages(steps, model, model::cancel, listScroll, popup = true)
         }
@@ -214,6 +213,8 @@ private fun StepPages(
                                 .heightIn(min = if (popup) STEP_POPUP_HEIGHT else 0.dp)
                                 .padding(top = if (popup) POPUP_TOP else 0.dp, bottom = buttons - BUTTON_FADE),
                             padding = PaddingValues(start = side, end = side, bottom = BUTTON_MARGIN),
+                            // A step slides in a frame that cuts off what is over it, right at a sheet's.
+                            top = if (popup) 0.dp else FOCUS_ROOM,
                         ) { Steps(step, model, style, popup, leave) }
                     }
                 }
@@ -262,7 +263,7 @@ private fun StepButtons(step: BackupStep, model: BackupViewModel, onCancel: () -
     val fade by animateFloatAsState(if (step is BackupStep.Apps) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec())
     val side = if (popup) POPUP_SIDE else SHEET_SIDE
     Row(
-        Modifier.fillMaxWidth().buttonFade(sheetColor()) { fade.coerceIn(0f, 1f) }.padding(start = side, end = side, top = BUTTON_FADE, bottom = if (popup) 20.dp else BUTTON_MARGIN),
+        Modifier.fillMaxWidth().buttonFade(sheetColor()) { fade.coerceIn(0f, 1f) }.padding(start = side, end = side, top = BUTTON_FADE, bottom = if (popup) 24.dp else BUTTON_MARGIN),
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -521,7 +522,7 @@ internal val LIST_SHEET_HEIGHT = 600.dp
 internal val LIST_POPUP_HEIGHT = 520.dp
 
 /** The least height of every other step's popup, the same as in the web apps. */
-internal val STEP_POPUP_HEIGHT = 379.dp
+internal val STEP_POPUP_HEIGHT = 383.dp
 
 /** The list's top corners, so rows scroll out under the title in the shape of their group. */
 private val LIST_SHAPE = RoundedCornerShape(topStart = AppShapes.ItemRadius, topEnd = AppShapes.ItemRadius)

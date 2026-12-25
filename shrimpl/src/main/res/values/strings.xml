@@ -402,6 +402,7 @@
     <string name="action_request_access">Request</string>
     <string name="request_shevery_detail">Asks Shizuku for access</string>
     <string name="action_copy_fingerprint">Copy signing key fingerprint</string>
+    <string name="tooltip_save">Save (Ctrl+S)</string>
     <string name="tooltip_settings">Settings (Ctrl+,)</string>
     <string name="click_action">Default select action</string>
     <string name="click_action_open_detail">Opens the app</string>

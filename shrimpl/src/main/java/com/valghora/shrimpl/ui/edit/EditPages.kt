@@ -14,12 +14,14 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -78,7 +80,8 @@ import com.valghora.shrimpl.ui.theme.AppShapes
  * The categories of the settings, under a search that shows what it finds in their place. [notes] come first;
  * [messages] are the page's.
  * [onBack] and [onClose] are those of [PageTopBar]; with one pane the back arrow, and Back everywhere, end a
- * search first. Esc clears one too (R1.1). However a search ends, the search field takes the keyboard focus from
+ * search first. Esc clears one too (R1.1). Ctrl+F puts the focus in the search field ([toSearch], then [onAtSearch]).
+ * However a search ends, the search field takes the keyboard focus from
  * the rest of this page: what has it goes away or, as Clear, is turned off, and the window's first control would get
  * it, in the other pane.
  */
@@ -88,6 +91,8 @@ internal fun CategoriesPage(
     settings: AppSettings,
     notes: List<Notice>,
     messages: MessageState,
+    toSearch: Boolean,
+    onAtSearch: () -> Unit,
     onOpen: (AppOptionGroup) -> Unit,
     onBack: (() -> Unit)?,
     onClose: () -> Unit,
@@ -109,6 +114,11 @@ internal fun CategoriesPage(
         if (inputMode.inputMode == InputMode.Touch) focus.clearFocus()
     }
     BackHandler(enabled = searching, onBack = endSearch)
+    LaunchedEffect(toSearch) {
+        if (!toSearch) return@LaunchedEffect
+        field.requestFocus()
+        onAtSearch()
+    }
     val escEndsSearch = Modifier.onPreviewKeyEvent { event ->
         val clears = event.key == Key.Escape && event.type == KeyEventType.KeyDown && query.isNotEmpty()
         if (clears) clear()
@@ -116,7 +126,8 @@ internal fun CategoriesPage(
     }
     val page = Modifier.onFocusChanged { hasFocus = it.hasFocus }.then(escEndsSearch)
     EditPage(title, if (searching && !LocalInPane.current) endSearch else onBack, onClose, actions, page) {
-        Notes(notes, messages)
+        // With the 8 dp the search brings itself, 12 dp under a note.
+        Notes(notes, messages, under = 4.dp)
         SearchField(query, field, onChange = { query = it }, onClear = clear)
         if (searching) {
             val context = LocalContext.current
@@ -162,7 +173,7 @@ private fun EditPage(
     }
 }
 
-/** The search of the settings: a pill, and a round button of its height that clears it, as on Create (R3.1). */
+/** The search of the settings: a pill, and a round button of its height, a magnifier until there is something to clear, as on Create (R3.1). */
 @Composable
 private fun SearchField(query: String, focus: FocusRequester, onChange: (String) -> Unit, onClear: () -> Unit) {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -176,10 +187,11 @@ private fun SearchField(query: String, focus: FocusRequester, onChange: (String)
             keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
             modifier = Modifier.weight(1f).focusRequester(focus),
         )
-        val clear = stringResource(R.string.action_clear)
-        WithTooltip(clear) {
-            FilledTonalIconButton(onClick = onClear, enabled = query.isNotEmpty(), shape = AppShapes.Control, modifier = Modifier.size(FIELD_HEIGHT)) {
-                Icon(Icons.Filled.Close, contentDescription = clear)
+        val empty = query.isEmpty()
+        val label = stringResource(if (empty) R.string.action_search else R.string.action_clear)
+        WithTooltip(label) {
+            FilledTonalIconButton(onClick = onClear, enabled = !empty, shape = AppShapes.Control, modifier = Modifier.size(FIELD_HEIGHT)) {
+                Icon(if (empty) Icons.Filled.Search else Icons.Filled.Close, contentDescription = label)
             }
         }
     }

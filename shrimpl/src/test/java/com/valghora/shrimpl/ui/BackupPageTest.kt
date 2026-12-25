@@ -754,8 +754,12 @@ class BackupPageTest {
     }
 
     @Test
-    @Config(qualifiers = "w600dp-h900dp")
-    fun fromTheMediumWidthItIsAPopupOfTwoHeights() {
+    @Config(qualifiers = "w839dp-h900dp")
+    fun besideNoListItIsASheetInAWideWindowToo() = assertEquals(STEP_SHEET_HEIGHT, assertStepsHaveOneHeight(), 1f)
+
+    @Test
+    @Config(qualifiers = "w840dp-h900dp")
+    fun withTwoPanesItIsAPopupOfTwoHeights() {
         open(restore = false)
         await(string(R.string.backup_select_all))
         assertEquals(LIST_POPUP_HEIGHT.value, height(string(R.string.backup_select_all)), 0.5f)
@@ -770,7 +774,7 @@ class BackupPageTest {
         /** About a third of the way through the spring. */
         const val MIDWAY_MS = 100L
 
-        /** Every step but the list, on a phone (docs/WINDOW_SIZES.md). */
+        /** Every step but the list, in a sheet (docs/WINDOW_SIZES.md). */
         const val STEP_SHEET_HEIGHT = 407f
     }
 }

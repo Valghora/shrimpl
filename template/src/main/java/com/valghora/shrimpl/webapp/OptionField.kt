@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.text.InputType
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -59,6 +60,18 @@ internal class OptionField(
         input.addView(edit)
         addView(input, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         edit.setOnFocusChangeListener { _, focused -> foreground = if (focused) edge else null }
+    }
+
+    /**
+     * [action] by the on-screen keyboard's action key, which is [imeAction], and by Enter, as it is released: a release
+     * that came after [action] would act on what that leads to.
+     */
+    fun onEnter(imeAction: Int, action: () -> Unit) {
+        edit.imeOptions = imeAction
+        edit.setOnEditorActionListener { _, _, event ->
+            if (event?.action != KeyEvent.ACTION_DOWN) action()
+            true
+        }
     }
 
     /** The field with [button] after it, a [roundButton]. */

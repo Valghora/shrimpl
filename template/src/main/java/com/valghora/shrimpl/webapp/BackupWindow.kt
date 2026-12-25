@@ -25,6 +25,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDragHandleView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.shape.MaterialShapeDrawable
 import com.valghora.shrimpl.core.OptionsLayout
 import com.valghora.shrimpl.core.records.AppBackup
 import com.valghora.shrimpl.webapp.OptionRows.dp
@@ -81,15 +82,6 @@ sealed interface BackupStep {
  */
 class BackupWindow(private val context: Context, private val actions: BackupActions, private var step: BackupStep, private val onDismiss: () -> Unit) {
     private val inSheet = OptionsLayout.of(context.resources.configuration.screenWidthDp, context.resources.configuration.screenHeightDp) == OptionsLayout.FULL_WINDOW
-
-    /** The rows' color, one step from the sheet's or the popup's own. */
-    private val items =
-        if (inSheet) com.google.android.material.R.attr.colorSurfaceContainerHigh else com.google.android.material.R.attr.colorSurfaceContainerHighest
-
-    /** The color of the sheet or the popup, which hides the step under the one that slides. */
-    @AttrRes
-    private val container =
-        if (inSheet) com.google.android.material.R.attr.colorSurfaceContainer else com.google.android.material.R.attr.colorSurfaceContainerHigh
 
     /** The steps' pages over each other, a later step over an earlier one. One shows, but all of them set the height. */
     private val pages = FrameLayout(context)
@@ -231,7 +223,7 @@ class BackupWindow(private val context: Context, private val actions: BackupActi
     private fun page(step: BackupStep, title: String, vararg rows: View): View = LinearLayout(context).apply {
         val side = dp(context, if (inSheet) SHEET_SIDE_DP else POPUP_SIDE_DP)
         orientation = LinearLayout.VERTICAL
-        background = OptionRows.color(context, container).toDrawable()
+        background = OptionRows.color(context, CONTAINER).toDrawable()
         ViewCompat.setAccessibilityPaneTitle(this, title)
         addView(
             LinearLayout(context).apply {
@@ -257,7 +249,7 @@ class BackupWindow(private val context: Context, private val actions: BackupActi
         )
         addView(OptionRows.ItemGroup(context).apply {
             rows.forEach(::addView)
-            OptionRows.shapeItems(this, items)
+            OptionRows.shapeItems(this, ITEMS)
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             setMargins(side, 0, side, 0)
         })
@@ -268,8 +260,7 @@ class BackupWindow(private val context: Context, private val actions: BackupActi
     private fun sheet(): ComponentDialog = BottomSheetDialog(context).apply {
         setContentView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            // Material's handle as in Shrimpl's sheets, 22 dp above and below it.
-            addView(BottomSheetDragHandleView(context).apply { updatePadding(top = dp(context, 22), bottom = dp(context, 22)) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(BottomSheetDragHandleView(context).apply { updatePadding(top = dp(context, HANDLE_ROOM_DP), bottom = dp(context, HANDLE_ROOM_DP)) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addPages()
             addCancel(SHEET_SIDE_DP)
             updatePadding(bottom = dp(context, SHEET_BOTTOM_DP))
@@ -278,7 +269,7 @@ class BackupWindow(private val context: Context, private val actions: BackupActi
         behavior.state = BottomSheetBehavior.STATE_EXPANDED
         // Material's sheets are a shade lower than Shrimpl's (docs/SHRIMPL_SPEC.md R1.3).
         findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.backgroundTintList =
-            ColorStateList.valueOf(OptionRows.color(context, container))
+            ColorStateList.valueOf(OptionRows.color(context, CONTAINER))
     }
 
     /** The pages, which scroll where the window is too short for them, over Cancel, which stays (docs/SHRIMPL_SPEC.md R1.3). */
@@ -310,7 +301,7 @@ class BackupWindow(private val context: Context, private val actions: BackupActi
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             minimumHeight = dp(context, POPUP_HEIGHT_DP)
-            setPadding(0, dp(context, 16), 0, dp(context, 20))
+            setPadding(0, dp(context, 16), 0, dp(context, POPUP_BOTTOM_DP))
             addPages()
             addCancel(POPUP_SIDE_DP)
             // The pages' own color would show past the popup's round corners.
@@ -319,13 +310,24 @@ class BackupWindow(private val context: Context, private val actions: BackupActi
             }
             clipToOutline = true
         }
-        return MaterialAlertDialogBuilder(context).setView(content).create()
+        return MaterialAlertDialogBuilder(context).setView(content).apply {
+            // Material's dialogs are a shade higher than Shrimpl's popups.
+            (background as? MaterialShapeDrawable)?.fillColor = ColorStateList.valueOf(OptionRows.color(context, CONTAINER))
+        }.create()
     }
 
     private companion object {
+        /** The color of the sheet or the popup, which also hides the step under the one that slides, and of the rows in it. */
+        @AttrRes
+        val CONTAINER = com.google.android.material.R.attr.colorSurfaceContainer
+
+        @AttrRes
+        val ITEMS = com.google.android.material.R.attr.colorSurfaceContainerHigh
+
         /** The popup's least height, which every step fits at the usual text size. */
-        const val POPUP_HEIGHT_DP = 379
+        const val POPUP_HEIGHT_DP = 383
         const val POPUP_WIDTH_DP = 480
+        const val POPUP_BOTTOM_DP = 24
 
         /** The corners of Material's dialogs. */
         const val POPUP_RADIUS_DP = 28
@@ -336,6 +338,9 @@ class BackupWindow(private val context: Context, private val actions: BackupActi
          */
         const val POPUP_SIDE_DP = 24
         const val SHEET_SIDE_DP = 16
+
+        /** Over and under Material's handle, as in Shrimpl's sheets. */
+        const val HANDLE_ROOM_DP = 22
 
         /** Under Cancel in the sheet, as under every sheet's buttons. */
         const val SHEET_BOTTOM_DP = 16

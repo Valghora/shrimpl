@@ -52,6 +52,7 @@ The labels are explained in `../SKILL.md`. Contents: [Motion](#motion) · [Touch
 | Arrow keys | move in a menu, a group of choices and a grid of colors. Elsewhere they go to the nearest control that way, as the platform has it | Fixed |
 | Enter | selects. In a field with a button it does what that button does (`components.md`, "Text fields and search"), in a search nothing, in a long text it starts a new line | Fixed |
 | Enter in the only field of a dialog | Okay | Fixed |
+| Enter in a dialog of several fields | in the last Okay, in any other the next field | Default |
 | Back, by keyboard | the system's own key or shortcut. The app adds none | Default |
 | Where a page has a use for them | the platform's usual ones: Ctrl+F goes to the search of what is open, or of the list beside it, Ctrl+S is Save, the Menu key or Shift+F10 opens the menu of what has the focus, at its "more". No others. The shortcuts helper lists them all, and tooltips don't name the Menu key and Shift+F10 | Default |
 
@@ -63,7 +64,10 @@ The labels are explained in `../SKILL.md`. Contents: [Motion](#motion) · [Touch
 - What gets the focus scrolls clear of fades and floating buttons. **Fixed.**
 - Contents with nothing to select, such as a long text or a list that only shows how far each thing is, scroll by keyboard too: while there
   is more than fits, they are a stop for Tab themselves, where the arrow keys scroll them, and so do Page Up, Page Down, Home and End from
-  there and from a control in them. From the first key on the area has the tint of focus. **Default.**
+  there and from a control in them. From the first key on an outline goes around the area, 10 in from the sides of its sheet, popup, dialog or
+  page (`areaOutline`, `size-shape-type.md`), over the fade: the tint of focus on so large an area has too little contrast (WCAG 1.4.11 asks
+  3:1). **Default.**
+- A thing whose menu opens by keyboard is a stop for Tab, also when selecting it does nothing. **Default.**
 - Opening a page puts the focus in no field and opens no on-screen keyboard, not even for a search. Neither does a dialog. At L and XL the focus stays on the row
   that opened it. A page opened to write something new starts in its text, with the on-screen
   keyboard, and a page that closes with the focus in

@@ -49,11 +49,11 @@ NARRATION = re.compile(
     r"instead of the old|as requested)\b", re.I)
 DESIGN = "docs/DESIGN.md"
 # What opens a page, sheet, popup, dialog or menu in Shrimpl and in the template: Compose's, Android's and our own.
-WINDOW = re.compile(r"(?<![\w.])(entry<(?P<key>\w+)>|(?P<dialog>AlertDialog|SettingDialog|MaterialAlertDialogBuilder|TimePickerDialog|DatePickerDialog)"
+WINDOW = re.compile(r"(?<![\w.])(entry<(?P<key>\w+)>|(?P<dialog>AlertDialog|AlertDialog\.Builder|BasicAlertDialog|WideDialog|SettingDialog|MaterialAlertDialogBuilder|TimePickerDialog|DatePickerDialog)"
                     r"|Dialog|Popup|PopupWindow|CenteredPopup|ModalBottomSheet|FullSheet|BottomSheetDialog|ComponentDialog|ListPopupWindow"
-                    r"|PopupMenu|DropdownMenu|AppMenu)\(")
+                    r"|PopupMenu|DropdownMenu|DropdownMenuPopup|ExposedDropdownMenu|AppMenu)\(")
 # Our own that only pass on what their caller shows, and the class behind a site's windows, which opens them in `show`.
-WINDOW_HELPERS = {"FullSheet", "CenteredPopup", "PopupWindow", "SettingDialog", "AppMenu"}
+WINDOW_HELPERS = {"FullSheet", "CenteredPopup", "PopupWindow", "WideDialog", "SettingDialog", "AppMenu"}
 NOT_A_WINDOW = {("template/src/main/java/com/valghora/shrimpl/webapp/MainActivity.kt", "Popup")}
 DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b")
 # Paths the documents name on purpose although they aren't in the repository, each with why.

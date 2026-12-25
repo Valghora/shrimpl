@@ -277,6 +277,11 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     companion object {
         const val MIN_PASSWORD = SigningKeyStore.MIN_PASSWORD
+
+        /** Whether [password] can protect a backup, typed the same in [repeat], or, without one, may open a backup there is. */
+        fun usable(password: CharSequence, repeat: CharSequence?): Boolean =
+            if (repeat == null) password.isNotEmpty() else password.length >= MIN_PASSWORD && password.contentEquals(repeat)
+
         private const val TAG = "SettingsViewModel"
     }
 }

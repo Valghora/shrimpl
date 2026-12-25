@@ -20,22 +20,26 @@ import com.valghora.shrimpl.webapp.OptionRows.dp
  * shown as it is made; Okay hands the value on as typed, and the row then shows what is wrong with it.
  */
 internal object OptionDialogs {
-    /** One text field, labelled as the dialog is. */
+    /** One text field, labelled as the dialog is. Enter in it is Okay. */
     fun text(context: Context, title: String, value: String, uri: Boolean, onDone: (String) -> Unit): AlertDialog {
         val field = OptionField(context, title, value, InputType.TYPE_CLASS_TEXT or if (uri) InputType.TYPE_TEXT_VARIATION_URI else InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
-        return dialog(context, title, listOf(field.view)) { onDone(field.text.trim()) }
+        return dialog(context, title, listOf(field.view), last = field) { onDone(field.text.trim()) }
     }
 
-    /** A window size: its width and its height, side by side. A field that isn't a number is 0, which no window size may be. */
+    /**
+     * A window size: its width and its height, side by side. A field that isn't a number is 0, which no window size may be.
+     * Enter goes from the first to the second, and there it is Okay.
+     */
     fun size(context: Context, title: String, size: WindowSize, onDone: (WindowSize) -> Unit): AlertDialog {
         val width = OptionField(context, context.getString(R.string.option_width_dp), size.width.toString(), InputType.TYPE_CLASS_NUMBER)
         val height = OptionField(context, context.getString(R.string.option_height_dp), size.height.toString(), InputType.TYPE_CLASS_NUMBER)
+        width.onEnter(EditorInfo.IME_ACTION_NEXT) { height.edit.requestFocus() }
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(width.view, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(height.view, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(context, 12) })
         }
-        return dialog(context, title, listOf(row)) { onDone(WindowSize(width.text.toIntOrNull() ?: 0, height.text.toIntOrNull() ?: 0)) }
+        return dialog(context, title, listOf(row), last = height) { onDone(WindowSize(width.text.toIntOrNull() ?: 0, height.text.toIntOrNull() ?: 0)) }
     }
 
     /**
@@ -81,11 +85,7 @@ internal object OptionDialogs {
             isEnabled = false
             setOnClickListener { takeTyped() }
         }
-        field.edit.imeOptions = EditorInfo.IME_ACTION_DONE
-        field.edit.setOnEditorActionListener { _, _, _ ->
-            takeTyped()
-            true
-        }
+        field.onEnter(EditorInfo.IME_ACTION_DONE, ::takeTyped)
         field.edit.doAfterTextChanged { button.isEnabled = field.text.isNotBlank() }
         val explanation = OptionRows.text(
             context, context.getString(R.string.option_domains_detail), com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true,
@@ -107,15 +107,17 @@ internal object OptionDialogs {
         dialog.window?.setLayout(dp(context, width), ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
-    /** A dialog of [parts] under [title], with Cancel and Okay; [onOkay] runs when Okay is selected. */
-    private fun dialog(context: Context, title: String, parts: List<View>, onOkay: () -> Unit): AlertDialog {
-        return MaterialAlertDialogBuilder(context)
+    /** A dialog of [parts] under [title], with Cancel and Okay; [onOkay] runs when Okay is selected, also by Enter in the [last] field. */
+    private fun dialog(context: Context, title: String, parts: List<View>, last: OptionField? = null, onOkay: () -> Unit): AlertDialog {
+        val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(title)
             .setView(body(context, parts))
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.action_okay) { _, _ -> onOkay() }
             .show()
-            .also(::fit)
+        fit(dialog)
+        last?.onEnter(EditorInfo.IME_ACTION_DONE) { dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick() }
+        return dialog
     }
 
     /** What a dialog holds under its title: [parts], 16 dp apart, which scroll where the window is too short for them. */

@@ -19,6 +19,7 @@ import androidx.test.uiautomator.Until
 import com.google.android.material.button.MaterialButton
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.profile.WindowSize
 import com.valghora.shrimpl.core.records.AppBackup
 import com.valghora.shrimpl.core.records.AppOptionsSync
 import com.valghora.shrimpl.core.records.LiveChanges
@@ -241,6 +242,35 @@ class RebuildQueueTest {
         tapText(context.getString(R.string.action_okay))
         awaitMark(R.string.option_domains, waiting)
         assertEquals(before.drop(1) + listOf("added.example", "typed.example"), prefs.waiting.internalDomains)
+    }
+
+    /** T5.8: in the only field, and in the last of two, to which it goes from the first. */
+    @Test
+    fun enterInADialogsLastFieldIsOkay() = withOptions {
+        openAppOptionsCategory(R.string.option_section_general)
+        val fields = By.clazz(android.widget.EditText::class.java)
+        row(R.string.option_name).click()
+        requireNotNull(device.wait(Until.findObject(fields), 10_000)) { "no field" }.apply {
+            text = "Renamed"
+            click()
+        }
+        device.pressEnter()
+        awaitMark(R.string.option_name, waiting)
+        assertEquals("Renamed", prefs.waiting.name)
+
+        device.pressBack()
+        openAppOptionsCategory(R.string.option_section_window)
+        row(R.string.option_window_default).click()
+        assertTrue("no fields", device.wait(Until.hasObject(fields), 10_000))
+        val (width, height) = device.findObjects(fields).sortedBy { it.visibleBounds.left }
+        width.text = "700"
+        width.click()
+        device.pressEnter()
+        awaitUntil("the second field to have the focus", 5_000) { height.isFocused }
+        height.text = "900"
+        device.pressEnter()
+        awaitMark(R.string.option_window_default, waiting)
+        assertEquals(WindowSize(700, 900), prefs.waiting.defaultWindowDp)
     }
 
     @Test

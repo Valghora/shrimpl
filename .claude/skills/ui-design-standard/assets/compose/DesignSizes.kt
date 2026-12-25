@@ -77,6 +77,10 @@ object Sizes {
     val sectionIconGap = 10.dp
     val field = 56.dp
     val fieldEdge = 2.dp
+    val areaOutline = 2.dp
+    val areaOutlineSide = 10.dp
+    val areaOutlineRoom = 6.dp
+    val areaOutlineCorner = 26.dp
     val menuShadow = 8.dp
     val menuItemInset = 6.dp
 

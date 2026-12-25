@@ -240,6 +240,21 @@ class AppOptionsLookTest {
         awaitUntil("a second Esc to close App options", 10_000) { row("First") == null }
     }
 
+    private fun assertCtrlFGoesToTheSearch(width: Int, height: Int, from: String) = withOptions(width, height) { _, _ ->
+        click(awaitRow("First"))
+        awaitRow(from)
+        device.pressKeyCode(KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON)
+        awaitUntil("the search to have the focus", 10_000) { find { it is EditText && it.isFocused && it.isShown } != null }
+        awaitRow("First")
+    }
+
+    /** T5.8: from a category's settings it goes back to the categories, which the search is over. */
+    @Test
+    fun ctrlFGoesToTheSearchOfAPhone() = assertCtrlFGoesToTheSearch(411, 891, "Switch, Says what it does")
+
+    @Test
+    fun ctrlFGoesToTheSearchWithTwoPanes() = assertCtrlFGoesToTheSearch(1280, 1000, "Switch, Says what it does")
+
     /**
      * T5.8: the search field takes the keyboard focus [from] the setting found, which goes away with the search, or
      * Clear, which is turned off.

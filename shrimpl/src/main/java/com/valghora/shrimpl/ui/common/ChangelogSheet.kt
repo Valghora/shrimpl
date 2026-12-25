@@ -56,6 +56,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.update.Changelog
+import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -95,11 +96,12 @@ fun ChangelogSheet(releases: List<Changelog.Release>, version: String, onDone: (
             FloatingButtonsLayout(buttons = { Button(onClick = close) { Text(stringResource(R.string.action_done)) } }) { clearance ->
                 Text(
                     title,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 12.dp).semantics { heading() },
                 )
                 if (marked) Legend(Modifier.padding(horizontal = 8.dp).padding(bottom = 12.dp))
-                Versions(releases, version, open, scroll, Modifier.weight(1f).keyboardScroll(scroll).verticalScroll(scroll).padding(bottom = clearance))
+                Versions(releases, version, open, scroll, Modifier.weight(1f).keyboardScroll(scroll, beside = 16.dp, bottom = clearance - BUTTON_FADE + FOCUS_ROOM)
+                    .fadesUnderButtons(sheetColor(), clearance).verticalScroll(scroll).padding(bottom = clearance))
             }
         }
     }
@@ -160,7 +162,7 @@ private fun VersionCard(
     val state = stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
     val colors = MaterialTheme.colorScheme
     Surface(
-        shape = MaterialTheme.shapes.large,
+        shape = AppShapes.Item,
         color = if (expanded) colors.surfaceContainerHighest else colors.surfaceContainerHigh,
         modifier = modifier.fillMaxWidth(),
     ) {

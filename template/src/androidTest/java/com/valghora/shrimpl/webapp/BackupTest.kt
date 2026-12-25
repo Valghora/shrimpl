@@ -1,6 +1,8 @@
 package com.valghora.shrimpl.webapp
 
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.InsetDrawable
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
@@ -18,6 +20,8 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.shape.MaterialShapeDrawable
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.DarkMode
@@ -236,6 +240,9 @@ class BackupTest {
         scenario.onActivity {
             val back = requireNotNull(shown { it.contentDescription == string(R.string.action_back) }) { "no back arrow" }
             assertTrue("the back arrow's button is cut off at ${back.left}", back.left >= 0)
+            // Shrimpl's sheets and popups are a shade away from Material's dialogs and sheets.
+            val color = MaterialColors.getColor(back, com.google.android.material.R.attr.colorSurfaceContainer)
+            assertEquals("the step's color", color, (requireNotNull(page(string(R.string.backup_save))).background as ColorDrawable).color)
         }
         click(R.string.backup_multiple_apps)
         awaitUntil("Shrimpl to be asked", 10_000) { app.opened.isNotEmpty() }
@@ -275,6 +282,18 @@ class BackupTest {
 
     @Test
     fun aLargeWindowsPopupHasOneHeightAtEveryStep() = withOptions(1280, 1000, ::assertSteps)
+
+    /** Material's dialogs are a shade higher than Shrimpl's popups, whose steps would show as a box in one. */
+    @Test
+    fun aPopupIsTheColorOfItsSteps() = withOptions(1280, 1000) { scenario, _ ->
+        click(R.string.backup_title)
+        heightOf(string(R.string.backup_title))
+        scenario.onActivity {
+            val step = requireNotNull(page(string(R.string.backup_title))) { "no step" }.background as ColorDrawable
+            val popup = (WindowInspector.getGlobalWindowViews().last().background as InsetDrawable).drawable as MaterialShapeDrawable
+            assertEquals(step.color, popup.fillColor?.defaultColor)
+        }
+    }
 
     /** How many pixels the step [title] is from where it rests, to the right; null while it doesn't show. */
     private fun away(title: Int): Float? {

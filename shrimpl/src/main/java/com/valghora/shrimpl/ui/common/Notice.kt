@@ -111,6 +111,9 @@ class NoticePresence<T : Any> internal constructor(notice: T?) {
     internal var visible by mutableStateOf(MutableTransitionState(notice != null))
         private set
 
+    /** Whether there is a notice that holds; false as soon as one starts to leave. */
+    val holds: Boolean get() = visible.targetState
+
     /** Whether a card shows it. One that is scrolled out of a list has nothing to shrink, so it goes at once. */
     internal var hasCard by mutableStateOf(false)
 

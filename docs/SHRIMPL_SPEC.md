@@ -88,11 +88,13 @@ binary translation) on any device.
       control that is disabled or goes away while focused (the address field during a search, Cancel,
       Continue, the button that opened the page) leaves keyboard focus on the page (`PageFocus`), never
       on another pane's button;
-    - a right-click menu on apps, the same as their long-press menu;
-    - app-wide keyboard shortcuts, Ctrl+N new app and Ctrl+, settings (Ctrl alone, key repeat
-      ignored), listed in the Keyboard Shortcuts Helper; Tab moves between controls, and Esc closes
-      dialogs, menus, popups and sheets without acting as Back, and clears the search of an app's
-      settings (R2.3);
+    - a right-click menu on apps, the same as their long-press menu, which the Menu key and Shift+F10
+      open too (R2.2);
+    - app-wide keyboard shortcuts, Ctrl+N new app and Ctrl+, settings, and on an app's page Ctrl+F for
+      its search and Ctrl+S for Save (R2.3; Ctrl alone, key repeat ignored), listed in the Keyboard
+      Shortcuts Helper; Tab moves between controls, and Esc closes dialogs, menus, popups and sheets
+      without acting as Back, and clears the search of an app's settings (R2.3); Enter in the last field
+      of a dialog is its Okay or Continue, and goes from any other field to the next;
     - a single instance: Shrimpl is one manager, so it never opens a second window of itself.
   - Two panes show when the window has room:
 
@@ -170,19 +172,23 @@ binary translation) on any device.
   - The keyboard scrolls contents that have nothing to select, such as the apps of a build (R3.4) or the
     Changelog. While there is more than fits, the contents themselves are a stop for Tab, where the arrow keys
     scroll them. Page Up, Page Down, Home and End scroll them from there and from a control in them.
+    From the first key on, a 2 dp outline in the primary color shows that they have the focus (WCAG
+    1.4.11), 10 dp in from the sides of the sheet, popup, dialog or page and down to the buttons.
   - A sheet that asks something has Cancel at the bottom end, as its popup does, though a swipe
     closes it too: the same step has the same buttons in both.
   - A popup is centered, with 28 dp corners, its title at the top, text buttons at the bottom end, and
     the contents scrolling between them. It is 720 dp wide and at most 800 dp tall (480 dp wide for
     build progress and the sources of a custom icon), and stays at least 56 dp from the window's sides,
     title bar and bottom. Back, Esc or selecting outside it closes it, except while a build runs
-    (R3.4). The backup page (R11.12) is a popup from 600 dp wide and 480 dp tall, with one pane too, as the
-    same steps are in a web app.
+    (R3.4).
   - The status and navigation bars (the 3-button bar included) are transparent with no contrast
     scrim, so the screen's body color shows through; their icons follow Shrimpl's Theme setting.
   - Navigation is Jetpack Navigation 3 with Material's list-detail scene strategy
     (`adaptive-navigation3`), not `ListDetailPaneScaffold`.
   - Content descriptions on every icon; font scaling supported.
+  - Where nothing is listed, a text with its buttons is centered over what floats at the bottom, and
+    scrolls clear of the fade (R1.3) when it doesn't fit, as with large text or in a low window
+    (`CenteredEmptyState`).
   - The template stays on Views (T1.1).
   - Shrimpl's launcher icon is a white shrimp, its eye a hole that shows the background, on the
     Original background of R2.7, with a monochrome layer for themed icons.
@@ -194,11 +200,11 @@ binary translation) on any device.
 
   | Role | Corners | Used for |
   |---|---|---|
-  | Input | 12 dp | password fields |
-  | Search | fully round | every other text field (R3.1) |
+  | Search | fully round | text fields (R3.1) |
   | Control | fully round | buttons with a container: New app, Create, Save, Update all, Fix all, row buttons, the round button beside a text field, buttons in sheets and settings |
   | (chips) | Material's 8 dp | chips |
-  | Item | 20 dp outside, 4 dp where grouped items meet | home tiles, settings groups |
+  | Item | 20 dp outside, 4 dp where grouped items meet | home tiles, settings groups, the Changelog's versions |
+  | Picker | 16 dp | the field of a color picker and its grid |
   | Row | fully round | a home row's press, hover and selection highlight (R2.1) |
   | Notice | a pill when one line, at any text size; 28 dp when taller | notices (R3.3), messages (R1.7) |
   | Menu | 16 dp, and 12 dp for an item's highlight inside it | menus; also the press highlight of icon option tiles and custom icon sources |
@@ -289,6 +295,9 @@ binary translation) on any device.
     | Installed | none of the above | none | none | none | the Default select action (R2.5) | Open, Edit, Rebuild, Uninstall |
 
   - The ⋮ menu, the right-click menu and the long-press menu ("Show options") offer the same actions.
+    With keyboard focus on an app, the Menu key and Shift+F10 open it at the ⋮ button, or on a tile where
+    a long-press does. A tile that a tap does nothing on is a stop for Tab all the same, as it has no
+    other way to its menu.
     The pending action is always first; Rebuild appears only when there is none.
   - Uninstall, here and on the edit page (R2.3), asks once: "Uninstall <name>?", "The app and its
     data will be completely removed from your device. You can select the box below to keep <name>
@@ -312,8 +321,10 @@ binary translation) on any device.
     at a time in every window, as the app list takes the place of a second pane where there is one,
     and slide as pages do (R1.1), inside the detail pane beside the list. Save, once it shows, and
     messages stay in place.
-  - Search is over the categories, as in the app's own Settings: the pill and round Clear button of
-    R3.1's search, 16 dp above the categories. As the text changes it finds the settings with every
+  - Search is over the categories, as in the app's own Settings: the pill of R3.1's search
+    and its round button, a magnifier that is off while the field is empty and an X, Clear, that empties
+    it, 16 dp above the categories. Ctrl+F goes to the field, from a category back to the categories
+    first. As the text changes it finds the settings with every
     word of it, as a part of a word and in any case, in their title, their descriptions, their
     menu's values or their category's title (`OptionSearch`), and shows them as working items under
     their category's title in the categories' place, or "No settings found" (a polite live region).
@@ -332,7 +343,8 @@ binary translation) on any device.
   - Rebuild, Reinstall and Fix in the menu build the saved settings. Changes that aren't saved stay on the
     page, still to be saved.
   - Once something is changed, Discard and Save appear: they float at the bottom end, as Create does
-    (R1.3), on the categories and on each category, with one pane and beside the list. Discard is a
+    (R1.3), on the categories and on each category, with one pane and beside the list. Ctrl+S does what
+    Save does while it shows, as its tooltip says. Discard is a
     text button before Save, as in the app's own Settings (docs/TEMPLATE_SPEC.md T5.13). When a
     setting needs fixing first, Save says so and opens its category. When only live settings changed
     (R11.10) in an installed app, Save saves them at once, with nothing built. Otherwise Save first
@@ -353,7 +365,7 @@ binary translation) on any device.
   - "New app" opens the configuration page (R3), titled "Create app". Its tooltip names Ctrl+N.
   - New app, Create, Save (with one pane) and Update all share one design: a filled button with
     Control corners (R1.5) and an icon, in the theme's primary color (Update all in its secondary
-    container color).
+    container color, with the up arrow of Update, R2.2).
   - Where New app sits: with one pane, at the bottom right of the list. With two panes, in exactly
     one place: in the empty detail pane, or at the bottom right of the list while the detail pane
     shows an app's settings or Shrimpl's settings (not while it shows the configuration page).
@@ -447,7 +459,7 @@ binary translation) on any device.
 - R3.1 Address.
   - A Website field (URI keyboard, `https://` assumed without a scheme) with a search button beside
     it; the IME action searches too.
-  - Text fields everywhere are filled, Search pills (password fields have Input corners, R1.5), with
+  - Text fields everywhere are filled Search pills (R1.5), with
     16 sp text and no outline; typing draws a primary edge, an error a red one with the message
     below. A field keeps one height whether its label rests in it or sits above the text, so a
     dialog never resizes when its field is focused.
@@ -455,8 +467,8 @@ binary translation) on any device.
   - Input that isn't a web address shows an error under the field, before any search.
 - R3.2 Discovery (R9) progress and errors.
   - A checklist under "Searching…": Loading the site, Consulting the manifest, Researching
-    permissions, Searching for icon. Finished steps get a check, the current one a spinner (as in the
-    build sheet), the others an empty circle; each step shows for at least 0.5 s. Cancel floats where
+    permissions, Searching for icon. Finished steps get a check in the Success color, the current one
+    a spinner, the others an empty circle, as in the build sheet (`StepLine`); each step shows for at least 0.5 s. Cancel floats where
     Continue does.
   - Only loading the site can fail, with a plain message under the step:
 
@@ -542,7 +554,8 @@ binary translation) on any device.
       T6.19, R15); Hide app banners, a switch, on for a new app ("Hides banners and popups that ask
       you to use the site's app", T6.22); last, Hidden elements, what the app hides with Hide
       element (T5.10), its count as the summary ("3 hidden", or "None"), opening a dialog that lists
-      each element's label with Show again (heard as "Show again:" and the label); its buttons are
+      each element's label with an X, as the domains' does ("Show again" in its tooltip, heard with the
+      label after it); its buttons are
       Show all again, which closes the dialog and says "Every hidden element shows again" with Undo
       (R1.7), and Done. With nothing hidden it says how to hide something in the app. Elements are
       hidden only in the app; the page shows them again, and like any change, that waits for Save.
@@ -592,7 +605,7 @@ binary translation) on any device.
     <name>…" for a known app that isn't installed. Update all and Fix all have a list of their apps in
     place of all this (R2.4).
   - It shows each stage (drawing, building, signing, checking, installing; each on screen for at least
-    0.5 s), or the failure with the Error icon (R1.7).
+    0.5 s) with the marks of a search's steps (R3.2), or the failure with the Error icon (R1.7).
   - While it builds, only Cancel ends it: Back, Esc, a swipe and selecting outside do nothing. At any
     other step they do what its Cancel, Close or Done does.
   - While it builds, one row of buttons sits under the stages at every step, so the sheet or popup keeps

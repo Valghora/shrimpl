@@ -19,6 +19,9 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.KeyboardShortcutInfo
+import android.view.Menu
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -101,7 +104,14 @@ class AppOptionsPanel(
     private val source: OptionsSource,
     private val onDismiss: (AppOptionsPanel) -> Unit,
 ) {
-    private val dialog = ComponentDialog(activity, R.style.ThemeOverlay_Wrapper_Options)
+    private val dialog = object : ComponentDialog(activity, R.style.ThemeOverlay_Wrapper_Options) {
+        /** The shortcuts helper asks the window in front, which has the app's keys while it is open. */
+        override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
+            super.onProvideKeyboardShortcuts(data, menu, deviceId)
+            val search = KeyboardShortcutInfo(activity.getString(R.string.action_search), KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON)
+            data += KeyboardShortcutGroup(activity.getString(R.string.app_options), listOf(search))
+        }
+    }
 
     /** Fills the dialog's window: the space around a popup, a tap on which closes it. */
     private val root = FrameLayout(activity)
@@ -226,7 +236,7 @@ class AppOptionsPanel(
             WindowCompat.enableEdgeToEdge(it)
         }
         dialog.onBackPressedDispatcher.addCallback(dialog, backToCategories)
-        dialog.setOnKeyListener { _, _, event -> escEndsSearch(event) }
+        dialog.setOnKeyListener { _, _, event -> escEndsSearch(event) || goesToSearch(event) }
         dialog.setOnDismissListener {
             editor?.dismiss()
             backup?.dismiss()
@@ -580,6 +590,16 @@ class AppOptionsPanel(
             clearSearch()
         }
         return escEndedSearch.also { if (event.action == KeyEvent.ACTION_UP) escEndedSearch = false }
+    }
+
+    /** Ctrl+F goes to the search, from a category's settings back over the categories. A held key does once. */
+    private fun goesToSearch(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_F || !event.hasModifiers(KeyEvent.META_CTRL_ON)) return false
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            if (layout != OptionsLayout.TWO_PANES) showCategories()
+            searchField?.resume()
+        }
+        return true
     }
 
     /** Ends the search and typing in its field. */

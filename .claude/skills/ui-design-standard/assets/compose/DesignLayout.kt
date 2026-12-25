@@ -1,6 +1,7 @@
 package com.example.app.ui.design
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,11 +32,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
@@ -142,16 +145,21 @@ fun SheetOrPopup(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val color = MaterialTheme.colorScheme.surfaceContainer
+    val dismiss by rememberUpdatedState(onDismiss)
     if (popup) {
         Dialog(
             onDismissRequest = onDismiss,
             properties = DialogProperties(dismissible, dismissible, usePlatformDefaultWidth = false),
         ) {
-            Box(Modifier.fillMaxSize().safeDrawingPadding().padding(Sizes.popupMargin), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                // The dialog fills the window, so to Android no press is outside it.
+                if (dismissible) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { dismiss() } })
                 Surface(
                     shape = DesignShapes.Surface,
                     color = color,
                     modifier = Modifier
+                        .safeDrawingPadding()
+                        .padding(Sizes.popupMargin)
                         .widthIn(max = if (small) Sizes.smallPopupWidth else Sizes.popupWidth)
                         .fillMaxWidth()
                         .heightIn(max = Sizes.popupMaxHeight)

@@ -1,5 +1,6 @@
 package com.valghora.shrimpl
 
+import android.view.KeyEvent
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -55,8 +56,8 @@ class DialogDraftTest {
     private fun textFieldShows(text: String) =
         compose.onAllNodes(hasSetTextAction() and hasText(text), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
-    @Test
-    fun aDialogsTypedTextSurvivesRecreation() {
+    /** Opens the name's dialog and types [text] over the name. */
+    private fun typeAName(text: String) {
         // The seeded app isn't installed, so a tap does nothing (R2.2); its menu opens the edit page.
         compose.waitUntil(20_000) { compose.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription(context.getString(R.string.action_app_options, name)).performClick()
@@ -68,8 +69,12 @@ class DialogDraftTest {
 
         compose.onNodeWithText(context.getString(R.string.field_name)).performClick()
         compose.waitUntil(10_000) { textFieldShows(name) }
-        compose.onNode(hasSetTextAction() and hasText(name), useUnmergedTree = true).performTextReplacement("Half-typed name")
+        compose.onNode(hasSetTextAction() and hasText(name), useUnmergedTree = true).performTextReplacement(text)
+    }
 
+    @Test
+    fun aDialogsTypedTextSurvivesRecreation() {
+        typeAName("Half-typed name")
         compose.activityRule.scenario.recreate()
 
         compose.waitUntil(15_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
@@ -79,5 +84,14 @@ class DialogDraftTest {
         compose.onNodeWithText(context.getString(R.string.action_cancel)).performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
         assertEquals(name, runBlocking { container.store.get(appId) }?.profile?.name)
+    }
+
+    /** R3.3: Enter in the dialog's one field is Okay. */
+    @Test
+    fun enterInADialogsFieldIsOkay() {
+        typeAName("Renamed")
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+        compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Renamed").assertExists()
     }
 }

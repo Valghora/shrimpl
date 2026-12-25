@@ -194,8 +194,8 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
             // Only the sources scroll, so a message and Cancel stay in sight however many icon packs there are.
             Text(
                 stringResource(R.string.icon_choose_from),
-                Modifier.padding(start = 24.dp, end = 24.dp, bottom = 20.dp).asHeading(),
-                style = MaterialTheme.typography.titleMedium,
+                Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp).asHeading(),
+                style = MaterialTheme.typography.titleLarge,
             )
             FadingColumn(sheetColor(), Modifier.weight(1f, fill = false), padding = PaddingValues(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN)) { sources(focus.modifier) }
             MessageHost(messages, focus, showsShared = false, margin = MESSAGE_MARGIN)
@@ -217,7 +217,7 @@ private fun Source(label: String, onClick: () -> Unit, tinted: Boolean = true, i
         }
         Text(
             label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelLarge,
             textAlign = TextAlign.Center,
             maxLines = 2,
             modifier = Modifier.padding(top = 8.dp),

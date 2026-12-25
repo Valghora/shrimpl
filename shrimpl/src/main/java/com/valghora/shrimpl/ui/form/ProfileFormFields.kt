@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
 import com.valghora.shrimpl.R
@@ -237,12 +238,13 @@ private fun Setting(option: AppOption, settings: AppSettings) {
 }
 
 /**
- * Discovery's notes as dismissible notifications; a dismissed note stays hidden while the page is open.
+ * Discovery's notes as dismissible notifications, with [under] below each; a dismissed note stays hidden while the page
+ * is open.
  * A note with an address to open is the Google sign-in note (R3.3), worded here and given Open in
  * Chrome, or Open in browser when Chrome isn't installed; one of the page's [messages] says when there is no browser.
  */
 @Composable
-internal fun Notes(notes: List<Notice>, messages: MessageState) {
+internal fun Notes(notes: List<Notice>, messages: MessageState, under: Dp = 0.dp) {
     var dismissed by rememberSaveable(notes, stateSaver = NoticeSetSaver) { mutableStateOf(emptySet<Notice>()) }
     val context = LocalContext.current
     val chrome = remember(context) { Browser.hasChrome(context) }
@@ -260,7 +262,7 @@ internal fun Notes(notes: List<Notice>, messages: MessageState) {
                 if (address == null) note else note.copy(text = signInText),
                 presence,
                 onDismiss = { dismissed = dismissed + note },
-                modifier = Modifier.padding(top = 12.dp),
+                modifier = Modifier.padding(top = 12.dp, bottom = under),
                 action = address?.let {
                     openLabel to {
                         messages.clearError()
