@@ -44,6 +44,21 @@ class OptionsHintTest {
     }
 
     @Test
+    fun screenReadersSayTheHint() {
+        SessionPrefs(context).optionsHintSeen = false
+        try {
+            lateinit var scenario: ActivityScenario<MainActivity>
+            awaitSaid(context.getString(R.string.options_hint)) {
+                scenario = ActivityScenario.launch(MainActivity::class.java)
+                answerPermissionPrompt("^allow$", 5_000)
+            }
+            scenario.close()
+        } finally {
+            SessionPrefs(context).optionsHintSeen = true
+        }
+    }
+
+    @Test
     fun theHintIsAtTheBottomOfASmallWindowAndTheTopOfALargerOne() {
         SessionPrefs(context).optionsHintSeen = false
         try {

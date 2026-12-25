@@ -206,17 +206,22 @@ data class LiveChanges(
             }
         }
 
+        /**
+         * What an Undo has to change in an app that has [now], to bring back [before] once [applied] took its place:
+         * a setting changed since keeps its newer value.
+         */
+        fun undoing(before: Profile, applied: Profile, now: Profile): LiveChanges = between(now, between(applied, now).applyTo(before))
+
         /** What [encode] wrote, or no changes when [text] is null or isn't that. */
         fun decode(text: String?): LiveChanges = decodeChanges(text, serializer()) ?: LiveChanges()
     }
 }
 
 /**
- * The settings Shrimpl can change in an installed web app without a rebuild (docs/SHRIMPL_SPEC.md
- * R11.10): the header color, Dark mode, the hidden elements, and the edit page's Behavior and Power
- * sections without Stay connected. The app reads them from the profile while it runs, so it
- * takes new ones when it comes back to the front (docs/TEMPLATE_SPEC.md T5.9). Everything else lives in
- * the APK (its manifest, resources or the profile read once at start) and needs a rebuild.
+ * The settings Shrimpl can change in an installed web app without a rebuild (docs/SHRIMPL_SPEC.md R11.10): the edit
+ * page's Page, Blocking and Power sections without Stay connected. The app reads them from the profile while it runs,
+ * so it takes new ones when it comes back to the front (docs/TEMPLATE_SPEC.md T5.9). Everything else lives in the APK
+ * (its manifest, resources or the profile read once at start) and needs a rebuild.
  */
 data class LiveSettings(
     val userAgentMode: UaMode,

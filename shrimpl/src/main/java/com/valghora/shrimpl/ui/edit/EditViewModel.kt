@@ -3,6 +3,7 @@ package com.valghora.shrimpl.ui.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
+import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.install.InstallResult
@@ -10,6 +11,8 @@ import com.valghora.shrimpl.install.Installer
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.MessageState
+import com.valghora.shrimpl.ui.common.Tone
+import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.core.records.LiveSettings
 import com.valghora.shrimpl.core.records.SiteColors
 import com.valghora.shrimpl.core.records.WebAppDraft
@@ -27,6 +30,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /** A web app's settings page (docs/SHRIMPL_SPEC.md R2.3): edits rebuild and update in place. */
 class EditViewModel(private val container: AppContainer, val appId: String) : ViewModel() {
@@ -53,8 +57,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
      */
     val otherKey: StateFlow<Boolean> = _otherKey.asStateFlow()
 
-    /** The outcome of the last uninstall, shown once. */
-    /** What went wrong, such as an uninstall that failed. */
+    /** What went wrong, such as an uninstall that failed, shown over the page (R1.7). */
     val messages = MessageState()
 
     private val _removed = MutableStateFlow(false)
@@ -64,8 +67,6 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
      * say. The page closes.
      */
     val removed: StateFlow<Boolean> = _removed.asStateFlow()
-
-    /** Uninstall finished: offer to forget the web app too. */
 
     val build = BuildController(container, viewModelScope).apply {
         onInstalled = { saved ->
@@ -166,9 +167,15 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     fun saveLive() {
         val record = _record.value ?: return
         val profile = _draft.value?.form?.result()?.profile ?: return
-        val saved = record.copy(profile = profile, updatedAt = System.currentTimeMillis())
+        val changes = LiveChanges.between(record.profile, profile)
         viewModelScope.launch {
-            container.store.save(saved, emptyMap())
+            val saved = try {
+                container.store.update(appId) { it.copy(profile = changes.applyTo(it.profile), updatedAt = System.currentTimeMillis()) }
+            } catch (_: IOException) {
+                // Full storage, say. The edits stay on the page.
+                messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.edit_not_saved) })
+                return@launch
+            } ?: return@launch
             _record.value = saved
             _draft.value = draftOf(saved)
         }

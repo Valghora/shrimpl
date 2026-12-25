@@ -90,6 +90,28 @@ class RebuildPageTest {
         assertFalse("it came back", exists(title))
     }
 
+    /** The app's settings changed while the page was open, so its changes fit them no more. */
+    @Test
+    fun changesThatNoLongerFitTheAppSaySo() {
+        openRebuild(RebuildChanges(startUrl = "https://example.example/start"))
+        await(string(R.string.rebuild_title, "Example"))
+        val profile = TestApps.example.profile.copy(startUrl = "https://example.org/", internalDomains = listOf("example.org"))
+        runBlocking { app.container.store.save(TestApps.example.copy(profile = profile), emptyMap()) }
+        click(R.string.action_rebuild)
+        await(string(R.string.rebuild_page_outdated, "Example"))
+        assertFalse("the page stayed", exists(string(R.string.rebuild_title, "Example")))
+        assertEquals(profile, app.container.store.get(TestApps.example.appId)?.profile)
+    }
+
+    @Test
+    fun anAppRemovedFromTheListMeanwhileSaysSo() {
+        openRebuild()
+        await(string(R.string.rebuild_title, "Example"))
+        runBlocking { app.container.store.delete(TestApps.example.appId) }
+        click(R.string.action_rebuild)
+        await(string(R.string.edit_missing))
+    }
+
     @Test
     fun aFailedRebuildSaysTheAppKeepsItsVersionAndItsChanges() {
         rename("fail Example")

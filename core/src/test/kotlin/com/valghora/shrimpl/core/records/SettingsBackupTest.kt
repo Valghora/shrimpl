@@ -107,9 +107,26 @@ class SettingsBackupTest {
         listOf("", "not JSON", "[]", "{}", """{"format":"other","version":1,"apps":[]}""", """{"format":"shrimpl-settings","apps":[]}""", """{"format":"shrimpl-settings","version":1}""")
             .forEach { assertEquals(it, none, SettingsBackup.read(it)) }
         assertEquals("a cut file", none, SettingsBackup.read(SettingsBackup.write(listOf(AppBackup.of(built))).dropLast(20)))
-        assertEquals("a value no setting has", none, SettingsBackup.read("""{"format":"shrimpl-settings","version":1,"apps":[{"appId":"example","live":{"headerMode":"plaid"}}]}"""))
+        assertEquals("a value of another kind", none, SettingsBackup.read("""{"format":"shrimpl-settings","version":1,"apps":[{"appId":"example","live":{"headerMode":{}}}]}"""))
         assertEquals(SettingsBackup.Result.TooNew, SettingsBackup.read("""{"format":"shrimpl-settings","version":2,"apps":"later"}"""))
         assertEquals("a setting added later is skipped", listOf(AppBackup("example")), read("""{"format":"shrimpl-settings","version":1,"apps":[{"appId":"example","later":1}]}""").apps)
+    }
+
+    /** One choice this version doesn't know is left out; the rest of the app's settings and the other apps come back. */
+    @Test
+    fun aChoiceThisVersionDoesntKnowStaysAsItIs() {
+        val file = read(
+            """{"format":"shrimpl-settings","version":1,"apps":[
+                {"appId":"example","live":{"headerMode":"plaid","darkMode":"dark","adBlocking":"later"},"rebuild":{"allowCamera":true}},
+                {"appId":"other"}]}""",
+        )
+        assertEquals(listOf(AppBackup("example", LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(allowCamera = true)), AppBackup("other")), file.apps)
+    }
+
+    @Test
+    fun aByteOrderMarkIsSkipped() {
+        val text = SettingsBackup.write(listOf(AppBackup.of(changed)))
+        assertEquals(SettingsBackup.read(text), SettingsBackup.read("\uFEFF$text".byteInputStream()))
     }
 
     @Test
@@ -119,6 +136,7 @@ class SettingsBackupTest {
             RebuildChanges(startUrl = "javascript:alert(1)"),
             RebuildChanges(startUrl = "https://elsewhere.example/"),
             RebuildChanges(minWindowDp = WindowSize(1, 1)),
+            RebuildChanges(internalDomains = listOf("example.com") + List(200) { "a$it.example" }),
         )
         invalid.forEach { assertNull(it.toString(), AppBackup("example", rebuild = it).planFor(built)) }
         assertNull(AppBackup("example", live = LiveChanges(headerColor = "red")).planFor(built))

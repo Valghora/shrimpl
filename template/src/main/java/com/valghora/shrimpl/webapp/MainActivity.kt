@@ -81,7 +81,6 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.CaptureChoice
 import com.valghora.shrimpl.core.DesktopSessionController
@@ -2009,11 +2008,6 @@ class MainActivity : AppCompatActivity() {
 
         /** How long another menu has to open before the app shows its own (T5.5); longer than the page takes to answer. */
         const val PRESS_MENU_WAIT_MS = 600L
-
-        /** The Ad blocking menu's values, in order (T5.8): Off, Standard, Strict. */
-        val AD_BLOCKING_LEVELS = listOf(AdBlocking.OFF, AdBlocking.ADS, AdBlocking.ADS_AND_TRACKERS)
-        /** Site layout's values in App options, in the order Shrimpl's edit page lists them (T5.8). */
-        val SITE_LAYOUTS = listOf(UaMode.DESKTOP, UaMode.MOBILE)
 
         const val WAKE_SCRIPT =
             "window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'));"

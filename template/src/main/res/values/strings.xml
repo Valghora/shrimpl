@@ -67,6 +67,7 @@
     <string name="rebuild_waiting">Waiting for rebuild</string>
     <string name="action_rebuild_count">Rebuild (%1$d)</string>
     <string name="action_discard">Discard</string>
+    <string name="rebuild_discarded">Changes discarded</string>
     <string name="rebuild_fix_settings">Fix the highlighted settings first</string>
     <string name="rebuild_needs_shrimpl">Shrimpl is required but isn\'t installed</string>
     <string name="rebuild_no_shrimpl_page">Shrimpl can\'t open this app\'s settings</string>
@@ -79,7 +80,7 @@
     <string name="backup_multiple_apps">Multiple apps</string>
     <string name="backup_shrimpl">Shrimpl</string>
     <string name="backup_import">Import</string>
-    <string name="backup_import_detail">App will wait to be rebuilt manually if needed</string>
+    <string name="backup_import_detail">If needed, rebuild later in Settings</string>
     <string name="backup_rebuild">Rebuild</string>
     <string name="backup_rebuild_detail">App will automatically be rebuilt if needed</string>
     <string name="backup_saved">Settings backed up</string>
@@ -91,7 +92,7 @@
     <string name="backup_too_new">Update this app to use this backup</string>
     <string name="backup_other_app">This app isn\'t in this backup</string>
     <string name="page_loading">Loading</string>
-    <string name="options_hint">Right-click or long-press to access app settings from the context menu.</string>
+    <string name="options_hint">Right-click or long-press to access app settings from the context menu</string>
     <string name="options_hint_okay">Okay</string>
     <!-- Site layout is a menu, as on Shrimpl's edit page: its description says what the selected layout does (R1.6). -->
     <string name="option_site_layout">Site layout</string>

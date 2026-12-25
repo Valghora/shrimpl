@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
@@ -24,6 +25,7 @@ import com.valghora.shrimpl.core.records.LiveSettings
 import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.WebAppRecord
 import java.io.FileNotFoundException
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -53,8 +55,8 @@ class AppOptionsProvider : ContentProvider() {
      */
     private fun liveSettings(extras: Bundle?): Bundle? {
         val context = context ?: return null
-        val record = callerRecord(context.container.store.records.value)?.heard(extras) ?: return null
-        save(record)
+        val caller = callerRecord(context.container.store.records.value) ?: return null
+        val record = update(caller) { it.heard(extras) } ?: caller
         val settings = LiveSettings.of(record.profile)
         return Bundle().apply {
             putString(AppOptionsSync.KEY_USER_AGENT_MODE, settings.userAgentMode.name)
@@ -100,8 +102,7 @@ class AppOptionsProvider : ContentProvider() {
     /** Saves the panel's changes to the caller's record (R11.9). */
     private fun saveOptions(extras: Bundle): Bundle? {
         val context = context ?: return null
-        val store = context.container.store
-        val record = callerRecord(store.records.value)?.heard(extras) ?: return saved(false)
+        val caller = callerRecord(context.container.store.records.value) ?: return saved(false)
         val changes = LiveChanges(
             userAgentMode = extras.flag(AppOptionsSync.KEY_DESKTOP_SITE)?.let { if (it) UaMode.DESKTOP else UaMode.MOBILE },
             headerMode = extras.choice<HeaderMode>(AppOptionsSync.KEY_HEADER_MODE),
@@ -115,18 +116,27 @@ class AppOptionsProvider : ContentProvider() {
             // T5.10: decode keeps only entries the app could have made, so a caller can't store anything else.
             hiddenElements = extras.getString(AppOptionsSync.KEY_HIDDEN_ELEMENTS)?.let(HiddenElements::decode),
         )
-        val profile = changes.applyTo(record.profile)
-        save(if (profile == record.profile) record else record.copy(profile = profile, updatedAt = System.currentTimeMillis()))
-        return saved(true)
+        val kept = update(caller) { record ->
+            val heard = record.heard(extras)
+            val profile = changes.applyTo(heard.profile)
+            if (profile == heard.profile) heard else heard.copy(profile = profile, updatedAt = System.currentTimeMillis())
+        }
+        return saved(kept != null)
     }
 
     /**
-     * Saves [record] if it changed. On a binder thread: blocking it for one small atomic write is fine, and the web
-     * app waits off its main thread.
+     * Saves what [change] makes of the record of [caller], and returns it; null when it can't be written, as with
+     * full storage: an exception here would end Shrimpl. On a binder thread: blocking it for one small atomic
+     * write is fine, and the web app waits off its main thread.
      */
-    private fun save(record: WebAppRecord) {
-        val store = context?.container?.store ?: return
-        if (record != store.get(record.appId)) runBlocking { store.save(record, emptyMap()) }
+    private fun update(caller: WebAppRecord, change: (WebAppRecord) -> WebAppRecord): WebAppRecord? {
+        val store = context?.container?.store ?: return null
+        return try {
+            runBlocking { store.update(caller.appId, change = change) }
+        } catch (e: IOException) {
+            Log.w(TAG, "Can't save what ${caller.appId} sent: ${e.message}")
+            null
+        }
     }
 
     /** This record with what the app says waits for a rebuild in it (R11.12); an app from before it says so says nothing. */
@@ -138,8 +148,8 @@ class AppOptionsProvider : ContentProvider() {
     /** The page to back up or restore several apps or Shrimpl on (R11.12), which tells the caller nothing about the others. */
     private fun backupScreen(extras: Bundle?): Bundle? {
         val context = context ?: return null
-        val record = callerRecord(context.container.store.records.value)?.heard(extras) ?: return null
-        save(record)
+        val record = callerRecord(context.container.store.records.value) ?: return null
+        update(record) { it.heard(extras) }
         fun asked(key: String) = extras?.getBoolean(key) == true
         return screen(context, AppScreen.Backup(record.appId, asked(AppOptionsSync.KEY_RESTORE), asked(AppOptionsSync.KEY_SHRIMPL)))
     }
@@ -198,4 +208,8 @@ class AppOptionsProvider : ContentProvider() {
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
 
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
+
+    private companion object {
+        const val TAG = "Shrimpl"
+    }
 }

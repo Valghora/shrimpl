@@ -6,6 +6,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
 import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -201,6 +202,18 @@ fun withAnimatorScale(scale: Int, block: () -> Unit) {
     } finally {
         device.executeShellCommand(if (before == "null") "settings delete $setting" else "settings put $setting $before")
     }
+}
+
+/**
+ * Runs [act] and waits until screen readers are told of [text]: a change in a polite live region that holds it
+ * (docs/TEMPLATE_SPEC.md T3.5). What a region comes with when it appears is no change, and isn't said.
+ */
+fun awaitSaid(text: String, act: () -> Unit) {
+    val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    automation.executeAndWaitForEvent(act, { event ->
+        val source = if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) event.source else null
+        source?.liveRegion == View.ACCESSIBILITY_LIVE_REGION_POLITE && source.findAccessibilityNodeInfosByText(text).isNotEmpty()
+    }, 30_000)
 }
 
 /** Polls [condition] until it holds, failing with a message naming [what] after [timeoutMs]. */

@@ -18,6 +18,7 @@ import com.valghora.shrimpl.data.SigningKeyStore
 import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.MessageState
+import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.update.UpdateResult
 import com.valghora.shrimpl.update.UpdateStatus
@@ -92,6 +93,12 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     private fun done(text: String, stays: Boolean = false) = AppMessage(Tone.SUCCESS, stays) { text }
 
     private fun failed(e: Exception) = AppMessage.error(e.message ?: e.javaClass.simpleName)
+
+    /** This device has no app that picks files, so there is nowhere to export to or import from. */
+    fun noPicker() {
+        takeExportPassword()?.fill('\u0000')
+        messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.no_file_picker) })
+    }
 
     /** A backup that holds a different key while web apps exist: the user must confirm (R5.2). */
     private val _pendingRestore = MutableStateFlow<SigningKey?>(null)

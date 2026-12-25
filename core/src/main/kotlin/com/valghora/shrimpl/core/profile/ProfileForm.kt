@@ -62,6 +62,7 @@ data class ProfileForm(
             internalDomains = pick { it.internalDomains },
             userAgentMode = pick { it.userAgentMode },
             headerMode = pick { it.headerMode },
+            headerColor = pick { it.headerColor },
             darkMode = pick { it.darkMode },
             pullToRefresh = pick { it.pullToRefresh },
             adBlocking = pick { it.adBlocking },

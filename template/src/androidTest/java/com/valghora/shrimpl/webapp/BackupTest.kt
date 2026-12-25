@@ -2,6 +2,7 @@ package com.valghora.shrimpl.webapp
 
 import android.graphics.Color
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.inspector.WindowInspector
@@ -17,6 +18,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.google.android.material.button.MaterialButton
+import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
@@ -134,14 +136,19 @@ class BackupTest {
     fun importAppliesTheLiveSettingsAndUndoTakesItBack() = withProfile(WebApp.profile.copy(darkMode = DarkMode.LIGHT)) {
         prefs.waiting = RebuildChanges(name = "Waited before")
         val before = WebApp.profile
-        app.backups.restore(AppBackup(appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(allowCamera = !before.allowCamera)), rebuild = false)
+        val live = LiveChanges(darkMode = DarkMode.DARK, adBlocking = AdBlocking.entries.first { it != before.adBlocking })
+        app.backups.restore(AppBackup(appId, live, RebuildChanges(allowCamera = !before.allowCamera)), rebuild = false)
         assertEquals(DarkMode.DARK, WebApp.profile.darkMode)
         assertEquals("the backup doesn't replace what waited", RebuildChanges(allowCamera = !before.allowCamera), prefs.waiting)
         assertTrue("Shrimpl was asked to rebuild", app.opened.isEmpty())
 
+        // Changes made while the message shows aren't the restore's, so they stay.
+        val newer = AdBlocking.entries.first { it != before.adBlocking && it != live.adBlocking }
+        app.change(LiveChanges(adBlocking = newer))
+        prefs.waiting = prefs.waiting.copy(stayConnected = !before.stayConnected)
         requireNotNull(app.message) { "nothing said it was restored" }.onAction()
-        assertEquals(before, WebApp.profile)
-        assertEquals(RebuildChanges(name = "Waited before"), prefs.waiting)
+        assertEquals(before.copy(adBlocking = newer), WebApp.profile)
+        assertEquals(RebuildChanges(name = "Waited before", stayConnected = !before.stayConnected), prefs.waiting)
     }
 
     @Test
@@ -284,10 +291,25 @@ class BackupTest {
         return at.toList()
     }
 
+    /** Where Cancel stays: the window's first frames can come before the navigation bar's inset, which lifts it. */
+    private fun cancelAtRest(): List<Int> {
+        var at = cancelAt()
+        var since = SystemClock.uptimeMillis()
+        awaitUntil("Cancel to come to rest", 5_000) {
+            val now = cancelAt()
+            if (now != at) {
+                at = now
+                since = SystemClock.uptimeMillis()
+            }
+            SystemClock.uptimeMillis() - since > 500
+        }
+        return at
+    }
+
     private fun assertStepsSlide(width: Int, height: Int) = withOptions(width, height) { _, _ ->
         click(R.string.backup_title)
         heightOf(string(R.string.backup_title))
-        val cancel = cancelAt()
+        val cancel = cancelAtRest()
         withAnimatorScale(10) {
             // UiDevice waits for the window to be still, so the clicks here are the views' own.
             instrumentation.runOnMainSync { requireNotNull(shown { it.isClickable && it.contentDescription == string(R.string.backup_save) }).performClick() }

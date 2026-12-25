@@ -118,8 +118,9 @@ class AppBackups(private val context: Context, private val prefs: SessionPrefs, 
         }
         app.tell(AppMessage(context.getString(R.string.backup_restored), MessageTone.SUCCESS, R.string.action_undo) {
             // A choice never made before can't be unmade, so Undo makes it as the page behaved.
-            app.change(LiveChanges.between(plan.applied, before.copy(pullToRefresh = before.pullToRefresh ?: pulled.takeIf { changes.pullToRefresh != null })))
-            prefs.waiting = waited
+            val behaved = before.copy(pullToRefresh = before.pullToRefresh ?: pulled.takeIf { changes.pullToRefresh != null })
+            app.change(LiveChanges.undoing(behaved, plan.applied, now = WebApp.profile))
+            prefs.waiting = waited.undoing(replaced = plan.waiting, now = prefs.waiting, built = before)
             app.refresh()
         })
     }

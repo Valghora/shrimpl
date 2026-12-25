@@ -69,7 +69,7 @@ data object CreateKey : NavKey
 data object SettingsKey : NavKey
 
 /**
- * Navigation 3 with Material's list-detail scene strategy (adaptive skill step 4): "My Web Apps" is
+ * Navigation 3 with Material's list-detail scene strategy (adaptive skill step 4): "My Apps" is
  * the list pane, and a web app's settings, a new web app or Shrimpl's settings the detail pane, side
  * by side when the window has room and one at a time otherwise. Each entry gets its own saved state
  * and ViewModels. [pages]: what keyboard shortcuts (R1.1, Tier 2 Keyboard_Shortcuts), notifications and

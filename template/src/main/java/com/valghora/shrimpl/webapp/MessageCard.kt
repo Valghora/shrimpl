@@ -9,6 +9,7 @@ import android.view.accessibility.AccessibilityManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.graphics.toColorInt
@@ -50,7 +51,10 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
             val width = MeasureSpec.getSize(widthMeasureSpec).coerceAtMost(maxWidthDp?.let { OptionRows.dp(context, it) } ?: Int.MAX_VALUE)
             super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.getMode(widthMeasureSpec)), heightMeasureSpec)
         }
-    }.apply { isVisible = false }
+    }.apply {
+        isVisible = false
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
 
     private val leave = Runnable(::dismiss)
 
@@ -58,8 +62,11 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
     fun show(message: AppMessage) {
         view.removeCallbacks(leave)
         view.removeAllViews()
-        view.addView(card(message))
+        val words = OptionRows.text(context, "", com.google.android.material.R.attr.textAppearanceBodyMedium)
+        view.addView(card(message, words))
         view.isVisible = true
+        // A screen reader hears a change in a live region, not what one comes with, so the text comes last.
+        words.text = message.text
         if (!message.stays) view.postDelayed(leave, time(message))
         onChange(message)
     }
@@ -78,7 +85,8 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
         return context.getSystemService(AccessibilityManager::class.java).getRecommendedTimeoutMillis(usual, content).toLong()
     }
 
-    private fun card(message: AppMessage) = LinearLayout(context).apply {
+    /** The card of [message], with [words] for its text. */
+    private fun card(message: AppMessage, words: TextView) = LinearLayout(context).apply {
         fun dp(value: Int) = OptionRows.dp(context, value)
         val (container, content) = colors(message.tone)
         orientation = LinearLayout.HORIZONTAL
@@ -100,10 +108,7 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
             LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(12) },
         )
         addView(
-            OptionRows.text(context, message.text, com.google.android.material.R.attr.textAppearanceBodyMedium).apply {
-                setTextColor(content)
-                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            },
+            words.apply { setTextColor(content) },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
         message.action?.let { label ->

@@ -73,6 +73,7 @@
     <string name="discovery_icon">Searching for icon</string>
 
     <!-- Edit page -->
+    <string name="edit_not_saved">The settings couldn\'t be saved</string>
     <string name="edit_missing">This app is no longer in Shrimpl</string>
     <string name="edit_other_key">This app was signed with a different key. Saving or fixing it uninstalls it, then rebuilds it with your current key. Its settings are kept, but not its site data.</string>
     <string name="edit_not_installed">This app isn\'t installed. Reinstall it from the menu, or remove it.</string>
@@ -187,7 +188,8 @@
     <!-- The rebuild page a web app opens from its Settings (R11.11); %1$s is the app. Its first step waits for the user. -->
     <string name="stage_confirmation">Confirmation</string>
     <string name="rebuild_page_text">Save your work in %1$s. It closes for the rebuild and opens again when the rebuild is done.</string>
-    <string name="rebuild_page_failed">%1$s keeps its earlier version, and your changes are still waiting in its Settings.</string>
+    <string name="rebuild_page_failed">%1$s keeps its earlier version, and your changes are still waiting in its Settings</string>
+    <string name="rebuild_page_outdated">These changes no longer fit %1$s. Check them in its Settings.</string>
     <string name="stage_uninstalling">Uninstalling</string>
     <string name="action_fix">Fix</string>
     <string name="action_fix_all">Fix all</string>
@@ -217,15 +219,26 @@
         <item quantity="other">Restore %1$d apps</item>
     </plurals>
     <string name="backup_import">Import</string>
-    <string name="backup_import_detail">Apps will wait to be rebuilt manually if needed</string>
+    <string name="backup_import_detail">If needed, rebuild later in each app\'s Settings</string>
     <string name="backup_rebuild_detail">Apps will automatically be rebuilt if needed</string>
-    <string name="backup_import_detail_one">App will wait to be rebuilt manually if needed</string>
+    <string name="backup_import_detail_one">If needed, rebuild later in the app\'s Settings</string>
     <string name="backup_rebuild_detail_one">App will automatically be rebuilt if needed</string>
     <plurals name="backup_rebuild_count">
         <item quantity="one">Rebuild %1$d app?</item>
         <item quantity="other">Rebuild %1$d apps?</item>
     </plurals>
-    <string name="backup_rebuild_text">You are about to rebuild one or more applications simultaneously. If the apps are open, they will be closed and reinstalled with your desired settings. Ensure that you do not have any unsaved work in any currently open apps before proceeding.</string>
+    <plurals name="backup_rebuild_text">
+        <item quantity="one">The app closes while it is rebuilt. Save your work in it first.</item>
+        <item quantity="other">Open apps close while they are rebuilt. Save your work in them first.</item>
+    </plurals>
+    <plurals name="backup_rebuild_asks">
+        <item quantity="one">Android asks you to allow the update.</item>
+        <item quantity="other">Android asks you to allow each update.</item>
+    </plurals>
+    <plurals name="backup_needs_fix">
+        <item quantity="one">%1$d app needs Fix first, so its changes wait.</item>
+        <item quantity="other">%1$d apps need Fix first, so their changes wait.</item>
+    </plurals>
     <string name="backup_none_in_file">None of the apps in this backup are installed</string>
     <string name="backup_none_installed">None of your apps are installed</string>
     <plurals name="backup_saved">
@@ -236,6 +249,7 @@
         <item quantity="one">Settings of %1$d app restored</item>
         <item quantity="other">Settings of %1$d apps restored</item>
     </plurals>
+    <string name="backup_restore_stopped">Settings restored for %1$d of %2$d. This device may be out of storage.</string>
     <string name="backup_shrimpl_saved">Shrimpl settings backed up</string>
     <string name="backup_shrimpl_restored">Shrimpl settings restored</string>
     <string name="backup_not_saved">The backup couldn\'t be saved</string>
@@ -379,6 +393,8 @@
     <string name="icon_choose_from">Choose an icon from</string>
     <string name="icon_source_photos">Photos</string>
     <string name="icon_source_files">Files</string>
+    <string name="no_file_picker">This device has no app to pick files with</string>
+    <string name="icon_pack_missing">This icon pack is no longer installed</string>
     <string name="icon_unreadable">This image can\'t be used as an icon</string>
     <string name="tooltip_new_web_app">New app (Ctrl+N)</string>
     <!-- What TalkBack says about a step of building an app or searching a site. -->

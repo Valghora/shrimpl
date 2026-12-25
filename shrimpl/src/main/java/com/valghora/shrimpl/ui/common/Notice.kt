@@ -94,14 +94,14 @@ data class Notice(val kind: Kind, val text: String, val openInBrowser: String? =
 }
 
 /**
- * A notification card (docs/SHRIMPL_SPEC.md R3.3): the kind's icon and text, an optional [action]
- * button (such as Open settings), and Dismiss when [onDismiss] is set. A one-paragraph note that fits
- * on one line beside Dismiss keeps it on that line, so short notes stay one line tall; otherwise the
- * buttons sit in a row under the text, 12 dp from it and from the card's bottom, Dismiss inset as far
- * from the card's end as the text is from its start. Below 480 dp [action] sits under the start of
- * the text; from 480 dp it sits beside Dismiss, so the buttons stay together on wide cards. A dismissable card also goes when swiped left or right; the Dismiss
- * button is the way for keyboards, mice and accessibility services. [onDismiss] runs once the card has
- * shrunk away.
+ * A notification card (docs/SHRIMPL_SPEC.md R3.3): the kind's icon and text, an optional [action] button (such as
+ * Open settings), and Dismiss when [onDismiss] is set. A one-paragraph note that fits on one line beside Dismiss
+ * keeps it on that line, so short notes stay one line tall; otherwise the buttons sit in a row under the text, 12 dp
+ * from it and from the card's bottom, Dismiss inset as far from the card's end as the text is from its start. Below
+ * 480 dp [action] sits under the start of the text; from 480 dp it sits beside Dismiss, so the buttons stay together
+ * on wide cards. Where both don't fit on one line, as with larger text on a phone, Dismiss goes under [action]. A
+ * dismissable card also goes when swiped left or right; the Dismiss button is the way for keyboards, mice and
+ * accessibility services. [onDismiss] runs once the card has shrunk away.
  */
 @Composable
 fun NoticeCard(
@@ -174,9 +174,10 @@ private fun NoticeContent(notice: Notice, modifier: Modifier, onDismiss: (() -> 
         val (pillBackground, roundedBackground) = slots[4].single() to slots[5].single()
         val width = constraints.maxWidth
         val icon = iconSlot.single().measure(Constraints())
-        val dismiss = dismissSlot.singleOrNull()?.measure(Constraints())
-        val actionButton = actionSlot.singleOrNull()?.measure(Constraints())
         val textStart = SIDE.roundToPx() + icon.width + GAP.roundToPx()
+        val buttonRoom = Constraints(maxWidth = (width - textStart - INLINE_END.roundToPx()).coerceAtLeast(0))
+        val dismiss = dismissSlot.singleOrNull()?.measure(buttonRoom)
+        val actionButton = actionSlot.singleOrNull()?.measure(buttonRoom)
         val text = textSlot.single()
         val inlineRoom = width - textStart - INLINE_END.roundToPx() - (dismiss?.width ?: 0) - GAP.roundToPx()
         val inline = dismiss != null && actionButton == null && paragraphs.size == 1 && text.maxIntrinsicWidth(Constraints.Infinity) <= inlineRoom
@@ -202,18 +203,22 @@ private fun NoticeContent(notice: Notice, modifier: Modifier, onDismiss: (() -> 
             // the label, so the touch area overlaps the space around it (and can reach the edge).
             val labelInset = (buttonsHeight - labelLine.roundToPx()) / 2
             val buttonsTop = textBottom + LABEL_SPACE.roundToPx() - labelInset
-            val contentBottom = if (buttonsHeight > 0) buttonsTop + labelInset + labelLine.roundToPx() + LABEL_SPACE.roundToPx() else textBottom + VERTICAL.roundToPx()
-            val height = maxOf(contentBottom, VERTICAL.roundToPx() * 2 + ICON_TOP.roundToPx() + icon.height)
             // The icon column's width (icon and gap) mirrored at the end.
-            val dismissX = width - SIDE.roundToPx() - (icon.width + GAP.roundToPx()) - (dismiss?.width ?: 0)
+            val dismissEnd = width - SIDE.roundToPx() - (icon.width + GAP.roundToPx()) - (dismiss?.width ?: 0)
             // Narrow: the action under the start of the text. Wide: beside Dismiss, so the two stay together.
-            val actionX = if (width < WIDE_NOTICE.roundToPx() || dismiss == null) textStart else dismissX - BUTTON_GAP.roundToPx() - (actionButton?.width ?: 0)
+            val actionStart = if (width < WIDE_NOTICE.roundToPx() || dismiss == null) textStart else dismissEnd - BUTTON_GAP.roundToPx() - (actionButton?.width ?: 0)
+            val stacked = actionButton != null && dismiss != null && (actionStart < textStart || actionStart + actionButton.width > dismissEnd)
+            val actionX = if (stacked) textStart else actionStart
+            val dismissX = if (stacked) textStart else dismissEnd
+            val dismissTop = if (stacked) buttonsTop + buttonsHeight else buttonsTop
+            val contentBottom = if (buttonsHeight > 0) dismissTop + labelInset + labelLine.roundToPx() + LABEL_SPACE.roundToPx() else textBottom + VERTICAL.roundToPx()
+            val height = maxOf(contentBottom, VERTICAL.roundToPx() * 2 + ICON_TOP.roundToPx() + icon.height)
             layout(width, height) {
                 roundedBackground.measure(Constraints.fixed(width, height)).place(0, 0)
                 icon.place(SIDE.roundToPx(), VERTICAL.roundToPx() + ICON_TOP.roundToPx())
                 placedText.place(textStart, textTop)
                 actionButton?.place(actionX, buttonsTop)
-                dismiss?.place(dismissX, buttonsTop)
+                dismiss?.place(dismissX, dismissTop)
             }
         }
     }

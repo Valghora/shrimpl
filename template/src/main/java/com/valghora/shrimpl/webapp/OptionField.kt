@@ -104,7 +104,7 @@ internal class OptionSearchField(private val context: Context, @AttrRes fill: In
         }
         button.setOnClickListener {
             clear()
-            // The button is off now, and would leave keyboard focus nowhere.
+            // For the next search to be typed.
             pill.edit.requestFocus()
         }
         showButton()
@@ -121,20 +121,22 @@ internal class OptionSearchField(private val context: Context, @AttrRes fill: In
         button.isEnabled = !empty
     }
 
+    /** Empties the field. That turns the button off, whose keyboard focus would go to the window's first control. */
     fun clear() {
+        if (button.isFocused) pill.edit.requestFocus()
         pill.text = ""
     }
 
-    /** Takes focus back with the cursor after the text, once this field replaced the one typed in. */
+    /** Takes focus with the cursor after the text, from what is about to go away or a field this one replaced. */
     fun resume() {
         pill.edit.requestFocus()
         pill.edit.setSelection(pill.text.length)
     }
 
-    /** Ends typing: gives up focus and hides the keyboard. */
+    /** Ends typing: hides the keyboard, and gives up focus unless the window's first control would get it. */
     fun leave() {
         hideKeyboard()
-        pill.edit.clearFocus()
+        if (pill.edit.isInTouchMode) pill.edit.clearFocus()
     }
 
     private fun hideKeyboard() {

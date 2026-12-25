@@ -2,16 +2,21 @@ package com.valghora.shrimpl.ui
 
 import android.hardware.input.InputManager
 import android.view.InputDevice
+import android.view.KeyEvent
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -20,11 +25,15 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.adblock.HiddenElement
@@ -153,6 +162,91 @@ class EditChangesTest {
         back()
         assertTrue("Back left the page", exists(string(R.string.section_power)))
         assertFalse(exists(string(R.string.settings_search_empty)))
+    }
+
+    /** R1.1: Esc clears the search and leaves the page as it is; with nothing to clear it does nothing. */
+    @Test
+    fun escClearsTheSearchFirst() {
+        openSquoosh()
+        val field = compose.onNode(hasSetTextAction())
+        field.performClick()
+        field.performTextReplacement("zzz")
+        assertTrue(exists(string(R.string.settings_search_empty)))
+        field.performKeyInput { pressKey(Key.Escape) }
+        compose.waitForIdle()
+        assertFalse(exists(string(R.string.settings_search_empty)))
+        assertTrue("Esc left the page", exists(string(R.string.section_power)))
+        field.assertIsFocused()
+        field.performKeyInput { pressKey(Key.Escape) }
+        compose.waitForIdle()
+        assertTrue("a second Esc left the page", exists(string(R.string.section_power)))
+    }
+
+    /** Ends a search with [end] while [from] has keyboard focus. */
+    private fun endSearch(from: SemanticsMatcher, end: () -> Unit) {
+        // Settings take keyboard focus only out of touch mode, which a window is in from its start.
+        scenario.close()
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        scenario = ActivityScenario.launch(ShrimplActivity::class.java)
+        compose.awaitHome()
+        openSquoosh()
+        search.requestFocus()
+        search.performTextReplacement(string(R.string.field_camera).lowercase())
+        compose.onNode(from).requestFocus().assertIsFocused()
+        end()
+        compose.waitForIdle()
+        assertTrue("the search goes on", exists(string(R.string.section_power)))
+    }
+
+    private val search get() = compose.onNode(hasSetTextAction())
+
+    /** R2.3: what has keyboard focus goes away with the search, and the search field takes the focus, not the app list. */
+    private fun assertTheSearchKeepsFocus(from: SemanticsMatcher, end: () -> Unit) {
+        endSearch(from, end)
+        search.assertIsFocused()
+    }
+
+    private fun press(key: Int) {
+        scenario.onActivity { TestApps.press(it.window, key) }
+    }
+
+    private val settingFound get() = hasClickAction() and hasText(string(R.string.field_camera))
+
+    @Test
+    fun escOnASettingFoundKeepsFocusInTheSearch() = assertTheSearchKeepsFocus(settingFound) { press(KeyEvent.KEYCODE_ESCAPE) }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun besideTheListEscKeepsFocusInTheSearch() = assertTheSearchKeepsFocus(settingFound) { press(KeyEvent.KEYCODE_ESCAPE) }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun besideTheListBackKeepsFocusInTheSearch() = assertTheSearchKeepsFocus(settingFound, ::back)
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun clearKeepsFocusInTheSearch() = assertTheSearchKeepsFocus(hasContentDescription(string(R.string.action_clear))) { press(KeyEvent.KEYCODE_ENTER) }
+
+    /** R2.3: keyboard focus never changes panes, so Back leaves it in the app list. */
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun backLeavesFocusInTheAppList() {
+        val inTheList = hasContentDescription(string(R.string.settings_title))
+        endSearch(inTheList, ::back)
+        compose.onNode(inTheList).assertIsFocused()
+    }
+
+    /** R2.3: by touch, a search that ends leaves its field alone, whose focus would open the on-screen keyboard. */
+    @Test
+    fun clearByTouchLeavesTheSearchWithoutFocus() {
+        openSquoosh()
+        search.performTextReplacement(string(R.string.field_camera).lowercase())
+        scenario.recreate()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.field_camera)) }
+        compose.onNodeWithContentDescription(string(R.string.action_clear)).performClick()
+        compose.waitForIdle()
+        assertTrue("the search goes on", exists(string(R.string.section_power)))
+        search.assertIsNotFocused()
     }
 
     /** R2.3: saving with something to fix in another category opens that category, where the setting says what is wrong. */

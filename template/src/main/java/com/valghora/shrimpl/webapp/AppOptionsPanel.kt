@@ -19,6 +19,7 @@ import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -76,8 +77,8 @@ interface OptionsSource {
     /** How many changes wait for a rebuild that can be asked for now. */
     val waiting: Int
 
-    /** Forgets every waiting change. */
-    fun discard()
+    /** Forgets every waiting change, and gives what takes that back. */
+    fun discard(): () -> Unit
 
     /** Opens Shrimpl's rebuild page with the waiting changes. */
     fun rebuild()
@@ -140,6 +141,9 @@ class AppOptionsPanel(
     /** What the search field over the categories holds, kept through a resize. */
     private var query = ""
     private val searching get() = query.isNotBlank()
+
+    /** Esc is held down and has cleared the search. */
+    private var escEndedSearch = false
 
     /** That field, while the categories show, and what it finds. */
     private var searchField: OptionSearchField? = null
@@ -217,6 +221,7 @@ class AppOptionsPanel(
             WindowCompat.enableEdgeToEdge(it)
         }
         dialog.onBackPressedDispatcher.addCallback(dialog, backToCategories)
+        dialog.setOnKeyListener { _, _, event -> escEndsSearch(event) }
         dialog.setOnDismissListener {
             editor?.dismiss()
             backup?.dismiss()
@@ -565,9 +570,28 @@ class AppOptionsPanel(
         }
     }
 
-    /** Clears the search, which brings back what was there before it. */
+    /** Esc clears a search first; its release is kept from the dialog too, which would close at it. */
+    private fun escEndsSearch(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_ESCAPE) return false
+        if (event.action == KeyEvent.ACTION_DOWN && query.isNotEmpty()) {
+            escEndedSearch = true
+            clearSearch()
+        }
+        return escEndedSearch.also { if (event.action == KeyEvent.ACTION_UP) escEndedSearch = false }
+    }
+
+    /** Ends the search and typing in its field. */
     private fun endSearch() {
         searchField?.leave()
+        clearSearch()
+    }
+
+    /**
+     * Clears the search, which brings back what was there before it. What it found goes away, and keyboard focus in
+     * it would go to the window's first control, so the field takes it.
+     */
+    private fun clearSearch() {
+        if ((settingsPane ?: results?.view)?.hasFocus() == true) searchField?.resume()
         searchField?.clear()
     }
 
@@ -849,8 +873,12 @@ class AppOptionsPanel(
             addView(MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
                 setText(R.string.action_discard)
                 setOnClickListener {
-                    source.discard()
+                    val undo = source.discard()
                     refresh()
+                    tell(AppMessage(context.getString(R.string.rebuild_discarded), MessageTone.SUCCESS, R.string.action_undo) {
+                        undo()
+                        refresh()
+                    })
                 }
             })
             addView(rebuild, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {

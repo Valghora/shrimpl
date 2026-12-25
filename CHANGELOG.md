@@ -52,6 +52,13 @@
 - Tooltips of the buttons at the top open below them, clear of the window's title bar.
 - The address and search steps of a new app line up with its title.
 - Buttons on colored messages show a background when you point at or press them.
+- Buttons on colored messages no longer overlap when text is large.
+- A setting changed in an app while Shrimpl rebuilds it is no longer lost.
+- My Apps no longer shows every app as not installed for a moment as it opens.
+- My Apps opens at the top of the list.
+- Shrimpl no longer closes when a device has no app to pick files with.
+- Esc closes the sheets that open from the bottom in small windows.
+- Screen readers say the hint on how to open an app's Settings. Update your apps to get this.
 
 ## 1.7.0
 

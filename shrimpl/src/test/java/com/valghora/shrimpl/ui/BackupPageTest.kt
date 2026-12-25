@@ -2,27 +2,30 @@ package com.valghora.shrimpl.ui
 
 import android.app.Activity
 import android.content.Intent
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageInfo
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.net.Uri
+import android.view.KeyEvent
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentDialog
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ActivityScenario
 import com.valghora.shrimpl.R
@@ -106,15 +109,7 @@ class BackupPageTest {
     /** Saves and installs [count] more apps. */
     private fun install(count: Int) {
         TestApps.saveMany(count)
-        app.container.store.records.value.filter { it.profile.name.startsWith("Filler") }.forEach { record ->
-            shadowOf(app.packageManager).installPackage(
-                PackageInfo().apply {
-                    packageName = record.packageName
-                    applicationInfo = ApplicationInfo().apply { packageName = record.packageName }
-                },
-            )
-            shadowOf(app.packageManager).setApplicationIcon(record.packageName, ColorDrawable(Color.RED))
-        }
+        app.container.store.records.value.filter { it.profile.name.startsWith("Filler") }.forEach(TestApps::install)
     }
 
     /** Answers the file picker Shrimpl opened, which asked for [action], with [file], or with nothing when it is null. */
@@ -404,19 +399,26 @@ class BackupPageTest {
 
     @Test
     fun aRebuildAsksFirstAndCancelChangesNothing() {
+        TestApps.sign(TestApps.example)
+        val before = example
         restoreFrom(backup())
         await(string(R.string.backup_next, 1))
         click(string(R.string.backup_next, 1))
         await(string(R.string.action_rebuild))
         click(string(R.string.action_rebuild))
         await(plural(R.plurals.backup_rebuild_count, 1))
+        back()
+        await(string(R.string.backup_import))
+        click(string(R.string.action_rebuild))
+        await(plural(R.plurals.backup_rebuild_count, 1))
         click(string(R.string.action_cancel))
         compose.waitUntil(TIMEOUT_MS) { !exists(plural(R.plurals.backup_rebuild_count, 1)) }
-        assertEquals(TestApps.example, example)
+        assertEquals(before, example)
     }
 
     @Test
     fun aRebuildRestoresTheSettingsThenBuildsTheApps() {
+        TestApps.sign(TestApps.example)
         // The tag plays the build back (R13).
         update { it.copy(profile = it.profile.copy(name = "update Example")) }
         restoreFrom(backup())
@@ -586,10 +588,82 @@ class BackupPageTest {
     @Config(qualifiers = "w1280dp-h800dp")
     fun theBackGestureMovesAPopupsStep() = assertTheBackGestureMovesTheStep()
 
+    // ----- Closing (R1.3) -----
+
+    /** Opens the question whose settings, the page's second step, in a popup. */
+    private fun openSecondStep() {
+        openFromBar(edit = false)
+        click(string(R.string.backup_title))
+        await(string(R.string.backup_apps))
+    }
+
+    private fun assertClosed() = compose.waitUntil(TIMEOUT_MS) { !exists(string(R.string.backup_apps)) && !exists(string(R.string.backup_or_restore)) }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun backGoesOneStepBackInAPopupAndClosesTheFirst() {
+        openSecondStep()
+        fun systemBack() = compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        systemBack()
+        await(string(R.string.backup_or_restore))
+        systemBack()
+        assertClosed()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun escClosesAPopupFromAnyStep() = assertEscCloses()
+
+    @Test
+    fun escClosesASheetFromAnyStep() = assertEscCloses()
+
+    private fun assertEscCloses() {
+        openSecondStep()
+        compose.runOnUiThread { TestApps.press(requireNotNull(ShadowDialog.getLatestDialog().window), KeyEvent.KEYCODE_ESCAPE) }
+        assertClosed()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun selectingOutsideAPopupClosesItFromAnyStep() {
+        openSecondStep()
+        compose.onNode(isRoot() and hasAnyDescendant(hasText(string(R.string.backup_apps)))).performTouchInput { click(Offset(8f, 200f)) }
+        assertClosed()
+    }
+
+    // ----- File pickers -----
+
+    @Test
+    fun aDoubleTapOnBackupOpensOnePicker() {
+        open(restore = false)
+        await(string(R.string.backup_save_count, 1))
+        val button = compose.onNode(hasText(string(R.string.backup_save_count, 1)) and hasClickAction())
+        button.performClick()
+        button.performClick()
+        pick(Intent.ACTION_CREATE_DOCUMENT, null)
+        requireNotNull(scenario).onActivity { assertNull("a second picker opened", shadowOf(it).nextStartedActivityForResult) }
+        // With no place picked the list stays, and its button works again.
+        button.performClick()
+        pick(Intent.ACTION_CREATE_DOCUMENT, null)
+    }
+
+    @Test
+    fun aDeviceWithoutAPickerSaysSo() {
+        shadowOf(app).checkActivities(true)
+        open(restore = false)
+        await(string(R.string.backup_save_count, 1))
+        click(string(R.string.backup_save_count, 1))
+        await(string(R.string.no_file_picker))
+        assertFalse("the page stayed", exists(string(R.string.backup_select_all)))
+    }
+
     // ----- Sizes (docs/WINDOW_SIZES.md) -----
 
     /** Walks a restore of Example and asserts every step but the list has the height of the first. */
     private fun assertStepsHaveOneHeight(): Float {
+        TestApps.sign(TestApps.example)
+        restoreFrom(backup())
+        await(string(R.string.backup_next, 1))
         click(string(R.string.backup_next, 1))
         await(string(R.string.backup_import))
         val height = height(string(R.string.backup_import))
@@ -601,8 +675,6 @@ class BackupPageTest {
 
     @Test
     fun everyStepOfASheetButTheListHasOneHeight() {
-        restoreFrom(backup())
-        await(string(R.string.backup_next, 1))
         val height = assertStepsHaveOneHeight()
         assertEquals("the web apps' sheet is as tall", STEP_SHEET_HEIGHT, height, 1f)
     }
@@ -628,6 +700,40 @@ class BackupPageTest {
     @Config(qualifiers = "w1280dp-h800dp")
     fun theQuestionsPopupHasOneHeight() = assertQuestionsHaveOneHeight(STEP_POPUP_HEIGHT.value)
 
+    /** Every step on a small phone at twice the text size: what it offers can be scrolled to and Cancel stays in the window. */
+    @Test
+    @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
+    fun everyStepWorksAtTwiceTheTextSize() {
+        fun assertReachable(vararg labels: String) {
+            labels.forEach { label ->
+                val row = hasText(label) and hasClickAction() and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))
+                if (compose.onAllNodes(row and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()) compose.onNode(row).performScrollTo()
+                compose.onNode(row).assertIsDisplayed()
+            }
+            val cancel = cancel()
+            assertTrue("Cancel is outside the window ($cancel)", cancel.top >= 0f && cancel.bottom <= 640f && cancel.right <= 360f)
+        }
+        // At this size Home's notice about the signing key takes the whole window, and the apps under it aren't laid out.
+        app.container.settings.dismissKeyNotice(setOf(TestApps.example.appId))
+        openFromBar(edit = true)
+        assertReachable(string(R.string.backup_title), string(R.string.backup_restore_title))
+        click(string(R.string.backup_title))
+        await(string(R.string.backup_this_app))
+        assertReachable(string(R.string.backup_this_app), string(R.string.backup_multiple_apps), string(R.string.backup_shrimpl))
+        scenario?.close()
+
+        TestApps.sign(TestApps.example)
+        restoreFrom(backup())
+        await(string(R.string.backup_next, 1))
+        assertReachable("Example", string(R.string.backup_next, 1))
+        click(string(R.string.backup_next, 1))
+        await(string(R.string.backup_import))
+        assertReachable(string(R.string.backup_import), string(R.string.action_rebuild))
+        click(string(R.string.action_rebuild))
+        await(plural(R.plurals.backup_rebuild_count, 1))
+        assertReachable(string(R.string.action_rebuild))
+    }
+
     @Test
     @Config(qualifiers = "w891dp-h411dp")
     fun aShortWindowsSheetFitsIt() {
@@ -651,9 +757,10 @@ class BackupPageTest {
     @Test
     @Config(qualifiers = "w600dp-h900dp")
     fun fromTheMediumWidthItIsAPopupOfTwoHeights() {
-        restoreFrom(backup())
-        await(string(R.string.backup_next, 1))
+        open(restore = false)
+        await(string(R.string.backup_select_all))
         assertEquals(LIST_POPUP_HEIGHT.value, height(string(R.string.backup_select_all)), 0.5f)
+        scenario?.close()
         val height = assertStepsHaveOneHeight()
         assertEquals("the web apps' popup is as tall", STEP_POPUP_HEIGHT.value, height, 0.5f)
     }

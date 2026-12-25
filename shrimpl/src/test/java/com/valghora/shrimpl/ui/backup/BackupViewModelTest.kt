@@ -1,0 +1,165 @@
+package com.valghora.shrimpl.ui.backup
+
+import android.net.Uri
+import android.os.Looper
+import androidx.lifecycle.SavedStateHandle
+import com.valghora.shrimpl.R
+import com.valghora.shrimpl.core.DarkMode
+import com.valghora.shrimpl.core.records.AppBackup
+import com.valghora.shrimpl.core.records.LiveChanges
+import com.valghora.shrimpl.core.records.RebuildChanges
+import com.valghora.shrimpl.core.records.SettingsBackup
+import com.valghora.shrimpl.ui.TestApps
+import com.valghora.shrimpl.ui.common.Tone
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.io.ByteArrayInputStream
+
+/**
+ * The backup page's state without the page (docs/SHRIMPL_SPEC.md R11.12): writes that fail, answers that come late,
+ * apps that need Fix, and Shrimpl's process ending.
+ */
+@RunWith(RobolectricTestRunner::class)
+class BackupViewModelTest {
+    private val app get() = TestApps.app
+    private val file = Uri.parse("content://documents/backup")
+    private val saved = SavedStateHandle()
+    private val model by lazy { BackupViewModel(app.container, app.contentResolver, saved) }
+
+    /** Example and Squoosh are both installed, and the file makes both dark and lets both use the camera. */
+    @Before
+    fun setUp() {
+        TestApps.save()
+        TestApps.install(TestApps.squoosh)
+        val backup = SettingsBackup.write(
+            listOf(TestApps.example, TestApps.squoosh).map { AppBackup(it.appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(allowCamera = true)) },
+        )
+        shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(backup.toByteArray()) }
+    }
+
+    private fun idle(times: Int = 1) = repeat(times) {
+        shadowOf(Looper.getMainLooper()).idle()
+        Thread.sleep(10)
+    }
+
+    private fun await(what: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!condition()) {
+            check(System.currentTimeMillis() < deadline) { "timed out: $what" }
+            idle()
+        }
+    }
+
+    private fun record(id: String) = requireNotNull(app.container.store.get(id))
+
+    private fun messageText() = model.messages.current?.text?.invoke(app.resources)
+
+    /** Opens a restore of the file, up to what to do with both apps. */
+    private fun restoreBoth(model: BackupViewModel = this.model) {
+        model.open(restore = true, shrimpl = false)
+        model.picked(file)
+        await("the list") { model.steps.value.lastOrNull() is BackupStep.Apps }
+        model.next()
+        await("what to do") { model.steps.value.last() is BackupStep.Restore }
+    }
+
+    @Test
+    fun aRestoreThatCantBeWrittenStopsAndSaysHowFarItGot() {
+        TestApps.failWrites(TestApps.squoosh)
+        restoreBoth()
+        model.restore(rebuild = false)
+        await("the message") { model.messages.current != null }
+        assertEquals(Tone.ERROR, model.messages.current?.tone)
+        assertEquals(TestApps.string(R.string.backup_restore_stopped, 1, 2), messageText())
+        assertEquals(DarkMode.DARK, record("example").profile.darkMode)
+        assertEquals(TestApps.squoosh, record("squoosh"))
+    }
+
+    /** R11.7: an app signed with another key can only be fixed, so the rebuild leaves it out and says so. */
+    @Test
+    fun appsThatNeedFixAreLeftOutOfTheRebuild() {
+        TestApps.sign(TestApps.example)
+        restoreBoth()
+        model.restore(rebuild = true)
+        await("the question") { model.steps.value.last() is BackupStep.Rebuild }
+        assertEquals(BackupStep.Rebuild(count = 1, needFix = 1, asks = true), model.steps.value.last())
+    }
+
+    @Test
+    fun withOnlyAppsThatNeedFixTheSettingsAreRestoredAndNothingIsBuilt() {
+        TestApps.sign()
+        restoreBoth()
+        model.restore(rebuild = true)
+        await("the message") { model.messages.current != null }
+        val restored = app.resources.getQuantityString(R.plurals.backup_restored, 2, 2)
+        assertEquals("$restored. ${app.resources.getQuantityString(R.plurals.backup_needs_fix, 2, 2)}", messageText())
+        assertNull("a build started", model.build.state.value)
+        assertEquals("the change waits", RebuildChanges(allowCamera = true), record("example").waiting)
+    }
+
+    /** The step waiting for the apps was left before they were read. */
+    @Test
+    fun aListThatComesLateDoesntMoveThePage() {
+        model.start(appId = null)
+        model.choose(restore = false)
+        model.chooseWhich(BackupOf.APPS)
+        model.back()
+        idle(times = 50)
+        assertEquals(listOf(BackupStep.Start), model.steps.value)
+    }
+
+    @Test
+    fun aFileThatIsReadLateDoesntTouchThePageOpenedAfter() {
+        model.open(restore = true, shrimpl = true)
+        model.picked(file)
+        model.start(appId = null)
+        idle(times = 50)
+        assertEquals(listOf(BackupStep.Start), model.steps.value)
+        assertNull("the file has no Shrimpl settings, but nobody waits for it", model.messages.current)
+    }
+
+    @Test
+    fun onePickerIsOpenAtATime() = runBlocking {
+        fun asked() = runBlocking { withTimeoutOrNull(200) { model.pickNewFile.first() } }
+        model.open(restore = false, shrimpl = false)
+        await("the list") { model.steps.value.lastOrNull() is BackupStep.Apps }
+        model.backUp()
+        assertNotNull(asked())
+        model.backUp()
+        assertNull("a second picker", asked())
+        model.save(null)
+        model.backUp()
+        assertNotNull("after the first closed", asked())
+        model.cancel()
+        model.open(restore = false, shrimpl = true)
+        assertNotNull("a page opened anew asks again", asked())
+    }
+
+    /** Shrimpl's process ends on the last step: a new one reads the file again and shows the same steps. */
+    @Test
+    fun everyStepComesBackAfterShrimplsProcessEnds() {
+        TestApps.sign(TestApps.example, TestApps.squoosh)
+        restoreBoth()
+        model.select(setOf("squoosh"))
+        model.restore(rebuild = true)
+        await("the question") { model.steps.value.last() is BackupStep.Rebuild }
+
+        val restored = BackupViewModel(app.container, app.contentResolver, SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) }))
+        await("the same steps") { restored.steps.value.isNotEmpty() }
+        fun said(steps: List<BackupStep>) = steps.map { if (it is BackupStep.Apps) it.apps.map(BackupStep.App::appId) to it.selected else it }
+        assertEquals(said(model.steps.value), said(restored.steps.value))
+        assertEquals(BackupStep.Rebuild(count = 1, needFix = 0, asks = true), restored.steps.value.last())
+        assertTrue(restored.back())
+        await("one step back") { restored.steps.value.last() is BackupStep.Restore }
+    }
+}

@@ -48,6 +48,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -143,7 +144,7 @@ import com.valghora.shrimpl.ui.icons.rememberIconLayers
 import com.valghora.shrimpl.ui.theme.AppShapes
 
 /**
- * "My Web Apps" (docs/SHRIMPL_SPEC.md R2), the list pane of the list-detail layout. The list flows
+ * "My Apps" (docs/SHRIMPL_SPEC.md R2), the list pane of the list-detail layout. The list flows
  * into columns on wide windows (adaptive skill step 5), and each web app has a context menu on
  * right-click or long press (Tier 2 Context_Menus).
  */
@@ -254,7 +255,7 @@ fun HomeScreen(
             if (records.isEmpty()) Box(Modifier.fillMaxSize()) {
                 HomeEmptyState(inPane, padding)
                 updateNotice(Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding() + 8.dp).padding(horizontal = 16.dp))
-            } else {
+            } else if (apps.looked.isNotEmpty()) {
                 // R2.2: uninstalled apps sit at the bottom (in rows, under a "Not installed" label), each
                 // group in name order.
                 val (present, absent) = apps.byInstalled
@@ -267,6 +268,7 @@ fun HomeScreen(
                     tiles = tiles,
                     present = present,
                     absent = absent,
+                    notice = if (updates.notice != null) UPDATE_NOTICE else OTHER_KEY_NOTICE.takeIf { showKeyNotice },
                     notices = { inset ->
                         if (updates.notice != null) {
                             item(key = UPDATE_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = UPDATE_NOTICE) {
@@ -341,8 +343,8 @@ fun HomeScreen(
 /**
  * The apps as rows or [tiles] (R2.1, R2.6): [notices] first, across the grid, then the [present]
  * (installed) apps and the [absent] ones; in rows the absent ones sit under a "Not installed" label.
- * [notices] gets the grid's side inset, so a notice can keep 16 dp from the window's edges. The apps fade out
- * across the last [fade] of the window, if any.
+ * [notices] gets the grid's side inset, so a notice can keep 16 dp from the window's edges, and [notice] is the
+ * key of the first of them, if any. The apps fade out across the last [fade] of the window, if any.
  */
 @Composable
 private fun HomeGrid(
@@ -352,6 +354,7 @@ private fun HomeGrid(
     tiles: Boolean,
     present: List<WebAppRecord>,
     absent: List<WebAppRecord>,
+    notice: String?,
     notices: LazyGridScope.(inset: Dp) -> Unit,
     item: @Composable (WebAppRecord) -> Unit,
 ) {
@@ -359,6 +362,14 @@ private fun HomeGrid(
     // Tiles sit 12 dp in from the sides; rows run edge to edge with their own inset.
     val gridInset = if (tiles) TILE_INSET else 0.dp
     val mediumWidth = isMediumWidth()
+    // A grid holds on to the item at its top when another comes in above it, which would hide a notice that
+    // turns up later. A list that wasn't scrolled stays at its top instead.
+    val first = notice ?: (present.firstOrNull() ?: absent.firstOrNull())?.appId
+    val lastFirst = remember { arrayOf(first) }
+    SideEffect {
+        if (first != lastFirst[0] && !state.canScrollBackward) state.requestScrollToItem(0)
+        lastFirst[0] = first
+    }
     Box(Modifier.fillMaxSize()) {
         ScrollsClearOf(fade) {
             LazyVerticalGrid(

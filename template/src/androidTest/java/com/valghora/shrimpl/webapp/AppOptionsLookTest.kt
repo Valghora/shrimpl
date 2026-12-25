@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.webapp
 
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -41,7 +42,7 @@ class AppOptionsLookTest {
         override val appName = "Name of the app"
         override fun categories() = categories
         override val waiting = 0
-        override fun discard() = Unit
+        override fun discard(): () -> Unit = {}
         override fun rebuild() = Unit
         override val backups = object : BackupActions {
             override val appName = "Name of the app"
@@ -194,6 +195,56 @@ class AppOptionsLookTest {
             row("First") != null
         }
     }
+
+    /** T5.8: Esc clears a search, then closes App options. */
+    @Test
+    fun escClearsTheSearchFirst() = withOptions(411, 891) { _, _ ->
+        type("something")
+        awaitRow("Other, Says something else")
+        device.pressKeyCode(KeyEvent.KEYCODE_ESCAPE)
+        awaitRow("First")
+        instrumentation.waitForIdleSync()
+        assertNotNull("Esc closed App options too", row("First"))
+        device.pressKeyCode(KeyEvent.KEYCODE_ESCAPE)
+        awaitUntil("a second Esc to close App options", 10_000) { row("First") == null }
+    }
+
+    /**
+     * T5.8: the search field takes the keyboard focus [from] the setting found, which goes away with the search, or
+     * Clear, which is turned off.
+     */
+    private fun assertFocusStaysInTheSearch(width: Int, height: Int, key: Int, from: String = "Other, Says something else") = withOptions(width, height) { _, _ ->
+        instrumentation.setInTouchMode(false)
+        try {
+            awaitUntil("the window to leave touch mode", 10_000) { find { it.isInTouchMode } == null }
+            type("something")
+            awaitRow("Other, Says something else")
+            val focus = awaitRow(from)
+            instrumentation.runOnMainSync { assertTrue("\"$from\" takes no focus", focus.requestFocus()) }
+            device.pressKeyCode(key)
+            awaitUntil("the search to end", 10_000) { row("Other, Says something else") == null }
+            instrumentation.waitForIdleSync()
+            val focused = find { it.isFocused }
+            assertTrue("the focus went to $focused", focused is EditText)
+        } finally {
+            instrumentation.resetInTouchMode()
+        }
+    }
+
+    @Test
+    fun escKeepsFocusInTheSearchOfAPhone() = assertFocusStaysInTheSearch(411, 891, KeyEvent.KEYCODE_ESCAPE)
+
+    @Test
+    fun backKeepsFocusInTheSearchOfAPhone() = assertFocusStaysInTheSearch(411, 891, KeyEvent.KEYCODE_BACK)
+
+    @Test
+    fun escKeepsFocusInTheSearchWithTwoPanes() = assertFocusStaysInTheSearch(1280, 1000, KeyEvent.KEYCODE_ESCAPE)
+
+    @Test
+    fun escOnClearKeepsFocusInTheSearchOfAPhone() = assertFocusStaysInTheSearch(411, 891, KeyEvent.KEYCODE_ESCAPE, string(R.string.action_clear))
+
+    @Test
+    fun backOnClearKeepsFocusInTheSearchWithTwoPanes() = assertFocusStaysInTheSearch(1280, 1000, KeyEvent.KEYCODE_BACK, string(R.string.action_clear))
 
     @Test
     fun withTwoPanesASearchShowsBesideTheCategoriesAndStaysThroughAResize() = withOptions(1280, 1000) { scenario, panel ->

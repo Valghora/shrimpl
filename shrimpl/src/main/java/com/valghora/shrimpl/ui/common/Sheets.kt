@@ -1,5 +1,7 @@
 package com.valghora.shrimpl.ui.common
 
+import android.view.KeyEvent
+import android.view.View
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -33,9 +35,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,6 +52,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -55,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.valghora.shrimpl.ui.theme.AppShapes
+import kotlinx.coroutines.launch
 
 // Bottom sheets and the popups that stand in for them beside two panes (docs/SHRIMPL_SPEC.md R1.1, R1.3).
 // [showsPopups] picks between them; the sizes and their reasons are in docs/WINDOW_SIZES.md. Whatever a
@@ -92,6 +98,8 @@ fun FullSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val gap = isMediumWidth() && isMediumHeight()
+    val scope = rememberCoroutineScope()
+    val latestOnDismiss by rememberUpdatedState(onDismiss)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -104,9 +112,40 @@ fun FullSheet(
         // The sheet never reaches the bars at the top, so it leaves no room for them inside.
         contentWindowInsets = { BottomSheetDefaults.standardWindowInsets },
     ) {
+        if (dismissible) OnEsc {
+            scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) latestOnDismiss() }
+        }
         val density = LocalDensity.current
         val reserved = WindowInsets.safeDrawing.getTop(density) + if (gap) with(density) { SHEET_TOP_GAP.roundToPx() } else 0
         Column(Modifier.reserveHeight(reserved), content = content)
+    }
+}
+
+/**
+ * Runs [onEsc] when an Esc that nothing in this window took is released, wherever the focus is. Material's sheet
+ * ignores the key, which closes Compose's own dialogs then too.
+ *
+ * Invariant: only the release of an Esc pressed here runs it. A key still held once the sheet is gone would go to the
+ * page under it, and a release alone comes from a press that a tooltip took or that began before this showed.
+ */
+@Composable
+private fun OnEsc(onEsc: () -> Unit) {
+    val view = LocalView.current
+    val latest by rememberUpdatedState(onEsc)
+    DisposableEffect(view) {
+        var pressed = false
+        val listener = View.OnUnhandledKeyEventListener { _, event ->
+            val esc = event.keyCode == KeyEvent.KEYCODE_ESCAPE
+            if (esc && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                pressed = true
+            } else if (esc && event.action == KeyEvent.ACTION_UP) {
+                if (pressed && !event.isCanceled) latest()
+                pressed = false
+            }
+            esc
+        }
+        view.addOnUnhandledKeyEventListener(listener)
+        onDispose { view.removeOnUnhandledKeyEventListener(listener) }
     }
 }
 

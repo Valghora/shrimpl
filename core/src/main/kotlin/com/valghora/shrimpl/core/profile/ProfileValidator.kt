@@ -21,6 +21,9 @@ object ProfileValidator {
     private const val MIN_WINDOW_DP = 200
     private const val MAX_WINDOW_DP = 10000
 
+    /** Far more than any app needs; without a limit, a backup from anywhere (R11.12) could bring any number. */
+    private const val MAX_DOMAINS = 200
+
     /** Every problem with [profile], by field; empty when it can be built. */
     fun validate(profile: Profile): List<FieldError> {
         val errors = mutableListOf<FieldError>()
@@ -37,7 +40,8 @@ object ProfileValidator {
             if (!APP_ID.matches(appId)) error("appId", "must be lowercase letters and digits, starting with a letter")
 
             if (internalDomains.isEmpty()) error("internalDomains", "must list at least one domain")
-            internalDomains.filterNot(HOST::matches).forEach {
+            if (internalDomains.size > MAX_DOMAINS) error("internalDomains", "must list at most $MAX_DOMAINS domains")
+            internalDomains.take(MAX_DOMAINS).filterNot(HOST::matches).forEach {
                 error("internalDomains", "'$it' must be a bare lowercase hostname (no scheme, port or path)")
             }
             oauthDomains.filterNot(HOST::matches).forEach {

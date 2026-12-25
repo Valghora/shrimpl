@@ -165,9 +165,9 @@ class BuildController(private val container: AppContainer, private val scope: Co
     /**
      * Update all (R2.4): builds [requests] one after another. A failure doesn't stop the rest; the
      * sheet ends with what was updated and what failed. Only "Install unknown apps" pauses the run,
-     * which [retry] then resumes.
+     * which [retry] then resumes. [installer] is as in [start].
      */
-    fun startAll(requests: List<BuildRequest>) = startBatch(requests.map { BatchItem(it, uninstallFirst = false) })
+    fun startAll(requests: List<BuildRequest>, installer: Installer? = null) = startBatch(requests.map { BatchItem(it, uninstallFirst = false) }, installer)
 
     /**
      * Fix and Fix all (R11.7): for each app signed with another key, uninstalls the installed copy,

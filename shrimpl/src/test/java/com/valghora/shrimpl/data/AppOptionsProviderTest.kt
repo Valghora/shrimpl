@@ -9,6 +9,7 @@ import android.content.pm.SigningInfo
 import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import com.valghora.shrimpl.ShrimplActivity
+import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.records.AppOptionsSync
@@ -125,6 +126,18 @@ class AppOptionsProviderTest {
         assertEquals(HeaderMode.CUSTOM.name, answer.getString(AppOptionsSync.KEY_HEADER_MODE))
         assertEquals(saved.headerColor, answer.getString(AppOptionsSync.KEY_HEADER_COLOR))
         assertEquals("an app from when the menu was a setting would take no answer", true, answer.getBoolean(AppOptionsSync.KEY_LINK_MENU))
+    }
+
+    /** R11.9: with full storage the app hears that nothing was saved, and Shrimpl goes on. */
+    @Test
+    fun aChangeThatCantBeWrittenIsNotSaved() = asExample {
+        TestApps.failWrites(TestApps.example)
+        val change = Bundle().apply { putString(AppOptionsSync.KEY_DARK_MODE, DarkMode.DARK.name) }
+        assertEquals(false, provider.call(AppOptionsSync.METHOD, null, change)?.getBoolean(AppOptionsSync.KEY_SAVED))
+        assertEquals(TestApps.example.profile, record().profile)
+        val waiting = Bundle().apply { putString(AppOptionsSync.KEY_CHANGES, RebuildChanges(name = "Another").encode()) }
+        val answer = provider.call(AppOptionsSync.METHOD_SETTINGS, null, waiting)
+        assertEquals("the settings it has", TestApps.example.profile.darkMode.name, answer?.getString(AppOptionsSync.KEY_DARK_MODE))
     }
 
     /** R11.12: the page to back up or restore several apps on, which holds what waits in the app that opens it. */

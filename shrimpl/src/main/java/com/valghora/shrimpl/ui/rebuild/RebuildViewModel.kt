@@ -1,20 +1,24 @@
 package com.valghora.shrimpl.ui.rebuild
 
+import android.content.res.Resources
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
+import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.core.profile.ProfileValidator
 import com.valghora.shrimpl.core.records.RebuildChanges
+import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.BuildState
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
+import com.valghora.shrimpl.ui.common.Tone
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -34,10 +38,15 @@ class RebuildViewModel(private val container: AppContainer, private val saved: S
         building ?: appId?.let(container.store::get)?.let { BuildState.Confirming(it.profile.name) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private val _left = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _left = Channel<Unit>(Channel.CONFLATED)
 
     /** The page closed without a rebuild: the app it was opened from comes back. */
-    val left: SharedFlow<Unit> = _left.asSharedFlow()
+    val left: Flow<Unit> = _left.receiveAsFlow()
+
+    private val _refused = Channel<AppMessage>(Channel.CONFLATED)
+
+    /** Rebuild was selected, but the changes no longer fit the app: why, for the screen under the page, which closed. */
+    val refused: Flow<AppMessage> = _refused.receiveAsFlow()
 
     init {
         // A build that ends with nothing to show was cancelled, here or on the installer's screen, or its failure was
@@ -61,10 +70,13 @@ class RebuildViewModel(private val container: AppContainer, private val saved: S
 
     /** Rebuild was selected: builds the app with the changes. */
     fun confirm() {
-        val record = asked.value?.let(container.store::get) ?: return leave()
+        val appId = asked.value ?: return
+        val record = container.store.get(appId) ?: return refuse { it.getString(R.string.edit_missing) }
         val profile = RebuildChanges.decode(saved[KEY_CHANGES])?.applyTo(record.profile)
         // The provider checked them (R11.11); the record can have changed since.
-        if (profile == null || ProfileValidator.validate(profile).isNotEmpty()) return leave()
+        if (profile == null || ProfileValidator.validate(profile).isNotEmpty()) {
+            return refuse { it.getString(R.string.rebuild_page_outdated, record.profile.name) }
+        }
         build.start(BuildRequest(profile, record.iconOptions, newImages = emptyMap(), existing = record))
     }
 
@@ -81,7 +93,12 @@ class RebuildViewModel(private val container: AppContainer, private val saved: S
         // finished() already closed it: the app is open.
         if (asked.value == null) return
         saved[KEY_APP] = null
-        _left.tryEmit(Unit)
+        _left.trySend(Unit)
+    }
+
+    private fun refuse(why: (Resources) -> String) {
+        saved[KEY_APP] = null
+        _refused.trySend(AppMessage(Tone.ERROR, text = why))
     }
 
     private companion object {

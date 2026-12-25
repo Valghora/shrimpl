@@ -131,9 +131,16 @@ class WebAppFactory(
             return when (val result = installer.install(built.apk)) {
                 InstallResult.Success -> {
                     val now = System.currentTimeMillis()
-                    val record = request.existing?.installed(profile, request.icons, buildNumber, template.version, built.signerFingerprint, now)
-                        ?: WebAppRecord.create(profile, request.icons, template.version, built.signerFingerprint, now, request.siteColors)
-                    store.save(record, request.newImages)
+                    val before = request.existing
+                    val record = if (before == null) {
+                        WebAppRecord.create(profile, request.icons, template.version, built.signerFingerprint, now, request.siteColors)
+                            .also { store.save(it, request.newImages) }
+                    } else {
+                        fun installed(record: WebAppRecord) =
+                            record.installed(profile, request.icons, buildNumber, template.version, built.signerFingerprint, now, before.profile)
+                        // Removed from the list during the build, it is installed all the same, so it is listed again.
+                        store.update(before.appId, request.newImages, ::installed) ?: installed(before).also { store.save(it, request.newImages) }
+                    }
                     BuildOutcome.Installed(record)
                 }
                 InstallResult.NeedsUnknownSources -> BuildOutcome.NeedsUnknownSources

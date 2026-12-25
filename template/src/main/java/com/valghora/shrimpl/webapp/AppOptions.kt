@@ -70,8 +70,10 @@ class AppOptions(private val context: Context, private val prefs: SessionPrefs, 
 
     override val waiting: Int get() = if (app.shrimplInstalled) prefs.waiting.options.size else 0
 
-    override fun discard() {
+    override fun discard(): () -> Unit {
+        val discarded = prefs.waiting
         prefs.waiting = RebuildChanges()
+        return { prefs.waiting = discarded.undoing(replaced = RebuildChanges(), now = prefs.waiting, built = profile) }
     }
 
     override fun rebuild() {

@@ -51,6 +51,19 @@ class WebAppStore(context: Context) {
         writes.withLock { saveLocked(record, images) }
     }
 
+    /**
+     * Saves what [change] makes of [appId]'s record as it is by then, with [images] as [save] does, and returns it;
+     * null when there is no such record. A record read earlier may have changed since, by an app's own call or a build
+     * that ended, so whoever changes a part of one does it here, where nothing comes between reading and saving.
+     */
+    suspend fun update(appId: String, images: Map<String, ByteArray> = emptyMap(), change: (WebAppRecord) -> WebAppRecord): WebAppRecord? =
+        withContext(Dispatchers.IO) {
+            writes.withLock {
+                val record = get(appId) ?: return@withLock null
+                change(record).also { if (it != record || images.isNotEmpty()) saveLocked(it, images) }
+            }
+        }
+
     private fun saveLocked(record: WebAppRecord, images: Map<String, ByteArray>) {
         val dir = directory(record.appId).apply { mkdirs() }
         images.forEach { (file, bytes) ->

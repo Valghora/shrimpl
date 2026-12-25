@@ -4,6 +4,8 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.view.KeyEvent
+import android.view.Window
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
@@ -13,17 +15,22 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
+import com.valghora.shrimpl.core.build.SigningKeys
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
+import com.valghora.shrimpl.data.FakeKeystore
 import kotlinx.coroutines.runBlocking
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import java.io.File
+import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 /**
  * Two saved web apps for screen tests: Example is installed, Squoosh isn't. Tests run without a
- * signing key (Robolectric has no Android Keystore), so both count as signed with another key
+ * signing key unless they [sign] (Robolectric has no Android Keystore), so both count as signed with another key
  * (R11.7): Example offers Fix; Squoosh, not installed, is shown as just not installed.
  */
 internal object TestApps {
@@ -50,13 +57,46 @@ internal object TestApps {
             app.container.store.save(example, emptyMap())
             app.container.store.save(squoosh, emptyMap())
         }
+        install(example)
+    }
+
+    /** Gives Shrimpl a signing key, and [records] the same one, so they can be updated rather than only fixed (R5.1, R11.7). */
+    fun sign(vararg records: WebAppRecord) {
+        FakeKeystore.use { app.container.keys.replace(key) }
+        runBlocking { records.forEach { record -> app.container.store.update(record.appId) { it.copy(signerFingerprint = key.fingerprint) } } }
+    }
+
+    /** Making one takes a moment, so all tests share it. */
+    private val key by lazy { SigningKeys.generate() }
+
+    /** Fakes the install of [record]. */
+    fun install(record: WebAppRecord) {
         val installed = PackageInfo().apply {
-            packageName = example.packageName
-            applicationInfo = ApplicationInfo().apply { packageName = example.packageName }
+            packageName = record.packageName
+            applicationInfo = ApplicationInfo().apply { packageName = record.packageName }
         }
         shadowOf(app.packageManager).installPackage(installed)
         // Robolectric needs an icon registered for an installed package; Shrimpl reads it for the row.
-        shadowOf(app.packageManager).setApplicationIcon(example.packageName, ColorDrawable(Color.BLUE))
+        shadowOf(app.packageManager).setApplicationIcon(record.packageName, ColorDrawable(Color.BLUE))
+    }
+
+    /** Makes every later save of [record] fail as with full storage: a folder is where its file is written first. */
+    fun failWrites(record: WebAppRecord) {
+        check(File(app.filesDir, "webapps/${record.appId}/record.json.new").mkdirs())
+    }
+
+    /**
+     * Presses [key] in [window], or sends it [events], as a keyboard does: Android offers a key nothing took to the
+     * listeners for unhandled ones only when the window's input announced it, which `dispatchKeyEvent` alone doesn't.
+     */
+    fun press(window: Window, key: Int) = press(window, KeyEvent(KeyEvent.ACTION_DOWN, key), KeyEvent(KeyEvent.ACTION_UP, key))
+
+    fun press(window: Window, vararg events: KeyEvent) {
+        val unhandled = ReflectionHelpers.getField<Any>(window.decorView.parent, "mUnhandledKeyManager")
+        for (event in events) {
+            val taken = ReflectionHelpers.callInstanceMethod<Boolean>(unhandled, "preViewDispatch", ClassParameter.from(KeyEvent::class.java, event))
+            if (!taken) window.decorView.dispatchKeyEvent(event)
+        }
     }
 
     fun string(id: Int, vararg args: Any): String = app.getString(id, *args)
@@ -76,9 +116,9 @@ internal object TestApps {
     }
 
     /**
-     * Waits until Home shows Example as installed, in rows or tiles: its state is Fix required (R11.7).
-     * The installed state arrives after the list does and moves every row and tile (installed apps come
-     * first), so a test that measures the layout waits for it, then for idle.
+     * Waits until Home shows Example as installed, in rows or tiles: its state is Fix required (R11.7). The signing
+     * key is read after the list shows, and its notice moves every row and tile, so a test that measures the layout
+     * waits for it, then for idle.
      */
     fun ComposeTestRule.awaitInstalledState() {
         waitUntil(LOAD_TIMEOUT_MS) { onAllNodes(hasStateDescription(string(R.string.status_fix_required))).fetchSemanticsNodes().isNotEmpty() }

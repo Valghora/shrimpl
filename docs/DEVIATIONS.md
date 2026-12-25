@@ -19,7 +19,7 @@ meets is in docs/SHRIMPL_SPEC.md R1.1 and docs/TEMPLATE_SPEC.md T3 to T6.
 | Guidance | What this project does | Why |
 |---|---|---|
 | Material's list-detail: two panes from the Expanded width class (840 dp) | Filling the screen (a tablet, an unfolded foldable), two panes from 840 dp, as Material. Sharing it (`isInMultiWindowMode`: snapped, split screen, a desktop window), two panes from 1200 dp. A separating hinge still splits the panes. | Shrimpl's primary users are on Googlebooks (docs/GOOGLEBOOKS.md), where a window snapped to half the screen is 849 dp (Dell XPS, confirmed) to about 956 dp (the 2880 px models). Beside Material's 412 dp list those widths leave the settings narrower than a phone or barely wider. From 1000 dp they still looked squashed on the owner's HP Googlebook, and had room at about 1225 dp, so the split waits for Material's Large width (1200 dp). Every snapped Googlebook window shows one pane and every full screen (1707 dp and up) two. Unfolded foldables fill their screen, so they keep Material's split. |
-| Popups in Shrimpl go with two panes (docs/SHRIMPL_SPEC.md R1.3) | Backing up and restoring is a popup from 600 dp wide with one pane too. | The same steps are in a web app's Settings, a popup from 600 dp, and one can open the other. |
+| Popups in Shrimpl go with two panes (docs/SHRIMPL_SPEC.md R1.3) | Backing up and restoring is a popup from 600 dp wide and 480 dp tall, with one pane too. | The same steps are in a web app's Settings, a popup from 600 dp, and one can open the other. |
 | Material's dialogs are at most 560 dp wide | Popups beside two panes are 720 dp wide (480 dp for build progress and Custom icon), and App options in a web app is 720 dp, or 1040 dp with two panes (docs/WINDOW_SIZES.md). Small dialogs keep Material's width. | They hold lists and settings rather than a question, and on a laptop's window 560 dp left them narrow and tall. 720 dp is the settings column's own width, so lines stay readable. |
 | Setting rows are at least 72 dp tall (docs/SHRIMPL_SPEC.md R3.3) | The apps to back up or restore are rows of at least 56 dp. | Each is one line, a name beside a checkbox, and more of them show at once. The touch target stays above 48 dp. |
 | One wrap line for a group's text (docs/SHRIMPL_SPEC.md R3.3) | In App options the Zoom row's description wraps before its own three controls; the other rows of Page keep one line. | Zoom out, the percentage and Zoom in are about 170 dp wide, which on a phone would leave every other description less than half the row. |
@@ -32,7 +32,7 @@ meets is in docs/SHRIMPL_SPEC.md R1.1 and docs/TEMPLATE_SPEC.md T3 to T6.
 | Skill step 5.2: `Grid` for non-lazy lists | Settings and form sections stay `Column`s. | Their items are different kinds of settings, not repeated items. |
 | Skill step 9: tabletop posture | Not used. | No media, camera or video-call screens in Shrimpl; web apps get the page's own layout. |
 | Skill step 8: custom cursors | Default cursors. | Material components already show the right pointer; nothing is draggable or resizable in Shrimpl. |
-| Transient `remember` state | In-flight search status, a context menu's pointer position and derived bitmaps use plain `remember`. | They are not user input; losing them on a configuration change is correct. |
+| Transient `remember` state | In-flight search status, whether an app's menu on Home is open and where it was pressed, and derived bitmaps use plain `remember`. | They are not user input; losing them on a configuration change is correct. A menu belongs to the place pressed, which a resize moves. |
 
 ## From the vendored skills
 
@@ -46,7 +46,7 @@ meets is in docs/SHRIMPL_SPEC.md R1.1 and docs/TEMPLATE_SPEC.md T3 to T6.
 | Step 9: Espresso tests for Views | None for the template. | The template's UI is one WebView whose behavior depends on a real Chromium, which Robolectric doesn't run; its pure logic is unit tested. |
 | Step 9: always verify state restoration | `StateRestorationTester` for screen state (an open menu), and activity recreation for a whole flow (`EditChangesTest`). Dialogs with a text field are tested on the emulator instead (`DialogDraftTest`). | Robolectric never goes idle once a text field in a dialog window can take focus ([TESTING.md](TESTING.md), "Robolectric"). |
 | Step 11: `DeviceConfigurationOverride` for window sizes | Window-size tests set Robolectric's screen qualifiers and launch `ShrimplActivity`; `DeviceConfigurationOverride` is for font scale, dark theme and locale. Layout tests of one screen give it a pane width with a sized `Box`. | `ForcedSize` doesn't change `LocalWindowInfo`, which the window size class (and so the list-detail switch) comes from ([TESTING.md](TESTING.md), "Robolectric"). |
-| Step 14: the `jacoco` plugin | Shrimpl's debug build sets `enableUnitTestCoverage` (AGP's JaCoCo integration), with no threshold. `:core` keeps its own JaCoCo report and 95 % rule. The template collects none. | AGP wires JaCoCo to the variant's classes. The template's one unit test checks the profile it ships; its code runs in a WebView, on devices. |
+| Step 14: the `jacoco` plugin | Shrimpl's debug build sets `enableUnitTestCoverage` (AGP's JaCoCo integration), with no threshold. `:core` keeps its own JaCoCo report and 95 % rule. The template collects none. | AGP wires JaCoCo to the variant's classes. The template's few unit tests check its profile, the builder check and the slide's spring; the rest of its code runs in a WebView, on devices. |
 | Final touches: `docs/testing.md` | The testing rules are in AGENTS.md, as the skill asks; commands and setup are in [TESTING.md](TESTING.md) ("Robolectric"), named like the other docs. | Every doc here is upper case; one place for the rules avoids two copies drifting. |
 
 ### android-intent-security and android-permissions-security
@@ -55,6 +55,7 @@ meets is in docs/SHRIMPL_SPEC.md R1.1 and docs/TEMPLATE_SPEC.md T3 to T6.
 |---|---|---|
 | Intent security 3: never launch a nested intent without an allowlist (`IntentSanitizer`) | Shrimpl launches the confirmation screen PackageInstaller hands back in `Intent.EXTRA_INTENT` as it is (`SessionInstaller`). | It is the platform's documented install flow. The receiver isn't exported and its mutable `PendingIntent` is explicit (component and package), and only the system installer holds it, so the nested intent can only come from the system. |
 | Intent security 3: sanitize with an allowlist of components | The template's `intent:` links (a page's links to other apps) clear the component and selector, strip URI permission grant flags and add `CATEGORY_BROWSABLE`, as Chrome does, but name no allowed apps (TEMPLATE_SPEC T6.6). | A page may link to any app, as in a browser; the target must already accept browsable links, and the page can't reach the web app's own components or files. |
+| Permissions security 3: exported components require a permission | `AppOptionsProvider` is exported without one. It checks each caller itself: its process, its package, the record Shrimpl has of it, and its signing certificate (docs/SHRIMPL_SPEC.md R11.9). | Web apps are signed with a key made on the device, so no permission in the manifest could name them. |
 | Permissions 6: ask in context, with a rationale | The notification permission is asked when a web app first starts, if the site uses notifications (TEMPLATE_SPEC T7). | Pages assume notifications are allowed (the polyfill reports "granted"), and asking only when the first one arrives would lose it. Camera, microphone and location are asked for when the page asks. |
 
 ### edge-to-edge
@@ -67,7 +68,7 @@ meets is in docs/SHRIMPL_SPEC.md R1.1 and docs/TEMPLATE_SPEC.md T3 to T6.
 
 | Guidance | What this project does | Why |
 |---|---|---|
-| Recipes: dialogs and bottom sheets as scenes | Confirmation dialogs and the build sheet are screen or ViewModel state, not destinations. | The build sheet follows a build that keeps running whatever the user opens, and dialogs belong to the screen that asked; both survive configuration changes (R1.1). |
+| Recipes: dialogs and bottom sheets as scenes | Confirmation dialogs, the build sheet, and the rebuild and backup pages that web apps open are screen or ViewModel state, not destinations. The backup page's steps are a `NavDisplay` of their own inside its popup or sheet. | The build sheet follows a build that keeps running whatever the user opens, and dialogs belong to the screen that asked; both survive configuration changes (R1.1). |
 
 ### anr-audit-and-fix
 

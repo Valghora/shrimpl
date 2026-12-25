@@ -13,7 +13,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -31,6 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** A dismissable notice offers Dismiss, and also goes when swiped either way. */
 @Config(qualifiers = "w420dp-h900dp")
@@ -164,5 +167,20 @@ class NoticeCardTest {
         assertTrue("away from the text's start", dp(action.left - note.left) > 200f)
         assertTrue("on Dismiss's row", action.top == dismiss.top)
         assertEquals("Dismiss keeps its mirrored inset", dp(note.left), 600f - dp(dismiss.right), 1f)
+    }
+
+    /** R3.3: on a phone at twice the text size the two buttons don't fit on one line, so Dismiss goes under the action. */
+    @Config(fontScale = 2f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun withLargeTextDismissGoesUnderTheAction() {
+        show(action = "Open settings" to {}, width = 328.dp)
+        val action = button("Open settings")
+        val dismiss = button(string(R.string.action_dismiss))
+        assertTrue("they overlap ($action, $dismiss)", dismiss.top >= action.bottom)
+        assertEquals("under the start of the text", bounds(text).left, dismiss.left, 1f)
+        assertTrue("the action is cut short", dp(action.right) <= 328f)
+        val card = compose.onNodeWithContentDescription(string(R.string.notice_caution)).onParent().fetchSemanticsNode().boundsInRoot
+        assertTrue("Dismiss is outside the card ($dismiss, $card)", dismiss.bottom <= card.bottom)
     }
 }

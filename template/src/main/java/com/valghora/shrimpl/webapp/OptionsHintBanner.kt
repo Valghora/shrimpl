@@ -26,6 +26,8 @@ class OptionsHintBanner(
     private val root: FrameLayout,
     private val onOkay: () -> Unit,
 ) {
+    private val words = TextView(context)
+
     // At most MAX_WIDTH_DP wide and centred, as messages are (T3.5); measured each time, since
     // the window resizes without recreating the activity.
     private val view: LinearLayout = object : LinearLayout(context) {
@@ -34,6 +36,7 @@ class OptionsHintBanner(
             super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.getMode(widthMeasureSpec)), heightMeasureSpec)
         }
     }.apply {
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPaddingRelative(dp(START_DP), dp(VERTICAL_DP), dp(END_DP), dp(VERTICAL_DP))
@@ -51,12 +54,9 @@ class OptionsHintBanner(
             LinearLayout.LayoutParams(dp(ICON_DP), dp(ICON_DP)).apply { marginEnd = dp(GAP_DP) },
         )
         addView(
-            TextView(context).apply {
+            words.apply {
                 setTextAppearance(MaterialR.style.TextAppearance_Material3_BodyMedium)
                 setTextColor(MaterialColors.getColor(root, MaterialR.attr.colorOnSurface))
-                setText(R.string.options_hint)
-                // Screen readers hear it once, as it appears.
-                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
         )
@@ -84,6 +84,8 @@ class OptionsHintBanner(
         params.setMargins(dp(MARGIN_DP), dp(MARGIN_DP), dp(MARGIN_DP), dp(MARGIN_DP))
         root.addView(view, params)
         place()
+        // A screen reader hears a change in a live region, not what one comes with, so the text comes last.
+        words.setText(R.string.options_hint)
     }
 
     /** Moves the banner to the bottom or the top, as the window's size now calls for. */

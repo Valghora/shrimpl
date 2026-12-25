@@ -190,10 +190,22 @@ data class WebAppRecord(
     /** True when [bundledTemplateVersion] is newer than the template this app was built with. */
     fun updateAvailable(bundledTemplateVersion: Int) = templateVersion < bundledTemplateVersion
 
-    /** The record after a successful install of build [built] (R11.3: failed installs never get here). */
-    fun installed(profile: Profile, icons: IconOptions, built: Int, templateVersion: Int, signerFingerprint: String, now: Long) = copy(
-        profile = profile, icon = icons.icon, icons = icons, buildNumber = built, templateVersion = templateVersion,
-        signerFingerprint = signerFingerprint, updatedAt = now, unverified = false,
+    /**
+     * The record after a successful install of build [built] of [profile] (R11.3: failed installs never get here).
+     * The live settings changed since the build began, when the record had [before], stay: the app has them
+     * already (R11.9), and takes the record's word for them.
+     */
+    fun installed(
+        profile: Profile,
+        icons: IconOptions,
+        built: Int,
+        templateVersion: Int,
+        signerFingerprint: String,
+        now: Long,
+        before: Profile = this.profile,
+    ) = copy(
+        profile = LiveChanges.between(before, this.profile).applyTo(profile), icon = icons.icon, icons = icons, buildNumber = built,
+        templateVersion = templateVersion, signerFingerprint = signerFingerprint, updatedAt = now, unverified = false,
         waiting = waiting?.against(profile)?.takeIf { it != RebuildChanges() },
     )
 

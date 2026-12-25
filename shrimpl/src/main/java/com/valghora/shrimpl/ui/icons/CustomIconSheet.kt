@@ -57,6 +57,7 @@ import com.valghora.shrimpl.icons.IconImages
 import com.valghora.shrimpl.ui.common.CenteredPopup
 import com.valghora.shrimpl.ui.common.FullSheet
 import com.valghora.shrimpl.ui.common.SMALL_POPUP_WIDTH
+import com.valghora.shrimpl.ui.common.launch
 import com.valghora.shrimpl.ui.common.rememberFullSheetState
 import com.valghora.shrimpl.ui.common.showsPopups
 import com.valghora.shrimpl.ui.theme.AppShapes
@@ -88,13 +89,16 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
     }
     val packs by produceState(emptyList<IconPackApp>()) { value = withContext(Dispatchers.IO) { iconPacks(context) } }
 
+    // A toast, as this sheet or popup would cover a message card (docs/SHRIMPL_SPEC.md R1.7).
+    fun say(text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+
     // Photos and files fill the icon shape; they are cropped to a centered square first.
     fun useImage(uri: Uri?, origin: String) {
         if (uri == null) return
         scope.launch {
             val png = withContext(Dispatchers.IO) { readSquare(context, uri) }
             if (png == null) {
-                Toast.makeText(context, R.string.icon_unreadable, Toast.LENGTH_SHORT).show()
+                say(R.string.icon_unreadable)
             } else {
                 onPicked(png, true, origin)
                 close()
@@ -116,7 +120,7 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
             // Icon packs keep their own shape, so they are not treated as filling it.
             val png = withContext(Dispatchers.IO) { packIcon(context, data, packPackage) }
             if (png == null) {
-                Toast.makeText(context, R.string.icon_unreadable, Toast.LENGTH_SHORT).show()
+                say(R.string.icon_unreadable)
             } else {
                 onPicked(png, false, from)
                 close()
@@ -131,17 +135,20 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Source(photoOrigin, onClick = {
-                photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly), onNoApp = { say(R.string.no_file_picker) })
             }) {
                 Icon(painterResource(R.drawable.ic_source_photos), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
-            Source(fileOrigin, onClick = { files.launch(arrayOf("image/*")) }) {
+            Source(fileOrigin, onClick = { files.launch(arrayOf("image/*"), onNoApp = { say(R.string.no_file_picker) }) }) {
                 Icon(painterResource(R.drawable.ic_source_files), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             packs.forEach { app ->
                 Source(app.label, onClick = {
                     pendingPack = app.packageName
-                    pack.launch(Intent(ACTION_PICK_ICON).setPackage(app.packageName))
+                    pack.launch(Intent(ACTION_PICK_ICON).setPackage(app.packageName), onNoApp = {
+                        pendingPack = null
+                        say(R.string.icon_pack_missing)
+                    })
                 }, tinted = false) {
                     val bitmap = remember(app) { app.icon.toBitmap(144, 144).asImageBitmap() }
                     Image(bitmap, contentDescription = null, modifier = Modifier.size(SOURCE_SIZE))

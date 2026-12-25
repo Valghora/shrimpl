@@ -60,9 +60,9 @@ class RecordsAndFormTest {
     fun theAppsOwnChangesJoinAnOpenForm() {
         val saved = ProfileForm.from(profile)
         val editing = saved.copy(name = "Being typed", allowCamera = !saved.allowCamera, minWidth = "777")
-        val changed = saved.copy(name = "From the app", stayConnected = !saved.stayConnected, headerMode = HeaderMode.CUSTOM)
+        val changed = saved.copy(name = "From the app", stayConnected = !saved.stayConnected, headerMode = HeaderMode.CUSTOM, headerColor = "#112233")
         assertEquals(
-            editing.copy(name = "From the app", stayConnected = changed.stayConnected, headerMode = HeaderMode.CUSTOM),
+            editing.copy(name = "From the app", stayConnected = changed.stayConnected, headerMode = HeaderMode.CUSTOM, headerColor = "#112233"),
             editing.withChanges(saved, changed),
         )
         assertEquals(editing, editing.withChanges(saved, saved))

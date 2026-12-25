@@ -89,6 +89,7 @@ import com.valghora.shrimpl.ui.common.buttonFade
 import com.valghora.shrimpl.ui.common.groupShape
 import com.valghora.shrimpl.ui.common.isMediumHeight
 import com.valghora.shrimpl.ui.common.isMediumWidth
+import com.valghora.shrimpl.ui.common.launch
 import com.valghora.shrimpl.ui.common.rememberAskForNotifications
 import com.valghora.shrimpl.ui.common.rememberFullSheetState
 import com.valghora.shrimpl.ui.common.sheetColor
@@ -110,13 +111,13 @@ fun BackupPage(model: BackupViewModel, onLeave: () -> Unit) {
     // Android names some JSON files as text, or not at all.
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), model::picked)
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SettingsBackup.MIME_TYPE), model::save)
-    LaunchedEffect(model) { model.pickFile.collect { open.launch(arrayOf(SettingsBackup.MIME_TYPE, "text/plain", "application/octet-stream")) } }
-    LaunchedEffect(model) { model.pickNewFile.collect { create.launch(model.fileName()) } }
+    LaunchedEffect(model) { model.pickFile.collect { open.launch(arrayOf(SettingsBackup.MIME_TYPE, "text/plain", "application/octet-stream"), onNoApp = model::noPicker) } }
+    LaunchedEffect(model) { model.pickNewFile.collect { create.launch(model.fileName(), onNoApp = model::noPicker) } }
     val askForNotifications by rememberUpdatedState(rememberAskForNotifications())
     LaunchedEffect(model) { model.askForNotifications.collect { askForNotifications() } }
     LaunchedEffect(model) { model.left.collect { latestOnLeave() } }
 
-    if (steps.isNotEmpty()) BackupWindow(steps, model, onSave = { create.launch(model.fileName()) })
+    if (steps.isNotEmpty()) BackupWindow(steps, model)
 
     RecoveredAppsConfirmation(model.build)
     building?.let { state ->
@@ -143,11 +144,11 @@ fun BackupPage(model: BackupViewModel, onLeave: () -> Unit) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BackupWindow(steps: List<BackupStep>, model: BackupViewModel, onSave: () -> Unit) {
+private fun BackupWindow(steps: List<BackupStep>, model: BackupViewModel) {
     val listScroll = rememberScrollState()
     if (isMediumWidth() && isMediumHeight()) {
-        PopupWindow(title(steps.last()), onDismiss = { if (!model.back()) model.cancel() }, width = SMALL_POPUP_WIDTH) {
-            StepPages(steps, model, onSave, model::cancel, listScroll, popup = true)
+        PopupWindow(title(steps.last()), onDismiss = model::cancel, width = SMALL_POPUP_WIDTH) {
+            StepPages(steps, model, model::cancel, listScroll, popup = true)
         }
     } else {
         val sheetState = rememberFullSheetState()
@@ -155,7 +156,7 @@ private fun BackupWindow(steps: List<BackupStep>, model: BackupViewModel, onSave
         // Slides the sheet away before [then] takes it out of the composition, as a swipe or Back does.
         val leave: (then: () -> Unit) -> Unit = { then -> scope.launch { sheetState.hide() }.invokeOnCompletion { then() } }
         FullSheet(onDismiss = model::cancel, sheetState) {
-            StepPages(steps, model, onSave, { leave(model::cancel) }, listScroll, popup = false, leave)
+            StepPages(steps, model, { leave(model::cancel) }, listScroll, popup = false, leave)
         }
     }
 }
@@ -181,7 +182,6 @@ private val BackupStep.page: StepPage
 private fun StepPages(
     steps: List<BackupStep>,
     model: BackupViewModel,
-    onSave: () -> Unit,
     onCancel: () -> Unit,
     listScroll: ScrollState,
     popup: Boolean,
@@ -193,7 +193,7 @@ private fun StepPages(
     val sizes = remember(heights) { SizeTransform { _, _ -> heights } }
     val color = sheetColor()
     val style = if (popup) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge
-    UnderButtons(buttons = { StepButtons(steps.last(), model, onSave, onCancel, popup, leave) }) { buttons ->
+    UnderButtons(buttons = { StepButtons(steps.last(), model, onCancel, popup, leave) }) { buttons ->
         NavDisplay(
             backStack = steps.map { it.page },
             onBack = { model.back() },
@@ -252,7 +252,7 @@ private fun UnderButtons(buttons: @Composable () -> Unit, content: @Composable (
  * where [step] has one. They fade out what scrolls under them, which only the list does.
  */
 @Composable
-private fun StepButtons(step: BackupStep, model: BackupViewModel, onSave: () -> Unit, onCancel: () -> Unit, popup: Boolean, leave: (then: () -> Unit) -> Unit) {
+private fun StepButtons(step: BackupStep, model: BackupViewModel, onCancel: () -> Unit, popup: Boolean, leave: (then: () -> Unit) -> Unit) {
     val main = when (step) {
         is BackupStep.Apps -> stringResource(if (step.restore) R.string.backup_next else R.string.backup_save_count, step.selected.size)
         is BackupStep.Rebuild -> stringResource(R.string.action_rebuild)
@@ -280,7 +280,7 @@ private fun StepButtons(step: BackupStep, model: BackupViewModel, onSave: () -> 
             Box(Modifier.padding(start = 8.dp)) {
                 MainButton(lastMain[0], popup, enabled = step !is BackupStep.Apps || step.selected.isNotEmpty()) {
                     when (step) {
-                        is BackupStep.Apps -> if (step.restore) model.next() else onSave()
+                        is BackupStep.Apps -> if (step.restore) model.next() else model.backUp()
                         is BackupStep.Rebuild -> leave(model::confirmRebuild)
                         else -> Unit
                     }
@@ -393,7 +393,7 @@ private fun Steps(step: BackupStep, model: BackupViewModel, style: TextStyle, po
             }
             is BackupStep.Which -> WhichStep(step, model, style, popup, leave)
             is BackupStep.Restore -> RestoreStep(step, model, style, popup, leave)
-            is BackupStep.Rebuild -> TitledStep(step, onBack = null, style, popup) { StepText(stringResource(R.string.backup_rebuild_text), popup) }
+            is BackupStep.Rebuild -> TitledStep(step, onBack = { model.back() }, style, popup) { StepText(rebuildText(step), popup) }
             is BackupStep.Nothing -> TitledStep(step, onBack = null, style, popup) {
                 StepText(stringResource(if (step.restore) R.string.backup_none_in_file else R.string.backup_none_installed), popup)
             }
@@ -401,6 +401,14 @@ private fun Steps(step: BackupStep, model: BackupViewModel, style: TextStyle, po
         }
     }
 }
+
+/** What the rebuilds do and ask of the user, and the apps they leave out, a paragraph each. */
+@Composable
+private fun rebuildText(step: BackupStep.Rebuild): String = listOfNotNull(
+    pluralStringResource(R.plurals.backup_rebuild_text, step.count),
+    if (step.asks) pluralStringResource(R.plurals.backup_rebuild_asks, step.count) else null,
+    if (step.needFix > 0) pluralStringResource(R.plurals.backup_needs_fix, step.needFix, step.needFix) else null,
+).joinToString("\n\n")
 
 /** Whose settings: "This app" only where there is one, and then "Multiple apps" beside it. */
 @Composable

@@ -76,7 +76,7 @@ binary translation) on any device.
   - It meets the adaptive skill, Google's adaptive app quality guidelines (Tiers 2 and 3) and the
     desktop app quality checklist, except where docs/DEVIATIONS.md says otherwise:
     - layout from window size classes and the pane rules below, never device type;
-    - state survives configuration changes and process death: user input, open dialogs and menus,
+    - state survives configuration changes and process death: user input, open dialogs
       and the back stack are kept in saved state or a ViewModel;
     - 48 dp touch targets; every icon-only button has a tooltip, on hover, long-press and focus,
       that names its keyboard shortcut where it has one (Settings (Ctrl+,)); it opens below
@@ -87,8 +87,9 @@ binary translation) on any device.
       on another pane's button;
     - a right-click menu on apps, the same as their long-press menu;
     - app-wide keyboard shortcuts, Ctrl+N new app and Ctrl+, settings (Ctrl alone, key repeat
-      ignored), listed in the Keyboard Shortcuts Helper; Tab moves between controls, and Esc
-      closes dialogs and menus without acting as Back;
+      ignored), listed in the Keyboard Shortcuts Helper; Tab moves between controls, and Esc closes
+      dialogs, menus, popups and sheets without acting as Back, and clears the search of an app's
+      settings (R2.3);
     - a single instance: Shrimpl is one manager, so it never opens a second window of itself.
   - Two panes show when the window has room:
 
@@ -125,8 +126,7 @@ binary translation) on any device.
     pane, an opened page slides in from the end edge over the page it leaves, which moves a quarter
     of its width toward the start; Back runs it in reverse, and the predictive back gesture follows
     the finger. With two panes the list stays still and a new page slides in from the end of the
-    detail pane. Directions are mirrored in right-to-left languages; with the system's Remove
-    animations, pages switch at once.
+    detail pane. With the system's Remove animations, pages switch at once.
   - Empty states. With nothing open, the detail pane says to pick an app, or with none yet "Provide
     a website, get a custom app." with *Shrimpl as that!* in italics on its own line, and offers New
     app (R2.4). Empty-state text is exactly centered in each pane, so the two panes line up. With one
@@ -144,7 +144,7 @@ binary translation) on any device.
   - Every bottom sheet opens at full height, with no half-open stop, and has a drag handle. Full height
     stops at the status bar (or a desktop window's title bar), so a sheet never runs under it, and 56 dp
     below it in a window at least 600 dp wide and 480 dp tall. A sheet slides away
-    before it closes, whether by Done, a swipe or Back.
+    before it closes, whether by Done, a swipe, Back or Esc.
   - On slim screens (one pane), action buttons are at the bottom where possible, in reach of a
     thumb: in a sheet that scrolls (the Changelog, App icon), on My Apps (New app, Fix all, Update
     all; R2.4) and on a web app's settings (Save, R2.3; Create, R3.4) they float at the bottom end,
@@ -214,6 +214,9 @@ binary translation) on any device.
     background under a pointer, a press or keyboard focus (`ToneButton`).
   - Screen readers hear it as it appears (a polite live region).
   - One that belongs to no screen shows on the screen in front, and with two panes on the list only.
+  - A few are Android's toasts instead, where a card would be covered or have no screen: an icon
+    that can't be read, an icon pack that is gone or a device without an app to pick files with, said
+    while the icon picker's sheet or popup is open, and that no browser is installed (R3.3).
   - The web apps' messages look the same (docs/TEMPLATE_SPEC.md T3.5).
 
 ## R2 Home
@@ -239,7 +242,9 @@ binary translation) on any device.
 - R2.2 The list and app states.
   - The list comes from Shrimpl's records (R11) joined with the installed state, re-read on resume,
     when the records change and when a build or uninstall ends (not at each build stage). An empty
-    list says "No apps yet".
+    list says "No apps yet". An app shows once its installed state was read, so one just created, or
+    recovered after a reinstall (R11.6), never shows as not installed first. The list opens at its
+    top and stays there as a notice or an app comes in above, unless it was scrolled.
   - Installed apps come first; apps that aren't installed follow under a "Not installed" label (as
     rows; tiles have no label, R2.6). Each group is in name order.
   - Each app is in one state, which sets everything below:
@@ -280,7 +285,8 @@ binary translation) on any device.
     word of it, as a part of a word and in any case, in their title, their descriptions, their
     menu's values or their category's title (`OptionSearch`), and shows them as working items under
     their category's title in the categories' place, or "No settings found" (a polite live region).
-    The keyboard's search key hides the keyboard.
+    The keyboard's search key hides the keyboard, and Esc clears the search. Keyboard focus on what
+    it found, or on Clear, goes to the field then, never to another pane.
   - Back goes from a category to the categories, and ends a search first; only then does it leave
     the page. With one pane the top bar's arrow does the same.
   - The category on screen, the search and what is changed are kept as the window is recreated, also from two
@@ -375,7 +381,7 @@ binary translation) on any device.
     grey checkerboard so its white shrimp shows. Tapping one selects it and rings it, as the web app
     icon tiles do (R10.1); the icons are one radio group.
   - Apply, enabled once the selection differs from the icon in use, switches the launcher entry
-    without stopping Shrimpl; Cancel, Back, a swipe or selecting outside leaves it. In the sheet,
+    without stopping Shrimpl; Cancel, Back, Esc, a swipe or selecting outside leaves it. In the sheet,
     Cancel and Apply float at the bottom end over the icons, which fade out under them (R1.3).
 
 ## R3 Configuration page
@@ -513,7 +519,8 @@ binary translation) on any device.
       - narrower than 480 dp (a phone, or a narrow pane), the two split to the row's ends: the other
         button starts where the text starts, and Dismiss ends at its mirrored inset;
       - from 480 dp, where splitting would leave a wide gap between them, both sit together at the
-        end, the other button 16 dp before Dismiss.
+        end, the other button 16 dp before Dismiss;
+      - where the two don't fit on one line, as with larger text on a phone, Dismiss goes under the other.
     - A site that needs a Google sign-in gets a Caution notice: "Google doesn't allow signing in from
       apps like this one. To use your Google account, open the site in Chrome and install it from
       Chrome's menu." Its button, Open in Chrome, opens the start address in Chrome, where the user can
@@ -569,7 +576,7 @@ binary translation) on any device.
   *Outside code:* `settings.gradle.kts` and each module's build file.
 - R4.2 `:core` MUST NOT import `android.*`, `androidx.*` or `com.google.android.*`. It holds:
   - the profile model, JSON codec (kotlinx.serialization) and validator with field-level messages
-    (domains, an https start address covered by the internal domains, colors, window sizes,
+    (at most 200 domains, an https start address covered by them, colors, window sizes,
     shortcuts), and derived values (header darkness, automatic glyph color, allowed origin rules,
     notification channel ID, the session config);
   - `DesktopSessionController` (T2);
@@ -611,9 +618,9 @@ binary translation) on any device.
     other app can use the shell's permissions through it.
   - **Root:** `su -c pm install -S` with the APK piped in; `pm uninstall` for uninstalls.
 - R6.2 Settings has one Method choice: System (default; every install asks for confirmation),
-  Shizuku (the Shevery method, silent, through ADB) or Root (silent, through superuser), described in R2.5. The Google
-  Play build has only System, so Settings has no Install section, and a method saved by a standard
-  build it replaced becomes System (R12.8).
+  Shizuku (the Shevery method, silent, through ADB) or Root (silent, through superuser), described
+  in R2.5. The Google Play build has only System, so Settings has no Installation section, and a
+  method saved by a standard build it replaced becomes System (R12.8).
   - Choosing Shizuku or Root shows a Request item (Request Shizuku with "Asks Shizuku for access",
     or Request Root with no description; button Request). Success turns the button into Success (green); failure shows "Failed to
     acquire root" / "Failed to acquire Shizuku" in red and the button becomes Retry (red). The button keeps
@@ -756,7 +763,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   Older profiles and records are upgraded when read.
 - R11.2 The app ID comes from the name (lowercase letters and digits, starting with a letter),
   deduplicated with a numeric suffix, and is fixed at creation.
-- R11.3 Rebuilds increment the build number; a failed install doesn't use one up.
+- R11.3 Rebuilds increment the build number; a failed install doesn't use one up. A live setting
+  (R11.10) changed while the app is rebuilt keeps its newer value.
 - R11.4 The template version is `shrimpl.templateVersion` in `gradle.properties` (R11.8), and its code
   is the template's versionCode.
   - It MUST be raised whenever template code or resources change (R11.8).
@@ -827,18 +835,19 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   app sends them to Shrimpl's exported App options provider. It saves a change only for the caller
   itself: a package of one of its records, signed with the key that record names. An edit page that
   is open takes the new settings at once; with edits of its own, it takes only what the app changed.
-  The change applies in the app already, so saving it needs no rebuild.
-- R11.10 Live settings: the Behavior and Power sections (Site layout, Pull to refresh, Ad blocking,
-  Hide app banners, Pause when the screen is off, Pause in battery saver), Header color, Custom
-  header color, Hidden elements and Dark mode reach an installed app without a rebuild; Pull to
-  refresh is left out of the answer while the record has no choice, so the app follows the input
-  connected (T5.12); Stay connected, which changes the manifest (R7.3), needs one. Older apps
-  require some values in the answer: the old Run in background, sent as off (built before Stay
-  connected, they pause when hidden), and the context menu setting, sent as on (T5.5). Save stores
-  them in the record (R2.3); the app asks the same provider for them whenever it comes to the front
-  (docs/TEMPLATE_SPEC.md T5.9), and the provider answers only the caller about itself, as in R11.9.
-  Everything else (identity, icon, window, permissions, shortcuts) is in the APK and needs a
-  rebuild.
+  The change applies in the app already, so saving it needs no rebuild. One that can't be saved, as
+  with full storage, lasts until the app next asks for its settings (R11.10).
+- R11.10 Live settings: the settings of Page, Blocking and Power that need no rebuild (Site layout,
+  Pull to refresh, Ad blocking, Hide app banners, Pause when the screen is off, Pause in battery
+  saver), Header color, Custom header color, Hidden elements and Dark mode reach an installed app
+  without a rebuild; Pull to refresh is left out of the answer while the record has no choice, so
+  the app follows the input connected (T5.12); Stay connected, which changes the manifest (R7.3),
+  needs one. Older apps require some values in the answer: the old Run in background, sent as off
+  (built before Stay connected, they pause when hidden), and the context menu setting, sent as on
+  (T5.5). Save stores them in the record (R2.3); the app asks the same provider for them whenever it
+  comes to the front (docs/TEMPLATE_SPEC.md T5.9), and the provider answers only the caller about
+  itself, as in R11.9. Everything else (identity, icon, window, permissions, shortcuts) is in the
+  APK and needs a rebuild.
 - R11.11 Pages a web app opens in Shrimpl from its own Settings (docs/TEMPLATE_SPEC.md T5.13), over
   the screen Shrimpl shows:
   - The app asks the App options provider, which answers only the caller about itself (R11.9), with
@@ -851,10 +860,13 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     ends. Cancel and Rebuild, then Cancel alone, as in R3.4; it keeps one height from the question
     to the last step. The provider turns down changes that make no valid app (R4.2) or change
     nothing.
+  - An app removed from Shrimpl meanwhile, or changed so that the changes make no valid app any
+    more, isn't rebuilt: the page closes and a message says "This app is no longer in Shrimpl" or
+    "These changes no longer fit <name>. Check them in its Settings."
   - The changes join the app's record as it is by then, and are saved with the installed build, as
     every update is (R11.3). Cancel closes the page, brings the web app back and changes nothing. A
     failure also says "<name> keeps its earlier version, and your changes are still waiting in its
-    Settings.", with Close and Try again.
+    Settings", with Close and Try again.
   - Once installed, Shrimpl opens the app again and the page closes; when Shrimpl isn't in front by then, the
     page offers Open instead.
   - The page asked for survives recreation and Shrimpl's process ending; a build doesn't, and it asks again.
@@ -890,20 +902,30 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     anything of the site's, such as sign-ins. It is called "App settings", or "Shrimpl settings" for
     Shrimpl's own, the date and ".json". Android's file picker chooses where it goes and which one
     is read, so Shrimpl needs no storage permission.
-  - A file comes from anywhere: at most 16 MB are read, anything but a backup says "This file isn't a
-    settings backup", a later format "This backup needs a newer version of Shrimpl", and each app's settings
-    are checked as the edit page checks them. A setting the file doesn't have stays as it is.
+  - A file comes from anywhere: at most 8 MB are read, anything but a backup says "This file isn't a
+    settings backup", a later format "This backup needs a newer version of Shrimpl", and each app's
+    settings are checked as the edit page checks them. A setting the file doesn't have stays as it
+    is, as does one with a choice this version doesn't know.
+  - One file picker opens at a time. With no app to pick files with, a message says "This device has
+    no app to pick files with".
   - **Backup** lists the installed apps, with their icons, under Select all; all are selected at first.
     Cancel and Backup with the number selected, off at none, float under the list. Then the file picker
     opens, and a message (R1.7) says how many apps were backed up.
   - **Restore** opens the file picker first, then lists the installed apps the file has valid settings for,
     with Cancel and Next. With none it says so, and has Close.
-    - "Restore 4 apps" has two rows: Import ("Apps will wait to be rebuilt manually if needed") and Rebuild
+    - "Restore 4 apps" has two rows: Import ("If needed, rebuild later in each app's Settings") and Rebuild
       ("Apps will automatically be rebuilt if needed").
-    - Import saves each app's live settings to its record and keeps the rest as changes waiting in the app.
+    - Import saves each app's live settings to its record and keeps the rest as changes waiting in
+      the app. An app built before it kept such changes shows them once it is updated.
     - Rebuild does the same, then rebuilds the apps that need it, as Update all does (R2.4). It asks
-      first, "Rebuild 4 apps?", and says that open apps close and to have no unsaved work in them.
-      When none needs it, it is an Import.
+      first, "Rebuild 4 apps?": "Open apps close while they are rebuilt. Save your work in them
+      first." and, with the System method (R6.2), "Android asks you to allow each update." When none
+      needs it, it is an Import.
+    - An app signed with another key (R11.7) can't be updated, only fixed, which removes its site
+      data, so a Rebuild leaves it out: its settings are restored, its changes wait, and the
+      question and the message say "1 app needs Fix first, so its changes wait."
+    - When a record can't be saved, as with full storage, the restore stops there, nothing is
+      rebuilt, and a message says how many apps were restored.
   - An app takes a restore from Shrimpl's answer (R11.10) the next time it comes to the front, live settings
     and waiting changes alike. Its record numbers the restore, and the answer has it until the app says it
     took that number, so what the app sends from before can't undo it.
@@ -912,7 +934,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - The page is one step at a time, in a popup or a bottom sheet (R1.3) of two heights: the list's,
     and one for every other step, however many rows it has (docs/WINDOW_SIZES.md). Every step has
     Cancel at the bottom end. The back arrow and Back go one step back, to the first question where
-    there was one. Opened from a web app, Cancel brings the app back.
+    there was one. Esc or selecting outside closes the page from any step, as Cancel does.
+    Opened from a web app, Cancel brings the app back.
   - Steps slide as pages do (R1.1), inside the popup or the sheet: the title and what is under it
     move, and the sheet's handle and Cancel stay. A button that carries on fades in beside Cancel.
     The height eases to the list's and back on the same spring.

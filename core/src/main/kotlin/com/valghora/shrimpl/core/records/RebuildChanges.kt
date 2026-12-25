@@ -61,6 +61,15 @@ data class RebuildChanges(
     /** These changes without the ones [built] already has, such as after the rebuild that made them. */
     fun against(built: Profile): RebuildChanges = between(built, applyTo(built))
 
+    /**
+     * These changes brought back by an Undo, which found [now] in place of the [replaced] ones that took their place:
+     * a setting changed since keeps its newer value. [built] is the profile of the build.
+     */
+    fun undoing(replaced: RebuildChanges, now: RebuildChanges, built: Profile): RebuildChanges {
+        val since = between(replaced.applyTo(built), now.applyTo(built))
+        return between(built, since.applyTo(applyTo(built)))
+    }
+
     /** These changes as the app stores and sends them; [decode] reads them back. */
     fun encode(): String = CHANGES_JSON.encodeToString(serializer(), this)
 

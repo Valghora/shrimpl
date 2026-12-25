@@ -58,6 +58,19 @@ class RebuildChangesTest {
     }
 
     @Test
+    fun undoBringsBackWhatWasReplacedButKeepsAChangeMadeSince() {
+        val waited = RebuildChanges(name = "Waited", allowCamera = wanted.allowCamera)
+        val restored = RebuildChanges(name = "Restored", stayConnected = wanted.stayConnected)
+        assertEquals("nothing changed since", waited, waited.undoing(restored, now = restored, built = built))
+        assertEquals("after Discard", waited, waited.undoing(RebuildChanges(), now = RebuildChanges(), built = built))
+        assertEquals(
+            waited.copy(allowLocation = wanted.allowLocation),
+            waited.undoing(restored, now = restored.copy(allowLocation = wanted.allowLocation), built = built),
+        )
+        assertEquals("the newer name", waited.copy(name = "Newer"), waited.undoing(restored, now = restored.copy(name = "Newer"), built = built))
+    }
+
+    @Test
     fun changesAreReadBackAsWritten() {
         val changes = RebuildChanges.between(built, wanted)
         assertEquals(changes, RebuildChanges.decode(changes.encode()))

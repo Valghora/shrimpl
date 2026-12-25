@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.LayoutDirection
  * start, and Back runs it in reverse. The predictive back gesture scrubs the same motion with the
  * finger. Navigation 3 runs these one pane at a time; Material's list-detail scene takes over with two
  * panes, where only the detail pane's page changes ([swap]). Both directions are mirrored in
- * right-to-left languages, and with the system's Remove animations the pages switch at once, as
+ * a right-to-left layout, and with the system's Remove animations the pages switch at once, as
  * Compose's animations follow it.
  */
 internal class PageMotion(private val toEnd: Int, private val spec: FiniteAnimationSpec<IntOffset>) {

@@ -61,6 +61,7 @@ import com.valghora.shrimpl.ui.common.StatusButton
 import com.valghora.shrimpl.ui.common.SwitchItem
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.TooltipIconButton
+import com.valghora.shrimpl.ui.common.launch
 import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlinx.coroutines.flow.StateFlow
@@ -226,7 +227,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackup: () -> U
                         },
                     )
                     NavigationItem(stringResource(R.string.action_export_key), { askExportPassword = true }, enabled = fingerprint != null)
-                    NavigationItem(stringResource(R.string.action_restore_key), { openFile.launch(arrayOf(PKCS12_TYPE, "application/octet-stream")) })
+                    NavigationItem(stringResource(R.string.action_restore_key), { openFile.launch(arrayOf(PKCS12_TYPE, "application/octet-stream"), onNoApp = model::noPicker) })
                 }
 
                 AboutSection(model)
@@ -253,7 +254,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackup: () -> U
             onDone = { password ->
                 askExportPassword = false
                 model.holdExportPassword(password)
-                createFile.launch("shrimpl-signing-key.p12")
+                createFile.launch("shrimpl-signing-key.p12", onNoApp = model::noPicker)
             },
             onDismiss = { askExportPassword = false },
         )

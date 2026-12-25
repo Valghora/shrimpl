@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.ui
 
 import android.graphics.Insets
+import android.view.KeyEvent
 import android.view.WindowInsets
 import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
@@ -46,6 +47,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.shadows.ShadowDialog
 
 /**
  * docs/SHRIMPL_SPEC.md R1.1 and R1.3, with the sizes of docs/WINDOW_SIZES.md: the Changelog (R14.7), App
@@ -233,6 +235,57 @@ class PopupsAndSheetsTest {
     fun aTapOutsideLeavesABuildOnScreenInTheSheet() {
         show(881, 1015, content = building())
         tapTopCorner()
+        assertEquals(0, dismissed)
+        compose.onNodeWithText(string(R.string.stage_building)).assertIsDisplayed()
+    }
+
+    private fun pressEsc() = sendEsc(KeyEvent.ACTION_DOWN to 0, KeyEvent.ACTION_UP to 0)
+
+    /** Sends the open sheet or popup Escs, each with its action and how often a held key has repeated. */
+    private fun sendEsc(vararg events: Pair<Int, Int>) {
+        val keys = events.map { (action, repeats) -> KeyEvent(0, 0, action, KeyEvent.KEYCODE_ESCAPE, repeats) }
+        compose.runOnUiThread { TestApps.press(requireNotNull(ShadowDialog.getLatestDialog().window), *keys.toTypedArray()) }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun escClosesAPopup() {
+        show(1225, 1015, content = changelog())
+        pressEsc()
+        assertEquals(1, dismissed)
+    }
+
+    @Test
+    fun escClosesASheet() {
+        show(411, 891, content = changelog())
+        pressEsc()
+        assertEquals(1, dismissed)
+    }
+
+    /** R1.1: the page under a sheet gets no part of the key that closes it. */
+    @Test
+    fun aHeldEscClosesASheetOnceItIsReleased() {
+        show(411, 891, content = changelog())
+        sendEsc(KeyEvent.ACTION_DOWN to 0, KeyEvent.ACTION_DOWN to 1)
+        assertEquals("while it is held", 0, dismissed)
+        sendEsc(KeyEvent.ACTION_UP to 0)
+        assertEquals("once released", 1, dismissed)
+    }
+
+    /** R1.1: the press closed a tooltip, or came while a build ran. */
+    @Test
+    fun anEscPressedBeforeTheSheetTookItLeavesTheSheetOpen() {
+        show(411, 891, content = changelog())
+        sendEsc(KeyEvent.ACTION_UP to 0)
+        sendEsc(KeyEvent.ACTION_DOWN to 1, KeyEvent.ACTION_UP to 0)
+        assertEquals(0, dismissed)
+    }
+
+    @Test
+    fun escLeavesABuildOnScreenInTheSheet() {
+        show(411, 891, content = building())
+        pressEsc()
         assertEquals(0, dismissed)
         compose.onNodeWithText(string(R.string.stage_building)).assertIsDisplayed()
     }

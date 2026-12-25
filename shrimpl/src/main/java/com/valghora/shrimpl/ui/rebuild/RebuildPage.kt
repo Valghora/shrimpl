@@ -16,6 +16,7 @@ import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.ui.common.BuildKind
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.ui.common.LocalMessages
 import com.valghora.shrimpl.ui.common.RecoveredAppsConfirmation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -31,6 +32,8 @@ fun RebuildPage(model: RebuildViewModel, onLeave: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     val latestOnLeave by rememberUpdatedState(onLeave)
     LaunchedEffect(model) { model.left.collect { latestOnLeave() } }
+    val messages = LocalMessages.current
+    LaunchedEffect(model, messages) { model.refused.collect(messages::show) }
     RecoveredAppsConfirmation(model.build)
 
     val shown = state ?: return

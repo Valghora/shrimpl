@@ -25,10 +25,11 @@ class AppOptionsSyncTest {
         iconBackground = "#3367D6",
     )
 
-    /** Every live setting App options can change, each away from [profile]'s. */
+    /** Every live setting App options or a restore can change, each away from [profile]'s. */
     private val everyChange = LiveChanges(
         userAgentMode = UaMode.DESKTOP,
         headerMode = HeaderMode.SYSTEM,
+        headerColor = "#112233",
         darkMode = DarkMode.DARK,
         pullToRefresh = false,
         adBlocking = AdBlocking.ADS,
@@ -43,6 +44,7 @@ class AppOptionsSyncTest {
         val changed = everyChange.applyTo(profile)
         assertEquals(UaMode.DESKTOP, changed.userAgentMode)
         assertEquals(HeaderMode.SYSTEM, changed.headerMode)
+        assertEquals("#112233", changed.headerColor)
         assertEquals(DarkMode.DARK, changed.darkMode)
         assertEquals(false, changed.pullToRefresh)
         assertEquals(AdBlocking.ADS, changed.adBlocking)
@@ -66,6 +68,17 @@ class AppOptionsSyncTest {
         assertEquals(everyChange.copy(darkMode = DarkMode.LIGHT, hiddenElements = emptyList()), everyChange + newer)
         assertEquals(everyChange, LiveChanges() + everyChange)
         assertEquals(everyChange, everyChange + LiveChanges())
+    }
+
+    /** docs/TEMPLATE_SPEC.md T5.14: Undo after an import. */
+    @Test
+    fun anUndoBringsBackWhatWasThereAndKeepsWhatChangedSince() {
+        val applied = LiveChanges(darkMode = DarkMode.LIGHT, headerMode = HeaderMode.CUSTOM, headerColor = "#445566").applyTo(profile)
+        fun undone(now: Profile) = LiveChanges.undoing(profile, applied, now).applyTo(now)
+        assertEquals("nothing changed since", profile, undone(applied))
+        assertEquals("a setting of the import", profile.copy(headerMode = HeaderMode.SYSTEM), undone(applied.copy(headerMode = HeaderMode.SYSTEM)))
+        assertEquals("another setting", profile.copy(hideAppBanners = true), undone(applied.copy(hideAppBanners = true)))
+        assertEquals("all of them", everyChange.applyTo(profile), undone(everyChange.applyTo(applied)))
     }
 
     @Test

@@ -33,7 +33,7 @@ import org.junit.runner.RunWith
 
 /**
  * The changes waiting for a rebuild (docs/TEMPLATE_SPEC.md T5.13): what waits and is marked, what Discard
- * and Rebuild do, that closing App options keeps them, the settings' dialogs, and what shows without
+ * with its Undo and Rebuild do, that closing App options keeps them, the settings' dialogs, and what shows without
  * Shrimpl. The test stands in for the app around App options, as no Shrimpl built this one.
  */
 @RunWith(AndroidJUnit4::class)
@@ -146,6 +146,23 @@ class RebuildQueueTest {
         assertTrue("Rebuild stayed", device.wait(Until.gone(rebuildButton(1)), 10_000))
         assertFalse("Discard stayed", device.hasObject(By.text(context.getString(R.string.action_discard))))
         assertEquals(RebuildChanges(), prefs.waiting)
+    }
+
+    @Test
+    fun undoBringsBackWhatDiscardForgotAndKeepsAChangeMadeSince() = withOptions {
+        openAppOptionsCategory(R.string.option_section_permissions)
+        row(R.string.option_location).click()
+        assertTrue("no Rebuild (1)", device.wait(Until.hasObject(rebuildButton(1)), 10_000))
+        val discarded = context.getString(R.string.rebuild_discarded)
+        awaitSaid(discarded) { tapText(context.getString(R.string.action_discard)) }
+        assertTrue("Rebuild stayed", device.wait(Until.gone(rebuildButton(1)), 10_000))
+        row(R.string.option_camera).click()
+        assertTrue("the camera doesn't wait", device.wait(Until.hasObject(rebuildButton(1)), 10_000))
+        tapText(context.getString(R.string.action_undo))
+        assertTrue("no Rebuild (2)", device.wait(Until.hasObject(rebuildButton(2)), 10_000))
+        awaitMark(R.string.option_location, waiting)
+        assertFalse("the message stayed", device.hasObject(By.text(discarded)))
+        assertEquals(RebuildChanges(allowCamera = !WebApp.profile.allowCamera, allowLocation = !WebApp.profile.allowLocation), prefs.waiting)
     }
 
     @Test

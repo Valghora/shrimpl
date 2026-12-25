@@ -29,8 +29,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -69,7 +79,9 @@ import com.valghora.shrimpl.ui.theme.AppShapes
 /**
  * The categories of the settings, under a search that shows what it finds in their place. [notes] come first.
  * [onBack] and [onClose] are those of [PageTopBar]; with one pane the back arrow, and Back everywhere, end a
- * search first.
+ * search first. Esc clears one too (R1.1). However a search ends, the search field takes the keyboard focus from
+ * the rest of this page: what has it goes away or, as Clear, is turned off, and the window's first control would get
+ * it, in the other pane.
  */
 @Composable
 internal fun CategoriesPage(
@@ -86,14 +98,28 @@ internal fun CategoriesPage(
     var query by rememberSaveable { mutableStateOf("") }
     val searching = query.isNotBlank()
     val focus = LocalFocusManager.current
-    val endSearch = {
+    val inputMode = LocalInputModeManager.current
+    val field = remember { FocusRequester() }
+    var hasFocus by remember { mutableStateOf(false) }
+    val clear = {
         query = ""
-        focus.clearFocus()
+        // In touch mode only the field can have focus, and taking it would open the on-screen keyboard.
+        if (hasFocus && inputMode.inputMode == InputMode.Keyboard) field.requestFocus()
+    }
+    val endSearch = {
+        clear()
+        if (inputMode.inputMode == InputMode.Touch) focus.clearFocus()
     }
     BackHandler(enabled = searching, onBack = endSearch)
-    EditPage(title, if (searching && !LocalInPane.current) endSearch else onBack, onClose, bottomInset, buttonHeight, actions, Modifier.imePadding()) {
+    val escEndsSearch = Modifier.onPreviewKeyEvent { event ->
+        val clears = event.key == Key.Escape && event.type == KeyEventType.KeyDown && query.isNotEmpty()
+        if (clears) clear()
+        clears
+    }
+    val page = Modifier.imePadding().onFocusChanged { hasFocus = it.hasFocus }.then(escEndsSearch)
+    EditPage(title, if (searching && !LocalInPane.current) endSearch else onBack, onClose, bottomInset, buttonHeight, actions, page) {
         Notes(notes)
-        SearchField(query) { query = it }
+        SearchField(query, field, onChange = { query = it }, onClear = clear)
         if (searching) {
             val context = LocalContext.current
             val found = remember(query) { findSettings(context, query) }
@@ -149,7 +175,7 @@ private fun EditPage(
 
 /** The search of the settings: a pill, and a round button of its height that clears it, as on Create (R3.1). */
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit) {
+private fun SearchField(query: String, focus: FocusRequester, onChange: (String) -> Unit, onClear: () -> Unit) {
     val keyboard = LocalSoftwareKeyboardController.current
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         AppTextField(
@@ -159,11 +185,11 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             // The settings are found as the text changes, so the key only clears the way to them.
             keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).focusRequester(focus),
         )
         val clear = stringResource(R.string.action_clear)
         WithTooltip(clear) {
-            FilledTonalIconButton(onClick = { onChange("") }, enabled = query.isNotEmpty(), shape = AppShapes.Control, modifier = Modifier.size(FIELD_HEIGHT)) {
+            FilledTonalIconButton(onClick = onClear, enabled = query.isNotEmpty(), shape = AppShapes.Control, modifier = Modifier.size(FIELD_HEIGHT)) {
                 Icon(Icons.Filled.Close, contentDescription = clear)
             }
         }

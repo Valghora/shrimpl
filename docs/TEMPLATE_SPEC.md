@@ -47,7 +47,7 @@ Constructed with a `ZoomStore`, a `UaStore` and a `SessionConfig` built from the
 - d. Context menu actions per hit type, Hide element and then App options last wherever there are
   any: link → copy link, open link, hide element, App options; image link → copy link, open link, save
   image, hide element, App options; image → save image, hide element, App options; anything else
-  → none. Empty space (T5.5) → hide element, App options.
+  → none of its own, so the app shows hide element and App options (T5.5).
 - e. Wake state: awake = interactive and any display on and not (`profile.pauseOnPowerSave` and power
   save). Starts awake; emits SLEEP or WAKE only on change.
 - f. User agent: `resolveUa` (user choice > learned desktop > `profile.userAgentMode`; AUTO is
@@ -184,8 +184,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     the next page or zoom change.
 - T5.8 App options: the app's own settings, which users see as "Settings" wherever they open them
   (App options is their name in the code and these documents), opened by Ctrl+, (once per press,
-  T2c), by "Settings" in the app icon's launcher shortcuts, and last in the context menu (T5.5): on
-  links, images and empty space. The menu never takes a press the page needs.
+  T2c), by "Settings" in the app icon's launcher shortcuts, and last in the context menu (T5.5),
+  whatever is pressed.
   - Two levels: a list of categories titled with the app's name (as built, on one line; screen
     readers hear "Settings" as it opens, then the name as its heading), then the settings of one
     category, titled with its name. The title of the categories has Backup or restore (T5.14) at its
@@ -203,7 +203,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
       region) when there are none. A setting changed there stays until the text changes.
     - One level at a time, they take the categories' place. With two panes they are beside the categories,
       on a page titled "Search results", with no category selected; selecting one ends the search.
-    - Back, and the back arrow of a layout that fills the window, end the search first. A resize keeps it.
+    - Back, and the back arrow of a layout that fills the window, end the search first, and Esc
+      clears it. Keyboard focus on what it found, or on the button, goes to the field then. A resize
+      keeps the search.
     - The keyboard makes App options smaller, never covers it. With a hardware keyboard, focus
       doesn't start in the field.
   - The window's size picks the layout, never the device type (`OptionsLayout`; the sizes and their
@@ -218,15 +220,15 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     A popup keeps at least 56 dp from the window's sides, title bar and bottom, and shrinks to do so. Its
     contents scroll under its title. Resizing the window changes the layout in place and keeps the
     category on screen; from two panes to one level, that category's settings show.
-  - Closing: X, Esc, or selecting outside a popup. Back goes from a category's settings to the
-    categories where they show one level at a time, and otherwise closes it.
+  - Closing: X, Esc (with a search, the second time), or selecting outside a popup. Back goes from a
+    category's settings to the categories where they show one level at a time, and otherwise closes
+    it.
   - Pages slide as Shrimpl's do (docs/SHRIMPL_SPEC.md R1.1), on the same spring (`PageSlide`). One level at
     a time, a category's settings slide in from the end edge, the window's or the popup's, over the
     categories, which move a quarter of the width toward the start; Back runs it in reverse, the back
     gesture follows the finger, and the categories keep their scroll. With two panes the categories stay
     still and the settings slide in from the end of their pane. What floats over the bottom of the window
-    stays in place. Mirrored in right-to-left languages; with the system's Remove animations, pages
-    switch at once.
+    stays in place. With the system's Remove animations, pages switch at once.
   - It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is.
     A popup of one level is on the surface container color with its items on surface container high.
     With two panes the popup is on the surface container color too, which shows as a 16 dp border and
@@ -279,7 +281,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     and at the top in a larger one, also as the window resizes, 8 dp in from the edges and at most
     600 dp wide, centred, in the device's theme only (never the site's or the header's colors): a
     lightbulb in the theme's primary color, "Right-click or long-press to access app settings from
-    the context menu." beside it, and Okay. Screen readers hear the hint once, as it appears; the
+    the context menu" beside it, and Okay. Screen readers hear the hint once, as it appears; the
     lightbulb is decoration. It stays until Okay, the panel opened any other way, or Hide element
     (T5.10) chosen from the menu it names; then it never shows again in that app (kept in
     `SessionPrefs`, which a new build keeps). Apps built before it show it once too.
@@ -414,8 +416,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     needed floats there too. In a popup the same fade is there while something floats at its bottom,
     and only then.
   - Closing App options, or the app, keeps what waits; Discard forgets all of it and leaves the live
-    settings alone. A build drops only the changes it has (`RebuildChanges.against`), so an update
-    made for another reason loses none.
+    settings alone. A message (T3.5) then says "Changes discarded", with Undo, which brings it back;
+    a setting changed since keeps its newer value. A build drops only the changes it has
+    (`RebuildChanges.against`), so an update made for another reason loses none.
   - Values are checked as the edit page checks them (docs/SHRIMPL_SPEC.md R4.2): what is wrong shows in the
     setting's row in the error color, and Rebuild then says "Fix the highlighted settings first".
   - Rebuild asks the builder's provider for its rebuild page and opens it (docs/SHRIMPL_SPEC.md
@@ -446,8 +449,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Restore, This app asks for a file. What is wrong with it shows under This app in the error
     color: "This file can't be read", "This file isn't a settings backup", "Update this app to use
     this backup" for a later format, or "This app isn't in this backup".
-  - Import ("App will wait to be rebuilt manually if needed") applies the live settings at once and puts the
-    rest in place of the changes waiting. "Settings restored" has Undo, which brings back both.
+  - Import ("If needed, rebuild later in Settings") applies the live settings at once and puts the
+    rest in place of the changes waiting. "Settings restored" has Undo, which brings back both;
+    a setting changed since keeps its newer value.
   - Rebuild ("App will automatically be rebuilt if needed") does the same, then opens Shrimpl's
     rebuild page (T5.13) when any setting needs it. Otherwise it is an Import.
   - Multiple apps and Shrimpl open Shrimpl's backup page (docs/SHRIMPL_SPEC.md R11.12). Without the
