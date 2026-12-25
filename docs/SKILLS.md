@@ -107,10 +107,12 @@ one gets a decision here.
 | `identity/verified-email` | As above. |
 | `jetpack-compose/ink/ink-app-builder` | No drawing. |
 | `jetpack-compose/ink/ink-custom-brush-builder` | No drawing. |
+| `jetpack-compose/migration/compose-m2-to-m3-migration` | Already on Material 3. |
 | `jetpack-compose/migration/migrate-xml-views-to-jetpack-compose` | The template stays on Views on purpose (T1.1). |
 | `media/media3-cast-integration` | Media plays inside each site's page. |
 | `migration/ios-to-android` | No iOS app to port: Shrimpl and its web apps are Android-only. |
 | `navigation/navigation-event` | Compose-only, and it defers to Navigation 3's own back handling; the template uses `OnBackPressedDispatcher`. |
+| `performance/bitmap-memory-analyzer` | Its measurements need a connected device, and most of its list of defects is about image loading libraries, which Shrimpl has none of. Shrimpl's own icon previews are drawn at the size they show and kept up to 8 MB (`IconLayersCache`). |
 | `play/engage-sdk-integration` | No content feeds to surface on the device's home or Play surfaces. |
 | `play/play-billing-library-version-upgrade` | No billing. |
 | `play/play-policy-insights` | It checks the code against the Play Console declarations, which don't exist yet; adopt it when the Play listing starts ([STORES.md](STORES.md)). |
