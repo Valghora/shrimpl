@@ -34,7 +34,7 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.discovery.Note
 
 /**
- * Status colors (docs/UI_TEXT.md, "Color"). Info follows the Material theme (the secondary container, like
+ * Status colors (the design standard, color.md, "Status"). Info follows the Material theme (the secondary container, like
  * tonal buttons), since it carries no urgency. The others are fixed [Shades], so a warning reads as one
  * whatever the wallpaper.
  *

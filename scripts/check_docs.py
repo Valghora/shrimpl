@@ -3,7 +3,8 @@
 unnoticed (the code-side twin is scripts/check_comments.sh).
 
   scripts/check_docs.py                 fail on undefined requirement IDs, missing paths and missing cited
-                                        sections; report UI text the specs quote that no string resource has
+                                        sections, and on windows the code opens that docs/DESIGN.md has no row
+                                        for; report UI text the specs quote that no string resource has
   scripts/check_docs.py --diff <base>   also warn about narration and dates in document lines added since <base>
 
 Exits 1 when a check fails, 2 when <base> isn't a commit here (fetch it first, e.g. git fetch origin develop).
@@ -28,7 +29,8 @@ if len(sys.argv) >= 2 and sys.argv[1] == "--diff":
 
 # ----- Settings -----
 # The project's own documents. Vendored skills and references are upstream's and aren't checked.
-DOCS = ["AGENTS.md", "docs/*.md", ".claude/skills/code-comments/SKILL.md", ".claude/skills/accessibility/SKILL.md"]
+DOCS = ["AGENTS.md", "docs/*.md", ".claude/skills/code-comments/SKILL.md", ".claude/skills/accessibility/SKILL.md",
+        ".claude/skills/ui-design-standard/SKILL.md", ".claude/skills/ui-design-standard/references/*.md"]
 # Checked, but only reported: the public README is reworked separately.
 REPORT_ONLY = ["README.md"]
 SPECS = ["docs/SHRIMPL_SPEC.md", "docs/TEMPLATE_SPEC.md"]
@@ -45,6 +47,14 @@ NARRATION = re.compile(
     r"\b(previously|used to be|was (changed|added|removed|renamed|replaced|moved)|"
     r"were (changed|added|removed|renamed|replaced|moved)|now uses|has been (changed|replaced|renamed)|"
     r"instead of the old|as requested)\b", re.I)
+DESIGN = "docs/DESIGN.md"
+# What opens a page, sheet, popup, dialog or menu in Shrimpl and in the template: Compose's, Android's and our own.
+WINDOW = re.compile(r"(?<![\w.])(entry<(?P<key>\w+)>|(?P<dialog>AlertDialog|SettingDialog|MaterialAlertDialogBuilder|TimePickerDialog|DatePickerDialog)"
+                    r"|Dialog|Popup|PopupWindow|CenteredPopup|ModalBottomSheet|FullSheet|BottomSheetDialog|ComponentDialog|ListPopupWindow"
+                    r"|PopupMenu|DropdownMenu|AppMenu)\(")
+# Our own that only pass on what their caller shows, and the class behind a site's windows, which opens them in `show`.
+WINDOW_HELPERS = {"FullSheet", "CenteredPopup", "PopupWindow", "SettingDialog", "AppMenu"}
+NOT_A_WINDOW = {("template/src/main/java/com/valghora/shrimpl/webapp/MainActivity.kt", "Popup")}
 DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b")
 # Paths the documents name on purpose although they aren't in the repository, each with why.
 # The checking tools name sample IDs, paths and sections in their own usage text.
@@ -95,6 +105,12 @@ def path_exists(path):
     return path in tracked_set or path in tracked_dirs or bool(BUILD_OUTPUT.search(path))
 
 
+def in_skill(rel, path):
+    """A path a skill's document names from the skill's own folder, which works when copied alone."""
+    skill = re.match(r"\.claude/skills/[^/]+/", rel)
+    return bool(skill) and re.match(r"(scripts|assets|references)/", path) is not None and path_exists(skill.group() + path)
+
+
 def suffix_exists(path):
     """A partial path such as ui/common/Notice.kt: some tracked file ends with it."""
     return any(t == path or t.endswith("/" + path) for t in tracked)
@@ -139,12 +155,12 @@ def check_file(rel, report_only):
                 if not path_exists((Path(rel).parent / token).as_posix()):
                     say(f"{where} names {token}, which doesn't exist")
             elif token.startswith(ROOTED) and "/" in token:
-                if not path_exists(token):
+                if not path_exists(token) and not in_skill(rel, token):
                     say(f"{where} names {token}, which doesn't exist")
             elif FILE_LIKE.match(token) and not suffix_exists(token):
                 say(f"{where} names {token}, which no tracked file matches")
         for path in re.findall(r"(?<![\w/`.-])((?:docs|scripts)/[\w./-]+\.\w+)", line):
-            if path not in NOT_IN_REPOSITORY and not path_exists(path.rstrip(".")):
+            if path not in NOT_IN_REPOSITORY and not path_exists(path.rstrip(".")) and not in_skill(rel, path):
                 say(f"{where} names {path}, which doesn't exist")
 
 
@@ -201,12 +217,15 @@ for rel in [t for t in tracked if (t.endswith(".kt") or OTHER_FILES.search(t)) a
 # heading or a bold label, in documents and in the code's comments alike.
 SECTION_CITE = re.compile(r'(?:docs/)?([A-Z][A-Z_]{3,})(?:\.md)?(?:\]\([^)]*\))?,? +\(?"([^"]+)"')
 doc_names = {Path(d).stem: d for d in expand(["docs/*.md"])}
+# The design skill's references are cited by their file names alone ('color.md, "Status"').
+REFERENCE_CITE = re.compile(r'(?:references/)?\b([a-z][a-z-]+)\.md`?,? +\(?"([^"]+)"')
+doc_names |= {Path(d).stem: d for d in expand([".claude/skills/ui-design-standard/references/*.md"])}
 for rel in [t for t in tracked if (t.endswith((".kt", ".md")) or OTHER_FILES.search(t))
             and not t.startswith(".claude/references/") and t not in DOCS_AND_SCRIPTS_SELF]:
     if rel.startswith(".claude/skills/") and rel not in DOCS:
         continue
     for n, line in enumerate((ROOT / rel).read_text(encoding="utf-8", errors="replace").split("\n"), 1):
-        for name, section in SECTION_CITE.findall(line):
+        for name, section in SECTION_CITE.findall(line) + REFERENCE_CITE.findall(line):
             if name not in doc_names:
                 continue
             text = (ROOT / doc_names[name]).read_text(encoding="utf-8")
@@ -240,7 +259,9 @@ resource_patterns = [re.compile(as_pattern(r, SAMPLE)) for r in resources]
 missing = []
 for spec in SPECS:
     text = "\n".join(strip_code_blocks((ROOT / spec).read_text(encoding="utf-8")))
-    for quoted in re.findall(r'"([A-Z][^"\n]{2,})"', text.replace("\n  ", " ")):
+    # A cited section's name is no UI text.
+    text = SECTION_CITE.sub("", REFERENCE_CITE.sub("", re.sub(r"\n +", " ", text)))
+    for quoted in re.findall(r'"([A-Z][^"\n]{2,})"', text):
         quoted = re.sub(r"\s+", " ", quoted).strip()
         if quoted in PLATFORM_TEXT:
             continue
@@ -251,7 +272,70 @@ for spec in SPECS:
 for m in sorted(set(missing)):
     print(f"check_docs: report: no string resource has {m}")
 
-# 7. With --diff: narration and dates in added document lines (a warning; history belongs in commit messages).
+# 7. Every page, sheet, popup, dialog and menu the code opens has a row in DESIGN's tables that end in "In the code",
+# which names the function or class around it, or a page's key, and no row names one that opens nothing.
+DECLARATION = re.compile(r"(\s*)(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:private|internal|public|override|suspend|inline|inner|data|sealed|open|abstract)\s+)*"
+                         r"(?:fun\s+(?:<[^>]+>\s*)?(?:[\w<>.]+\.)?(\w+)\s*\(|(?:class|object)\s+(\w+))")
+
+
+def holder_of(code, n):
+    """The function or class around line [n], by the indentation of formatted code: the first declaration met
+    going up and outward."""
+    declared, limit = DECLARATION.match(code[n]), len(code[n]) - len(code[n].lstrip())
+    for line in reversed(code[:n]):
+        if declared:
+            break
+        indent = len(line) - len(line.lstrip())
+        # A line that starts with ")" ends the parameters of the declaration above it.
+        if line.strip() and indent < limit and not line.lstrip().startswith(")"):
+            declared, limit = DECLARATION.match(line), indent
+    return (declared[2] or declared[3]) if declared else None
+
+
+opened, dialogs = {}, {}
+untracked = subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+for rel in [t for t in tracked + untracked if re.match(r"(shrimpl|template)/src/(main|play|standard)/.*\.kt$", t) and (ROOT / t).is_file()]:
+    # A comment starts after a space, unlike the "/*" in the text "image/*".
+    source = re.sub(r"(?<!\S)/\*.*?\*/", lambda m: "\n" * m.group().count("\n"), (ROOT / rel).read_text(encoding="utf-8"), flags=re.S)
+    code = [re.sub(r"(?<!:)//.*", "", line) for line in source.split("\n")]
+    for n, line in enumerate(code):
+        for match in WINDOW.finditer(line):
+            if re.search(r"\b(fun|class)\s+$", line[:match.start()]) or (rel, match.group(1)) in NOT_A_WINDOW:
+                continue
+            name = match["key"]
+            if not name:
+                name = holder_of(code, n) or Path(rel).stem
+            if name in WINDOW_HELPERS:
+                continue
+            opened.setdefault((rel, name), n + 1)
+            if match["dialog"]:
+                dialogs[rel, name] = dialogs.get((rel, name), 0) + 1
+
+named, dialog_rows, header = set(), {}, None
+for n, line in enumerate((ROOT / DESIGN).read_text(encoding="utf-8").split("\n"), 1):
+    if not line.startswith("|"):
+        header = None
+        continue
+    cells = [c.strip() for c in line.strip("| ").split(" | ")]
+    if header is None:
+        header = cells
+    if header[-1] != "In the code" or header[1] == "Value":
+        continue
+    for name, file in re.findall(r"`(\w+)` in `([\w/.]+\.kt)`", cells[-1]):
+        found = [w for w in opened if w[1] == name and w[0].endswith("/" + file)]
+        if not found:
+            problem(f"{DESIGN}:{n} names {name} in {file}, which opens no window")
+        named.update(found)
+        if header[0] == "Dialog":
+            for window in found:
+                dialog_rows[window] = dialog_rows.get(window, 0) + 1
+for window, n in sorted(opened.items()):
+    if window not in named:
+        problem(f"{window[0]}:{n} opens a window in {window[1]}, which has no row in {DESIGN}")
+    elif window[0].startswith("shrimpl/") and dialogs.get(window, 0) > dialog_rows.get(window, 0):
+        problem(f"{window[0]}:{n} opens more dialogs in {window[1]} ({dialogs[window]}) than {DESIGN} has rows for them ({dialog_rows.get(window, 0)})")
+
+# 8. With --diff: narration and dates in added document lines (a warning; history belongs in commit messages).
 if len(sys.argv) >= 2 and sys.argv[1] == "--diff":
     base = sys.argv[2]
     diff = subprocess.run(["git", "diff", "-U0", base, "--", *expand(DOCS)], cwd=ROOT, capture_output=True,

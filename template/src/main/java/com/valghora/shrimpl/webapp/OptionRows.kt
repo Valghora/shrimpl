@@ -131,7 +131,7 @@ internal object OptionRows {
     /** How far dimmed a row that can't be selected is, as Shrimpl's. */
     private const val DISABLED_ALPHA = 0.38f
 
-    /** The color of an error on a page: Shrimpl's pastel on a dark theme, its deep shade on a light one (docs/UI_TEXT.md). */
+    /** The color of an error on a page: Shrimpl's pastel on a dark theme, its deep shade on a light one (docs/DESIGN.md). */
     private const val ERROR_PASTEL = 0xFFFFDAD6.toInt()
     private const val ERROR_DEEP = 0xFF8C1D18.toInt()
 

@@ -16,15 +16,15 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Every status but Info has fixed colors for a light and a dark theme (docs/UI_TEXT.md, "Color"), whatever the
- * wallpaper: those of notices (docs/SHRIMPL_SPEC.md R3.3), messages (R1.7), and home badges and row buttons (R2.2).
+ * Every status but Info has fixed colors for a light and a dark theme (docs/DESIGN.md, "Values in the code"), whatever
+ * the wallpaper: those of notices (docs/SHRIMPL_SPEC.md R3.3), messages (R1.7), and home badges and row buttons (R2.2).
  */
 @RunWith(RobolectricTestRunner::class)
 class ToneTest {
     @get:Rule
     val compose = createComposeRule()
 
-    /** What a card shows, in the order of the table in docs/UI_TEXT.md, then a badge and status text elsewhere. */
+    /** What a card shows, in the order of the design standard's table (color.md, "Status"), then a badge and status text elsewhere. */
     private data class Colors(val card: Color, val content: Color, val accent: Color, val badge: BadgeColors, val text: Color)
 
     private val light = mapOf(

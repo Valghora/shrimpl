@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The light theme: the palette for a device without wallpaper colors (made from #2E7FB8 with scripts/palette.mjs), and the
+     fixed status colors, as in compose/StatusColors.kt. -->
+<resources>
+    <color name="design_primary">#2D628B</color>
+    <color name="design_on_primary">#FFFFFF</color>
+    <color name="design_primary_container">#CDE5FF</color>
+    <color name="design_on_primary_container">#094A72</color>
+    <color name="design_secondary">#51606F</color>
+    <color name="design_on_secondary">#FFFFFF</color>
+    <color name="design_secondary_container">#D4E4F6</color>
+    <color name="design_on_secondary_container">#394857</color>
+    <color name="design_tertiary">#67587A</color>
+    <color name="design_on_tertiary">#FFFFFF</color>
+    <color name="design_tertiary_container">#EDDCFF</color>
+    <color name="design_on_tertiary_container">#4F4061</color>
+    <color name="design_error">#BA1A1A</color>
+    <color name="design_on_error">#FFFFFF</color>
+    <color name="design_error_container">#FFDAD6</color>
+    <color name="design_on_error_container">#93000A</color>
+    <color name="design_surface">#F7F9FF</color>
+    <color name="design_on_surface">#181C20</color>
+    <color name="design_on_surface_variant">#42474E</color>
+    <color name="design_surface_variant">#DEE3EB</color>
+    <color name="design_surface_dim">#D7DADF</color>
+    <color name="design_surface_bright">#F7F9FF</color>
+    <color name="design_surface_container_lowest">#FFFFFF</color>
+    <color name="design_surface_container_low">#F1F4F9</color>
+    <color name="design_surface_container">#EBEEF3</color>
+    <color name="design_surface_container_high">#E6E8EE</color>
+    <color name="design_surface_container_highest">#E0E2E8</color>
+    <color name="design_inverse_surface">#2D3135</color>
+    <color name="design_inverse_on_surface">#EEF1F6</color>
+    <color name="design_inverse_primary">#99CCFA</color>
+    <color name="design_outline">#72787E</color>
+    <color name="design_outline_variant">#C2C7CE</color>
+
+    <color name="design_caution_card">#FFF1BF</color>
+    <color name="design_caution_card_text">#664A00</color>
+    <color name="design_caution_card_accent">#664A00</color>
+    <color name="design_caution_badge">#FFF1BF</color>
+    <color name="design_caution_on_badge">#664A00</color>
+    <color name="design_caution_on_surface">#664A00</color>
+
+    <color name="design_error_card">#FFDAD6</color>
+    <color name="design_error_card_text">#8C1D18</color>
+    <color name="design_error_card_accent">#8C1D18</color>
+    <color name="design_error_badge">#FFDAD6</color>
+    <color name="design_error_on_badge">#8C1D18</color>
+    <color name="design_error_on_surface">#8C1D18</color>
+
+    <color name="design_success_card">#D4F5DC</color>
+    <color name="design_success_card_text">#0F5223</color>
+    <color name="design_success_card_accent">#0F5223</color>
+    <color name="design_success_badge">#D4F5DC</color>
+    <color name="design_success_on_badge">#0F5223</color>
+    <color name="design_success_on_surface">#0F5223</color>
+
+    <color name="design_update_card">#D6E3FF</color>
+    <color name="design_update_card_text">#0B3D7A</color>
+    <color name="design_update_card_accent">#0B3D7A</color>
+    <color name="design_update_badge">#D6E3FF</color>
+    <color name="design_update_on_badge">#0B3D7A</color>
+    <color name="design_update_on_surface">#0B3D7A</color>
+</resources>

@@ -103,11 +103,19 @@ jobs:
           DIFF: ${{ steps.base.outputs.diff }}
         run: scripts/check_comments.sh $DIFF
 
-      # Documents: requirement IDs and paths resolve; UI text the specs quote has a string resource.
+      # Documents: requirement IDs and paths resolve; UI text the specs quote has a string resource; every page, sheet,
+      # popup, dialog and menu has its row in docs/DESIGN.md.
       - name: Document references
         env:
           DIFF: ${{ steps.base.outputs.diff }}
         run: scripts/check_docs.py $DIFF
+
+      # The design standard: a size or color is the same in the skill, docs/DESIGN.md and the code, and the code has none
+      # that neither of them lists.
+      - name: Design values
+        run: >-
+          .claude/skills/ui-design-standard/scripts/check_design_values.py docs/DESIGN.md
+          --code shrimpl/src/main shrimpl/src/play shrimpl/src/standard template/src/main
 
       # AGENTS.md rules 3, 4 and 6: no suppressions or lint baselines, a pure-JVM :core, and a
       # template change raises both versions by one step.

@@ -9,8 +9,9 @@ form factor; its primary users are on Googlebooks (Android laptops, not Chromebo
 | Before you… | Read |
 |---|---|
 | change any behavior | `docs/SHRIMPL_SPEC.md` (Shrimpl) or `docs/TEMPLATE_SPEC.md` (every web app), and `scripts/spec_map.sh <ID>` for each requirement it touches |
+| change or add UI: a screen, sheet, dialog, menu, setting, color, size, icon or text | the ui-design-standard skill (`.claude/skills/ui-design-standard/SKILL.md`, which names the reference for the work) and `docs/DESIGN.md`: how Shrimpl applies it |
 | change UI | R1.1 of `docs/SHRIMPL_SPEC.md`, the adaptive skill (`.claude/skills/adaptive/SKILL.md` and the reference it names for the feature) and the accessibility skill (`.claude/skills/accessibility/`) |
-| write UI text (labels, settings, errors, notifications) or pick a color | `docs/UI_TEXT.md` |
+| write UI text (labels, settings, errors, notifications) | the skill's `references/wording.md`, then "Shrimpl's own words" in `docs/DESIGN.md` |
 | decide anything about windows, panes, popups, sheets or sizes | `docs/WINDOW_SIZES.md`: every threshold and size, and why; `docs/GOOGLEBOOKS.md`: size for those screens first |
 | add or change a feature a store may police (updates, install methods, permissions, a dependency) | `docs/STORES.md`: what each store allows |
 | depart from a spec, a guideline or a skill | `docs/DEVIATIONS.md`: it may already be decided; if not, it gets a row |
@@ -27,6 +28,11 @@ file whenever this guide or `docs/SKILLS.md` names the skill.
 Keep the documents in step with the code: a change that alters a requirement updates the spec in the
 same commit, and a deviation gets its row in the same commit.
 
+A decision about UI, above all one the owner makes in a session, is written into the design standard in the commit that
+builds it: in the ui-design-standard skill if it would hold in any app, in `docs/DESIGN.md` if it is about Shrimpl. Only the
+owner makes or changes a rule there. What an agent had to decide alone goes in as Derived, and it says so
+(the skill, "Keeping it up to date").
+
 ## Non-negotiables
 
 1. **Architecture neutrality first (R0).** Every APK runs natively on arm64-v8a, armeabi-v7a, x86_64
@@ -37,7 +43,9 @@ same commit, and a deviation gets its row in the same commit.
      ships for all four ABIs.
    - Building web apps on the device stays pure Kotlin/Java (apksig, the manifest patcher); never run
      or bundle native tools such as aapt2.
-2. **Adaptive by default.** Every UI change follows the adaptive skill and the Adaptive app quality
+2. **Adaptive by default, one design.** Every UI change follows the ui-design-standard skill, as
+   `docs/DESIGN.md` applies it (what it looks like, where it sits and what it says at S, M, L and XL, in light and
+   dark), and ends with the skill's review checklist. It follows the adaptive skill and the Adaptive app quality
    guidelines, as R1.1 applies them, and the accessibility skill (labels, roles and state,
    headings, touch targets, contrast):
    - layout from window size classes, never device type or hard-coded widths;
@@ -95,6 +103,8 @@ scripts/check_page_alignment.sh template/build/outputs/apk/release/template-rele
   shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
 scripts/check_comments.sh --diff origin/develop
 scripts/check_docs.py --diff origin/develop
+.claude/skills/ui-design-standard/scripts/check_design_values.py docs/DESIGN.md \
+  --code shrimpl/src/main shrimpl/src/play shrimpl/src/standard template/src/main
 scripts/check_rules.sh --diff origin/develop --lint
 scripts/check_prerelease_deps.sh
 ```
@@ -102,7 +112,10 @@ scripts/check_prerelease_deps.sh
 `$GRADLE_FLAGS` comes from `scripts/setup_agent_env.sh`; without it the commands work as well. The
 `--diff` checks stop with exit 2 when `origin/develop` is missing, which the fetch on the first line
 prevents. `check_rules.sh` checks what rules 3, 4 and 6 make mechanical, and that every lint warning
-is one `docs/BUILD_NOTES.md` allows.
+is one `docs/BUILD_NOTES.md` allows. `check_design_values.py` fails when a size or color differs between
+`docs/DESIGN.md`, the design skill and the code, when the code has one that neither lists, and when a value
+`docs/DESIGN.md` lists as not followed yet is. `check_docs.py` fails when a page, sheet, popup, dialog or menu has no row in
+`docs/DESIGN.md`. A new one gets its row, or its value, only after the skill's "When nothing here fits".
 There is no emulator in cloud agent containers (no KVM, and ARM images can't run on an x86 host).
 Instrumented tests run in CI, in the Emulator workflow, which takes 30 to 45 minutes and doesn't run on
 pushes; it is required only before a merge into `main`.

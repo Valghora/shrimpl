@@ -20,7 +20,7 @@ import com.google.android.material.shape.MaterialShapeDrawable
 
 /**
  * What a [AppMessage] is about, which sets its icon and colors: Shrimpl's Success and Error, or the theme's
- * (docs/UI_TEXT.md).
+ * (the design standard, color.md, "Status").
  */
 enum class MessageTone(@param:DrawableRes val icon: Int) {
     SUCCESS(R.drawable.ic_check_circle),
@@ -190,7 +190,7 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
     /** A message's background, its text, and its icon and button. */
     private class Colors(@param:ColorInt val container: Int, @param:ColorInt val content: Int, @param:ColorInt val accent: Int)
 
-    /** The colors of [tone] in the light or dark theme: Shrimpl's for Success and Error, the theme's own for Info (docs/UI_TEXT.md). */
+    /** The colors of [tone] in the light or dark theme: Shrimpl's for Success and Error, the theme's own for Info (docs/DESIGN.md). */
     private fun colors(tone: MessageTone): Colors {
         val light = OptionRows.isLight(context)
         return when (tone) {

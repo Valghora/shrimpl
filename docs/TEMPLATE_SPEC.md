@@ -97,7 +97,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Over the page it is at the bottom of the window, 16 dp in from the edges and at most 600 dp wide, centred.
     While App options is open it is there instead, at the bottom of its page above Discard and Rebuild, as
     wide as the settings.
-  - Its colors are those of the device's light or dark theme (docs/UI_TEXT.md, "Color"), also when that
+  - Its colors are those of the device's light or dark theme (the design standard, color.md, "Status"), also when that
     changes while it shows.
   - How long it shows follows R1.7 there: 4 seconds, or 10 with a button such as Undo, and later
     where the user asked Android for more time to read or act. An error stays until its Dismiss is
@@ -350,7 +350,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     element (or role), a child of `body`, or a box larger than half the window. Smaller steps back in
     to the element pressed. A later tap (below) picks the same way.
   - A bar floats at the bottom of the window, 16 dp in from the edges, at most 600 dp wide and
-    centred as messages are (T3.5), on the surface container color with 16 dp corners: "Hide this?"
+    centred as messages are (T3.5), on the high surface container color with 16 dp corners: "Hide this?"
     and, 4 dp below, the element's label (a polite live region), then a row of Smaller and Larger
     (filled tonal buttons, as App options' zoom buttons, T5.7) and a row of Cancel and Hide (text
     buttons), each at least 48 dp tall. Smaller and Larger start 20 dp below the words, and the

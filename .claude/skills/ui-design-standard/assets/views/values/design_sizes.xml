@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Every size of the design standard, as in compose/DesignSizes.kt: listPane there is design_list_pane here. -->
+<resources>
+    <dimen name="design_space_4">4dp</dimen>
+    <dimen name="design_space_8">8dp</dimen>
+    <dimen name="design_space_12">12dp</dimen>
+    <dimen name="design_space_16">16dp</dimen>
+    <dimen name="design_space_24">24dp</dimen>
+    <dimen name="design_space_32">32dp</dimen>
+
+    <!-- Where the layout changes -->
+    <dimen name="design_medium_width">600dp</dimen>
+    <dimen name="design_two_pane_filling_width">840dp</dimen>
+    <dimen name="design_two_pane_sharing_width">1200dp</dimen>
+    <dimen name="design_extra_large_width">1600dp</dimen>
+    <dimen name="design_popup_min_height">480dp</dimen>
+
+    <!-- Panes and pages -->
+    <dimen name="design_list_pane">412dp</dimen>
+    <dimen name="design_wide_list_pane">540dp</dimen>
+    <dimen name="design_pane_gap">24dp</dimen>
+    <dimen name="design_pane_margin">16dp</dimen>
+    <dimen name="design_pane_top_margin">8dp</dimen>
+    <dimen name="design_column_beside_list">720dp</dimen>
+    <dimen name="design_column_one_pane">924dp</dimen>
+    <dimen name="design_column_min">360dp</dimen>
+    <dimen name="design_column_side">24dp</dimen>
+    <dimen name="design_page_margin">16dp</dimen>
+    <dimen name="design_page_end">32dp</dimen>
+    <dimen name="design_top_bar">64dp</dimen>
+    <dimen name="design_title_collapse">56dp</dimen>
+    <dimen name="design_title_inset">4dp</dimen>
+
+    <!-- Sheets, popups, dialogs and messages -->
+    <dimen name="design_sheet_top_gap">56dp</dimen>
+    <dimen name="design_sheet_max">640dp</dimen>
+    <dimen name="design_popup_width">720dp</dimen>
+    <dimen name="design_small_popup_width">480dp</dimen>
+    <dimen name="design_popup_max_height">800dp</dimen>
+    <dimen name="design_popup_margin">56dp</dimen>
+    <dimen name="design_dialog_width">560dp</dimen>
+    <dimen name="design_dialog_margin">24dp</dimen>
+    <dimen name="design_message_width">600dp</dimen>
+    <dimen name="design_message_margin">16dp</dimen>
+
+    <!-- Buttons -->
+    <dimen name="design_touch_target">48dp</dimen>
+    <dimen name="design_main_button">56dp</dimen>
+    <dimen name="design_main_button_start">16dp</dimen>
+    <dimen name="design_main_button_end">20dp</dimen>
+    <dimen name="design_main_button_shadow">3dp</dimen>
+    <dimen name="design_button_fade">56dp</dimen>
+    <dimen name="design_button_margin">16dp</dimen>
+    <dimen name="design_button_gap">8dp</dimen>
+
+    <!-- Settings, fields and menus -->
+    <dimen name="design_setting">72dp</dimen>
+    <dimen name="design_setting_side">20dp</dimen>
+    <dimen name="design_setting_vertical">14dp</dimen>
+    <dimen name="design_item_gap">3dp</dimen>
+    <dimen name="design_text_to_control">24dp</dimen>
+    <dimen name="design_choice_value">160dp</dimen>
+    <dimen name="design_icon_to_text">16dp</dimen>
+    <dimen name="design_title_to_summary">2dp</dimen>
+    <dimen name="design_section_top">24dp</dimen>
+    <dimen name="design_section_bottom">12dp</dimen>
+    <dimen name="design_section_icon_gap">10dp</dimen>
+    <dimen name="design_field">56dp</dimen>
+    <dimen name="design_field_edge">2dp</dimen>
+    <dimen name="design_menu_shadow">8dp</dimen>
+    <dimen name="design_menu_item_inset">6dp</dimen>
+
+    <!-- Notices and messages -->
+    <dimen name="design_card">56dp</dimen>
+    <dimen name="design_card_side">16dp</dimen>
+    <dimen name="design_card_gap">12dp</dimen>
+    <dimen name="design_card_vertical">12dp</dimen>
+    <dimen name="design_card_text_top">3dp</dimen>
+    <dimen name="design_card_icon_drop">1dp</dimen>
+    <dimen name="design_card_buttons_end">16dp</dimen>
+    <dimen name="design_card_button_gap">16dp</dimen>
+    <dimen name="design_card_button_gap_two_panes">24dp</dimen>
+
+    <!-- Rows, tiles, icons and badges -->
+    <dimen name="design_row">72dp</dimen>
+    <dimen name="design_row_icon">48dp</dimen>
+    <dimen name="design_tile_icon">56dp</dimen>
+    <dimen name="design_tile_min">100dp</dimen>
+    <dimen name="design_tile_min_medium">118dp</dimen>
+    <dimen name="design_tile_inset">12dp</dimen>
+    <dimen name="design_icon">24dp</dimen>
+    <dimen name="design_small_icon">18dp</dimen>
+    <dimen name="design_badge">28dp</dimen>
+    <dimen name="design_badge_ring">2dp</dimen>
+    <dimen name="design_badge_symbol">16dp</dimen>
+    <dimen name="design_badge_overhang">7dp</dimen>
+    <dimen name="design_choice_icon">56dp</dimen>
+    <dimen name="design_choice_ring">72dp</dimen>
+    <dimen name="design_choice_cell">80dp</dimen>
+    <dimen name="design_choice_ring_line">3dp</dimen>
+
+    <!-- Progress -->
+    <dimen name="design_spinner">24dp</dimen>
+    <dimen name="design_spinner_line">3dp</dimen>
+    <dimen name="design_small_spinner">18dp</dimen>
+    <dimen name="design_small_spinner_line">2dp</dimen>
+    <dimen name="design_step_gap">12dp</dimen>
+
+    <!-- Corners -->
+    <dimen name="design_corner_item">20dp</dimen>
+    <dimen name="design_corner_item_inner">4dp</dimen>
+    <dimen name="design_corner_card">28dp</dimen>
+    <dimen name="design_corner_menu">16dp</dimen>
+    <dimen name="design_corner_menu_item">12dp</dimen>
+    <dimen name="design_corner_pane">16dp</dimen>
+    <dimen name="design_corner_picker">16dp</dimen>
+    <dimen name="design_corner_surface">28dp</dimen>
+</resources>

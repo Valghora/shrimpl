@@ -14,6 +14,9 @@ This file says what the project must be now. Requirement IDs (R0.1, R2.6) are st
   Google's guidance and the vendored skills.
 - [docs/BUILD_NOTES.md](BUILD_NOTES.md): toolchain versions and platform findings.
 - [docs/TESTING.md](TESTING.md): what is tested where.
+- [docs/DESIGN.md](DESIGN.md): how every screen looks, on the design standard. That is the
+  ui-design-standard skill (`.claude/skills/ui-design-standard/`), whose references the specs and the code cite by their file
+  names, such as color.md.
 
 ## Terms
 
@@ -138,9 +141,8 @@ binary translation) on any device.
 - R1.3 Material 3 in Jetpack Compose (latest stable, Expressive components where stable), dynamic
   color, light and dark themes.
   - Bottom sheets, and the popups that stand in for them beside two panes (R1.1), are on
-    surfaceContainer, their cards and items on surfaceContainerHigh, and an open card or a menu over
-    items on surfaceContainerHighest, in both themes, as the web apps' App options
-    (docs/TEMPLATE_SPEC.md T5.8).
+    surfaceContainer, their cards and items on surfaceContainerHigh, and an open card on
+    surfaceContainerHighest, in both themes (the design standard, color.md, "Surfaces").
   - Every bottom sheet opens at full height, with no half-open stop, and has a drag handle. Full height
     stops at the status bar (or a desktop window's title bar), so a sheet never runs under it, and 56 dp
     below it in a window at least 600 dp wide and 480 dp tall. A sheet slides away
@@ -219,8 +221,9 @@ binary translation) on any device.
   its contents and above its floating button, 16 dp in from the edges and at most 600 dp wide, centered.
   - It has the shape of a notice, its button where a notice has one (R3.3), an icon that is
     decoration, and the colors of what it is about: Success (a check in a circle), Error (a cross in
-    an octagon) or Info (docs/UI_TEXT.md).
-  - What it is about sets how long it shows (docs/UI_TEXT.md, "Which kind of message"), or longer where the
+    an octagon) or Info (the design standard, color.md, "Status").
+  - What it is about sets how long it shows (the design standard, components.md,
+    "Which kind of message"), or longer where the
     user asked Android for more time to read or act:
     - something that worked or is good to know goes after 4 seconds, or after 10 with Undo, which
       takes it away when selected;
@@ -295,7 +298,7 @@ binary translation) on any device.
     contrast in both themes); its row button keeps its colors.
   - Row buttons are small icon-only buttons (48 x 32 dp, Control corners, a 48 dp touch target)
     whose tooltip names the action and the app. Each is in its status's badge colors
-    (docs/UI_TEXT.md, "Color": one fixed pair for light themes and one for dark, 7:1 contrast; or as
+    (the design standard, color.md, "Status": one fixed pair for light themes and one for dark, 7:1 contrast; or as
     the Badge theme sets, R2.5), matching the tile badges. The two line icons (replay, up arrow) are
     weighted to match the solid wrench.
 - R2.3 The edit page.
@@ -384,7 +387,7 @@ binary translation) on any device.
   | Section | Setting | Values | Behavior |
   |---|---|---|---|
   | Appearance | Theme | System (default): "Follows the system's light or dark theme"; Light: "Always uses the light theme"; Dark: "Always uses the dark theme" | Light or dark only: every choice uses the wallpaper's dynamic colors (R1.3). |
-  | Appearance | Badge theme | Shrimpl (default): "Each status keeps its own color"; Harmony: "Status colors are tinted toward your wallpaper's colors"; Mono: "Every status uses your wallpaper's main color" | Home badges and row buttons (R2.2, R2.6) only, not notices. Shrimpl: each status's fixed badge colors for a light or dark theme (docs/UI_TEXT.md). Harmony: both run through Material's harmonize with the theme's primary color, the hue turned up to 15 degrees and the tone kept, so 7:1 contrast holds. Mono: the theme's primary container and on-primary-container colors for every status, which the symbols then tell apart. |
+  | Appearance | Badge theme | Shrimpl (default): "Each status keeps its own color"; Harmony: "Status colors are tinted toward your wallpaper's colors"; Mono: "Every status uses your wallpaper's main color" | Home badges and row buttons (R2.2, R2.6) only, not notices. Shrimpl: each status's fixed badge colors for a light or dark theme (docs/DESIGN.md, "Badge themes"). Harmony: both run through Material's harmonize with the theme's primary color, the hue turned up to 15 degrees and the tone kept, so 7:1 contrast holds. Mono: the theme's primary container and on-primary-container colors for every status, which the symbols then tell apart. |
   | Appearance | App icon | the current icon's name, with its preview at the end | Opens the App icon picker (R2.7). |
   | Installation | Method | System: "Android asks you to confirm each install"; Shizuku: "Installs silently through Shizuku/Shevery"; Root: "Installs silently with root access" (R6.2) | Shizuku and Root add the Request Shizuku / Request Root item. The Shizuku method is the Shevery method of R6.1, labeled with the name users know. The Google Play build has no Installation section (R12.8). |
   | Behavior | Default select action | Edit (default): "Opens the app's settings"; Open: "Opens the app" | What a tap does on an installed app with no pending action, or with Selecting fixes first off. |
@@ -1195,7 +1198,7 @@ the standard build does (R12.8); Google Play updates its build.
     ("Checks every hour"), 6 hours ("Checks every 6 hours"), 12 hours ("Checks every 12 hours"), 1 day
     ("Checks once a day") or 1 week ("Checks once a week").
   - Choosing an interval, or Check, asks for the notification permission when Shrimpl lacks it.
-- R14.4 Home shows a notice in the Update colors (docs/UI_TEXT.md) for a release found and not
+- R14.4 Home shows a notice in the Update colors (docs/DESIGN.md) for a release found and not
   dismissed: "Shrimpl <version> is available on GitHub", with Dismiss and Update (R3.3), above the
   apps or above the empty state. Dismiss hides it until a newer release.
 - R14.5 The background check posts a notification once per release, on an "Updates" channel: "Shrimpl

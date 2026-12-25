@@ -30,15 +30,16 @@ wide, or 24 from the window's sides where it is narrower, so one is never wider 
 ## Names for the sizes
 
 What the owner calls each kind of window in a request. A name covers only its own row, so a change asked
-for on the phone leaves the others as they are.
+for on the phone leaves the others as they are. S, M, L and XL are the design standard's sizes (docs/DESIGN.md), which go by
+the panes and aren't Material's width classes.
 
-| Name | Window | Panes |
-|---|---|---|
-| Phone | Small: narrower than 600 | One |
-| Snapped | Medium with one pane: 600 to 1199 sharing the screen (a Googlebook window snapped to half), or 600 to 839 filling it (a small tablet) | One |
-| Tablet | Medium with two panes: 840 to 1199 filling the screen (a tablet or an unfolded foldable) | Two |
-| Desktop | Large (1200 to 1599) and extra large (from 1600); "large" or "extra large" means only that one | Two |
-| Landscape | A phone on its side: shorter than 480, whatever its width | One, or two from 840 |
+| Name | Size | Window | Panes |
+|---|---|---|---|
+| Phone | S | narrower than 600 | One |
+| Snapped | M | 600 to 1199 sharing the screen (a Googlebook window snapped to half), or 600 to 839 filling it (a small tablet) | One |
+| Tablet | L under 1200 | 840 to 1199 filling the screen (a tablet or an unfolded foldable) | Two |
+| Desktop | L from 1200, and XL | 1200 to 1599 is large, from 1600 extra large; either word means only that one | Two |
+| Landscape | any | a phone on its side: shorter than 480, whatever its width | One, or two from 840 |
 
 "Single pane" is phone and snapped; "dual pane" is tablet and desktop. Landscape is in neither: it is
 always named. A request that could still mean two of these, with different results, gets an answer that

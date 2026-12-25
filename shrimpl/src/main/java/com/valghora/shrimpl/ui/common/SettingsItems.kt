@@ -186,7 +186,8 @@ private val LAST_SHAPE = itemShape(top = false, bottom = true)
 /**
  * One item: [title], an optional [summary] (and an error or hint below it), and [trailing] at the end.
  * Clickable when [onClick] is set; dimmed when not [enabled]. [summaryColor] colors the summary, for a
- * status (R14.3). [container]: the item's own color, one tone over what it sits on (docs/UI_TEXT.md).
+ * status (R14.3). [container]: the item's own color, one tone over what it sits on (the design
+ * standard, color.md, "Surfaces").
  */
 @Composable
 fun SettingsItem(

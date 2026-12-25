@@ -11,7 +11,14 @@ can't push them; docs/BUILD_NOTES.md, "CI decisions").
    section is the release's notes (R12.6), and the Release workflow fails without it. Add its summary,
    at most 500 characters, as `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` for
    F-Droid (docs/fdroid/README.md).
-2. Dispatch the Android, the Emulator and the F-Droid workflow on `develop` (pushes never run CI):
+2. Settle the design standard (the ui-design-standard skill, "Keeping it up to date"):
+   - Give the owner a short list of the Derived rules added since the last release, each with a recommendation to keep,
+     change or drop it, and write down what they decide. Without any, say so. They are in
+     `git diff origin/main -- .claude/skills/ui-design-standard docs/DESIGN.md | grep -i '^+.*derived'`.
+   - Run the skill's review checklist on every screen the release changes
+     (`git diff --stat origin/main -- shrimpl/src/main/java/com/valghora/shrimpl/ui template/src/main`). What doesn't follow
+     is fixed, or gets a row under "Where the code doesn't follow yet" in `docs/DESIGN.md`.
+3. Dispatch the Android, the Emulator and the F-Droid workflow on `develop` (pushes never run CI):
 
    ```bash
    gh api -X POST repos/Valghora/shrimpl/actions/workflows/android.yml/dispatches -f ref=develop
@@ -20,17 +27,17 @@ can't push them; docs/BUILD_NOTES.md, "CI decisions").
    ```
 
    `docs/TESTING.md` says how to read a failure.
-3. Merge `develop` into `main` only with the Android, the Emulator and the F-Droid workflow green on
+4. Merge `develop` into `main` only with the Android, the Emulator and the F-Droid workflow green on
    develop's last commit, the Emulator one with `tests` left empty (the whole suite). Main takes
    changes only through a pull request with the Build check passing, so open one from `develop` once
    those runs pass (`gh api repos/Valghora/shrimpl/pulls -f head=develop -f base=main ...`): the check
    looks them up by develop's files, and so does the Release workflow. Merge it with a merge commit.
-4. Until F-Droid builds Shrimpl as it is published, the merge publishes nothing on its own: once the
+5. Until F-Droid builds Shrimpl as it is published, the merge publishes nothing on its own: once the
    owner says to publish, dispatch the Release workflow (R12.6) on main
    (`gh api -X POST repos/Valghora/shrimpl/actions/workflows/release.yml/dispatches -f ref=main`; add
    `-f 'inputs[prerelease]=true'` for one offered only to users who turned on Pre-release builds, R14.8). It tags the merge
    `v<version>` (`shrimpl.appVersion`) and publishes it; check that it published.
-5. Until Shrimpl is listed on F-Droid, move the open fdroiddata merge request to the release, right
+6. Until Shrimpl is listed on F-Droid, move the open fdroiddata merge request to the release, right
    after the Release workflow publishes it, without asking first (the owner's standing instruction)
    (docs/fdroid/README.md, "Status" and "Changing the recipe"): in `docs/fdroid/com.valghora.shrimpl.yml`
    on a branch from develop, set the build entry's `versionName`, `versionCode` and `commit` (the full

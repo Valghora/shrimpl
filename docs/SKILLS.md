@@ -49,8 +49,10 @@ Several skills can apply to one change; where they disagree, the one that owns t
 
 - **Panes:** navigation-3 owns the back stack and scene wiring; adaptive owns breakpoints and pane
   rules (as SHRIMPL_SPEC.md R1.1 and DEVIATIONS.md apply them).
-- **UI details:** accessibility owns semantics, contrast and focus; adaptive owns window sizes,
-  pointer and keyboard input, tooltips and shortcuts. Touch targets are 48 dp under both.
+- **UI details:** ui-design-standard owns how a screen looks and reads: the four sizes S, M, L and XL and where things sit
+  in them, which component, color, spacing, shape, type, icons and wording ([DESIGN.md](DESIGN.md) has what is
+  Shrimpl's own). accessibility owns semantics, contrast and focus, and wins over looks. adaptive owns how a window size is
+  read, pointer and keyboard input, tooltips and shortcuts. Touch targets are 48 dp under all three.
 - **Security:** android-intent-security owns incoming intents, links and `PendingIntent`s;
   android-permissions-security owns manifest permissions, exported components and provider access.
 - **Tests:** testing-setup applies to routine test work too, not only to a new strategy, alongside
@@ -68,6 +70,7 @@ touched them.
 |---|---|---|
 | code-comments (this project's skill, `.claude/skills/code-comments/`), written for reuse in other projects | None: drawn from the AndroidX KDoc guidelines, the AppFunctions skill's agent-facing KDoc rules and requirement-traceability practice (sources in the skill) | Writing, editing or reviewing any code. Checked by `scripts/check_comments.sh` and `scripts/check_docs.py` in CI. Google's android/skills has no comments skill. |
 | android-store-distribution (this project's skill, `.claude/skills/android-store-distribution/`), written for reuse in other projects | None: drawn from Shrimpl's F-Droid submission, F-Droid's, Google Play's and Android's documentation, and two independent reviews | Release, signing, CI or Gradle changes that could affect F-Droid's reproducible build, the F-Droid recipe, a feature a store might not accept, Play onboarding, and Android developer verification. Google's android/skills has no distribution skill. |
+| ui-design-standard (this project's skill, `.claude/skills/ui-design-standard/`), written for reuse in other projects: its folder works when copied alone | None: drawn from Shrimpl's screens and the owner's decisions, on Material 3 | Designing, building, changing or reviewing any screen, sheet, dialog, menu, setting or text, here or in another project. How Shrimpl applies it: [DESIGN.md](DESIGN.md). `.claude/skills/ui-design-standard/scripts/check_design_values.py` compares its values with the code, in CI too. Google's android/skills has no design skill. |
 | accessibility (this project's skill, `.claude/skills/accessibility/`) wrapping Drjacky's accessibility reference, `.claude/references/claude-android-ninja/` | [Drjacky/claude-android-ninja](https://github.com/Drjacky/claude-android-ninja) `references/android-accessibility.md` and `references/android-accessibility-quick.md` (Apache 2.0) | Every UI change; reviewing or auditing a screen; TalkBack, keyboard or contrast problems. Google's android/skills has no accessibility skill. |
 
 ### Considered and not adopted
