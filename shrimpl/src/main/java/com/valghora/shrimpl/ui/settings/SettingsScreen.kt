@@ -25,10 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
@@ -57,6 +53,7 @@ import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.SettingsSection
 import com.valghora.shrimpl.ui.common.StatusButton
 import com.valghora.shrimpl.ui.common.SwitchItem
+import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.TooltipIconButton
 import com.valghora.shrimpl.ui.common.launch
@@ -212,7 +209,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackup: () -> U
                     trailing = fingerprint?.let { value ->
                         {
                             TooltipIconButton(stringResource(R.string.action_copy_fingerprint), { copyFingerprint(context, value) }) {
-                                Icon(CopyIcon, contentDescription = stringResource(R.string.action_copy_fingerprint))
+                                Icon(Symbols.ContentCopy, contentDescription = stringResource(R.string.action_copy_fingerprint))
                             }
                         }
                     },
@@ -321,16 +318,6 @@ private fun copyFingerprint(context: Context, fingerprint: String) {
     val clipboard = context.getSystemService(ClipboardManager::class.java)
     clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.signing_key), fingerprint))
 }
-
-/** Material's "content copy" symbol; material-icons-core doesn't include it. */
-private val CopyIcon: ImageVector = ImageVector.Builder("ContentCopy", 24.dp, 24.dp, 24f, 24f)
-    .addPath(
-        PathParser().parsePathString(
-            "M16,1L4,1c-1.1,0 -2,0.9 -2,2v14h2L4,3h12L16,1zM19,5L8,5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h11c1.1,0 2,-0.9 2,-2L21,7c0,-1.1 -0.9,-2 -2,-2zM19,21L8,21L8,7h11v14z",
-        ).toNodes(),
-        fill = SolidColor(Color.Black),
-    )
-    .build()
 
 private fun methodLabel(method: InstallMethod) = when (method) {
     InstallMethod.SESSION -> R.string.install_session

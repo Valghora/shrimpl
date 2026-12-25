@@ -162,6 +162,7 @@ Why a card is a pill with one line and 28 with more: 28 is half its height of 56
 | Rule | Why | Label |
 |---|---|---|
 | Material's icons, filled, 24, one weight. No outlined ones among them. Icons that have no filled form (arrows, a check, a cross) are fine | not recorded | Fixed |
+| No `material-icons` library. An icon is the drawing of its Material Symbol, weight 400, from Google Fonts. The caution triangle keeps Material's older rounded drawing | Google no longer maintains the libraries. The older triangle has rounder corners | Fixed |
 | Icons with thin lines beside solid ones in the same place are drawn a little heavier | they look as heavy | Default |
 | 18 in a button with a label, and in a small status button. 16 in a badge | Material's button icon. The badge: above | Fixed |
 | The tint is the color of the text it belongs to, or its role in `color.md` | contrast | Fixed |

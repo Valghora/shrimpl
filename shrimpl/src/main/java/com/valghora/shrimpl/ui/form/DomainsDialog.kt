@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +40,7 @@ import com.valghora.shrimpl.ui.common.AppTextField
 import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
 import com.valghora.shrimpl.ui.common.SettingDialog
 import com.valghora.shrimpl.ui.common.StringListSaver
+import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.TooltipIconButton
 import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.common.groupShape
@@ -93,7 +91,7 @@ internal fun DomainsEditor(domains: List<String>, typed: String, onDomains: (Lis
             val label = stringResource(R.string.action_add)
             WithTooltip(label) {
                 FilledTonalIconButton(onClick = ::add, enabled = typed.isNotBlank(), shape = AppShapes.Control, modifier = Modifier.size(FIELD_HEIGHT)) {
-                    Icon(Icons.Filled.Add, contentDescription = label)
+                    Icon(Symbols.Add, contentDescription = label)
                 }
             }
         }
@@ -152,6 +150,6 @@ internal fun RemovableRow(
             },
             modifier = Modifier.onFocusChanged { focused = it.hasFocus },
             tooltip = tooltip,
-        ) { Icon(Icons.Filled.Close, contentDescription = removeLabel, tint = MaterialTheme.colorScheme.onSurface) }
+        ) { Icon(Symbols.Close, contentDescription = removeLabel, tint = MaterialTheme.colorScheme.onSurface) }
     }
 }

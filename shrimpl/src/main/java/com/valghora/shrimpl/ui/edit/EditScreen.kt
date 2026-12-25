@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +43,7 @@ import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.MainActionButton
 import com.valghora.shrimpl.ui.common.PageScaffold
 import com.valghora.shrimpl.ui.common.SideActionButton
+import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.UninstallDialog
 import com.valghora.shrimpl.ui.common.AppMenu
 import com.valghora.shrimpl.ui.common.AppMenuItem
@@ -262,7 +260,7 @@ fun EditScreen(
                         // (docs/BUILD_NOTES.md "Compose dropdown menus").
                         Box {
                             TooltipIconButton(stringResource(R.string.action_more), { menu = true }) {
-                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
+                                Icon(Symbols.MoreVert, contentDescription = stringResource(R.string.action_more))
                             }
                             // R2.3: the home menu without Edit, and without Update: this page saves a rebuild
                             // instead. Until the install is checked it offers Rebuild and Remove.
@@ -340,7 +338,7 @@ private fun SaveButtons(onDiscard: () -> Unit, onSave: () -> Unit, modifier: Mod
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         SideActionButton(stringResource(R.string.action_discard), onDiscard)
         WithTooltip(stringResource(R.string.tooltip_save)) {
-            MainActionButton(stringResource(R.string.action_save), Icons.Filled.Check, onSave)
+            MainActionButton(stringResource(R.string.action_save), Symbols.Check, onSave)
         }
     }
 }

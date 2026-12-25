@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -158,9 +155,9 @@ private fun MessageCard(message: AppMessage, focus: PageFocus, margin: PaddingVa
             ToneCard(
                 tone = message.tone,
                 icon = when (message.tone) {
-                    Tone.SUCCESS -> Icons.Filled.CheckCircle
+                    Tone.SUCCESS -> Symbols.CheckCircle
                     Tone.ERROR -> ErrorIcon
-                    else -> Icons.Filled.Info
+                    else -> Symbols.Info
                 },
                 iconLabel = null,
                 text = text,

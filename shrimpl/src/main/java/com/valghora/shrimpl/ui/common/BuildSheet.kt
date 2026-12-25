@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -136,7 +134,7 @@ private val BuildState.listsApps: Boolean get() = this is BuildState.Done || thi
 /** The icon of a [Tone.SUCCESS] or [Tone.ERROR] beside words that say the same. */
 @Composable
 private fun ResultIcon(tone: Tone) =
-    Icon(if (tone == Tone.ERROR) ErrorIcon else Icons.Filled.CheckCircle, contentDescription = null, tint = tone.text)
+    Icon(if (tone == Tone.ERROR) ErrorIcon else Symbols.CheckCircle, contentDescription = null, tint = tone.text)
 
 @Composable
 private fun buildTitle(state: BuildState): String = when (state) {

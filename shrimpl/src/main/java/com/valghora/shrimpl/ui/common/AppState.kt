@@ -1,8 +1,6 @@
 package com.valghora.shrimpl.ui.common
 
 import androidx.annotation.StringRes
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.valghora.shrimpl.R
 
@@ -23,7 +21,7 @@ enum class AppState(
     @StringRes val menuLabel: Int?,
 ) {
     /** Installed but signed with another key: it can only be fixed (uninstalled, then rebuilt) or removed. */
-    FIX(R.string.status_fix_required, Icons.Filled.Build, Tone.ERROR, R.string.action_fix_app, R.string.action_fix),
+    FIX(R.string.status_fix_required, Symbols.Build, Tone.ERROR, R.string.action_fix_app, R.string.action_fix),
 
     /** Not installed: Reinstall builds it again from its record. */
     REINSTALL(R.string.home_not_installed, ReplayIcon, Tone.CAUTION, R.string.action_reinstall_app, R.string.action_reinstall),

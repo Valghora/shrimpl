@@ -10,11 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -59,6 +54,7 @@ import com.valghora.shrimpl.ui.common.STEP_TEXT_INSET
 import com.valghora.shrimpl.ui.common.SideActionButton
 import com.valghora.shrimpl.ui.common.StepLine
 import com.valghora.shrimpl.ui.common.StepState
+import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.common.atContentEnd
@@ -118,7 +114,7 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
             if (reviewing) {
                 MainActionButton(
                     text = stringResource(R.string.action_create),
-                    icon = Icons.Filled.Check,
+                    icon = Symbols.Check,
                     onClick = { if (!model.create()) model.messages.show(AppMessage.fixFirst()) },
                     modifier = button,
                 )
@@ -126,7 +122,7 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
                 // R3.2: after a failed search, Continue is the one next step (Retry is the search button).
                 MainActionButton(
                     text = stringResource(R.string.action_continue),
-                    icon = Icons.AutoMirrored.Filled.ArrowForward,
+                    icon = Symbols.ArrowForward,
                     onClick = model::continueWithoutDiscovery,
                     modifier = button,
                 )
@@ -219,7 +215,7 @@ private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, modifier
                         enabled = !busy && url.isNotBlank(),
                         shape = AppShapes.Control,
                         modifier = Modifier.size(FIELD_HEIGHT),
-                    ) { Icon(if (retry) Icons.Filled.Refresh else Icons.Filled.Search, contentDescription = label) }
+                    ) { Icon(if (retry) Symbols.Refresh else Symbols.Search, contentDescription = label) }
                 }
             }
             when (step) {

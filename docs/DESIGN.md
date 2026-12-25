@@ -151,6 +151,7 @@ All other text follows the skill's `references/wording.md`.
 | What | Shrimpl | The standard | Why |
 |---|---|---|---|
 | Right-click menu in web apps | `surfaceContainer`, icons before the items, shadow 3 | `surfaceContainerHigh`, no icons, shadow 8 | It takes the place of Android's own menu over the site (T5.5) |
+| Icon of Reinstall | Material's older "replay" | the drawing of its Material Symbol | with the outline that makes it as heavy as the wrench beside it, the arrow of the current one is hard to make out |
 | The "Hide this?" bar | `surfaceContainerHigh`, shadow 3 | a card has no shadow | not recorded. It floats over a site |
 | Zoom row in web apps' settings | its text wraps before its own three controls | one line for the group | docs/DEVIATIONS.md |
 | Pre-release builds | the description changes with the switch | it stays | docs/DEVIATIONS.md |

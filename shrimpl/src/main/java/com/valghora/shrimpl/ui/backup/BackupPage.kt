@@ -29,8 +29,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -87,6 +85,7 @@ import com.valghora.shrimpl.ui.common.RecoveredAppsConfirmation
 import com.valghora.shrimpl.ui.common.SMALL_POPUP_WIDTH
 import com.valghora.shrimpl.ui.common.ScrollsClearOf
 import com.valghora.shrimpl.ui.common.SettingsItem
+import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.TooltipIconButton
 import com.valghora.shrimpl.ui.common.asHeading
 import com.valghora.shrimpl.ui.common.buttonFade
@@ -304,7 +303,7 @@ private fun TitleRow(text: String, style: TextStyle, popup: Boolean, onBack: (()
         if (onBack != null) {
             // The arrow is 12 dp inside its button and starts where a title would.
             TooltipIconButton(stringResource(R.string.action_back), onBack, Modifier.offset(x = (-12).dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                Icon(Symbols.ArrowBack, contentDescription = stringResource(R.string.action_back))
             }
         }
         Text(text, style = style, modifier = Modifier.asHeading().then(if (onBack != null) Modifier.offset(x = (-8).dp) else Modifier))

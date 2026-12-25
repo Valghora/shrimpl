@@ -19,11 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -311,7 +306,7 @@ fun SwitchItem(
                 colors = settingsSwitchColors(),
                 thumbContent = {
                     Icon(
-                        if (checked) Icons.Filled.Check else Icons.Filled.Close,
+                        if (checked) Symbols.Check else Symbols.Close,
                         contentDescription = null,
                         modifier = Modifier.size(SwitchDefaults.IconSize),
                     )
@@ -347,7 +342,7 @@ fun <T> DropdownItem(
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.widthIn(max = 160.dp),
                     )
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
+                    Icon(Symbols.KeyboardArrowDown, contentDescription = null)
                 }
                 AppMenu(expanded = open, onDismissRequest = { open = false }) {
                     options.forEach { (option, label) ->
@@ -357,7 +352,7 @@ fun <T> DropdownItem(
                                 open = false
                                 onSelect(option)
                             },
-                            trailingIcon = if (option == value) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
+                            trailingIcon = if (option == value) ({ Icon(Symbols.Check, contentDescription = null) }) else null,
                         )
                     }
                 }
@@ -389,7 +384,7 @@ fun NavigationItem(
 
 /** Marks an item that opens a page or a dialog. Decorative. */
 @Composable
-fun Chevron() = Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+fun Chevron() = Icon(Symbols.KeyboardArrowRight, contentDescription = null)
 
 /** A text value shown as the summary; selecting it opens the dialog that edits it. */
 @Composable

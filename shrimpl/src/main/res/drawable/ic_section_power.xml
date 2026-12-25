@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Icons "bolt" (Apache 2.0): the Power section title. -->
+<!-- Material Symbols "bolt" (Apache 2.0): the Power section title. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:viewportWidth="960"
+    android:viewportHeight="960">
     <path
         android:fillColor="#FF000000"
-        android:pathData="M7 2v11h3v9l7-12h-4l4-8z" />
+        android:pathData="M320,880L360,600L160,600L520,80L600,80L560,400L800,400L400,880L320,880Z" />
 </vector>

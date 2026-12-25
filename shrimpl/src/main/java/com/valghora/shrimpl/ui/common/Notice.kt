@@ -6,9 +6,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -176,8 +173,8 @@ private fun NoticeContent(notice: Notice, onDismiss: () -> Unit, action: Pair<St
 }
 
 private fun Notice.Kind.icon(): ImageVector = when (this) {
-    Notice.Kind.INFO, Notice.Kind.UPDATE -> Icons.Filled.Info
-    Notice.Kind.CAUTION -> Icons.Rounded.Warning
+    Notice.Kind.INFO, Notice.Kind.UPDATE -> Symbols.Info
+    Notice.Kind.CAUTION -> CautionIcon
 }
 
 private fun Notice.Kind.label() = when (this) {
@@ -187,11 +184,13 @@ private fun Notice.Kind.label() = when (this) {
 
 /**
  * Material's rounded "dangerous" symbol, a cross in an octagon: neither its shape nor its mark is another tone's, so an
- * error is told apart without its color. material-icons-core doesn't include it.
+ * error is told apart without its color.
  */
-internal val ErrorIcon: ImageVector = ImageVector.Builder("Error", 24.dp, 24.dp, 24f, 24f)
-    .addPath(
-        PathParser().parsePathString("M14.9 3H9.1c-.53 0-1.04.21-1.42.59l-4.1 4.1C3.21 8.06 3 8.57 3 9.1v5.8c0 .53.21 1.04.59 1.41l4.1 4.1c.37.38.88.59 1.41.59h5.8c.53 0 1.04-.21 1.41-.59l4.1-4.1c.38-.37.59-.88.59-1.41V9.1c0-.53-.21-1.04-.59-1.41l-4.1-4.1c-.37-.38-.88-.59-1.41-.59zm.64 12.54a.996.996 0 0 1-1.41 0L12 13.41l-2.12 2.12a.996.996 0 1 1-1.41-1.41L10.59 12 8.46 9.88a.996.996 0 1 1 1.41-1.41L12 10.59l2.12-2.12a.996.996 0 1 1 1.41 1.41L13.41 12l2.12 2.12c.4.39.4 1.03.01 1.42z").toNodes(),
-        fill = SolidColor(Color.Black),
-    )
+internal val ErrorIcon: ImageVector = toneIcon("Error", "M14.9 3H9.1c-.53 0-1.04.21-1.42.59l-4.1 4.1C3.21 8.06 3 8.57 3 9.1v5.8c0 .53.21 1.04.59 1.41l4.1 4.1c.37.38.88.59 1.41.59h5.8c.53 0 1.04-.21 1.41-.59l4.1-4.1c.38-.37.59-.88.59-1.41V9.1c0-.53-.21-1.04-.59-1.41l-4.1-4.1c-.37-.38-.88-.59-1.41-.59zm.64 12.54a.996.996 0 0 1-1.41 0L12 13.41l-2.12 2.12a.996.996 0 1 1-1.41-1.41L10.59 12 8.46 9.88a.996.996 0 1 1 1.41-1.41L12 10.59l2.12-2.12a.996.996 0 1 1 1.41 1.41L13.41 12l2.12 2.12c.4.39.4 1.03.01 1.42z")
+
+/** Material's older rounded "warning" icon, whose corners are rounder than the one in Material Symbols. */
+internal val CautionIcon: ImageVector = toneIcon("Caution", "M4.47 21h15.06c1.54 0 2.5-1.67 1.73-3L13.73 4.99c-.77-1.33-2.69-1.33-3.46 0L2.74 18c-.77 1.33.19 3 1.73 3zM12 14c-.55 0-1-.45-1-1v-2c0-.55.45-1 1-1s1 .45 1 1v2c0 .55-.45 1-1 1zm1 4h-2v-2h2v2z")
+
+private fun toneIcon(name: String, path: String): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+    .addPath(PathParser().parsePathString(path).toNodes(), fill = SolidColor(Color.Black))
     .build()

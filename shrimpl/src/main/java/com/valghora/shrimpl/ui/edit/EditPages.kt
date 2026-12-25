@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +59,7 @@ import com.valghora.shrimpl.ui.common.PageScaffold
 import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.SECTION_LABEL_INSET
 import com.valghora.shrimpl.ui.common.SettingsGroup
+import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.form.AppSettings
@@ -191,7 +189,7 @@ private fun SearchField(query: String, focus: FocusRequester, onChange: (String)
         val label = stringResource(if (empty) R.string.action_search else R.string.action_clear)
         WithTooltip(label) {
             FilledTonalIconButton(onClick = onClear, enabled = !empty, shape = AppShapes.Control, modifier = Modifier.size(FIELD_HEIGHT)) {
-                Icon(if (empty) Icons.Filled.Search else Icons.Filled.Close, contentDescription = label)
+                Icon(if (empty) Symbols.Search else Symbols.Close, contentDescription = label)
             }
         }
     }

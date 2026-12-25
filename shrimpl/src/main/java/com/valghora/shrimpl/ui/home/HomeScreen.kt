@@ -33,10 +33,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -119,6 +115,7 @@ import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
 import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.LocalPageRoom
 import com.valghora.shrimpl.ui.common.PageScaffold
+import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.UpdateIcon
 import com.valghora.shrimpl.ui.common.buttonFade
 import com.valghora.shrimpl.ui.common.ScrollsClearOf
@@ -238,7 +235,7 @@ fun HomeScreen(
                             Icon(painterResource(if (tiles) R.drawable.ic_view_list else R.drawable.ic_view_tiles), contentDescription = switchLabel)
                         }
                         TooltipIconButton(stringResource(R.string.settings_title), onSettings, tooltip = stringResource(R.string.tooltip_settings)) {
-                            Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
+                            Icon(Symbols.Settings, contentDescription = stringResource(R.string.settings_title))
                         }
                     },
                 )
@@ -479,7 +476,7 @@ private fun HomeFabColumn(
 ) {
     Column(modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (fixAll) {
-            MainActionButton(stringResource(R.string.action_fix_all), Icons.Filled.Build, onClick = onFixAll, modifier = Modifier.fillMaxWidth(), secondary = true)
+            MainActionButton(stringResource(R.string.action_fix_all), Symbols.Build, onClick = onFixAll, modifier = Modifier.fillMaxWidth(), secondary = true)
         }
         if (updateAll) {
             MainActionButton(
@@ -588,7 +585,7 @@ private fun AppItem(
             actions.pending(state)?.let { RowActionButton(state, it, record.profile.name) }
             val label = stringResource(R.string.action_app_options, record.profile.name)
             Box {
-                TooltipIconButton(label, { optionsOpen = true }) { Icon(Icons.Filled.MoreVert, contentDescription = label) }
+                TooltipIconButton(label, { optionsOpen = true }) { Icon(Symbols.MoreVert, contentDescription = label) }
                 AppMenu(expanded = optionsOpen, onDismissRequest = { optionsOpen = false }) {
                     menuItems.forEach { (option, action) ->
                         AppMenuItem(text = { Text(stringResource(option)) }, onClick = {

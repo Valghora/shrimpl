@@ -35,6 +35,8 @@
 - What goes wrong while you pick a custom icon is said right where you pick it.
 - Errors have a new icon, an octagon with a cross.
 - The icon of notices that ask for caution has rounded corners.
+- Many of Shrimpl's icons have Material's current shapes.
+- Many icons in your apps have Material's current shapes. Update your apps to get this.
 - The notice of a new Shrimpl on My Apps is blue, as in Settings.
 - Update all and Fix all show your apps in one list with how far each one is.
 - An app you update or install shows with its icon once it is done.

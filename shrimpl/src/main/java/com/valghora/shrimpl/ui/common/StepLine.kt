@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +40,7 @@ fun StepLine(label: String, state: StepState) {
         when (state) {
             StepState.WAITING -> Box(mark.border(2.dp, MaterialTheme.colorScheme.outline, CircleShape))
             StepState.CURRENT -> CircularProgressIndicator(mark, strokeWidth = SPINNER_LINE)
-            StepState.DONE -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Tone.SUCCESS.text, modifier = mark)
+            StepState.DONE -> Icon(Symbols.CheckCircle, contentDescription = null, tint = Tone.SUCCESS.text, modifier = mark)
             StepState.FAILED -> Icon(ErrorIcon, contentDescription = null, tint = Tone.ERROR.text, modifier = mark)
         }
         Text(
