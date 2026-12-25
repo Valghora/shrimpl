@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.valghora.shrimpl.ui.theme.AppShapes
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 // Bottom sheets and the popups that stand in for them beside two panes (docs/SHRIMPL_SPEC.md R1.1, R1.3).
@@ -209,11 +210,11 @@ fun ButtonRow(modifier: Modifier = Modifier, buttons: @Composable RowScope.() ->
 /**
  * How much of a page's bottom fades out under its buttons ([room]), over the navigation bar
  * (docs/SHRIMPL_SPEC.md R1.3). With one pane every page that can have buttons does; beside the list one does only while
- * they show.
+ * they show. A page that has its buttons at its end has nothing to fade under.
  */
 @Composable
 fun pageFade(room: PageRoom = LocalPageRoom.current): Dp =
-    if (LocalInPane.current && room.buttonHeight == 0.dp) 0.dp else BUTTON_FADE + room.buttonHeight + BUTTON_MARGIN + room.inset
+    if (room.buttons != null || LocalInPane.current && room.buttonHeight == 0.dp) 0.dp else BUTTON_FADE + room.buttonHeight + BUTTON_MARGIN + room.inset
 
 /**
  * The fade under floating buttons, from clear at the top to solid [color] where the buttons' upper part
@@ -306,14 +307,15 @@ fun Modifier.keyboardScroll(scroll: ScrollState): Modifier {
     // A popup opens with the focus on its first stop, also for a mouse, so the focus shows from the first key on. The
     // Tab that brings it here is let go here too.
     var showsFocus by remember { mutableStateOf(false) }
-    // Neither is shown, so not state.
+    // Neither is shown, so not state: whether the area has the focus, and where the last key press is scrolling to, for as
+    // long as it does.
     val focused = remember { booleanArrayOf(false) }
-    val goal = remember { intArrayOf(0) }
+    val going = remember { arrayOfNulls<Pair<Job, Int>>(1) }
     return onKeyEvent { event ->
         if (focused[0]) showsFocus = true
         if (event.type != KeyEventType.KeyDown || event.isCtrlPressed || event.isAltPressed || event.isMetaPressed) return@onKeyEvent false
-        // A held key goes on from where the last press is still scrolling to.
-        val from = if (scroll.isScrollInProgress) goal[0] else scroll.value
+        // A held key goes on from there. Anything else that scrolls, such as a fling, stops where it is.
+        val from = going[0]?.takeIf { (job, _) -> job.isActive }?.second ?: scroll.value
         val page = scroll.viewportSize * 4 / 5
         val to = when (event.key) {
             Key.DirectionDown -> if (focused[0]) from + line else return@onKeyEvent false
@@ -325,8 +327,7 @@ fun Modifier.keyboardScroll(scroll: ScrollState): Modifier {
             else -> return@onKeyEvent false
         }.coerceIn(0, scroll.maxValue)
         if (to == from) return@onKeyEvent false
-        goal[0] = to
-        scope.launch { scroll.animateScrollTo(to) }
+        going[0] = scope.launch { scroll.animateScrollTo(to) } to to
         true
     }
         .onFocusChanged {

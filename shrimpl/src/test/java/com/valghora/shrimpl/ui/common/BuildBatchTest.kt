@@ -1,5 +1,7 @@
 package com.valghora.shrimpl.ui.common
 
+import android.content.Intent
+import android.content.pm.PackageInstaller
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.FakeInstaller
 import com.valghora.shrimpl.build.request
@@ -8,6 +10,7 @@ import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.data.FakeKeystore
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.install.InstallResult
+import com.valghora.shrimpl.install.InstallStatusReceiver
 import com.valghora.shrimpl.ui.TestApps
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -16,7 +19,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
@@ -28,6 +33,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 
 /** Several apps built one after another, as Update all (R2.4) and a restore with Rebuild do (R11.12), and a build cancelled late (R6.5). */
@@ -85,12 +91,15 @@ class BuildBatchTest {
         assertEquals(emptyList<Throwable>(), failed)
     }
 
-    /** Runs [test] with Example and Squoosh saved and a controller, whose builds are real. */
+    /** Runs [test] with Example and Squoosh saved and installed and a controller, whose builds are real. */
     private fun withApps(test: suspend CoroutineScope.(BuildController) -> Unit) {
         val scope = CoroutineScope(Dispatchers.Default + Job())
         FakeKeystore.use {
             runBlocking {
-                apps.forEach { container.store.save(it, emptyMap()) }
+                apps.forEach {
+                    container.store.save(it, emptyMap())
+                    TestApps.install(it)
+                }
                 val build = BuildController(container, scope)
                 val others = scope.coroutineContext.job.children.toSet()
                 builds = { scope.coroutineContext.job.children.toSet() - others }
@@ -175,7 +184,67 @@ class BuildBatchTest {
         build.dismiss()
         works = false
         build.startFix(listOf(BuildOrder.again(TestApps.squoosh)), installer)
-        assertEquals("one app alone", true, build.end<BuildState.Failed>().uninstalled)
+        val alone = build.end<BuildState.Failed>()
+        assertEquals("one app alone", true to "no", alone.uninstalled to alone.message)
+        assertEquals("uninstalled once each", (apps + TestApps.squoosh).map { it.packageName }, installer.uninstalled)
+    }
+
+    /** R6.5, R11.7: turning the install down, or Cancel, ends one app's build quietly, but not once Fix has uninstalled it. */
+    @Test
+    fun aFixCancelledAfterItsUninstallSaysTheAppIsGone() = withApps { build ->
+        val installing = Channel<Unit>(Channel.UNLIMITED)
+        var answer: InstallResult? = InstallResult.Cancelled
+        val installer = FakeInstaller {
+            installing.send(Unit)
+            answer ?: awaitCancellation()
+        }
+        fun gone(state: BuildState.Failed) = assertEquals(null to true, state.message to state.uninstalled)
+
+        build.startFix(listOf(BuildOrder.again(TestApps.example)), installer)
+        gone(build.end())
+        installing.receive()
+        answer = null
+        build.retry()
+        withTimeout(60_000) { installing.receive() }
+        build.cancel()
+        gone(build.end())
+        answer = InstallResult.Success
+        build.retry()
+        assertEquals(true, build.end<BuildState.Done>().fixed)
+        assertEquals(listOf(TestApps.example.packageName), installer.uninstalled)
+
+        build.start(BuildOrder.again(TestApps.squoosh), FakeInstaller { InstallResult.Cancelled })
+        build.await<BuildState.Running>()
+        withTimeout(60_000) { build.state.first { it == null } }
+    }
+
+    /** R11.7: Android can't uninstall an app twice, so Fix goes on without it for one that is gone already. */
+    @Test
+    fun fixBuildsAnAppThatIsGoneAlready() = withApps { build ->
+        shadowOf(TestApps.app.packageManager).removePackage(TestApps.example.packageName)
+        val installer = FakeInstaller { InstallResult.Success }
+        build.startFix(listOf(BuildOrder.again(TestApps.example)), installer)
+        build.end<BuildState.Done>()
+        assertEquals(emptyList<String>(), installer.uninstalled)
+    }
+
+    /** R6.5: only Android's answer says whether the app was installed, so a second Cancel doesn't end the run without it. */
+    @Test
+    fun aSecondCancelWaitsForAndroidToo() = withApps { build ->
+        val (id, asked) = InstallStatusReceiver.register()
+        build.start(
+            BuildOrder.again(TestApps.example),
+            FakeInstaller {
+                val question = Intent().putExtra(InstallStatusReceiver.EXTRA_ID, id).putExtra(Intent.EXTRA_INTENT, Intent("confirm"))
+                InstallStatusReceiver().onReceive(TestApps.app, question.putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_PENDING_USER_ACTION))
+                asked.result.await()
+            },
+        )
+        withTimeout(60_000) { build.state.first { (it as? BuildState.Running)?.waitingForUser == true } }
+        repeat(2) { build.cancel() }
+        assertEquals(true, build.await<BuildState.Running>().cancelling)
+        InstallStatusReceiver.finish(id, InstallResult.Success)
+        assertEquals("a build the record must know of", 2, build.end<BuildState.Done>().record.buildNumber)
     }
 
     /** R6.2: a method that stopped working is offered the system installer after a list too, which the run then keeps. */
@@ -191,6 +260,24 @@ class BuildBatchTest {
             build.await<BuildState.Running>()
             build.end<BuildState.NeedsUnknownSources>()
         }
+    }
+
+    /** R6.2: the way on is still offered when the user cancels a later app of the list. */
+    @Test
+    fun cancelKeepsTheOfferOfTheSystemInstaller() = withApps { build ->
+        val installing = CompletableDeferred<Unit>()
+        build.startAll(
+            apps.map { BuildOrder.again(it) },
+            FakeInstaller {
+                if (it.startsWith("example")) InstallResult.Failure("no", methodUnavailable = true) else {
+                    installing.complete(Unit)
+                    awaitCancellation()
+                }
+            },
+        )
+        withTimeout(60_000) { installing.await() }
+        build.cancel()
+        assertEquals(true, build.end<BuildState.BatchDone>().offerSystemInstaller)
     }
 
     /** The run that was cancelled can take a moment to stop, and Try again shows its own progress at once. */

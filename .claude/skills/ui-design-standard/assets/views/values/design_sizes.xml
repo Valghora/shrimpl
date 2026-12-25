@@ -50,6 +50,7 @@
     <dimen name="design_main_button_end">20dp</dimen>
     <dimen name="design_main_button_shadow">3dp</dimen>
     <dimen name="design_button_fade">56dp</dimen>
+    <dimen name="design_floats_from">320dp</dimen>
     <dimen name="design_button_margin">16dp</dimen>
     <dimen name="design_button_gap">8dp</dimen>
 

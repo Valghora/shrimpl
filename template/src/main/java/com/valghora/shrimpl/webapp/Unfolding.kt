@@ -9,12 +9,21 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.animation.AnimationUtils
+import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.core.animation.doOnEnd
 import androidx.core.view.ancestors
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import kotlin.math.roundToInt
+
+/** Takes the keyboard focus it had before something over it did. A web page would otherwise scroll to its first link. */
+internal fun View.takeFocusBack() {
+    val settings = (this as? WebView)?.settings
+    settings?.setNeedInitialFocus(false)
+    requestFocus()
+    settings?.setNeedInitialFocus(true)
+}
 
 /**
  * Holds what comes and goes over a page: a message (docs/TEMPLATE_SPEC.md T3.5), or Discard and Rebuild (T5.13). It
@@ -72,7 +81,7 @@ open class Unfolding(context: Context) : FrameLayout(context) {
     private fun around(view: View): Unfolding? = view.ancestors.filterIsInstance<Unfolding>().firstOrNull()
 
     private fun giveFocusBack() {
-        if (hasFocus()) cameFrom?.takeIf { it.isShown }?.requestFocus()
+        if (hasFocus()) cameFrom?.takeIf { it.isShown }?.takeFocusBack()
     }
 
     /** Comes, with what it holds. */

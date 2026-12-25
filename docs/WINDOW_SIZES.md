@@ -53,6 +53,7 @@ says which one was used.
 | 840 wide | Shrimpl shows two panes when it fills the screen | Material's Expanded width class | Material's `calculatePaneScaffoldDirective` |
 | 1200 wide | Shrimpl shows two panes when it shares the screen; App options shows two panes | Material's Large width class. The owner found it on the HP Googlebook: at 1000 the settings looked squashed, at about 1225 they had room (list 412, settings about 720) | `SHARED_TWO_PANE_MIN_WIDTH`; `OptionsLayout.TWO_PANE_MIN_WIDTH_DP` |
 | 1600 wide | The list pane widens from 412 to 540, four tiles across | Material's Extra-large width class | `EXTRA_LARGE_WIDTH` |
+| 320 tall, the page | Below it Discard, Save and Create app's buttons come after the last setting instead of floating; App options has no fade, Discard or Rebuild while the on-screen keyboard is open | Under a top bar of 64, the buttons (56, with 16 under them) and their fade (56) leave 128 at 320, one setting and a bit. A phone on its side with the on-screen keyboard has about 200 | `FLOATING_MIN_HEIGHT`; `FLOATS_FROM_DP` |
 | 480 tall | Below it there are no popups and no gap over a sheet | Material's Medium height class. A phone on its side is wide enough for a popup and about 400 tall, so a popup would show barely two settings | `WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND`; `OptionsLayout.POPUP_MIN_HEIGHT_DP` |
 
 A separating hinge splits Shrimpl's panes whatever the width, and popups go with two panes there too.

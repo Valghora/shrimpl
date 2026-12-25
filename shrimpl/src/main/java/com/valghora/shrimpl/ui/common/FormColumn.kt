@@ -51,7 +51,8 @@ import com.valghora.shrimpl.R
  * in a pane too narrow for the column, the sections take the full width with a 16 dp margin. [scrollState]
  * is shared with the page's [PageTopBar], which collapses as the page scrolls. It goes in a [PageScaffold]: the last
  * section ends [bottom] above the navigation bar, or higher where the page's buttons and their fade are, or a message, and
- * keyboard focus stays clear of them (R1.3). A page that never has buttons doesn't fade ([fades]).
+ * keyboard focus stays clear of them (R1.3). In a low page the buttons come after the last section instead of floating. A
+ * page that never has buttons doesn't fade ([fades]).
  */
 @Composable
 fun FormColumnLayout(
@@ -71,15 +72,23 @@ fun FormColumnLayout(
         ScrollsClearOf(fade, room) {
             // The scroll area fills the pane; the column inside it gets its own width (a width set after
             // fillMaxSize on the same modifier can't shrink it).
-            Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
+            Column(Modifier.fillMaxSize().focusStaysClearOf(room, scrollState).verticalScroll(scrollState)) {
                 val sections = if (column == null) {
                     Modifier.fillMaxWidth().padding(horizontal = margin)
                 } else {
                     Modifier.padding(start = column.start).width(column.width)
                 }
-                Column(sections.endsAbove(room, maxOf(fade, bottom + room.inset))) {
+                val buttons = room.buttons
+                Column(if (buttons == null) sections.endsAbove(room, maxOf(fade, bottom + room.inset)) else sections) {
                     // Only the page itself is under the button, not a row in it that scrolls sideways.
                     CompositionLocalProvider(LocalBringIntoViewSpec provides usual) { content() }
+                }
+                if (buttons != null) {
+                    // As far from the edges as the scaffold has a floating one.
+                    Box(
+                        Modifier.fillMaxWidth().endsAbove(room, BUTTON_MARGIN + room.inset).padding(horizontal = SCAFFOLD_BUTTON_MARGIN).padding(top = BUTTON_MARGIN),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) { buttons() }
                 }
             }
         }

@@ -127,6 +127,7 @@ import com.valghora.shrimpl.ui.common.NEW_APP_BUTTON_HEIGHT
 import com.valghora.shrimpl.ui.common.NewWebAppButton
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.NoticeCard
+import com.valghora.shrimpl.ui.common.focusStaysClearOf
 import com.valghora.shrimpl.ui.common.pageFade
 import com.valghora.shrimpl.ui.common.rememberNoticePresence
 import com.valghora.shrimpl.ui.common.PitchText
@@ -227,6 +228,7 @@ fun HomeScreen(
                 )
             },
             showsShared = true,
+            alwaysFloats = true,
             buttons = {
                 HomeFabColumn(
                     Modifier,
@@ -379,6 +381,7 @@ private fun HomeGrid(
     Box(Modifier.fillMaxSize()) {
         ScrollsClearOf(fade, room) {
             LazyVerticalGrid(
+                modifier = Modifier.focusStaysClearOf(room, state),
                 state = state,
                 columns = GridCells.Adaptive(if (!tiles) MIN_CELL_WIDTH else if (mediumWidth) WIDE_MIN_TILE_WIDTH else MIN_TILE_WIDTH),
                 contentPadding = around,

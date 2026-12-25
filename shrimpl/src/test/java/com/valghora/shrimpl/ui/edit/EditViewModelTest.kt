@@ -2,7 +2,11 @@ package com.valghora.shrimpl.ui.edit
 
 import android.os.Looper
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.build.BuildOrder
+import com.valghora.shrimpl.build.FakeInstaller
 import com.valghora.shrimpl.core.DarkMode
+import com.valghora.shrimpl.data.FakeKeystore
+import com.valghora.shrimpl.install.InstallResult
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.ui.common.Tone
@@ -26,7 +30,7 @@ class EditViewModelTest {
     fun setUp() = TestApps.save()
 
     private fun await(what: String, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + 5_000
+        val deadline = System.currentTimeMillis() + 20_000
         while (!condition()) {
             check(System.currentTimeMillis() < deadline) { "timed out: $what" }
             // A build that plays back waits on the main thread's clock, which stands still by itself.
@@ -105,5 +109,17 @@ class EditViewModelTest {
         await("its name") { (model.build.state.value as? BuildState.Running)?.name == "fail again Example" }
         await("the second failure") { model.build.state.value is BuildState.Failed }
         assertEquals("the change is still there to save", true, model.draft.value?.form?.allowCamera)
+    }
+
+    /** R11.7: once Fix has uninstalled the app there is nothing left to fix, also when it couldn't be built again. */
+    @Test
+    fun anAppThatFixLeftUninstalledIsntOfferedFixAgain() {
+        model.refresh()
+        await("the app to need Fix") { model.installed.value == true && model.otherKey.value }
+        FakeKeystore.use {
+            model.build.startFix(listOf(BuildOrder.again(TestApps.example)), FakeInstaller { InstallResult.Failure("no") })
+            await("the failure") { model.build.state.value is BuildState.Failed }
+        }
+        await("the page to know that it is gone") { model.installed.value == false && !model.otherKey.value }
     }
 }

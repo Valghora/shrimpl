@@ -4,7 +4,7 @@
 # module run when the first fails, so a run shows every failure at once.
 # A module that reports zero tests is run again alone, and fails the job if it still reports none: Gradle
 # counts a run in which the instrumentation died at once as a pass, and a green job with no tests is worse
-# than a red one (found 2026-11-08, when the template's tests silently didn't run).
+# than a red one.
 set -uo pipefail
 
 modules=(template shrimpl)

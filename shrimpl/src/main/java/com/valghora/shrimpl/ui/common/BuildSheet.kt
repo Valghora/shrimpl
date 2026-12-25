@@ -167,7 +167,13 @@ private fun buildTitle(state: BuildState): String = when (state) {
         )
     }
     BuildState.NeedsUnknownSources -> stringResource(R.string.build_title_permission)
-    is BuildState.Failed -> stringResource(if (state.otherKey) R.string.build_title_other_key else R.string.build_title_failed)
+    is BuildState.Failed -> stringResource(
+        when {
+            state.otherKey -> R.string.build_title_other_key
+            state.message == null -> R.string.build_title_not_fixed
+            else -> R.string.build_title_failed
+        },
+    )
 }
 
 /** What shows between the title and the buttons: the stages, the apps, or what came of the build. */
@@ -187,15 +193,15 @@ private fun BuildDetail(state: BuildState, waiting: Boolean, fromApp: Boolean) {
                 RebuildText(state.name)
                 ConfirmationRow(done = true)
             }
-            val waitingLabel = stringResource(R.string.step_waiting_for_you)
+            // What the step that is Android's says in place of its name.
+            val label = if (state.withSystem) systemStep(state, waiting) else null
             // Fix (R11.7) uninstalls the old copy first; the build's stages wait until it's gone.
             state.uninstalling?.let { inProgress ->
-                val label = if (waiting && inProgress) waitingLabel else stringResource(R.string.stage_uninstalling)
-                StepRow(label, done = !inProgress, current = inProgress, reached = true)
+                StepRow(label.takeIf { inProgress } ?: stringResource(R.string.stage_uninstalling), done = !inProgress, current = inProgress, reached = true)
             }
             WebAppFactory.Stage.entries.forEach { stage ->
                 val current = if (state.uninstalling == true) null else state.stage
-                StageRow(stage, current, waitingLabel.takeIf { waiting && stage == current && stage == WebAppFactory.Stage.INSTALLING })
+                StageRow(stage, current, label.takeIf { stage == current })
             }
         }
         is BuildState.Done -> SettingsGroup { AppRow(state.record.profile.name, state.record.packageName) { ResultIcon(Tone.SUCCESS) } }
@@ -212,7 +218,7 @@ private fun BuildDetail(state: BuildState, waiting: Boolean, fromApp: Boolean) {
                 state.canFix -> stringResource(R.string.build_other_key_detail)
                 else -> stringResource(R.string.build_other_key_detail_no_fix)
             }
-            Text(detail, style = MaterialTheme.typography.bodyMedium)
+            detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             if (fromApp && !state.uninstalled) state.name?.let { Explanation(stringResource(R.string.rebuild_page_failed, it)) }
             if (state.uninstalled) Explanation(stringResource(R.string.build_uninstalled))
             if (state.offerSystemInstaller) Explanation(stringResource(R.string.build_method_unavailable))
@@ -247,8 +253,7 @@ private fun BatchList(batch: Batch, building: BuildState.Running?, waiting: Bool
                     .then(if (index == current) Modifier.bringIntoViewRequester(inSight) else Modifier),
                 summary = if (lost) stringResource(R.string.batch_app_uninstalled) else when (result) {
                     BatchApp.Result.Waiting -> stringResource(if (building == null) R.string.step_not_started else R.string.batch_app_waiting)
-                    BatchApp.Result.Building -> when {
-                        waiting -> stringResource(R.string.step_waiting_for_you)
+                    BatchApp.Result.Building -> building?.let { systemStep(it, waiting) } ?: when {
                         building?.uninstalling == true -> stringResource(R.string.stage_uninstalling)
                         else -> building?.stage?.let { stageName(it) }
                     }
@@ -272,6 +277,14 @@ private fun BatchList(batch: Batch, building: BuildState.Running?, waiting: Bool
             }
         }
     }
+}
+
+/** What the step of [state] that is Android's says in place of its name: that it waits for the user, or is being cancelled (R6.5). */
+@Composable
+private fun systemStep(state: BuildState.Running, waiting: Boolean): String? = when {
+    state.cancelling -> stringResource(R.string.step_cancelling)
+    waiting -> stringResource(R.string.step_waiting_for_you)
+    else -> null
 }
 
 /** The app [name] with its launcher icon, which is loaded again for another [version]. */

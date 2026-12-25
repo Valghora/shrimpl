@@ -40,15 +40,20 @@ class PageDownloadsTest {
     private fun chunk(id: Int, bytes: ByteArray) = """{"t":"chunk","id":$id,"data":"${Base64.getEncoder().encodeToString(bytes)}"}"""
     private fun end(id: Int) = """{"t":"end","id":$id}"""
 
+    /** A message from the page [downloads] are of in most tests. */
+    private fun PageDownloads<Sink>.handle(message: String) = handle(message, "page")
+
+    private fun failed(id: Int, name: String) = listOf(TransferEvent.Failed(id, name))
+
     @Test
     fun aFileArrivesInChunksAndIsSavedWhole() {
         val downloads = downloads()
-        assertEquals(TransferEvent.Started(1, "drawing.png"), downloads.handle(start(1, "drawing.png", "image/png")))
-        assertEquals(TransferEvent.None, downloads.handle(chunk(1, byteArrayOf(1, 2, 3))))
-        assertEquals(TransferEvent.None, downloads.handle(chunk(1, byteArrayOf(4))))
+        assertEquals(listOf(TransferEvent.Started(1, "drawing.png")), downloads.handle(start(1, "drawing.png", "image/png")))
+        assertTrue(downloads.handle(chunk(1, byteArrayOf(1, 2, 3))).isEmpty())
+        assertTrue(downloads.handle(chunk(1, byteArrayOf(4))).isEmpty())
         val saved = downloads.handle(end(1))
         val sink = opened.single()
-        assertEquals(TransferEvent.Saved(1, "drawing.png", sink), saved)
+        assertEquals(listOf(TransferEvent.Saved(1, "drawing.png", sink)), saved)
         assertEquals("image/png", sink.type)
         assertArrayEquals(byteArrayOf(1, 2, 3, 4), sink.bytes.toByteArray())
         assertTrue(sink.finished)
@@ -61,8 +66,22 @@ class PageDownloadsTest {
         downloads.handle(start(2, "b.txt", "text/plain"))
         downloads.handle(chunk(2, byteArrayOf(2)))
         downloads.handle(chunk(1, byteArrayOf(1)))
-        assertEquals(TransferEvent.Saved(2, "b.txt", opened[1]), downloads.handle(end(2)))
+        assertEquals(listOf(TransferEvent.Saved(2, "b.txt", opened[1])), downloads.handle(end(2)))
         assertArrayEquals(byteArrayOf(1), opened[0].bytes.toByteArray())
+    }
+
+    /** A page that is reloaded or closed sends no more, not even that its file failed. */
+    @Test
+    fun aPageThatGoesEndsItsTransfersAndNoOthers() {
+        val downloads = downloads()
+        downloads.handle(start(1, "a.txt", "text/plain"), "page")
+        downloads.handle(start(2, "b.txt", "text/plain"), "popup")
+        downloads.handle(start(3, "c.txt", "text/plain"), "page")
+        assertEquals(failed(1, "a.txt") + failed(3, "c.txt"), downloads.pageGone("page"))
+        assertEquals(listOf(1, 0, 1), opened.map { it.abandoned })
+        assertTrue("they went twice", downloads.pageGone("page").isEmpty())
+        assertTrue("a late part counts", downloads.handle(chunk(1, byteArrayOf(1)), "page").isEmpty())
+        assertEquals(listOf(TransferEvent.Saved(2, "b.txt", opened[1])), downloads.handle(end(2), "popup"))
     }
 
     @Test
@@ -77,21 +96,21 @@ class PageDownloadsTest {
     fun thePageReportingAnErrorAbandonsTheFile() {
         val downloads = downloads()
         downloads.handle(start(1, "a.png", "image/png"))
-        assertEquals(TransferEvent.Failed(1, "a.png"), downloads.handle("""{"t":"error","id":1}"""))
+        assertEquals(failed(1, "a.png"), downloads.handle("""{"t":"error","id":1}"""))
         assertEquals(1, opened.single().abandoned)
         // An error before the file started (the page couldn't read it) still names it.
-        assertEquals(TransferEvent.Failed(2, "b.svg"), downloads.handle("""{"t":"error","id":2,"name":"b","type":"image/svg+xml"}"""))
+        assertEquals(failed(2, "b.svg"), downloads.handle("""{"t":"error","id":2,"name":"b","type":"image/svg+xml"}"""))
     }
 
     @Test
     fun aFailedWriteOrFinishAbandonsTheFile() {
         val writes = downloads(failOn = "write")
         writes.handle(start(1, "a.png", "image/png"))
-        assertEquals(TransferEvent.Failed(1, "a.png"), writes.handle(chunk(1, byteArrayOf(1))))
-        assertEquals(TransferEvent.None, writes.handle(end(1)))
+        assertEquals(failed(1, "a.png"), writes.handle(chunk(1, byteArrayOf(1))))
+        assertTrue(writes.handle(end(1)).isEmpty())
         val finishes = downloads(failOn = "finish")
         finishes.handle(start(1, "b.png", "image/png"))
-        assertEquals(TransferEvent.Failed(1, "b.png"), finishes.handle(end(1)))
+        assertEquals(failed(1, "b.png"), finishes.handle(end(1)))
         assertEquals(listOf(1, 1), opened.map { it.abandoned })
     }
 
@@ -99,31 +118,30 @@ class PageDownloadsTest {
     fun badDataAbandonsTheFile() {
         val downloads = downloads()
         downloads.handle(start(1, "a.png", "image/png"))
-        assertEquals(TransferEvent.Failed(1, "a.png"), downloads.handle("""{"t":"chunk","id":1,"data":"%%%"}"""))
+        assertEquals(failed(1, "a.png"), downloads.handle("""{"t":"chunk","id":1,"data":"%%%"}"""))
         assertEquals(1, opened.single().abandoned)
     }
 
     @Test
     fun aSinkThatCannotOpenFailsAtOnce() {
-        assertEquals(TransferEvent.Failed(1, "a.png"), downloads(refuse = true).handle(start(1, "a.png", "image/png")))
+        assertEquals(failed(1, "a.png"), downloads(refuse = true).handle(start(1, "a.png", "image/png")))
     }
 
+    /** Only a page that sends messages of its own does this. The file that never ends is said to have failed. */
     @Test
     fun aRestartedTransferAbandonsTheEarlierFile() {
         val downloads = downloads()
         downloads.handle(start(1, "a.png", "image/png"))
-        downloads.handle(start(1, "a.png", "image/png"))
+        assertEquals(failed(1, "a.png") + TransferEvent.Started(1, "b.png"), downloads.handle(start(1, "b.png", "image/png")))
         assertEquals(listOf(1, 0), opened.map { it.abandoned })
     }
 
     @Test
     fun malformedOrUnknownMessagesAreIgnored() {
         val downloads = downloads()
-        assertEquals(TransferEvent.None, downloads.handle("not json"))
-        assertEquals(TransferEvent.None, downloads.handle("""{"t":"start"}"""))
-        assertEquals(TransferEvent.None, downloads.handle("""{"t":"pause","id":1}"""))
-        assertEquals(TransferEvent.None, downloads.handle(chunk(9, byteArrayOf(1))))
-        assertEquals(TransferEvent.None, downloads.handle(end(9)))
+        listOf("not json", """{"t":"start"}""", """{"t":"pause","id":1}""", chunk(9, byteArrayOf(1)), end(9)).forEach {
+            assertTrue(it, downloads.handle(it).isEmpty())
+        }
         assertTrue(opened.isEmpty())
     }
 

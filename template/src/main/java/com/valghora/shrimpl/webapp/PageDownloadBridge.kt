@@ -56,9 +56,9 @@ class PageDownloadBridge(
 
     private val downloads = PageDownloads(::openSink)
 
-    private val listener = WebViewCompat.WebMessageListener { _, message, sourceOrigin, _, _ ->
+    private val listener = WebViewCompat.WebMessageListener { view, message, sourceOrigin, _, _ ->
         if (controller.classify(sourceOrigin.toString()) == UrlClass.INTERNAL) {
-            message.data?.let { data -> io.execute { report(downloads.handle(data)) } }
+            message.data?.let { data -> io.execute { downloads.handle(data, view).forEach(::report) } }
         }
     }
 
@@ -69,6 +69,9 @@ class PageDownloadBridge(
     fun install(webView: WebView) {
         installBridge(webView, BRIDGE, SCRIPT, listener)
     }
+
+    /** The page [webView] showed is gone: what it was still sending couldn't be saved. */
+    fun pageGone(webView: WebView) = io.execute { downloads.pageGone(webView).forEach(::report) }
 
     /**
      * Asks the page in [webView] to send the file at [url]; [onResult] gets false when the page can't
@@ -139,7 +142,6 @@ class PageDownloadBridge(
             is TransferEvent.Started -> main.post { onStarted(event.id, event.name) }
             is TransferEvent.Saved -> main.post { onSaved(event.id, event.name, event.sink.uri) }
             is TransferEvent.Failed -> main.post { onFailed(event.id, event.name) }
-            TransferEvent.None -> Unit
         }
     }
 
@@ -167,7 +169,7 @@ class PageDownloadBridge(
             .setDataAndType(uri, appContext.contentResolver.getType(uri))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         val saved = AppMessage(appContext.getString(R.string.download_saved, name), MessageTone.SUCCESS, R.string.action_open) { open(open) }
-        if (inSight() || !post(name, uri, R.string.notification_saved, android.R.drawable.stat_sys_download_done, open)) tell(saved)
+        if (inSight() || !post(id, name, R.string.notification_saved, android.R.drawable.stat_sys_download_done, open)) tell(saved)
     }
 
     private fun onFailed(id: Int, name: String) {
@@ -177,7 +179,7 @@ class PageDownloadBridge(
             .setAction(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (inSight() || !post(name, null, R.string.notification_not_saved, android.R.drawable.stat_notify_error, app)) tell(failed)
+        if (inSight() || !post(id, name, R.string.notification_not_saved, android.R.drawable.stat_notify_error, app)) tell(failed)
     }
 
     /** Starts [file], which opens the file saved, in an app that can. */
@@ -190,15 +192,15 @@ class PageDownloadBridge(
 
     /**
      * Posts a notification titled [name], as the download manager's are, saying [text], which opens [open] when
-     * selected. Each [file] saved has its own, also when the page gives two the same name. False without the permission.
+     * selected. Each transfer, by its [id], has its own: a page can give two files the same name. False without the
+     * permission.
      */
-    private fun post(name: String, file: Uri?, @StringRes text: Int, @DrawableRes icon: Int, open: Intent): Boolean {
+    private fun post(id: Int, name: String, @StringRes text: Int, @DrawableRes icon: Int, open: Intent): Boolean {
         if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
         val manager = appContext.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, appContext.getString(R.string.channel_downloads), NotificationManager.IMPORTANCE_LOW),
         )
-        val id = (file ?: name).hashCode()
         val contentIntent = PendingIntent.getActivity(appContext, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(appContext, CHANNEL)
             .setSmallIcon(icon)
@@ -250,7 +252,8 @@ class PageDownloadBridge(
       if (path[i] instanceof HTMLAnchorElement) { remember(path[i]); return; }
     }
   }, true);
-  var next = 0;
+  // Not from 0: the app tells the transfers of all pages apart by their numbers.
+  var next = crypto.getRandomValues(new Uint32Array(1))[0] >>> 2;
   var CHUNK = 524288;
   function post(message) { AndroidDownload.postMessage(JSON.stringify(message)); }
 """ + JS_ENCODE + """  window.__shrimplSaveDownload = function (href) {

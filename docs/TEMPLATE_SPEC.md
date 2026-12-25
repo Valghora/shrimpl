@@ -111,8 +111,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - It fades as it comes and goes, and what it is over or under slides rather than jumps (`Unfolding`):
     in App options the fade behind it, the room at the page's end, and Discard and Rebuild, which come
     and go the same way. At once with the system's Remove animations.
-  - When its button goes with the keyboard focus on it, the focus goes back to what had it on the page or in
-    App options, not to the window's first control. The same goes for Discard and Rebuild (T5.13).
+  - When its button goes with the keyboard focus on it, the focus goes back to the page, which stays where it was
+    scrolled to, or to what had it in App options, not to the first link or control. The same goes for Discard and
+    Rebuild (T5.13), and for the page as the "Hide this?" bar (T5.10) or full-screen video (T6.13) goes.
   - Its button, if any, is in the color of the card's icon, as is its background under a pointer, a
     press or keyboard focus. It is where Shrimpl's are (docs/SHRIMPL_SPEC.md R3.3): beside a text
     that takes at most two lines there, else in a row under it, its label ending 28 dp from the
@@ -436,6 +437,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     and scroll clear of the fade, as does a row that gets keyboard focus. The notice that Shrimpl is
     needed floats there too. In a popup the same fade is there while something floats at its bottom,
     and only then.
+  - While the on-screen keyboard leaves App options less than 320 dp, as on a phone on its side, the fade, Discard
+    and Rebuild are gone, as they would cover the search that is typed in.
   - Closing App options, or the app, keeps what waits; Discard forgets all of it and leaves the live
     settings alone. A message (T3.5) then says "Changes discarded", with Undo, which brings it back;
     a setting changed since keeps its newer value. A build drops only the changes it has
@@ -493,8 +496,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T6.2 Cookies, including third-party ones, are accepted; they are flushed to disk in onStop and on
   SLEEP (T8.3), on a background thread (`flush()` blocks on file I/O).
 - T6.3 Downloads (http and https) go to `DownloadManager` with the page's cookies and user
-  agent, into Downloads, with a completion notification; a message (T3.5) says "Downloading <name>", or
-  "<name> couldn't be saved" when it won't take the address. Files the page made itself (`blob:`, `data:`)
+  agent, into Downloads, with a completion notification; a message (T3.5) says "Downloading <name>" if the app is on
+  screen, or "<name> couldn't be saved" when it won't take the address. Files the page made itself (`blob:`, `data:`)
   follow T6.15; for other schemes a message says "This file can't be downloaded". "Save image" takes the same
   routes.
 - T6.4 File chooser.
@@ -568,7 +571,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     isn't, a low-importance "Downloads" notification titled with the name says "Saved to Downloads" and
     opens the file, or "Couldn't be saved" and opens the app; each file has its own. Without notification
     permission the message waits until the app is on screen (T3.5).
-  - A failure removes the partial file.
+  - A failure removes the partial file. A page that is reloaded, left or closed before all of its file has arrived
+    is one, and leaves the files of the app's other windows alone.
   - A page outside the internal origins, or a WebView without the features, gets "This file can't be
     downloaded".
   - The protocol and naming are `PageDownloads` in `:core`.

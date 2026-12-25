@@ -82,8 +82,8 @@ fun optionRow(name: String): BySelector = By.desc(Pattern.compile("${Pattern.quo
 
 /**
  * Opens the category of App options titled [title] (T5.8), whose settings show in the categories' place
- * or beside them. It waits for the screen to be still, or the tap lands where the row was a moment before
- * (found in CI, 2026-12-17), and again once the page has slid in.
+ * or beside them. It waits for the screen to be still, or the tap lands where the row was a moment before,
+ * and again once the page has slid in.
  */
 fun openAppOptionsCategory(@StringRes title: Int) {
     val instrumentation = InstrumentationRegistry.getInstrumentation()

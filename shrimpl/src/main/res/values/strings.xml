@@ -191,6 +191,8 @@
     <string name="batch_app_fix_failed">Fix failed</string>
     <string name="batch_app_uninstalled">Uninstalled, not rebuilt</string>
     <string name="build_title_failed">Something went wrong</string>
+    <!-- Fix (R11.7) was cancelled once the app was uninstalled; build_uninstalled says the rest. -->
+    <string name="build_title_not_fixed">App not fixed</string>
     <string name="build_title_other_key">Can\'t update this app</string>
     <string name="build_other_key_detail">This app was created by a different Shrimpl install, with a signing key that differs from your current one, so Android won\'t update it.\n\nIf you have a backup of that key, import it in Settings and try again. If you don\'t, select Fix to uninstall and rebuild the app. Your app\'s settings will be preserved, but not its site data.</string>
     <string name="build_other_key_detail_no_fix">This app was created by a different Shrimpl install, with a signing key that differs from your current one, so Android won\'t update it.\n\nIf you have a backup of that key, import it in Settings and try again. If you don\'t, uninstall the app and create it again.</string>
@@ -214,6 +216,7 @@
     <string name="stage_verifying">Checking</string>
     <string name="stage_installing">Installing</string>
     <string name="step_waiting_for_you">Waiting for you</string>
+    <string name="step_cancelling">Cancelling</string>
 
     <!-- Backing up and restoring settings (R11.12) -->
     <string name="backup_or_restore">Backup or restore</string>

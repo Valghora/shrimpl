@@ -1,8 +1,10 @@
 package com.valghora.shrimpl.webapp
 
+import android.graphics.Insets
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.EditText
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
@@ -34,6 +36,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AppOptionsLookTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
     private val device = UiDevice.getInstance(instrumentation)
 
     private val categories = listOf(
@@ -41,10 +44,13 @@ class AppOptionsLookTest {
         OptionCategory("Second", R.drawable.ic_section_blocking, listOf(OptionSwitch(OptionLabel("Other", "Says something else"), false) {})),
     )
 
+    /** How many changes wait for a rebuild. */
+    private var changes = 0
+
     private val source = object : OptionsSource {
         override val appName = "Name of the app"
         override fun categories() = categories
-        override val waiting = 0
+        override val waiting get() = changes
         override fun discard(): () -> Unit = {}
         override fun rebuild() = Unit
         override val backups = object : BackupActions {
@@ -123,7 +129,7 @@ class AppOptionsLookTest {
 
     private fun shows(text: String) = find { it is TextView && it.isShown && it.text.toString() == text } != null
 
-    private fun string(id: Int) = instrumentation.targetContext.getString(id)
+    private fun string(id: Int) = context.getString(id)
 
     private fun assertPopup(width: Int, height: Int) {
         val card = requireNotNull(card()) { "no popup" }
@@ -154,6 +160,28 @@ class AppOptionsLookTest {
 
     @Test
     fun aPhoneOnItsSideIsFilledToo() = withOptions(915, 412) { _, _ -> assertNull("a popup in a short window", card()) }
+
+    /** The keyboard leaves such a window less than the bar, the buttons and their fade take. */
+    @Test
+    fun onAPhoneOnItsSideNothingCoversTheSearchWhileItIsTypedIn() {
+        changes = 2
+        withOptions(915, 412) { _, _ ->
+            val field = requireNotNull(find { it is EditText && it.isShown }) { "no search field" }
+            fun rebuild() = find { it is MaterialButton && it.isShown && it.text.toString() == context.getString(R.string.action_rebuild_count, 2) }
+            fun keyboard(height: Int) = instrumentation.runOnMainSync {
+                val shown = WindowInsets.Builder().setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, height)).setVisible(WindowInsets.Type.ime(), height > 0).build()
+                field.rootView.dispatchApplyWindowInsets(shown)
+            }
+            assertNotNull("no Rebuild without the keyboard", rebuild())
+            keyboard(210)
+            awaitUntil("Rebuild to go", 5_000) { rebuild() == null }
+            val place = IntArray(2)
+            instrumentation.runOnMainSync { field.getLocationInWindow(place) }
+            assertTrue("the search ends at ${place[1] + field.height}, under the keyboard", place[1] + field.height <= 412 - 210)
+            keyboard(0)
+            awaitUntil("Rebuild to come back", 5_000) { rebuild() != null }
+        }
+    }
 
     @Test
     fun aSnappedWindowHasAPopupOfOneSizeOnEveryPage() = withOptions(881, 1015) { _, _ ->

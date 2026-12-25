@@ -23,6 +23,7 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
@@ -89,6 +90,12 @@ class PageScaffoldTest {
         compose.waitForIdle()
     }
 
+    private fun openKeyboard() {
+        val insets = WindowInsets.Builder().setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, KEYBOARD)).setVisible(WindowInsets.Type.ime(), true).build()
+        scenario.onActivity { it.window.decorView.dispatchApplyWindowInsets(insets) }
+        compose.waitForIdle()
+    }
+
     private fun bounds(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot()
 
     /** The top of the message's card, whose text is 12 dp under it. */
@@ -151,15 +158,49 @@ class PageScaffoldTest {
         assertEquals("focus in the list", emptyList<Any>(), focused.filter { it.boundsInRoot.right <= list })
     }
 
+    /** Nothing gets the focus then, so the list has no other reason to move. */
+    @Test
+    fun whatHasFocusMovesClearOfAMessage() {
+        show(button = false)
+        val last = compose.onRoot().getUnclippedBoundsInRoot().bottom
+        val item = (0..19).last { compose.onNodeWithTag("$it").getUnclippedBoundsInRoot().bottom <= last }.toString()
+        compose.onNodeWithTag(item).requestFocus().assertIsFocused()
+        showError()
+        val covered = compose.onNodeWithTag(item).getUnclippedBoundsInRoot()
+        assertTrue("what has focus, at $covered, is under the message at ${cardTop()}", covered.bottom <= cardTop())
+        compose.runOnIdle { messages.clearError() }
+        compose.mainClock.advanceTimeBy(1_000)
+        scrollToTheEnd()
+        val before = compose.onNodeWithTag("19").getUnclippedBoundsInRoot().top
+        showError()
+        val moved = before - compose.onNodeWithTag("19").getUnclippedBoundsInRoot().top
+        assertTrue("the page went back to what has focus, out of sight", moved >= 0.dp)
+    }
+
+    /** A phone on its side with the keyboard open: floating, the button and its fade would cover what is typed in. */
+    @Test
+    @Config(qualifiers = "w915dp-h412dp")
+    fun aLowPageHasItsButtonAtItsEnd() {
+        show(button = true)
+        val floating = bounds(BUTTON)
+        compose.onNodeWithTag("2").requestFocus().assertIsFocused()
+        openKeyboard()
+        val end = compose.onRoot().getUnclippedBoundsInRoot().bottom - KEYBOARD.dp / compose.density.density
+        val focused = compose.onNodeWithTag("2").assertIsFocused().getUnclippedBoundsInRoot()
+        assertTrue("what has focus, at $focused, isn't between 0 and $end", focused.top >= 0.dp && focused.bottom <= end)
+        assertTrue("the button floats", bounds(BUTTON).top >= compose.onNodeWithTag("19").getUnclippedBoundsInRoot().bottom)
+        scrollToTheEnd()
+        assertTrue("the button ends at ${bounds(BUTTON).bottom}, under the keyboard at $end", bounds(BUTTON).bottom <= end)
+        assertEquals("the button's end", floating.right, bounds(BUTTON).right)
+    }
+
     @Test
     fun buttonsAndMessagesStayAboveTheKeyboard() {
         show(button = true)
         showError()
         val button = bounds(BUTTON).bottom
         val message = bounds(ERROR).bottom
-        val insets = WindowInsets.Builder().setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, KEYBOARD)).setVisible(WindowInsets.Type.ime(), true).build()
-        scenario.onActivity { it.window.decorView.dispatchApplyWindowInsets(insets) }
-        compose.waitForIdle()
+        openKeyboard()
         val keyboard = KEYBOARD / compose.density.density
         assertEquals(button.value - keyboard, bounds(BUTTON).bottom.value, 1f)
         assertEquals(message.value - keyboard, bounds(ERROR).bottom.value, 1f)

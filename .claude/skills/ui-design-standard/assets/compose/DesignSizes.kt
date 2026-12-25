@@ -59,6 +59,7 @@ object Sizes {
     val mainButtonEnd = 20.dp
     val mainButtonShadow = 3.dp
     val buttonFade = 56.dp
+    val floatsFrom = 320.dp
     val buttonMargin = 16.dp
     val buttonGap = 8.dp
 

@@ -90,7 +90,7 @@ internal data class CategoryKey(val group: AppOptionGroup) : NavKey
  * A web app's settings (docs/SHRIMPL_SPEC.md R2.3): change, save as the next build, uninstall. They are two
  * levels, the categories and one category's settings, which slide as pages do (R1.1); what is changed on any
  * of them is one draft. A [request] opens its category, once. [onBack] and [onClose]
- * are those of [PageTopBar]. [onBackup] opens the backup page (R11.12), given the app when it is installed.
+ * are those of [PageTopBar]. [onBackup] opens the backup page (R11.12), given the app unless it isn't installed.
  */
 @Composable
 fun EditScreen(
@@ -239,7 +239,7 @@ fun EditScreen(
                         onBack = currentOnBack,
                         onClose = currentOnClose,
                     ) {
-                        BackupButton { onBackup(appId.takeIf { installed == true }) }
+                        BackupButton { onBackup(appId.takeIf { installed != false }) }
                         // Invariant: the menu sits in a Box with its button, so it opens under the button. A
                         // DropdownMenu anchors to its parent, and in the bar's Row that is the whole bar
                         // (docs/BUILD_NOTES.md "Compose dropdown menus").

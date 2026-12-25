@@ -450,6 +450,7 @@ class MainActivity : AppCompatActivity() {
     private fun destroyMainWebView() {
         if (!webViewAlive) return
         webViewAlive = false
+        pageDownloads.pageGone(webView)
         pullLayout.removeView(webView)
         webView.destroy()
     }
@@ -799,6 +800,7 @@ class MainActivity : AppCompatActivity() {
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             url?.toUri()?.host?.let { pageHost = it }
+            pageDownloads.pageGone(view)
             elementHider.onPageStarted()
             if (storeWindowArmed) {
                 storeWindowArmed = false
@@ -918,6 +920,7 @@ class MainActivity : AppCompatActivity() {
         fun destroy() {
             if (destroyed) return
             destroyed = true
+            pageDownloads.pageGone(view)
             popups -= this
             dialog?.let {
                 it.setOnDismissListener(null)
@@ -937,6 +940,7 @@ class MainActivity : AppCompatActivity() {
             AdBlocker.intercept(request, controller, pageHost)
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            pageDownloads.pageGone(view)
             if (url != null) popup.onPageStarted(url)
         }
 
@@ -1313,7 +1317,8 @@ class MainActivity : AppCompatActivity() {
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             }
             getSystemService(DownloadManager::class.java).enqueue(request)
-            tell(AppMessage(getString(R.string.download_started, fileName), MessageTone.INFO))
+            // The system's own notification says it too.
+            if (inSight()) tell(AppMessage(getString(R.string.download_started, fileName), MessageTone.INFO))
         } catch (_: RuntimeException) {
             tell(AppMessage(getString(R.string.download_failed, fileName), MessageTone.ERROR))
         }
@@ -1610,7 +1615,7 @@ class MainActivity : AppCompatActivity() {
             requestFullscreenMode(FULLSCREEN_MODE_REQUEST_EXIT, null)
         }
         if (notifyPage) callback?.onCustomViewHidden()
-        webView.requestFocus()
+        webView.takeFocusBack()
     }
 
     private fun modifiersOf(event: KeyEvent): Set<Modifier> = buildSet {

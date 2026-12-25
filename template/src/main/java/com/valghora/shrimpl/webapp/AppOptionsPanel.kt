@@ -169,6 +169,9 @@ class AppOptionsPanel(
     /** The window's bars and the keyboard; the pages filling the window reach under them. */
     private var bars = Insets.NONE
 
+    /** Whether the on-screen keyboard is open. */
+    private var keyboard = false
+
     /** The settings' pages, with what floats over their bottom. */
     private var floatingPages: FloatingPages? = null
 
@@ -207,6 +210,7 @@ class AppOptionsPanel(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.captionBar() or WindowInsetsCompat.Type.displayCutout() or
                     WindowInsetsCompat.Type.ime(),
             )
+            keyboard = insets.isVisible(WindowInsetsCompat.Type.ime())
             if (layout == OptionsLayout.FULL_WINDOW) {
                 // The pages pad themselves, so they slide in from the window's edge and color it up to that.
                 view.setPadding(0, 0, 0, 0)
@@ -953,6 +957,8 @@ class AppOptionsPanel(
      * fade always shows filling the window, where every page fades out, and in a popup as much as something floats there.
      * What scrolls gets as much room at its end as [floating] is tall at this width and text size, so its last setting
      * scrolls clear of it.
+     * With the on-screen keyboard open in a low window, such as a phone's on its side, the buttons and the fade go until
+     * it closes: they would cover the search that is typed in.
      * Filling the window, each page is as wide as that and pads what it holds: clear of the bars, and in a
      * column of at most [PAGE_MAX_WIDTH_DP].
      */
@@ -983,9 +989,15 @@ class AppOptionsPanel(
             (floating.layoutParams as LayoutParams).setMargins(edges.left + beside, 0, edges.right + beside, edges.bottom)
             (buttons.layoutParams as LinearLayout.LayoutParams).topMargin = (dp(context, FLOATING_GAP_DP) * messages.presence * buttons.presence).roundToInt()
             floating.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-            // One that comes as the other goes keeps the fade as it is.
-            val floats = if (full) 1f else (messages.presence + buttons.presence).coerceAtMost(1f)
-            floating.background.alpha = (floats * 255).roundToInt()
+            val typing = keyboard && MeasureSpec.getSize(heightMeasureSpec) - edges.top - edges.bottom < dp(context, FLOATS_FROM_DP)
+            buttons.held.isInvisible = typing
+            val floats = when {
+                typing -> messages.presence
+                full -> 1f
+                // One that comes as the other goes keeps the fade as it is.
+                else -> (messages.presence + buttons.presence).coerceAtMost(1f)
+            }
+            floating.background.alpha = if (typing) 0 else (floats * 255).roundToInt()
             val end = (side + (floating.measuredHeight - side) * floats).roundToInt()
             for (page in holder.children.filterIsInstance<PageView>()) {
                 page.setPadding(edges.left + beside, 0, edges.right + beside, edges.bottom)
@@ -1036,6 +1048,9 @@ class AppOptionsPanel(
 
         /** The fade over the bottom of the settings, above what floats there. */
         const val FADE_DP = 56
+
+        /** The lowest page that keeps the fade and the buttons there while the on-screen keyboard is open, as Shrimpl's. */
+        const val FLOATS_FROM_DP = 320
 
         /** The space between a message and Discard and Rebuild there. */
         const val FLOATING_GAP_DP = 12

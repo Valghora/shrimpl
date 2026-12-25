@@ -160,6 +160,25 @@ class PageDownloadsTest {
         assertTrue("nothing says that it arrived", awaitText(context.getString(R.string.download_saved, slow)))
     }
 
+    /** What a page was still sending never arrives once it is gone, and it can't say so itself. */
+    @Test
+    fun aReloadEndsADownloadOnItsWay() = withPage { page ->
+        val name = "shrimp-reloaded-${System.nanoTime()}.txt"
+        page.js("AndroidDownload.postMessage(JSON.stringify({ t: 'start', id: 903, name: '$name', type: 'text/plain' })); 0")
+        assertTrue("nothing says that it is on its way", awaitText(context.getString(R.string.download_started, name)))
+        page.loadTestPage()
+        assertTrue("nothing says that it failed", awaitText(context.getString(R.string.download_failed, name)))
+    }
+
+    @Test
+    fun twoFailedFilesOfOneNameAreTwoNotifications() = ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        val page = PageDriver(scenario).also { it.loadTestPage() }
+        val name = "shrimp-failed-${System.nanoTime()}.txt"
+        scenario.moveToState(Lifecycle.State.CREATED)
+        for (id in 904..905) page.js("AndroidDownload.postMessage(JSON.stringify({ t: 'error', id: $id, name: '$name' })); 0")
+        awaitUntil("a notification for each", 15_000) { notifications.activeNotifications.count { it.title == name } == 2 }
+    }
+
     private val StatusBarNotification.title: String? get() = notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
 
     @Test

@@ -1,6 +1,8 @@
 package com.valghora.shrimpl.ui.common
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,16 +17,28 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusTargetModifierNode
+import androidx.compose.ui.focus.Focusability
+import androidx.compose.ui.focus.getFocusedRect
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.requireDensity
+import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 /**
  * A page of Shrimpl: its [topBar] over its [content], with its [buttons] floating at the bottom end and [messages] above
@@ -32,8 +46,10 @@ import androidx.compose.ui.unit.offset
  * of the page's pane.
  *
  * What floats covers the end of the page, so what scrolls in [content] ends above it and keeps what gets keyboard focus
- * clear of it, by [LocalPageRoom]: a [FormColumnLayout] does so by itself. [focus] keeps the keyboard focus on the page
- * when a message goes with the button that has it.
+ * clear of it, by [LocalPageRoom]: a [FormColumnLayout] does so by itself. In a page too low for [buttons] to float over,
+ * such as a phone's on its side with the keyboard open, it has them at its end instead; with [alwaysFloats], for other
+ * contents, they float at any height. [focus] keeps the keyboard focus on the page when a message goes with the button
+ * that has it.
  */
 @Composable
 fun PageScaffold(
@@ -41,6 +57,7 @@ fun PageScaffold(
     topBar: @Composable (paneWidth: Dp) -> Unit,
     focus: PageFocus = remember { PageFocus() },
     showsShared: Boolean = !LocalInPane.current,
+    alwaysFloats: Boolean = false,
     buttons: @Composable (paneWidth: Dp) -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -51,26 +68,41 @@ fun PageScaffold(
     // in from beyond its edge (R1.1) would be measured with no room and stay blank.
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).imePadding().then(focus.modifier)) {
         val paneWidth = maxWidth
+        val floats = alwaysFloats || maxHeight >= FLOATING_MIN_HEIGHT
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surface,
             topBar = { topBar(paneWidth) },
-            floatingActionButton = { Box(Modifier.onSizeChanged { buttonHeight = it.height }) { buttons(paneWidth) } },
+            floatingActionButton = { Box(Modifier.onSizeChanged { buttonHeight = it.height }) { if (floats) buttons(paneWidth) } },
             snackbarHost = { Box(Modifier.onSizeChanged { messageHeight = it.height }) { MessageHost(messages, focus, showsShared) } },
         ) { padding ->
             val inset = padding.calculateBottomPadding()
             val buttonRoom = with(density) { buttonHeight.toDp() }
-            val room = remember(buttonRoom, inset) { PageRoom(buttonRoom, inset) { messageHeight } }
+            val current by rememberUpdatedState(buttons)
+            val atEnd: (@Composable () -> Unit)? = remember(floats, paneWidth) { if (floats) null else ({ current(paneWidth) }) }
+            val room = remember(buttonRoom, inset, atEnd) { PageRoom(buttonRoom, inset, atEnd) { messageHeight } }
             CompositionLocalProvider(LocalPageRoom provides room) { content(padding) }
         }
     }
 }
 
 /**
+ * The lowest page its buttons float over (docs/WINDOW_SIZES.md): any lower, and with the top bar and their fade they would
+ * leave less than a setting's height of it to read.
+ */
+private val FLOATING_MIN_HEIGHT = 320.dp
+
+/**
  * What covers the end of a page (docs/SHRIMPL_SPEC.md R1.3): floating buttons [buttonHeight] tall, 0 while there are none,
  * over the [inset] of the navigation bar, and a message above both, [messageHeight] pixels tall with the space around it.
+ * [buttons]: those of a page too low for them to float, which go at the end of what scrolls in it.
  */
 @Stable
-class PageRoom(val buttonHeight: Dp = 0.dp, val inset: Dp = 0.dp, private val messageHeight: () -> Int = { 0 }) {
+class PageRoom(
+    val buttonHeight: Dp = 0.dp,
+    val inset: Dp = 0.dp,
+    val buttons: (@Composable () -> Unit)? = null,
+    private val messageHeight: () -> Int = { 0 },
+) {
     /**
      * How many pixels of the page's end are under a message, 0 while none shows. It changes with every frame as one comes
      * or goes, so read it in layout, not in composition.
@@ -90,4 +122,39 @@ fun Modifier.endsAbove(room: PageRoom, least: Dp): Modifier = layout { measurabl
     val end = maxOf(least.roundToPx(), room.underMessage(this))
     val placeable = measurable.measure(constraints.offset(vertical = -end))
     layout(placeable.width, constraints.constrainHeight(placeable.height + end)) { placeable.place(0, 0) }
+}
+
+/**
+ * What has the keyboard focus in [scroll], this area, scrolls clear of a message that comes over it (docs/SHRIMPL_SPEC.md
+ * R1.7). By itself a list scrolls only for what gets the focus.
+ */
+fun Modifier.focusStaysClearOf(room: PageRoom, scroll: ScrollableState): Modifier = this then FocusClearElement(room, scroll)
+
+private data class FocusClearElement(val room: PageRoom, val scroll: ScrollableState) : ModifierNodeElement<FocusClearNode>() {
+    override fun create() = FocusClearNode(room, scroll)
+    override fun update(node: FocusClearNode) = node.follow(room, scroll)
+}
+
+private class FocusClearNode(private var room: PageRoom, private var scroll: ScrollableState) : DelegatingNode() {
+    /** Knows what has the focus in the area, and takes none itself. */
+    private val target = delegate(FocusTargetModifierNode(Focusability.Never))
+    private var following: Job? = null
+
+    override fun onAttach() = follow(room, scroll)
+
+    fun follow(room: PageRoom, scroll: ScrollableState) {
+        this.room = room
+        this.scroll = scroll
+        following?.cancel()
+        following = coroutineScope.launch { snapshotFlow { room.underMessage(requireDensity()) }.collectLatest(::clear) }
+    }
+
+    private suspend fun clear(covered: Int) {
+        val focused = target.getFocusedRect()
+        if (covered == 0 || focused == null) return
+        val height = requireLayoutCoordinates().size.height
+        val under = focused.bottom - (height - covered)
+        // What the user has scrolled out of sight stays there, and the start of what is taller than the room for it shows.
+        if (under > 0 && focused.top < height) scroll.animateScrollBy(minOf(under, focused.top))
+    }
 }

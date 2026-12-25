@@ -162,11 +162,14 @@ binary translation) on any device.
       their height, until their end.
     - What gets keyboard focus scrolls clear of the fade, or of a message over the buttons (R1.7).
     - Buttons and messages stay above the on-screen keyboard.
+    - In a page less than 320 dp tall, such as a phone's on its side with the on-screen keyboard open, Discard, Save
+      and Create app's buttons come after the last setting and scroll with it, without a fade, as over it they would
+      cover what is typed in.
+    - The button that carries on is last. It is filled on a page and in a sheet, and a text button in
+      a popup and a dialog. Buttons that don't fit on a line go on to the next.
   - The keyboard scrolls contents that have nothing to select, such as the apps of a build (R3.4) or the
     Changelog. While there is more than fits, the contents themselves are a stop for Tab, where the arrow keys
     scroll them. Page Up, Page Down, Home and End scroll them from there and from a control in them.
-    - The button that carries on is last. It is filled on a page and in a sheet, and a text button in
-      a popup and a dialog. Buttons that don't fit on a line go on to the next.
   - A sheet that asks something has Cancel at the bottom end, as its popup does, though a swipe
     closes it too: the same step has the same buttons in both.
   - A popup is centered, with 28 dp corners, its title at the top, text buttons at the bottom end, and
@@ -237,8 +240,9 @@ binary translation) on any device.
   - Any of them goes when swiped left or right, as a notice does (R3.3), which selects none of its
     buttons, and screen readers can dismiss it. It fades as it comes and goes, and where something is
     below or above it, as in the custom icon picker, that slides into its place.
-  - It hides nothing for long: while one shows, the end of the page scrolls clear of it. When it goes with the
-    keyboard focus on its button, the focus stays on the page, or in the sheet or popup, it was over.
+  - It hides nothing for long: while one shows, the end of the page scrolls clear of it, and what has the keyboard
+    focus on the page moves clear of it as it comes. When it goes with the keyboard focus on its button, the focus
+    stays on the page, or in the sheet or popup, it was over.
   - One shows at a time, the newest: the one before it doesn't come back.
   - Screen readers hear it as it appears (a polite live region), an error with "Error" before it, as only
     its icon and color say so on screen. They hear a notice (R3.3) that appears the same way, once.
@@ -698,14 +702,15 @@ binary translation) on any device.
 - R6.4 Uninstall uses the selected method (Session: the system's uninstall dialog).
 - R6.5 With the Session method, the install waits for the system's confirmation.
   - Turning it down ends the build quietly: the sheet closes and nothing is saved (Update all
-    stops and lists what became of each app, R2.4).
+    stops and lists what became of each app, R2.4). Only a Fix that has already uninstalled the app says so
+    instead (R11.7).
   - If the user leaves the confirmation unfinished and comes back to Shrimpl, the waiting step reads
     "Waiting for you" in place of Installing (or Uninstalling), Show installer (opens the confirmation
     again) fades in beside Cancel, and Cancel becomes available.
   - Cancel abandons the install session and waits for Android's last word, as Android finishes an
-    install that is already running: the build ends as installed then, with its record, and as
-    cancelled otherwise. When Android says nothing (10 s for an install, 2 s for an uninstall), what
-    is installed decides. Either way the run stops there.
+    install that is already running. The step reads "Cancelling" meanwhile, and another Cancel changes nothing.
+    The build ends as installed then, with its record, and as cancelled otherwise. When Android says nothing
+    (10 s for an install, 2 s for an uninstall), what is installed decides. Either way the run stops there.
   - It counts as left unfinished once Shrimpl has stayed in front for 1.5 s after the confirmation
     covered it (approving also brings Shrimpl back, and the install usually ends first), or for 3 s
     when it was never covered (a confirmation in a window beside Shrimpl). The confirmation opening
@@ -866,10 +871,12 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     the current key (the system asks again). The build sheet adds an Uninstalling step before the
     build's stages; turning the uninstall down stops with nothing changed.
   - When the app is uninstalled and isn't built again, by a failure or a cancel, the end says so: its
-    row in Fix all reads "Uninstalled, not rebuilt" in the error color, and one app's failure adds "The
-    app is uninstalled. Try again to install it."
+    row in Fix all reads "Uninstalled, not rebuilt" in the error color, one app's failure adds "The
+    app is uninstalled. Try again to install it.", and one app's cancel ends with the same words under "App not
+    fixed".
   - With two or more such apps, Fix all (a button above New app, like Update all, R2.4) fixes them one
-    after another and ends with what became of each. Trying again doesn't uninstall an app twice.
+    after another and ends with what became of each. Trying again doesn't uninstall an app twice, and an app that
+    was uninstalled meanwhile is only built.
   - Not installed (say, its Fix stopped after the uninstall), the key no longer matters: it is shown
     and reinstalled like any app that isn't installed (R2.2).
   - Home shows a Caution notice explaining both ways out (import the signing key's backup, R5.2, or

@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.accessibility.AccessibilityNodeInfo
+import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -179,6 +180,35 @@ class MessageCardTest {
                     assertTrue("it stayed", device.wait(Until.gone(By.text(message.text)), 5_000))
                     scenario.onActivity { assertTrue("the focus is on ${it.currentFocus}", last.isFocused) }
                 }
+            }
+        } finally {
+            instrumentation.resetInTouchMode()
+        }
+    }
+
+    /** By itself WebView gives the focus to its first link, and scrolls up to it. */
+    @Test
+    fun aWebPageStaysWhereItWasAsAMessageGoesByKeyboard() {
+        instrumentation.setInTouchMode(false)
+        try {
+            withHost { scenario, host ->
+                val page = PageDriver(scenario).also { it.loadTestPage("<a href=\"#first\">First</a><div style=\"height:6000px\"></div><a href=\"#last\">Last</a>") }
+                lateinit var web: WebView
+                scenario.onActivity { web = it.window.decorView.let { decor -> (decor as ViewGroup).descendants.filterIsInstance<WebView>().first() } }
+                awaitUntil("the window to leave touch mode", 10_000) { !web.isInTouchMode }
+                page.js("scrollTo(0, 3000); 0")
+                page.awaitJs("Math.round(scrollY) === 3000", "the page to scroll")
+                scenario.onActivity { host.show(AppMessage("It failed", MessageTone.ERROR)) }
+                assertTrue("it doesn't show", awaitText("It failed"))
+                instrumentation.runOnMainSync {
+                    assertTrue(web.isFocused)
+                    assertTrue(host.view.descendants.first { it is MaterialButton && it.isShown }.requestFocus())
+                }
+                device.pressEnter()
+                assertTrue("it stayed", device.wait(Until.gone(By.text("It failed")), 5_000))
+                scenario.onActivity { assertTrue("the focus is on ${it.currentFocus}", web.isFocused) }
+                Thread.sleep(1_000)
+                assertEquals("3000", page.js("Math.round(scrollY)"))
             }
         } finally {
             instrumentation.resetInTouchMode()

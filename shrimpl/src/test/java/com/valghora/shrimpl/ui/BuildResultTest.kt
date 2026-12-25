@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -166,7 +168,7 @@ class BuildResultTest {
     /** R6.2: where the chosen method stopped working, the list says so once and offers the way on. */
     @Test
     fun aMethodThatStoppedWorkingOffersTheSystemInstaller() {
-        show(BuildState.BatchDone(batch(Result.Failed("no"), Result.Failed("no")), offerSystemInstaller = true))
+        show(BuildState.BatchDone(batch(Result.Failed("no", methodUnavailable = true), Result.Failed("no"))))
         shown(string(R.string.batch_method_unavailable))
         shown(string(R.string.action_use_system_installer)).performClick()
         assertEquals(listOf(FakeBuildActions.RETRY_WITH_SYSTEM), actions.pressed)
@@ -194,8 +196,27 @@ class BuildResultTest {
         apps.forEach { compose.onNode(hasText(it.name) and hasText(string(R.string.batch_app_uninstalled))).assertIsDisplayed() }
         change(running(Batch(apps.map { it.copy(result = Result.Building) }, fixing = true)))
         missing(R.string.batch_app_uninstalled)
-        change(BuildState.Failed("no", offerSystemInstaller = false, uninstalled = true))
+        change(BuildState.Failed("no", uninstalled = true))
         shown(string(R.string.build_uninstalled))
+        shown(string(R.string.build_title_failed))
+        change(BuildState.Failed(null, uninstalled = true))
+        shown(string(R.string.build_uninstalled))
+        shown(string(R.string.build_title_not_fixed))
+        shown(string(R.string.action_try_again)).performClick()
+        assertEquals(listOf(FakeBuildActions.RETRY), actions.pressed)
+    }
+
+    /** R6.5: Android's answer to a cancel can take a while, in which the sheet says that Cancel is at work. */
+    @Test
+    fun aCancelThatWaitsForAndroidShows() {
+        val apps = running(batch(Result.Building, Result.Waiting), WebAppFactory.Stage.INSTALLING).copy(cancelling = true)
+        show(apps)
+        shown(string(R.string.step_cancelling))
+        listOf(null to R.string.stage_installing, true to R.string.stage_uninstalling).forEach { (uninstalling, step) ->
+            change(apps.copy(batch = null, uninstalling = uninstalling))
+            shown(string(R.string.step_cancelling))
+            missing(step)
+        }
     }
 
     /** WCAG 4.1.3: a screen reader hears what became of each app and when it is needed, not every stage of every app. */
@@ -245,6 +266,21 @@ class BuildResultTest {
 
     @Test
     fun theKeyboardScrollsAPopupsList() = assertTheKeyboardScrolls(1280, 800)
+
+    /** A key goes on from where the list is, however it got there: a fling or a wheel can still be moving it. */
+    @Test
+    fun aKeyDuringAnotherScrollGoesOnFromThere() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        show(BuildState.BatchDone(batch(*Array(30) { Result.Failed("no") })), 1280, 800)
+        fun top() = compose.onNodeWithText("App 1").getUnclippedBoundsInRoot().top
+        val list = compose.onNode(isFocused()).assert(hasScrollAction())
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 1_000f) }
+        compose.mainClock.advanceTimeBy(200)
+        val moving = top()
+        scenario.onActivity { TestApps.press(requireNotNull(ShadowDialog.getLatestDialog().window), KeyEvent.KEYCODE_DPAD_DOWN) }
+        settle()
+        assertTrue("the list was at $moving and went to ${top()}", top() < moving)
+    }
 
     /** A list that fits is no stop for Tab. */
     @Test

@@ -181,7 +181,7 @@ class ElementHider(
         picked = null
         webView.tapHandler = null
         back.isEnabled = false
-        webView.requestFocus()
+        webView.takeFocusBack()
     }
 
     // ----- The user's rules (T6.20) -----

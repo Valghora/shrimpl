@@ -89,28 +89,31 @@ class PressMenuBridge(
     before = { x: event.clientX, y: event.clientY, touch: event.pointerType !== 'mouse', seen: look(event.clientX, event.clientY) };
   }, true);
   window.addEventListener('contextmenu', function (event) {
-    var x = event.clientX, y = event.clientY, target = event.target;
+    var x = event.clientX, y = event.clientY;
+    // From what was pressed outwards. The event's own target is only the outermost web component around it.
+    var path = event.composedPath();
     var start = before && Math.abs(before.x - x) < 24 && Math.abs(before.y - y) < 24 ? before : { x: x, y: y, seen: look(x, y) };
     before = null;
-    function within(selector) { return !!(target && target.closest && target.closest(selector)); }
+    function around(selector) { return path.find(function (element) { return element.matches && element.matches(selector); }); }
     function answer(press) { AndroidPressMenu.postMessage(JSON.stringify({ press: press, x: x, y: y, w: innerWidth })); }
     // By the next task every handler of the site has run.
     setTimeout(function () {
       if (event.defaultPrevented) {
-        if (within('canvas')) return answer('SITE');
+        if (around('canvas')) return answer('SITE');
         setTimeout(function () {
           var now = look(start.x, start.y);
           answer(now.some(function (element, i) { return element !== start.seen[i]; }) ? 'SITE' : 'APP');
         }, 300);
         return;
       }
-      var field = target && target.closest && target.closest(FIELD);
+      var field = around(FIELD);
       var selection = getSelection();
       var selected = selection && !selection.isCollapsed;
-      if (start.touch && (field ? selected || field.selectionStart !== field.selectionEnd : selected && at(selection, x, y))) return answer('SELECTION');
+      // Fields for an email address or a number don't say where their selection is, but the page's has their text.
+      if (start.touch && (field ? '' + selection || field.selectionStart !== field.selectionEnd : selected && at(selection, x, y))) return answer('SELECTION');
       if (field || selected) return answer('TEXT');
       // Android opens the menu of a link or image itself, unless it finds nothing to offer for it.
-      if (within('a[href], area[href], img')) setTimeout(answer, 300, 'APP'); else answer('APP');
+      if (around('a[href], area[href], img')) setTimeout(answer, 300, 'APP'); else answer('APP');
     }, 0);
   }, true);
 })();

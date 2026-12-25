@@ -47,7 +47,7 @@ class BuildRetryTest {
         build.start(orders("fail Squoosh").single())
         build.await { it is BuildState.Failed }
         val failed = build.state.value as BuildState.Failed
-        assertTrue("a single build's failure, not a batch summary", failed.message.contains("fail"))
+        assertTrue("a single build's failure, not a batch summary", failed.message.orEmpty().contains("fail"))
         build.retry()
         build.await { it is BuildState.Running }
         build.await { it is BuildState.Failed }

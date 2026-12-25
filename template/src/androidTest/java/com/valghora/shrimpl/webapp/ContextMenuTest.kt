@@ -72,14 +72,18 @@ class ContextMenuTest {
     /** The app leaves text a finger selected to Android, whose menu can take a slow device longer than the app's own waits. */
     @Test
     fun thePageSaysThatAFingerSelectedText() {
-        val body = "$page<input id=\"field\" value=\"Onelongwordinafield\" size=\"8\" style=\"display:block;font-size:24px\">"
+        fun field(id: String, type: String, value: String) = "<input id=\"$id\" type=\"$type\" value=\"$value\" size=\"8\" style=\"display:block;font-size:24px\">"
+        // The last is in a web component, which stands for it in the page's events.
+        val body = field("field", "text", "Onelongwordinafield") + field("email", "email", "onelongname@example.com") +
+            field("number", "number", "1234567") + "<div id=\"component\"></div>" + page
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000)
             val driver = PageDriver(scenario).also { it.loadTestPage(body) }
+            driver.js("document.getElementById('component').attachShadow({ mode: 'open' }).innerHTML = '${field("inner", "text", "Anotherlongword")}'; 0")
             driver.js("window.AndroidPressMenu = { postMessage: said => { window.__press = JSON.parse(said).press; } }; 0")
-            for ((selector, press) in listOf("#text" to "SELECTION", "#field" to "SELECTION", "#blank" to "APP")) {
+            for ((selector, press) in listOf("#text", "#field", "#email", "#number", "#component").map { it to "SELECTION" } + ("#blank" to "APP")) {
                 // Android's menu for the one before goes with its selection.
-                driver.js("window.__press = ''; getSelection().removeAllRanges(); document.activeElement.blur(); 0")
+                driver.js("window.__press = ''; getSelection().removeAllRanges(); (document.activeElement.shadowRoot?.activeElement ?? document.activeElement).blur(); 0")
                 driver.longPress(selector)
                 driver.awaitJs("window.__press !== ''", "an answer for $selector", 5_000)
                 assertEquals(selector, press, driver.js("window.__press"))

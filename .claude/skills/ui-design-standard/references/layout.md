@@ -233,6 +233,7 @@ window's title bar. What scrolls goes on behind the bar at the bottom, and ends 
 | `buttonFade` | 56 | what scrolls fades out over this height above the buttons | the text never runs into a button, and shows there is more |
 | `buttonMargin` | 16 | under the buttons of a page or sheet, and over them where the contents end above them | what Material leaves around a floating button |
 | `buttonGap` | 8 | between two buttons in a row | not recorded |
+| `floatsFrom` | 320 | the lowest page the buttons float over. In a lower one they come after its last item | lower, the bar, the buttons and the fade leave less than one setting to read. Derived |
 | `pageEnd` | 32 | under the last item of a page or list without floating buttons | not recorded |
 
 - The fade is one gradient, 72 tall, in the color of the page: clear 56 above the buttons, 94 % at 0.7 of its height, and solid from 16
@@ -243,6 +244,9 @@ window's title bar. What scrolls goes on behind the bar at the bottom, and ends 
   **Default.**
 - The on-screen keyboard makes the page smaller and never covers it: the page ends above it, buttons and messages stand 16 over it,
   and the field being typed in scrolls into view. **Fixed.**
+- In a page less than `floatsFrom` tall (a phone on its side with the keyboard open) the buttons don't float: they come after the last item and
+  scroll with it, 16 over and under, without a fade. Floating, they and their fade would cover the field being typed in.
+  Where the only field is a search at the top, they and the fade may go until the keyboard closes. **Derived.**
 - Sheets and dialogs as tall as their contents fade over 56 or a quarter of the scrolling part, whichever is less, and
   only while there is more to scroll to.
 
