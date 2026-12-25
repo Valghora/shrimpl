@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
-# Enforces the architecture rule (docs/SHRIMPL_SPEC.md R0): every APK runs natively on ARM and x86
-# devices with no translation layer (no NativeBridge / Houdini / Rosetta-style emulation).
+# Enforces the architecture rule (docs/SHRIMPL_SPEC.md R0): every APK runs natively on 64-bit ARM and
+# x86 devices with no translation layer (no NativeBridge / Houdini / Rosetta-style emulation).
 #
 #   scripts/check_native_code.sh --none APK...       the APK must contain no native code at all
 #                                                     (the template, and so every generated web app)
-#   scripts/check_native_code.sh --all-abis APK...   native libraries are allowed only when each one
-#                                                     ships for all four ABIs (Shrimpl's third-party libs)
+#   scripts/check_native_code.sh --both-abis APK...  native libraries are allowed only when each one
+#                                                     ships for both ABIs (Shrimpl's third-party libs)
 #
-# The four ABIs: arm64-v8a, armeabi-v7a, x86_64, x86. A library present for only some of them would
-# force the others to run it translated (or not at all).
+# The two ABIs: arm64-v8a and x86_64. A library present for only one of them would force the other to
+# run it translated (or not at all). A library for any other ABI fails: 32-bit devices aren't supported,
+# and one would let Android install Shrimpl there.
 set -euo pipefail
 
-ABIS=(arm64-v8a armeabi-v7a x86_64 x86)
+ABIS=(arm64-v8a x86_64)
 mode="${1:-}"
 shift || true
-if [[ "$mode" != "--none" && "$mode" != "--all-abis" ]] || [[ $# -eq 0 ]]; then
-  echo "usage: $0 --none|--all-abis APK..." >&2
+if [[ "$mode" != "--none" && "$mode" != "--both-abis" ]] || [[ $# -eq 0 ]]; then
+  echo "usage: $0 --none|--both-abis APK..." >&2
   exit 2
 fi
 
@@ -30,7 +31,7 @@ for apk in "$@"; do
     fi
     continue
   fi
-  # --all-abis: every library name must exist under every ABI, and no other ABI directories.
+  # --both-abis: every library name must exist under each ABI, and no other ABI directories.
   others="$(echo "$libs" | grep -vE "^lib/($(IFS='|'; echo "${ABIS[*]}"))/" || true)"
   if [[ -n "$others" ]]; then
     echo "::error::$apk has libraries for unexpected ABIs:"; echo "$others"; fail=1

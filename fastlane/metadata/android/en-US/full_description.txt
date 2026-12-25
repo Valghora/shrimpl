@@ -14,4 +14,4 @@
 
 <p>Shrimpl downloads ad blocking lists (EasyList, EasyPrivacy, the Adblock Warning Removal List and AdGuard's Mobile App Banners filter) only for the apps that use them, and looks up brand glyphs from simple-icons when you make an app. Google doesn't allow signing in to Google accounts inside apps like these.</p>
 
-<p>Requires Android 16 or later.</p>
+<p>Requires Android 16 or later and a 64-bit processor.</p>

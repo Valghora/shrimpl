@@ -54,5 +54,5 @@ can't push them; docs/BUILD_NOTES.md, "CI decisions").
 
 Only when the owner asks for one: `./gradlew :shrimpl:assembleStandardRelease
 -Pshrimpl.signWithDebugKey=true` (without the property it is unsigned), then the R0 check on it
-(`scripts/check_native_code.sh --all-abis`). A published release comes only from the Release workflow,
+(`scripts/check_native_code.sh --both-abis`). A published release comes only from the Release workflow,
 run by hand on main.

@@ -44,25 +44,29 @@ This file says what the project must be now. Requirement IDs (R0.1, R2.6) are st
   (docs/TEMPLATE_SPEC.md T8.5), building web apps on a computer, and
   evading sites' WebView sign-in blocks.
 
-## R0 Architecture neutrality (first and foremost)
+## R0 Architectures (first and foremost)
 
-Every APK this project produces MUST run natively on every Android CPU architecture, ARM and x86,
-32 and 64 bit, with no translation layer (NativeBridge, Houdini, libndk_translation or any other
-binary translation) on any device.
+The project targets two CPU architectures, 64-bit ARM (`arm64-v8a`) and 64-bit x86 (`x86_64`), the
+two Googlebooks use. Every APK it produces MUST run natively on both, with no translation layer
+(NativeBridge, Houdini, libndk_translation or any other binary translation). 32-bit devices
+(`armeabi-v7a`, `x86`) aren't supported.
 
 - R0.1 The template, and so every web app, contains **no native code**: zero `.so` files, no NDK,
   no JNI, no `abiFilters`, no ABI splits. Only dependencies without native code may be added to it.
+  One small template then serves both architectures.
   *Outside code:* `template/build.gradle.kts` and its dependencies; checked by `scripts/check_native_code.sh` in CI.
 - R0.2 Shrimpl adds no native code of its own. A third-party library that ships native code is
-  allowed only if it ships it for all four ABIs: `arm64-v8a`, `armeabi-v7a`, `x86_64` and `x86`.
-  Today that is one library, `libandroidx.graphics.path.so` from Compose's
-  androidx.graphics:graphics-path, which is loaded unconditionally on Android and can't be excluded.
-  *Outside code:* Shrimpl's dependencies; checked by `scripts/check_native_code.sh` in CI.
+  allowed only if it ships it for both ABIs. Today that is one library, `libandroidx.graphics.path.so`
+  from Compose's androidx.graphics:graphics-path, which is loaded unconditionally on Android and can't
+  be excluded. Its 32-bit copies are left out of Shrimpl's APK, so Android doesn't install Shrimpl on
+  a 32-bit device.
+  *Outside code:* Shrimpl's dependencies and `abiFilters` in `shrimpl/build.gradle.kts`; checked by
+  `scripts/check_native_code.sh` in CI.
 - R0.3 Building a web app on the device uses only Kotlin and Java code (apksig, the manifest
   patcher); no native tools such as aapt2 run on the device. Shrimpl MUST NOT bundle native
   executables.
   *Outside code:* the build pipeline (R8) uses only apksig and the manifest patcher.
-- R0.4 Enforcement: `scripts/check_native_code.sh --none` on the template and `--all-abis` on both
+- R0.4 Enforcement: `scripts/check_native_code.sh --none` on the template and `--both-abis` on both
   Shrimpl builds, in CI (R12.2), and the core test `webAppsHaveNoNativeCode` on every web app it
   builds.
 - R0.5 The build host is not constrained by this rule (Android's aapt2 from Maven is x86_64 on

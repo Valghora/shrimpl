@@ -165,9 +165,9 @@ jobs:
           fi
 
       # R0 and 16 KB page alignment, as in the Android workflow.
-      - name: Architecture-neutral APK
+      - name: Native on both architectures
         run: |
-          scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk
+          scripts/check_native_code.sh --both-abis shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk
           scripts/check_page_alignment.sh shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk
 
       # R12.3: F-Droid ships this APK as it is and rejects extra signing blocks.

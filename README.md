@@ -20,7 +20,7 @@ Shrimpl is a PWA generator and manager. Provide a website and it will pick a nam
 - **Edit anytime:** change anything later and keep your sign-ins and data intact.
 - **Stays current:** Shrimpl checks for its own updates on your schedule and keeps your apps updated as Shrimpl improves.
 - **Every form factor:** designed for Googlebooks and adaptive on phones, tablets and foldables, following Google's Material 3 and adaptive design guidance.
-- **Architecture neutral:** runs natively on ARM and x86, 32 and 64 bit, with no translation layer.
+- **Native on ARM and x86:** runs on 64-bit processors of both kinds (arm64-v8a and x86_64), with no translation layer.
 - **Accessible:** screen reader labels, easy touch targets, full keyboard use, and WCAG AAA contrast.
 - **Privacy-first:** no accounts, analytics or ads, ever.
 

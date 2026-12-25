@@ -78,6 +78,7 @@
 - Hidden elements are in a list with an X beside each to show it again.
 - Finished steps have a green check while Shrimpl searches for a website or builds an app.
 - Password fields have the same rounded shape as other text fields.
+- Shrimpl needs a device with a 64-bit processor.
 
 ### Fixed
 

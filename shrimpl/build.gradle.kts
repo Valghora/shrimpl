@@ -65,6 +65,11 @@ android {
         versionName = providers.gradleProperty("shrimpl.appVersion").get()
         // Instrumented tests run on an emulator in CI (docs/TESTING.md, "The emulator's environment").
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // R0.2: libraries bring 32-bit copies of their native code, and with one of them in the APK
+        // Android would install Shrimpl on a 32-bit device.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
     }
 
     // R12.8: one app, built for each store. standard (GitHub, Obtainium, F-Droid) adds Shevery and root

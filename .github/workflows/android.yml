@@ -198,13 +198,13 @@ jobs:
           ./gradlew --console=plain :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug
           -x :template:lintVitalRelease
 
-      # R0: no APK may need a translation layer on ARM or x86 devices. The template (and so every web
-      # app built from it) has no native code; Shrimpl's third-party libraries must cover all four ABIs.
-      - name: Architecture-neutral APKs
+      # R0: no APK may need a translation layer on a 64-bit ARM or x86 device. The template (and so every
+      # web app built from it) has no native code; Shrimpl's third-party libraries must cover both ABIs.
+      - name: Native on both architectures
         run: |
           scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk
-          scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
-          scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
+          scripts/check_native_code.sh --both-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
+          scripts/check_native_code.sh --both-abis shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
           # Android 15+ devices may use 16 KB memory pages; a library that isn't aligned for them can't load.
           scripts/check_page_alignment.sh template/build/outputs/apk/release/template-release-unsigned.apk \
             shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk

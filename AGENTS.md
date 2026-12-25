@@ -35,12 +35,12 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
 
 ## Non-negotiables
 
-1. **Architecture neutrality first (R0).** Every APK runs natively on arm64-v8a, armeabi-v7a, x86_64
-   and x86 with no translation layer.
+1. **Two architectures first (R0).** Every APK runs natively on arm64-v8a and x86_64 with no
+   translation layer. 32-bit devices aren't supported.
    - The template, and every web app, contains no native code: no `.so`, NDK, JNI, `abiFilters` or
      ABI splits. Check every new template dependency for native code.
    - Shrimpl adds no native code of its own; a third-party native library is allowed only if it
-     ships for all four ABIs.
+     ships for both, and Shrimpl's `abiFilters` keep any other ABI out.
    - Building web apps on the device stays pure Kotlin/Java (apksig, the manifest patcher); never run
      or bundle native tools such as aapt2.
 2. **Adaptive by default, one design.** Every UI change follows the ui-design-standard skill, as
@@ -97,8 +97,8 @@ git fetch -q origin develop
   :template:assembleRelease :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest \
   :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug
 scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk
-scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
-scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
+scripts/check_native_code.sh --both-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
+scripts/check_native_code.sh --both-abis shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
 scripts/check_page_alignment.sh template/build/outputs/apk/release/template-release-unsigned.apk \
   shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
 scripts/check_comments.sh --diff origin/develop
