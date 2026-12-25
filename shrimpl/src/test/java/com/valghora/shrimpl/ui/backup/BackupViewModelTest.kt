@@ -1,5 +1,8 @@
 package com.valghora.shrimpl.ui.backup
 
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
@@ -24,6 +27,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import java.io.ByteArrayInputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * The backup page's state without the page (docs/SHRIMPL_SPEC.md R11.12): writes that fail, answers that come late,
@@ -36,15 +41,17 @@ class BackupViewModelTest {
     private val saved = SavedStateHandle()
     private val model by lazy { BackupViewModel(app.container, app.contentResolver, saved) }
 
+    /** What [file] holds. */
+    private val backup = SettingsBackup.write(
+        listOf(TestApps.example, TestApps.squoosh).map { AppBackup(it.appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(allowCamera = true)) },
+    ).toByteArray()
+
     /** Example and Squoosh are both installed, and the file makes both dark and lets both use the camera. */
     @Before
     fun setUp() {
         TestApps.save()
         TestApps.install(TestApps.squoosh)
-        val backup = SettingsBackup.write(
-            listOf(TestApps.example, TestApps.squoosh).map { AppBackup(it.appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(allowCamera = true)) },
-        )
-        shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(backup.toByteArray()) }
+        shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(backup) }
     }
 
     private fun idle(times: Int = 1) = repeat(times) {
@@ -57,6 +64,28 @@ class BackupViewModelTest {
         while (!condition()) {
             check(System.currentTimeMillis() < deadline) { "timed out: $what" }
             idle()
+        }
+    }
+
+    /**
+     * A read that is under way from [begun] until [finish]. Left to itself, a read is sometimes done before the page
+     * is left, or not started, and then it isn't late.
+     */
+    private inner class LateRead {
+        private val started = CountDownLatch(1)
+        private val go = CountDownLatch(1)
+
+        fun <T> read(work: () -> T): T {
+            started.countDown()
+            check(go.await(5, TimeUnit.SECONDS)) { "the read was never let go" }
+            return work()
+        }
+
+        fun begun() = assertTrue("the read never started", started.await(5, TimeUnit.SECONDS))
+
+        fun finish() {
+            go.countDown()
+            idle(times = 50)
         }
     }
 
@@ -110,20 +139,29 @@ class BackupViewModelTest {
     /** The step waiting for the apps was left before they were read. */
     @Test
     fun aListThatComesLateDoesntMoveThePage() {
+        val late = LateRead()
+        val icon = object : ColorDrawable(Color.BLUE) {
+            override fun draw(canvas: Canvas) = late.read { super.draw(canvas) }
+        }
+        shadowOf(app.packageManager).setApplicationIcon(TestApps.example.packageName, icon)
         model.start(appId = null)
         model.choose(restore = false)
         model.chooseWhich(BackupOf.APPS)
+        late.begun()
         model.back()
-        idle(times = 50)
+        late.finish()
         assertEquals(listOf(BackupStep.Start), model.steps.value)
     }
 
     @Test
     fun aFileThatIsReadLateDoesntTouchThePageOpenedAfter() {
+        val late = LateRead()
+        shadowOf(app.contentResolver).registerInputStreamSupplier(file) { late.read { ByteArrayInputStream(backup) } }
         model.open(restore = true, shrimpl = true)
         model.picked(file)
+        late.begun()
         model.start(appId = null)
-        idle(times = 50)
+        late.finish()
         assertEquals(listOf(BackupStep.Start), model.steps.value)
         assertNull("the file has no Shrimpl settings, but nobody waits for it", model.messages.current)
     }

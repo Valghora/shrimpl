@@ -20,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,8 +43,8 @@ import com.valghora.shrimpl.R
 
 // The settings column (docs/SHRIMPL_SPEC.md R3.5), shared by every page of settings items: an app's
 // settings, the configuration page and Shrimpl's own settings. Beside the list the page is one column,
-// with the page title over its section labels and the top bar's last button over its chevrons. One
-// definition keeps the pages in step.
+// with the page title over its section labels and the top bar's last button at its end. One definition
+// keeps the pages in step.
 
 /**
  * A scrolling page of settings sections in the settings column, with [bottom] below them. With one pane, or
@@ -149,9 +148,10 @@ private val SCAFFOLD_BUTTON_MARGIN = 16.dp
  * [onClose]. As [scroll] moves the page, the title shrinks to the usual top bar size and the bar takes the
  * container color, as Material's large top app bar does.
  *
- * Beside the list the bar stays as it is while the page scrolls under it. The title starts where the section
- * labels do, and an X, which closes the detail pane, ends the bar over the items' trailing chevrons. Before
- * the X is a back arrow, only where there is a page to go back to ([onBack] isn't null).
+ * Beside the list the bar stays as it is while the page scrolls under it, and nothing in it closes the page,
+ * as the list is never covered. The title starts where the section labels do, and the last of [actions] ends as far
+ * inside the column's other end, going by what shows of its icon: [lastIconHalfWidth]. A back arrow takes the
+ * title's place at the start and moves it along, only where there is a page to go back to ([onBack] isn't null).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -162,6 +162,7 @@ fun PageTopBar(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     scroll: ScrollState? = null,
+    lastIconHalfWidth: Dp = MORE_ICON_HALF_WIDTH,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val inPane = LocalInPane.current
@@ -179,23 +180,21 @@ fun PageTopBar(
     val collapsed by remember(scroll, distance, collapsing) {
         derivedStateOf { if (collapsing) (scroll.value / distance).coerceIn(0f, 1f) else 0f }
     }
+    // What starts the bar beside the list, the arrow's icon or the title, lines up with the section labels.
+    val inPaneInset = if (onBack == null) TITLE_GAP else ICON_INSET
     LargeTitleBar(
         title = title,
         collapsed = collapsed,
-        navigation = { if (!inPane) BackButton(onBack ?: onClose) },
+        navigation = { (onBack ?: onClose.takeIf { !inPane })?.let { BackButton(it) } },
         modifier = modifier,
-        start = if (inPane) (column?.start ?: FULL_WIDTH_MARGIN) + SECTION_LABEL_INSET - TITLE_GAP else BAR_EDGE + onePaneShift,
-        // A 48 dp button centred over the chevrons, 32 dp in from the column's end, ends 8 dp before it.
-        end = column?.let { (paneWidth - (it.start + it.width) + CHEVRON_INSET - BUTTON_HALF).coerceAtLeast(0.dp) } ?: BAR_EDGE + onePaneShift,
-        actions = {
-            actions()
-            if (inPane) {
-                onBack?.let { BackButton(it) }
-                TooltipIconButton(stringResource(R.string.action_close), onClose) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close))
-                }
-            }
+        start = if (inPane) (column?.start ?: FULL_WIDTH_MARGIN) + SECTION_LABEL_INSET - inPaneInset else BAR_EDGE + onePaneShift,
+        end = if (inPane) {
+            val columnEnd = column?.let { paneWidth - (it.start + it.width) } ?: FULL_WIDTH_MARGIN
+            (columnEnd + SECTION_LABEL_INSET + lastIconHalfWidth - BUTTON_HALF).coerceAtLeast(0.dp)
+        } else {
+            BAR_EDGE + onePaneShift
         },
+        actions = actions,
     )
 }
 
@@ -268,5 +267,11 @@ val SECTION_LABEL_INSET = 4.dp
 /** Half an icon button's 48 dp touch target. */
 private val BUTTON_HALF = 24.dp
 
-/** The items' trailing chevrons are centred this far in from the column's end. */
-private val CHEVRON_INSET = 32.dp
+/** A 24 dp icon starts this far into its 48 dp button. */
+private val ICON_INSET = 12.dp
+
+/** Half of what shows of the three dots in their 24 dp icon. */
+val MORE_ICON_HALF_WIDTH = 2.dp
+
+/** From the middle of [BackupButton]'s 24 dp icon to the end of its circle. */
+val BACKUP_ICON_HALF_WIDTH = 9.dp

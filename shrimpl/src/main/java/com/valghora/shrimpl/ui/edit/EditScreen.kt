@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -29,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -57,13 +61,18 @@ import com.valghora.shrimpl.ui.common.atContentEnd
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.RecoveredAppsConfirmation
 import com.valghora.shrimpl.ui.common.AppMessage
+import com.valghora.shrimpl.ui.common.LocalMessages
 import com.valghora.shrimpl.ui.common.MessageHost
+import com.valghora.shrimpl.ui.common.NEW_APP_BUTTON_HEIGHT
+import com.valghora.shrimpl.ui.common.PageFocus
+import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.BackupButton
 import com.valghora.shrimpl.ui.common.TooltipIconButton
 import com.valghora.shrimpl.ui.form.categoriesWithErrors
 import com.valghora.shrimpl.ui.form.rememberAppSettings
 import com.valghora.shrimpl.ui.rememberPageMotion
+import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlinx.serialization.Serializable
 
 /**
@@ -107,7 +116,6 @@ fun EditScreen(
     val installed by model.installed.collectAsStateWithLifecycle()
     val otherKey by model.otherKey.collectAsStateWithLifecycle()
     val buildState by model.build.state.collectAsStateWithLifecycle()
-    val dirty by model.dirty.collectAsStateWithLifecycle()
     val removed by model.removed.collectAsStateWithLifecycle()
     var confirmUninstall by rememberSaveable { mutableStateOf(false) }
     var confirmRebuild by rememberSaveable { mutableStateOf(false) }
@@ -115,10 +123,35 @@ fun EditScreen(
     val invalidMessage = stringResource(R.string.create_fix_fields)
 
     // R2.3: changes not saved are discarded on leaving the page (not when the window is only
-    // recreated, by a rotation or resize, say).
+    // recreated, by a rotation or resize, say), which the screen in front says. With the app gone from the
+    // list there is nothing to bring them back to.
     val activity = LocalActivity.current
+    val sharedMessages = LocalMessages.current
     DisposableEffect(appId) {
-        onDispose { if (activity?.isChangingConfigurations != true) model.reset() }
+        onDispose {
+            val left = if (activity?.isChangingConfigurations == true) null else model.discard()
+            val listed = { context.container.store.get(appId) != null }
+            if (left != null && listed()) {
+                sharedMessages.show(discardedMessage { if (listed()) context.container.broughtBack.value = left })
+            }
+        }
+    }
+    LaunchedEffect(model) {
+        context.container.broughtBack.collect { changes ->
+            if (changes == null || changes.appId != appId) return@collect
+            model.bringBack(changes)
+            context.container.broughtBack.compareAndSet(changes, null)
+        }
+    }
+    // Save and Discard go once there is nothing to save. The page takes the focus before they do (R1.1).
+    val focus = remember { PageFocus() }
+    var buttonsHaveFocus by remember { mutableStateOf(false) }
+    var dirty by remember(model) { mutableStateOf(model.dirty.value) }
+    LaunchedEffect(model) {
+        model.dirty.collect { next ->
+            if (!next && buttonsHaveFocus) focus.hold()
+            dirty = next
+        }
     }
     LifecycleResumeEffect(appId) {
         model.refresh()
@@ -168,17 +201,21 @@ fun EditScreen(
     val currentSave by rememberUpdatedState(save)
     val currentOnBack by rememberUpdatedState(onBack)
     val currentOnClose by rememberUpdatedState(onClose)
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(focus.modifier)) {
         val paneWidth = maxWidth
         var saveHeight by remember { mutableIntStateOf(0) }
         Scaffold(
-            // R2.3: once something is changed, Save floats at the bottom, where Create does.
+            // R2.3: once something is changed, Discard and Save float at the bottom, where Create does.
             floatingActionButton = {
                 if (dirty) {
-                    MainActionButton(stringResource(R.string.action_save), Icons.Filled.Check, save, Modifier.atContentEnd(paneWidth).onSizeChanged { saveHeight = it.height })
+                    SaveButtons(
+                        onDiscard = { model.discard()?.let { changes -> model.messages.show(discardedMessage { model.bringBack(changes) }) } },
+                        onSave = save,
+                        modifier = Modifier.atContentEnd(paneWidth).onSizeChanged { saveHeight = it.height }.onFocusChanged { buttonsHaveFocus = it.hasFocus },
+                    )
                 }
             },
-            snackbarHost = { MessageHost(model.messages) },
+            snackbarHost = { MessageHost(model.messages, focus = focus) },
         ) { padding ->
             val bottomInset by rememberUpdatedState(padding.calculateBottomPadding())
             val buttonHeight = with(LocalDensity.current) { if (dirty) saveHeight.toDp() else 0.dp }
@@ -292,5 +329,22 @@ fun EditScreen(
             onOpen = { InstalledApps.open(context, it) },
             onDone = model.build::dismiss,
         )
+    }
+}
+
+/** "Changes discarded" (R2.3), with an Undo that runs [undo]. */
+private fun discardedMessage(undo: () -> Unit) = AppMessage(Tone.SUCCESS, undo = undo) { it.getString(R.string.edit_discarded) }
+
+/** Discard, a text button as in a web app's own Settings (docs/TEMPLATE_SPEC.md T5.13), and Save after it. */
+@Composable
+private fun SaveButtons(onDiscard: () -> Unit, onSave: () -> Unit, modifier: Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(
+            onClick = onDiscard,
+            modifier = Modifier.heightIn(min = NEW_APP_BUTTON_HEIGHT),
+            shape = AppShapes.Control,
+            contentPadding = PaddingValues(horizontal = 20.dp),
+        ) { Text(stringResource(R.string.action_discard)) }
+        MainActionButton(stringResource(R.string.action_save), Icons.Filled.Check, onSave)
     }
 }

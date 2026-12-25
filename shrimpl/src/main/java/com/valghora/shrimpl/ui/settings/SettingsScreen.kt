@@ -53,6 +53,7 @@ import com.valghora.shrimpl.ui.common.DropdownItem
 import com.valghora.shrimpl.ui.common.FormColumnLayout
 import com.valghora.shrimpl.ui.common.MessageHost
 import com.valghora.shrimpl.ui.common.NavigationItem
+import com.valghora.shrimpl.ui.common.BACKUP_ICON_HALF_WIDTH
 import com.valghora.shrimpl.ui.common.BackupButton
 import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.SettingsItem
@@ -108,6 +109,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackup: () -> U
                     scroll = scroll,
                     onBack = onBack,
                     onClose = onClose,
+                    lastIconHalfWidth = BACKUP_ICON_HALF_WIDTH,
                     actions = { BackupButton(onBackup) },
                 )
             },

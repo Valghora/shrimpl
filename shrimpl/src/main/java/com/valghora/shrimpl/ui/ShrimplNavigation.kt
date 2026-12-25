@@ -45,6 +45,7 @@ import com.valghora.shrimpl.ui.edit.EditScreen
 import com.valghora.shrimpl.ui.home.HomeScreen
 import com.valghora.shrimpl.ui.settings.SettingsScreen
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.serialization.Serializable
 
 // Destinations (docs/SHRIMPL_SPEC.md R2). The back stack is saved, so the open screen survives
@@ -107,6 +108,11 @@ fun ShrimplNavigation(pages: Flow<NavKey>, onBackup: (appId: String?) -> Unit) {
 
     LaunchedEffect(backStack) {
         pages.collect { page -> show(page) }
+    }
+    // R2.3: Undo after an app's page was left with changes opens it again, and the page takes them.
+    val container = LocalContext.current.container
+    LaunchedEffect(backStack) {
+        container.broughtBack.filterNotNull().collect { changes -> show(EditKey(changes.appId)) }
     }
 
     val motion = rememberPageMotion()
@@ -180,10 +186,12 @@ fun ShrimplNavigation(pages: Flow<NavKey>, onBackup: (appId: String?) -> Unit) {
 /**
  * Shows [key] in the detail pane. With two panes ([replace]) it takes the place of whatever the
  * detail pane showed, so the list is always one Back away; with one pane it is pushed, unless it is
- * already on top.
+ * already on top. An app's page open under another one, which Settings opened over with one pane, comes to the
+ * top as it is: opened twice, it would take two Backs to leave.
  */
 private fun NavBackStack<NavKey>.showDetail(key: NavKey, replace: Boolean) {
     val top = lastOrNull()
+    if (key is EditKey) removeAll { it != top && it is EditKey && it.appId == key.appId }
     when {
         top == key -> Unit
         replace && top != null && top != HomeKey -> set(lastIndex, key)

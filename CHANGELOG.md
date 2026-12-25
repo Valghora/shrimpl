@@ -11,6 +11,7 @@
 - Back up and restore an app's settings from its own Settings. Update your apps to get this.
 - Back up and restore the settings of one app or several with the button at the top of Shrimpl's Settings and of an app's edit page.
 - Back up and restore Shrimpl's own settings with the same button.
+- Discard unsaved changes on an app's edit page with a button beside Save, or bring them back with Undo, also after leaving the page.
 - Turn on Pre-release builds in Settings to have update checks include them.
 
 ### Changed
@@ -28,7 +29,7 @@
 - An app's Settings show their categories beside them in wide windows. Update your apps to get this.
 - Pages in an app's Settings slide in and out as Shrimpl's do, following your finger on the back gesture. Update your apps to get this.
 - Every setting in an app's Settings says what it does. Update your apps to get this.
-- Beside the app list, an X closes a page and a back arrow shows only when there is a page to go back to.
+- Beside the app list, pages have no X, and a back arrow shows only when there is a page to go back to.
 - My Apps fades out under New app in narrow windows.
 - Choosing a custom icon has Cancel in narrow windows too.
 - An app's edit page is sorted into the same seven categories as the app's own Settings, with a search over them.

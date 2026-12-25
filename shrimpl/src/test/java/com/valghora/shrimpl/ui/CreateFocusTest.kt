@@ -115,14 +115,19 @@ class CreateFocusTest {
         await("the search to fail") { shown(R.string.search_failed) }
         assertFocusStayedOnThePage("after the search")
         press(KeyEvent.KEYCODE_TAB)
-        assertEquals("Tab goes on to a control of the page", 1, compose.onAllNodes(isFocused()).fetchSemanticsNodes().count { it.boundsInRoot.left >= pageStart() })
+        assertEquals("Tab goes on to a control of the page", 1, compose.onAllNodes(isFocused()).fetchSemanticsNodes().count { it.boundsInRoot.right > pageStart() })
     }
 
     @Test
     fun aTopBarButtonsTooltipOpensBelowIt() {
+        searchForNothing()
+        await("the search to fail") { shown(R.string.search_failed) }
+        compose.onNode(button(R.string.action_continue)).requestFocus()
+        press(KeyEvent.KEYCODE_ENTER)
+        await("the settings") { shown(R.string.section_general) }
         press(KeyEvent.KEYCODE_TAB)
-        val button = compose.onNode(hasClickAction() and hasContentDescription(string(R.string.action_close))).fetchSemanticsNode()
-        assertTrue("Tab reaches the X first", button.config[SemanticsProperties.Focused])
+        val button = compose.onNode(hasClickAction() and hasContentDescription(string(R.string.action_back))).fetchSemanticsNode()
+        assertTrue("Tab reaches the arrow first", button.config[SemanticsProperties.Focused])
         val tooltip = WindowInspector.getGlobalWindowViews().last().layoutParams as WindowManager.LayoutParams
         assertTrue("the tooltip, at ${tooltip.y}, starts below its button, ${button.boundsInRoot}", tooltip.y >= button.boundsInRoot.bottom)
     }

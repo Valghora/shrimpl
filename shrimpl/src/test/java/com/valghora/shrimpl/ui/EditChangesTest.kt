@@ -31,6 +31,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -57,7 +59,8 @@ import org.robolectric.annotation.Config
 
 /**
  * R2.3: changes on an app's settings page wait for Save. They survive the window being recreated
- * (rotation, folding, resizing) and are discarded on leaving the page. Save asks before a rebuild.
+ * (rotation, folding, resizing) and are discarded on leaving the page or with Discard, until Undo. Save asks
+ * before a rebuild.
  */
 @Config(qualifiers = "w420dp-h900dp")
 @RunWith(RobolectricTestRunner::class)
@@ -110,6 +113,141 @@ class EditChangesTest {
         openSquoosh(R.string.section_permissions)
         camera().assertIsOff()
         assertFalse("nothing left to save", saveShown)
+    }
+
+    private fun button(label: Int) = hasClickAction() and hasText(string(label))
+
+    private fun shown(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+
+    /** Opens Squoosh's Permissions and turns Camera on, unsaved. */
+    private fun turnCameraOn() {
+        openSquoosh(R.string.section_permissions)
+        camera().performScrollTo().performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { saveShown }
+    }
+
+    /** "Changes discarded" shows and Save doesn't; selects Undo. */
+    private fun undo() {
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.edit_discarded)) && !saveShown }
+        compose.onNode(button(R.string.action_undo)).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { saveShown && !exists(string(R.string.edit_discarded)) }
+    }
+
+    /** R2.3: Discard, beside Save, brings back the saved settings, and Undo the changes, still unsaved. */
+    @Test
+    fun discardCanBeUndone() {
+        openSquoosh(R.string.section_permissions)
+        assertFalse("Discard with nothing changed", shown(button(R.string.action_discard)))
+        camera().performScrollTo().performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { saveShown }
+        val discard = compose.onNode(button(R.string.action_discard)).getUnclippedBoundsInRoot()
+        val save = compose.onNode(button(R.string.action_save)).getUnclippedBoundsInRoot()
+        assertTrue("Discard is before Save", discard.right <= save.left)
+        assertTrue("Discard is tall enough to select", discard.bottom - discard.top >= 48.dp)
+
+        compose.onNode(button(R.string.action_discard)).performClick()
+        compose.waitForIdle()
+        camera().assertIsOff()
+        assertFalse(shown(button(R.string.action_discard)))
+        undo()
+        camera().assertIsOn()
+        assertFalse("saved by Undo", TestApps.app.container.store.get(TestApps.squoosh.appId)!!.profile.allowCamera)
+    }
+
+    /** R2.3: leaving the page with changes says that they are gone, and Undo opens it again with them, also in a new window. */
+    @Test
+    fun leavingWithChangesCanBeUndone() {
+        turnCameraOn()
+        back()
+        back()
+        compose.awaitHome()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.edit_discarded)) }
+        scenario.recreate()
+        compose.awaitHome()
+        undo()
+        compose.openCategory(R.string.section_permissions)
+        camera().assertIsOn()
+    }
+
+    /** R2.3: beside the list, another app takes the page's place, and Undo gives it back. */
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun openingAnotherAppWithChangesCanBeUndone() {
+        turnCameraOn()
+        compose.onNodeWithContentDescription(string(R.string.action_app_options, "Example")).performClick()
+        compose.onNode(button(R.string.action_edit)).performClick()
+        undo()
+        compose.onNode(hasText("Squoosh") and isHeading()).assertExists()
+        compose.openCategory(R.string.section_permissions)
+        camera().assertIsOn()
+    }
+
+    /** R2.3: with one pane Settings opens over the page, and Undo there goes back to it. */
+    @Test
+    fun settingsOverChangesCanBeUndone() {
+        turnCameraOn()
+        scenario.onActivity { it.onKeyShortcut(KeyEvent.KEYCODE_COMMA, KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COMMA, 0, KeyEvent.META_CTRL_ON)) }
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.settings_appearance)) }
+        undo()
+        camera().assertIsOn()
+        back()
+        back()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.settings_appearance)) }
+        back()
+        compose.awaitHome()
+        assertFalse("the page was open twice", exists(string(R.string.section_general)))
+    }
+
+    @Test
+    fun leavingSaysNothingWithoutChangesOrTheApp() {
+        openSquoosh()
+        back()
+        compose.awaitHome()
+        assertFalse("nothing was changed", exists(string(R.string.edit_discarded)))
+
+        turnCameraOn()
+        runBlocking { TestApps.app.container.store.delete(TestApps.squoosh.appId) }
+        compose.awaitHome()
+        compose.waitForIdle()
+        assertFalse("there is no app to bring them back to", exists(string(R.string.edit_discarded)))
+    }
+
+    /** R1.1: with the keyboard, the buttons that go with a change leave the focus on the page, not in the app list. */
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun discardAndUndoKeepFocusOnThePage() {
+        scenario.close()
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        scenario = ActivityScenario.launch(ShrimplActivity::class.java)
+        compose.awaitHome()
+        turnCameraOn()
+        val page = compose.onNode(hasText(string(R.string.section_permissions)) and isHeading()).fetchSemanticsNode().boundsInRoot.left
+        fun assertNoFocusInTheList(moment: String) {
+            compose.waitForIdle()
+            val focused = compose.onAllNodes(isFocused(), useUnmergedTree = true).fetchSemanticsNodes()
+            assertTrue("$moment, the list has the focus", focused.none { it.boundsInRoot.right <= page })
+        }
+        for ((label, gone) in listOf(R.string.action_discard to R.string.action_save, R.string.action_undo to R.string.action_undo)) {
+            compose.onNode(button(label)).requestFocus().assertIsFocused()
+            press(KeyEvent.KEYCODE_ENTER)
+            compose.waitUntil(LOAD_TIMEOUT_MS) { !shown(button(gone)) }
+            assertNoFocusInTheList(string(label))
+        }
+        camera().assertIsOn()
+    }
+
+    /** R1.1: both buttons fit a small phone's window with the largest text. */
+    @Test
+    @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
+    fun discardAndSaveFitWithLargeText() {
+        turnCameraOn()
+        for (label in listOf(R.string.action_discard, R.string.action_save)) {
+            val bounds = compose.onNode(button(label)).getUnclippedBoundsInRoot()
+            assertTrue("${string(label)} is cut off: $bounds", bounds.left >= 0.dp && bounds.right <= 320.dp)
+            val lines = mutableListOf<TextLayoutResult>()
+            compose.onNode(hasText(string(label)), useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(lines) }
+            assertEquals("${string(label)} wraps", 1, lines.single().lineCount)
+        }
     }
 
     private fun back() {

@@ -16,6 +16,7 @@ import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.data.SigningKeyStore
 import com.valghora.shrimpl.core.build.SigningKeyException
+import com.valghora.shrimpl.core.records.DiscardedChanges
 import com.valghora.shrimpl.data.TemplateProvider
 import com.valghora.shrimpl.data.WebAppRecovery
 import com.valghora.shrimpl.data.WebAppStore
@@ -27,6 +28,7 @@ import com.valghora.shrimpl.update.SelfUpdates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -65,6 +67,9 @@ class AppContainer(context: Context) {
     val updates: SelfUpdates? = Store.selfUpdates(context, installers, settings)
     val filterLists = FilterListStore(context)
     val appScreens = AppScreens()
+
+    /** Changes to bring back with Undo (R2.3), until the edit page of their app has taken them. */
+    val broughtBack = MutableStateFlow<DiscardedChanges?>(null)
     val changelogNotes = ChangelogNotes(context, settings, BuildConfig.VERSION_CODE)
 
     /**

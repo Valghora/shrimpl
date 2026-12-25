@@ -12,6 +12,7 @@ import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Tone
+import com.valghora.shrimpl.core.records.DiscardedChanges
 import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.core.records.LiveSettings
 import com.valghora.shrimpl.core.records.SiteColors
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -132,9 +134,17 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         _draft.value = draft.copy(form = draft.form.copy(appId = appId))
     }
 
-    /** Discards unsaved changes: the form goes back to the saved settings (R2.3). */
-    fun reset() {
-        _draft.value = _record.value?.let(::draftOf)
+    /** Discards the unsaved changes (R2.3), so the form shows the saved settings; null when there are none. */
+    fun discard(): DiscardedChanges? {
+        val saved = _record.value?.let(::draftOf) ?: return null
+        val draft = _draft.value ?: return null
+        _draft.value = saved
+        return if (draft == saved) null else DiscardedChanges(draft, saved)
+    }
+
+    /** Undo (R2.3): shows [changes] again, unsaved, and keeps what is newer. */
+    fun bringBack(changes: DiscardedChanges) {
+        _draft.update { now -> now?.let(changes::over) }
     }
 
     /** What Save does with the current changes (R2.3, R11.10). */

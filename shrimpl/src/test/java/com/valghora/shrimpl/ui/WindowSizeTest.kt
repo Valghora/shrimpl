@@ -17,6 +17,7 @@ import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -86,7 +87,7 @@ class WindowSizeTest(private val width: Int, private val height: Int) {
 
         assertEquals("the list stays beside the app's settings", twoPanes, listShown)
         assertEquals("a back arrow with one pane", !twoPanes, backArrowShown)
-        assertEquals("an X beside the list", twoPanes, existsDescribed(string(R.string.action_close)))
+        assertFalse("an X on the page", existsDescribed(string(R.string.action_close)))
 
         // Back closes the app's settings, in two panes too (Shrimpl stays open: R1.1).
         scenario.onActivity { activity ->

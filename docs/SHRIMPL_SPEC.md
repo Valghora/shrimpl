@@ -120,8 +120,8 @@ binary translation) on any device.
   - Every width, height and threshold, with its reason, is in docs/WINDOW_SIZES.md.
   - The detail pane shows an app's edit page (R2.3), the configuration page (R3) or Shrimpl's
     settings (R2.5), each replacing the previous one. The list is always one Back away: Back closes
-    what the detail pane shows and leaves it empty; it doesn't leave Shrimpl. Every page in the
-    detail pane has an X, which closes it (R3.5).
+    what the detail pane shows and leaves it empty; it doesn't leave Shrimpl. No page in the detail
+    pane has a button that closes it, as it covers nothing.
   - Pages slide, in Material's forward and backward motion on its default spatial spring. With one
     pane, an opened page slides in from the end edge over the page it leaves, which moves a quarter
     of its width toward the start; Back runs it in reverse, and the predictive back gesture follows
@@ -209,9 +209,10 @@ binary translation) on any device.
   - It has the shape of a notice, an icon that is decoration, and the colors of what it is about: Success (a
     check in a circle), Error (an exclamation mark in a circle) or Info (docs/UI_TEXT.md).
   - One shows at a time, a new one in place of the last. It goes by itself after 4 seconds, or later where
-    the user asked Android for more time to read. "Settings of 4 apps backed up" stays until its Okay is
-    selected. Okay, as every button on a notice (R3.3), has the color of the card's words, and so does its
-    background under a pointer, a press or keyboard focus (`ToneButton`).
+    the user asked Android for more time to read. One with Undo goes after 10 seconds, or later in the same
+    way, and selecting Undo takes it away. "Settings of 4 apps backed up" stays until its Okay is
+    selected. These buttons, as every button on a notice (R3.3), have the color of the card's words, and so
+    does their background under a pointer, a press or keyboard focus (`ToneButton`).
   - Screen readers hear it as it appears (a polite live region).
   - One that belongs to no screen shows on the screen in front, and with two panes on the list only.
   - A few are Android's toasts instead, where a card would be covered or have no screen: an icon
@@ -297,16 +298,21 @@ binary translation) on any device.
   - For an installed app signed with another key (R11.7) it offers Fix, then Remove; a Caution
     notice says that saving or fixing uninstalls the app (its settings are kept, not its site data);
     and Save fixes it with the changes.
-  - Once something is changed, a Save button appears: it floats at the bottom end, as Create does
-    (R1.3), on the categories and on each category, with one pane and beside the list. When a
+  - Once something is changed, Discard and Save appear: they float at the bottom end, as Create does
+    (R1.3), on the categories and on each category, with one pane and beside the list. Discard is a
+    text button before Save, as in the app's own Settings (docs/TEMPLATE_SPEC.md T5.13). When a
     setting needs fixing first, Save says so and opens its category. When only live settings changed
     (R11.10) in an installed app, Save saves them at once, with nothing built. Otherwise Save first
     asks `Rebuild <name>?` ("Some of these changes only take effect once <name> is rebuilt. Shrimpl
     builds it again and updates it; the app's data stays."; Cancel or Rebuild), then rebuilds with
     the next build number and installs it as an update (same package and key, so the app keeps its
     data).
-  - Changes not saved are discarded on leaving the page; recreating the window (rotation, resize)
-    keeps them.
+  - Changes not saved are discarded with Discard or on leaving the page, also for another app or page
+    beside the list; recreating the window (rotation, resize) keeps them. A message (R1.7) then says
+    "Changes discarded", with Undo, which brings them back unsaved, except where something newer was
+    edited or saved since (`DiscardedChanges`). After leaving the page, the message shows on the screen
+    in front and Undo opens the page again. It isn't said for an app that has left the list.
+  - Keyboard focus stays on the page when Discard, Save or Undo go with it (R1.1).
   - The top bar of the categories has Backup or restore (R11.12) before the ⋮ button; a category's
     has neither.
   - The page closes when its app leaves the list while it is open, from home or anywhere else.
@@ -563,10 +569,12 @@ binary translation) on any device.
     and the bar takes the container color.
   - Beside the list the bar stays put while the page scrolls under it, in the pane's color, with no
     divider, also in a pane too narrow for the column, where the page fills the pane. The title
-    starts where the section labels do, over their icons. An X ends the bar over the items' trailing
-    chevrons and closes the detail pane. A back arrow is before the X only where there is a page to
-    go back to: from Create app's settings to its address, from a category of the edit page to the
-    categories, or to a page this one was opened over with one pane.
+    starts where the section labels do, over their icons, 4 dp inside the column, and the bar's last
+    button ends as far inside the column's other end, going by what shows of its icon. The bar has
+    no X: opening something else takes the page's place, and Back closes it. A back arrow starts
+    the bar, where the title does on other pages and with the title after it, only where there is a
+    page to go back to: from Create app's settings to its address, from a category of the edit page
+    to the categories, or to a page this one was opened over with one pane.
 
 ## R4 Modules
 

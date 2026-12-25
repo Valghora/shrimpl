@@ -78,7 +78,7 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | Gap over a bottom sheet, from 600 wide and 480 tall | 56 below the title bar | the sheet stays clear of the title bar | `SHEET_TOP_GAP` |
 | Gap over a bottom sheet in a smaller window | none: it stops at the status bar | the sheet keeps the height it needs and never runs under the bar | `FullSheet` |
 | App icons in a row | as many of at least 80 as fit and leave no row short: 8 in the popup, 6 in a wide sheet, 4 on a phone | 24 icons in even rows | `CELL_MIN` |
-| Buttons floating at the bottom: with one pane New app, Fix all and Update all on My Apps, the Changelog's Done and App icon's Cancel and Apply; beside the list too Save on a web app's settings and Continue and Create on a new app's page, at the column's end | 16 from the bottom, under a 56 fade; as in a web app's own Settings, below | one fade under floating buttons everywhere; the clearance is measured, so large text keeps it | `BUTTON_FADE`, `BUTTON_MARGIN` |
+| Buttons floating at the bottom: with one pane New app, Fix all and Update all on My Apps, the Changelog's Done and App icon's Cancel and Apply; beside the list too Discard and Save on a web app's settings and Continue and Create on a new app's page, at the column's end | 16 from the bottom, under a 56 fade; as in a web app's own Settings, below | one fade under floating buttons everywhere; the clearance is measured, so large text keeps it | `BUTTON_FADE`, `BUTTON_MARGIN` |
 | A new window | 1280 × 800, centered; on wider screens Android 17 makes it up to three quarters of the screen wide (docs/BUILD_NOTES.md) | room for two panes, and the size web apps open at | `<layout>` in `shrimpl/src/main/AndroidManifest.xml` |
 
 ## App options in web apps

@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasNoClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -35,8 +36,8 @@ import org.robolectric.RuntimeEnvironment
 
 /**
  * R1.1 and R3.5: beside the list, an app's settings page puts its name over the form's column, starting
- * where the section labels start, and the X that closes it over the column's end, after a back arrow only
- * where there is a page to go back to. With one pane a back arrow comes before the title.
+ * where the section labels start, with the bar's buttons at the column's end, no X, and a back arrow only where
+ * there is a page to go back to. With one pane a back arrow comes before the title.
  */
 @RunWith(RobolectricTestRunner::class)
 class FormTitleTest {
@@ -78,16 +79,17 @@ class FormTitleTest {
 
     /**
      * The large title starts where the section labels [sections] do, over their icons, with nothing before it and the
-     * X on its line.
+     * bar's buttons on its line.
      */
     private fun assertTitleOverColumn(sections: Float, title: String) {
-        val close = requireNotNull(button(R.string.action_close)) { "no X" }
+        val backup = requireNotNull(button(R.string.backup_or_restore)) { "no buttons" }
         val heading = compose.onAllNodes(hasText(title)).fetchSemanticsNodes()
             .filter { it.left() > sections - 2f }
             .minBy { it.boundsInRoot.top }
         assertEquals("the title starts where the sections do", sections, heading.left(), 1f)
-        assertEquals("the X is on its line", heading.boundsInRoot.center.y / density, close.center.y / density, 4f)
+        assertEquals("the buttons are on its line", heading.boundsInRoot.center.y / density, backup.center.y / density, 4f)
         assertNull("a back arrow with no page to go back to", button(R.string.action_back))
+        assertNull("an X", button(R.string.action_close))
     }
 
     /** The bar's 48 dp buttons, from the start: [labels], each right after the one before. */
@@ -108,52 +110,59 @@ class FormTitleTest {
         val sections = compose.onNode(hasText(string(R.string.section_general)) and hasClickAction()).fetchSemanticsNode().left() + 4f
         assertTrue("the column is beside the list", sections > listEnd)
         assertTitleOverColumn(sections, "Squoosh")
-        assertInARow(R.string.backup_or_restore, R.string.action_more, R.string.action_close)
-
-        // The X sits over the items' trailing chevrons (32 dp in from the column's end), not at the
-        // window's edge.
-        val columnEnd = compose.onAllNodes(hasText(string(R.string.section_general))).fetchSemanticsNodes()
-            .maxBy { it.boundsInRoot.width }.boundsInRoot.right / density
-        val close = requireNotNull(button(R.string.action_close)).center.x / density
-        assertEquals("the X over the chevrons", columnEnd - 32f, close, 1f)
-        compose.onNodeWithContentDescription(string(R.string.action_close)).performClick()
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText(string(R.string.home_pick_app))).fetchSemanticsNodes().isNotEmpty() }
+        assertInARow(R.string.backup_or_restore, R.string.action_more)
+        assertLastIconEndsAtTheColumn(R.string.action_more, halfWidth = 2f, item = R.string.section_general)
     }
 
-    /** R2.3, R3.5: beside the list a category's page has a back arrow to the categories before its X. */
+    /**
+     * What shows of the bar's last icon, [halfWidth] dp to each side of its button's middle, ends 4 dp inside the
+     * column, as far as the title starts inside it. The column is as wide as its [item].
+     */
+    private fun assertLastIconEndsAtTheColumn(button: Int, halfWidth: Float, item: Int) {
+        val column = compose.onAllNodes(hasText(string(item))).fetchSemanticsNodes().maxBy { it.boundsInRoot.width }.boundsInRoot.right / density
+        val icon = requireNotNull(button(button)).center.x / density + halfWidth
+        assertEquals("the last icon ends with the column", column - 4f, icon, 1f)
+    }
+
+    /** The back arrow's icon starts where the section labels [sections] do, then comes the [title]. */
+    private fun assertArrowStartsTheBar(sections: Float, title: String) {
+        val arrow = requireNotNull(button(R.string.action_back)) { "no back arrow" }
+        assertEquals("the arrow starts where the sections do", sections, arrow.center.x / density - 12f, 1f)
+        // The button is 48 dp wide and the title 8 dp after it, whatever the bounds of the button's semantics.
+        val heading = compose.onNode(hasText(title) and isHeading() and hasNoClickAction()).fetchSemanticsNode()
+        assertEquals("the title follows the arrow", arrow.center.x / density + 32f, heading.left(), 1f)
+        assertEquals("on its line", heading.boundsInRoot.center.y / density, arrow.center.y / density, 4f)
+        assertNull("an X", button(R.string.action_close))
+    }
+
+    /** R2.3, R3.5: beside the list a category's page starts with a back arrow to the categories. */
     @Test
     fun besideTheListACategoryHasAnArrowBackToTheCategories() {
         open(1280, 800)
+        val sections = compose.onNode(hasText(string(R.string.section_general)) and hasClickAction()).fetchSemanticsNode().left() + 4f
         compose.openCategory(R.string.section_page)
-        assertInARow(R.string.action_back, R.string.action_close)
+        assertArrowStartsTheBar(sections, string(R.string.section_page))
         assertNull("the categories' menu", button(R.string.action_more))
         compose.onNodeWithContentDescription(string(R.string.action_back)).performClick()
         await(R.string.section_general)
         assertNull("nothing is left to go back to", button(R.string.action_back))
     }
 
-    /**
-     * Settings opened over an app's page with one pane, in a window that then grows to two: the arrow goes to that
-     * page, and the X closes both.
-     */
+    /** Settings opened over an app's page with one pane, in a window that then grows to two: the arrow goes to that page. */
     @Test
     fun besideTheListTheArrowShowsOnlyWithAPageToGoBackTo() {
-        for (label in listOf(R.string.action_back, R.string.action_close)) {
-            open(420, 900)
-            scenario?.onActivity { it.onKeyShortcut(KeyEvent.KEYCODE_COMMA, KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COMMA, 0, KeyEvent.META_CTRL_ON)) }
-            await(R.string.settings_appearance)
-            assertInARow(R.string.action_back)
-            assertNull("an X with one pane", button(R.string.action_close))
+        open(420, 900)
+        scenario?.onActivity { it.onKeyShortcut(KeyEvent.KEYCODE_COMMA, KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COMMA, 0, KeyEvent.META_CTRL_ON)) }
+        await(R.string.settings_appearance)
+        assertInARow(R.string.action_back)
 
-            RuntimeEnvironment.setQualifiers("w1280dp-h800dp")
-            scenario?.recreate()
-            await(R.string.settings_appearance)
-            assertInARow(R.string.backup_or_restore, R.string.action_back, R.string.action_close)
-            compose.onNodeWithContentDescription(string(label)).performClick()
-            await(if (label == R.string.action_back) R.string.section_general else R.string.home_pick_app)
-            if (label == R.string.action_back) assertNull("nothing is left to go back to", button(R.string.action_back))
-            scenario?.close()
-        }
+        RuntimeEnvironment.setQualifiers("w1280dp-h800dp")
+        scenario?.recreate()
+        await(R.string.settings_appearance)
+        assertArrowStartsTheBar(sectionStart(R.string.settings_appearance), string(R.string.settings_title))
+        compose.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        await(R.string.section_general)
+        assertNull("nothing is left to go back to", button(R.string.action_back))
     }
 
     private fun await(text: Int) {
@@ -172,7 +181,7 @@ class FormTitleTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(string(R.string.settings_appearance))).fetchSemanticsNodes().isNotEmpty() }
         val sections = sectionStart(R.string.settings_appearance)
         assertTitleOverColumn(sections, string(R.string.settings_title))
-        assertInARow(R.string.backup_or_restore, R.string.action_close)
+        assertLastIconEndsAtTheColumn(R.string.backup_or_restore, halfWidth = 9f, item = R.string.theme_mode)
 
         // The detail pane runs from the list pane's end plus the 24 dp gap to 16 dp from the window's edge.
         val paneStart = 412f + 24f

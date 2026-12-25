@@ -34,6 +34,8 @@
     <string name="action_remove">Remove</string>
     <string name="action_remove_domain">Remove %1$s</string>
     <string name="action_replace_key">Replace key</string>
+    <string name="action_discard">Discard</string>
+    <string name="action_undo">Undo</string>
     <string name="action_restore_key">Import…</string>
     <string name="action_save">Save</string>
     <string name="action_search">Search</string>
@@ -74,6 +76,7 @@
 
     <!-- Edit page -->
     <string name="edit_not_saved">The settings couldn\'t be saved</string>
+    <string name="edit_discarded">Changes discarded</string>
     <string name="edit_missing">This app is no longer in Shrimpl</string>
     <string name="edit_other_key">This app was signed with a different key. Saving or fixing it uninstalls it, then rebuilds it with your current key. Its settings are kept, but not its site data.</string>
     <string name="edit_not_installed">This app isn\'t installed. Reinstall it from the menu, or remove it.</string>

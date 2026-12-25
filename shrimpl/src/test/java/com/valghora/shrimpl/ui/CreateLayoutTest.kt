@@ -80,9 +80,9 @@ class CreateLayoutTest(private val width: Int, private val height: Int) {
 
             compose.onNode(hasClickAction() and hasText(string(R.string.action_continue))).performClick()
             await(R.string.field_name)
-            // Back to the address: the bar's start with one pane, before the X beside the list.
+            // Back to the address starts the bar; beside the list its icon, 12 dp into the button, lines up with the page.
             val back = bounds(hasContentDescription(string(R.string.action_back)))
-            if (width >= TWO_PANES) assertEquals("the arrow is before the X", bounds(hasContentDescription(string(R.string.action_close))).center.x - 48f, back.center.x, ROUNDING)
+            if (width >= TWO_PANES) assertEquals("the arrow starts where the page does", text, back.center.x - 12f, LABEL_INSET)
             val create = compose.onNode(hasClickAction() and hasText(string(R.string.action_create))).fetchSemanticsNode().boundsInRoot
             assertEquals("Create takes Continue's place", button.right, create.right, ROUNDING)
             assertEquals("Create takes Continue's place", button.bottom, create.bottom, ROUNDING)
