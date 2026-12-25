@@ -37,6 +37,12 @@ summarize() {
 ./gradlew --console=plain --no-daemon --no-parallel --continue \
   "${tasks[@]}" "${filter[@]}" -x :template:lintVitalRelease
 first_rc=$?
+# Kept now, since smoke_release.sh clears the device's log: when the instrumentation dies before its first test,
+# nothing else says why.
+OUT="${EMULATOR_DIR:-$PWD/emulator-out}"
+mkdir -p "$OUT"
+"${ANDROID_HOME:-/opt/android-sdk}/platform-tools/adb" logcat -d -v threadtime > "$OUT/tests-logcat.txt" 2>&1 \
+  || echo "::warning::couldn't save the tests' logcat"
 
 status=0
 any_failed=0

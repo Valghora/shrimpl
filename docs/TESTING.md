@@ -30,8 +30,9 @@ merge needs are in AGENTS.md. It builds the APKs and test APKs, stops Gradle, bo
 (`scripts/start_emulator.sh`), runs `connectedDebugAndroidTest` for both modules
 (`scripts/run_instrumented_tests.sh`), then, in a full run, installs and launches the minified standard
 and Play releases, signed with the debug key (`scripts/smoke_release.sh`), and uploads `instrumented-results`, kept for one day
-(`scripts/collect_emulator_artifacts.sh`): the JUnit XML, `emulator-out/logcat.txt`, a screenshot, the UI
-hierarchy, and what failed tests saved (`emulator-out/evidence/`, and in logcat under the tag
+(`scripts/collect_emulator_artifacts.sh`): the JUnit XML, `emulator-out/tests-logcat.txt` (the device's log
+as the tests ended: the only word on why a run died before its first test), `emulator-out/logcat.txt` (from the
+launch of the releases on, in a full run), a screenshot, the UI hierarchy, and what failed tests saved (`emulator-out/evidence/`, and in logcat under the tag
 `SHRIMPL_EVIDENCE`).
 
 Writing an emulator test:
@@ -117,15 +118,16 @@ Why the workflow and the scripts look as they do; each rule fixed a run that wen
   them takes about 70.
 - **Stub intents by action.** Espresso-Intents also intercepts the intent that launches the activity
   under test, so `intending(anyIntent())` stops `MainActivity` from ever starting and the test waits
-  until the job times out (it did, at 45 minutes). Stub the actions the test expects instead.
+  until the job times out, after 60 minutes. Stub the actions the test expects instead.
 - **Readings on a busy emulator.** Reading the layout the instant the first tile appeared once saw 2 of
   4 across, so `WindowSizesTest` waits for every tile and two agreeing readings.
 - **Folders.** `TestTreeProvider` (debug build only) is a real `DocumentsProvider`, which insists on
   `MANAGE_DOCUMENTS`, exported and `grantUriPermissions`; calls from the app's own uid are allowed
   anyway.
-- **Run time.** About 14 minutes: 97 s to free disk, 12 s of SDK setup, 36 s to build, 3.7 minutes to
-  download the system image and boot, 7.5 minutes of tests. Not done: freeing disk in the background
-  (90 s) and a shorter settle.
+- **Run time.** 30 to 44 minutes (December 2026), and the job stops at 60. In a run of 40: 1.5 minutes
+  to free disk, 6 to build (4.5 of them the release APKs), 2.5 to download the system image and boot, 28
+  of tests, nearly all of them the template's (148 tests, against Shrimpl's 30). Not done: freeing disk
+  in the background (90 s) and a shorter settle.
 - **Known flakes,** all in `FixFlowTest` and all passing on a rerun:
   - the system Uninstall dialog showed and was never tapped; if it recurs, look at `InstallRobot`'s
     selector for that dialog first;

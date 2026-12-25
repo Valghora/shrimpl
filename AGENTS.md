@@ -104,7 +104,7 @@ scripts/check_prerelease_deps.sh
 prevents. `check_rules.sh` checks what rules 3, 4 and 6 make mechanical, and that every lint warning
 is one `docs/BUILD_NOTES.md` allows.
 There is no emulator in cloud agent containers (no KVM, and ARM images can't run on an x86 host).
-Instrumented tests run in CI, in the Emulator workflow, which takes about 14 minutes and doesn't run on
+Instrumented tests run in CI, in the Emulator workflow, which takes 30 to 45 minutes and doesn't run on
 pushes; it is required only before a merge into `main`.
 
 ## Workflow
