@@ -8,16 +8,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -52,6 +46,7 @@ import com.valghora.shrimpl.ui.common.AppSecureTextField
 import com.valghora.shrimpl.ui.common.BACKUP_ICON_HALF_WIDTH
 import com.valghora.shrimpl.ui.common.BackupButton
 import com.valghora.shrimpl.ui.common.BadgeColors
+import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.DropdownItem
 import com.valghora.shrimpl.ui.common.FormColumnLayout
 import com.valghora.shrimpl.ui.common.MessageHost
@@ -65,7 +60,6 @@ import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.TooltipIconButton
 import com.valghora.shrimpl.ui.common.launch
 import com.valghora.shrimpl.ui.common.withoutBottom
-import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -279,7 +273,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackup: () -> U
         AlertDialog(
             onDismissRequest = model::cancelRestore,
             title = { Text(stringResource(R.string.restore_replace_title)) },
-            text = { Text(stringResource(R.string.restore_replace_text)) },
+            text = { DialogBody { Text(stringResource(R.string.restore_replace_text)) } },
             confirmButton = { TextButton(onClick = model::confirmRestore) { Text(stringResource(R.string.action_replace_key)) } },
             dismissButton = { TextButton(onClick = model::cancelRestore) { Text(stringResource(R.string.action_cancel)) } },
         )
@@ -373,7 +367,7 @@ private fun PasswordDialog(model: SettingsViewModel, title: Int, text: Int, conf
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            DialogBody(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(text))
                 AppSecureTextField(
                     state = model.password,

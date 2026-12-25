@@ -145,15 +145,22 @@ binary translation) on any device.
     stops at the status bar (or a desktop window's title bar), so a sheet never runs under it, and 56 dp
     below it in a window at least 600 dp wide and 480 dp tall. A sheet slides away
     before it closes, whether by Done, a swipe, Back or Esc.
-  - On slim screens (one pane), action buttons are at the bottom where possible, in reach of a
-    thumb: in a sheet that scrolls (the Changelog, App icon), on My Apps (New app, Fix all, Update
-    all; R2.4) and on a web app's settings (Save, R2.3; Create, R3.4) they float at the bottom end,
-    over contents that fade out under them across the 56 dp above and scroll clear of the fade. A
-    web app's settings fade out at the bottom while no button shows too. Save, Create, and Continue
-    before it (R3.2), float the same way beside the list, at the end of the settings column (R3.5),
-    where a web app's settings fade out only while Save shows. The top bar has only the page's icon
-    buttons. What gets keyboard focus scrolls clear of the fade as well. The list of apps to back up
-    or restore (R11.12) has the same fade under its buttons, in its popup too.
+  - Action buttons are at the bottom end, in reach of a thumb, at every window size, and stay there
+    while the contents scroll. The top bar has only the page's icon buttons.
+    - They float over a page, or a sheet that fills its height, whose contents fade out under them
+      across the 56 dp above and scroll clear of the fade: My Apps (New app, Fix all, Update all;
+      R2.4), a web app's settings (Save and Discard, R2.3), Create app (Cancel while it searches,
+      then Continue, then Create; R3.2, R3.4), the Changelog, App icon, and the list of apps to back
+      up or restore (R11.12), in its popup too. Beside the list, Create app's and a web app's are at
+      the end of the settings column (R3.5).
+    - With one pane, My Apps and a web app's settings fade out at the bottom while no button shows
+      too; beside the other pane only while one does.
+    - A sheet, popup or dialog as tall as its contents has them under the contents, which scroll once
+      the window is too short for them, and then fade out over the same 56 dp, at most a quarter of
+      their height, until their end.
+    - What gets keyboard focus scrolls clear of the fade.
+    - The button that carries on is last. It is filled on a page and in a sheet, and a text button in
+      a popup and a dialog. Buttons that don't fit on a line go on to the next.
   - A sheet that asks something has Cancel at the bottom end, as its popup does, though a swipe
     closes it too: the same step has the same buttons in both.
   - A popup is centered, with 28 dp corners, its title at the top, text buttons at the bottom end, and
@@ -415,8 +422,8 @@ binary translation) on any device.
 - R3.2 Discovery (R9) progress and errors.
   - A checklist under "Searching…": Loading the site, Consulting the manifest, Researching
     permissions, Searching for icon. Finished steps get a check, the current one a spinner (as in the
-    build sheet), the others an empty circle; each step shows for at least 0.5 s. Cancel sits at the
-    end.
+    build sheet), the others an empty circle; each step shows for at least 0.5 s. Cancel floats where
+    Continue does.
   - Only loading the site can fail, with a plain message under the step:
 
     | Cause | Message |
@@ -501,10 +508,10 @@ binary translation) on any device.
       T6.19, R15); Hide app banners, a switch, on for a new app ("Hides banners and popups that ask
       you to use the site's app", T6.22); last, Hidden elements, what the app hides with Hide
       element (T5.10), its count as the summary ("3 hidden", or "None"), opening a dialog that lists
-      each element's label with Show again (heard as "Show again:" and the label), Show all again,
-      which closes the dialog and says "Every hidden element shows again" with Undo (R1.7), and Done; with
-      nothing hidden it says how to hide something in the app. Elements are hidden only in the app;
-      the page shows them again, and like any change, that waits for Save.
+      each element's label with Show again (heard as "Show again:" and the label); its buttons are
+      Show all again, which closes the dialog and says "Every hidden element shows again" with Undo
+      (R1.7), and Done. With nothing hidden it says how to hide something in the app. Elements are
+      hidden only in the app; the page shows them again, and like any change, that waits for Save.
     - **Menu:** no settings yet. The edit page's category says so ("There are no settings here yet"), and the
       configuration page leaves it out. The context menu is always Shrimpl's (T5.5) and has no setting.
     - **Permissions:** Microphone ("Lets the site ask to use the microphone"), Camera, Notifications and
@@ -551,7 +558,8 @@ binary translation) on any device.
     <name>…" for a known app that isn't installed, with "(n of m)" during Update all and Reinstall
     all.
   - It shows each stage (drawing, building, signing, checking, installing; each on screen for at least
-    0.5 s), or the failure with the Error icon (R1.7).
+    0.5 s), or the failure with the Error icon (R1.7). However many apps failed, the buttons stay in
+    sight under them (R1.3).
   - While it builds, only Cancel ends it: Back, Esc, a swipe and selecting outside do nothing.
   - While it builds, one row of buttons sits under the stages at every step, so the sheet or popup keeps
     one height until the build ends (R6.5); Cancel there is unavailable while the system's own screen is

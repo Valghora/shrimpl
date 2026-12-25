@@ -22,9 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,14 +55,19 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.icons.IconException
 import com.valghora.shrimpl.icons.IconImages
 import com.valghora.shrimpl.ui.common.AppMessage
+import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
+import com.valghora.shrimpl.ui.common.ButtonRow
 import com.valghora.shrimpl.ui.common.CenteredPopup
+import com.valghora.shrimpl.ui.common.FadingColumn
 import com.valghora.shrimpl.ui.common.FullSheet
 import com.valghora.shrimpl.ui.common.MessageHost
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.SMALL_POPUP_WIDTH
 import com.valghora.shrimpl.ui.common.Tone
+import com.valghora.shrimpl.ui.common.asHeading
 import com.valghora.shrimpl.ui.common.launch
 import com.valghora.shrimpl.ui.common.rememberFullSheetState
+import com.valghora.shrimpl.ui.common.sheetColor
 import com.valghora.shrimpl.ui.common.showsPopups
 import com.valghora.shrimpl.ui.theme.AppShapes
 import java.io.IOException
@@ -181,19 +184,21 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
             title = stringResource(R.string.icon_choose_from),
             onDismiss = gone,
             width = SMALL_POPUP_WIDTH,
-            message = { MessageHost(messages, showsShared = false, margin = PaddingValues(start = 24.dp, end = 24.dp, top = 16.dp)) },
+            message = { MessageHost(messages, showsShared = false, margin = MESSAGE_MARGIN) },
             buttons = { TextButton(onClick = gone) { Text(stringResource(R.string.action_cancel)) } },
         ) { sources(Modifier) }
     } else {
         FullSheet(gone, sheetState) {
             // Only the sources scroll, so a message and Cancel stay in sight however many icon packs there are.
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
-                Text(stringResource(R.string.icon_choose_from), style = MaterialTheme.typography.titleMedium)
-                sources(Modifier.padding(top = 20.dp))
-            }
-            MessageHost(messages, showsShared = false, margin = PaddingValues(start = 24.dp, end = 24.dp, top = 16.dp))
-            TextButton(onClick = ::close, Modifier.align(Alignment.End).padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp)) {
-                Text(stringResource(R.string.action_cancel))
+            Text(
+                stringResource(R.string.icon_choose_from),
+                Modifier.padding(start = 24.dp, end = 24.dp, bottom = 20.dp).asHeading(),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            FadingColumn(sheetColor(), Modifier.weight(1f, fill = false), padding = PaddingValues(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN)) { sources(Modifier) }
+            MessageHost(messages, showsShared = false, margin = MESSAGE_MARGIN)
+            ButtonRow(Modifier.padding(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN)) {
+                TextButton(onClick = ::close) { Text(stringResource(R.string.action_cancel)) }
             }
         }
     }
@@ -222,6 +227,9 @@ private fun Source(label: String, onClick: () -> Unit, tinted: Boolean = true, i
 private const val ACTION_PICK_ICON = "org.adw.launcher.icons.ACTION_PICK_ICON"
 
 private val SOURCE_SIZE = 56.dp
+
+/** Around a message between the sources and Cancel. */
+private val MESSAGE_MARGIN = PaddingValues(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN)
 
 /** Installed icon packs (R10.2): apps that answer [ACTION_PICK_ICON], with their own icon and name. */
 private fun iconPacks(context: Context): List<IconPackApp> {

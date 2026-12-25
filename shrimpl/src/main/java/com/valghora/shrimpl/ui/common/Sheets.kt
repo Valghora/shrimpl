@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -165,19 +169,37 @@ fun FloatingButtonsLayout(
     val color = sheetColor()
     Box(Modifier.fillMaxSize().padding(horizontal = 16.dp).navigationBarsPadding()) {
         Column { ScrollsClearOf(clearance) { content(clearance) } }
-        Row(
+        ButtonRow(
             Modifier
                 .align(Alignment.BottomEnd)
-                .fillMaxWidth()
                 .onSizeChanged { floating = it.height }
                 .buttonFade(color)
                 .padding(top = BUTTON_FADE, bottom = BUTTON_MARGIN),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
-            content = buttons,
+            buttons,
         )
     }
 }
+
+/**
+ * The buttons of a sheet or a popup at its bottom end, the one that carries on last (docs/SHRIMPL_SPEC.md R1.3). Those
+ * that don't fit on a line beside each other, as with large text, go on to the next.
+ */
+@Composable
+fun ButtonRow(modifier: Modifier = Modifier, buttons: @Composable RowScope.() -> Unit) = FlowRow(
+    modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+) { buttons() }
+
+/**
+ * How much of a page's bottom fades out under buttons [buttonHeight] tall, over the [inset] of the navigation bar
+ * (docs/SHRIMPL_SPEC.md R1.3). With one pane every page that can have buttons does; beside the list one does only while
+ * they show, when [buttonHeight] isn't 0.
+ */
+@Composable
+fun pageFade(buttonHeight: Dp, inset: Dp): Dp =
+    if (LocalInPane.current && buttonHeight == 0.dp) 0.dp else BUTTON_FADE + buttonHeight + BUTTON_MARGIN + inset
 
 /**
  * The fade under floating buttons, from clear at the top to solid [color] where the buttons' upper part
@@ -197,16 +219,60 @@ fun Modifier.buttonFade(color: Color, strength: () -> Float = { 1f }): Modifier 
  */
 @Composable
 fun ScrollsClearOf(clearance: Dp, content: @Composable () -> Unit) {
-    val usual = LocalBringIntoViewSpec.current
     val covered = with(LocalDensity.current) { clearance.toPx() }
+    KeepsFocusClearOf(remember(covered) { { covered } }, content)
+}
+
+/** [ScrollsClearOf], where how many pixels are [covered] depends on the list's height. */
+@Composable
+private fun KeepsFocusClearOf(covered: (height: Float) -> Float, content: @Composable () -> Unit) {
+    val usual = LocalBringIntoViewSpec.current
     val clear = remember(usual, covered) {
         object : BringIntoViewSpec {
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-                usual.calculateScrollDistance(offset, size, (containerSize - covered).coerceAtLeast(0f))
+                usual.calculateScrollDistance(offset, size, (containerSize - covered(containerSize)).coerceAtLeast(0f))
         }
     }
     CompositionLocalProvider(LocalBringIntoViewSpec provides clear, content = content)
 }
+
+/**
+ * What scrolls over the buttons of a sheet, popup or dialog that is as tall as its contents (docs/SHRIMPL_SPEC.md R1.3):
+ * [content] in a column [padding] from the edges, with [scroll]. It fades into [color], the one behind it, right over the
+ * buttons, as strongly as there is more to scroll to: not at the end, nor where everything fits, so the fade needs no
+ * room of its own. What gets keyboard focus scrolls clear of it.
+ */
+@Composable
+fun FadingColumn(
+    color: Color,
+    modifier: Modifier = Modifier,
+    scroll: ScrollState = rememberScrollState(),
+    padding: PaddingValues = PaddingValues(),
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val full = with(LocalDensity.current) { BUTTON_FADE.toPx() }
+    val fade = remember(full) { { height: Float -> minOf(full, height / FADE_SHARE) } }
+    KeepsFocusClearOf(fade) {
+        Column(
+            modifier.drawWithContent {
+                drawContent()
+                val height = fade(size.height)
+                val strength = ((scroll.maxValue - scroll.value) / full).coerceIn(0f, 1f)
+                val top = Offset(0f, size.height - height)
+                val gradient = Brush.verticalGradient(0f to color.copy(alpha = 0f), 0.9f to color.copy(alpha = 0.94f), 1f to color, startY = top.y)
+                if (strength > 0f) drawRect(gradient, topLeft = top, alpha = strength)
+            }.verticalScroll(scroll).padding(padding),
+            verticalArrangement = verticalArrangement,
+            content = content,
+        )
+    }
+}
+
+/** What a Material dialog says or holds: it scrolls where the window is too short for it, as a [FadingColumn] does. */
+@Composable
+fun DialogBody(modifier: Modifier = Modifier, verticalArrangement: Arrangement.Vertical = Arrangement.Top, content: @Composable ColumnScope.() -> Unit) =
+    FadingColumn(AlertDialogDefaults.containerColor, modifier, verticalArrangement = verticalArrangement, content = content)
 
 /** Measures the content with [pixels] less room, so the sheet around it ends that much lower. */
 private fun Modifier.reserveHeight(pixels: Int): Modifier = layout { measurable, constraints ->
@@ -216,8 +282,8 @@ private fun Modifier.reserveHeight(pixels: Int): Modifier = layout { measurable,
 
 /**
  * A popup in the middle of the window (docs/SHRIMPL_SPEC.md R1.3): [title], with [leading] before it and
- * [subtitle] under it, then [content], which scrolls with [scroll], then [message], which doesn't, then [buttons]
- * at the end. At most
+ * [subtitle] under it, then [content], which scrolls with [scroll] and fades out over what is under it (a
+ * [FadingColumn]), then [message], which doesn't, then [buttons] at the end. At most
  * [width] wide and [POPUP_MAX_HEIGHT] tall, and always [POPUP_MARGIN] clear of the window's edges and
  * bars; as tall as its content, or, with [fullHeight], as tall as it can be. Back, Esc or a tap outside
  * calls [onDismiss].
@@ -244,13 +310,12 @@ fun CenteredPopup(
                 }
                 subtitle?.invoke()
             }
-            Column(Modifier.weight(1f, fill = fullHeight).verticalScroll(scroll).padding(horizontal = 24.dp), content = content)
-            message()
-            Row(
-                Modifier.align(Alignment.End).padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                content = buttons,
+            FadingColumn(
+                sheetColor(), Modifier.weight(1f, fill = fullHeight), scroll,
+                PaddingValues(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN), content = content,
             )
+            message()
+            ButtonRow(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp), buttons)
         }
     }
 }
@@ -291,8 +356,11 @@ internal val SHEET_TOP_GAP = 56.dp
 /** How far above floating buttons the content starts to fade. */
 val BUTTON_FADE = 56.dp
 
-/** The space under floating buttons. */
+/** The space under a page's or a sheet's buttons, and over them in what is as tall as its contents. */
 val BUTTON_MARGIN = 16.dp
+
+/** A [FadingColumn] fades across at most this part of its height, so what has focus stays readable over the keyboard. */
+private const val FADE_SHARE = 4
 
 /** The Changelog's and App icon's popup: as wide as the settings column (R3.5). */
 internal val POPUP_WIDTH = 720.dp

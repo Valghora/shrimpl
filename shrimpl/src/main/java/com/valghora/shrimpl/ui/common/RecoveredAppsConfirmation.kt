@@ -27,10 +27,12 @@ fun RecoveredAppsConfirmation(build: BuildController) {
             )
         },
         text = {
-            Text(
-                if (names.size == 1) stringResource(R.string.recovered_text, names.single())
-                else stringResource(R.string.recovered_text_many, names.joinToString(", ")),
-            )
+            DialogBody {
+                Text(
+                    if (names.size == 1) stringResource(R.string.recovered_text, names.single())
+                    else stringResource(R.string.recovered_text_many, names.joinToString(", ")),
+                )
+            }
         },
         confirmButton = { TextButton(onClick = build::confirmRecovered) { Text(stringResource(R.string.action_rebuild)) } },
         dismissButton = { TextButton(onClick = build::cancelRecovered) { Text(stringResource(R.string.action_cancel)) } },

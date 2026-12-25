@@ -17,11 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -78,6 +76,7 @@ import com.valghora.shrimpl.core.Hsv
 import com.valghora.shrimpl.core.Spectrum
 import com.valghora.shrimpl.core.Swatches
 import com.valghora.shrimpl.ui.common.AppTextField
+import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlin.math.roundToInt
@@ -144,7 +143,7 @@ internal fun ColorPicker(initial: String, text: String, reset: String, emptyLabe
             brightness = found.brightness
         }
     }
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    DialogBody(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         TabGroup(ColorTab.entries[tab]) { tab = it.ordinal }
         // Every tab's picker fills the same area, so switching tabs doesn't resize the dialog.
         val area = Modifier.fillMaxWidth().aspectRatio(PICKER_RATIO).clip(RoundedCornerShape(PICKER_CORNER))

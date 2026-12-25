@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -91,16 +92,21 @@ fun BuildSheet(
         FullSheet(onDismiss = dismiss, dismissible = !running) {
             // Only a change of state (built, failed) changes the sheet's height, and it eases there; a build's
             // own steps keep one height (R3.4).
-            Column(
-                Modifier.fillMaxWidth().animateContentSize().padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().animateContentSize().padding(bottom = BUTTON_MARGIN).navigationBarsPadding()) {
+                Row(
+                    Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     if (state is BuildState.Failed) FailedIcon()
                     Text(buildTitle(state), style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
                 }
-                BuildDetail(state, waiting, fromApp)
-                Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(false) }
+                // Only what came of the build scrolls, so its buttons stay in sight however many apps it lists.
+                FadingColumn(
+                    sheetColor(), Modifier.fillMaxWidth().weight(1f, fill = false),
+                    padding = PaddingValues(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN), verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) { BuildDetail(state, waiting, fromApp) }
+                ButtonRow(Modifier.padding(horizontal = 24.dp)) { buttons(false) }
             }
         }
     }
@@ -212,7 +218,7 @@ private fun BuildButtons(
             TextButton(onClick = onDone) { Text(stringResource(R.string.action_done)) }
             MainButton(R.string.action_open, popup) { onOpen(state.record.packageName) }
         }
-        is BuildState.BatchDone -> TextButton(onClick = onDone) { Text(stringResource(R.string.action_done)) }
+        is BuildState.BatchDone -> MainButton(R.string.action_done, popup, onDone)
         BuildState.NeedsUnknownSources -> {
             TextButton(onClick = onDone) { Text(stringResource(R.string.action_cancel)) }
             MainButton(R.string.action_open_settings, popup) { openPermission?.invoke() }

@@ -20,7 +20,6 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.ViewCompat
 import androidx.core.view.isInvisible
 import androidx.core.view.updatePadding
-import androidx.core.widget.NestedScrollView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDragHandleView
@@ -267,16 +266,13 @@ class BackupWindow(private val context: Context, private val actions: BackupActi
     // ----- The sheet and the popup -----
 
     private fun sheet(): ComponentDialog = BottomSheetDialog(context).apply {
-        setContentView(NestedScrollView(context).apply {
-            isFillViewport = true
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                // Material's handle as in Shrimpl's sheets, 22 dp above and below it.
-                addView(BottomSheetDragHandleView(context).apply { updatePadding(top = dp(context, 22), bottom = dp(context, 22)) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                addView(pages, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                addCancel(SHEET_SIDE_DP)
-                updatePadding(bottom = dp(context, 24))
-            })
+        setContentView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            // Material's handle as in Shrimpl's sheets, 22 dp above and below it.
+            addView(BottomSheetDragHandleView(context).apply { updatePadding(top = dp(context, 22), bottom = dp(context, 22)) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addPages()
+            addCancel(SHEET_SIDE_DP)
+            updatePadding(bottom = dp(context, SHEET_BOTTOM_DP))
         })
         behavior.skipCollapsed = true
         behavior.state = BottomSheetBehavior.STATE_EXPANDED
@@ -284,6 +280,16 @@ class BackupWindow(private val context: Context, private val actions: BackupActi
         findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.backgroundTintList =
             ColorStateList.valueOf(OptionRows.color(context, container))
     }
+
+    /** The pages, which scroll where the window is too short for them, over Cancel, which stays (docs/SHRIMPL_SPEC.md R1.3). */
+    private fun LinearLayout.addPages() = addView(
+        FadingScroll(context).apply {
+            isFillViewport = true
+            addView(pages)
+            pages.updatePadding(bottom = dp(context, 16))
+        },
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+    )
 
     /** Cancel at the bottom end, in the same place at every step, its touch target ending where the rows do. */
     private fun LinearLayout.addCancel(sideDp: Int) = addView(
@@ -296,7 +302,6 @@ class BackupWindow(private val context: Context, private val actions: BackupActi
         },
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             gravity = Gravity.END
-            topMargin = dp(context, 16)
             marginEnd = dp(context, sideDp)
         },
     )
@@ -306,18 +311,15 @@ class BackupWindow(private val context: Context, private val actions: BackupActi
             orientation = LinearLayout.VERTICAL
             minimumHeight = dp(context, POPUP_HEIGHT_DP)
             setPadding(0, dp(context, 16), 0, dp(context, 20))
-            addView(pages, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addPages()
             addCancel(POPUP_SIDE_DP)
-        }
-        val scroll = NestedScrollView(context).apply {
-            addView(content)
             // The pages' own color would show past the popup's round corners.
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, dp(context, POPUP_RADIUS_DP).toFloat())
             }
             clipToOutline = true
         }
-        return MaterialAlertDialogBuilder(context).setView(scroll).create()
+        return MaterialAlertDialogBuilder(context).setView(content).create()
     }
 
     private companion object {
@@ -334,6 +336,9 @@ class BackupWindow(private val context: Context, private val actions: BackupActi
          */
         const val POPUP_SIDE_DP = 24
         const val SHEET_SIDE_DP = 16
+
+        /** Under Cancel in the sheet, as under every sheet's buttons. */
+        const val SHEET_BOTTOM_DP = 16
 
         /** The title, or the arrow before it, starts this far in from the edge of both. */
         const val TITLE_START_DP = 24

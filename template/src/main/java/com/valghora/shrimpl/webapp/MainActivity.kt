@@ -1139,11 +1139,17 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val labels = PermissionLabels.of(plan.ask)
+        val explanation = OptionRows.text(
+            this,
+            getString(if (labels.plural) R.string.permission_explain_many else R.string.permission_explain_one, host, WebApp.profile.name),
+            com.google.android.material.R.attr.textAppearanceBodyMedium,
+            secondary = true,
+        )
         permissionDialog?.cancel()
         permissionDialog = MaterialAlertDialogBuilder(this)
             .setIcon(labels.icon)
             .setTitle(labels.title)
-            .setMessage(getString(if (labels.plural) R.string.permission_explain_many else R.string.permission_explain_one, host, WebApp.profile.name))
+            .setView(OptionDialogs.body(this, listOf(explanation)))
             .setNegativeButton(R.string.action_not_now) { _, _ -> finish() }
             .setPositiveButton(R.string.action_continue) { _, _ -> ask() }
             .setOnCancelListener { finish() }

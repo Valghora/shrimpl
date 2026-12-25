@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,8 +74,10 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.records.SettingsBackup
 import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.ui.common.BUTTON_FADE
+import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.Chevron
+import com.valghora.shrimpl.ui.common.FadingColumn
 import com.valghora.shrimpl.ui.common.FullSheet
 import com.valghora.shrimpl.ui.common.ITEM_GAP
 import com.valghora.shrimpl.ui.common.LocalInGroup
@@ -212,12 +215,13 @@ private fun StepPages(
                     if (step is BackupStep.Apps) {
                         AppList(step, model, listScroll, style, popup, clearance = buttons, solid)
                     } else {
-                        Column(
+                        val side = if (popup) POPUP_SIDE else SHEET_SIDE
+                        FadingColumn(
+                            color,
                             solid
                                 .heightIn(min = if (popup) STEP_POPUP_HEIGHT else 0.dp)
-                                .padding(top = if (popup) POPUP_TOP else 0.dp, bottom = buttons - BUTTON_FADE + 16.dp)
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = if (popup) POPUP_SIDE else SHEET_SIDE),
+                                .padding(top = if (popup) POPUP_TOP else 0.dp, bottom = buttons - BUTTON_FADE),
+                            padding = PaddingValues(start = side, end = side, bottom = BUTTON_MARGIN),
                         ) { Steps(step, model, style, popup, leave) }
                     }
                 }
@@ -249,7 +253,7 @@ private fun UnderButtons(buttons: @Composable () -> Unit, content: @Composable (
 
 /**
  * Cancel, at the bottom end of every step (R1.3), and the button that carries on, which fades in beside it
- * where [step] has one. They fade out what scrolls under them, which only the list does.
+ * where [step] has one. They fade out the list that scrolls under them; the other steps end over them.
  */
 @Composable
 private fun StepButtons(step: BackupStep, model: BackupViewModel, onCancel: () -> Unit, popup: Boolean, leave: (then: () -> Unit) -> Unit) {
@@ -266,7 +270,7 @@ private fun StepButtons(step: BackupStep, model: BackupViewModel, onCancel: () -
     val fade by animateFloatAsState(if (step is BackupStep.Apps) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec())
     val side = if (popup) POPUP_SIDE else SHEET_SIDE
     Row(
-        Modifier.fillMaxWidth().buttonFade(sheetColor()) { fade.coerceIn(0f, 1f) }.padding(start = side, end = side, top = BUTTON_FADE, bottom = if (popup) 20.dp else 24.dp),
+        Modifier.fillMaxWidth().buttonFade(sheetColor()) { fade.coerceIn(0f, 1f) }.padding(start = side, end = side, top = BUTTON_FADE, bottom = if (popup) 20.dp else BUTTON_MARGIN),
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {

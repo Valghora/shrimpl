@@ -39,8 +39,7 @@ import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.AppTextField
-import com.valghora.shrimpl.ui.common.BUTTON_FADE
-import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
+import com.valghora.shrimpl.ui.common.pageFade
 import com.valghora.shrimpl.ui.common.rememberFinePointer
 import com.valghora.shrimpl.ui.common.Browser
 import com.valghora.shrimpl.ui.common.ColorSwatch
@@ -84,7 +83,7 @@ fun ProfileFormFields(
 ) {
     // Nothing is stored yet: every image is in the draft.
     val settings = rememberAppSettings(draft, onChange, storedImage = null, hints = hints)
-    val fade = BUTTON_FADE + buttonHeight + BUTTON_MARGIN + bottomInset
+    val fade = pageFade(buttonHeight, bottomInset)
     FormColumnLayout(modifier, scrollState, bottom = fade, fade = fade) {
         Notes(notes, messages)
         AppOptionGroup.entries.forEach { CategorySettings(it, settings, titled = true) }

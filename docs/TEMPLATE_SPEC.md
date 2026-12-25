@@ -263,7 +263,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     wrap line, 24 dp before its widest control, as on the edit page; Zoom, whose three controls
     would leave the others no room on a phone, wraps before its own (docs/DEVIATIONS.md). A row that
     opens a dialog ends in a chevron (the dialogs are the edit page's, docs/SHRIMPL_SPEC.md R3.3,
-    the same width and with the same fields, and keep that width as the window resizes), one that
+    the same width and with the same fields, keep that width as the window resizes, and fade out over
+    their buttons when there is more to scroll to), one that
     opens Shrimpl in an arrow leaving a box, and a color in a 32 dp swatch.
   - Switches are Shrimpl's, with a check when on and a cross when off, the check in the primary
     color. Menus are shaped like Shrimpl's (R1.5): 16 dp corners, 8 dp above and below the items,
@@ -450,7 +451,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     Import and Rebuild, once a file is picked. A back arrow and Back go one step back.
   - It is a bottom sheet where App options fills the window, and elsewhere a centered popup, both
     with Cancel at the bottom end. Every step has the same height, that of Shrimpl's own steps
-    (docs/WINDOW_SIZES.md).
+    (docs/WINDOW_SIZES.md). In a window too short for them the rows scroll, and fade out over Cancel as
+    in Shrimpl (docs/SHRIMPL_SPEC.md R1.3).
   - Steps slide as App options' pages do (T5.8, `PageSlide`), and the back gesture moves them with
     the finger. The sheet's handle and Cancel stay.
   - The file is Shrimpl's (docs/SHRIMPL_SPEC.md R11.12, `SettingsBackup`): the live settings (T5.9)

@@ -7,8 +7,10 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -562,22 +564,26 @@ class EditChangesTest {
         assertTrue("the change waits for Save", saveShown)
     }
 
-    /** R3.3: Show all again asks nothing; the page says what it did, and Undo hides them all again. */
+    /**
+     * R3.3: Show all again, in sight however many there are, asks nothing; the page says what it did, and Undo hides them
+     * all again.
+     */
     @Test
     fun showAllAgainCanBeUndone() {
-        val hidden = listOf(HiddenElement("#banner", "Banner"), HiddenElement(".promo", "Promo"))
+        val hidden = listOf(HiddenElement("#banner", "Banner")) + (1..30).map { HiddenElement("#e$it", "Element $it") }
         runBlocking { TestApps.app.container.store.save(TestApps.squoosh.copy(profile = TestApps.squoosh.profile.copy(hiddenElements = hidden)), emptyMap()) }
         openSquoosh(R.string.section_blocking)
         compose.onNode(hasText(string(R.string.field_hidden_elements))).performScrollTo()
         compose.onNode(button(R.string.field_hidden_elements)).performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists("Banner") }
-        compose.onNode(button(R.string.hidden_elements_show_all)).performClick()
+        compose.onNode(hasText("Element 30")).assertIsNotDisplayed()
+        compose.onNode(button(R.string.hidden_elements_show_all)).assertIsDisplayed().performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.hidden_elements_shown)) }
         assertTrue("the dialog covers what is said", !exists("Banner") && !exists(string(R.string.hidden_elements_empty)))
         assertTrue(exists(string(R.string.hidden_elements_none)))
         assertTrue("the change waits for Save", saveShown)
         compose.onNode(button(R.string.action_undo)).performClick()
-        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(TestApps.app.resources.getQuantityString(R.plurals.hidden_elements_count, 2, 2)) }
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(TestApps.app.resources.getQuantityString(R.plurals.hidden_elements_count, hidden.size, hidden.size)) }
         assertFalse("something is left to save", saveShown)
     }
 

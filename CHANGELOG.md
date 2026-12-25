@@ -47,7 +47,9 @@
 - Pages in an app's Settings slide in and out as Shrimpl's do, following your finger on the back gesture. Update your apps to get this.
 - Every setting in an app's Settings says what it does. Update your apps to get this.
 - Beside the app list, pages have no X, and a back arrow shows only when there is a page to go back to.
-- My Apps fades out under New app in narrow windows.
+- My Apps fades out under New app.
+- Windows and dialogs with more to scroll to fade out over their buttons.
+- Cancel is at the bottom while Shrimpl searches for a website.
 - Choosing a custom icon has Cancel in narrow windows too.
 - An app's edit page is sorted into the same seven categories as the app's own Settings, with a search over them.
 - Create app groups its settings the same way.
@@ -69,6 +71,8 @@
 - Searching for a website with Enter no longer opens the tooltip of a button in the app list.
 - Tooltips of the buttons at the top open below them, clear of the window's title bar.
 - The address and search steps of a new app line up with its title.
+- Done stays in reach when many apps fail to update.
+- The buttons shown when an app can't be built are no longer squeezed together.
 - Buttons on colored messages show a background when you point at or press them.
 - Buttons on colored messages no longer overlap when text is large.
 - A setting changed in an app while Shrimpl rebuilds it is no longer lost.

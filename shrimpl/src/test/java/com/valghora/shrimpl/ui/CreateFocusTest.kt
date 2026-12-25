@@ -22,6 +22,7 @@ import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -116,6 +117,20 @@ class CreateFocusTest {
         assertFocusStayedOnThePage("after the search")
         press(KeyEvent.KEYCODE_TAB)
         assertEquals("Tab goes on to a control of the page", 1, compose.onAllNodes(isFocused()).fetchSemanticsNodes().count { it.boundsInRoot.right > pageStart() })
+    }
+
+    @Test
+    fun cancellingASearchKeepsTheFocusOnThePage() {
+        // R13.2: it fails after two of its steps, so there is time to cancel it.
+        compose.onNode(hasSetTextAction()).performTextReplacement("403.test")
+        settle()
+        press(KeyEvent.KEYCODE_ENTER)
+        await("the search to start") { shown(R.string.search_running) }
+        compose.onNode(button(R.string.action_cancel)).requestFocus()
+        press(KeyEvent.KEYCODE_ENTER)
+        await("the search to stop") { !shown(R.string.search_running) }
+        assertFalse("it failed before Cancel", shown(R.string.search_failed))
+        assertFocusStayedOnThePage("after Cancel")
     }
 
     @Test

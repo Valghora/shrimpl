@@ -339,6 +339,25 @@ class BackupTest {
         }
     }
 
+    /** docs/SHRIMPL_SPEC.md R1.3: in a window too short for them the rows scroll and fade out over Cancel. */
+    @Test
+    fun aShortWindowsRowsScrollOverCancelWhichStays() = withOptions(800, 360) { _, _ ->
+        click(R.string.backup_title)
+        click(R.string.backup_save)
+        heightOf(string(R.string.backup_save))
+        val cancel = cancelAtRest()
+        instrumentation.runOnMainSync {
+            val scroll = shown { it is FadingScroll } as FadingScroll
+            assertTrue("nothing to scroll to", scroll.canScrollVertically(1))
+            assertTrue("no fade", scroll.isVerticalFadingEdgeEnabled && scroll.verticalFadingEdgeLength > 0)
+            scroll.scrollTo(0, scroll.getChildAt(0).height)
+            assertFalse("not at its end", scroll.canScrollVertically(1))
+        }
+        assertEquals("Cancel moved", cancel, cancelAt())
+        requireNotNull(device.findObject(By.text(string(R.string.action_cancel)))) { "no Cancel" }.click()
+        assertTrue("Cancel didn't close it", device.wait(Until.gone(By.text(string(R.string.action_cancel))), 5_000))
+    }
+
     @Test
     fun aSheetsStepsSlideWhileCancelStays() = assertStepsSlide(411, 891)
 

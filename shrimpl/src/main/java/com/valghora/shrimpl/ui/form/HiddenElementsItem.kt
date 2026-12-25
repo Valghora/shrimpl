@@ -1,14 +1,10 @@
 package com.valghora.shrimpl.ui.form
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.NavigationItem
 
 /**
@@ -72,7 +69,7 @@ private fun HiddenElementsDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.field_hidden_elements)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            DialogBody(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (hiddenElements.isEmpty()) {
                     // Heard when the last element is shown again and this takes the list's place.
                     Text(
@@ -85,12 +82,12 @@ private fun HiddenElementsDialog(
                 hiddenElements.forEach { element ->
                     HiddenRow(element) { onChange(hiddenElements.filterNot { it.selector == element.selector }) }
                 }
-                if (hiddenElements.isNotEmpty()) {
-                    OutlinedButton(onClick = onShowAll) { Text(stringResource(R.string.hidden_elements_show_all)) }
-                }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) } },
+        dismissButton = {
+            if (hiddenElements.isNotEmpty()) TextButton(onClick = onShowAll) { Text(stringResource(R.string.hidden_elements_show_all)) }
+        },
     )
 }
 

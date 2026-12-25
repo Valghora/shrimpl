@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import com.valghora.shrimpl.R
@@ -49,6 +51,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 import androidx.test.core.app.ApplicationProvider
 
@@ -154,6 +158,36 @@ class PopupsAndSheetsTest {
         compose.mainClock.advanceTimeBy(5_000)
         compose.waitForIdle()
         assertEquals("a later stage changed the height", height, compose.onNode(pane(title)).fetchSemanticsNode().boundsInRoot.height, 0.5f)
+    }
+
+    /** R1.3: whatever a build's end has to say, its buttons are in sight, on a phone, on its side and in a popup. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aLongListOfFailuresLeavesDoneInSight() {
+        build = BuildState.BatchDone(listOf("Claude"), (1..20).map { "App $it" to "The website couldn't be reached. Check the connection and try again." })
+        for ((width, height) in listOf(411 to 891, 891 to 411, 1280 to 800)) {
+            show(width, height, content = building())
+            compose.onNodeWithText("App 20:", substring = true).assertIsNotDisplayed()
+            compose.onNodeWithText(string(R.string.action_done)).assertIsDisplayed()
+            compose.onNodeWithText("App 20:", substring = true).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(string(R.string.action_done)).assertIsDisplayed()
+            scenario.close()
+        }
+        show(411, 891, content = building())
+    }
+
+    /** R1.3: three buttons don't fit beside each other on a phone; one that is squeezed is taller than one line. */
+    @Test
+    @Config(fontScale = 2f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun buttonsThatDontFitOnALineGoOnToTheNext() {
+        build = BuildState.Failed("It stopped working.", offerSystemInstaller = true, name = "Example")
+        show(411, 891, content = building())
+        val heights = listOf(R.string.action_close, R.string.action_use_system_installer, R.string.action_try_again).map { label ->
+            compose.onNodeWithText(string(label)).assertIsDisplayed().fetchSemanticsNode().size.height
+        }
+        assertEquals("a button's words are broken over lines", setOf(heights.first()), heights.toSet())
     }
 
     @Test

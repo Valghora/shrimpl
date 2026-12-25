@@ -52,8 +52,6 @@ import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.AppOptionGroup
 import com.valghora.shrimpl.ui.common.AppTextField
-import com.valghora.shrimpl.ui.common.BUTTON_FADE
-import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
 import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
 import com.valghora.shrimpl.ui.common.FormColumnLayout
 import com.valghora.shrimpl.ui.common.LocalInPane
@@ -64,6 +62,7 @@ import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.SECTION_LABEL_INSET
 import com.valghora.shrimpl.ui.common.SettingsGroup
 import com.valghora.shrimpl.ui.common.WithTooltip
+import com.valghora.shrimpl.ui.common.pageFade
 import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.form.AppSettings
 import com.valghora.shrimpl.ui.form.CategorySettings
@@ -171,7 +170,7 @@ private fun EditPage(
     val paneWidth = maxWidth
     val scroll = rememberScrollState()
     Scaffold(topBar = { PageTopBar(title, paneWidth, onBack, onClose, scroll = scroll, actions = actions) }) { padding ->
-        val fade = if (LocalInPane.current && buttonHeight == 0.dp) 0.dp else BUTTON_FADE + buttonHeight + BUTTON_MARGIN + bottomInset
+        val fade = pageFade(buttonHeight, bottomInset)
         FormColumnLayout(Modifier.padding(padding.withoutBottom()).then(modifier), scroll, bottom = maxOf(fade, 32.dp + bottomInset), fade = fade, content = content)
     }
 }

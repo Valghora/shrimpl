@@ -5,10 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -50,7 +48,9 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.AppOptionGroup
 import com.valghora.shrimpl.data.InstalledApps
+import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.MainActionButton
+import com.valghora.shrimpl.ui.common.SideActionButton
 import com.valghora.shrimpl.ui.common.UninstallDialog
 import com.valghora.shrimpl.ui.common.AppMenu
 import com.valghora.shrimpl.ui.common.AppMenuItem
@@ -63,7 +63,6 @@ import com.valghora.shrimpl.ui.common.RecoveredAppsConfirmation
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.LocalMessages
 import com.valghora.shrimpl.ui.common.MessageHost
-import com.valghora.shrimpl.ui.common.NEW_APP_BUTTON_HEIGHT
 import com.valghora.shrimpl.ui.common.PageFocus
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.Notice
@@ -72,7 +71,6 @@ import com.valghora.shrimpl.ui.common.TooltipIconButton
 import com.valghora.shrimpl.ui.form.categoriesWithErrors
 import com.valghora.shrimpl.ui.form.rememberAppSettings
 import com.valghora.shrimpl.ui.rememberPageMotion
-import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlinx.serialization.Serializable
 
 /**
@@ -308,7 +306,7 @@ fun EditScreen(
         AlertDialog(
             onDismissRequest = { confirmRebuild = false },
             title = { Text(stringResource(R.string.rebuild_title, current.profile.name)) },
-            text = { Text(stringResource(R.string.rebuild_text, current.profile.name)) },
+            text = { DialogBody { Text(stringResource(R.string.rebuild_text, current.profile.name)) } },
             confirmButton = {
                 TextButton(onClick = {
                     confirmRebuild = false
@@ -345,12 +343,7 @@ private fun discardedMessage(undo: () -> Unit) = AppMessage(Tone.SUCCESS, undo =
 @Composable
 private fun SaveButtons(onDiscard: () -> Unit, onSave: () -> Unit, modifier: Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(
-            onClick = onDiscard,
-            modifier = Modifier.heightIn(min = NEW_APP_BUTTON_HEIGHT),
-            shape = AppShapes.Control,
-            contentPadding = PaddingValues(horizontal = 20.dp),
-        ) { Text(stringResource(R.string.action_discard)) }
+        SideActionButton(stringResource(R.string.action_discard), onDiscard)
         MainActionButton(stringResource(R.string.action_save), Icons.Filled.Check, onSave)
     }
 }

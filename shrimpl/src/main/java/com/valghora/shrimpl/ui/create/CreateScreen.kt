@@ -62,10 +62,9 @@ import com.valghora.shrimpl.container
 import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.discovery.SiteDiscovery
 import com.valghora.shrimpl.ui.common.AppTextField
-import com.valghora.shrimpl.ui.common.BUTTON_FADE
-import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
 import com.valghora.shrimpl.ui.common.FormColumnLayout
 import com.valghora.shrimpl.ui.common.MainActionButton
@@ -74,9 +73,11 @@ import com.valghora.shrimpl.ui.common.MessageHost
 import com.valghora.shrimpl.ui.common.PageFocus
 import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.SECTION_LABEL_INSET
+import com.valghora.shrimpl.ui.common.SideActionButton
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.common.atContentEnd
+import com.valghora.shrimpl.ui.common.pageFade
 import com.valghora.shrimpl.ui.common.progressStep
 import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.form.ProfileFormFields
@@ -131,12 +132,13 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
                 )
             },
             floatingActionButton = {
+                val button = Modifier.atContentEnd(paneWidth).onSizeChanged { buttonHeight = it.height }
                 if (reviewing) {
                     MainActionButton(
                         text = stringResource(R.string.action_create),
                         icon = Icons.Filled.Check,
                         onClick = { if (!model.create()) model.messages.show(AppMessage.fixFirst()) },
-                        modifier = Modifier.atContentEnd(paneWidth).onSizeChanged { buttonHeight = it.height },
+                        modifier = button,
                     )
                 } else if (step is CreateViewModel.Step.Failed) {
                     // R3.2: after a failed search, Continue is the one next step (Retry is the search button).
@@ -144,8 +146,10 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
                         text = stringResource(R.string.action_continue),
                         icon = Icons.AutoMirrored.Filled.ArrowForward,
                         onClick = model::continueWithoutDiscovery,
-                        modifier = Modifier.atContentEnd(paneWidth).onSizeChanged { buttonHeight = it.height },
+                        modifier = button,
                     )
+                } else if (step is CreateViewModel.Step.Discovering) {
+                    SideActionButton(stringResource(R.string.action_cancel), model::cancelSearch, button)
                 }
             },
             snackbarHost = { MessageHost(model.messages) },
@@ -199,7 +203,7 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
                 onClose()
             },
             title = { Text(stringResource(R.string.backup_prompt_title)) },
-            text = { Text(stringResource(R.string.backup_prompt_text)) },
+            text = { DialogBody { Text(stringResource(R.string.backup_prompt_text)) } },
             confirmButton = {
                 TextButton(onClick = {
                     model.backupPromptHandled()
@@ -226,7 +230,8 @@ private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, padding:
     // fitInside with the IME rulers: those size the page by where it sits in the window, so a page
     // sliding in from beyond its edge (R1.1) would be measured with no room and stay blank.
     val inset = padding.calculateBottomPadding()
-    val fade = if (step is CreateViewModel.Step.Failed) BUTTON_FADE + buttonHeight + BUTTON_MARGIN + inset else 0.dp
+    val floats = step is CreateViewModel.Step.Failed || step is CreateViewModel.Step.Discovering
+    val fade = pageFade(if (floats) buttonHeight else 0.dp, inset)
     FormColumnLayout(Modifier.padding(padding.withoutBottom()).imePadding(), bottom = maxOf(fade, 24.dp + inset), fade = fade) {
         Column(Modifier.fillMaxWidth().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.create_url_intro), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = SECTION_LABEL_INSET))
@@ -257,23 +262,12 @@ private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, padding:
                 }
             }
             when (step) {
-                is CreateViewModel.Step.Discovering -> {
-                    SearchSteps(SiteDiscovery.Stage.entries, current = step.stage)
-                    ActionRow(R.string.action_cancel, model::cancelSearch)
-                }
+                is CreateViewModel.Step.Discovering -> SearchSteps(SiteDiscovery.Stage.entries, current = step.stage)
                 CreateViewModel.Step.Continuing -> SearchSteps(listOf(SiteDiscovery.Stage.FINDING_ICON), current = SiteDiscovery.Stage.FINDING_ICON)
                 is CreateViewModel.Step.Failed -> SearchSteps(SiteDiscovery.Stage.entries, failed = step.stage, message = step.message)
                 else -> Unit
             }
         }
-    }
-}
-
-/** A text button at the end of the row (Cancel while searching). */
-@Composable
-private fun ActionRow(label: Int, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        TextButton(onClick = onClick) { Text(stringResource(label)) }
     }
 }
 

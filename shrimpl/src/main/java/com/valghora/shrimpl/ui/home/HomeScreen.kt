@@ -107,8 +107,7 @@ import com.valghora.shrimpl.data.HomeLayout
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.data.InstalledApps
-import com.valghora.shrimpl.ui.common.BUTTON_FADE
-import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
+import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.buttonFade
 import com.valghora.shrimpl.ui.common.ScrollsClearOf
 import com.valghora.shrimpl.ui.common.UninstallDialog
@@ -132,6 +131,7 @@ import com.valghora.shrimpl.ui.common.MessageHost
 import com.valghora.shrimpl.ui.common.NewWebAppButton
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.NoticeCard
+import com.valghora.shrimpl.ui.common.pageFade
 import com.valghora.shrimpl.ui.common.rememberNoticePresence
 import com.valghora.shrimpl.ui.common.PitchText
 import com.valghora.shrimpl.ui.common.Tone
@@ -263,8 +263,8 @@ fun HomeScreen(
                 // R2.2: uninstalled apps sit at the bottom (in rows, under a "Not installed" label), each
                 // group in name order.
                 val (present, absent) = apps.byInstalled
-                // R1.3: with one pane the apps fade out under the buttons and end above the fade.
-                val fade = if (inPane) 0.dp else BUTTON_FADE + with(density) { buttonsHeight.toDp() } + BUTTON_MARGIN + padding.calculateBottomPadding()
+                // R1.3: the apps fade out under the buttons and end above the fade.
+                val fade = pageFade(with(density) { buttonsHeight.toDp() }, padding.calculateBottomPadding())
                 HomeGrid(
                     fade = fade,
                     state = grid,
@@ -423,7 +423,7 @@ private fun UpdateAllDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(pluralStringResource(R.plurals.update_all_title, count, count)) },
-        text = { Text(stringResource(R.string.update_all_text)) },
+        text = { DialogBody { Text(stringResource(R.string.update_all_text)) } },
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_update_all)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )

@@ -771,6 +771,6 @@ class BackupPageTest {
         const val MIDWAY_MS = 100L
 
         /** Every step but the list, on a phone (docs/WINDOW_SIZES.md). */
-        const val STEP_SHEET_HEIGHT = 415f
+        const val STEP_SHEET_HEIGHT = 407f
     }
 }

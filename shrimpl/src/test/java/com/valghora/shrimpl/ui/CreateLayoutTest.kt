@@ -26,8 +26,8 @@ import org.robolectric.shadows.ShadowLooper
 import java.util.concurrent.TimeUnit
 
 /**
- * The configuration page is in the settings column, under its title, with Continue and then Create at the
- * column's end (R3.2, R3.5): on a phone, in a pane too narrow for the column, and beside the list in a new
+ * The configuration page is in the settings column, under its title, with Cancel, then Continue and then Create at
+ * the column's end (R3.2, R3.5): on a phone, in a pane too narrow for the column, and beside the list in a new
  * window and on a Googlebook's full screen. The clock is paused, as in [CreateFocusTest].
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -64,9 +64,11 @@ class CreateLayoutTest(private val width: Int, private val height: Int) {
             compose.mainClock.autoAdvance = false
             compose.onNode(hasClickAction() and hasText(string(R.string.action_new_web_app))).performClick()
             await(R.string.create_url_intro)
-            // Nothing listens there, so the search fails at once.
-            compose.onNode(hasSetTextAction()).performTextReplacement("127.0.0.1:1")
+            // R13.2: the search fails after two of its steps, so it takes a moment.
+            compose.onNode(hasSetTextAction()).performTextReplacement("403.test")
             compose.onNode(hasSetTextAction()).performImeAction()
+            while (!shown(R.string.search_running)) settle()
+            val cancel = compose.onNode(hasClickAction() and hasText(string(R.string.action_cancel))).fetchSemanticsNode().boundsInRoot
             await(R.string.search_failed)
 
             val text = bounds(hasText(string(R.string.create_url_intro))).left
@@ -77,6 +79,8 @@ class CreateLayoutTest(private val width: Int, private val height: Int) {
             val button = compose.onNode(hasClickAction() and hasText(string(R.string.action_continue))).fetchSemanticsNode().boundsInRoot
             assertEquals("Continue ends where the page does", retry.right, button.right, ROUNDING)
             assertTrue("Continue is at the bottom ($button)", button.bottom > height - 48)
+            assertEquals("Continue takes Cancel's place", cancel.right, button.right, ROUNDING)
+            assertEquals("Continue takes Cancel's place", cancel.bottom, button.bottom, ROUNDING)
 
             compose.onNode(hasClickAction() and hasText(string(R.string.action_continue))).performClick()
             await(R.string.field_name)

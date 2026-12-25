@@ -15,11 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
@@ -452,7 +450,7 @@ fun SettingDialog(title: String, onOkay: () -> Unit, onDismiss: () -> Unit, cont
         onDismissRequest = onDismiss,
         modifier = Modifier.width(minOf(DIALOG_WIDTH, windowWidth() - DIALOG_MARGIN * 2)),
         title = { Text(title) },
-        text = { Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) { content() } },
+        text = { DialogBody(Modifier.fillMaxWidth()) { content() } },
         confirmButton = { TextButton(onClick = onOkay) { Text(stringResource(R.string.action_ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
         // The platform's own width would be narrower than this one on some windows.

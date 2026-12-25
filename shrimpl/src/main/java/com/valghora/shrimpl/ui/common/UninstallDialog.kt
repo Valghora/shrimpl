@@ -1,7 +1,6 @@
 package com.valghora.shrimpl.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -35,7 +34,7 @@ fun UninstallDialog(name: String, onConfirm: (keep: Boolean) -> Unit, onDismiss:
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.uninstall_title, name)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            DialogBody(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.uninstall_text, name))
                 // The whole row toggles, a 48 dp target, and is one checkbox to accessibility services.
                 Row(

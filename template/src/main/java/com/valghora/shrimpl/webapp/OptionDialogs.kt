@@ -7,7 +7,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
@@ -108,9 +107,20 @@ internal object OptionDialogs {
         dialog.window?.setLayout(dp(context, width), ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
-    /** A dialog of [parts], 16 dp apart, under [title], which scroll in a short window; [onOkay] runs when Okay is selected. */
+    /** A dialog of [parts] under [title], with Cancel and Okay; [onOkay] runs when Okay is selected. */
     private fun dialog(context: Context, title: String, parts: List<View>, onOkay: () -> Unit): AlertDialog {
-        val column = LinearLayout(context).apply {
+        return MaterialAlertDialogBuilder(context)
+            .setTitle(title)
+            .setView(body(context, parts))
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_okay) { _, _ -> onOkay() }
+            .show()
+            .also(::fit)
+    }
+
+    /** What a dialog holds under its title: [parts], 16 dp apart, which scroll where the window is too short for them. */
+    fun body(context: Context, parts: List<View>): View = FadingScroll(context).apply {
+        addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             val side = dp(context, 24)
             setPadding(side, dp(context, 16), side, 0)
@@ -119,14 +129,7 @@ internal object OptionDialogs {
                     if (index > 0) topMargin = dp(context, 16)
                 })
             }
-        }
-        return MaterialAlertDialogBuilder(context)
-            .setTitle(title)
-            .setView(ScrollView(context).apply { addView(column) })
-            .setNegativeButton(R.string.action_cancel, null)
-            .setPositiveButton(R.string.action_okay) { _, _ -> onOkay() }
-            .show()
-            .also(::fit)
+        })
     }
 
     /** Material's widest dialog, and the space at its sides in a narrower window. */
