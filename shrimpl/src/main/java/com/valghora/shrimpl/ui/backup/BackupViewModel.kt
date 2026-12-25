@@ -40,7 +40,10 @@ sealed interface BackupStep {
     /** Whether to back up or to restore. */
     data object Start : BackupStep
 
-    /** What to back up, or with [restore] to restore. [fromApp]: the page was opened from an app's own, so that app is a choice. */
+    /**
+     * What to back up, or with [restore] to restore. [fromApp]: the page was opened from an app's own, so that app is
+     * a choice.
+     */
     data class Which(val restore: Boolean, val fromApp: Boolean) : BackupStep
 
     /**
@@ -66,10 +69,11 @@ sealed interface BackupStep {
 enum class BackupOf { THIS_APP, APPS, SHRIMPL }
 
 /**
- * Backing up and restoring settings: of several apps at once, of one, or Shrimpl's own (docs/SHRIMPL_SPEC.md R11.12), from Settings, an
- * app's edit page or a web app's own Settings (docs/TEMPLATE_SPEC.md T5.14). Shrimpl's own apply at once (R2.5). An app's go to its
- * record, and the app takes them the next time it opens. The step and what is selected are in [saved], with the file picked, so
- * they outlive Shrimpl's process; [files] reads and writes the files.
+ * Backing up and restoring settings: of several apps at once, of one, or Shrimpl's own (docs/SHRIMPL_SPEC.md R11.12),
+ * from Settings, an app's edit page or a web app's own Settings (docs/TEMPLATE_SPEC.md T5.14). Shrimpl's own apply at
+ * once (R2.5). An app's go to its record, and the app takes them the next time it opens. The step and what is
+ * selected are in [saved], with the file picked, so they outlive Shrimpl's process; [files] reads and writes the
+ * files.
  */
 class BackupViewModel(private val container: AppContainer, private val files: ContentResolver, private val saved: SavedStateHandle) : ViewModel() {
     /** The rebuilds after a restore. */
@@ -97,10 +101,16 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
     /** Whose settings it is about. */
     private val of get() = saved.get<String>(KEY_OF)?.let(BackupOf::valueOf) ?: BackupOf.APPS
 
-    /** Whether the page asked what to do ([start]), so the steps after go back to that; false when a web app opened it ([open]). */
+    /**
+     * Whether the page asked what to do ([start]), so the steps after go back to that; false when a web app opened it
+     * ([open]).
+     */
     private val asked get() = saved.get<Boolean>(KEY_ASKED) == true
 
-    /** The step the page shows, last, after those [back] returns to; empty while it is closed, or a file is being picked or read. */
+    /**
+     * The step the page shows, last, after those [back] returns to; empty while it is closed, or a file is being
+     * picked or read.
+     */
     val steps: StateFlow<List<BackupStep>> = combine(restoring, at, selected, apps) { restore, at, selected, apps ->
         val now = At.valueOf(at)
         val questions = if (restore != null && asked) listOf(BackupStep.Start, BackupStep.Which(restore, fromApp = fromPage != null)) else emptyList()
@@ -149,7 +159,10 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
         }
     }
 
-    /** Opens the page to back up, or to [restore], apps or with [shrimpl] Shrimpl, for a web app that asked. One that is rebuilding apps stays. */
+    /**
+     * Opens the page to back up, or to [restore], apps or with [shrimpl] Shrimpl, for a web app that asked. One that
+     * is rebuilding apps stays.
+     */
     fun open(restore: Boolean, shrimpl: Boolean) {
         if (build.state.value is BuildState.Running) return
         build.dismiss()
@@ -159,7 +172,10 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
         carryOn()
     }
 
-    /** Opens the page from Shrimpl to ask whether to back up or to restore; [appId]'s when it is that app's edit page that does. */
+    /**
+     * Opens the page from Shrimpl to ask whether to back up or to restore; [appId]'s when it is that app's edit page
+     * that does.
+     */
     fun start(appId: String?) {
         if (build.state.value is BuildState.Running) return
         build.dismiss()

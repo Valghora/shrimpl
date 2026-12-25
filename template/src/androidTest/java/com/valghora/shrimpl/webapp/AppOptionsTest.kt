@@ -14,10 +14,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * App options (docs/TEMPLATE_SPEC.md T5.8): Ctrl+, opens its categories, Page's Site layout menu (T6.11)
- * comes first and keeps what was chosen, Back goes a level at a time, and it has no context menu switch
- * (T5.5: the menu is always on). Saving the choice to Shrimpl's edit page (docs/SHRIMPL_SPEC.md R11.9) needs Shrimpl's own build of the app,
- * so it isn't tested here.
+ * App options (docs/TEMPLATE_SPEC.md T5.8): Ctrl+, opens its categories, Page's Site layout menu (T6.11) comes first
+ * and keeps what was chosen, Back goes a level at a time, and it has no context menu switch (T5.5: the menu is always
+ * on). Saving the choice to Shrimpl's edit page (docs/SHRIMPL_SPEC.md R11.9) needs Shrimpl's own build of the app, so
+ * it isn't tested here.
  */
 @RunWith(AndroidJUnit4::class)
 class AppOptionsTest {
@@ -25,7 +25,10 @@ class AppOptionsTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val context = instrumentation.targetContext
 
-    /** The Site layout row, which accessibility services hear as one drop-down list named by its value and what it does (T5.8). */
+    /**
+     * The Site layout row, which accessibility services hear as one drop-down list named by its value and what it
+     * does (T5.8).
+     */
     private fun siteLayoutRow(): UiObject2 =
         requireNotNull(device.wait(Until.findObject(By.descStartsWith(context.getString(R.string.option_site_layout))), 10_000)) {
             "the Site layout row isn't on screen"

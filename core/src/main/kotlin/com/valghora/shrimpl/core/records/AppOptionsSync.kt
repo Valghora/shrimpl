@@ -76,7 +76,10 @@ object AppOptionsSync {
      */
     const val KEY_KEEP_ALIVE = "keep_alive"
 
-    /** The Pause when the screen is off switch (T8.3), and [LiveSettings.pauseWhenScreenOff]; an older Shrimpl doesn't send it. */
+    /**
+     * The Pause when the screen is off switch (T8.3), and [LiveSettings.pauseWhenScreenOff]; an older Shrimpl doesn't
+     * send it.
+     */
     const val KEY_PAUSE_SCREEN_OFF = "pause_screen_off"
 
     /** The Pause in battery saver switch (T8.3), and [LiveSettings.pauseOnPowerSave]. */

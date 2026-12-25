@@ -365,7 +365,10 @@ class EditChangesTest {
         assertTrue("the change is still unsaved", saveShown)
     }
 
-    /** R1.3, R2.3: Save floats at the bottom once something is changed, with one pane and beside the list, and the form ends above the 56 dp fade over it. */
+    /**
+     * R1.3, R2.3: Save floats at the bottom once something is changed, with one pane and beside the list, and the
+     * form ends above the 56 dp fade over it.
+     */
     @Test
     fun saveFloatsAtTheBottomAndTheFormScrollsClearOfItsFade() = assertSaveFloats()
 

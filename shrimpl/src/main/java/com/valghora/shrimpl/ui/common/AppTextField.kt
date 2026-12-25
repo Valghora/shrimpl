@@ -32,10 +32,10 @@ import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.ui.theme.AppShapes
 
 /**
- * Shrimpl's text field (docs/SHRIMPL_SPEC.md R3.1): filled, a pill unless
- * [shape] says otherwise, and no outline, like the settings items. Typing in it draws a primary edge, an error a red one; [supportingText] sits below,
- * in red when [isError]. In a dialog ([inDialog]) the fill is one step lighter so it stands out, and the
- * text keeps its size rather than taking the smaller one of the dialog's text.
+ * Shrimpl's text field (docs/SHRIMPL_SPEC.md R3.1): filled, a pill unless [shape] says otherwise, and no outline,
+ * like the settings items. Typing in it draws a primary edge, an error a red one; [supportingText] sits below, in red
+ * when [isError]. In a dialog ([inDialog]) the fill is one step lighter so it stands out, and the text keeps its size
+ * rather than taking the smaller one of the dialog's text.
  */
 @Composable
 fun AppTextField(
@@ -79,9 +79,9 @@ fun AppTextField(
 }
 
 /**
- * [AppTextField] for a password, with [AppShapes.Input] corners: Material's secure field, which keeps the text hidden, follows the
- * system's "show passwords" setting and offers the password keyboard. Its text lives in [state], which
- * the caller holds, so a password can survive a configuration change without reaching saved state.
+ * [AppTextField] for a password, with [AppShapes.Input] corners: Material's secure field, which keeps the text
+ * hidden, follows the system's "show passwords" setting and offers the password keyboard. Its text lives in [state],
+ * which the caller holds, so a password can survive a configuration change without reaching saved state.
  */
 @Composable
 fun AppSecureTextField(

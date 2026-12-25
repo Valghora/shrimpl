@@ -76,7 +76,10 @@ class FormTitleTest {
     /** The top bar's button called [label], in dp, or null while there is none. */
     private fun button(label: Int) = compose.onAllNodes(hasContentDescription(string(label))).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
 
-    /** The large title starts where the section labels [sections] do, over their icons, with nothing before it and the X on its line. */
+    /**
+     * The large title starts where the section labels [sections] do, over their icons, with nothing before it and the
+     * X on its line.
+     */
     private fun assertTitleOverColumn(sections: Float, title: String) {
         val close = requireNotNull(button(R.string.action_close)) { "no X" }
         val heading = compose.onAllNodes(hasText(title)).fetchSemanticsNodes()
@@ -129,7 +132,10 @@ class FormTitleTest {
         assertNull("nothing is left to go back to", button(R.string.action_back))
     }
 
-    /** Settings opened over an app's page with one pane, in a window that then grows to two: the arrow goes to that page, and the X closes both. */
+    /**
+     * Settings opened over an app's page with one pane, in a window that then grows to two: the arrow goes to that
+     * page, and the X closes both.
+     */
     @Test
     fun besideTheListTheArrowShowsOnlyWithAPageToGoBackTo() {
         for (label in listOf(R.string.action_back, R.string.action_close)) {

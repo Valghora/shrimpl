@@ -26,12 +26,12 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 /**
- * The whole app (ShrimplActivity) in the testing-setup skill's nine window sizes: widths 400, 610 and
- * 900 dp (compact, medium, expanded) by heights 400, 500 and 1000 dp, each filling the screen.
- * Expanded widths show the list and the detail side by side (R1.1); the others show
- * one pane at a time with a back arrow; beside the list an X closes the detail. The window size comes from Robolectric's screen qualifiers, not
- * DeviceConfigurationOverride.ForcedSize, which doesn't change the window size class the panes
- * follow (docs/SKILLS.md).
+ * The whole app (ShrimplActivity) in the testing-setup skill's nine window sizes: widths 400, 610 and 900 dp
+ * (compact, medium, expanded) by heights 400, 500 and 1000 dp, each filling the screen. Expanded widths show the list
+ * and the detail side by side (R1.1); the others show one pane at a time with a back arrow; beside the list an X
+ * closes the detail. The window size comes from Robolectric's screen qualifiers, not
+ * DeviceConfigurationOverride.ForcedSize, which doesn't change the window size class the panes follow
+ * (docs/SKILLS.md).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class WindowSizeTest(private val width: Int, private val height: Int) {

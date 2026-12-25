@@ -339,7 +339,10 @@ class RebuildQueueTest {
 
     private fun bottomOnScreen(view: View) = IntArray(2).also(view::getLocationOnScreen)[1] + view.height
 
-    /** The view of App options' window, the last one opened, that [matches], if any; found on the main thread, which may be turning a page. */
+    /**
+     * The view of App options' window, the last one opened, that [matches], if any; found on the main thread, which
+     * may be turning a page.
+     */
     private fun find(matches: (View) -> Boolean): View? {
         var found: View? = null
         instrumentation.runOnMainSync { found = WindowInspector.getGlobalWindowViews().last().first(matches) }

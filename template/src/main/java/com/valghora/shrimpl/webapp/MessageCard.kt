@@ -17,7 +17,10 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
 
-/** What a [AppMessage] is about, which sets its icon and colors: Shrimpl's Success and Error, or the theme's (docs/UI_TEXT.md). */
+/**
+ * What a [AppMessage] is about, which sets its icon and colors: Shrimpl's Success and Error, or the theme's
+ * (docs/UI_TEXT.md).
+ */
 enum class MessageTone(@param:DrawableRes val icon: Int) {
     SUCCESS(R.drawable.ic_check_circle),
     ERROR(R.drawable.ic_error),
@@ -37,9 +40,9 @@ class AppMessage(
 )
 
 /**
- * Where messages show (docs/TEMPLATE_SPEC.md T3.5): [view] holds one at a time, in place of any before it, and
- * takes no room without one. A card is as wide as [view] may be, or at most [maxWidthDp], with the shape of Shrimpl's notices
- * (docs/SHRIMPL_SPEC.md R1.5). [onChange] gets the message as it comes, and null as it goes.
+ * Where messages show (docs/TEMPLATE_SPEC.md T3.5): [view] holds one at a time, in place of any before it, and takes
+ * no room without one. A card is as wide as [view] may be, or at most [maxWidthDp], with the shape of Shrimpl's
+ * notices (docs/SHRIMPL_SPEC.md R1.5). [onChange] gets the message as it comes, and null as it goes.
  */
 class MessageHost(private val context: Context, private val maxWidthDp: Int? = null, private val onChange: (AppMessage?) -> Unit = {}) {
     val view: FrameLayout = object : FrameLayout(context) {

@@ -87,7 +87,10 @@ sealed interface LabeledOption : PanelOption {
 /** A switch: its state and what a change does. */
 class OptionSwitch(override val label: OptionLabel, val checked: Boolean, val onChange: (Boolean) -> Unit) : LabeledOption
 
-/** A choice from a menu, as on Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): [labels] name the values, and [onChange] gets the new index. */
+/**
+ * A choice from a menu, as on Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): [labels] name the values, and
+ * [onChange] gets the new index.
+ */
 class OptionMenu(override val label: OptionLabel, val labels: List<String>, val selected: Int, val onChange: (Int) -> Unit) : LabeledOption
 
 /** The page zoom (T5.7), now [zoom] percent; [change] zooms out (-1), resets (0) or zooms in (1). */
@@ -183,7 +186,10 @@ internal object OptionRows {
             updatePadding(left = dp(context, 20), right = dp(context, 20), top = dp(context, 8), bottom = dp(context, 8))
         }
 
-    /** The title of a group among others, as Shrimpl's sections have (docs/SHRIMPL_SPEC.md R3.3): a decorative [icon] and [title], a heading. */
+    /**
+     * The title of a group among others, as Shrimpl's sections have (docs/SHRIMPL_SPEC.md R3.3): a decorative [icon]
+     * and [title], a heading.
+     */
     fun sectionTitle(context: Context, title: String, @DrawableRes icon: Int): View {
         val primary = color(context, androidx.appcompat.R.attr.colorPrimary)
         return LinearLayout(context).apply {
@@ -330,7 +336,10 @@ internal object OptionRows {
         }
     }
 
-    /** The mark after a title (T5.13): a 10 dp ring or dot in the primary color, as the Changelog's legend (docs/SHRIMPL_SPEC.md R14.7). */
+    /**
+     * The mark after a title (T5.13): a 10 dp ring or dot in the primary color, as the Changelog's legend
+     * (docs/SHRIMPL_SPEC.md R14.7).
+     */
     fun mark(context: Context, mark: RebuildMark): Drawable? {
         if (mark == RebuildMark.NONE) return null
         val primary = color(context, androidx.appcompat.R.attr.colorPrimary)

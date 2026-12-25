@@ -60,11 +60,11 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /**
- * The Changelog (docs/SHRIMPL_SPEC.md R14.7): the [releases] given, newest first, each in a card that opens to
- * its notes. The newest opens first, and opening one closes the one that was open. Unreleased notes
- * are titled with the installed [version]. A bottom sheet, or a popup where the window shows two panes
- * (R1.1). Done, floating over the notes in the sheet, or dismissing calls [onDone]. When any note requires an app update, a legend under the
- * title explains its mark.
+ * The Changelog (docs/SHRIMPL_SPEC.md R14.7): the [releases] given, newest first, each in a card that opens to its
+ * notes. The newest opens first, and opening one closes the one that was open. Unreleased notes are titled with the
+ * installed [version]. A bottom sheet, or a popup where the window shows two panes (R1.1). Done, floating over the
+ * notes in the sheet, or dismissing calls [onDone]. When any note requires an app update, a legend under the title
+ * explains its mark.
  *
  * Either fills its full height whatever the cards hold, so opening or closing one never moves where the
  * sheet rests, which could leave it fighting a drag, nor makes the popup jump.

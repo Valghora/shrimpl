@@ -83,7 +83,10 @@ import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.form.ProfileFormFields
 import com.valghora.shrimpl.ui.theme.AppShapes
 
-/** The configuration page (docs/SHRIMPL_SPEC.md R3), opened from the home screen's button, with [onBack] and [onClose] as in [PageTopBar]. */
+/**
+ * The configuration page (docs/SHRIMPL_SPEC.md R3), opened from the home screen's button, with [onBack] and [onClose]
+ * as in [PageTopBar].
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> Unit) {

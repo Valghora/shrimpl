@@ -22,9 +22,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * How App options (docs/TEMPLATE_SPEC.md T5.8) shows in windows of several sizes: what fills the window or
- * how large the popup is (docs/WINDOW_SIZES.md), its colors, where a search shows what it finds, and that a
- * resize changes the layout and keeps the category or the search on screen. The display takes each size at 160 dpi, so its pixels are dp.
+ * How App options (docs/TEMPLATE_SPEC.md T5.8) shows in windows of several sizes: what fills the window or how large
+ * the popup is (docs/WINDOW_SIZES.md), its colors, where a search shows what it finds, and that a resize changes the
+ * layout and keeps the category or the search on screen. The display takes each size at 160 dpi, so its pixels are
+ * dp.
  */
 @RunWith(AndroidJUnit4::class)
 class AppOptionsLookTest {

@@ -120,7 +120,10 @@ class AppOptionsProvider : ContentProvider() {
         return saved(true)
     }
 
-    /** Saves [record] if it changed. On a binder thread: blocking it for one small atomic write is fine, and the web app waits off its main thread. */
+    /**
+     * Saves [record] if it changed. On a binder thread: blocking it for one small atomic write is fine, and the web
+     * app waits off its main thread.
+     */
     private fun save(record: WebAppRecord) {
         val store = context?.container?.store ?: return
         if (record != store.get(record.appId)) runBlocking { store.save(record, emptyMap()) }

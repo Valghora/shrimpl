@@ -249,7 +249,10 @@ class MainActivity : AppCompatActivity() {
         if (uri != null) withFile({ AppBackups.read { contentResolver.openInputStream(uri) } }, backups::opened)
     }
 
-    /** Runs [work] with a file on a thread of its own, then hands what it returned to [done] here, unless the window has closed. */
+    /**
+     * Runs [work] with a file on a thread of its own, then hands what it returned to [done] here, unless the window
+     * has closed.
+     */
     private fun <T> withFile(work: () -> T, done: (T) -> Unit) = thread(name = "backup") {
         val result = work()
         runOnUiThread { if (!isDestroyed) done(result) }
@@ -1765,7 +1768,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Makes [changes] to the live settings here (T5.8): applied to the page showing, and kept in this build until Shrimpl answers. */
+    /**
+     * Makes [changes] to the live settings here (T5.8): applied to the page showing, and kept in this build until
+     * Shrimpl answers.
+     */
     private fun changeLiveSettings(changes: LiveChanges) {
         val before = WebApp.profile
         prefs.liveChoices += changes
@@ -1874,7 +1880,10 @@ class MainActivity : AppCompatActivity() {
         optionsPanel?.refresh()
     }
 
-    /** Applies to the page showing the live settings that changed since [before], but not the block lists, which the caller loads. */
+    /**
+     * Applies to the page showing the live settings that changed since [before], but not the block lists, which the
+     * caller loads.
+     */
     private fun applyLiveSettings(before: Profile) {
         val now = WebApp.profile
         if (now.hiddenElements != before.hiddenElements) elementHider.installRules(now.hiddenElements)

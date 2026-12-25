@@ -63,7 +63,10 @@ object Releases {
      */
     fun parse(answer: String): Release? = (element(answer) as? JsonObject)?.let(::release)
 
-    /** The newest of the releases in GitHub's [RECENT] answer, pre-releases included; null when none is a release as [parse] reads it. */
+    /**
+     * The newest of the releases in GitHub's [RECENT] answer, pre-releases included; null when none is a release as
+     * [parse] reads it.
+     */
     fun newest(answer: String): Release? =
         (element(answer) as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::release) }.maxByOrNull { it.code }
 

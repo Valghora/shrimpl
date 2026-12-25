@@ -32,8 +32,9 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.theme.AppShapes
 
 /**
- * The app's main-action button (New app, Create, Save with one pane, Update all): a filled [AppShapes.Control] button in the theme's
- * primary color (or, [secondary], its secondary container color, as Update all), with an icon and a label.
+ * The app's main-action button (New app, Create, Save with one pane, Update all): a filled [AppShapes.Control] button
+ * in the theme's primary color (or, [secondary], its secondary container color, as Update all), with an icon and a
+ * label.
  */
 @Composable
 fun MainActionButton(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, secondary: Boolean = false) {

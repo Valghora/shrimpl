@@ -50,7 +50,10 @@ class PageMotionTest {
     private fun nameLeft(): Float? = compose.onAllNodes(hasText(string(R.string.section_general)) and hasClickAction())
         .fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.left
 
-    /** Opens Squoosh's settings with the clock held once its menu is open, and returns the first category's left edge midway and at rest. */
+    /**
+     * Opens Squoosh's settings with the clock held once its menu is open, and returns the first category's left edge
+     * midway and at rest.
+     */
     private fun slideIn(): Pair<Float, Float> {
         compose.onNodeWithContentDescription(string(R.string.action_app_options, "Squoosh")).performClick()
         compose.waitForIdle()

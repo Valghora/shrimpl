@@ -328,7 +328,10 @@ class BackupWindow(private val context: Context, private val actions: BackupActi
         /** The corners of Material's dialogs. */
         const val POPUP_RADIUS_DP = 28
 
-        /** The space beside the rows: a dialog's, and that of Shrimpl's sheets whose rows are cards (docs/SHRIMPL_SPEC.md R1.3). */
+        /**
+         * The space beside the rows: a dialog's, and that of Shrimpl's sheets whose rows are cards
+         * (docs/SHRIMPL_SPEC.md R1.3).
+         */
         const val POPUP_SIDE_DP = 24
         const val SHEET_SIDE_DP = 16
 

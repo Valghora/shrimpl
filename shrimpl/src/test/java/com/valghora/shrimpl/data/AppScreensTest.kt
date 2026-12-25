@@ -14,7 +14,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 
-/** The pages a web app opens in Shrimpl (docs/SHRIMPL_SPEC.md R11.11): each opens once, and only with the token Shrimpl made for it. */
+/**
+ * The pages a web app opens in Shrimpl (docs/SHRIMPL_SPEC.md R11.11): each opens once, and only with the token
+ * Shrimpl made for it.
+ */
 @RunWith(RobolectricTestRunner::class)
 class AppScreensTest {
     private val context: Context = ApplicationProvider.getApplicationContext()

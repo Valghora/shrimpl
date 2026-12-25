@@ -52,7 +52,10 @@ class Updates(
         get() = prefs.getInt(KEY_NOTIFIED, 0)
         set(value) = prefs.edit { putInt(KEY_NOTIFIED, value) }
 
-    /** Asks GitHub for the latest release, or the newest one with pre-releases (R14.8), and records what it found (R14.1); returns it. */
+    /**
+     * Asks GitHub for the latest release, or the newest one with pre-releases (R14.8), and records what it found
+     * (R14.1); returns it.
+     */
     suspend fun check(): UpdateResult {
         // The background check and the UI can both call this: only the one that claims CHECKING looks up.
         val before = _status.getAndUpdate { if (it.work == null) it.copy(work = UpdateWork.CHECKING) else it }

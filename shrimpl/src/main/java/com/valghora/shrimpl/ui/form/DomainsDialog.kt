@@ -108,7 +108,10 @@ internal fun DomainsEditor(domains: List<String>, typed: String, onDomains: (Lis
     }
 }
 
-/** A domain and its X. An X with keyboard focus hands it to the next row's as it goes, or from the [last] to what is before it. */
+/**
+ * A domain and its X. An X with keyboard focus hands it to the next row's as it goes, or from the [last] to what is
+ * before it.
+ */
 @Composable
 private fun DomainRow(domain: String, shape: Shape, last: Boolean, onRemove: () -> Unit) {
     val focus = LocalFocusManager.current

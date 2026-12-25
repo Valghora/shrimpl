@@ -36,7 +36,10 @@ data class AppBackup(
     }
 
     companion object {
-        /** The settings of [profile], the changes waiting for a rebuild already in it. A Site layout of Auto, which App options doesn't offer, is left out. */
+        /**
+         * The settings of [profile], the changes waiting for a rebuild already in it. A Site layout of Auto, which
+         * App options doesn't offer, is left out.
+         */
         fun of(profile: Profile): AppBackup {
             val live = LiveChanges.of(profile)
             return AppBackup(profile.appId, live.copy(userAgentMode = live.userAgentMode?.takeIf { it != UaMode.AUTO }), RebuildChanges.of(profile))

@@ -28,10 +28,10 @@ import com.valghora.shrimpl.update.UpdateStatus
 import com.valghora.shrimpl.update.UpdateWork
 
 /**
- * The About section of Settings (docs/SHRIMPL_SPEC.md R14.3): Shrimpl's version, with the latest
- * update check and Check or Update, which opens the Changelog when selected (R14.7), then whether
- * checks count pre-release builds (R14.8) and Update check frequency: how often the background check runs or Disabled. Choosing an interval or checking by hand
- * asks for the notification permission the update notification needs. A build that a store updates
+ * The About section of Settings (docs/SHRIMPL_SPEC.md R14.3): Shrimpl's version, with the latest update check and
+ * Check or Update, which opens the Changelog when selected (R14.7), then whether checks count pre-release builds
+ * (R14.8) and Update check frequency: how often the background check runs or Disabled. Choosing an interval or
+ * checking by hand asks for the notification permission the update notification needs. A build that a store updates
  * shows the version alone, which opens the Changelog the same way (R12.8).
  */
 @Composable

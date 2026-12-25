@@ -16,10 +16,10 @@ import com.valghora.shrimpl.core.OptionsLayout
 import com.google.android.material.R as MaterialR
 
 /**
- * The App options hint (docs/TEMPLATE_SPEC.md T5.8): a rounded Material card floating over the page, at
- * its bottom in a window that App options would fill and at its top in a larger one, in the device's theme only, never the site's or the header's colors. A lightbulb in the
- * theme's primary color starts the row, the hint follows, and Okay ends it. [onOkay] runs when Okay is
- * selected.
+ * The App options hint (docs/TEMPLATE_SPEC.md T5.8): a rounded Material card floating over the page, at its bottom in
+ * a window that App options would fill and at its top in a larger one, in the device's theme only, never the site's
+ * or the header's colors. A lightbulb in the theme's primary color starts the row, the hint follows, and Okay ends
+ * it. [onOkay] runs when Okay is selected.
  */
 class OptionsHintBanner(
     private val context: Context,

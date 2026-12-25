@@ -45,7 +45,10 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
         get() = if (prefs.contains(KEY_RESTORED)) prefs.getLong(KEY_RESTORED, 0) else null
         set(value) = prefs.edit { if (value == null) remove(KEY_RESTORED) else putLong(KEY_RESTORED, value) }
 
-    /** Writes [value], or removes it when null; nothing when that is what is kept, since the app sets these each time it opens. */
+    /**
+     * Writes [value], or removes it when null; nothing when that is what is kept, since the app sets these each time
+     * it opens.
+     */
     private fun put(key: String, value: String?) {
         if (prefs.getString(key, null) == value) return
         prefs.edit { if (value == null) remove(key) else putString(key, value) }

@@ -177,7 +177,8 @@ class AppOptions(private val context: Context, private val prefs: SessionPrefs, 
 
             AppOption.STAY_CONNECTED ->
                 switch(option, R.string.option_stay_connected, R.string.option_stay_connected_detail, wanted.stayConnected) { on -> queue { it.copy(stayConnected = on) } }
-            // Without Stay connected a hidden app is paused anyway, so this waits, greyed, for it, as on the edit page (R1.6).
+            // Without Stay connected a hidden app is paused anyway, so this waits, greyed, for it, as on the edit
+            // page (R1.6).
             AppOption.PAUSE_SCREEN_OFF -> switch(
                 option,
                 R.string.option_pause_screen_off,

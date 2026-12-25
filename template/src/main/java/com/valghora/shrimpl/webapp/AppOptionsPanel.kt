@@ -241,7 +241,10 @@ class AppOptionsPanel(
         backup = BackupWindow(themed(), source.backups, step) { backup = null }.also { it.open() }
     }
 
-    /** Shows the settings as they are now, after a change here, in Shrimpl, or of Shrimpl itself. The rows stay, so focus and the scroll do. */
+    /**
+     * Shows the settings as they are now, after a change here, in Shrimpl, or of Shrimpl itself. The rows stay, so
+     * focus and the scroll do.
+     */
     fun refresh() {
         val categories = source.categories()
         rows.zip(categories).forEach { (row, category) -> row.show(category) }
@@ -431,7 +434,10 @@ class AppOptionsPanel(
         return settingsPage(context, index, if (full) CONTAINER else CONTAINER_HIGH, if (full) FULL_PAGE else POPUP_PAGE, onBack = ::showCategories, onClose = ::dismiss.takeIf { !full })
     }
 
-    /** The categories, or what the search finds, as a page of their own. It stays under the category opened from it, so it keeps its scroll. */
+    /**
+     * The categories, or what the search finds, as a page of their own. It stays under the category opened from it,
+     * so it keeps its scroll.
+     */
     private fun categoriesPage(context: Context): View {
         val full = layout == OptionsLayout.FULL_WINDOW
         val style = if (full) FULL_PAGE else POPUP_PAGE
@@ -782,13 +788,19 @@ class AppOptionsPanel(
 
     // ----- The changes waiting for a rebuild (T5.13) -----
 
-    /** The legend for [options], if one needs a rebuild: under the settings' titles in a window it fills, else under the page's. */
+    /**
+     * The legend for [options], if one needs a rebuild: under the settings' titles in a window it fills, else under
+     * the page's.
+     */
     private fun legendFor(context: Context, options: List<PanelOption>): Legend? {
         if (options.none { it is LabeledOption && it.label.mark != RebuildMark.NONE }) return null
         return Legend(context, startDp = if (layout == OptionsLayout.FULL_WINDOW) 20 else 4).also { it.show(waiting = source.waiting > 0) }
     }
 
-    /** What the ring after a setting's title means, and the dot while any change waits, one under the other when they don't fit on a line. */
+    /**
+     * What the ring after a setting's title means, and the dot while any change waits, one under the other when they
+     * don't fit on a line.
+     */
     private class Legend(context: Context, startDp: Int) : LinearLayout(context) {
         private val waiting = entry(context, RebuildMark.WAITING, R.string.rebuild_waiting)
 
@@ -911,7 +923,10 @@ class AppOptionsPanel(
         })
     }
 
-    /** A page's measures in dp: its bar, where the title starts without a back arrow and [titleGap] after one, and its margins. */
+    /**
+     * A page's measures in dp: its bar, where the title starts without a back arrow and [titleGap] after one, and its
+     * margins.
+     */
     private class PageStyle(
         @AttrRes val titleAppearance: Int,
         val barHeight: Int,
@@ -962,7 +977,10 @@ class AppOptionsPanel(
         }
     }
 
-    /** Scrolls what gets keyboard focus clear of the last [clear] pixels, where the fade and what floats in it are over the page. */
+    /**
+     * Scrolls what gets keyboard focus clear of the last [clear] pixels, where the fade and what floats in it are
+     * over the page.
+     */
     private class PageScroll(context: Context, private val clear: () -> Int) : NestedScrollView(context) {
         override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int =
             super.computeScrollDeltaToGetChildRectOnScreen(Rect(rect).apply { bottom += clear() })

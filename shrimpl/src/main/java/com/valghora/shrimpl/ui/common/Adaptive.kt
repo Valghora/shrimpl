@@ -93,9 +93,10 @@ fun windowWidth(): Dp = with(LocalDensity.current) { LocalWindowInfo.current.con
 fun showsPopups(): Boolean = isMediumHeight() && paneDirective().maxHorizontalPartitions > 1
 
 /**
- * The narrowest window sharing the screen with two panes, Material's Large width class: the settings then
- * get about 685 dp beside the list, close to their 720 dp column. Wider than any Googlebook window snapped to half the screen, narrower than any full screen (1707 dp at
- * least). Material splits from 840 dp; docs/DEVIATIONS.md records why a shared window waits.
+ * The narrowest window sharing the screen with two panes, Material's Large width class: the settings then get about
+ * 685 dp beside the list, close to their 720 dp column. Wider than any Googlebook window snapped to half the screen,
+ * narrower than any full screen (1707 dp at least). Material splits from 840 dp; docs/DEVIATIONS.md records why a
+ * shared window waits.
  */
 private val SHARED_TWO_PANE_MIN_WIDTH = WindowSizeClass.WIDTH_DP_LARGE_LOWER_BOUND.dp
 

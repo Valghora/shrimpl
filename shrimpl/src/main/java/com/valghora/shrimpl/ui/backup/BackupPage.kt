@@ -97,9 +97,9 @@ import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlinx.coroutines.launch
 
 /**
- * The backup page (docs/SHRIMPL_SPEC.md R11.12), over whatever screen Shrimpl shows: whose settings to back
- * up or restore, the apps to choose from, what to do with the restored ones, and the rebuilds that follow. [onLeave]: it closed with
- * nothing done, so the web app it was opened from comes back.
+ * The backup page (docs/SHRIMPL_SPEC.md R11.12), over whatever screen Shrimpl shows: whose settings to back up or
+ * restore, the apps to choose from, what to do with the restored ones, and the rebuilds that follow. [onLeave]: it
+ * closed with nothing done, so the web app it was opened from comes back.
  */
 @Composable
 fun BackupPage(model: BackupViewModel, onLeave: () -> Unit) {
@@ -354,7 +354,10 @@ private fun AppList(step: BackupStep.Apps, model: BackupViewModel, scroll: Scrol
     }
 }
 
-/** A row that [modifier] makes one checkbox, for people and screen readers alike; 56 dp tall, less than a setting's 72 dp, as it has one line (docs/DEVIATIONS.md). */
+/**
+ * A row that [modifier] makes one checkbox, for people and screen readers alike; 56 dp tall, less than a setting's 72
+ * dp, as it has one line (docs/DEVIATIONS.md).
+ */
 @Composable
 private fun CheckRow(text: String, modifier: Modifier, leading: @Composable (() -> Unit)? = null, checkbox: @Composable () -> Unit) {
     Row(

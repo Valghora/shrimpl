@@ -40,7 +40,8 @@ class RebuildViewModel(private val container: AppContainer, private val saved: S
     val left: SharedFlow<Unit> = _left.asSharedFlow()
 
     init {
-        // A build that ends with nothing to show was cancelled, here or on the installer's screen, or its failure was closed.
+        // A build that ends with nothing to show was cancelled, here or on the installer's screen, or its failure was
+        // closed.
         viewModelScope.launch {
             var building = false
             build.state.collect { state ->

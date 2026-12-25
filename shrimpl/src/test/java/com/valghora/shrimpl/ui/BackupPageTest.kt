@@ -70,9 +70,9 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
 /**
- * docs/SHRIMPL_SPEC.md R11.12: backing up and restoring several apps at once, one, or Shrimpl itself. Only installed apps are listed, a
- * backup holds what waits for a rebuild, a restore reaches the records, a rebuild asks first, a file of
- * another kind changes nothing, each step keeps the height docs/WINDOW_SIZES.md gives it, and steps slide.
+ * docs/SHRIMPL_SPEC.md R11.12: backing up and restoring several apps at once, one, or Shrimpl itself. Only installed
+ * apps are listed, a backup holds what waits for a rebuild, a restore reaches the records, a rebuild asks first, a
+ * file of another kind changes nothing, each step keeps the height docs/WINDOW_SIZES.md gives it, and steps slide.
  */
 @Config(qualifiers = "w411dp-h891dp")
 // The heights depend on where text wraps, which only real fonts show.
@@ -313,7 +313,10 @@ class BackupPageTest {
 
     // ----- Shrimpl's own settings (R11.12) -----
 
-    /** Selects Shrimpl after Backup, or with [restore] Restore, in the page that asks. Settings has a badge theme of that name. */
+    /**
+     * Selects Shrimpl after Backup, or with [restore] Restore, in the page that asks. Settings has a badge theme of
+     * that name.
+     */
     private fun chooseShrimpl(restore: Boolean) {
         click(string(if (restore) R.string.backup_restore_title else R.string.backup_title))
         await(string(R.string.backup_apps))

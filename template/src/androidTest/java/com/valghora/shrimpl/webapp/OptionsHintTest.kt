@@ -12,8 +12,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The App options hint (docs/TEMPLATE_SPEC.md T5.8): a card with a lightbulb shows after the
- * first page loads, at the bottom of a small window and the top of a larger one, and once dealt with it doesn't show again. It doesn't use
+ * The App options hint (docs/TEMPLATE_SPEC.md T5.8): a card with a lightbulb shows after the first page loads, at the
+ * bottom of a small window and the top of a larger one, and once dealt with it doesn't show again. It doesn't use
  * [PageDriver], which deals with the hint.
  */
 @RunWith(AndroidJUnit4::class)

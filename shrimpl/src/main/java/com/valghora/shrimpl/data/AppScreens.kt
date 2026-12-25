@@ -17,7 +17,10 @@ sealed interface AppScreen {
     /** The app's edit page, with the custom header color's dialog open for [headerColor]. */
     data class Edit(override val appId: String, val headerColor: Boolean) : AppScreen
 
-    /** The apps to back up, or with [restore] the file to restore apps from (R11.12); with [shrimpl], for Shrimpl's own settings. */
+    /**
+     * The apps to back up, or with [restore] the file to restore apps from (R11.12); with [shrimpl], for Shrimpl's
+     * own settings.
+     */
     data class Backup(override val appId: String, val restore: Boolean, val shrimpl: Boolean = false) : AppScreen
 }
 

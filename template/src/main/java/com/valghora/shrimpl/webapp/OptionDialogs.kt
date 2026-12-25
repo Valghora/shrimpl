@@ -39,7 +39,10 @@ internal object OptionDialogs {
         return dialog(context, title, listOf(row)) { onDone(WindowSize(width.text.toIntOrNull() ?: 0, height.text.toIntOrNull() ?: 0)) }
     }
 
-    /** The app's domains: a field that adds one, over a row each with an X that removes it. A domain still in the field is added by Okay. */
+    /**
+     * The app's domains: a field that adds one, over a row each with an X that removes it. A domain still in the
+     * field is added by Okay.
+     */
     fun domains(context: Context, title: String, initial: List<String>, onDone: (List<String>) -> Unit): AlertDialog {
         val field = OptionField(context, context.getString(R.string.option_add_domain), "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         var domains = emptyList<String>()

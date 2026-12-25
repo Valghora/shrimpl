@@ -5,8 +5,9 @@ import com.valghora.shrimpl.core.records.ShrimplBackup
 import com.valghora.shrimpl.core.update.UpdateFrequency
 
 /**
- * Shrimpl's own settings for a backup (docs/SHRIMPL_SPEC.md R11.12): those of R2.5 and the home layout (R2.6).
- * The signing key has an export of its own, behind a password (R5.2). A choice this build doesn't offer is left out (R12.8).
+ * Shrimpl's own settings for a backup (docs/SHRIMPL_SPEC.md R11.12): those of R2.5 and the home layout (R2.6). The
+ * signing key has an export of its own, behind a password (R5.2). A choice this build doesn't offer is left out
+ * (R12.8).
  */
 fun AppContainer.shrimplBackup() = ShrimplBackup(
     theme = settings.theme.value.name,
