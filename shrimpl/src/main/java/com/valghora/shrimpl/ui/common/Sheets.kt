@@ -3,6 +3,7 @@ package com.valghora.shrimpl.ui.common
 import android.view.KeyEvent
 import android.view.View
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -41,6 +42,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -49,13 +51,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -193,13 +207,13 @@ fun ButtonRow(modifier: Modifier = Modifier, buttons: @Composable RowScope.() ->
 ) { buttons() }
 
 /**
- * How much of a page's bottom fades out under buttons [buttonHeight] tall, over the [inset] of the navigation bar
+ * How much of a page's bottom fades out under its buttons ([room]), over the navigation bar
  * (docs/SHRIMPL_SPEC.md R1.3). With one pane every page that can have buttons does; beside the list one does only while
- * they show, when [buttonHeight] isn't 0.
+ * they show.
  */
 @Composable
-fun pageFade(buttonHeight: Dp, inset: Dp): Dp =
-    if (LocalInPane.current && buttonHeight == 0.dp) 0.dp else BUTTON_FADE + buttonHeight + BUTTON_MARGIN + inset
+fun pageFade(room: PageRoom = LocalPageRoom.current): Dp =
+    if (LocalInPane.current && room.buttonHeight == 0.dp) 0.dp else BUTTON_FADE + room.buttonHeight + BUTTON_MARGIN + room.inset
 
 /**
  * The fade under floating buttons, from clear at the top to solid [color] where the buttons' upper part
@@ -223,6 +237,14 @@ fun ScrollsClearOf(clearance: Dp, content: @Composable () -> Unit) {
     KeepsFocusClearOf(remember(covered) { { covered } }, content)
 }
 
+/** [ScrollsClearOf], for a page whose [room] a message can take more of than its [fade] while it shows. */
+@Composable
+fun ScrollsClearOf(fade: Dp, room: PageRoom, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val covered: (Float) -> Float = remember(fade, room, density) { { maxOf(with(density) { fade.toPx() }, room.underMessage(density).toFloat()) } }
+    KeepsFocusClearOf(covered, content)
+}
+
 /** [ScrollsClearOf], where how many pixels are [covered] depends on the list's height. */
 @Composable
 private fun KeepsFocusClearOf(covered: (height: Float) -> Float, content: @Composable () -> Unit) {
@@ -240,7 +262,7 @@ private fun KeepsFocusClearOf(covered: (height: Float) -> Float, content: @Compo
  * What scrolls over the buttons of a sheet, popup or dialog that is as tall as its contents (docs/SHRIMPL_SPEC.md R1.3):
  * [content] in a column [padding] from the edges, with [scroll]. It fades into [color], the one behind it, right over the
  * buttons, as strongly as there is more to scroll to: not at the end, nor where everything fits, so the fade needs no
- * room of its own. What gets keyboard focus scrolls clear of it.
+ * room of its own. What gets keyboard focus scrolls clear of it, and the keyboard scrolls what can't get it.
  */
 @Composable
 fun FadingColumn(
@@ -262,11 +284,62 @@ fun FadingColumn(
                 val top = Offset(0f, size.height - height)
                 val gradient = Brush.verticalGradient(0f to color.copy(alpha = 0f), 0.9f to color.copy(alpha = 0.94f), 1f to color, startY = top.y)
                 if (strength > 0f) drawRect(gradient, topLeft = top, alpha = strength)
-            }.verticalScroll(scroll).padding(padding),
+            }.keyboardScroll(scroll).verticalScroll(scroll).padding(padding),
             verticalArrangement = verticalArrangement,
             content = content,
         )
     }
+}
+
+/**
+ * The keyboard scrolls [scroll]'s contents, which nothing in them would do that can't be selected, such as a long text or
+ * the apps of a build (docs/SHRIMPL_SPEC.md R1.3, WCAG 2.1.1). While there is more than fits, the area takes keyboard
+ * focus and the arrow keys scroll it, on to its end and then to the next control. Page Up, Page Down, Home and End do
+ * so from the controls in it too.
+ */
+@Composable
+fun Modifier.keyboardScroll(scroll: ScrollState): Modifier {
+    val scope = rememberCoroutineScope()
+    val inputMode = LocalInputModeManager.current
+    val line = with(LocalDensity.current) { KEY_SCROLL.roundToPx() }
+    val layer = MaterialTheme.colorScheme.onSurface.copy(alpha = FOCUS_LAYER)
+    // A popup opens with the focus on its first stop, also for a mouse, so the focus shows from the first key on. The
+    // Tab that brings it here is let go here too.
+    var showsFocus by remember { mutableStateOf(false) }
+    // Neither is shown, so not state.
+    val focused = remember { booleanArrayOf(false) }
+    val goal = remember { intArrayOf(0) }
+    return onKeyEvent { event ->
+        if (focused[0]) showsFocus = true
+        if (event.type != KeyEventType.KeyDown || event.isCtrlPressed || event.isAltPressed || event.isMetaPressed) return@onKeyEvent false
+        // A held key goes on from where the last press is still scrolling to.
+        val from = if (scroll.isScrollInProgress) goal[0] else scroll.value
+        val page = scroll.viewportSize * 4 / 5
+        val to = when (event.key) {
+            Key.DirectionDown -> if (focused[0]) from + line else return@onKeyEvent false
+            Key.DirectionUp -> if (focused[0]) from - line else return@onKeyEvent false
+            Key.PageDown -> from + page
+            Key.PageUp -> from - page
+            Key.MoveHome -> 0
+            Key.MoveEnd -> scroll.maxValue
+            else -> return@onKeyEvent false
+        }.coerceIn(0, scroll.maxValue)
+        if (to == from) return@onKeyEvent false
+        goal[0] = to
+        scope.launch { scroll.animateScrollTo(to) }
+        true
+    }
+        .onFocusChanged {
+            focused[0] = it.isFocused
+            if (!it.isFocused) showsFocus = false
+        }
+        // As a button is, by touch it is no target for focus.
+        .focusProperties { canFocus = inputMode.inputMode == InputMode.Keyboard && scroll.maxValue > 0 }
+        .focusable()
+        .drawWithContent {
+            drawContent()
+            if (showsFocus) drawRect(layer)
+        }
 }
 
 /** What a Material dialog says or holds: it scrolls where the window is too short for it, as a [FadingColumn] does. */
@@ -358,6 +431,12 @@ val BUTTON_FADE = 56.dp
 
 /** The space under a page's or a sheet's buttons, and over them in what is as tall as its contents. */
 val BUTTON_MARGIN = 16.dp
+
+/** How far an arrow key scrolls: most of a row, so what was half in sight is whole. */
+private val KEY_SCROLL = 64.dp
+
+/** How strongly focus tints an area, as on Material's own controls. */
+private const val FOCUS_LAYER = 0.1f
 
 /** A [FadingColumn] fades across at most this part of its height, so what has focus stays readable over the keyboard. */
 private const val FADE_SHARE = 4

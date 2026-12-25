@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.ui
 
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.activity.compose.setContent
@@ -8,15 +9,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.WebAppFactory
 import com.valghora.shrimpl.data.ThemeSetting
@@ -205,6 +211,49 @@ class BuildResultTest {
         compose.mainClock.advanceTimeBy(5_000)
         settle()
         assertEquals("waiting for the user", listOf(1, 2, 3), announced())
+    }
+
+    /** WCAG 2.1.1: the apps can't be selected, so the list itself takes the focus and the keyboard scrolls it. */
+    private fun assertTheKeyboardScrolls(width: Int, height: Int) {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        show(BuildState.BatchDone(batch(*Array(30) { Result.Failed("no") })), width, height)
+        fun press(key: Int) {
+            scenario.onActivity { TestApps.press(requireNotNull(ShadowDialog.getLatestDialog().window), key) }
+            settle()
+        }
+        compose.onNodeWithText("App 30").assertIsNotDisplayed()
+        // A popup opens with the focus there. In Material's sheet its handle comes first.
+        if (compose.onAllNodes(isFocused() and hasScrollAction()).fetchSemanticsNodes().isEmpty()) press(KeyEvent.KEYCODE_TAB)
+        compose.onNode(isFocused()).assert(hasScrollAction())
+        val first = compose.onNodeWithText("App 1").getUnclippedBoundsInRoot().top
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        val afterDown = compose.onNodeWithText("App 1").getUnclippedBoundsInRoot().top
+        assertEquals("Down", 64f, (first - afterDown).value, 1f)
+        press(KeyEvent.KEYCODE_PAGE_DOWN)
+        assertTrue("Page Down", afterDown - compose.onNodeWithText("App 1").getUnclippedBoundsInRoot().top > 200.dp)
+        press(KeyEvent.KEYCODE_MOVE_END)
+        shown("App 30")
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        compose.onNode(isFocused()).assert(hasClickAction())
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_MOVE_HOME)
+        shown("App 1")
+    }
+
+    @Test
+    fun theKeyboardScrollsASheetsList() = assertTheKeyboardScrolls(411, 891)
+
+    @Test
+    fun theKeyboardScrollsAPopupsList() = assertTheKeyboardScrolls(1280, 800)
+
+    /** A list that fits is no stop for Tab. */
+    @Test
+    fun aListThatFitsTakesNoFocus() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        show(BuildState.BatchDone(batch(Result.Done)), 1280, 800)
+        scenario.onActivity { TestApps.press(requireNotNull(ShadowDialog.getLatestDialog().window), KeyEvent.KEYCODE_TAB) }
+        settle()
+        compose.onNode(isFocused()).assert(hasText(string(R.string.action_done)))
     }
 
     /** A long list follows the builds, clear of the fade over the buttons, and ends at the first app that isn't done. */

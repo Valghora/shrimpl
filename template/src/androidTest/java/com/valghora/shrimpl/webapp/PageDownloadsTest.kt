@@ -118,6 +118,48 @@ class PageDownloadsTest {
         assertEquals(context.getString(R.string.notification_saved), posted.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
     }
 
+    /** Each file saved has its own notification, which opens it, also when the page gives two the same name. */
+    @Test
+    fun twoFilesOfOneNameAreTwoNotifications() = ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        val page = PageDriver(scenario).also { it.loadTestPage() }
+        val stem = "shrimp-twice-${System.nanoTime()}"
+        page.runAsync(
+            """
+            window.__save = text => {
+              const a = document.createElement('a');
+              a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+              a.download = '$stem.txt';
+              document.body.appendChild(a);
+              a.click();
+            };
+            window.__r = 'ready';
+            """,
+        )
+        scenario.moveToState(Lifecycle.State.CREATED)
+        page.js("window.__save('first'); 0")
+        assertEquals("first", String(read(awaitDownload("$stem.txt"))))
+        page.js("window.__save('second'); 0")
+        assertEquals("second", String(read(awaitDownload("$stem (1).txt"))))
+        awaitUntil("a notification for each", 15_000) { notifications.activeNotifications.count { it.title == "$stem.txt" } == 2 }
+    }
+
+    /** One file that arrives at once says nothing about another that is still on its way. */
+    @Test
+    fun aQuickDownloadLeavesTheMessageOfASlowOne() = withPage { page ->
+        val slow = "shrimp-slow-${System.nanoTime()}.txt"
+        val quick = "shrimp-quick-${System.nanoTime()}.txt"
+        fun send(message: String) = "AndroidDownload.postMessage(JSON.stringify($message));"
+        page.js(
+            send("{ t: 'start', id: 901, name: '$slow', type: 'text/plain' }") +
+                send("{ t: 'start', id: 902, name: '$quick', type: 'text/plain' }") + send("{ t: 'end', id: 902 }") + "0",
+        )
+        awaitDownload(quick)
+        assertTrue("nothing says that the slow one is on its way", awaitText(context.getString(R.string.download_started, slow)))
+        page.js(send("{ t: 'end', id: 901 }") + "0")
+        awaitDownload(slow)
+        assertTrue("nothing says that it arrived", awaitText(context.getString(R.string.download_saved, slow)))
+    }
+
     private val StatusBarNotification.title: String? get() = notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
 
     @Test

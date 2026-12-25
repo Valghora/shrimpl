@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
 import com.valghora.shrimpl.R
@@ -39,7 +38,6 @@ import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.AppTextField
-import com.valghora.shrimpl.ui.common.pageFade
 import com.valghora.shrimpl.ui.common.rememberFinePointer
 import com.valghora.shrimpl.ui.common.Browser
 import com.valghora.shrimpl.ui.common.ColorSwatch
@@ -65,9 +63,7 @@ import com.valghora.shrimpl.ui.icons.IconTiles
  * The settings of a web app that isn't built yet (docs/SHRIMPL_SPEC.md R3.3), every category's on the
  * configuration page. [hints] are discovery sources shown under low- and medium-confidence values; [messages] are
  * the page's.
- * Wide enough (R3.5), they form the settings column ([FormColumnLayout]). They fade out under the page's
- * button, [buttonHeight] tall, and end above the fade (R1.3). [bottomInset] (the navigation bar) is added
- * inside the scroll, so the form scrolls behind the bar and ends above it.
+ * Wide enough (R3.5), they form the settings column ([FormColumnLayout]).
  */
 @Composable
 fun ProfileFormFields(
@@ -77,14 +73,11 @@ fun ProfileFormFields(
     notes: List<Notice>,
     messages: MessageState,
     modifier: Modifier = Modifier,
-    bottomInset: Dp = 0.dp,
     scrollState: ScrollState = rememberScrollState(),
-    buttonHeight: Dp = 0.dp,
 ) {
     // Nothing is stored yet: every image is in the draft.
     val settings = rememberAppSettings(draft, onChange, storedImage = null, hints = hints)
-    val fade = pageFade(buttonHeight, bottomInset)
-    FormColumnLayout(modifier, scrollState, bottom = fade, fade = fade) {
+    FormColumnLayout(modifier, scrollState) {
         Notes(notes, messages)
         AppOptionGroup.entries.forEach { CategorySettings(it, settings, titled = true) }
     }

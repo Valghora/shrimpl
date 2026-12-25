@@ -62,6 +62,7 @@ import com.valghora.shrimpl.ui.common.FadingColumn
 import com.valghora.shrimpl.ui.common.FullSheet
 import com.valghora.shrimpl.ui.common.MessageHost
 import com.valghora.shrimpl.ui.common.MessageState
+import com.valghora.shrimpl.ui.common.PageFocus
 import com.valghora.shrimpl.ui.common.SMALL_POPUP_WIDTH
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.asHeading
@@ -95,6 +96,7 @@ internal class CustomIconMessages : ViewModel() {
 fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val messages = viewModel { CustomIconMessages() }.state
+    val focus = remember { PageFocus() }
     val gone = {
         messages.clearError()
         onDismiss()
@@ -184,9 +186,9 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
             title = stringResource(R.string.icon_choose_from),
             onDismiss = gone,
             width = SMALL_POPUP_WIDTH,
-            message = { MessageHost(messages, showsShared = false, margin = MESSAGE_MARGIN) },
+            message = { MessageHost(messages, focus, showsShared = false, margin = MESSAGE_MARGIN) },
             buttons = { TextButton(onClick = gone) { Text(stringResource(R.string.action_cancel)) } },
-        ) { sources(Modifier) }
+        ) { sources(focus.modifier) }
     } else {
         FullSheet(gone, sheetState) {
             // Only the sources scroll, so a message and Cancel stay in sight however many icon packs there are.
@@ -195,8 +197,8 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
                 Modifier.padding(start = 24.dp, end = 24.dp, bottom = 20.dp).asHeading(),
                 style = MaterialTheme.typography.titleMedium,
             )
-            FadingColumn(sheetColor(), Modifier.weight(1f, fill = false), padding = PaddingValues(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN)) { sources(Modifier) }
-            MessageHost(messages, showsShared = false, margin = MESSAGE_MARGIN)
+            FadingColumn(sheetColor(), Modifier.weight(1f, fill = false), padding = PaddingValues(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN)) { sources(focus.modifier) }
+            MessageHost(messages, focus, showsShared = false, margin = MESSAGE_MARGIN)
             ButtonRow(Modifier.padding(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN)) {
                 TextButton(onClick = ::close) { Text(stringResource(R.string.action_cancel)) }
             }

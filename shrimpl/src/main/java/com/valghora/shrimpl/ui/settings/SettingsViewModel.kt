@@ -117,7 +117,6 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     private val _pendingRestore = MutableStateFlow<SigningKey?>(null)
     val pendingRestore: StateFlow<SigningKey?> = _pendingRestore.asStateFlow()
 
-
     // The password dialog's text and the password waiting for the export file picker. Held here, not
     // in saved state, so they survive configuration changes but never reach disk.
     val password = TextFieldState()

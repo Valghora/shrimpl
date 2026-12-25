@@ -22,6 +22,7 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -80,7 +81,8 @@ class HomeFadeTest {
             compose.waitForIdle()
             val last = compose.onNode(hasText("Squoosh")).getUnclippedBoundsInRoot()
             val button = compose.onNode(hasClickAction() and hasText(string(R.string.action_new_web_app))).getUnclippedBoundsInRoot()
-            assertTrue("the last app at $last is under the fade over New app at $button", button.top - last.bottom >= 56.dp - 1.dp)
+            // Not further up either: that is where a list without New app ends, which has no fade.
+            assertEquals("the last app at $last ends where the fade over New app at $button starts", 56f, (button.top - last.bottom).value, 1f)
         }
     }
 }

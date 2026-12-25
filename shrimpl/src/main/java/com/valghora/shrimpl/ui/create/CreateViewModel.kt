@@ -65,6 +65,10 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
     var notes: List<Notice> = emptyList()
         private set
 
+    /** The settings were made without a search that finished, so nothing on the page has been checked against the website. */
+    var unsearched = false
+        private set
+
     /** What went wrong, shown over the page (R1.7). */
     val messages = MessageState()
 
@@ -151,7 +155,8 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
                 iconBackground = brand?.color ?: Discovery.DEFAULT_BRAND,
             )
             hints = emptyMap()
-            notes = listOf(Notice(Notice.Kind.CAUTION, "The search didn't finish, so check these settings before building"))
+            notes = emptyList()
+            unsearched = true
             val brandIcon = brand?.let { IconRecord.glyph(it.svg, "simple-icons '${it.slug}'") }
             _draft.value = WebAppDraft.create(
                 ProfileForm.from(profile.forNewApp(), container.largeOrPc), brandIcon, website = null,
@@ -166,6 +171,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         val profile = found.toProfile().copy(appId = AppIds.unique(found.name.value, container.store.takenIds()))
         hints = found.hints()
         notes = found.notes.map(Notice::of)
+        unsearched = false
         // R10.1: the brand glyph (when found) and the site's own icon (else a letter) are both offered.
         _draft.value = WebAppDraft.create(
             ProfileForm.from(profile.forNewApp(), container.largeOrPc), WebAppDraft.brandOf(found.icon), discovered.websiteIcon,

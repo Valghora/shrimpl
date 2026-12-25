@@ -35,8 +35,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Keyboard use of the configuration page beside the list (R1.1): the controls a search turns off or takes
- * away leave the focus on the page. It went to the list's first button, whose tooltip opened (found on a
- * device, 2026-12-23). The clock is paused, since a focused text field never lets Compose go idle.
+ * away leave the focus on the page. Android would give it to the list's first button, whose tooltip would open.
+ * The clock is paused, since a focused text field never lets Compose go idle.
  */
 @RunWith(RobolectricTestRunner::class)
 class CreateFocusTest {

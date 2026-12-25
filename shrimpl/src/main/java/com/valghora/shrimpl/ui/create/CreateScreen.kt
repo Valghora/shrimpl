@@ -1,17 +1,12 @@
 package com.valghora.shrimpl.ui.create
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,29 +26,21 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -65,19 +52,20 @@ import com.valghora.shrimpl.ui.common.AppTextField
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.ui.common.DialogBody
+import com.valghora.shrimpl.ui.common.ErrorIcon
 import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
 import com.valghora.shrimpl.ui.common.FormColumnLayout
 import com.valghora.shrimpl.ui.common.MainActionButton
 import com.valghora.shrimpl.ui.common.AppMessage
-import com.valghora.shrimpl.ui.common.MessageHost
+import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.PageFocus
+import com.valghora.shrimpl.ui.common.PageScaffold
 import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.SECTION_LABEL_INSET
 import com.valghora.shrimpl.ui.common.SideActionButton
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.common.atContentEnd
-import com.valghora.shrimpl.ui.common.pageFade
 import com.valghora.shrimpl.ui.common.progressStep
 import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.form.ProfileFormFields
@@ -117,60 +105,55 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
     val reviewing = step == CreateViewModel.Step.Review
     BackHandler(enabled = reviewing) { model.backToUrl() }
 
-    BoxWithConstraints(Modifier.fillMaxSize().then(focus.modifier)) {
-        val paneWidth = maxWidth
-        val scroll = rememberScrollState()
-        var buttonHeight by remember { mutableIntStateOf(0) }
-        Scaffold(
-            topBar = {
-                PageTopBar(
-                    title = stringResource(R.string.create_title),
-                    paneWidth = paneWidth,
-                    scroll = if (reviewing) scroll else null,
-                    onBack = if (reviewing) model::backToUrl else onBack,
-                    onClose = onClose,
+    val scroll = rememberScrollState()
+    PageScaffold(
+        model.messages,
+        topBar = { paneWidth ->
+            PageTopBar(
+                title = stringResource(R.string.create_title),
+                paneWidth = paneWidth,
+                scroll = if (reviewing) scroll else null,
+                onBack = if (reviewing) model::backToUrl else onBack,
+                onClose = onClose,
+            )
+        },
+        focus = focus,
+        buttons = { paneWidth ->
+            val button = Modifier.atContentEnd(paneWidth)
+            if (reviewing) {
+                MainActionButton(
+                    text = stringResource(R.string.action_create),
+                    icon = Icons.Filled.Check,
+                    onClick = { if (!model.create()) model.messages.show(AppMessage.fixFirst()) },
+                    modifier = button,
                 )
-            },
-            floatingActionButton = {
-                val button = Modifier.atContentEnd(paneWidth).onSizeChanged { buttonHeight = it.height }
-                if (reviewing) {
-                    MainActionButton(
-                        text = stringResource(R.string.action_create),
-                        icon = Icons.Filled.Check,
-                        onClick = { if (!model.create()) model.messages.show(AppMessage.fixFirst()) },
-                        modifier = button,
-                    )
-                } else if (step is CreateViewModel.Step.Failed) {
-                    // R3.2: after a failed search, Continue is the one next step (Retry is the search button).
-                    MainActionButton(
-                        text = stringResource(R.string.action_continue),
-                        icon = Icons.AutoMirrored.Filled.ArrowForward,
-                        onClick = model::continueWithoutDiscovery,
-                        modifier = button,
-                    )
-                } else if (step is CreateViewModel.Step.Discovering) {
-                    SideActionButton(stringResource(R.string.action_cancel), model::cancelSearch, button)
-                }
-            },
-            snackbarHost = { MessageHost(model.messages) },
-        ) { padding ->
-            val current = draft
-            if (reviewing && current != null) {
-                Box(Modifier.padding(padding.withoutBottom()).fillMaxSize()) {
-                    ProfileFormFields(
-                        draft = current,
-                        onChange = model::update,
-                        hints = model.hints,
-                        notes = model.notes,
-                        messages = model.messages,
-                        bottomInset = padding.calculateBottomPadding(),
-                        scrollState = scroll,
-                        buttonHeight = with(LocalDensity.current) { buttonHeight.toDp() },
-                    )
-                }
-            } else {
-                UrlStep(model, step, padding, buttonHeight = with(LocalDensity.current) { buttonHeight.toDp() })
+            } else if (step is CreateViewModel.Step.Failed) {
+                // R3.2: after a failed search, Continue is the one next step (Retry is the search button).
+                MainActionButton(
+                    text = stringResource(R.string.action_continue),
+                    icon = Icons.AutoMirrored.Filled.ArrowForward,
+                    onClick = model::continueWithoutDiscovery,
+                    modifier = button,
+                )
+            } else if (step is CreateViewModel.Step.Discovering) {
+                SideActionButton(stringResource(R.string.action_cancel), model::cancelSearch, button)
             }
+        },
+    ) { padding ->
+        val page = Modifier.padding(padding.withoutBottom())
+        val current = draft
+        if (reviewing && current != null) {
+            ProfileFormFields(
+                draft = current,
+                onChange = model::update,
+                hints = model.hints,
+                notes = if (model.unsearched) listOf(Notice(Notice.Kind.CAUTION, stringResource(R.string.create_unsearched))) else model.notes,
+                messages = model.messages,
+                modifier = page,
+                scrollState = scroll,
+            )
+        } else {
+            UrlStep(model, step, page)
         }
     }
 
@@ -211,18 +194,11 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
 }
 
 @Composable
-private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, padding: PaddingValues, buttonHeight: Dp) {
+private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, modifier: Modifier) {
     val url by model.url.collectAsStateWithLifecycle()
     val invalid by model.urlInvalid.collectAsStateWithLifecycle()
     val busy = step is CreateViewModel.Step.Discovering || step is CreateViewModel.Step.Continuing
-    // The page fits above the keyboard (edge-to-edge skill: IME), so the focused address field can
-    // scroll into view on a short landscape screen; it scrolls behind the navigation bar. Padding, not
-    // fitInside with the IME rulers: those size the page by where it sits in the window, so a page
-    // sliding in from beyond its edge (R1.1) would be measured with no room and stay blank.
-    val inset = padding.calculateBottomPadding()
-    val floats = step is CreateViewModel.Step.Failed || step is CreateViewModel.Step.Discovering
-    val fade = pageFade(if (floats) buttonHeight else 0.dp, inset)
-    FormColumnLayout(Modifier.padding(padding.withoutBottom()).imePadding(), bottom = maxOf(fade, 24.dp + inset), fade = fade) {
+    FormColumnLayout(modifier, bottom = 24.dp) {
         Column(Modifier.fillMaxWidth().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.create_url_intro), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = SECTION_LABEL_INSET))
             // R3.1: the address in a pill, like Material's search bars, with a round search button of the same height.
@@ -313,10 +289,7 @@ private fun StepLine(label: String, state: StepState) {
         when (state) {
             StepState.DONE -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = mark)
             StepState.CURRENT -> CircularProgressIndicator(mark, strokeWidth = 3.dp)
-            // The "!" is drawn only; the row's state says "Failed".
-            StepState.FAILED -> Box(mark.clip(CircleShape).background(Tone.ERROR.badge.container).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-                Text("!", color = Tone.ERROR.badge.content, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            }
+            StepState.FAILED -> Icon(ErrorIcon, contentDescription = null, tint = Tone.ERROR.text, modifier = mark)
             StepState.PENDING -> Box(mark.border(2.dp, MaterialTheme.colorScheme.outline, CircleShape))
         }
         Text(

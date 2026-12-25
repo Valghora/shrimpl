@@ -2,6 +2,7 @@ package com.valghora.shrimpl.ui.common
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.TouchInjectionScope
@@ -48,8 +49,8 @@ class MessageCardTest {
         ShrimplTheme(ThemeSetting.DARK) {
             CompositionLocalProvider(LocalMessages provides shared) {
                 Column {
-                    MessageHost(own)
-                    if (panes) CompositionLocalProvider(LocalInPane provides true) { MessageHost(MessageState()) }
+                    MessageHost(own, remember { PageFocus() })
+                    if (panes) CompositionLocalProvider(LocalInPane provides true) { MessageHost(MessageState(), remember { PageFocus() }) }
                 }
             }
         }

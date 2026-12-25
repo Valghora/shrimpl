@@ -281,7 +281,7 @@ class MainActivity : AppCompatActivity() {
         controller.runWithScreenOff(WebApp.profile.sessionConfig().runWithScreenOff)
         AdBlocker.start(this)
         watchServiceWorkers()
-        pageDownloads = PageDownloadBridge(this, controller, { lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }, ::tell)
+        pageDownloads = PageDownloadBridge(this, controller, ::inSight, ::tell)
         shareBridge = ShareBridge(this, controller)
         fileAccess = FileAccessBridge(this, controller)
 
@@ -369,6 +369,8 @@ class MainActivity : AppCompatActivity() {
         // would wait for its next heartbeat to find its connection gone.
         if (hiddenSinceStop && webViewAlive && controller.isAwake) webView.evaluateJavascript(WAKE_SCRIPT, null)
         hiddenSinceStop = false
+        untold?.let(::show)
+        untold = null
         optionsSender.fetch(prefs, ::applyAnswer)
         waitingSent = prefs.waiting
         optionsSender.findShrimpl { installed ->
@@ -1359,13 +1361,13 @@ class MainActivity : AppCompatActivity() {
     /** Shows the menu for a press nothing else has shown a menu for; see [awaitPressMenu]. */
     private var pressMenu: Runnable? = null
 
-    /** A press on the page, as the page saw it ([PressMenuBridge]). Site leaves every press to it. */
+    /** A press on the page, as the page saw it ([PressMenuBridge]). What Android or the site has the menu for is left to it. */
     private fun onPagePress(press: PressMenuBridge.Press, x: Float, y: Float) {
         pressMenu?.let(webView::removeCallbacks)
         when (press) {
             PressMenuBridge.Press.APP -> showPlainMenu(x, y, fromKey = false)
             PressMenuBridge.Press.TEXT -> awaitPressMenu(x, y, fromKey = false)
-            PressMenuBridge.Press.SITE -> Unit
+            PressMenuBridge.Press.SELECTION, PressMenuBridge.Press.SITE -> Unit
         }
     }
 
@@ -1498,8 +1500,8 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Applies the controller's zoom to the page showing (T5.7), one change at a time: WebView drops a
-     * scale set while the page is still laying out the one before (found on the emulator, 2026-12-17), so
-     * a change that comes meanwhile waits for [settleScale].
+     * scale set while the page is still laying out the one before (docs/BUILD_NOTES.md, "WebView drops a
+     * scale set too early"), so a change that comes meanwhile waits for [settleScale].
      */
     private fun zoomChanged() {
         if (zoomLayingOut) return
@@ -1708,11 +1710,22 @@ class MainActivity : AppCompatActivity() {
     private fun showAppOptions() {
         optionsPanel?.dismiss()
         optionsHintSeen()
-        optionsPanel = AppOptionsPanel(this, appOptions) { closed ->
+        val panel = AppOptionsPanel(this, appOptions) { closed ->
             if (optionsPanel === closed) optionsPanel = null
             sendOptionChanges()
-        }.also { it.show() }
+            fromOptions = closed.stayingMessage?.also(::tell)
+        }
+        optionsPanel = panel
+        panel.show()
+        fromOptions?.takeIf(messages::withdraw)?.let(panel::tell)
+        fromOptions = null
     }
+
+    /**
+     * An error that App options still showed as they closed, which goes on over the page (T3.5). It goes back with
+     * them, where what failed can be tried again.
+     */
+    private var fromOptions: AppMessage? = null
 
     /** What App options reads from this window and does to it. */
     private inner class OptionsHost : AppOptions.App, AppBackups.App {
@@ -1857,8 +1870,18 @@ class MainActivity : AppCompatActivity() {
     /** As large as the window, as a message swiped away reaches out of its place, and [root] clips what does. */
     private val messageLayer by lazy { FrameLayout(this).apply { clipChildren = false } }
 
+    private fun inSight() = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+
+    /** What there was to [tell] while the window was hidden, the last if there was more: one shows at a time (T3.5). */
+    private var untold: AppMessage? = null
+
+    /** Shows [message], or keeps it until the window is back if it is hidden: it would go before anyone saw it. */
+    internal fun tell(message: AppMessage) {
+        if (inSight()) show(message) else untold = message
+    }
+
     /** Shows [message] in App options while that is open, else over the bottom of the page, in front of what else is there. */
-    private fun tell(message: AppMessage) {
+    private fun show(message: AppMessage) {
         optionsPanel?.let { return it.tell(message) }
         messages.show(message)
         messageLayer.bringToFront()

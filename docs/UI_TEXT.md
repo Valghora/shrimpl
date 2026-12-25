@@ -82,8 +82,8 @@ What happened decides what shows, in Shrimpl and in web apps alike. "Stays" is u
 | Something takes long | Its own sheet or popup (R3.4) | until done |
 | The app isn't on screen | System notification | Android's |
 
-- Never an Android toast, with one exception: a web app that isn't on screen and may not post notifications
-  (T6.15).
+- Never an Android toast. What a web app that isn't on screen and may not post notifications has to say waits
+  until it is (T3.5).
 - What can be undone asks nothing first; what can't be undone asks.
 - Every message, notice and system notification can be swiped away. What waits for an answer can't: a dialog,
   Android's questions, "Hide this?" and Discard and Rebuild in a web app.

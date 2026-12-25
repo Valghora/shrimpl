@@ -3,11 +3,9 @@ package com.valghora.shrimpl.ui.edit
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -15,14 +13,12 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -31,9 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -50,6 +44,7 @@ import com.valghora.shrimpl.core.AppOptionGroup
 import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.MainActionButton
+import com.valghora.shrimpl.ui.common.PageScaffold
 import com.valghora.shrimpl.ui.common.SideActionButton
 import com.valghora.shrimpl.ui.common.UninstallDialog
 import com.valghora.shrimpl.ui.common.AppMenu
@@ -62,7 +57,6 @@ import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.RecoveredAppsConfirmation
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.LocalMessages
-import com.valghora.shrimpl.ui.common.MessageHost
 import com.valghora.shrimpl.ui.common.PageFocus
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.Notice
@@ -204,102 +198,94 @@ fun EditScreen(
     val currentSave by rememberUpdatedState(save)
     val currentOnBack by rememberUpdatedState(onBack)
     val currentOnClose by rememberUpdatedState(onClose)
-    BoxWithConstraints(Modifier.fillMaxSize().then(focus.modifier)) {
-        val paneWidth = maxWidth
-        var saveHeight by remember { mutableIntStateOf(0) }
-        Scaffold(
-            // R2.3: once something is changed, Discard and Save float at the bottom, where Create does.
-            floatingActionButton = {
-                if (dirty) {
-                    SaveButtons(
-                        onDiscard = { model.discard()?.let { changes -> model.messages.show(discardedMessage { model.bringBack(changes) }) } },
-                        onSave = save,
-                        modifier = Modifier.atContentEnd(paneWidth).onSizeChanged { saveHeight = it.height }.onFocusChanged { buttonsHaveFocus = it.hasFocus },
-                    )
-                }
-            },
-            snackbarHost = { MessageHost(model.messages, focus = focus) },
-        ) { padding ->
-            val bottomInset by rememberUpdatedState(padding.calculateBottomPadding())
-            val buttonHeight = with(LocalDensity.current) { if (dirty) saveHeight.toDp() else 0.dp }
-            val currentButtonHeight by rememberUpdatedState(buttonHeight)
-            val motion = rememberPageMotion()
-            // Save and the messages stay in place while the pages under them slide.
-            NavDisplay(
-                backStack = pages,
-                onBack = { pages.removeLastOrNull() },
-                entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
-                transitionSpec = { motion.forward },
-                popTransitionSpec = { motion.back },
-                predictivePopTransitionSpec = { motion.back },
-                entryProvider = entryProvider {
-                    entry<CategoriesKey> {
-                        CategoriesPage(
-                            title = record?.profile?.name.orEmpty(),
-                            settings = rememberAppSettings(draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt }, onShowAll = showAll),
-                            notes = when {
-                                installed == false -> listOf(Notice(Notice.Kind.INFO, stringResource(R.string.edit_not_installed)))
-                                // R11.7: saving uninstalls the app first, which clears its site data.
-                                otherKey -> listOf(Notice(Notice.Kind.CAUTION, stringResource(R.string.edit_other_key)))
-                                else -> emptyList()
-                            },
-                            messages = model.messages,
-                            onOpen = open,
-                            onBack = currentOnBack,
-                            onClose = currentOnClose,
-                            bottomInset = bottomInset,
-                            buttonHeight = currentButtonHeight,
-                        ) {
-                            BackupButton { onBackup(appId.takeIf { installed == true }) }
-                            // Invariant: the menu sits in a Box with its button, so it opens under the button. A
-                            // DropdownMenu anchors to its parent; in the bar's Row that is the whole bar, which put
-                            // the menu at the bar's start (found on a device, 2026-11-03).
-                            Box {
-                                TooltipIconButton(stringResource(R.string.action_more), { menu = true }) {
-                                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
-                                }
-                                // R2.3: the home menu without Edit, and without Update: this page saves a rebuild
-                                // instead. Until the install is checked it offers Rebuild and Remove.
-                                val state = installed?.let { AppState.of(otherKey, it, updateAvailable = false) } ?: AppState.NONE
-                                val actions = appMenu(
-                                    state,
-                                    installed,
-                                    AppActions(
-                                        open = { InstalledApps.open(context, current.packageName) },
-                                        edit = null,
-                                        rebuild = model::rebuild,
-                                        uninstall = { confirmUninstall = true },
-                                        fix = model::fix,
-                                        remove = { model.remove(leave) },
-                                    ),
-                                )
-                                AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                    actions.forEach { (label, action) ->
-                                        AppMenuItem(text = { Text(stringResource(label)) }, onClick = {
-                                            menu = false
-                                            action()
-                                        })
-                                    }
+    PageScaffold(
+        model.messages,
+        // Each page under it has its own, which slides with it.
+        topBar = {},
+        focus = focus,
+        // R2.3: once something is changed, Discard and Save float at the bottom, where Create does.
+        buttons = { paneWidth ->
+            if (dirty) {
+                SaveButtons(
+                    onDiscard = { model.discard()?.let { changes -> model.messages.show(discardedMessage { model.bringBack(changes) }) } },
+                    onSave = save,
+                    modifier = Modifier.atContentEnd(paneWidth).onFocusChanged { buttonsHaveFocus = it.hasFocus },
+                )
+            }
+        },
+    ) {
+        val motion = rememberPageMotion()
+        // Save and the messages stay in place while the pages under them slide.
+        NavDisplay(
+            backStack = pages,
+            onBack = { pages.removeLastOrNull() },
+            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
+            transitionSpec = { motion.forward },
+            popTransitionSpec = { motion.back },
+            predictivePopTransitionSpec = { motion.back },
+            entryProvider = entryProvider {
+                entry<CategoriesKey> {
+                    CategoriesPage(
+                        title = record?.profile?.name.orEmpty(),
+                        settings = rememberAppSettings(draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt }, onShowAll = showAll),
+                        notes = when {
+                            installed == false -> listOf(Notice(Notice.Kind.INFO, stringResource(R.string.edit_not_installed)))
+                            // R11.7: saving uninstalls the app first, which clears its site data.
+                            otherKey -> listOf(Notice(Notice.Kind.CAUTION, stringResource(R.string.edit_other_key)))
+                            else -> emptyList()
+                        },
+                        messages = model.messages,
+                        onOpen = open,
+                        onBack = currentOnBack,
+                        onClose = currentOnClose,
+                    ) {
+                        BackupButton { onBackup(appId.takeIf { installed == true }) }
+                        // Invariant: the menu sits in a Box with its button, so it opens under the button. A
+                        // DropdownMenu anchors to its parent, and in the bar's Row that is the whole bar
+                        // (docs/BUILD_NOTES.md "Compose dropdown menus").
+                        Box {
+                            TooltipIconButton(stringResource(R.string.action_more), { menu = true }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
+                            }
+                            // R2.3: the home menu without Edit, and without Update: this page saves a rebuild
+                            // instead. Until the install is checked it offers Rebuild and Remove.
+                            val state = installed?.let { AppState.of(otherKey, it, updateAvailable = false) } ?: AppState.NONE
+                            val actions = appMenu(
+                                state,
+                                installed,
+                                AppActions(
+                                    open = { InstalledApps.open(context, current.packageName) },
+                                    edit = null,
+                                    rebuild = model::rebuild,
+                                    uninstall = { confirmUninstall = true },
+                                    fix = model::fix,
+                                    remove = { model.remove(leave) },
+                                ),
+                            )
+                            AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                actions.forEach { (label, action) ->
+                                    AppMenuItem(text = { Text(stringResource(label)) }, onClick = {
+                                        menu = false
+                                        action()
+                                    })
                                 }
                             }
                         }
                     }
-                    entry<CategoryKey> { key ->
-                        CategoryPage(
-                            group = key.group,
-                            settings = rememberAppSettings(
-                                draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt },
-                                openColor = openColor, onColorOpened = { openColor = false }, onShowAll = showAll,
-                            ),
-                            onBack = { pages.removeLastOrNull() },
-                            onClose = currentOnClose,
-                            bottomInset = bottomInset,
-                            buttonHeight = currentButtonHeight,
-                        )
-                    }
-                },
-            )
-        }
+                }
+                entry<CategoryKey> { key ->
+                    CategoryPage(
+                        group = key.group,
+                        settings = rememberAppSettings(
+                            draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt },
+                            openColor = openColor, onColorOpened = { openColor = false }, onShowAll = showAll,
+                        ),
+                        onBack = { pages.removeLastOrNull() },
+                        onClose = currentOnClose,
+                    )
+                }
+            },
+        )
     }
 
     if (confirmRebuild) {

@@ -127,8 +127,8 @@ private val LocalTooltipPosition = staticCompositionLocalOf { TooltipAnchorPosit
 
 /**
  * Opens the tooltips in [content], a top bar's buttons, below them (R1.1). Above, they would reach under a
- * desktop window's title bar, and Shrimpl can't rely on being told how tall that is (found on a device,
- * 2026-12-23: a tooltip opened above its button there, although [BelowTheTopBars] measures the insets).
+ * desktop window's title bar, and Shrimpl can't rely on being told how tall that is: on a device a tooltip opened
+ * above its button there, although [BelowTheTopBars] measures the insets.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

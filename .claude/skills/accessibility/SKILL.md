@@ -30,7 +30,7 @@ in `.claude/references/claude-android-ninja/` (Apache 2.0; kept current by
 - Colors come from the theme and `ui/common/Notice.kt`; check contrast (4.5:1 text, 3:1 large text and
   icons) whenever a palette changes, in light and dark themes.
 - The template (AndroidX Views) and its WebView: the reference is Compose-only, so use Android's View
-  accessibility guidance for the template's own controls (dialogs, snackbars, shortcuts). The web
+  accessibility guidance for the template's own controls (dialogs, messages, shortcuts). The web
   page's own accessibility belongs to the site; the template must not get in its way (zoom, font scale,
   TalkBack in the WebView).
 

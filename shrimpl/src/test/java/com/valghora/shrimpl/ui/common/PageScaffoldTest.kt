@@ -1,0 +1,178 @@
+package com.valghora.shrimpl.ui.common
+
+import android.graphics.Insets
+import android.view.KeyEvent
+import android.view.WindowInsets
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import com.valghora.shrimpl.R
+import com.valghora.shrimpl.data.ThemeSetting
+import com.valghora.shrimpl.ui.TestApps
+import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.theme.ShrimplTheme
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * What floats over a page (docs/SHRIMPL_SPEC.md R1.3, R1.7): its last setting and the one with keyboard focus stay clear of
+ * a message, both stay above the on-screen keyboard, and focus stays on the page when a message goes.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w420dp-h900dp")
+class PageScaffoldTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private lateinit var scenario: ActivityScenario<ComponentActivity>
+
+    private val messages = MessageState()
+
+    @After
+    fun tearDown() = scenario.close()
+
+    /** A page of twenty items of 100 dp, each to select, with a button or without, and beside a list if [inPane]. */
+    private fun show(button: Boolean, inPane: Boolean = false) {
+        // Settings take keyboard focus only out of touch mode, which a window is in from its start.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        scenario = ActivityScenario.launch(ComponentActivity::class.java)
+        scenario.onActivity {
+            it.setContent {
+                ShrimplTheme(ThemeSetting.DARK) {
+                    Row {
+                        if (inPane) TextButton(onClick = {}, Modifier.width(300.dp)) { Text(LIST) }
+                        CompositionLocalProvider(LocalInPane provides inPane) {
+                            PageScaffold(messages, topBar = {}, buttons = { if (button) Button(onClick = {}) { Text(BUTTON) } }) {
+                                FormColumnLayout(fades = button) {
+                                    repeat(20) { TextButton(onClick = {}, Modifier.fillMaxWidth().height(100.dp).testTag("$it")) { Text("Item $it") } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun showError() {
+        compose.runOnIdle { messages.show(AppMessage.error(ERROR)) }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+    }
+
+    private fun bounds(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot()
+
+    /** The top of the message's card, whose text is 12 dp under it. */
+    private fun cardTop() = bounds(ERROR).top - 12.dp
+
+    private fun scrollToTheEnd() {
+        compose.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+        compose.waitForIdle()
+    }
+
+    private fun assertTheLastItemEndsClear() {
+        showError()
+        scrollToTheEnd()
+        val last = compose.onNodeWithTag("19").getUnclippedBoundsInRoot().bottom
+        assertTrue("the last item ends at $last, under the message at ${cardTop()}", last <= cardTop())
+        val before = last
+        compose.runOnIdle { messages.clearError() }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertTrue("the room for the message stays", compose.onNodeWithTag("19").getUnclippedBoundsInRoot().bottom > before)
+    }
+
+    @Test
+    fun theLastSettingEndsClearOfAMessage() {
+        show(button = false)
+        assertTheLastItemEndsClear()
+    }
+
+    @Test
+    fun theLastSettingEndsClearOfAMessageOverAButton() {
+        show(button = true)
+        showError()
+        assertTrue("the message is over the button", bounds(ERROR).bottom < bounds(BUTTON).top)
+        assertTheLastItemEndsClear()
+    }
+
+    @Test
+    fun whatGetsFocusStopsClearOfAMessage() {
+        show(button = false)
+        showError()
+        compose.onNodeWithTag("12").requestFocus().assertIsFocused()
+        compose.waitForIdle()
+        val item = compose.onNodeWithTag("12").getUnclippedBoundsInRoot()
+        assertTrue("what has focus, at $item, is under the message at ${cardTop()}", item.bottom <= cardTop())
+    }
+
+    /** Dismiss goes with the message, and the window's first control, in the other pane, would get the focus. */
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun dismissingAMessageKeepsFocusOnThePage() {
+        show(button = false, inPane = true)
+        showError()
+        val dismiss = compose.onNodeWithText(string(R.string.action_dismiss))
+        dismiss.requestFocus().assertIsFocused()
+        scenario.onActivity { TestApps.press(it.window, KeyEvent.KEYCODE_ENTER) }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        dismiss.assertDoesNotExist()
+        val list = bounds(LIST).right.value
+        val focused = compose.onAllNodes(isFocused(), useUnmergedTree = true).fetchSemanticsNodes()
+        assertEquals("focus in the list", emptyList<Any>(), focused.filter { it.boundsInRoot.right <= list })
+    }
+
+    @Test
+    fun buttonsAndMessagesStayAboveTheKeyboard() {
+        show(button = true)
+        showError()
+        val button = bounds(BUTTON).bottom
+        val message = bounds(ERROR).bottom
+        val insets = WindowInsets.Builder().setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, KEYBOARD)).setVisible(WindowInsets.Type.ime(), true).build()
+        scenario.onActivity { it.window.decorView.dispatchApplyWindowInsets(insets) }
+        compose.waitForIdle()
+        val keyboard = KEYBOARD / compose.density.density
+        assertEquals(button.value - keyboard, bounds(BUTTON).bottom.value, 1f)
+        assertEquals(message.value - keyboard, bounds(ERROR).bottom.value, 1f)
+        scrollToTheEnd()
+        assertTrue("the last setting is under the message", compose.onNodeWithTag("19").getUnclippedBoundsInRoot().bottom <= cardTop())
+    }
+
+    private companion object {
+        const val LIST = "In the list"
+        const val BUTTON = "Save"
+        const val ERROR = "It failed"
+
+        /** In pixels, as Android gives it. */
+        const val KEYBOARD = 300
+    }
+}

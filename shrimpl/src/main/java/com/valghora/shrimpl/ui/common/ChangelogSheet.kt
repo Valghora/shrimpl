@@ -99,7 +99,7 @@ fun ChangelogSheet(releases: List<Changelog.Release>, version: String, onDone: (
                     modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 12.dp).semantics { heading() },
                 )
                 if (marked) Legend(Modifier.padding(horizontal = 8.dp).padding(bottom = 12.dp))
-                Versions(releases, version, open, scroll, Modifier.weight(1f).verticalScroll(scroll).padding(bottom = clearance))
+                Versions(releases, version, open, scroll, Modifier.weight(1f).keyboardScroll(scroll).verticalScroll(scroll).padding(bottom = clearance))
             }
         }
     }

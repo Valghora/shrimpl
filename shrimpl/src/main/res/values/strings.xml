@@ -61,6 +61,7 @@
     <string name="search_invalid_url">Enter a valid web address</string>
     <string name="search_running">Searching…</string>
     <string name="search_failed">Search failed</string>
+    <string name="create_unsearched">The search didn\'t finish, so check these settings before building</string>
     <string name="search_not_found">The site could not be found</string>
     <string name="search_denied">The site denied the request</string>
     <string name="search_unavailable">The site is unavailable</string>

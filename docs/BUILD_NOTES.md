@@ -159,7 +159,11 @@ verification metadata ("Dependency verification").
 - **Compose dropdown menus.** A `DropdownMenu` opens below its anchor and adds its `offset` to the
   anchor's bottom, so offsetting the menu put it far below a tile. App menus are anchored to an empty
   box at the pressed point, kept there after the menu closes so the menu doesn't jump as it fades out
-  (found on a device, 2026-11-02).
+  (found on a device, 2026-11-02). It anchors to its parent, so one placed beside its button in a top
+  bar's Row opened at the bar's start; the button and its menu share a Box (found on a device, 2026-11-03).
+- **WebView drops a scale set too early.** `setInitialScale` while the page is still laying out the scale
+  before it does nothing, so a web app applies one zoom at a time (docs/TEMPLATE_SPEC.md T5.7; found on
+  the emulator, 2026-12-17).
 
 ## Compose stability
 

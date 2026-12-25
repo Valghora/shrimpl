@@ -47,25 +47,28 @@ import com.valghora.shrimpl.R
 // keeps the pages in step.
 
 /**
- * A scrolling page of settings sections in the settings column, with [bottom] below them. With one pane, or
+ * A scrolling page of settings sections in the settings column. With one pane, or
  * in a pane too narrow for the column, the sections take the full width with a 16 dp margin. [scrollState]
- * is shared with the page's [PageTopBar], which collapses as the page scrolls. A page whose button floats
- * at the bottom fades out across the last [fade] of its height (R1.3).
+ * is shared with the page's [PageTopBar], which collapses as the page scrolls. It goes in a [PageScaffold]: the last
+ * section ends [bottom] above the navigation bar, or higher where the page's buttons and their fade are, or a message, and
+ * keyboard focus stays clear of them (R1.3). A page that never has buttons doesn't fade ([fades]).
  */
 @Composable
 fun FormColumnLayout(
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
     bottom: Dp = 32.dp,
-    fade: Dp = 0.dp,
+    fades: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val inPane = LocalInPane.current
+    val room = LocalPageRoom.current
+    val fade = if (fades) pageFade(room) else 0.dp
     BoxWithConstraints(modifier.fillMaxSize()) {
         val column = formColumn(maxWidth, inPane)
         val margin = if (inPane) FULL_WIDTH_MARGIN else onePaneMargin(maxWidth)
         val usual = LocalBringIntoViewSpec.current
-        ScrollsClearOf(fade) {
+        ScrollsClearOf(fade, room) {
             // The scroll area fills the pane; the column inside it gets its own width (a width set after
             // fillMaxSize on the same modifier can't shrink it).
             Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
@@ -74,7 +77,7 @@ fun FormColumnLayout(
                 } else {
                     Modifier.padding(start = column.start).width(column.width)
                 }
-                Column(sections.padding(bottom = bottom)) {
+                Column(sections.endsAbove(room, maxOf(fade, bottom + room.inset))) {
                     // Only the page itself is under the button, not a row in it that scrolls sideways.
                     CompositionLocalProvider(LocalBringIntoViewSpec provides usual) { content() }
                 }
@@ -172,8 +175,7 @@ fun PageTopBar(
     // the bar recomposes only while the title is between sizes, not on every scrolled pixel.
     val distance = with(density) { COLLAPSE_DISTANCE.toPx() }
     // Invariant: only a page with one pane collapses. A pane too narrow for the column has no column
-    // either, but its bar stays put in the pane's color (found on a device, 2026-11-04: in a pane
-    // beside the list too narrow for the column, the bar took the window's color as the page scrolled).
+    // either, but its bar stays put in the pane's color (PageTopBarTest).
     val collapsing = !inPane && scroll != null
     // With one pane on a wide window the page is narrower than the window; the bar moves in with it.
     val onePaneShift = if (inPane) 0.dp else onePaneMargin(paneWidth) - FULL_WIDTH_MARGIN
@@ -210,8 +212,8 @@ private fun BackButton(onBack: () -> Unit) = TooltipIconButton(stringResource(R.
  * as the page scrolls; a bar that stays put passes 0. The bar keeps one height, so only the title
  * moves.
  *
- * Invariant: [navigation] and [actions] don't move as the bar collapses (found on a device, 2026-11-03:
- * a bar that shrank from 72 to 64 dp moved the back arrow up 4 dp).
+ * Invariant: [navigation] and [actions] don't move as the bar collapses. They are centered in it, so a bar that got
+ * shorter would move the back arrow up.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

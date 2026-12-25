@@ -7,9 +7,11 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.animation.AnimationUtils
 import android.widget.FrameLayout
 import androidx.core.animation.doOnEnd
+import androidx.core.view.ancestors
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import kotlin.math.roundToInt
@@ -21,7 +23,8 @@ import kotlin.math.roundToInt
  * animators follow.
  *
  * What it holds rests on its bottom and reaches out of it while it is lower, so its parent mustn't clip it. On its way
- * out it takes no touches or keys, and screen readers skip it.
+ * out it takes no touches or keys, and screen readers skip it. The keyboard focus goes back to where it was on the page:
+ * Android would give it to the window's first control.
  */
 open class Unfolding(context: Context) : FrameLayout(context) {
     /** What it holds, at its full height. It fades rather than this view, as Android cuts a fading view off at its edges. */
@@ -38,10 +41,38 @@ open class Unfolding(context: Context) : FrameLayout(context) {
     private var heightBefore = 0
     private var changed = 1f
 
+    /** What had the keyboard focus on the page before something here took it. */
+    private var cameFrom: View? = null
+
+    private val focusFollower = ViewTreeObserver.OnGlobalFocusChangeListener { old, new ->
+        if (old != null && new != null && around(new) === this) {
+            val other = around(old)
+            // From the message to the buttons under it, or back, it is still the same place on the page.
+            if (other !== this) cameFrom = if (other == null) old else other.cameFrom
+        }
+    }
+
     init {
         isVisible = false
         clipChildren = false
         addView(held, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        viewTreeObserver.addOnGlobalFocusChangeListener(focusFollower)
+    }
+
+    override fun onDetachedFromWindow() {
+        viewTreeObserver.removeOnGlobalFocusChangeListener(focusFollower)
+        cameFrom = null
+        super.onDetachedFromWindow()
+    }
+
+    private fun around(view: View): Unfolding? = view.ancestors.filterIsInstance<Unfolding>().firstOrNull()
+
+    private fun giveFocusBack() {
+        if (hasFocus()) cameFrom?.takeIf { it.isShown }?.requestFocus()
     }
 
     /** Comes, with what it holds. */
@@ -51,11 +82,14 @@ open class Unfolding(context: Context) : FrameLayout(context) {
 
     /** Goes, and still holds what it did. */
     fun fold() {
-        if (open) change(opens = false)
+        if (!open) return
+        giveFocusBack()
+        change(opens = false)
     }
 
     /** Comes with [view], or fades over to it from what it held if [fades]. */
     fun show(view: View, fades: Boolean) {
+        giveFocusBack()
         if (fades && open && moves()) {
             // A swipe that let it go leaves a listener that would set its transparency too.
             for (old in held.children) old.animate().setUpdateListener(null).alpha(0f).setDuration(CHANGE_MS).withEndAction { held.removeView(old) }

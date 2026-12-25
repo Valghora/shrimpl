@@ -43,12 +43,12 @@ class PageDownloadsTest {
     @Test
     fun aFileArrivesInChunksAndIsSavedWhole() {
         val downloads = downloads()
-        assertEquals(TransferEvent.Started("drawing.png"), downloads.handle(start(1, "drawing.png", "image/png")))
+        assertEquals(TransferEvent.Started(1, "drawing.png"), downloads.handle(start(1, "drawing.png", "image/png")))
         assertEquals(TransferEvent.None, downloads.handle(chunk(1, byteArrayOf(1, 2, 3))))
         assertEquals(TransferEvent.None, downloads.handle(chunk(1, byteArrayOf(4))))
         val saved = downloads.handle(end(1))
         val sink = opened.single()
-        assertEquals(TransferEvent.Saved("drawing.png", sink), saved)
+        assertEquals(TransferEvent.Saved(1, "drawing.png", sink), saved)
         assertEquals("image/png", sink.type)
         assertArrayEquals(byteArrayOf(1, 2, 3, 4), sink.bytes.toByteArray())
         assertTrue(sink.finished)
@@ -61,7 +61,7 @@ class PageDownloadsTest {
         downloads.handle(start(2, "b.txt", "text/plain"))
         downloads.handle(chunk(2, byteArrayOf(2)))
         downloads.handle(chunk(1, byteArrayOf(1)))
-        assertEquals(TransferEvent.Saved("b.txt", opened[1]), downloads.handle(end(2)))
+        assertEquals(TransferEvent.Saved(2, "b.txt", opened[1]), downloads.handle(end(2)))
         assertArrayEquals(byteArrayOf(1), opened[0].bytes.toByteArray())
     }
 
@@ -77,21 +77,21 @@ class PageDownloadsTest {
     fun thePageReportingAnErrorAbandonsTheFile() {
         val downloads = downloads()
         downloads.handle(start(1, "a.png", "image/png"))
-        assertEquals(TransferEvent.Failed("a.png"), downloads.handle("""{"t":"error","id":1}"""))
+        assertEquals(TransferEvent.Failed(1, "a.png"), downloads.handle("""{"t":"error","id":1}"""))
         assertEquals(1, opened.single().abandoned)
         // An error before the file started (the page couldn't read it) still names it.
-        assertEquals(TransferEvent.Failed("b.svg"), downloads.handle("""{"t":"error","id":2,"name":"b","type":"image/svg+xml"}"""))
+        assertEquals(TransferEvent.Failed(2, "b.svg"), downloads.handle("""{"t":"error","id":2,"name":"b","type":"image/svg+xml"}"""))
     }
 
     @Test
     fun aFailedWriteOrFinishAbandonsTheFile() {
         val writes = downloads(failOn = "write")
         writes.handle(start(1, "a.png", "image/png"))
-        assertEquals(TransferEvent.Failed("a.png"), writes.handle(chunk(1, byteArrayOf(1))))
+        assertEquals(TransferEvent.Failed(1, "a.png"), writes.handle(chunk(1, byteArrayOf(1))))
         assertEquals(TransferEvent.None, writes.handle(end(1)))
         val finishes = downloads(failOn = "finish")
         finishes.handle(start(1, "b.png", "image/png"))
-        assertEquals(TransferEvent.Failed("b.png"), finishes.handle(end(1)))
+        assertEquals(TransferEvent.Failed(1, "b.png"), finishes.handle(end(1)))
         assertEquals(listOf(1, 1), opened.map { it.abandoned })
     }
 
@@ -99,13 +99,13 @@ class PageDownloadsTest {
     fun badDataAbandonsTheFile() {
         val downloads = downloads()
         downloads.handle(start(1, "a.png", "image/png"))
-        assertEquals(TransferEvent.Failed("a.png"), downloads.handle("""{"t":"chunk","id":1,"data":"%%%"}"""))
+        assertEquals(TransferEvent.Failed(1, "a.png"), downloads.handle("""{"t":"chunk","id":1,"data":"%%%"}"""))
         assertEquals(1, opened.single().abandoned)
     }
 
     @Test
     fun aSinkThatCannotOpenFailsAtOnce() {
-        assertEquals(TransferEvent.Failed("a.png"), downloads(refuse = true).handle(start(1, "a.png", "image/png")))
+        assertEquals(TransferEvent.Failed(1, "a.png"), downloads(refuse = true).handle(start(1, "a.png", "image/png")))
     }
 
     @Test

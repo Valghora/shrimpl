@@ -158,7 +158,11 @@ binary translation) on any device.
     - A sheet, popup or dialog as tall as its contents has them under the contents, which scroll once
       the window is too short for them, and then fade out over the same 56 dp, at most a quarter of
       their height, until their end.
-    - What gets keyboard focus scrolls clear of the fade.
+    - What gets keyboard focus scrolls clear of the fade, or of a message over the buttons (R1.7).
+    - Buttons and messages stay above the on-screen keyboard.
+  - The keyboard scrolls contents that have nothing to select, such as the apps of a build (R3.4) or the
+    Changelog. While there is more than fits, the contents themselves are a stop for Tab, where the arrow keys
+    scroll them. Page Up, Page Down, Home and End scroll them from there and from a control in them.
     - The button that carries on is last. It is filled on a page and in a sheet, and a text button in
       a popup and a dialog. Buttons that don't fit on a line go on to the next.
   - A sheet that asks something has Cancel at the bottom end, as its popup does, though a swipe
@@ -230,6 +234,8 @@ binary translation) on any device.
   - Any of them goes when swiped left or right, as a notice does (R3.3), which selects none of its
     buttons, and screen readers can dismiss it. It fades as it comes and goes, and where something is
     below or above it, as in the custom icon picker, that slides into its place.
+  - It hides nothing for long: while one shows, the end of the page scrolls clear of it. When it goes with the
+    keyboard focus on its button, the focus stays on the page, or in the sheet or popup, it was over.
   - One shows at a time, the newest: the one before it doesn't come back.
   - Screen readers hear it as it appears (a polite live region), an error with "Error" before it, as only
     its icon and color say so on screen. They hear a notice (R3.3) that appears the same way, once.

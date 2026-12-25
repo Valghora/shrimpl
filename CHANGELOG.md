@@ -86,6 +86,20 @@
 - An app's own Settings, menus and messages turn dark or light with the device while the app is open. Update your apps to get this.
 - Screen readers say when a message is about an error.
 - Screen readers say when a message in one of your apps is about an error. Update your apps to get this.
+- Rebuild or Fix from the menu of an app's edit page keeps your unsaved changes.
+- Create app keeps your settings when a build fails or is canceled.
+- Shrimpl keeps to the system installer you picked after you allow it to install apps.
+- Cancel no longer leaves out an app that Android had already started to install.
+- Fix makes sure that Shrimpl may install apps before it uninstalls anything.
+- Update all and Fix all offer the system installer when Shizuku or Root can't be used.
+- A message no longer covers the last settings of a page.
+- Buttons and messages stay above the on-screen keyboard.
+- The keyboard scrolls long lists of apps and the Changelog.
+- Dismissing a message with the keyboard keeps your place on the page.
+- An app that saves a file while it is out of sight says so once you return to it. Update your apps to get this.
+- Two saved files with the same name each get a notification in your apps. Update your apps to get this.
+- Dismissing a message with the keyboard keeps your place in your apps. Update your apps to get this.
+- An error in an app's Settings stays until you dismiss it, also after you close Settings. Update your apps to get this.
 - Esc closes the sheets that open from the bottom in small windows.
 - Screen readers say the hint on how to open an app's Settings. Update your apps to get this.
 

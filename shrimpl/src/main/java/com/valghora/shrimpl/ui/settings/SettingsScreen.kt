@@ -7,8 +7,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -16,7 +14,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,8 +46,8 @@ import com.valghora.shrimpl.ui.common.BadgeColors
 import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.DropdownItem
 import com.valghora.shrimpl.ui.common.FormColumnLayout
-import com.valghora.shrimpl.ui.common.MessageHost
 import com.valghora.shrimpl.ui.common.NavigationItem
+import com.valghora.shrimpl.ui.common.PageScaffold
 import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.SettingsSection
@@ -92,143 +89,135 @@ fun SettingsScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackup: () -> U
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoreUri = uri }
 
     // The same column, title and top bar layout as an app's settings page (R2.5, R3.5).
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val paneWidth = maxWidth
-        val scroll = rememberScrollState()
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.surface,
-            topBar = {
-                PageTopBar(
-                    title = stringResource(R.string.settings_title),
-                    paneWidth = paneWidth,
-                    scroll = scroll,
-                    onBack = onBack,
-                    onClose = onClose,
-                    lastIconHalfWidth = BACKUP_ICON_HALF_WIDTH,
-                    actions = { BackupButton(onBackup) },
+    val scroll = rememberScrollState()
+    PageScaffold(
+        model.messages,
+        topBar = { paneWidth ->
+            PageTopBar(
+                title = stringResource(R.string.settings_title),
+                paneWidth = paneWidth,
+                scroll = scroll,
+                onBack = onBack,
+                onClose = onClose,
+                lastIconHalfWidth = BACKUP_ICON_HALF_WIDTH,
+                actions = { BackupButton(onBackup) },
+            )
+        },
+    ) { padding ->
+        FormColumnLayout(Modifier.padding(padding.withoutBottom()), scroll, fades = false) {
+            SettingsSection(stringResource(R.string.settings_appearance), R.drawable.ic_section_appearance) {
+                DropdownItem(
+                    stringResource(R.string.theme_mode),
+                    theme,
+                    listOf(
+                        ThemeSetting.SYSTEM to stringResource(R.string.theme_system),
+                        ThemeSetting.LIGHT to stringResource(R.string.theme_light),
+                        ThemeSetting.DARK to stringResource(R.string.theme_dark),
+                    ),
+                    model::setTheme,
+                    summary = stringResource(
+                        when (theme) {
+                            ThemeSetting.SYSTEM -> R.string.theme_system_detail
+                            ThemeSetting.DARK -> R.string.theme_dark_detail
+                            ThemeSetting.LIGHT -> R.string.theme_light_detail
+                        },
+                    ),
                 )
-            },
-            snackbarHost = { MessageHost(model.messages) },
-        ) { padding ->
-            FormColumnLayout(
-                Modifier.padding(padding.withoutBottom()),
-                scrollState = scroll,
-                bottom = 32.dp + padding.calculateBottomPadding(),
-            ) {
-                SettingsSection(stringResource(R.string.settings_appearance), R.drawable.ic_section_appearance) {
-                    DropdownItem(
-                        stringResource(R.string.theme_mode),
-                        theme,
-                        listOf(
-                            ThemeSetting.SYSTEM to stringResource(R.string.theme_system),
-                            ThemeSetting.LIGHT to stringResource(R.string.theme_light),
-                            ThemeSetting.DARK to stringResource(R.string.theme_dark),
-                        ),
-                        model::setTheme,
-                        summary = stringResource(
-                            when (theme) {
-                                ThemeSetting.SYSTEM -> R.string.theme_system_detail
-                                ThemeSetting.DARK -> R.string.theme_dark_detail
-                                ThemeSetting.LIGHT -> R.string.theme_light_detail
-                            },
-                        ),
-                    )
-                    DropdownItem(
-                        stringResource(R.string.badge_theme),
-                        badgeTheme,
-                        listOf(
-                            BadgeTheme.SHRIMPL to stringResource(R.string.badge_theme_shrimpl),
-                            BadgeTheme.HARMONY to stringResource(R.string.badge_theme_harmony),
-                            BadgeTheme.MONO to stringResource(R.string.badge_theme_mono),
-                        ),
-                        model::setBadgeTheme,
-                        summary = stringResource(
-                            when (badgeTheme) {
-                                BadgeTheme.SHRIMPL -> R.string.badge_theme_shrimpl_detail
-                                BadgeTheme.HARMONY -> R.string.badge_theme_harmony_detail
-                                BadgeTheme.MONO -> R.string.badge_theme_mono_detail
-                            },
-                        ),
-                    )
-                    SettingsItem(
-                        stringResource(R.string.app_icon),
-                        summary = stringResource(appIcon.label),
-                        onClick = { pickingIcon = true },
-                        trailing = { AppIconImage(appIcon, APP_ICON_PREVIEW) },
-                    )
-                }
+                DropdownItem(
+                    stringResource(R.string.badge_theme),
+                    badgeTheme,
+                    listOf(
+                        BadgeTheme.SHRIMPL to stringResource(R.string.badge_theme_shrimpl),
+                        BadgeTheme.HARMONY to stringResource(R.string.badge_theme_harmony),
+                        BadgeTheme.MONO to stringResource(R.string.badge_theme_mono),
+                    ),
+                    model::setBadgeTheme,
+                    summary = stringResource(
+                        when (badgeTheme) {
+                            BadgeTheme.SHRIMPL -> R.string.badge_theme_shrimpl_detail
+                            BadgeTheme.HARMONY -> R.string.badge_theme_harmony_detail
+                            BadgeTheme.MONO -> R.string.badge_theme_mono_detail
+                        },
+                    ),
+                )
+                SettingsItem(
+                    stringResource(R.string.app_icon),
+                    summary = stringResource(appIcon.label),
+                    onClick = { pickingIcon = true },
+                    trailing = { AppIconImage(appIcon, APP_ICON_PREVIEW) },
+                )
+            }
 
-                // R6.2, R12.8: a build with only the system installer has nothing to choose.
-                if (model.installMethods.size > 1) {
-                    SettingsSection(stringResource(R.string.settings_install), R.drawable.ic_section_install) {
-                        DropdownItem(
-                            stringResource(R.string.install_method),
-                            method,
-                            model.installMethods.map { it to stringResource(methodLabel(it)) },
-                            model::selectMethod,
-                            summary = stringResource(methodDetail(method)),
-                        )
-                        when (method) {
-                            InstallMethod.SESSION -> Unit
-                            InstallMethod.SHEVERY -> AccessItem(R.string.request_shevery, R.string.request_shevery_detail, R.string.request_shevery_failed, model.access(method)) {
-                                model.requestAccess(InstallMethod.SHEVERY)
-                            }
-                            InstallMethod.ROOT -> AccessItem(R.string.request_root, null, R.string.request_root_failed, model.access(method)) {
-                                model.requestAccess(InstallMethod.ROOT)
-                            }
+            // R6.2, R12.8: a build with only the system installer has nothing to choose.
+            if (model.installMethods.size > 1) {
+                SettingsSection(stringResource(R.string.settings_install), R.drawable.ic_section_install) {
+                    DropdownItem(
+                        stringResource(R.string.install_method),
+                        method,
+                        model.installMethods.map { it to stringResource(methodLabel(it)) },
+                        model::selectMethod,
+                        summary = stringResource(methodDetail(method)),
+                    )
+                    when (method) {
+                        InstallMethod.SESSION -> Unit
+                        InstallMethod.SHEVERY -> AccessItem(R.string.request_shevery, R.string.request_shevery_detail, R.string.request_shevery_failed, model.access(method)) {
+                            model.requestAccess(InstallMethod.SHEVERY)
+                        }
+                        InstallMethod.ROOT -> AccessItem(R.string.request_root, null, R.string.request_root_failed, model.access(method)) {
+                            model.requestAccess(InstallMethod.ROOT)
                         }
                     }
                 }
-
-                SettingsSection(stringResource(R.string.section_browser), R.drawable.ic_section_behavior) {
-                    DropdownItem(
-                        stringResource(R.string.click_action),
-                        clickAction,
-                        listOf(
-                            ClickAction.OPEN to stringResource(R.string.action_open),
-                            ClickAction.EDIT to stringResource(R.string.action_edit),
-                        ),
-                        model::setClickAction,
-                        summary = stringResource(
-                            when (clickAction) {
-                                ClickAction.OPEN -> R.string.click_action_open_detail
-                                ClickAction.EDIT -> R.string.click_action_edit_detail
-                            },
-                        ),
-                    )
-                    SwitchItem(
-                        stringResource(R.string.resolve_on_tap),
-                        resolveOnTap,
-                        model::setResolveOnTap,
-                        summary = stringResource(R.string.resolve_on_tap_detail),
-                    )
-                    SwitchItem(
-                        stringResource(R.string.haptic_feedback),
-                        hapticFeedback,
-                        model::setHapticFeedback,
-                        summary = stringResource(R.string.haptic_feedback_detail),
-                    )
-                }
-
-                SettingsSection(stringResource(R.string.settings_signing), R.drawable.ic_section_signing) {
-                    // R5.4: the SHA-256 fingerprint of the key's certificate, with a copy button.
-                    SettingsItem(
-                        stringResource(R.string.signing_key),
-                        summary = if (fingerprint == null) stringResource(R.string.signing_none) else null,
-                        trailing = fingerprint?.let { value ->
-                            {
-                                TooltipIconButton(stringResource(R.string.action_copy_fingerprint), { copyFingerprint(context, value) }) {
-                                    Icon(CopyIcon, contentDescription = stringResource(R.string.action_copy_fingerprint))
-                                }
-                            }
-                        },
-                    )
-                    NavigationItem(stringResource(R.string.action_export_key), { askExportPassword = true }, enabled = fingerprint != null)
-                    NavigationItem(stringResource(R.string.action_restore_key), { openFile.launch(arrayOf(PKCS12_TYPE, "application/octet-stream"), onNoApp = model::noPicker) })
-                }
-
-                AboutSection(model)
             }
+
+            SettingsSection(stringResource(R.string.section_browser), R.drawable.ic_section_behavior) {
+                DropdownItem(
+                    stringResource(R.string.click_action),
+                    clickAction,
+                    listOf(
+                        ClickAction.OPEN to stringResource(R.string.action_open),
+                        ClickAction.EDIT to stringResource(R.string.action_edit),
+                    ),
+                    model::setClickAction,
+                    summary = stringResource(
+                        when (clickAction) {
+                            ClickAction.OPEN -> R.string.click_action_open_detail
+                            ClickAction.EDIT -> R.string.click_action_edit_detail
+                        },
+                    ),
+                )
+                SwitchItem(
+                    stringResource(R.string.resolve_on_tap),
+                    resolveOnTap,
+                    model::setResolveOnTap,
+                    summary = stringResource(R.string.resolve_on_tap_detail),
+                )
+                SwitchItem(
+                    stringResource(R.string.haptic_feedback),
+                    hapticFeedback,
+                    model::setHapticFeedback,
+                    summary = stringResource(R.string.haptic_feedback_detail),
+                )
+            }
+
+            SettingsSection(stringResource(R.string.settings_signing), R.drawable.ic_section_signing) {
+                // R5.4: the SHA-256 fingerprint of the key's certificate, with a copy button.
+                SettingsItem(
+                    stringResource(R.string.signing_key),
+                    summary = if (fingerprint == null) stringResource(R.string.signing_none) else null,
+                    trailing = fingerprint?.let { value ->
+                        {
+                            TooltipIconButton(stringResource(R.string.action_copy_fingerprint), { copyFingerprint(context, value) }) {
+                                Icon(CopyIcon, contentDescription = stringResource(R.string.action_copy_fingerprint))
+                            }
+                        }
+                    },
+                )
+                NavigationItem(stringResource(R.string.action_export_key), { askExportPassword = true }, enabled = fingerprint != null)
+                NavigationItem(stringResource(R.string.action_restore_key), { openFile.launch(arrayOf(PKCS12_TYPE, "application/octet-stream"), onNoApp = model::noPicker) })
+            }
+
+            AboutSection(model)
         }
     }
 

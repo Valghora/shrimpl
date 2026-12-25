@@ -69,7 +69,7 @@ class BottomFadeTest {
 
     @Test
     fun aFocusedSettingStopsAtTheFade() {
-        compose.setContent { ShrimplTheme(ThemeSetting.DARK) { FormColumnLayout(bottom = 128.dp, fade = 128.dp) { Items() } } }
+        compose.setContent { ShrimplTheme(ThemeSetting.DARK) { CompositionLocalProvider(LocalPageRoom provides PageRoom(buttonHeight = 56.dp)) { FormColumnLayout { Items() } } } }
         focusItem()
         assertEquals(900f - 128f, compose.onNodeWithTag(ITEM).getUnclippedBoundsInRoot().bottom.value, 1f)
     }
@@ -79,7 +79,7 @@ class BottomFadeTest {
     fun aFocusedSettingBesideTheListStopsAtTheFadeToo() {
         compose.setContent {
             ShrimplTheme(ThemeSetting.DARK) {
-                CompositionLocalProvider(LocalInPane provides true) { FormColumnLayout(bottom = 128.dp, fade = 128.dp) { Items() } }
+                CompositionLocalProvider(LocalInPane provides true) { CompositionLocalProvider(LocalPageRoom provides PageRoom(buttonHeight = 56.dp)) { FormColumnLayout { Items() } } }
             }
         }
         focusItem()

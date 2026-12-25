@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.webapp
 
+import android.Manifest
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -12,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.descendants
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,6 +25,7 @@ import com.google.android.material.shape.MaterialShapeDrawable
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -33,6 +36,10 @@ class MessageCardTest {
     private val context = instrumentation.targetContext
     private val device = UiDevice.getInstance(instrumentation)
     private val dismiss get() = context.getString(R.string.action_dismiss)
+
+    /** Allowed before a window opens: Android's question (T7.5) would take the keys. */
+    @Before
+    fun allowNotifications() = instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
 
     /** A host of its own over the app's window, whose messages the test alone decides. */
     private fun withHost(block: (ActivityScenario<MainActivity>, MessageHost) -> Unit) = ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -137,6 +144,82 @@ class MessageCardTest {
         val text = instrumentation.uiAutomation.rootInActiveWindow.findAccessibilityNodeInfosByText("It can be undone").single()
         assertTrue("it offers no Dismiss", text.performAction(AccessibilityNodeInfo.ACTION_DISMISS))
         assertTrue("it stayed", device.wait(Until.gone(By.text("It can be undone")), 3_000))
+    }
+
+    /**
+     * With the button that had it gone, the keyboard focus goes back to what had it before, not to the window's first
+     * control, also when a message from the message's own button takes its place.
+     */
+    @Test
+    fun theKeyboardFocusGoesBackWhereItWas() {
+        instrumentation.setInTouchMode(false)
+        try {
+            withHost { scenario, host ->
+                lateinit var last: View
+                scenario.onActivity { activity ->
+                    (host.view.parent as ViewGroup).removeView(host.view)
+                    val column = LinearLayout(activity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.BOTTOM
+                        for (name in listOf("First", "Last")) addView(MaterialButton(activity).apply { text = name }.also { last = it })
+                        addView(host.view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+                    }
+                    activity.addContentView(column, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                }
+                awaitUntil("the window to leave touch mode", 10_000) { !last.isInTouchMode }
+                val another = AppMessage("It came after", MessageTone.INFO)
+                for (message in listOf(AppMessage("It failed", MessageTone.ERROR), AppMessage("It goes on", MessageTone.INFO, R.string.action_open) { host.show(another) })) {
+                    scenario.onActivity { host.show(message) }
+                    assertTrue("it doesn't show", awaitText(message.text))
+                    instrumentation.runOnMainSync {
+                        assertTrue(last.requestFocus())
+                        assertTrue(host.view.descendants.first { it is MaterialButton && it.isShown }.requestFocus())
+                    }
+                    device.pressEnter()
+                    assertTrue("it stayed", device.wait(Until.gone(By.text(message.text)), 5_000))
+                    scenario.onActivity { assertTrue("the focus is on ${it.currentFocus}", last.isFocused) }
+                }
+            }
+        } finally {
+            instrumentation.resetInTouchMode()
+        }
+    }
+
+    /** What there is to say while the window is hidden waits, however long that is: over other apps nothing of it shows. */
+    @Test
+    fun aMessageForAHiddenWindowShowsOnceItIsBack() = ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        PageDriver(scenario).loadTestPage()
+        scenario.moveToState(Lifecycle.State.CREATED)
+        lateinit var activity: MainActivity
+        scenario.onActivity { activity = it }
+        instrumentation.runOnMainSync { activity.tell(AppMessage("It was saved", MessageTone.SUCCESS)) }
+        Thread.sleep(5_000)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        assertTrue("it went unseen", awaitText("It was saved"))
+        assertTrue("it stayed", device.wait(Until.gone(By.text("It was saved")), 15_000))
+    }
+
+    /** An error App options show stays over the page once they close, and goes back with them. */
+    @Test
+    fun anErrorOutlivesAppOptions() = ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        PageDriver(scenario).loadTestPage()
+        openAppOptions(scenario)
+        scenario.onActivity { it.tell(AppMessage("It failed", MessageTone.ERROR)) }
+        assertTrue("App options don't show it", awaitText("It failed"))
+        fun overThePage(): Boolean {
+            var there = false
+            scenario.onActivity { activity -> there = activity.window.decorView.let { it as ViewGroup }.descendants.any { it is TextView && it.isShown && it.text.toString() == "It failed" } }
+            return there
+        }
+        closeAppOptions(scenario)
+        awaitUntil("it over the page", 5_000, ::overThePage)
+        openAppOptions(scenario)
+        awaitUntil("it to leave the page", 5_000) { !overThePage() }
+        assertTrue("App options don't show it again", awaitText("It failed"))
+        tapText(dismiss)
+        assertTrue("Dismiss didn't take it away", device.wait(Until.gone(By.text("It failed")), 5_000))
+        closeAppOptions(scenario)
+        assertFalse("it came back", awaitText("It failed", timeoutMs = 1_000))
     }
 
     /** What is over a message slides down into its place rather than jumping. */

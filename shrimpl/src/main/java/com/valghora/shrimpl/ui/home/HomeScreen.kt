@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,7 +40,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,7 +48,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -74,11 +70,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -94,6 +88,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -108,6 +103,8 @@ import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.ui.common.DialogBody
+import com.valghora.shrimpl.ui.common.LocalPageRoom
+import com.valghora.shrimpl.ui.common.PageScaffold
 import com.valghora.shrimpl.ui.common.buttonFade
 import com.valghora.shrimpl.ui.common.ScrollsClearOf
 import com.valghora.shrimpl.ui.common.UninstallDialog
@@ -127,7 +124,6 @@ import com.valghora.shrimpl.ui.common.LargeTitleBar
 import com.valghora.shrimpl.ui.common.LocalInPane
 import com.valghora.shrimpl.ui.common.MainActionButton
 import com.valghora.shrimpl.ui.common.NEW_APP_BUTTON_HEIGHT
-import com.valghora.shrimpl.ui.common.MessageHost
 import com.valghora.shrimpl.ui.common.NewWebAppButton
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.NoticeCard
@@ -186,7 +182,6 @@ fun HomeScreen(
     var confirmUpdateAll by rememberSaveable { mutableStateOf(false) }
     var confirmUninstall by rememberSaveable { mutableStateOf<String?>(null) }
     val inPane = LocalInPane.current
-    var buttonsHeight by remember { mutableIntStateOf(0) }
     // R2.1: with one pane the large title shrinks to the usual bar size as the list scrolls, as on the
     // settings pages; beside the detail pane it stays put while the list scrolls under it.
     val grid = rememberLazyGridState()
@@ -211,8 +206,8 @@ fun HomeScreen(
     LaunchedEffect(records, buildRunning) { if (!buildRunning) model.refresh() }
     // R2.5: the Badge theme colors every status badge and row button below (badgeColors).
     CompositionLocalProvider(LocalBadgeTheme provides badgeTheme) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.surface,
+        PageScaffold(
+            model.messages,
             topBar = {
                 LargeTitleBar(
                     title = stringResource(R.string.home_title),
@@ -231,9 +226,10 @@ fun HomeScreen(
                     },
                 )
             },
-            floatingActionButton = {
+            showsShared = true,
+            buttons = {
                 HomeFabColumn(
-                    Modifier.onSizeChanged { buttonsHeight = it.height },
+                    Modifier,
                     fixAll = toFix.size >= 2,
                     updateAll = outdated.size >= 2,
                     showCreateButton = showCreateButton,
@@ -242,7 +238,6 @@ fun HomeScreen(
                     onCreate = onCreate,
                 )
             },
-            snackbarHost = { MessageHost(model.messages, showsShared = true) },
         ) { padding ->
             // Above the apps, or the empty state.
             val updateCard: @Composable (Modifier) -> Unit = { modifier ->
@@ -264,9 +259,8 @@ fun HomeScreen(
                 // group in name order.
                 val (present, absent) = apps.byInstalled
                 // R1.3: the apps fade out under the buttons and end above the fade.
-                val fade = pageFade(with(density) { buttonsHeight.toDp() }, padding.calculateBottomPadding())
                 HomeGrid(
-                    fade = fade,
+                    fade = pageFade(),
                     state = grid,
                     padding = padding,
                     tiles = tiles,
@@ -355,7 +349,6 @@ private fun HomeGrid(
     notices: LazyGridScope.(spacing: PaddingValues) -> Unit,
     item: @Composable (WebAppRecord) -> Unit,
 ) {
-    val layoutDirection = LocalLayoutDirection.current
     // Tiles sit 12 dp in from the sides; rows run edge to edge with their own inset.
     val gridInset = if (tiles) TILE_INSET else 0.dp
     // The space between tiles is each tile's own, and a notice's is the notice's: the grid's own would stay until a
@@ -370,19 +363,25 @@ private fun HomeGrid(
         if (first != lastFirst[0] && !state.canScrollBackward) state.requestScrollToItem(0)
         lastFirst[0] = first
     }
+    // The sides keep clear of a side navigation bar or camera cutout (landscape phones), and
+    // the bottom leaves room so the last card can scroll clear of the floating buttons and a message over them.
+    val room = LocalPageRoom.current
+    val density = LocalDensity.current
+    val least = if (fade > 0.dp) fade else NO_BUTTONS_END
+    val around = remember(padding, gridInset, gap, room, least, density) {
+        object : PaddingValues {
+            override fun calculateLeftPadding(layoutDirection: LayoutDirection) = padding.calculateLeftPadding(layoutDirection) + gridInset
+            override fun calculateRightPadding(layoutDirection: LayoutDirection) = padding.calculateRightPadding(layoutDirection) + gridInset
+            override fun calculateTopPadding() = padding.calculateTopPadding() + 8.dp
+            override fun calculateBottomPadding() = maxOf(least, with(density) { room.underMessage(density).toDp() }) - gap
+        }
+    }
     Box(Modifier.fillMaxSize()) {
-        ScrollsClearOf(fade) {
+        ScrollsClearOf(fade, room) {
             LazyVerticalGrid(
                 state = state,
                 columns = GridCells.Adaptive(if (!tiles) MIN_CELL_WIDTH else if (mediumWidth) WIDE_MIN_TILE_WIDTH else MIN_TILE_WIDTH),
-                // The sides keep clear of a side navigation bar or camera cutout (landscape phones), and
-                // the bottom leaves room so the last card can scroll clear of the floating buttons.
-                contentPadding = PaddingValues(
-                    start = padding.calculateStartPadding(layoutDirection) + gridInset,
-                    top = padding.calculateTopPadding() + 8.dp,
-                    end = padding.calculateEndPadding(layoutDirection) + gridInset,
-                    bottom = (if (fade > 0.dp) fade else 168.dp) - gap,
-                ),
+                contentPadding = around,
                 horizontalArrangement = Arrangement.spacedBy(GRID_GAP),
             ) {
                 notices(PaddingValues(start = 16.dp - gridInset, end = 16.dp - gridInset, top = 8.dp, bottom = 8.dp + gap))
@@ -683,7 +682,7 @@ private fun AppTile(
         }
         // With a larger font size a name may take a second line (R2.6); every tile then keeps two lines'
         // height so the tiles in a line match. Trimming the outer line spacing makes the space under the
-        // name look like the 16 dp above the icon (found on a device, 2026-11-23).
+        // name look like the 16 dp above the icon (TileNameTest).
         val nameStyle = MaterialTheme.typography.bodyMedium.copy(
             lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
         )
@@ -753,8 +752,6 @@ private val GRID_GAP = 8.dp
 /** The space under a tile. */
 private val TILE_GAP = 8.dp
 
-
-
 /**
  * A tile's status badge (R2.6): 28 dp across with a 2 dp ring, large enough that its symbol reads at a
  * glance, overhanging the icon's corner by a quarter of its size so it covers little of the icon.
@@ -769,6 +766,9 @@ private val ROW_INSET = 4.dp
 
 /** The narrowest a web app item gets before the grid drops a column. */
 private val MIN_CELL_WIDTH = 360.dp
+
+/** The space under the last app beside a page whose button is New app's: the list has none, and doesn't fade. */
+private val NO_BUTTONS_END = 168.dp
 
 /** The space Scaffold leaves between the floating action button and the bottom of the content. */
 private val FAB_MARGIN = 16.dp

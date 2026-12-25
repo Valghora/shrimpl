@@ -26,7 +26,10 @@ class PressMenuBridge(
         /** The app's: nothing else shows one. */
         APP,
 
-        /** Android's, if it shows one: the press is on selected text or in a text field. */
+        /** Android's: a finger selected text, for which its menu always opens, however long a slow device takes. */
+        SELECTION,
+
+        /** Android's, if it shows one: the press is in a text field, or a mouse's or a key's on selected text. */
         TEXT,
 
         /** The site's: it showed something of its own, or draws the page itself. */
@@ -74,10 +77,16 @@ class PressMenuBridge(
     [[-12, -12], [12, -12], [-12, 12], [12, 12]].forEach(function (d) { seen.push(document.elementFromPoint(x + d[0], y + d[1])); });
     return seen;
   }
+  // Whether the selection is where the press is, not left from before somewhere else.
+  function at(selection, x, y) {
+    return Array.from(selection.getRangeAt(0).getClientRects()).some(function (r) {
+      return x > r.left - 24 && x < r.right + 24 && y > r.top - 24 && y < r.bottom + 24;
+    });
+  }
   // From the press itself: a site may open its menu from a timer, before the contextmenu event.
   var before = null;
   window.addEventListener('pointerdown', function (event) {
-    before = { x: event.clientX, y: event.clientY, seen: look(event.clientX, event.clientY) };
+    before = { x: event.clientX, y: event.clientY, touch: event.pointerType !== 'mouse', seen: look(event.clientX, event.clientY) };
   }, true);
   window.addEventListener('contextmenu', function (event) {
     var x = event.clientX, y = event.clientY, target = event.target;
@@ -95,8 +104,11 @@ class PressMenuBridge(
         }, 300);
         return;
       }
+      var field = target && target.closest && target.closest(FIELD);
       var selection = getSelection();
-      if (within(FIELD) || (selection && !selection.isCollapsed)) return answer('TEXT');
+      var selected = selection && !selection.isCollapsed;
+      if (start.touch && (field ? selected || field.selectionStart !== field.selectionEnd : selected && at(selection, x, y))) return answer('SELECTION');
+      if (field || selected) return answer('TEXT');
       // Android opens the menu of a link or image itself, unless it finds nothing to offer for it.
       if (within('a[href], area[href], img')) setTimeout(answer, 300, 'APP'); else answer('APP');
     }, 0);

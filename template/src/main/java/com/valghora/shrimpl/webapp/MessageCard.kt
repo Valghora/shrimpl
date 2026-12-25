@@ -109,6 +109,13 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
         if (told?.tone == MessageTone.ERROR) dismiss()
     }
 
+    /** Takes [message] away, for another host to show it, if it still shows here; whether it did. */
+    fun withdraw(message: AppMessage): Boolean {
+        if (message !== told) return false
+        dismiss()
+        return true
+    }
+
     /** Gives the card there, if any, the colors of the theme as it is now. */
     fun restyle() {
         put(told ?: standing ?: return, heard = true, fades = false)

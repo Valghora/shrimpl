@@ -87,16 +87,16 @@ class MessageState {
 val LocalMessages = staticCompositionLocalOf { MessageState() }
 
 /**
- * Where a screen's Scaffold shows messages (docs/SHRIMPL_SPEC.md R1.7), at the bottom and above its floating
- * button: its [own] or [LocalMessages], whichever is newer; with two panes only the list shows the latter
+ * Where a [PageScaffold], or a sheet that covers its page, shows messages (docs/SHRIMPL_SPEC.md R1.7), at the bottom and
+ * above its buttons: its [own] or [LocalMessages], whichever is newer; with two panes only the list shows the latter
  * ([showsShared]). [focus] keeps the keyboard focus on the page when it was on the button of a message that goes.
  * [margin] is the space around the card.
  */
 @Composable
 fun MessageHost(
     own: MessageState,
+    focus: PageFocus,
     showsShared: Boolean = !LocalInPane.current,
-    focus: PageFocus? = null,
     margin: PaddingValues = PaddingValues(MESSAGE_MARGIN),
 ) {
     val shared = LocalMessages.current
@@ -132,9 +132,9 @@ fun MessageHost(
  * goes by itself has no button for it.
  */
 @Composable
-private fun MessageCard(message: AppMessage, focus: PageFocus?, margin: PaddingValues, onAway: () -> Unit, onButton: () -> Unit) {
+private fun MessageCard(message: AppMessage, focus: PageFocus, margin: PaddingValues, onAway: () -> Unit, onButton: () -> Unit) {
     var hasFocus by remember { mutableStateOf(false) }
-    val holdFocus = { if (hasFocus) focus?.hold() }
+    val holdFocus = { if (hasFocus) focus.hold() }
     val leave = {
         holdFocus()
         onAway()

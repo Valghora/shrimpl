@@ -22,16 +22,16 @@ interface PageFileSink {
     fun abandon()
 }
 
-/** What a message from the page did to its transfer (T6.15). */
+/** What a message from the page did to its transfer (T6.15), whose `id` is the page's number for it: two files can have the same name. */
 sealed interface TransferEvent<out S> {
     /** The page began sending the file, which goes under [name]. */
-    data class Started(val name: String) : TransferEvent<Nothing>
+    data class Started(val id: Int, val name: String) : TransferEvent<Nothing>
 
     /** The file is complete in [sink], under [name]. */
-    data class Saved<S>(val name: String, val sink: S) : TransferEvent<S>
+    data class Saved<S>(val id: Int, val name: String, val sink: S) : TransferEvent<S>
 
     /** The file named [name] couldn't be saved; whatever was written is gone. */
-    data class Failed(val name: String) : TransferEvent<Nothing>
+    data class Failed(val id: Int, val name: String) : TransferEvent<Nothing>
 
     /** Nothing to report yet (a chunk arrived) or the message wasn't understood. */
     data object None : TransferEvent<Nothing>
@@ -44,7 +44,7 @@ sealed interface TransferEvent<out S> {
  */
 class PageDownloads<S : PageFileSink>(private val open: (name: String, mimeType: String) -> S?) {
 
-    private class Transfer<S>(val name: String, val sink: S, var written: Long)
+    private class Transfer<S>(val id: Int, val name: String, val sink: S, var written: Long)
 
     private val transfers = mutableMapOf<Int, Transfer<S>>()
 
@@ -61,7 +61,7 @@ class PageDownloads<S : PageFileSink>(private val open: (name: String, mimeType:
             START -> start(parsed)
             CHUNK -> chunk(parsed)
             END -> end(parsed.id)
-            ERROR -> transfers.remove(parsed.id)?.let(::fail) ?: TransferEvent.Failed(fileName(parsed.name, parsed.mimeType))
+            ERROR -> transfers.remove(parsed.id)?.let(::fail) ?: TransferEvent.Failed(parsed.id, fileName(parsed.name, parsed.mimeType))
             else -> TransferEvent.None
         }
     }
@@ -69,9 +69,9 @@ class PageDownloads<S : PageFileSink>(private val open: (name: String, mimeType:
     private fun start(message: Message): TransferEvent<S> {
         transfers.remove(message.id)?.let(::fail)
         val name = fileName(message.name, message.mimeType)
-        val sink = open(name, message.mimeType.ifBlank { DEFAULT_TYPE }) ?: return TransferEvent.Failed(name)
-        transfers[message.id] = Transfer(name, sink, 0)
-        return TransferEvent.Started(name)
+        val sink = open(name, message.mimeType.ifBlank { DEFAULT_TYPE }) ?: return TransferEvent.Failed(message.id, name)
+        transfers[message.id] = Transfer(message.id, name, sink, 0)
+        return TransferEvent.Started(message.id, name)
     }
 
     private fun chunk(message: Message): TransferEvent<S> {
@@ -95,7 +95,7 @@ class PageDownloads<S : PageFileSink>(private val open: (name: String, mimeType:
         val transfer = transfers.remove(id) ?: return TransferEvent.None
         return try {
             transfer.sink.finish()
-            TransferEvent.Saved(transfer.name, transfer.sink)
+            TransferEvent.Saved(id, transfer.name, transfer.sink)
         } catch (_: IOException) {
             fail(transfer)
         }
@@ -103,7 +103,7 @@ class PageDownloads<S : PageFileSink>(private val open: (name: String, mimeType:
 
     private fun fail(transfer: Transfer<S>): TransferEvent<S> {
         transfer.sink.abandon()
-        return TransferEvent.Failed(transfer.name)
+        return TransferEvent.Failed(transfer.id, transfer.name)
     }
 
     @Serializable

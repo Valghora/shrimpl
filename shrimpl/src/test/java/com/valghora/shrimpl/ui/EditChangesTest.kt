@@ -389,6 +389,32 @@ class EditChangesTest {
         search.assertIsNotFocused()
     }
 
+    /** Types into the search as by touch: a tap puts the focus in the field, which nothing else can have then. */
+    private fun searchByTouch() {
+        openSquoosh()
+        search.performClick()
+        search.performTextReplacement(string(R.string.field_camera).lowercase())
+        search.assertIsFocused()
+    }
+
+    /** R2.3: Clear goes on with the search, so typing does too. */
+    @Test
+    fun clearWhileTypingKeepsTheFieldsFocus() {
+        searchByTouch()
+        compose.onNodeWithContentDescription(string(R.string.action_clear)).performClick()
+        compose.waitForIdle()
+        search.assertIsFocused()
+    }
+
+    /** R2.3: Back ends the search, and with the field's focus the on-screen keyboard goes too. */
+    @Test
+    fun backWhileTypingLeavesTheSearch() {
+        searchByTouch()
+        back()
+        assertTrue("the search goes on", exists(string(R.string.section_power)))
+        search.assertIsNotFocused()
+    }
+
     /** R2.3: saving with something to fix in another category opens that category, where the setting says what is wrong. */
     @Test
     fun saveOpensTheCategoryToFix() {

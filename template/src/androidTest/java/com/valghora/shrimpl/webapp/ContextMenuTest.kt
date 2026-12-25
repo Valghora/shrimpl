@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -65,6 +66,24 @@ class ContextMenuTest {
             requireNotNull(device.wait(Until.findObject(settings), 5_000)) { "no App options in the text menu" }.click()
             assertTrue("App options didn't open", device.wait(Until.hasObject(optionRow(context.getString(R.string.option_section_page))), 10_000))
             closeAppOptions(scenario)
+        }
+    }
+
+    /** The app leaves text a finger selected to Android, whose menu can take a slow device longer than the app's own waits. */
+    @Test
+    fun thePageSaysThatAFingerSelectedText() {
+        val body = "$page<input id=\"field\" value=\"Onelongwordinafield\" size=\"8\" style=\"display:block;font-size:24px\">"
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            answerPermissionPrompt("^allow$", 5_000)
+            val driver = PageDriver(scenario).also { it.loadTestPage(body) }
+            driver.js("window.AndroidPressMenu = { postMessage: said => { window.__press = JSON.parse(said).press; } }; 0")
+            for ((selector, press) in listOf("#text" to "SELECTION", "#field" to "SELECTION", "#blank" to "APP")) {
+                // Android's menu for the one before goes with its selection.
+                driver.js("window.__press = ''; getSelection().removeAllRanges(); document.activeElement.blur(); 0")
+                driver.longPress(selector)
+                driver.awaitJs("window.__press !== ''", "an answer for $selector", 5_000)
+                assertEquals(selector, press, driver.js("window.__press"))
+            }
         }
     }
 

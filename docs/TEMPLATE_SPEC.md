@@ -102,13 +102,17 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - How long it shows follows R1.7 there: 4 seconds, or 10 with a button such as Undo, and later
     where the user asked Android for more time to read or act. An error stays until its Dismiss is
     selected or until what failed is tried again, except "Fix the highlighted settings first", which
-    the settings show too.
+    the settings show too. One App options still shows as they close goes on over the page, and back with
+    them when they open again.
+  - One for a hidden window waits until the window is back, the last if there are more.
   - Any of them goes when swiped left or right (`SwipeAway`): let go of 56 dp from its place or thrown, it
     leaves, else it goes back. A swipe is the same as its Dismiss, and doesn't select another button.
     Screen readers can dismiss it too.
   - It fades as it comes and goes, and what it is over or under slides rather than jumps (`Unfolding`):
     in App options the fade behind it, the room at the page's end, and Discard and Rebuild, which come
     and go the same way. At once with the system's Remove animations.
+  - When its button goes with the keyboard focus on it, the focus goes back to what had it on the page or in
+    App options, not to the window's first control. The same goes for Discard and Rebuild (T5.13).
   - Its button, if any, is in the color of the card's icon, as is its background under a pointer, a
     press or keyboard focus. It is where Shrimpl's are (docs/SHRIMPL_SPEC.md R3.3): beside a text
     that takes at most two lines there, else in a row under it, its label ending 28 dp from the
@@ -171,7 +175,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
       the site keeps the press only if something changed. A canvas that blocks the menu always keeps
       it, as what it draws can't be compared.
   - Where the page can't answer (inside a frame, or on another site's page) the menu opens 0.6 s after the
-    press, once the finger has lifted, unless a menu is open by then.
+    press, once the finger has lifted, unless a menu is open by then. So it does in a field, or for a mouse or a
+    key on selected text, where Android's menu may not open. For text a finger selected it always does, so the
+    app's menu leaves that press to it, however long a slow device takes.
   - Drawn as Android's own menus (`ContextMenuPopup`): the theme's dynamic colors (T3.1), a 16 dp
     container on the surface container color, as wide as its longest item (112 to 280 dp), 48 dp
     items with 12 dp rounded highlights and a Material Symbols icon each. Long-press, right-click
@@ -560,8 +566,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - While the app is on screen, a message (T3.5) says "<name> saved to Downloads", with Open, or
     "<name> couldn't be saved"; before that "Downloading <name>", once that takes half a second. When it
     isn't, a low-importance "Downloads" notification titled with the name says "Saved to Downloads" and
-    opens the file, or "Couldn't be saved" and opens the app. Without notification permission a toast
-    says it then, the only toast there is: nothing else can show over other apps.
+    opens the file, or "Couldn't be saved" and opens the app; each file has its own. Without notification
+    permission the message waits until the app is on screen (T3.5).
   - A failure removes the partial file.
   - A page outside the internal origins, or a WebView without the features, gets "This file can't be
     downloaded".

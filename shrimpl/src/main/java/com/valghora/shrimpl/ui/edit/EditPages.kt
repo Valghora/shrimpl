@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -47,7 +46,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.AppOptionGroup
@@ -58,11 +56,11 @@ import com.valghora.shrimpl.ui.common.LocalInPane
 import com.valghora.shrimpl.ui.common.NavigationItem
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Notice
+import com.valghora.shrimpl.ui.common.PageScaffold
 import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.SECTION_LABEL_INSET
 import com.valghora.shrimpl.ui.common.SettingsGroup
 import com.valghora.shrimpl.ui.common.WithTooltip
-import com.valghora.shrimpl.ui.common.pageFade
 import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.form.AppSettings
 import com.valghora.shrimpl.ui.form.CategorySettings
@@ -93,8 +91,6 @@ internal fun CategoriesPage(
     onOpen: (AppOptionGroup) -> Unit,
     onBack: (() -> Unit)?,
     onClose: () -> Unit,
-    bottomInset: Dp,
-    buttonHeight: Dp,
     actions: @Composable RowScope.() -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -105,8 +101,8 @@ internal fun CategoriesPage(
     var hasFocus by remember { mutableStateOf(false) }
     val clear = {
         query = ""
-        // In touch mode only the field can have focus, and taking it would open the on-screen keyboard.
-        if (hasFocus && inputMode.inputMode == InputMode.Keyboard) field.requestFocus()
+        // Without the focus on this page it stays where it is: by touch the field's would open the on-screen keyboard.
+        if (hasFocus) field.requestFocus()
     }
     val endSearch = {
         clear()
@@ -118,8 +114,8 @@ internal fun CategoriesPage(
         if (clears) clear()
         clears
     }
-    val page = Modifier.imePadding().onFocusChanged { hasFocus = it.hasFocus }.then(escEndsSearch)
-    EditPage(title, if (searching && !LocalInPane.current) endSearch else onBack, onClose, bottomInset, buttonHeight, actions, page) {
+    val page = Modifier.onFocusChanged { hasFocus = it.hasFocus }.then(escEndsSearch)
+    EditPage(title, if (searching && !LocalInPane.current) endSearch else onBack, onClose, actions, page) {
         Notes(notes, messages)
         SearchField(query, field, onChange = { query = it }, onClear = clear)
         if (searching) {
@@ -142,27 +138,19 @@ internal fun CategoryPage(
     settings: AppSettings,
     onBack: () -> Unit,
     onClose: () -> Unit,
-    bottomInset: Dp,
-    buttonHeight: Dp,
 ) {
-    EditPage(stringResource(group.title), onBack, onClose, bottomInset, buttonHeight, actions = {}) {
+    EditPage(stringResource(group.title), onBack, onClose, actions = {}) {
         CategorySettings(group, settings, titled = false)
         if (group.settings.isEmpty()) Line(R.string.section_empty)
     }
 }
 
-/**
- * A page of the settings column under its [title]. It fades out under the floating Save button, [buttonHeight]
- * tall (0 while there is none), and ends above the fade (R1.3); beside the list only while Save shows.
- * [bottomInset] (the navigation bar) is added inside the scroll, so the page scrolls behind the bar and ends above it.
- */
+/** A page of the settings column under its [title]. Save and the messages float over it from the edit page's own [PageScaffold]. */
 @Composable
 private fun EditPage(
     title: String,
     onBack: (() -> Unit)?,
     onClose: () -> Unit,
-    bottomInset: Dp,
-    buttonHeight: Dp,
     actions: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
@@ -170,8 +158,7 @@ private fun EditPage(
     val paneWidth = maxWidth
     val scroll = rememberScrollState()
     Scaffold(topBar = { PageTopBar(title, paneWidth, onBack, onClose, scroll = scroll, actions = actions) }) { padding ->
-        val fade = pageFade(buttonHeight, bottomInset)
-        FormColumnLayout(Modifier.padding(padding.withoutBottom()).then(modifier), scroll, bottom = maxOf(fade, 32.dp + bottomInset), fade = fade, content = content)
+        FormColumnLayout(Modifier.padding(padding.withoutBottom()).then(modifier), scroll, content = content)
     }
 }
 

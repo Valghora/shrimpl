@@ -16,6 +16,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import com.google.android.material.button.MaterialButton
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.records.AppBackup
@@ -146,6 +147,35 @@ class RebuildQueueTest {
         assertTrue("Rebuild stayed", device.wait(Until.gone(rebuildButton(1)), 10_000))
         assertFalse("Discard stayed", device.hasObject(By.text(context.getString(R.string.action_discard))))
         assertEquals(RebuildChanges(), prefs.waiting)
+    }
+
+    /** Discard goes with what it discarded, and the keyboard focus goes back to the setting it was on. */
+    @Test
+    fun discardWithTheKeyboardKeepsTheFocusOnTheSetting() {
+        instrumentation.setInTouchMode(false)
+        try {
+            withOptions {
+                openAppOptionsCategory(R.string.option_section_permissions)
+                row(R.string.option_location).click()
+                assertTrue("no Rebuild (1)", device.wait(Until.hasObject(rebuildButton(1)), 10_000))
+                // The taps brought touch mode back.
+                instrumentation.setInTouchMode(false)
+                awaitUntil("the window to leave touch mode", 10_000) { find { it.isInTouchMode } == null }
+                fun focus(what: String, matches: (View) -> Boolean) {
+                    val view = requireNotNull(find { it.isShown && matches(it) }) { "no $what" }
+                    instrumentation.runOnMainSync { assertTrue("$what takes no focus", view.requestFocus()) }
+                }
+                val location = context.getString(R.string.option_location)
+                focus(location) { it.isClickable && it.contentDescription?.startsWith("$location,") == true }
+                focus("Discard") { it is MaterialButton && it.text.toString() == context.getString(R.string.action_discard) }
+                device.pressEnter()
+                assertTrue("Rebuild stayed", device.wait(Until.gone(rebuildButton(1)), 10_000))
+                val focused = find { it.isFocused }
+                assertEquals("the focus is on $focused", true, focused?.contentDescription?.startsWith("$location,"))
+            }
+        } finally {
+            instrumentation.resetInTouchMode()
+        }
     }
 
     @Test

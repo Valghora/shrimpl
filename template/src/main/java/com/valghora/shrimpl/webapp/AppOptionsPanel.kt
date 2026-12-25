@@ -163,6 +163,9 @@ class AppOptionsPanel(
     private var messages: MessageHost? = null
     private var message: AppMessage? = null
 
+    /** The message there that stays until its button is selected, such as an error; one that goes by itself isn't. */
+    val stayingMessage: AppMessage? get() = message?.takeIf { it.stays }
+
     /** The window's bars and the keyboard; the pages filling the window reach under them. */
     private var bars = Insets.NONE
 
@@ -238,9 +241,14 @@ class AppOptionsPanel(
         messages?.show(message)
     }
 
-    /** Opens Back up or restore (T5.14) at [step]. */
-    fun askBackup(step: BackupStep = BackupStep.Start) {
+    /** Opens Back up or restore (T5.14) for the user, who tries again what an error there says failed. */
+    private fun openBackup() {
         messages?.clearError()
+        askBackup(BackupStep.Start)
+    }
+
+    /** Shows Back up or restore (T5.14) at [step], in place of the one that is open. */
+    fun askBackup(step: BackupStep) {
         backup?.replace()
         backup = BackupWindow(themed(), source.backups, step) { backup = null }.also { it.open() }
     }
@@ -335,7 +343,7 @@ class AppOptionsPanel(
                 if (searching) endSearch() else selectBeside(context, index, slides = turned)
             }
             val list = pane(context).apply {
-                addView(page(context, source.appName, underSearch(context, CONTAINER, listOf(categories)), PANE_PAGE, onBackUp = ::askBackup, heard = context.getString(R.string.app_options)))
+                addView(page(context, source.appName, underSearch(context, CONTAINER, listOf(categories)), PANE_PAGE, onBackUp = ::openBackup, heard = context.getString(R.string.app_options)))
             }
             addView(list, LinearLayout.LayoutParams(dp(context, CATEGORIES_WIDTH_DP), ViewGroup.LayoutParams.MATCH_PARENT))
             addView(settings, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = dp(context, PANE_GAP_DP) })
@@ -451,7 +459,7 @@ class AppOptionsPanel(
             onBack = back.takeIf { full },
             // Filling the window, the back arrow also closes, as on Shrimpl's settings pages, so there is no X.
             onClose = ::dismiss.takeIf { !full },
-            onBackUp = ::askBackup,
+            onBackUp = ::openBackup,
             heard = context.getString(R.string.app_options),
         )
     }
