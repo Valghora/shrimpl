@@ -19,6 +19,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.DialogField
+import com.valghora.shrimpl.ui.form.ColorPicker
+import com.valghora.shrimpl.ui.form.SizeFields
 import com.valghora.shrimpl.ui.settings.PasswordFields
 import com.valghora.shrimpl.ui.settings.SettingsViewModel
 import org.junit.Assert.assertEquals
@@ -47,7 +49,7 @@ class DialogFieldsTest {
     private val field get() = compose.onNode(hasSetTextAction())
 
     private fun showField() = compose.setContent {
-        MaterialTheme { DialogField("Name", text, { text = it }, placeholder = null, KeyboardType.Text, onOkay = { okays++ }) }
+        MaterialTheme { DialogField("Name", text, { text = it }, KeyboardType.Text, onOkay = { okays++ }) }
     }
 
     /** Not as the key goes down: held on, it would go to what the closed dialog uncovers. */
@@ -92,6 +94,34 @@ class DialogFieldsTest {
         compose.setContent { MaterialTheme { Column { PasswordFields(TextFieldState("password"), repeat = null) { okays++ } } } }
         field.requestFocus().performKeyInput { keyDown(Key.Enter); keyUp(Key.Enter) }
         assertEquals(1, okays)
+    }
+
+    /** Each field's Enter, and then the on-screen keyboard's action key in each. */
+    @Test
+    fun enterGoesFromAWindowSizesWidthToItsHeightAndThenOn() {
+        compose.setContent { MaterialTheme { SizeFields("1280", {}, "800", {}) { okays++ } } }
+        val width = compose.onNode(hasSetTextAction() and hasText(string(R.string.field_width_dp)))
+        val height = compose.onNode(hasSetTextAction() and hasText(string(R.string.field_height_dp)))
+        width.requestFocus().performKeyInput { keyDown(Key.Enter); keyUp(Key.Enter) }
+        height.assertIsFocused()
+        assertEquals("the width's Enter went on", 0, okays)
+        height.performKeyInput { keyDown(Key.Enter); keyUp(Key.Enter) }
+        assertEquals(1, okays)
+        width.requestFocus().performImeAction()
+        height.assertIsFocused()
+        assertEquals("the width's action key went on", 1, okays)
+        height.performImeAction()
+        assertEquals(2, okays)
+    }
+
+    @Test
+    fun enterInAColorIsOkay() {
+        compose.setContent { MaterialTheme { ColorPicker("#123456", text, "#5865F2", null, onOkay = { okays++ }) { text = it } } }
+        field.requestFocus().performKeyInput { keyDown(Key.Enter); keyUp(Key.Enter) }
+        assertEquals(1, okays)
+        field.performImeAction()
+        assertEquals(2, okays)
+        assertEquals("Example", text)
     }
 
     @Test

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,7 +37,7 @@ import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.ui.common.AppMessage
-import com.valghora.shrimpl.ui.common.AppTextField
+import com.valghora.shrimpl.ui.common.DialogField
 import com.valghora.shrimpl.ui.common.rememberFinePointer
 import com.valghora.shrimpl.ui.common.Browser
 import com.valghora.shrimpl.ui.common.ColorSwatch
@@ -482,16 +481,15 @@ private fun ColorItem(
 private fun SizeDialog(title: String, width: String, height: String, onDone: (String, String) -> Unit, onDismiss: () -> Unit) {
     var w by rememberSaveable { mutableStateOf(width) }
     var h by rememberSaveable { mutableStateOf(height) }
-    SettingDialog(title, onOkay = { onDone(w.trim(), h.trim()) }, onDismiss = onDismiss) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AppTextField(
-                w, { w = it }, label = stringResource(R.string.field_width_dp), inDialog = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f),
-            )
-            AppTextField(
-                h, { h = it }, label = stringResource(R.string.field_height_dp), inDialog = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f),
-            )
-        }
+    val okay = { onDone(w.trim(), h.trim()) }
+    SettingDialog(title, onOkay = okay, onDismiss = onDismiss) { SizeFields(w, { w = it }, h, { h = it }, okay) }
+}
+
+/** The fields of a window size's dialog, apart from it so they can be tested where a text field can take focus. */
+@Composable
+internal fun SizeFields(width: String, onWidth: (String) -> Unit, height: String, onHeight: (String) -> Unit, onOkay: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        DialogField(stringResource(R.string.field_width_dp), width, onWidth, KeyboardType.Number, Modifier.weight(1f), onOkay = null)
+        DialogField(stringResource(R.string.field_height_dp), height, onHeight, KeyboardType.Number, Modifier.weight(1f), onOkay = onOkay)
     }
 }

@@ -60,7 +60,7 @@ class ColorDialogTest {
     private fun show(initial: String = "#123456", reset: String = "#5865F2", emptyLabel: String? = null) {
         compose.setContent {
             var text by remember { mutableStateOf(initial) }
-            MaterialTheme { Box(Modifier.testTag(PICKER)) { ColorPicker(initial, text, reset, emptyLabel) { text = it } } }
+            MaterialTheme { Box(Modifier.testTag(PICKER)) { ColorPicker(initial, text, reset, emptyLabel, onOkay = {}) { text = it } } }
         }
     }
 
@@ -145,7 +145,7 @@ class ColorDialogTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
             var text by rememberSaveable { mutableStateOf("#123456") }
-            MaterialTheme { ColorPicker("#123456", text, "#5865F2", null) { text = it } }
+            MaterialTheme { ColorPicker("#123456", text, "#5865F2", null, onOkay = {}) { text = it } }
         }
         tab(R.string.color_tab_slider).performClick()
         field().performTextReplacement("#CC5500")

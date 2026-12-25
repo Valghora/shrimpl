@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -27,6 +28,8 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.CenteredEmptyState
+import com.valghora.shrimpl.ui.common.LocalPageRoom
+import com.valghora.shrimpl.ui.common.PageRoom
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -105,5 +108,28 @@ class EmptyPagesTest {
         compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
         compose.waitForIdle()
         assertEquals("24 dp under the button", 24f, bounds - button.getUnclippedBoundsInRoot().bottom.value, 1f)
+    }
+
+    /** R1.7: a message covers more of the page's end than the buttons do. */
+    @Test
+    @Config(qualifiers = "w411dp-h400dp")
+    fun aMessageLeavesTheEndOfTheTextToRead() = ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+        scenario.onActivity {
+            it.setContent {
+                CompositionLocalProvider(LocalPageRoom provides PageRoom { MESSAGE }) {
+                    CenteredEmptyState { Box(Modifier.fillMaxWidth().height(300.dp).testTag("text")) }
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        val density = compose.density.density
+        assertEquals("the text ends at the message", bounds - MESSAGE / density, compose.onNodeWithTag("text").getUnclippedBoundsInRoot().bottom.value, 1f)
+    }
+
+    private companion object {
+        /** The height of a message, in pixels. */
+        const val MESSAGE = 200
     }
 }

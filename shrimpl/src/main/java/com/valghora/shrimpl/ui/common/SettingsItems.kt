@@ -45,11 +45,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -426,22 +428,35 @@ fun TextDialog(
 ) {
     var text by rememberSaveable { mutableStateOf(initial) }
     SettingDialog(title, onOkay = { onDone(text) }, onDismiss = onDismiss) {
-        DialogField(title, text, { text = it }, placeholder, keyboardType, onOkay = { onDone(text) })
+        DialogField(title, text, { text = it }, keyboardType, placeholder = placeholder, onOkay = { onDone(text) })
     }
 }
 
-/** The one field of a dialog, where Enter and the on-screen keyboard's action key are Okay. */
+/**
+ * A field of a dialog, where Enter and the on-screen keyboard's action key are Okay, as in the last or only one, or without
+ * [onOkay] go on to the next field.
+ */
 @Composable
-internal fun DialogField(label: String, text: String, onType: (String) -> Unit, placeholder: String?, keyboardType: KeyboardType, onOkay: () -> Unit) {
+internal fun DialogField(
+    label: String,
+    text: String,
+    onType: (String) -> Unit,
+    keyboardType: KeyboardType,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    onOkay: (() -> Unit)?,
+) {
+    val focus = LocalFocusManager.current
+    val onEnter: () -> Unit = onOkay ?: { focus.moveFocus(FocusDirection.Next) }
     AppTextField(
         value = text,
         onValueChange = onType,
         label = label,
         placeholder = placeholder,
         inDialog = true,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onOkay() }),
-        modifier = Modifier.onEnter(onOkay),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = if (onOkay != null) ImeAction.Done else ImeAction.Next),
+        keyboardActions = KeyboardActions(onDone = { onEnter() }, onNext = { onEnter() }),
+        modifier = modifier.onEnter(onEnter),
     )
 }
 

@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -74,8 +75,8 @@ import com.valghora.shrimpl.core.HexColor
 import com.valghora.shrimpl.core.Hsv
 import com.valghora.shrimpl.core.Spectrum
 import com.valghora.shrimpl.core.Swatches
-import com.valghora.shrimpl.ui.common.AppTextField
 import com.valghora.shrimpl.ui.common.DialogBody
+import com.valghora.shrimpl.ui.common.DialogField
 import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlin.math.roundToInt
@@ -104,22 +105,23 @@ internal fun ColorDialog(
     onDismiss: () -> Unit,
 ) {
     var text by rememberSaveable { mutableStateOf(initial) }
+    val okay = { onDone(text.trim()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { ColorPicker(initial, text, reset, emptyLabel) { text = it } },
-        confirmButton = { TextButton(onClick = { onDone(text.trim()) }) { Text(stringResource(R.string.action_ok)) } },
+        text = { ColorPicker(initial, text, reset, emptyLabel, onOkay = okay) { text = it } },
+        confirmButton = { TextButton(onClick = okay) { Text(stringResource(R.string.action_ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
 /**
  * The color dialog's body (R3.3): the tabs, the chosen tab's picker, and the comparison, hex field
- * and reset row. [text] is the hex field's value, which every picker sets through [onText]. Apart
- * from the dialog so it can be tested where a text field can take focus.
+ * and reset row. [text] is the hex field's value, which every picker sets through [onText], and Enter
+ * in the field is [onOkay]. Apart from the dialog so it can be tested where a text field can take focus.
  */
 @Composable
-internal fun ColorPicker(initial: String, text: String, reset: String, emptyLabel: String?, onText: (String) -> Unit) {
+internal fun ColorPicker(initial: String, text: String, reset: String, emptyLabel: String?, onOkay: () -> Unit, onText: (String) -> Unit) {
     // Hue and saturation are kept apart from the text, so a gray or black keeps the hue it was
     // reached from and moving brightness back up returns to it.
     val start = parse(text) ?: parse(reset) ?: Hsv(0f, 0f, DEFAULT_GRAY)
@@ -151,7 +153,7 @@ internal fun ColorPicker(initial: String, text: String, reset: String, emptyLabe
             ColorTab.SWATCHES -> SwatchPicker(HexColor.normalize(text), ::pick, area)
             ColorTab.SLIDERS -> SliderPicker(color, ::pick)
         }
-        ColorRow(text, reset, emptyLabel, ::type)
+        ColorRow(text, reset, emptyLabel, ::type, onOkay)
     }
 }
 
@@ -200,18 +202,11 @@ private fun TabGroup(selected: ColorTab, onSelect: (ColorTab) -> Unit) {
  * says the color.
  */
 @Composable
-private fun ColorRow(text: String, reset: String, emptyLabel: String?, onType: (String) -> Unit) {
+private fun ColorRow(text: String, reset: String, emptyLabel: String?, onType: (String) -> Unit, onOkay: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         val chosen = swatchColor(text) ?: Color.Transparent
         Box(Modifier.size(FIELD).clip(CircleShape).background(chosen).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape))
-        AppTextField(
-            value = text,
-            onValueChange = onType,
-            label = stringResource(R.string.field_hex),
-            placeholder = emptyLabel,
-            inDialog = true,
-            modifier = Modifier.weight(1f),
-        )
+        DialogField(stringResource(R.string.field_hex), text, onType, KeyboardType.Text, Modifier.weight(1f), emptyLabel, onOkay)
         // An empty reset is the automatic choice (the glyph's black or white), not a color of the site's.
         val label = stringResource(if (reset.isEmpty()) R.string.action_reset_auto else R.string.action_reset_color)
         val atReset = HexColor.normalize(text) == HexColor.normalize(reset) && (reset.isNotEmpty() || text.isBlank())

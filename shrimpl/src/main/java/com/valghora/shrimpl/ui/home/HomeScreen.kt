@@ -217,7 +217,8 @@ fun HomeScreen(
         onPauseOrDispose {}
     }
     val buildRunning = buildState is BuildState.Running
-    LaunchedEffect(records, buildRunning) { if (!buildRunning) model.refresh() }
+    // Also for how a run ended: one that fails at once can skip Running.
+    LaunchedEffect(records, buildRunning, buildState.takeUnless { buildRunning }) { if (!buildRunning) model.refresh() }
     // R2.5: the Badge theme colors every status badge and row button below (badgeColors).
     CompositionLocalProvider(LocalBadgeTheme provides badgeTheme) {
         PageScaffold(

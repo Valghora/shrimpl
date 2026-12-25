@@ -113,11 +113,11 @@ binary translation) on any device.
 
     The detail takes the rest, so an app's settings always get at least a phone's width. The panes
     can't be resized; resizing the window keeps what each pane shows and any unsaved changes.
-  - The Changelog (R14.7), the App icon picker (R2.7), build progress (R3.4) and the sources of a
-    custom icon (R10.1) open as a centered popup where the window shows two panes and as a bottom
-    sheet where it shows one. In a window shorter than 480 dp (a phone on its side) they are bottom
-    sheets either way. Resizing the window keeps what is open and what was picked in it. Small
-    dialogs are Material's at every size.
+  - The Changelog (R14.7), the App icon picker (R2.7), build progress (R3.4), the sources of a
+    custom icon (R10.1) and backing up or restoring settings (R11.12) open as a centered popup where
+    the window shows two panes and as a bottom sheet where it shows one. In a window shorter than
+    480 dp (a phone on its side) they are bottom sheets either way. Resizing the window keeps what is
+    open and what was picked in it. Small dialogs are Material's at every size.
   - A new window opens at 1280 by 800 dp, centered, where the system lets an app choose (a desktop
     window), so it has room for two panes. It has no smallest size of its own. Android has no standard
     way for an app to open maximized (docs/BUILD_NOTES.md).
@@ -166,7 +166,7 @@ binary translation) on any device.
     - Buttons and messages stay above the on-screen keyboard.
     - In a page less than 320 dp tall, such as a phone's on its side with the on-screen keyboard open, Discard, Save
       and Create app's buttons come after the last setting and scroll with it, without a fade, as over it they would
-      cover what is typed in.
+      cover what is typed in. The one that has the keyboard focus keeps it as the on-screen keyboard opens or closes.
     - The button that carries on is last. It is filled on a page and in a sheet, and a text button in
       a popup and a dialog. Buttons that don't fit on a line go on to the next.
   - The keyboard scrolls contents that have nothing to select, such as the apps of a build (R3.4) or the
@@ -1029,7 +1029,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     took that number, so what the app sends from before can't undo it.
   - An app sends the changes waiting in it with its live settings (R11.9, R11.10) and as it opens the backup
     page, so a backup made here has them; one built before it did has none to send.
-  - The page is one step at a time, in a popup or a bottom sheet (R1.3) of two heights: the list's,
+  - The page is one step at a time, in a popup or a bottom sheet (R1.1) of two heights: the list's,
     and one for every other step, however many rows it has (docs/WINDOW_SIZES.md). Every step has
     Cancel at the bottom end. The back arrow and Back go one step back, to the first question where
     there was one. Esc or selecting outside closes the page from any step, as Cancel does.

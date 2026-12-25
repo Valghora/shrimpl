@@ -44,7 +44,7 @@ import com.valghora.shrimpl.ui.theme.AppShapes
 fun MainActionButton(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, secondary: Boolean = false) {
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = NEW_APP_BUTTON_HEIGHT),
+        modifier = modifier.keepsFocus(text).heightIn(min = NEW_APP_BUTTON_HEIGHT),
         shape = AppShapes.Control,
         contentPadding = PaddingValues(start = 16.dp, end = 20.dp),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
@@ -68,7 +68,7 @@ fun MainActionButton(text: String, icon: ImageVector, onClick: () -> Unit, modif
 @Composable
 fun SideActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) = TextButton(
     onClick = onClick,
-    modifier = modifier.heightIn(min = NEW_APP_BUTTON_HEIGHT),
+    modifier = modifier.keepsFocus(text).heightIn(min = NEW_APP_BUTTON_HEIGHT),
     shape = AppShapes.Control,
     contentPadding = PaddingValues(horizontal = 20.dp),
 ) { Text(text) }

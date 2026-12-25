@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -99,9 +98,10 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
                 if (saved == null) _removed.value = true else follow(saved)
             }
         }
-        // R11.7: a Fix that ended without the app has uninstalled it, so there is nothing left to fix.
+        // R11.7: a Fix that ended without the app has uninstalled it, so there is nothing left to fix. Every state after a
+        // run counts, not only the first after Running, which a run that fails at once can skip.
         viewModelScope.launch {
-            build.state.map { it is BuildState.Running }.distinctUntilChanged().drop(1).collect { running -> if (!running) refresh() }
+            build.state.drop(1).collect { if (it !is BuildState.Running) refresh() }
         }
     }
 

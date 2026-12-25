@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -49,7 +50,7 @@ import kotlinx.coroutines.launch
  * clear of it, by [LocalPageRoom]: a [FormColumnLayout] does so by itself. In a page too low for [buttons] to float over,
  * such as a phone's on its side with the keyboard open, it has them at its end instead; with [alwaysFloats], for other
  * contents, they float at any height. [focus] keeps the keyboard focus on the page when a message goes with the button
- * that has it.
+ * that has it, and on a button of the page as it goes from floating to the end or back.
  */
 @Composable
 fun PageScaffold(
@@ -69,16 +70,24 @@ fun PageScaffold(
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).imePadding().then(focus.modifier)) {
         val paneWidth = maxWidth
         val floats = alwaysFloats || maxHeight >= FLOATING_MIN_HEIGHT
+        // Runs before the buttons are taken from one place and built in the other.
+        DisposableEffect(floats) {
+            focus.holdForButton()
+            onDispose {}
+        }
+        val current by rememberUpdatedState(buttons)
+        val placed: @Composable () -> Unit = remember(paneWidth, focus) {
+            { CompositionLocalProvider(LocalButtonFocus provides focus) { current(paneWidth) } }
+        }
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surface,
             topBar = { topBar(paneWidth) },
-            floatingActionButton = { Box(Modifier.onSizeChanged { buttonHeight = it.height }) { if (floats) buttons(paneWidth) } },
+            floatingActionButton = { Box(Modifier.onSizeChanged { buttonHeight = it.height }) { if (floats) placed() } },
             snackbarHost = { Box(Modifier.onSizeChanged { messageHeight = it.height }) { MessageHost(messages, focus, showsShared) } },
         ) { padding ->
             val inset = padding.calculateBottomPadding()
             val buttonRoom = with(density) { buttonHeight.toDp() }
-            val current by rememberUpdatedState(buttons)
-            val atEnd: (@Composable () -> Unit)? = remember(floats, paneWidth) { if (floats) null else ({ current(paneWidth) }) }
+            val atEnd = if (floats) null else placed
             val room = remember(buttonRoom, inset, atEnd) { PageRoom(buttonRoom, inset, atEnd) { messageHeight } }
             CompositionLocalProvider(LocalPageRoom provides room) { content(padding) }
         }

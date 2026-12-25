@@ -1,8 +1,10 @@
 package com.valghora.shrimpl.ui
 
+import android.graphics.Insets
 import android.hardware.input.InputManager
 import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.WindowInsets
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -235,6 +237,33 @@ class EditChangesTest {
             compose.waitUntil(LOAD_TIMEOUT_MS) { !shown(button(gone)) }
             assertNoFocusInTheList(string(label))
         }
+        camera().assertIsOn()
+    }
+
+    /** R1.1, R2.3: Discard had the focus as the page got higher. That is over once it is selected: a second Enter must not discard again. */
+    @Test
+    @Config(qualifiers = "w915dp-h412dp")
+    fun undoDoesntPutTheFocusOnDiscard() {
+        scenario.close()
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        scenario = ActivityScenario.launch(ShrimplActivity::class.java)
+        compose.awaitHome()
+        turnCameraOn()
+        compose.onNode(button(R.string.action_discard)).requestFocus().assertIsFocused()
+        for (height in listOf(600, 0)) {
+            val insets = WindowInsets.Builder().setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, height)).setVisible(WindowInsets.Type.ime(), height > 0).build()
+            scenario.onActivity { it.window.decorView.dispatchApplyWindowInsets(insets) }
+            compose.waitForIdle()
+            compose.onNode(button(R.string.action_discard)).assertIsFocused()
+        }
+        press(KeyEvent.KEYCODE_ENTER)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { !shown(button(R.string.action_save)) }
+        compose.onNode(button(R.string.action_undo)).requestFocus().assertIsFocused()
+        press(KeyEvent.KEYCODE_ENTER)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { shown(button(R.string.action_discard)) && !shown(button(R.string.action_undo)) }
+        compose.onNode(button(R.string.action_discard)).assertIsNotFocused()
+        press(KeyEvent.KEYCODE_ENTER)
+        compose.waitForIdle()
         camera().assertIsOn()
     }
 

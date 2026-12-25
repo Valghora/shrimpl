@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -60,7 +60,7 @@ class PageScaffoldTest {
     @After
     fun tearDown() = scenario.close()
 
-    /** A page of twenty items of 100 dp, each to select, with a button or without, and beside a list if [inPane]. */
+    /** A page of twenty items of 100 dp, each to select, with two buttons, of which tests use the last, or without, and beside a list if [inPane]. */
     private fun show(button: Boolean, inPane: Boolean = false) {
         // Settings take keyboard focus only out of touch mode, which a window is in from its start.
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
@@ -71,7 +71,7 @@ class PageScaffoldTest {
                     Row {
                         if (inPane) TextButton(onClick = {}, Modifier.width(300.dp)) { Text(LIST) }
                         CompositionLocalProvider(LocalInPane provides inPane) {
-                            PageScaffold(messages, topBar = {}, buttons = { if (button) Button(onClick = {}) { Text(BUTTON) } }) {
+                            PageScaffold(messages, topBar = {}, buttons = { if (button) Buttons() }) {
                                 FormColumnLayout(fades = button) {
                                     repeat(20) { TextButton(onClick = {}, Modifier.fillMaxWidth().height(100.dp).testTag("$it")) { Text("Item $it") } }
                                 }
@@ -84,14 +84,21 @@ class PageScaffoldTest {
         compose.waitForIdle()
     }
 
+    @Composable
+    private fun Buttons() = Row {
+        SideActionButton(FIRST_BUTTON, onClick = {})
+        MainActionButton(BUTTON, Symbols.Check, onClick = {})
+    }
+
     private fun showError() {
         compose.runOnIdle { messages.show(AppMessage.error(ERROR)) }
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
     }
 
-    private fun openKeyboard() {
-        val insets = WindowInsets.Builder().setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, KEYBOARD)).setVisible(WindowInsets.Type.ime(), true).build()
+    private fun openKeyboard(open: Boolean = true) {
+        val height = if (open) KEYBOARD else 0
+        val insets = WindowInsets.Builder().setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, height)).setVisible(WindowInsets.Type.ime(), open).build()
         scenario.onActivity { it.window.decorView.dispatchApplyWindowInsets(insets) }
         compose.waitForIdle()
     }
@@ -177,6 +184,19 @@ class PageScaffoldTest {
         assertTrue("the page went back to what has focus, out of sight", moved >= 0.dp)
     }
 
+    @Test
+    fun whatHasFocusBelowTheWindowStaysThereWhenAMessageComes() {
+        show(button = false)
+        compose.onNodeWithTag("12").requestFocus().assertIsFocused()
+        compose.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -100_000f) }
+        compose.waitForIdle()
+        val end = compose.onRoot().getUnclippedBoundsInRoot().bottom
+        val before = compose.onNodeWithTag("12").getUnclippedBoundsInRoot().top
+        assertTrue("what has focus is in sight", before >= end)
+        showError()
+        assertEquals("the page went on to what has focus", before, compose.onNodeWithTag("12").getUnclippedBoundsInRoot().top)
+    }
+
     /** A phone on its side with the keyboard open: floating, the button and its fade would cover what is typed in. */
     @Test
     @Config(qualifiers = "w915dp-h412dp")
@@ -192,6 +212,48 @@ class PageScaffoldTest {
         scrollToTheEnd()
         assertTrue("the button ends at ${bounds(BUTTON).bottom}, under the keyboard at $end", bounds(BUTTON).bottom <= end)
         assertEquals("the button's end", floating.right, bounds(BUTTON).right)
+    }
+
+    /** The buttons are built again as the page gets low and as it gets high, and the one with the focus keeps it, not the first. */
+    @Test
+    @Config(qualifiers = "w915dp-h412dp")
+    fun aButtonKeepsFocusAsItStopsFloating() {
+        show(button = true)
+        assertTheButtonKeepsFocus()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h412dp")
+    fun aButtonBesideAListKeepsFocusAsItStopsFloating() {
+        show(button = true, inPane = true)
+        assertTheButtonKeepsFocus()
+    }
+
+    private fun assertTheButtonKeepsFocus() {
+        val floating = bounds(BUTTON)
+        compose.onNodeWithText(BUTTON).requestFocus().assertIsFocused()
+        repeat(2) {
+            openKeyboard()
+            compose.onNodeWithText(BUTTON).assertIsFocused()
+            compose.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -100_000f) }
+            compose.waitForIdle()
+            assertTrue("the button floats", bounds(BUTTON).top > floating.bottom)
+            openKeyboard(open = false)
+            compose.onNodeWithText(BUTTON).assertIsFocused()
+            assertEquals("the button doesn't float", floating, bounds(BUTTON))
+        }
+    }
+
+    /** What has the focus elsewhere on the page isn't left for a button. */
+    @Test
+    @Config(qualifiers = "w915dp-h412dp")
+    fun aButtonThatLostTheFocusDoesntTakeItBack() {
+        show(button = true)
+        compose.onNodeWithText(BUTTON).requestFocus().assertIsFocused()
+        openKeyboard()
+        compose.onNodeWithTag("2").requestFocus().assertIsFocused()
+        openKeyboard(open = false)
+        compose.onNodeWithTag("2").assertIsFocused()
     }
 
     @Test
@@ -210,6 +272,7 @@ class PageScaffoldTest {
 
     private companion object {
         const val LIST = "In the list"
+        const val FIRST_BUTTON = "Discard"
         const val BUTTON = "Save"
         const val ERROR = "It failed"
 

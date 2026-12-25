@@ -22,6 +22,8 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -180,6 +182,10 @@ class PageFocus {
     private var canHold by mutableStateOf(false)
     private var holding = false
 
+    /** The label of the floating button that has focus, and of the one the page holds it for. */
+    private var button: String? = null
+    private var heldFor: String? = null
+
     /** Whether the page or a control in it has focus. */
     var isInPage = false
         private set
@@ -191,9 +197,25 @@ class PageFocus {
         .focusTarget()
 
     /** Takes the focus. Call it before the control that has it goes away. */
-    fun hold() {
+    fun hold() = holdFor(null)
+
+    /** Holds the focus of the page's button that has it, if one does, until that button is built again ([keepsFocus]). */
+    fun holdForButton() {
+        button?.let(::holdFor)
+    }
+
+    // Invariant: each hold says anew which button it is for. One left from an earlier hold would take the focus as soon as
+    // it shows again, and Enter would do what it does.
+    private fun holdFor(label: String?) {
+        heldFor = label
         canHold = true
         if (!requester.requestFocus()) canHold = false
+    }
+
+    internal fun isHeldFor(label: String) = holding && heldFor == label
+
+    internal fun onButtonFocus(label: String, focused: Boolean) {
+        if (focused) button = label else if (button == label) button = null
     }
 
     // Invariant: only focus the page has had can be lost. As it moves here from a control in the page,
@@ -208,6 +230,21 @@ class PageFocus {
             canHold = false
         }
     }
+}
+
+/** The focus of the page whose buttons these are, for [keepsFocus]; none outside a [PageScaffold]'s buttons. */
+val LocalButtonFocus = compositionLocalOf<PageFocus?> { null }
+
+/**
+ * Keeps the focus on the page's button named [label] when the page builds it again somewhere else (docs/SHRIMPL_SPEC.md
+ * R1.1). On this one, not on the first of them: Enter on Save must not become Enter on Discard.
+ */
+@Composable
+fun Modifier.keepsFocus(label: String): Modifier {
+    val page = LocalButtonFocus.current ?: return this
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(page, label) { if (page.isHeldFor(label)) requester.requestFocus() }
+    return focusRequester(requester).onFocusChanged { page.onButtonFocus(label, it.hasFocus) }
 }
 
 /**
