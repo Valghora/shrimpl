@@ -69,24 +69,59 @@ class ContextMenuTest {
         }
     }
 
-    /** The app leaves text a finger selected to Android, whose menu can take a slow device longer than the app's own waits. */
+    /**
+     * The app leaves text a finger selected to Android, whose menu can take a slow device longer than the app's own waits.
+     * Every answer counts: Android asks for the menu again as it widens a word to the whole address.
+     */
     @Test
     fun thePageSaysThatAFingerSelectedText() {
-        fun field(id: String, type: String, value: String) = "<input id=\"$id\" type=\"$type\" value=\"$value\" size=\"8\" style=\"display:block;font-size:24px\">"
-        // The last is in a web component, which stands for it in the page's events.
+        // Narrow, so that a press on the middle is one on the text.
+        val narrow = "style=\"display:block;width:90px;font-size:24px\""
+        fun field(id: String, type: String, value: String) = "<input id=\"$id\" type=\"$type\" value=\"$value\" $narrow>"
+        // Two are in web components, which stand for them in the page's events. The second is closed: nothing can look into it.
         val body = field("field", "text", "Onelongwordinafield") + field("email", "email", "onelongname@example.com") +
-            field("number", "number", "1234567") + "<div id=\"component\"></div>" + page
+            field("number", "number", "1234567") + "<div id=\"component\" $narrow></div><closed-component id=\"closed\" $narrow></closed-component><p><span id=\"address\">onelongname@example.com</span></p>" + page
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000)
             val driver = PageDriver(scenario).also { it.loadTestPage(body) }
             driver.js("document.getElementById('component').attachShadow({ mode: 'open' }).innerHTML = '${field("inner", "text", "Anotherlongword")}'; 0")
-            driver.js("window.AndroidPressMenu = { postMessage: said => { window.__press = JSON.parse(said).press; } }; 0")
-            for ((selector, press) in listOf("#text", "#field", "#email", "#number", "#component").map { it to "SELECTION" } + ("#blank" to "APP")) {
+            driver.js("document.getElementById('closed').attachShadow({ mode: 'closed' }).innerHTML = '${field("inside", "text", "Hiddenlongword")}'; 0")
+            driver.js("window.AndroidPressMenu = { postMessage: said => { window.__press.push(JSON.parse(said).press); } }; 0")
+            val selected = listOf("#text", "#field", "#email", "#number", "#component", "#address")
+            val answers = (selected + "#closed" + "#blank").associateWith { selector ->
                 // Android's menu for the one before goes with its selection.
-                driver.js("window.__press = ''; getSelection().removeAllRanges(); (document.activeElement.shadowRoot?.activeElement ?? document.activeElement).blur(); 0")
+                driver.js("window.__press = []; getSelection().removeAllRanges(); (document.activeElement.shadowRoot?.activeElement ?? document.activeElement).blur(); 0")
                 driver.longPress(selector)
-                driver.awaitJs("window.__press !== ''", "an answer for $selector", 5_000)
-                assertEquals(selector, press, driver.js("window.__press"))
+                driver.awaitJs("window.__press.length > 0", "an answer for $selector", 5_000)
+                // Time for Android to widen the selection.
+                Thread.sleep(1_000)
+                driver.js("[...new Set(window.__press)].join()")
+            }
+            assertEquals(selected.associateWith { "SELECTION" } + ("#closed" to "TEXT") + ("#blank" to "APP"), answers)
+        }
+    }
+
+    /**
+     * With the focus in a field of a closed web component, the app's menu waits for Android's, also inside another
+     * component, where the document says that the outer one has the focus. Empty fields, as their text would answer it.
+     */
+    @Test
+    fun aFieldInAClosedComponentHasAndroidsMenu() {
+        val box = "style=\"display:block;width:90%;height:90px;margin:8px\""
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            answerPermissionPrompt("^allow$", 5_000)
+            val driver = PageDriver(scenario).also { it.loadTestPage("<closed-component id=\"direct\" $box></closed-component><open-component id=\"nested\" $box></open-component>") }
+            driver.js(
+                "{ const close = element => { const root = element.attachShadow({ mode: 'closed' }); root.innerHTML = '<input $box>'; return root.firstChild; };" +
+                    "const outer = document.getElementById('nested').attachShadow({ mode: 'open' }); outer.innerHTML = '<closed-component></closed-component>';" +
+                    "window.__fields = { direct: close(document.getElementById('direct')), nested: close(outer.firstChild) };" +
+                    "window.AndroidPressMenu = { postMessage: said => { window.__press.push(JSON.parse(said).press); } }; } 0",
+            )
+            for (id in listOf("direct", "nested")) {
+                driver.js("window.__press = []; window.__fields.$id.focus(); 0")
+                driver.longPress("#$id")
+                driver.awaitJs("window.__press.length > 0", "an answer for $id", 5_000)
+                assertEquals(id, "TEXT", driver.js("[...new Set(window.__press)].join()"))
             }
         }
     }

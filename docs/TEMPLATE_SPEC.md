@@ -177,9 +177,11 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
       the site keeps the press only if something changed. A canvas that blocks the menu always keeps
       it, as what it draws can't be compared.
   - Where the page can't answer (inside a frame, or on another site's page) the menu opens 0.6 s after the
-    press, once the finger has lifted, unless a menu is open by then. So it does in a field, or for a mouse or a
-    key on selected text, where Android's menu may not open. For text a finger selected it always does, so the
-    app's menu leaves that press to it, however long a slow device takes.
+    press, once the finger has lifted, unless a menu is open by then. So it does in a field, for a mouse or a
+    key on selected text, or in a web component that is closed to scripts and has the focus or selected text, where
+    Android's menu may not open. For text a finger selected it always does, so the
+    app's menu leaves that press to it, however long a slow device takes, and also as Android widens the
+    selection, such as to a whole email address, or its handles are moved.
   - Drawn as Android's own menus (`ContextMenuPopup`): the theme's dynamic colors (T3.1), a 16 dp
     container on the surface container color, as wide as its longest item (112 to 280 dp), 48 dp
     items with 12 dp rounded highlights and a Material Symbols icon each. Long-press, right-click

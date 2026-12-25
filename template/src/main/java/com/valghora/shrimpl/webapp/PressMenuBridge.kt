@@ -29,7 +29,7 @@ class PressMenuBridge(
         /** Android's: a finger selected text, for which its menu always opens, however long a slow device takes. */
         SELECTION,
 
-        /** Android's, if it shows one: the press is in a text field, or a mouse's or a key's on selected text. */
+        /** Android's, if it shows one: the press is in a text field, a mouse's or a key's on selected text, or on text the page can't look into. */
         TEXT,
 
         /** The site's: it showed something of its own, or draws the page itself. */
@@ -85,8 +85,12 @@ class PressMenuBridge(
   }
   // From the press itself: a site may open its menu from a timer, before the contextmenu event.
   var before = null;
+  // Whether the last press was a finger's or a pen's. Android asks for the menu again without a press as it widens what one
+  // selected, such as to a whole email address, and as the selection's handles are moved.
+  var finger = false;
   window.addEventListener('pointerdown', function (event) {
-    before = { x: event.clientX, y: event.clientY, touch: event.pointerType !== 'mouse', seen: look(event.clientX, event.clientY) };
+    finger = event.pointerType !== 'mouse';
+    before = { x: event.clientX, y: event.clientY, seen: look(event.clientX, event.clientY) };
   }, true);
   window.addEventListener('contextmenu', function (event) {
     var x = event.clientX, y = event.clientY;
@@ -94,6 +98,8 @@ class PressMenuBridge(
     var path = event.composedPath();
     var start = before && Math.abs(before.x - x) < 24 && Math.abs(before.y - y) < 24 ? before : { x: x, y: y, seen: look(x, y) };
     before = null;
+    // A web component closed to scripts: the page sees only it, not what was pressed in it.
+    var closed = path[0].localName && path[0].localName.indexOf('-') > 0 && !path[0].shadowRoot;
     function around(selector) { return path.find(function (element) { return element.matches && element.matches(selector); }); }
     function answer(press) { AndroidPressMenu.postMessage(JSON.stringify({ press: press, x: x, y: y, w: innerWidth })); }
     // By the next task every handler of the site has run.
@@ -110,8 +116,11 @@ class PressMenuBridge(
       var selection = getSelection();
       var selected = selection && !selection.isCollapsed;
       // Fields for an email address or a number don't say where their selection is, but the page's has their text.
-      if (start.touch && (field ? '' + selection || field.selectionStart !== field.selectionEnd : selected && at(selection, x, y))) return answer('SELECTION');
+      if (finger && (field ? '' + selection || field.selectionStart !== field.selectionEnd : selected && at(selection, x, y))) return answer('SELECTION');
       if (field || selected) return answer('TEXT');
+      // A field in it, if anything, has the focus, and the page's selection has its text. Inside another component, only
+      // that one says that it has the focus: for the document, the outer one has.
+      if (closed && ('' + selection || path[0].getRootNode().activeElement === path[0])) return answer('TEXT');
       // Android opens the menu of a link or image itself, unless it finds nothing to offer for it.
       if (around('a[href], area[href], img')) setTimeout(answer, 300, 'APP'); else answer('APP');
     }, 0);
