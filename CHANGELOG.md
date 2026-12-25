@@ -91,6 +91,7 @@
 - My Apps no longer shows every app as not installed for a moment as it opens.
 - My Apps opens at the top of the list.
 - Shrimpl no longer closes when a device has no app to pick files with.
+- Very large photos and website icons take much less memory, and ones that would take too much are refused.
 - Shrimpl no longer closes when a restored signing key can't be saved.
 - An app's own Settings, menus and messages turn dark or light with the device while the app is open. Update your apps to get this.
 - Screen readers say when a message is about an error.

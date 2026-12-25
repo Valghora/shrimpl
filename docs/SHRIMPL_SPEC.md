@@ -823,6 +823,12 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   | **Website** | the site's own icon: the best square web manifest icon, apple-touch-icon or icon link of at least 192 px (R9.2); a letter on the background color when the site has none. Selected when there is no brand glyph. Changing the name updates a letter icon. | for a letter, Glyph color and Background color, as for Brand; for an image, Fill icon canvas: a switch, on for maskable manifest icons, that enlarges the image to fill the whole icon shape instead of keeping it inside the safe zone |
   | **Custom** | a dashed tile with a plus until an icon is picked. Tapping it (empty, or again once selected) opens a sheet, or a popup beside two panes (R1.1), with Cancel, of sources: Photos (the Photo Picker) and Files (any image), cropped to a centered square and filling the icon shape, and every installed icon pack (R10.2). What goes wrong, such as an image that can't be read, is said in the sheet or popup itself (R1.7). | Background color, behind and around the picked image |
 
+  An image can be any size: a large one is made smaller as it is read, so that a camera's photo or a website's icon takes
+  at most 64 MB. Android has some files whole in memory first: an interlaced PNG, a progressive JPEG, a lossless or
+  transparent WebP, a GIF or a HEIF photo. Such a file may have as many pixels as a photo of 50 megapixels, 8192 x 6144,
+  which takes up to 192 MB. A file over 20 MB, or an image too large or too long for these limits, counts as one that
+  can't be read.
+
   The selected option's settings show under the tiles.
 - R10.2 Icon packs: installed apps answering the launchers' `org.adw.launcher.icons.ACTION_PICK_ICON`
   request, shown with their own app icon and name. Choosing one opens the pack's own icon picker,

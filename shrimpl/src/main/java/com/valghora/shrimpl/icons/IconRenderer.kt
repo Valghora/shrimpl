@@ -2,7 +2,6 @@ package com.valghora.shrimpl.icons
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
@@ -15,8 +14,6 @@ import com.valghora.shrimpl.core.icons.IconException
 import com.valghora.shrimpl.core.icons.IconLayout
 import com.valghora.shrimpl.core.icons.IconSource
 import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.nio.ByteBuffer
 
 /**
  * Draws a web app's icon layers as PNGs (docs/SHRIMPL_SPEC.md R10.3): adaptive background,
@@ -117,13 +114,7 @@ object IconRenderer {
 
     /** Draws an image into the central square that is [fraction] of the bitmap, keeping its aspect ratio. */
     private fun drawImage(bitmap: Bitmap, bytes: ByteArray, fraction: Double) {
-        val image = try {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, _, _ ->
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            }
-        } catch (e: IOException) {
-            throw IconException("The image could not be decoded", e)
-        }
+        val image = IconImages.decode(bytes)
         val side = bitmap.width * fraction
         val scale = side / maxOf(image.width, image.height)
         val w = image.width * scale
