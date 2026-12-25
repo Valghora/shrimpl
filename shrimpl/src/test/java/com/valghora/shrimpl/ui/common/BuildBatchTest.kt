@@ -84,6 +84,8 @@ class BuildBatchTest {
                 build.cancel()
                 answer.complete(InstallResult.Failure("too late"))
                 withTimeout(20_000) { (scope.coroutineContext.job.children.toSet() - others).joinAll() }
+                // The state on screen follows the run's own on another thread, so it can still be the one from before.
+                withTimeout(20_000) { build.state.first { it !is BuildState.Running } }
                 assertEquals(null, build.state.value)
             }
         }
