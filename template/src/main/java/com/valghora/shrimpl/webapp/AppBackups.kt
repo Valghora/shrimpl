@@ -58,7 +58,7 @@ class AppBackups(private val context: Context, private val prefs: SessionPrefs, 
     private val wanted: Profile get() = prefs.waiting.applyTo(WebApp.profile)
 
     override fun saveThisApp() {
-        if (ProfileValidator.validate(wanted).isNotEmpty()) return fail(R.string.rebuild_fix_settings)
+        if (ProfileValidator.validate(wanted).isNotEmpty()) return app.tell(AppMessage.fixFirst(context))
         app.pickNewFile(SettingsBackup.fileName(appName, LocalDate.now()))
     }
 
@@ -87,7 +87,7 @@ class AppBackups(private val context: Context, private val prefs: SessionPrefs, 
 
     /** The backup was [written] or not. */
     fun saved(written: Boolean) =
-        if (written) app.tell(AppMessage(context.getString(R.string.backup_saved), MessageTone.SUCCESS, R.string.action_okay, stays = true)) else fail(R.string.backup_not_saved)
+        if (written) app.tell(AppMessage(context.getString(R.string.backup_saved), MessageTone.SUCCESS)) else fail(R.string.backup_not_saved)
 
     /** Shows what can be done with the file that held [result], null when it couldn't be read, or what is wrong with it. */
     fun opened(result: SettingsBackup.Result?) {

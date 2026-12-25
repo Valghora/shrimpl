@@ -1,15 +1,15 @@
 package com.valghora.shrimpl.core.records
 
 /**
- * Changes an app's edit page discarded (docs/SHRIMPL_SPEC.md R2.3), for Undo: the [draft] with them, and what was
- * [saved] then.
+ * What an app's edit page took back at once, for Undo: the changes Discard discarded (docs/SHRIMPL_SPEC.md R2.3), or
+ * the hidden elements Show all again shows (R3.3). [draft] has them, and [saved] is what the page showed right after.
  */
 class DiscardedChanges(val draft: WebAppDraft, val saved: WebAppDraft) {
     /** The app they are for. */
     val appId: String get() = saved.form.appId
 
     /**
-     * What the page shows after Undo, given what it shows [now]: the discarded changes, except where something
+     * What the page shows after Undo, given what it shows [now]: what was taken back, except where something
      * newer was edited or saved since. The icon is one change, whatever part of it was edited.
      */
     fun over(now: WebAppDraft): WebAppDraft {

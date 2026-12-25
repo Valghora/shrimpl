@@ -69,8 +69,8 @@
     <string name="action_discard">Discard</string>
     <string name="rebuild_discarded">Changes discarded</string>
     <string name="rebuild_fix_settings">Fix the highlighted settings first</string>
-    <string name="rebuild_needs_shrimpl">Shrimpl is required but isn\'t installed</string>
-    <string name="rebuild_no_shrimpl_page">Shrimpl can\'t open this app\'s settings</string>
+    <string name="rebuild_needs_shrimpl">Shrimpl isn\'t installed</string>
+    <string name="rebuild_no_shrimpl_page">Shrimpl can\'t open this app</string>
     <!-- Back up or restore (TEMPLATE_SPEC T5.14): the button's name and the first step's title, then each step's rows; %1$s is the app's name. -->
     <string name="backup_title">Backup or restore</string>
     <string name="backup_save">Backup</string>
@@ -88,12 +88,11 @@
     <string name="backup_not_saved">The backup couldn\'t be saved</string>
     <string name="backup_unreadable">This file can\'t be read</string>
     <string name="backup_not_a_backup">This file isn\'t a settings backup</string>
-    <string name="backup_no_picker">This device has no app to pick files with</string>
-    <string name="backup_too_new">Update this app to use this backup</string>
-    <string name="backup_other_app">This app isn\'t in this backup</string>
+    <string name="backup_no_picker">No app can pick files</string>
+    <string name="backup_too_new">Update this app to use this file</string>
+    <string name="backup_other_app">This app isn\'t in this file</string>
     <string name="page_loading">Loading</string>
-    <string name="options_hint">Right-click or long-press to access app settings from the context menu</string>
-    <string name="options_hint_okay">Okay</string>
+    <string name="options_hint">Right-click or long-press for app settings</string>
     <!-- Site layout is a menu, as on Shrimpl's edit page: its description says what the selected layout does (R1.6). -->
     <string name="option_site_layout">Site layout</string>
     <string name="option_site_layout_desktop">Desktop</string>
@@ -162,22 +161,30 @@
     <string name="option_width_dp">Width (dp)</string>
     <string name="option_height_dp">Height (dp)</string>
     <string name="action_okay">Okay</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_open">Open</string>
+    <!-- What screen readers hear of an error message (TEMPLATE_SPEC T3.5), which only its icon marks as one; %1$s is its text. -->
+    <string name="message_error_spoken">Error: %1$s</string>
     <string name="action_add">Add</string>
     <string name="action_back">Back</string>
     <string name="action_close">Close</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_undo">Undo</string>
 
-    <string name="toast_download_started">Downloading…</string>
-    <string name="toast_download_unsupported">This file can\'t be downloaded</string>
-    <string name="toast_saved">Saved %1$s to Downloads</string>
-    <string name="toast_save_failed">Couldn\'t save %1$s</string>
+    <!-- Downloads (TEMPLATE_SPEC T6.3, T6.15); %1$s is the file's name. -->
+    <string name="download_started">Downloading %1$s</string>
+    <string name="download_unsupported">This file can\'t be downloaded</string>
+    <string name="download_saved">%1$s saved to Downloads</string>
+    <string name="download_failed">%1$s couldn\'t be saved</string>
+    <string name="file_no_app">No app can open this file</string>
+    <!-- The same as a notification, titled with the file's name. -->
     <string name="notification_saved">Saved to Downloads</string>
+    <string name="notification_not_saved">Couldn\'t be saved</string>
     <string name="channel_downloads">Downloads</string>
     <!-- Stay connected's ongoing notification (TEMPLATE_SPEC T8.5): it has no title, and selecting it opens its channel's settings. -->
     <string name="notification_connected">Staying connected in the background. Select to hide.</string>
     <string name="channel_connection">Stay connected</string>
-    <string name="toast_no_app">No app can open this link</string>
+    <string name="link_no_app">No app can open this link</string>
 
     <!-- A page asks for a permission Android holds back (TEMPLATE_SPEC T6.5). %1$s is the page's host,
          %2$s (and %1$s in the "off" messages) the app's name. -->
@@ -187,10 +194,10 @@
     <string name="permission_title_location">Use your location?</string>
     <string name="permission_explain_one">%1$s wants it for this page. Android will ask whether %2$s may use it.</string>
     <string name="permission_explain_many">%1$s wants them for this page. Android will ask whether %2$s may use them.</string>
-    <string name="permission_off_camera">Camera is off for %1$s</string>
-    <string name="permission_off_microphone">Microphone is off for %1$s</string>
-    <string name="permission_off_camera_microphone">Camera and microphone are off for %1$s</string>
-    <string name="permission_off_location">Location is off for %1$s</string>
+    <string name="permission_off_camera">Camera is off</string>
+    <string name="permission_off_microphone">Microphone is off</string>
+    <string name="permission_off_camera_microphone">Camera and microphone are off</string>
+    <string name="permission_off_location">Location is off</string>
     <string name="action_not_now">Not now</string>
     <string name="action_continue">Continue</string>
     <string name="action_settings">Settings</string>

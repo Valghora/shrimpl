@@ -59,7 +59,7 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
         set(value) = prefs.edit { if (value == null) remove(KEY_OPTIONS_BUILD) else putLong(KEY_OPTIONS_BUILD, value) }
 
     /**
-     * Whether the App options hint (T5.8) was dealt with: Okay was selected, App options opened or an
+     * Whether the App options hint (T5.8) was dealt with: Dismiss was selected, App options opened or an
      * element was picked to hide. It is about the user, not this build, so a new build keeps it.
      */
     var optionsHintSeen: Boolean

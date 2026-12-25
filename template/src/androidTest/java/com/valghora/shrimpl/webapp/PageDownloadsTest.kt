@@ -1,29 +1,48 @@
 package com.valghora.shrimpl.webapp
 
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.MediaStore
+import android.service.notification.StatusBarNotification
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
  * Page-made downloads (docs/TEMPLATE_SPEC.md T6.15) in the real WebView: a `blob:` or `data:` link
- * the page clicks ends up as a finished file in Downloads, with the name and bytes the page made.
+ * the page clicks ends up as a finished file in Downloads, with the name and bytes the page made, and the
+ * window in front says so.
  * Found by hand before: sites such as Excalidraw export this way.
  */
 @RunWith(AndroidJUnit4::class)
 class PageDownloadsTest {
-    private val resolver: ContentResolver get() = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val notifications = context.getSystemService(NotificationManager::class.java)
+    private val resolver: ContentResolver get() = context.contentResolver
     private val created = mutableListOf<String>()
+
+    /** Allowed before a window opens, which would otherwise start with Android's question over it (T7.5). */
+    @Before
+    fun allowNotifications() {
+        instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        notifications.cancelAll()
+    }
 
     @After
     fun removeDownloads() {
+        notifications.cancelAll()
         created.forEach { resolver.delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI, "${MediaStore.Downloads.DISPLAY_NAME} = ?", arrayOf(it)) }
     }
 
@@ -71,7 +90,35 @@ class PageDownloadsTest {
             """,
         )
         assertEquals("hello from a blob", String(read(awaitDownload(name))))
+        assertTrue("the window doesn't say so", awaitText(context.getString(R.string.download_saved, name)))
+        assertTrue("no Open", awaitText(context.getString(R.string.action_open)))
+        assertTrue("a notification says it too", notifications.activeNotifications.none { it.title == name })
     }
+
+    /** With the window hidden, nothing on it would be seen, so a notification says that the file is there. */
+    @Test
+    fun aDownloadDoneInTheBackgroundIsANotification() = ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        val page = PageDriver(scenario).also { it.loadTestPage() }
+        val name = "shrimp-hidden-${System.nanoTime()}.txt"
+        page.runAsync(
+            """
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob(['made while hidden'], { type: 'text/plain' }));
+            a.download = '$name';
+            document.body.appendChild(a);
+            window.__download = a;
+            window.__r = 'ready';
+            """,
+        )
+        scenario.moveToState(Lifecycle.State.CREATED)
+        page.js("window.__download.click(); 0")
+        assertEquals("made while hidden", String(read(awaitDownload(name))))
+        awaitUntil("its notification", 15_000) { notifications.activeNotifications.any { it.title == name } }
+        val posted = notifications.activeNotifications.first { it.title == name }.notification
+        assertEquals(context.getString(R.string.notification_saved), posted.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+    }
+
+    private val StatusBarNotification.title: String? get() = notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
 
     @Test
     fun aDataDownloadLandsInDownloads() = withPage { page ->

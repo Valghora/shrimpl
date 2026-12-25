@@ -185,9 +185,8 @@ class BackupPageTest {
         assertEquals(listOf(TestApps.example.appId), apps.map { it.appId })
         assertEquals(true, apps.single().rebuild.allowCamera)
 
-        // The message stays until it is read.
-        compose.mainClock.advanceTimeBy(60_000)
-        click(string(R.string.action_ok))
+        // It worked and nothing is left to do, so the message goes by itself.
+        compose.mainClock.advanceTimeBy(6_000)
         compose.waitUntil(TIMEOUT_MS) { !exists(plural(R.plurals.backup_saved, 1)) }
     }
 

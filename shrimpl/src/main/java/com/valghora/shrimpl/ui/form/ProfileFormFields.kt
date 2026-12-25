@@ -37,6 +37,7 @@ import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppDraft
+import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.AppTextField
 import com.valghora.shrimpl.ui.common.BUTTON_FADE
 import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
@@ -45,9 +46,11 @@ import com.valghora.shrimpl.ui.common.Browser
 import com.valghora.shrimpl.ui.common.ColorSwatch
 import com.valghora.shrimpl.ui.common.DropdownItem
 import com.valghora.shrimpl.ui.common.FormColumnLayout
+import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.NavigationItem
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.NoticeCard
+import com.valghora.shrimpl.ui.common.rememberNoticePresence
 import com.valghora.shrimpl.ui.common.NoticeSetSaver
 import com.valghora.shrimpl.ui.common.SettingDialog
 import com.valghora.shrimpl.ui.common.SettingsGroup
@@ -55,12 +58,14 @@ import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.SettingsSection
 import com.valghora.shrimpl.ui.common.SwitchItem
 import com.valghora.shrimpl.ui.common.TextValueItem
+import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.icons.CustomIconSheet
 import com.valghora.shrimpl.ui.icons.IconTiles
 
 /**
  * The settings of a web app that isn't built yet (docs/SHRIMPL_SPEC.md R3.3), every category's on the
- * configuration page. [hints] are discovery sources shown under low- and medium-confidence values.
+ * configuration page. [hints] are discovery sources shown under low- and medium-confidence values; [messages] are
+ * the page's.
  * Wide enough (R3.5), they form the settings column ([FormColumnLayout]). They fade out under the page's
  * button, [buttonHeight] tall, and end above the fade (R1.3). [bottomInset] (the navigation bar) is added
  * inside the scroll, so the form scrolls behind the bar and ends above it.
@@ -71,6 +76,7 @@ fun ProfileFormFields(
     onChange: (WebAppDraft) -> Unit,
     hints: Map<String, String>,
     notes: List<Notice>,
+    messages: MessageState,
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,
     scrollState: ScrollState = rememberScrollState(),
@@ -80,7 +86,7 @@ fun ProfileFormFields(
     val settings = rememberAppSettings(draft, onChange, storedImage = null, hints = hints)
     val fade = BUTTON_FADE + buttonHeight + BUTTON_MARGIN + bottomInset
     FormColumnLayout(modifier, scrollState, bottom = fade, fade = fade) {
-        Notes(notes)
+        Notes(notes, messages)
         AppOptionGroup.entries.forEach { CategorySettings(it, settings, titled = true) }
     }
 }
@@ -98,12 +104,15 @@ internal class AppSettings(
     /** Whether the custom header color's dialog opens, and what hears that it did (R11.11). */
     val openColor: Boolean,
     val onColorOpened: () -> Unit,
+    /** Shows every hidden element again, with an Undo. */
+    val onShowAll: () -> Unit,
 )
 
 /**
  * The settings of [draft], whose changes go to [onChange]. [storedImage] reads the images of the saved record
  * named by [storedVersion], so icon previews of another app or an earlier save aren't reused; null while
- * nothing is saved. [openColor] opens the custom header color's dialog, which [onColorOpened] then hears.
+ * nothing is saved. [openColor] opens the custom header color's dialog, which [onColorOpened] then hears. [onShowAll]
+ * shows every hidden element again; an app that isn't built yet hides none.
  */
 @Composable
 internal fun rememberAppSettings(
@@ -114,6 +123,7 @@ internal fun rememberAppSettings(
     hints: Map<String, String> = emptyMap(),
     openColor: Boolean = false,
     onColorOpened: () -> Unit = {},
+    onShowAll: () -> Unit = {},
 ): AppSettings {
     val form = draft.form
     // Validating parses every field: once per change to the form, not on every recomposition.
@@ -124,7 +134,7 @@ internal fun rememberAppSettings(
     val update: FormUpdate = remember { { change -> latestOnChange(latestDraft.withForm(change(latestDraft.form))) } }
     // Images not yet saved are in the draft; the rest are read from the stored record.
     val loadImage: (String) -> ByteArray = { file -> draft.newImages[file] ?: requireNotNull(storedImage) { "no image $file" }(file) }
-    return AppSettings(draft, onChange, hints, loadImage, storedVersion, result, update, openColor, onColorOpened)
+    return AppSettings(draft, onChange, hints, loadImage, storedVersion, result, update, openColor, onColorOpened, onShowAll)
 }
 
 /**
@@ -185,7 +195,7 @@ private fun Setting(option: AppOption, settings: AppSettings) {
             summary = stringResource(R.string.field_app_banners_detail),
         )
         // T5.10: hidden in the app; these pages only show elements again.
-        AppOption.HIDDEN_ELEMENTS -> HiddenElementsItem(form.hiddenElements) { list -> update { it.copy(hiddenElements = list) } }
+        AppOption.HIDDEN_ELEMENTS -> HiddenElementsItem(form.hiddenElements, settings.onShowAll) { list -> update { it.copy(hiddenElements = list) } }
         AppOption.MICROPHONE -> SwitchItem(
             stringResource(R.string.field_microphone), form.allowMicrophone, { on -> update { it.copy(allowMicrophone = on) } },
             summary = stringResource(R.string.field_microphone_detail), hint = hints["allowMicrophone"],
@@ -237,24 +247,34 @@ private fun Setting(option: AppOption, settings: AppSettings) {
 /**
  * Discovery's notes as dismissible notifications; a dismissed note stays hidden while the page is open.
  * A note with an address to open is the Google sign-in note (R3.3), worded here and given Open in
- * Chrome, or Open in browser when Chrome isn't installed.
+ * Chrome, or Open in browser when Chrome isn't installed; one of the page's [messages] says when there is no browser.
  */
 @Composable
-internal fun Notes(notes: List<Notice>) {
+internal fun Notes(notes: List<Notice>, messages: MessageState) {
     var dismissed by rememberSaveable(notes, stateSaver = NoticeSetSaver) { mutableStateOf(emptySet<Notice>()) }
     val context = LocalContext.current
     val chrome = remember(context) { Browser.hasChrome(context) }
     val signInText = stringResource(if (chrome) R.string.google_sign_in_notice else R.string.google_sign_in_notice_browser)
     val openLabel = stringResource(if (chrome) R.string.action_open_in_chrome else R.string.action_open_in_browser)
-    notes.filter { it !in dismissed }.forEach { note ->
-        // Keyed, so a card's swipe state stays with its note when an earlier one goes.
-        key(note) {
+    // A place for the most notes there were at once, as one that no longer holds has yet to leave its own. The first is
+    // there without any, so a note that turns up later grows into it.
+    val most = remember { intArrayOf(1) }
+    most[0] = maxOf(most[0], notes.size)
+    repeat(most[0]) { place ->
+        val presence = rememberNoticePresence(notes.getOrNull(place)?.takeIf { it !in dismissed })
+        presence.shown?.let { note ->
             val address = note.openInBrowser
             NoticeCard(
                 if (address == null) note else note.copy(text = signInText),
-                Modifier.padding(top = 12.dp),
+                presence,
                 onDismiss = { dismissed = dismissed + note },
-                action = address?.let { openLabel to { Browser.open(context, it, chrome) } },
+                modifier = Modifier.padding(top = 12.dp),
+                action = address?.let {
+                    openLabel to {
+                        messages.clearError()
+                        if (!Browser.open(context, it, chrome)) messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.no_browser) })
+                    }
+                },
             )
         }
     }

@@ -64,15 +64,23 @@ class BadgeColorsTest {
         return (hi + 0.05f) / (lo + 0.05f)
     }
 
-    private val fixed = mapOf(
+    private val fixedLight = mapOf(
         Tone.ERROR to BadgeColors(Color(0xFFFFDAD6), Color(0xFF8C1D18)),
         Tone.CAUTION to BadgeColors(Color(0xFFFFF1BF), Color(0xFF664A00)),
         Tone.SUCCESS to BadgeColors(Color(0xFFD4F5DC), Color(0xFF0F5223)),
     )
 
+    private val fixedDark = mapOf(
+        Tone.ERROR to BadgeColors(Color(0xFFFFB4AA), Color(0xFF540002)),
+        Tone.CAUTION to BadgeColors(Color(0xFFEEC061), Color(0xFF332300)),
+        Tone.SUCCESS to BadgeColors(Color(0xFF94D699), Color(0xFF002D0E)),
+    )
+
+    private fun fixed(scheme: ColorScheme, tone: Tone) = (if (scheme.surface.luminance() < 0.5f) fixedDark else fixedLight).getValue(tone)
+
     @Test
-    fun shrimplKeepsTheFixedPastels() {
-        colorsUnder(BadgeTheme.SHRIMPL).forEach { (_, tone, colors) -> assertEquals(tone.name, fixed.getValue(tone), colors) }
+    fun shrimplKeepsTheFixedColorsOfALightOrDarkTheme() {
+        colorsUnder(BadgeTheme.SHRIMPL).forEach { (scheme, tone, colors) -> assertEquals(tone.name, fixed(scheme, tone), colors) }
     }
 
     /** Harmony is Material's harmonize of both shades with the theme's primary color, and keeps 7:1. */
@@ -80,7 +88,7 @@ class BadgeColorsTest {
     fun harmonyHarmonizesWithThePrimaryAndKeepsItsContrast() {
         val harmony = colorsUnder(BadgeTheme.HARMONY)
         harmony.forEach { (scheme, tone, colors) ->
-            val base = fixed.getValue(tone)
+            val base = fixed(scheme, tone)
             val expected = BadgeColors(
                 Color(MaterialColors.harmonize(base.container.toArgb(), scheme.primary.toArgb())),
                 Color(MaterialColors.harmonize(base.content.toArgb(), scheme.primary.toArgb())),
@@ -89,7 +97,7 @@ class BadgeColorsTest {
             val ratio = contrast(colors.container, colors.content)
             assertTrue("$tone under ${scheme.primary} is $ratio:1", ratio >= 6.9f)
         }
-        assertTrue("Harmony changes some colors", harmony.any { (_, tone, colors) -> colors != fixed.getValue(tone) })
+        assertTrue("Harmony changes some colors", harmony.any { (scheme, tone, colors) -> colors != fixed(scheme, tone) })
     }
 
     @Test

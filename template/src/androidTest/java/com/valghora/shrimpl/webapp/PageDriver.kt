@@ -216,6 +216,30 @@ fun awaitSaid(text: String, act: () -> Unit) {
     }, 30_000)
 }
 
+/** Runs [body] with the device's theme [dark], then puts the emulator's back. */
+fun withDeviceTheme(dark: Boolean, body: () -> Unit) {
+    val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    val before = device.executeShellCommand("cmd uimode night").trim().substringAfterLast(' ')
+    setDeviceTheme(dark)
+    try {
+        body()
+    } finally {
+        device.executeShellCommand("cmd uimode night ${before.takeIf { it in setOf("yes", "no", "auto") } ?: "no"}")
+    }
+}
+
+/** Makes the device's theme [dark], for a change inside [withDeviceTheme], which puts the emulator's back. */
+fun setDeviceTheme(dark: Boolean) {
+    UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).executeShellCommand("cmd uimode night ${if (dark) "yes" else "no"}")
+}
+
+/** Waits until the app has taken the device's theme, [dark] or light. */
+fun awaitDeviceTheme(scenario: ActivityScenario<MainActivity>, dark: Boolean) = awaitUntil("the app to take the device's theme", 10_000) {
+    var night = !dark
+    scenario.onActivity { night = it.resources.configuration.isNightModeActive }
+    night == dark
+}
+
 /** Polls [condition] until it holds, failing with a message naming [what] after [timeoutMs]. */
 fun awaitUntil(what: String, timeoutMs: Long = 20_000, condition: () -> Boolean) {
     val deadline = System.currentTimeMillis() + timeoutMs

@@ -257,7 +257,7 @@ internal object OptionRows {
         private val title = text(context, "", com.google.android.material.R.attr.textAppearanceTitleMedium)
         private val description = text(context, "", com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true)
         private val error = text(context, "", com.google.android.material.R.attr.textAppearanceBodyMedium).apply {
-            setTextColor(if (MaterialColors.isColorLight(color(context, com.google.android.material.R.attr.colorSurface))) ERROR_DEEP else ERROR_PASTEL)
+            setTextColor(if (isLight(context)) ERROR_DEEP else ERROR_PASTEL)
         }
         private val words = LinearLayout(context).apply {
             orientation = VERTICAL
@@ -749,7 +749,7 @@ internal object OptionRows {
         }
 
     /**
-     * Gives a text [button] on a colored card the [color] of the card's words, and what shows under a pointer,
+     * Gives a text [button] on a colored card the card's [color] for it, and what shows under a pointer,
      * a press and keyboard focus with it: the theme's primary, Material's color for those, hardly shows there.
      */
     fun colorButton(button: MaterialButton, @ColorInt color: Int) {
@@ -777,6 +777,9 @@ internal object OptionRows {
 
     /** The theme's color for [attribute]. */
     fun color(context: Context, @AttrRes attribute: Int): Int = MaterialColors.getColor(context, attribute, 0)
+
+    /** Whether [context] has a light theme. */
+    fun isLight(context: Context): Boolean = MaterialColors.isColorLight(color(context, com.google.android.material.R.attr.colorSurface))
 
     /** [value] dp in pixels. */
     fun dp(context: Context, value: Int): Int = (value * context.resources.displayMetrics.density).toInt()

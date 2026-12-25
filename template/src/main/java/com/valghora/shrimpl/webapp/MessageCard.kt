@@ -2,21 +2,21 @@ package com.valghora.shrimpl.webapp
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.view.Gravity
+import android.util.TypedValue
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
-import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.graphics.toColorInt
-import androidx.core.view.isVisible
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.shape.MaterialShapeDrawable
-import com.google.android.material.shape.ShapeAppearanceModel
 
 /**
  * What a [AppMessage] is about, which sets its icon and colors: Shrimpl's Success and Error, or the theme's
@@ -29,53 +29,126 @@ enum class MessageTone(@param:DrawableRes val icon: Int) {
 }
 
 /**
- * A short message (docs/TEMPLATE_SPEC.md T3.5): [text], and a button labeled [action], if any, which runs
- * [onAction]. It goes by itself after a while, unless it [stays] until its button is selected.
+ * A short message (docs/TEMPLATE_SPEC.md T3.5): [text], and a button, if any, which runs [onAction]. It goes by itself
+ * after a while, unless it [stays] until its button is selected, as an error does, and any goes when swiped left or right.
  */
 class AppMessage(
     val text: String,
     val tone: MessageTone,
-    @param:StringRes val action: Int? = null,
-    val stays: Boolean = false,
+    @StringRes action: Int? = null,
+    val stays: Boolean = tone == MessageTone.ERROR,
     val onAction: () -> Unit = {},
-)
+) {
+    /** The button's label; one that stays always has a button, Dismiss unless told otherwise. */
+    @StringRes
+    val action: Int? = action ?: R.string.action_dismiss.takeIf { stays }
+
+    companion object {
+        /** Some settings are wrong. App options highlights those, so this one goes by itself. */
+        fun fixFirst(context: Context) = AppMessage(context.getString(R.string.rebuild_fix_settings), MessageTone.ERROR, stays = false)
+    }
+}
 
 /**
  * Where messages show (docs/TEMPLATE_SPEC.md T3.5): [view] holds one at a time, in place of any before it, and takes
  * no room without one. A card is as wide as [view] may be, or at most [maxWidthDp], with the shape of Shrimpl's
- * notices (docs/SHRIMPL_SPEC.md R1.5). [onChange] gets the message as it comes, and null as it goes.
+ * notices (docs/SHRIMPL_SPEC.md R1.5). [onChange] gets the message [show]n as it comes, and null as it goes and as
+ * the one that [stand]s comes or goes.
  */
 class MessageHost(private val context: Context, private val maxWidthDp: Int? = null, private val onChange: (AppMessage?) -> Unit = {}) {
-    val view: FrameLayout = object : FrameLayout(context) {
+    /** The swipe of the card there last. */
+    private var swipe: SwipeAway? = null
+
+    val view: Unfolding = object : Unfolding(context) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val width = MeasureSpec.getSize(widthMeasureSpec).coerceAtMost(maxWidthDp?.let { OptionRows.dp(context, it) } ?: Int.MAX_VALUE)
             super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.getMode(widthMeasureSpec)), heightMeasureSpec)
         }
-    }.apply {
-        isVisible = false
-        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-    }
+
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            if (swipe?.takes(event) != true) return super.dispatchTouchEvent(event)
+            // What is under the finger, such as the button, no longer gets the touch.
+            val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+            super.dispatchTouchEvent(cancel)
+            cancel.recycle()
+            return true
+        }
+    }.apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
 
     private val leave = Runnable(::dismiss)
+
+    /** What [show] got last, while it shows. */
+    private var told: AppMessage? = null
+
+    /** What [stand] got last, whether it shows or [told] has its place. */
+    private var standing: AppMessage? = null
 
     /** Shows [message], which screen readers hear. */
     fun show(message: AppMessage) {
         view.removeCallbacks(leave)
-        view.removeAllViews()
-        val words = OptionRows.text(context, "", com.google.android.material.R.attr.textAppearanceBodyMedium)
-        view.addView(card(message, words))
-        view.isVisible = true
-        // A screen reader hears a change in a live region, not what one comes with, so the text comes last.
-        words.text = message.text
+        told = message
+        put(message)
         if (!message.stays) view.postDelayed(leave, time(message))
         onChange(message)
     }
 
-    fun dismiss() {
-        view.removeCallbacks(leave)
-        view.removeAllViews()
-        view.isVisible = false
+    /**
+     * Shows [message] for as long as it holds, until another or null takes its place here. A message [show]n
+     * meanwhile has its place first, and it comes back after, without screen readers hearing it again.
+     */
+    fun stand(message: AppMessage?) {
+        if (message === standing) return
+        standing = message
+        if (told != null) return
+        if (message == null) view.fold() else put(message)
         onChange(null)
+    }
+
+    /** What went wrong is tried again, so an error about it no longer holds. */
+    fun clearError() {
+        if (told?.tone == MessageTone.ERROR) dismiss()
+    }
+
+    /** Gives the card there, if any, the colors of the theme as it is now. */
+    fun restyle() {
+        put(told ?: standing ?: return, heard = true, fades = false)
+    }
+
+    private fun dismiss() {
+        view.removeCallbacks(leave)
+        told = null
+        val back = standing
+        if (back == null) view.fold() else put(back, heard = true)
+        onChange(null)
+    }
+
+    /**
+     * Takes [message] away for good, unless something else has its place by now. Only its button runs its action, but
+     * where that is Dismiss, any way of dismissing it does.
+     */
+    private fun end(message: AppMessage, byButton: Boolean) {
+        if (message !== (told ?: standing)) return
+        if (message === standing) standing = null
+        dismiss()
+        if (byButton || message.action == R.string.action_dismiss) message.onAction()
+    }
+
+    /** Puts [message]'s card in place, where it [fades] in; screen readers have [heard] it already, or hear it now. */
+    private fun put(message: AppMessage, heard: Boolean = false, fades: Boolean = true) {
+        view.accessibilityLiveRegion = if (heard) View.ACCESSIBILITY_LIVE_REGION_NONE else View.ACCESSIBILITY_LIVE_REGION_POLITE
+        val words = OptionRows.text(context, "", com.google.android.material.R.attr.textAppearanceBodyMedium)
+        // Only the icon, which is decoration, says so on screen.
+        if (message.tone == MessageTone.ERROR) words.contentDescription = context.getString(R.string.message_error_spoken, message.text)
+        // One that goes by itself has no button to dismiss it.
+        ViewCompat.replaceAccessibilityAction(words, AccessibilityActionCompat.ACTION_DISMISS, null) { _, _ ->
+            end(message, byButton = false)
+            true
+        }
+        val card = card(message, words)
+        swipe = SwipeAway(card) { end(message, byButton = false) }
+        view.show(card, fades)
+        // A screen reader hears a change in a live region, not what one comes with, so the text comes last.
+        words.text = message.text
     }
 
     /** How long [message] shows, or longer where the user asked Android for more time to read or act. */
@@ -86,49 +159,117 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
     }
 
     /** The card of [message], with [words] for its text. */
-    private fun card(message: AppMessage, words: TextView) = LinearLayout(context).apply {
-        fun dp(value: Int) = OptionRows.dp(context, value)
-        val (container, content) = colors(message.tone)
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = dp(HEIGHT_DP)
-        setPaddingRelative(dp(16), dp(4), dp(if (message.action == null) 16 else 4), dp(4))
-        background = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(CORNER_DP).toFloat()).build()).apply {
-            fillColor = ColorStateList.valueOf(container)
+    private fun card(message: AppMessage, words: TextView): View {
+        val colors = colors(message.tone)
+        val icon = ImageView(context).apply {
+            setImageResource(message.tone.icon)
+            imageTintList = ColorStateList.valueOf(colors.accent)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        // Takes the clicks its button doesn't, which would otherwise reach the page under it.
-        isClickable = true
-        isFocusable = false
-        addView(
-            ImageView(context).apply {
-                setImageResource(message.tone.icon)
-                imageTintList = ColorStateList.valueOf(content)
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            },
-            LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(12) },
-        )
-        addView(
-            words.apply { setTextColor(content) },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-        )
-        message.action?.let { label ->
-            addView(MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
+        words.setTextColor(colors.content)
+        val button = message.action?.let { label ->
+            MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
                 setText(label)
-                OptionRows.colorButton(this, content)
-                setOnClickListener {
-                    dismiss()
-                    message.onAction()
-                }
-            })
+                // As wide as its label and padding, so every label ends the same distance from the card's end.
+                minWidth = 0
+                minimumWidth = 0
+                OptionRows.colorButton(this, colors.accent)
+                setOnClickListener { end(message, byButton = true) }
+            }
+        }
+        return MessageCard(colors.container, icon, words, button)
+    }
+
+    /** A message's background, its text, and its icon and button. */
+    private class Colors(@param:ColorInt val container: Int, @param:ColorInt val content: Int, @param:ColorInt val accent: Int)
+
+    /** The colors of [tone] in the light or dark theme: Shrimpl's for Success and Error, the theme's own for Info (docs/UI_TEXT.md). */
+    private fun colors(tone: MessageTone): Colors {
+        val light = OptionRows.isLight(context)
+        return when (tone) {
+            MessageTone.SUCCESS -> if (light) SUCCESS_LIGHT else SUCCESS_DARK
+            MessageTone.ERROR -> if (light) ERROR_LIGHT else ERROR_DARK
+            MessageTone.INFO -> {
+                val on = OptionRows.color(context, com.google.android.material.R.attr.colorOnSecondaryContainer)
+                Colors(OptionRows.color(context, com.google.android.material.R.attr.colorSecondaryContainer), on, on)
+            }
         }
     }
 
-    /** A message's background and what is on it. Success and Error are the same in light and dark themes. */
-    private fun colors(tone: MessageTone): Pair<Int, Int> = when (tone) {
-        MessageTone.SUCCESS -> SUCCESS_CONTAINER.toColorInt() to SUCCESS_CONTENT.toColorInt()
-        MessageTone.ERROR -> ERROR_CONTAINER.toColorInt() to ERROR_CONTENT.toColorInt()
-        MessageTone.INFO -> OptionRows.color(context, com.google.android.material.R.attr.colorSecondaryContainer) to
-            OptionRows.color(context, com.google.android.material.R.attr.colorOnSecondaryContainer)
+    /**
+     * A message's card in the color [container], laid out as Shrimpl's notices and messages are (docs/SHRIMPL_SPEC.md
+     * R3.3): [button] beside [words] that take at most [MAX_LINES_BESIDE] lines there, else in a row of its own under
+     * them. Either way its label ends where the card's corner begins to curve.
+     */
+    private inner class MessageCard(
+        @ColorInt container: Int,
+        private val icon: View,
+        private val words: TextView,
+        private val button: View?,
+    ) : ViewGroup(context) {
+        private val shape = MaterialShapeDrawable().apply { fillColor = ColorStateList.valueOf(container) }
+
+        /** Whether [button], if any, is beside [words] rather than under them. */
+        private var beside = true
+
+        init {
+            background = shape
+            // Takes the clicks its button doesn't, which would otherwise reach the page under it.
+            isClickable = true
+            isFocusable = false
+            words.setLineHeight(TypedValue.COMPLEX_UNIT_SP, LINE_SP)
+            addView(icon, LayoutParams(dp(ICON_DP), dp(ICON_DP)))
+            addView(words, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            if (button != null) addView(button, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val width = MeasureSpec.getSize(widthMeasureSpec)
+            icon.measure(exactly(dp(ICON_DP)), exactly(dp(ICON_DP)))
+            button?.measure(atMost(width - dp(SIDE_DP) - dp(BUTTON_END_DP)), UNBOUNDED)
+            val besideEnd = if (button == null) dp(SIDE_DP) else dp(BUTTON_END_DP) + button.measuredWidth + dp(GAP_DP)
+            words.measure(atMost(width - dp(TEXT_START_DP) - besideEnd), UNBOUNDED)
+            beside = words.lineCount <= MAX_LINES_BESIDE
+            if (!beside) words.measure(atMost(width - dp(TEXT_START_DP) - dp(SIDE_DP)), UNBOUNDED)
+            val height = when {
+                beside -> maxOf(dp(HEIGHT_DP), textHeight() + dp(VERTICAL_DP) * 2, (button?.measuredHeight ?: 0) + dp(BUTTON_VERTICAL_DP) * 2)
+                button == null -> textHeight() + dp(TEXT_TOP_DP) * 2
+                else -> buttonTop() + button.measuredHeight - labelInset() + dp(VERTICAL_DP)
+            }
+            // A pill with one line of text, at any text size.
+            shape.setCornerSize(if (beside && words.lineCount == 1) height / 2f else dp(CORNER_DP).toFloat())
+            setMeasuredDimension(width, resolveSize(height, heightMeasureSpec))
+        }
+
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            val middle = (bottom - top) / 2
+            // On the middle of the first line, at any text size.
+            val iconTop = dp(TEXT_TOP_DP) + (words.lineHeight - icon.measuredHeight) / 2 + dp(ICON_DROP_DP)
+            place(icon, dp(SIDE_DP), if (beside) middle - icon.measuredHeight / 2 else iconTop)
+            // The room the lines have over the font's own height goes below each, except the last.
+            val leading = (words.lineHeight * words.lineCount - words.measuredHeight) / 2
+            place(words, dp(TEXT_START_DP), if (beside) middle - words.measuredHeight / 2 else dp(TEXT_TOP_DP) + leading)
+            if (button != null) place(button, width - dp(BUTTON_END_DP) - button.measuredWidth, if (beside) middle - button.measuredHeight / 2 else buttonTop())
+        }
+
+        /** Puts [child] [start] from this card's start, whichever side that is on. */
+        private fun place(child: View, start: Int, top: Int) {
+            val left = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - start - child.measuredWidth else start
+            child.layout(left, top, left + child.measuredWidth, top + child.measuredHeight)
+        }
+
+        private fun textHeight() = words.lineHeight * words.lineCount
+
+        /** Under the text: the label, not the touch area around it, is [VERTICAL_DP] from the text and the card's bottom. */
+        private fun buttonTop() = dp(TEXT_TOP_DP) + textHeight() + dp(VERTICAL_DP) - labelInset()
+
+        private fun labelInset() = ((button?.measuredHeight ?: 0) - words.lineHeight) / 2
+
+        private fun dp(value: Int) = OptionRows.dp(context, value)
+
+        private fun exactly(size: Int) = MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY)
+
+        private fun atMost(size: Int) = MeasureSpec.makeMeasureSpec(size.coerceAtLeast(0), MeasureSpec.AT_MOST)
     }
 
     companion object {
@@ -137,13 +278,38 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
 
         /** The widest a message over the page is; a longer line is slow to read across. */
         const val MAX_WIDTH_DP = 600
-        private const val HEIGHT_DP = 56
-        private const val CORNER_DP = 28
         private const val TEXT_MS = 4_000
         private const val WITH_ACTION_MS = 10_000
-        private const val SUCCESS_CONTAINER = "#D4F5DC"
-        private const val SUCCESS_CONTENT = "#0F5223"
-        private const val ERROR_CONTAINER = "#FFDAD6"
-        private const val ERROR_CONTENT = "#8C1D18"
+        private val SUCCESS_LIGHT = Colors("#D4F5DC".toColorInt(), "#0F5223".toColorInt(), "#0F5223".toColorInt())
+        private val SUCCESS_DARK = Colors("#1A361E".toColorInt(), "#D4F5DC".toColorInt(), "#94D699".toColorInt())
+        private val ERROR_LIGHT = Colors("#FFDAD6".toColorInt(), "#8C1D18".toColorInt(), "#8C1D18".toColorInt())
+        private val ERROR_DARK = Colors("#4C2521".toColorInt(), "#FFDAD6".toColorInt(), "#FFB4AA".toColorInt())
+
+        private val UNBOUNDED = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+
+        /** The most lines a text takes beside its button; a longer one would make a tall, narrow column. */
+        private const val MAX_LINES_BESIDE = 2
+        private const val LINE_SP = 20f
+        private const val HEIGHT_DP = 56
+        private const val CORNER_DP = 28
+        private const val ICON_DP = 24
+        private const val SIDE_DP = 16
+        private const val GAP_DP = 12
+        private const val TEXT_START_DP = SIDE_DP + ICON_DP + GAP_DP
+
+        /** The least space above and below the text. */
+        private const val VERTICAL_DP = 12
+
+        /** The space over a text with its button under it. */
+        private const val TEXT_TOP_DP = 15
+
+        /** Letters sit a little below the middle of their line, and so does the icon beside them. */
+        private const val ICON_DROP_DP = 1
+
+        /** The least space above and below a button beside the text. */
+        private const val BUTTON_VERTICAL_DP = 4
+
+        /** With the button's own 12 dp padding, its label ends 28 dp from the card's end. */
+        private const val BUTTON_END_DP = 16
     }
 }

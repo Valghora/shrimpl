@@ -396,7 +396,7 @@ class EditChangesTest {
         camera().performScrollTo().performClick()
         compose.onNode(hasClickAction() and hasText(string(R.string.action_save))).performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.field_window_min)) }
-        assertTrue(exists(string(R.string.create_fix_fields)))
+        assertTrue(exists(string(R.string.fix_settings_first)))
         back()
         assertTrue("Back doesn't go to the categories", exists(string(R.string.section_general)))
     }
@@ -560,6 +560,25 @@ class EditChangesTest {
         compose.onNode(hasClickAction() and hasText(string(R.string.action_done))).performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists(TestApps.app.resources.getQuantityString(R.plurals.hidden_elements_count, 1, 1)) }
         assertTrue("the change waits for Save", saveShown)
+    }
+
+    /** R3.3: Show all again asks nothing; the page says what it did, and Undo hides them all again. */
+    @Test
+    fun showAllAgainCanBeUndone() {
+        val hidden = listOf(HiddenElement("#banner", "Banner"), HiddenElement(".promo", "Promo"))
+        runBlocking { TestApps.app.container.store.save(TestApps.squoosh.copy(profile = TestApps.squoosh.profile.copy(hiddenElements = hidden)), emptyMap()) }
+        openSquoosh(R.string.section_blocking)
+        compose.onNode(hasText(string(R.string.field_hidden_elements))).performScrollTo()
+        compose.onNode(button(R.string.field_hidden_elements)).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists("Banner") }
+        compose.onNode(button(R.string.hidden_elements_show_all)).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.hidden_elements_shown)) }
+        assertTrue("the dialog covers what is said", !exists("Banner") && !exists(string(R.string.hidden_elements_empty)))
+        assertTrue(exists(string(R.string.hidden_elements_none)))
+        assertTrue("the change waits for Save", saveShown)
+        compose.onNode(button(R.string.action_undo)).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(TestApps.app.resources.getQuantityString(R.plurals.hidden_elements_count, 2, 2)) }
+        assertFalse("something is left to save", saveShown)
     }
 
     /**

@@ -54,7 +54,7 @@
   "notes": [
     {
       "level": "caution",
-      "text": "No brand icon was found for this site, so the app uses the site's own icon. You can choose another one under Custom."
+      "text": "No brand icon found, so the app uses the site's own. Select Custom to change it."
     },
     {
       "level": "info",

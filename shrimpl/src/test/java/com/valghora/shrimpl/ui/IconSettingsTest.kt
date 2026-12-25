@@ -15,6 +15,7 @@ import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.form.ProfileFormFields
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -45,7 +46,7 @@ class IconSettingsTest {
         compose.setContent {
             MaterialTheme {
                 Box(Modifier.height(4000.dp)) {
-                    ProfileFormFields(draft, onChange = {}, hints = emptyMap(), notes = emptyList())
+                    ProfileFormFields(draft, onChange = {}, hints = emptyMap(), notes = emptyList(), messages = MessageState())
                 }
             }
         }

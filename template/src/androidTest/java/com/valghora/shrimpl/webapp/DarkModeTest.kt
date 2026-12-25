@@ -70,17 +70,6 @@ class DarkModeTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(instrumentation)
 
-    /** Runs [body] with the device's theme [dark], then puts the emulator's back. */
-    private fun withDeviceTheme(dark: Boolean, body: () -> Unit) {
-        val before = device.executeShellCommand("cmd uimode night").trim().substringAfterLast(' ')
-        device.executeShellCommand("cmd uimode night ${if (dark) "yes" else "no"}")
-        try {
-            body()
-        } finally {
-            device.executeShellCommand("cmd uimode night ${before.takeIf { it in setOf("yes", "no", "auto") } ?: "no"}")
-        }
-    }
-
     /** [attr] in the device's theme ([dark]) with the wallpaper's colors: what the app's own screens show. */
     private fun deviceColor(dark: Boolean, attr: Int): Int {
         val night = if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
@@ -100,11 +89,7 @@ class DarkModeTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 val page = PageDriver(scenario).also { it.loadTestPage() }
-                awaitUntil("the app to take the device's theme", 10_000) {
-                    var night = !dark
-                    scenario.onActivity { night = it.resources.configuration.isNightModeActive }
-                    night == dark
-                }
+                awaitDeviceTheme(scenario, dark)
                 val surface = com.google.android.material.R.attr.colorSurfaceContainerHigh
                 var app = 0
                 scenario.onActivity { app = MaterialColors.getColor(it, surface, 0) }

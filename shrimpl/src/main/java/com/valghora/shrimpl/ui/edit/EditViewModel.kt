@@ -142,6 +142,14 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         return if (draft == saved) null else DiscardedChanges(draft, saved)
     }
 
+    /** Shows every hidden element again (R3.3), unsaved; null when none is hidden. */
+    fun showAllHidden(): DiscardedChanges? {
+        val draft = _draft.value?.takeIf { it.form.hiddenElements.isNotEmpty() } ?: return null
+        val shown = draft.copy(form = draft.form.copy(hiddenElements = emptyList()))
+        _draft.value = shown
+        return DiscardedChanges(draft, shown)
+    }
+
     /** Undo (R2.3): shows [changes] again, unsaved, and keeps what is newer. */
     fun bringBack(changes: DiscardedChanges) {
         _draft.update { now -> now?.let(changes::over) }
@@ -178,6 +186,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         val record = _record.value ?: return
         val profile = _draft.value?.form?.result()?.profile ?: return
         val changes = LiveChanges.between(record.profile, profile)
+        messages.clearError()
         viewModelScope.launch {
             val saved = try {
                 container.store.update(appId) { it.copy(profile = changes.applyTo(it.profile), updatedAt = System.currentTimeMillis()) }
@@ -223,6 +232,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
      */
     fun uninstall(keep: Boolean, onRemoved: () -> Unit, installer: Installer = container.installers.preferred()) {
         val record = _record.value ?: return
+        messages.clearError()
         viewModelScope.launch {
             val result = try {
                 installer.uninstall(record.packageName)

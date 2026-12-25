@@ -131,7 +131,7 @@ class BackupViewModelTest {
         model.restore(rebuild = true)
         await("the message") { model.messages.current != null }
         val restored = app.resources.getQuantityString(R.plurals.backup_restored, 2, 2)
-        assertEquals("$restored. ${app.resources.getQuantityString(R.plurals.backup_needs_fix, 2, 2)}", messageText())
+        assertEquals("$restored. ${app.resources.getQuantityString(R.plurals.backup_restored_fix, 2, 2)}", messageText())
         assertNull("a build started", model.build.state.value)
         assertEquals("the change waits", RebuildChanges(allowCamera = true), record("example").waiting)
     }

@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.toArgb
 import com.google.android.material.color.MaterialColors
 import com.valghora.shrimpl.data.BadgeTheme
 
-/** A home status badge's or row button's colors (R2.2): [container] behind its symbol, drawn in [content]. */
+/** The colors of something small that shows a status, such as a home badge or row button (R2.2): [container] behind [content]. */
 data class BadgeColors(val container: Color, val content: Color)
 
 /** The Badge theme setting (R2.5) for the home screen's badges and row buttons. */
@@ -17,24 +17,23 @@ val LocalBadgeTheme = staticCompositionLocalOf { BadgeTheme.SHRIMPL }
 
 /**
  * The colors [tone] gives a home status badge or row button under the Badge theme (R2.5):
- * - Shrimpl: the tone's fixed pastel and deep shade, on every theme.
+ * - Shrimpl: the tone's own [Tone.badge], on every wallpaper.
  * - Harmony: both run through Material's harmonize, which turns a hue up to 15 degrees toward the
  *   theme's primary color and keeps its tone, so the pair keeps its 7:1 contrast and still reads as
  *   red, yellow or green.
  * - Mono: the theme's primary container colors, the same for every status; the symbols tell them apart.
  *
- * Notices keep their fixed tones whatever the setting (AGENTS.md, palette rules).
+ * Notices keep their fixed tones whatever the setting (docs/UI_TEXT.md).
  */
 @Composable
 fun badgeColors(tone: Tone): BadgeColors {
     val scheme = MaterialTheme.colorScheme
     return when (LocalBadgeTheme.current) {
-        BadgeTheme.SHRIMPL -> BadgeColors(tone.container, tone.content)
+        BadgeTheme.SHRIMPL -> tone.badge
         BadgeTheme.HARMONY -> {
-            val container = tone.container
-            val content = tone.content
+            val badge = tone.badge
             val primary = scheme.primary
-            remember(container, content, primary) { BadgeColors(harmonize(container, primary), harmonize(content, primary)) }
+            remember(badge, primary) { BadgeColors(harmonize(badge.container, primary), harmonize(badge.content, primary)) }
         }
         BadgeTheme.MONO -> BadgeColors(scheme.primaryContainer, scheme.onPrimaryContainer)
     }

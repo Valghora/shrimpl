@@ -55,7 +55,7 @@ class PagePermissionsTest {
             assertEquals("error:NotAllowedError", page.microphoneAnswer())
             assertTrue(
                 "no message said the microphone is off",
-                awaitText(context.getString(R.string.permission_off_microphone, WebApp.profile.name)),
+                awaitText(context.getString(R.string.permission_off_microphone)),
             )
         }
     }

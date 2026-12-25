@@ -18,6 +18,23 @@
 
 - Short messages have a new look with a color and an icon that show whether something worked.
 - Short messages in your apps match Shrimpl's. Update your apps to get this.
+- A message that says something failed stays until you select Dismiss.
+- Swipe any message left or right to dismiss it.
+- Swipe any message in your apps left or right to dismiss it. Update your apps to get this.
+- Messages and notices come and go smoothly.
+- Messages in your apps come and go smoothly. Update your apps to get this.
+- A message that says something failed in one of your apps stays until you select Dismiss. Update your apps to get this.
+- A file one of your apps saves shows a message with Open while the app is on screen. Update your apps to get this.
+- Show all again on an app's edit page shows every hidden element at once, with Undo.
+- What goes wrong while you pick a custom icon is said right where you pick it.
+- Errors have a new icon, an octagon with a cross.
+- The icon of notices that ask for caution has rounded corners.
+- The notice of a new Shrimpl on My Apps is blue, as in Settings.
+- Notices are dark in the dark theme.
+- Status badges and buttons have stronger colors in the dark theme.
+- Messages and notices say the same in fewer words.
+- A notice with two buttons has Dismiss first and both together at its end.
+- The notification of a new Shrimpl goes away once you dismiss or start the update.
 - An app always shows Shrimpl's context menu, and the setting for it is gone. Update your apps to get this.
 - The permissions on an app's edit page say what they do.
 - Editing an app's name, address, domains and window sizes has a new look.
@@ -43,7 +60,7 @@
 - Save is at the bottom of an app's edit page, which fades out under it.
 - The Changelog and the app icon choices fade out under their buttons in narrow windows.
 - An app's Settings fade out at the bottom in small windows. Update your apps to get this.
-- The hint on how to open an app's Settings is at the bottom in small windows. Update your apps to get this.
+- The hint on how to open an app's Settings is at the bottom of the window. Update your apps to get this.
 - The Changelog lists the last three versions.
 - Shrimpl opens in a window wide enough for two panes.
 
@@ -58,6 +75,10 @@
 - My Apps no longer shows every app as not installed for a moment as it opens.
 - My Apps opens at the top of the list.
 - Shrimpl no longer closes when a device has no app to pick files with.
+- Shrimpl no longer closes when a restored signing key can't be saved.
+- An app's own Settings, menus and messages turn dark or light with the device while the app is open. Update your apps to get this.
+- Screen readers say when a message is about an error.
+- Screen readers say when a message in one of your apps is about an error. Update your apps to get this.
 - Esc closes the sheets that open from the bottom in small windows.
 - Screen readers say the hint on how to open an app's Settings. Update your apps to get this.
 

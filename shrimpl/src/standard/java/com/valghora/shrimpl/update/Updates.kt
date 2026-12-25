@@ -81,12 +81,14 @@ class Updates(
 
     override fun forget() {
         prefs.edit { remove(KEY_KIND) }
+        UpdateNotification.withdraw(appContext)
         _status.update { it.copy(result = null, installError = null) }
     }
 
-    /** Hides [release]'s Home notice until a newer release (R14.4). */
+    /** Hides [release]'s Home notice until a newer release (R14.4), and its notification (R14.5). */
     override fun dismiss(release: Release) {
         prefs.edit { putInt(KEY_DISMISSED, release.code) }
+        UpdateNotification.withdraw(appContext)
         _status.update { it.copy(dismissedCode = release.code) }
     }
 
@@ -97,6 +99,7 @@ class Updates(
     override fun install(release: Release) {
         val before = _status.getAndUpdate { if (it.work == null) it.copy(work = UpdateWork.DOWNLOADING, installError = null) else it }
         if (before.work != null) return
+        UpdateNotification.withdraw(appContext)
         scope.launch {
             val failure = when {
                 debug -> appContext.getString(R.string.update_error_debug)

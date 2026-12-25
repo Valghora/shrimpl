@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -23,7 +26,9 @@ import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Notice
+import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.form.ProfileFormFields
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -66,10 +71,12 @@ class GoogleSignInNoticeTest {
         )
     }
 
+    private val messages = MessageState()
+
     private fun form(): @Composable () -> Unit = {
         MaterialTheme {
             Box(Modifier.width(420.dp).height(1600.dp)) {
-                ProfileFormFields(draft, onChange = {}, hints = emptyMap(), notes = listOf(note))
+                ProfileFormFields(draft, onChange = {}, hints = emptyMap(), notes = listOf(note), messages = messages)
             }
         }
     }
@@ -96,6 +103,33 @@ class GoogleSignInNoticeTest {
         val intent = opened()
         assertEquals(address, intent.dataString)
         assertNull("any browser", intent.`package`)
+    }
+
+    @Test
+    fun withoutABrowserTheMessageSaysSo() {
+        shadowOf(app).checkActivities(true)
+        compose.setContent(form())
+        compose.onNodeWithText(string(R.string.action_open_in_browser)).performClick()
+        val message = requireNotNull(messages.current) { "nothing is said" }
+        assertEquals(Tone.ERROR, message.tone)
+        assertEquals(string(R.string.no_browser), message.text(app.resources))
+    }
+
+    /** Any note, once it no longer holds, leaves as a dismissed one does. */
+    @Test
+    fun aNoteThatNoLongerHoldsShrinksAway() {
+        var notes by mutableStateOf(listOf(note))
+        compose.setContent {
+            MaterialTheme { ProfileFormFields(draft, onChange = {}, hints = emptyMap(), notes = notes, messages = messages) }
+        }
+        val text = compose.onNodeWithText(string(R.string.google_sign_in_notice_browser)).assertExists()
+        compose.mainClock.autoAdvance = false
+        notes = emptyList()
+        repeat(5) { compose.mainClock.advanceTimeByFrame() }
+        text.assertExists()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        text.assertDoesNotExist()
     }
 
     @Test

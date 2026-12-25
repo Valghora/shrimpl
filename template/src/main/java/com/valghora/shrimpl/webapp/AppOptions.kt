@@ -52,8 +52,8 @@ class AppOptions(private val context: Context, private val prefs: SessionPrefs, 
         /** Asks Shrimpl for the page [method] opens (docs/SHRIMPL_SPEC.md R11.11), with [extras], and opens it. */
         fun openShrimpl(method: String, extras: Bundle)
 
-        /** Says [message], about something that can't be done, for a moment. */
-        fun say(@StringRes message: Int)
+        /** Shows [message] in App options. */
+        fun tell(message: AppMessage)
 
         /** What Back up or restore does (T5.14). */
         val backups: BackupActions
@@ -77,7 +77,7 @@ class AppOptions(private val context: Context, private val prefs: SessionPrefs, 
     }
 
     override fun rebuild() {
-        if (errors().isNotEmpty()) return app.say(R.string.rebuild_fix_settings)
+        if (errors().isNotEmpty()) return app.tell(AppMessage.fixFirst(context))
         app.openShrimpl(AppOptionsSync.METHOD_REBUILD, bundleOf(AppOptionsSync.KEY_CHANGES to prefs.waiting.encode()))
     }
 

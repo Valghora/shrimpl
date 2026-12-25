@@ -216,7 +216,8 @@ private fun Modifier.reserveHeight(pixels: Int): Modifier = layout { measurable,
 
 /**
  * A popup in the middle of the window (docs/SHRIMPL_SPEC.md R1.3): [title], with [leading] before it and
- * [subtitle] under it, then [content], which scrolls with [scroll], then [buttons] at the end. At most
+ * [subtitle] under it, then [content], which scrolls with [scroll], then [message], which doesn't, then [buttons]
+ * at the end. At most
  * [width] wide and [POPUP_MAX_HEIGHT] tall, and always [POPUP_MARGIN] clear of the window's edges and
  * bars; as tall as its content, or, with [fullHeight], as tall as it can be. Back, Esc or a tap outside
  * calls [onDismiss].
@@ -230,6 +231,7 @@ fun CenteredPopup(
     scroll: ScrollState = rememberScrollState(),
     leading: @Composable (RowScope.() -> Unit)? = null,
     subtitle: @Composable (() -> Unit)? = null,
+    message: @Composable () -> Unit = {},
     buttons: @Composable RowScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -243,6 +245,7 @@ fun CenteredPopup(
                 subtitle?.invoke()
             }
             Column(Modifier.weight(1f, fill = fullHeight).verticalScroll(scroll).padding(horizontal = 24.dp), content = content)
+            message()
             Row(
                 Modifier.align(Alignment.End).padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

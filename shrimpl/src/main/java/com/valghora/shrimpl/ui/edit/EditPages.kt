@@ -58,6 +58,7 @@ import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
 import com.valghora.shrimpl.ui.common.FormColumnLayout
 import com.valghora.shrimpl.ui.common.LocalInPane
 import com.valghora.shrimpl.ui.common.NavigationItem
+import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.SECTION_LABEL_INSET
@@ -77,7 +78,8 @@ import com.valghora.shrimpl.ui.theme.AppShapes
 // (docs/TEMPLATE_SPEC.md T5.8).
 
 /**
- * The categories of the settings, under a search that shows what it finds in their place. [notes] come first.
+ * The categories of the settings, under a search that shows what it finds in their place. [notes] come first;
+ * [messages] are the page's.
  * [onBack] and [onClose] are those of [PageTopBar]; with one pane the back arrow, and Back everywhere, end a
  * search first. Esc clears one too (R1.1). However a search ends, the search field takes the keyboard focus from
  * the rest of this page: what has it goes away or, as Clear, is turned off, and the window's first control would get
@@ -88,6 +90,7 @@ internal fun CategoriesPage(
     title: String,
     settings: AppSettings,
     notes: List<Notice>,
+    messages: MessageState,
     onOpen: (AppOptionGroup) -> Unit,
     onBack: (() -> Unit)?,
     onClose: () -> Unit,
@@ -118,7 +121,7 @@ internal fun CategoriesPage(
     }
     val page = Modifier.imePadding().onFocusChanged { hasFocus = it.hasFocus }.then(escEndsSearch)
     EditPage(title, if (searching && !LocalInPane.current) endSearch else onBack, onClose, bottomInset, buttonHeight, actions, page) {
-        Notes(notes)
+        Notes(notes, messages)
         SearchField(query, field, onChange = { query = it }, onClear = clear)
         if (searching) {
             val context = LocalContext.current

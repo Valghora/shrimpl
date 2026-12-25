@@ -15,6 +15,7 @@ import com.valghora.shrimpl.BuildConfig
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.update.UpdateFrequency
 import com.valghora.shrimpl.data.ChangelogNotes
+import com.valghora.shrimpl.ui.common.BadgeColors
 import com.valghora.shrimpl.ui.common.ChangelogSheet
 import com.valghora.shrimpl.ui.common.DropdownItem
 import com.valghora.shrimpl.ui.common.SettingsItem
@@ -96,7 +97,7 @@ fun AboutSection(model: SettingsViewModel) {
 private fun VersionItem(status: UpdateStatus, onCheck: () -> Unit, onUpdate: () -> Unit, onChangelog: () -> Unit) {
     val result = status.result
     val available = (result as? UpdateResult.Available)?.release
-    val neutral = MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+    val neutral = BadgeColors(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
     val (state, tone) = when {
         status.work == UpdateWork.CHECKING -> stringResource(R.string.update_checking) to null
         status.work == UpdateWork.DOWNLOADING -> stringResource(R.string.update_downloading) to Tone.UPDATE
@@ -110,7 +111,7 @@ private fun VersionItem(status: UpdateStatus, onCheck: () -> Unit, onUpdate: () 
     val check = stringResource(R.string.action_check)
     val update = stringResource(R.string.action_update)
     val retry = stringResource(R.string.action_retry)
-    val (container, content) = tone?.let { it.container to it.content } ?: neutral
+    val (container, content) = tone?.badge ?: neutral
     SettingsItem(
         stringResource(R.string.update_current, BuildConfig.VERSION_NAME),
         summary = state,

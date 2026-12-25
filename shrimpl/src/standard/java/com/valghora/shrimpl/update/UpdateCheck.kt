@@ -24,14 +24,15 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The background check (docs/SHRIMPL_SPEC.md R14.2): asks for the latest release and, for a newer one
- * not yet announced, posts the update notification (R14.5).
+ * neither announced nor dismissed yet, posts the update notification (R14.5).
  */
 class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         // Only the standard build schedules this worker, and its container always holds Updates.
         val updates = applicationContext.container.updates as? Updates ?: return Result.success()
         val result = updates.check()
-        if (result is UpdateResult.Available && result.release.code > updates.notifiedCode) {
+        val known = maxOf(updates.notifiedCode, updates.status.value.dismissedCode)
+        if (result is UpdateResult.Available && result.release.code > known) {
             if (UpdateNotification.show(applicationContext, result.release)) updates.notifiedCode = result.release.code
         }
         return Result.success()
@@ -56,7 +57,8 @@ object UpdateSchedule {
 
 /**
  * The update notification (R14.5), on its own "Updates" channel: selecting it opens Shrimpl's
- * Settings, and its Update action opens them and starts the update.
+ * Settings, and its Update action opens them and starts the update. [withdraw] takes it away once the update was
+ * dealt with elsewhere.
  */
 object UpdateNotification {
     const val CHANNEL = "updates"
@@ -78,6 +80,7 @@ object UpdateNotification {
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_shrimpl)
+            .setColor(context.getColor(R.color.notification_accent))
             .setContentTitle(context.getString(R.string.update_notification_title, release.version))
             .setContentText(context.getString(R.string.update_notification_text))
             .setContentIntent(open(settings, 0))
@@ -87,4 +90,6 @@ object UpdateNotification {
         manager.notify(ID, notification)
         return true
     }
+
+    fun withdraw(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(ID)
 }

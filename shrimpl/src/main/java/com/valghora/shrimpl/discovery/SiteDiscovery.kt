@@ -3,6 +3,7 @@ package com.valghora.shrimpl.discovery
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.util.Log
 import android.webkit.WebSettings
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.discovery.Discovery
@@ -152,6 +153,7 @@ class SiteDiscovery(private val context: Context) {
         withContext(Dispatchers.IO) {
             runInterruptible {
                 val draft = Discovery.draft(evidence, url, data.psl, sources)
+                draft.notes.mapNotNull { it.seen }.forEach { Log.i(TAG, it) }
                 // R10.1: the Website option, also when the best icon was a brand glyph. Stored small.
                 val website = Discovery.websiteIcon(draft, sources)?.let { icon ->
                     runCatching { IconImages.squarePng(icon.bytes) }.getOrNull()
@@ -255,6 +257,7 @@ class SiteDiscovery(private val context: Context) {
     }
 
     companion object {
+        private const val TAG = "SiteDiscovery"
         private const val DESKTOP_TIMEOUT_MS = 12_000L
         private const val SECONDARY_TIMEOUT_MS = 4_000L
         private const val HTTP_ERROR = 400

@@ -69,7 +69,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   action bar, toolbar or XML layout. The theme is `Theme.Wrapper` (Material3 DayNight NoActionBar)
   with the user's dynamic colors (`DynamicColors`), so the template's menus, dialogs, messages and
   App options panel follow the user's Material theme, as Shrimpl does. The app's own theme always
-  follows the device's light or dark theme; Dark mode (T6.21) changes only the site.
+  follows the device's light or dark theme, also when that changes while the app is open; Dark mode (T6.21)
+  changes only the site.
 - T3.2 Edge to edge: system bar styles follow the header colors (dark or light icons as each color
   needs); the root pads for system bars, caption bar, display cutout and IME insets, and consumes them.
 - T3.3 Header colors, from `profile.headerMode`, a live setting (T5.8, T5.9): a change recolors the header at
@@ -96,11 +97,27 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Over the page it is at the bottom of the window, 16 dp in from the edges and at most 600 dp wide, centred.
     While App options is open it is there instead, at the bottom of its page above Discard and Rebuild, as
     wide as the settings.
-  - A button at its end, if any, is in the card's text color, as is its background under a pointer,
-    a press or keyboard focus: Undo, or Okay on a message that stays until it is selected. The
-    others go by themselves after 4 seconds, or 10 with a button, and later where the user asked
-    Android for more time to read or act.
-  - Screen readers hear it as it appears (a polite live region).
+  - Its colors are those of the device's light or dark theme (docs/UI_TEXT.md, "Color"), also when that
+    changes while it shows.
+  - How long it shows follows R1.7 there: 4 seconds, or 10 with a button such as Undo, and later
+    where the user asked Android for more time to read or act. An error stays until its Dismiss is
+    selected or until what failed is tried again, except "Fix the highlighted settings first", which
+    the settings show too.
+  - Any of them goes when swiped left or right (`SwipeAway`): let go of 56 dp from its place or thrown, it
+    leaves, else it goes back. A swipe is the same as its Dismiss, and doesn't select another button.
+    Screen readers can dismiss it too.
+  - It fades as it comes and goes, and what it is over or under slides rather than jumps (`Unfolding`):
+    in App options the fade behind it, the room at the page's end, and Discard and Rebuild, which come
+    and go the same way. At once with the system's Remove animations.
+  - Its button, if any, is in the color of the card's icon, as is its background under a pointer, a
+    press or keyboard focus. It is where Shrimpl's are (docs/SHRIMPL_SPEC.md R3.3): beside a text
+    that takes at most two lines there, else in a row under it, its label ending 28 dp from the
+    card's end either way.
+  - Screen readers hear it as it appears (a polite live region), an error with "Error" before it, as only
+    its icon and color say so on screen.
+  - The hint (T5.8) and the notice that Shrimpl is needed (T5.13) are the same card in the same place,
+    Info with Dismiss, and hold for longer: another message takes their place for its own time, and then
+    they come back (`MessageHost.stand`), without screen readers hearing them again.
 
 ## T4 Manifest and windowing
 
@@ -276,15 +293,11 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
       off, waiting changes included; Pause in battery saver (T8.3).
     - **Window:** Allow multiple windows ○, Default window size ○ and Minimum window size ○, the sizes edited
       in a dialog.
-  - A hint makes it known: once per app, after its first page loads, a rounded Material card
-    floating over the page (`OptionsHintBanner`), at the bottom in a window that App options fills
-    and at the top in a larger one, also as the window resizes, 8 dp in from the edges and at most
-    600 dp wide, centred, in the device's theme only (never the site's or the header's colors): a
-    lightbulb in the theme's primary color, "Right-click or long-press to access app settings from
-    the context menu" beside it, and Okay. Screen readers hear the hint once, as it appears; the
-    lightbulb is decoration. It stays until Okay, the panel opened any other way, or Hide element
-    (T5.10) chosen from the menu it names; then it never shows again in that app (kept in
-    `SessionPrefs`, which a new build keeps). Apps built before it show it once too.
+  - A hint makes it known: once per app, after its first page loads, an Info message (T3.5) says
+    "Right-click or long-press for app settings".
+    It stays until its Dismiss, the panel opened any other way, or Hide element (T5.10) chosen from the
+    menu it names; then it never shows again in that app (kept in `SessionPrefs`, which a new build
+    keeps). Apps built before it show it once too.
   - There is no Done and no Reset: each change applies as it is made, and is also saved to the app's
     edit page in Shrimpl (docs/SHRIMPL_SPEC.md R11.9), so the edit page always matches the panel.
   - Live changes apply in the app at once, and are sent together when App options closes, however it
@@ -329,16 +342,17 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     wrapper, so hiding it leaves no empty space. It stops below the page's main areas: a `main`
     element (or role), a child of `body`, or a box larger than half the window. Smaller steps back in
     to the element pressed. A later tap (below) picks the same way.
-  - A bar floats at the bottom of the window, at most 600 dp wide and centred as messages are
-    (T3.5), on the surface container color with 16 dp corners: "Hide this?" and, 4 dp below, the
-    element's label (a polite live region), then a row of Smaller and Larger (filled tonal buttons,
-    as App options' zoom buttons, T5.7) and a row of Cancel and Hide (text buttons), each at least
-    48 dp tall. Smaller and Larger start 20 dp below the words, and the labels of Cancel and Hide
-    sit 12 dp above the bar's bottom, as on Shrimpl's notices (docs/SHRIMPL_SPEC.md R3.3). Larger
-    outlines the nearest ancestor of another size (never `body`), Smaller goes back down, and each
-    is off where it can't go. Up and Down do Larger and Smaller, Enter hides unless a button of the
-    bar has focus, and Esc or Back cancels; accessibility services hear a pane titled "Hide
-    element". A new page in the main window closes the bar.
+  - A bar floats at the bottom of the window, 16 dp in from the edges, at most 600 dp wide and
+    centred as messages are (T3.5), on the surface container color with 16 dp corners: "Hide this?"
+    and, 4 dp below, the element's label (a polite live region), then a row of Smaller and Larger
+    (filled tonal buttons, as App options' zoom buttons, T5.7) and a row of Cancel and Hide (text
+    buttons), each at least 48 dp tall. Smaller and Larger start 20 dp below the words, and the
+    labels of Cancel and Hide sit 12 dp above the bar's bottom, as on Shrimpl's notices
+    (docs/SHRIMPL_SPEC.md R3.3). Larger outlines the nearest ancestor of another size (never
+    `body`), Smaller goes back down, and each is off where it can't go. Up and Down do Larger and
+    Smaller, Enter hides unless a button of the bar has focus, and Esc or Back cancels;
+    accessibility services hear a pane titled "Hide element". A new page in the main window closes
+    the bar.
   - While the bar shows, a tap or click on the page (`DesktopWebView.tapHandler`) outlines the element
     under it instead of reaching the page, so another element can be chosen, such as text, whose long
     press selects it; a tap on nothing that can be hidden keeps the outline, or the bar's request to select. A press that moves past
@@ -424,11 +438,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Rebuild asks the builder's provider for its rebuild page and opens it (docs/SHRIMPL_SPEC.md
     R11.11). The changes stay in the app until the rebuilt app starts, so turned down or failed they
     are still waiting. When Shrimpl gives no page (an older one, or an app it doesn't know), a
-    message (T3.5) says "Shrimpl can't open this app's settings".
+    message (T3.5) says "Shrimpl can't open this app".
   - Without the Shrimpl that built the app, the settings that need it are greyed out, Rebuild and
-    Discard don't show, and a notice pinned under those categories says "Shrimpl is required but
-    isn't installed", with an info icon and Okay, which hides it on every category until App options
-    opens again.
+    Discard don't show, and a notice pinned under those categories says "Shrimpl isn't installed"
+    (T3.5). Its Dismiss hides it on every category until App options opens again.
 - T5.14 Backup or restore: a 48 dp icon button at the end of the categories' title (T5.8) backs up
   and restores the app's settings, or opens Shrimpl's page for several apps or for Shrimpl's own
   settings.
@@ -444,19 +457,19 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     and the changes waiting for a rebuild (T5.13), called the app's name, "settings", the date and
     ".json". Not the icon, the page zoom or anything of the site's. Android's file picker chooses
     it, so the app needs no permission.
-  - Backup, This app asks where to save the file. "Settings backed up" stays until Okay is selected.
+  - Backup, This app asks where to save the file. "Settings backed up" says so (T3.5).
     With a setting to fix (T5.13) it says so instead.
   - Restore, This app asks for a file. What is wrong with it shows under This app in the error
     color: "This file can't be read", "This file isn't a settings backup", "Update this app to use
-    this backup" for a later format, or "This app isn't in this backup".
+    this file" for a later format, or "This app isn't in this file".
   - Import ("If needed, rebuild later in Settings") applies the live settings at once and puts the
     rest in place of the changes waiting. "Settings restored" has Undo, which brings back both;
     a setting changed since keeps its newer value.
   - Rebuild ("App will automatically be rebuilt if needed") does the same, then opens Shrimpl's
     rebuild page (T5.13) when any setting needs it. Otherwise it is an Import.
   - Multiple apps and Shrimpl open Shrimpl's backup page (docs/SHRIMPL_SPEC.md R11.12). Without the
-    Shrimpl that built the app, both and Rebuild are greyed out and say "Shrimpl is required but
-    isn't installed".
+    Shrimpl that built the app, both and Rebuild are greyed out and say "Shrimpl isn't
+    installed".
   - A restore made in Shrimpl comes with the live settings (T5.9), numbered: the app takes its
     waiting changes once, and tells Shrimpl at once which it took.
 
@@ -472,8 +485,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T6.2 Cookies, including third-party ones, are accepted; they are flushed to disk in onStop and on
   SLEEP (T8.3), on a background thread (`flush()` blocks on file I/O).
 - T6.3 Downloads (http and https) go to `DownloadManager` with the page's cookies and user
-  agent, into Downloads, with a completion notification. Files the page made itself (`blob:`, `data:`)
-  follow T6.15; other schemes show a toast. "Save image" takes the same routes.
+  agent, into Downloads, with a completion notification; a message (T3.5) says "Downloading <name>", or
+  "<name> couldn't be saved" when it won't take the address. Files the page made itself (`blob:`, `data:`)
+  follow T6.15; for other schemes a message says "This file can't be downloaded". "Save image" takes the same
+  routes.
 - T6.4 File chooser.
   - The page's chooser intent (multiple when asked); results from clip data and data; the callback is
     called exactly once.
@@ -499,7 +514,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
        page's host and the app's name; Not now or Continue). Continue brings Android's prompt back;
        Not now, Back or tapping outside turns the page down;
     3. once Android no longer asks (a second "Don't allow"), the page is turned down and a message (T3.5)
-       says so ("Camera and microphone are off for <app>") with Settings, which opens the app's info
+       says so ("Camera and microphone are off") with Settings, which opens the app's info
        page. It shows once per window for each permission.
   - The app remembers which permissions it asked for, since Android can't tell "never asked" from
     "Don't allow" twice; a permission seen granted is forgotten, so a later revoke asks again.
@@ -540,12 +555,14 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     permission). A transfer over 1 GiB is dropped.
   - The name is made safe: no path, no reserved characters, at most 120 characters, an extension from
     the type when it has none, "download" when the page gave none. MediaStore numbers a duplicate.
-  - Feedback: the toast says "Downloading…". When the file is complete, a low-importance "Downloads"
-    notification ("<name>", "Saved to Downloads") opens it, or without notification permission a
-    toast says "Saved <name> to Downloads". A failure removes the partial file and says "Couldn't save
-    <name>".
-  - A page outside the internal origins, or a WebView without the features, gets the unsupported
-    toast.
+  - While the app is on screen, a message (T3.5) says "<name> saved to Downloads", with Open, or
+    "<name> couldn't be saved"; before that "Downloading <name>", once that takes half a second. When it
+    isn't, a low-importance "Downloads" notification titled with the name says "Saved to Downloads" and
+    opens the file, or "Couldn't be saved" and opens the app. Without notification permission a toast
+    says it then, the only toast there is: nothing else can show over other apps.
+  - A failure removes the partial file.
+  - A page outside the internal origins, or a WebView without the features, gets "This file can't be
+    downloaded".
   - The protocol and naming are `PageDownloads` in `:core`.
 - T6.16 Web Share API (WebView has none).
   - A document-start script on the internal origins (nested checks, as T7.1) adds `navigator.share`

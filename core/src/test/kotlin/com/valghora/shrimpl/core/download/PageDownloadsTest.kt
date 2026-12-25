@@ -43,7 +43,7 @@ class PageDownloadsTest {
     @Test
     fun aFileArrivesInChunksAndIsSavedWhole() {
         val downloads = downloads()
-        assertEquals(TransferEvent.None, downloads.handle(start(1, "drawing.png", "image/png")))
+        assertEquals(TransferEvent.Started("drawing.png"), downloads.handle(start(1, "drawing.png", "image/png")))
         assertEquals(TransferEvent.None, downloads.handle(chunk(1, byteArrayOf(1, 2, 3))))
         assertEquals(TransferEvent.None, downloads.handle(chunk(1, byteArrayOf(4))))
         val saved = downloads.handle(end(1))

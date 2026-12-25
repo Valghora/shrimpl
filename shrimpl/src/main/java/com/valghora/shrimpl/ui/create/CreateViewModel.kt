@@ -9,6 +9,7 @@ import com.valghora.shrimpl.discovery.Discovered
 import com.valghora.shrimpl.discovery.SearchFailure
 import com.valghora.shrimpl.discovery.SiteDiscovery
 import com.valghora.shrimpl.ui.common.BuildController
+import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.core.MinDuration
 import com.valghora.shrimpl.core.records.SiteColors
@@ -62,6 +63,9 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         private set
     var notes: List<Notice> = emptyList()
         private set
+
+    /** What went wrong, shown over the page (R1.7). */
+    val messages = MessageState()
 
     /** After the first web app (R5.3), ask once to back up the signing key. */
     private val _showBackupPrompt = MutableStateFlow(false)
@@ -146,7 +150,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
                 iconBackground = brand?.color ?: Discovery.DEFAULT_BRAND,
             )
             hints = emptyMap()
-            notes = listOf(Notice(Notice.Kind.CAUTION, "Discovery didn't finish, so some of these settings are defaults. Verify their accuracy before building."))
+            notes = listOf(Notice(Notice.Kind.CAUTION, "The search didn't finish, so check these settings before building"))
             val brandIcon = brand?.let { IconRecord.glyph(it.svg, "simple-icons '${it.slug}'") }
             _draft.value = WebAppDraft.create(
                 ProfileForm.from(profile.forNewApp(), container.largeOrPc), brandIcon, website = null,

@@ -120,7 +120,6 @@ fun EditScreen(
     var confirmUninstall by rememberSaveable { mutableStateOf(false) }
     var confirmRebuild by rememberSaveable { mutableStateOf(false) }
     var menu by rememberSaveable { mutableStateOf(false) }
-    val invalidMessage = stringResource(R.string.create_fix_fields)
 
     // R2.3: changes not saved are discarded on leaving the page (not when the window is only
     // recreated, by a rotation or resize, say), which the screen in front says. With the app gone from the
@@ -189,13 +188,19 @@ fun EditScreen(
     val save: () -> Unit = {
         when (model.saveKind()) {
             EditViewModel.SaveKind.INVALID -> {
-                model.messages.show(AppMessage.error(invalidMessage))
+                model.messages.show(AppMessage.fixFirst())
                 // What needs fixing may be in a category that isn't on screen.
                 val wrong = categoriesWithErrors(form.form)
                 if (wrong.none { pages.last() == CategoryKey(it) }) wrong.firstOrNull()?.let(open)
             }
             EditViewModel.SaveKind.LIVE -> model.saveLive()
             EditViewModel.SaveKind.REBUILD -> confirmRebuild = true
+        }
+    }
+    // R3.3: shown at once, as nothing is saved yet, and Undo hides them again.
+    val showAll: () -> Unit = {
+        model.showAllHidden()?.let { changes ->
+            model.messages.show(AppMessage(Tone.SUCCESS, undo = { model.bringBack(changes) }) { it.getString(R.string.hidden_elements_shown) })
         }
     }
     val currentSave by rememberUpdatedState(save)
@@ -233,13 +238,14 @@ fun EditScreen(
                     entry<CategoriesKey> {
                         CategoriesPage(
                             title = record?.profile?.name.orEmpty(),
-                            settings = rememberAppSettings(draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt }),
+                            settings = rememberAppSettings(draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt }, onShowAll = showAll),
                             notes = when {
                                 installed == false -> listOf(Notice(Notice.Kind.INFO, stringResource(R.string.edit_not_installed)))
                                 // R11.7: saving uninstalls the app first, which clears its site data.
                                 otherKey -> listOf(Notice(Notice.Kind.CAUTION, stringResource(R.string.edit_other_key)))
                                 else -> emptyList()
                             },
+                            messages = model.messages,
                             onOpen = open,
                             onBack = currentOnBack,
                             onClose = currentOnClose,
@@ -285,7 +291,7 @@ fun EditScreen(
                             group = key.group,
                             settings = rememberAppSettings(
                                 draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt },
-                                openColor = openColor, onColorOpened = { openColor = false },
+                                openColor = openColor, onColorOpened = { openColor = false }, onShowAll = showAll,
                             ),
                             onBack = { pages.removeLastOrNull() },
                             onClose = currentOnClose,
@@ -306,7 +312,7 @@ fun EditScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmRebuild = false
-                    if (!model.save()) model.messages.show(AppMessage.error(invalidMessage))
+                    if (!model.save()) model.messages.show(AppMessage.fixFirst())
                 }) { Text(stringResource(R.string.action_rebuild)) }
             },
             dismissButton = { TextButton(onClick = { confirmRebuild = false }) { Text(stringResource(R.string.action_cancel)) } },

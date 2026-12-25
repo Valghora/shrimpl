@@ -23,7 +23,7 @@ private const val LEGACY_SHEVERY = "SHIZUKU"
 enum class ThemeSetting { SYSTEM, LIGHT, DARK }
 
 /**
- * The colors of home status badges and row buttons (R2.5): Shrimpl's fixed pastels, those pastels
+ * The colors of home status badges and row buttons (R2.5): Shrimpl's fixed ones, those
  * harmonized with the wallpaper, or the wallpaper's primary container colors.
  */
 enum class BadgeTheme { SHRIMPL, HARMONY, MONO }
@@ -70,7 +70,7 @@ class AppSettings(context: Context) {
         prefs.getString(KEY_BADGE_THEME, null)?.let { runCatching { BadgeTheme.valueOf(it) }.getOrNull() } ?: BadgeTheme.SHRIMPL,
     )
 
-    /** How home status badges and row buttons are colored (R2.5); Shrimpl's pastels unless the user picked another. */
+    /** How home status badges and row buttons are colored (R2.5); Shrimpl's own unless the user picked another. */
     val badgeTheme: StateFlow<BadgeTheme> = _badgeTheme.asStateFlow()
 
     /** Saves the Badge theme setting; the home screen follows at once (R2.5). */

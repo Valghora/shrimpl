@@ -55,13 +55,13 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.PopupWindow
-import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.animation.addListener
@@ -75,11 +75,13 @@ import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import androidx.webkit.ScriptHandler
 import androidx.webkit.UserAgentMetadata
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.CaptureChoice
@@ -279,7 +281,7 @@ class MainActivity : AppCompatActivity() {
         controller.runWithScreenOff(WebApp.profile.sessionConfig().runWithScreenOff)
         AdBlocker.start(this)
         watchServiceWorkers()
-        pageDownloads = PageDownloadBridge(this, controller)
+        pageDownloads = PageDownloadBridge(this, controller, { lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }, ::tell)
         shareBridge = ShareBridge(this, controller)
         fileAccess = FileAccessBridge(this, controller)
 
@@ -402,10 +404,21 @@ class MainActivity : AppCompatActivity() {
         val newNightMode = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
         if (newNightMode != nightMode) {
             nightMode = newNightMode
+            renewTheme()
             applyHeaderColors()
+            messages.restyle()
         }
         optionsPanel?.onConfigurationChanged()
-        optionsHint?.place()
+    }
+
+    /**
+     * Gives the activity the light or dark theme the device has now (T3.1). Android doesn't for one that stays through
+     * the change, and rebasing the theme isn't enough: the wallpaper's colors were applied to it as their light or dark
+     * version (docs/BUILD_NOTES.md, "The activity's theme after a theme change").
+     */
+    private fun renewTheme() {
+        theme.applyStyle(R.style.Theme_Wrapper, true)
+        DynamicColors.applyToActivityIfAvailable(this)
     }
 
     /** Every WebView is removed from its parent and destroyed (T6.9); pending page requests are turned down. */
@@ -746,7 +759,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(intent)
         } catch (_: SecurityException) {
             // The page named an activity this app may not start, a permission-protected one say.
-            toast(R.string.toast_no_app)
+            fail(R.string.link_no_app)
         } catch (_: ActivityNotFoundException) {
             val fallback = intent.getStringExtra(EXTRA_BROWSER_FALLBACK_URL)
             if (fallback != null && isHttpUrl(fallback)) {
@@ -755,19 +768,19 @@ class MainActivity : AppCompatActivity() {
                     else -> openExternal(fallback)
                 }
             } else {
-                toast(R.string.toast_no_app)
+                fail(R.string.link_no_app)
             }
         }
     }
 
-    /** Starts [intent], which a page's link built; no app, or one this app may not start, is a toast. */
+    /** Starts [intent], which a page's link built; no app, or one this app may not start, is a message. */
     private fun startSafely(intent: Intent) {
         try {
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            toast(R.string.toast_no_app)
+            fail(R.string.link_no_app)
         } catch (_: SecurityException) {
-            toast(R.string.toast_no_app)
+            fail(R.string.link_no_app)
         }
     }
 
@@ -1141,7 +1154,7 @@ class MainActivity : AppCompatActivity() {
     /** Says [permissions] are off for this app, once per window each, with a way to its Settings page. */
     private fun showPermissionOff(permissions: List<String>) {
         if (!offShown.addAll(permissions)) return
-        tell(AppMessage(getString(PermissionLabels.of(permissions).off, WebApp.profile.name), MessageTone.INFO, R.string.action_settings) {
+        tell(AppMessage(getString(PermissionLabels.of(permissions).off), MessageTone.INFO, R.string.action_settings) {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
         })
     }
@@ -1201,7 +1214,7 @@ class MainActivity : AppCompatActivity() {
             cameraFiles = emptyList()
             fileChooserCallback?.onReceiveValue(null)
             fileChooserCallback = null
-            toast(R.string.toast_no_app)
+            fail(R.string.link_no_app)
         }
     }
 
@@ -1263,17 +1276,15 @@ class MainActivity : AppCompatActivity() {
     /**
      * Hands an http(s) download to the system download manager (T6.3) and a file the page made itself
      * (`blob:` or `data:`) to [pageDownloads] (T6.15); other schemes, or a page that can't send the file,
-     * get a toast.
+     * get a message.
      */
     private fun download(view: WebView, url: String, contentDisposition: String?, mimeType: String?) {
         if (url.startsWith("blob:") || url.startsWith("data:")) {
-            pageDownloads.save(view, url) { sent ->
-                toast(if (sent) R.string.toast_download_started else R.string.toast_download_unsupported)
-            }
+            pageDownloads.save(view, url) { sent -> if (!sent) fail(R.string.download_unsupported) }
             return
         }
         if (!isHttpUrl(url)) {
-            toast(R.string.toast_download_unsupported)
+            fail(R.string.download_unsupported)
             return
         }
         enqueueDownload(url, view.settings.userAgentString, contentDisposition, mimeType)
@@ -1281,7 +1292,7 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Hands the download to DownloadManager. The page picks the URL and file name, and DownloadManager
-     * throws for ones it won't take (IllegalStateException, SecurityException); that is a toast, not a crash.
+     * throws for ones it won't take (IllegalStateException, SecurityException); that is a message, not a crash.
      */
     private fun enqueueDownload(url: String, userAgent: String, contentDisposition: String?, mimeType: String?) {
         val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
@@ -1294,9 +1305,9 @@ class MainActivity : AppCompatActivity() {
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             }
             getSystemService(DownloadManager::class.java).enqueue(request)
-            toast(R.string.toast_download_started)
+            tell(AppMessage(getString(R.string.download_started, fileName), MessageTone.INFO))
         } catch (_: RuntimeException) {
-            Toast.makeText(this, getString(R.string.toast_save_failed, fileName), Toast.LENGTH_SHORT).show()
+            tell(AppMessage(getString(R.string.download_failed, fileName), MessageTone.ERROR))
         }
     }
 
@@ -1396,7 +1407,7 @@ class MainActivity : AppCompatActivity() {
             }
             MenuAction.OPEN_LINK -> withLinkUrl(hit, extra, ::openExternal)
             MenuAction.SAVE_IMAGE ->
-                if (extra != null) download(webView, extra, null, null) else toast(R.string.toast_download_unsupported)
+                if (extra != null) download(webView, extra, null, null) else fail(R.string.download_unsupported)
             MenuAction.APP_OPTIONS -> showAppOptions()
             MenuAction.HIDE_ELEMENT -> {
                 optionsHintSeen()
@@ -1725,12 +1736,12 @@ class MainActivity : AppCompatActivity() {
             launch()
         } catch (e: ActivityNotFoundException) {
             Log.w(WebApp.profile.appId, "This device has no file picker: ${e.message}")
-            say(R.string.backup_no_picker)
+            fail(R.string.backup_no_picker)
         }
 
         override fun tell(message: AppMessage) {
             if (optionsPanel == null) showAppOptions()
-            optionsPanel?.tell(message)
+            this@MainActivity.tell(message)
         }
 
         override fun ask(step: BackupStep) {
@@ -1746,11 +1757,11 @@ class MainActivity : AppCompatActivity() {
             // What Shrimpl shows and rebuilds has the live settings as they are here.
             sendOptionChanges()
             optionsSender.screen(method, extras) { screen ->
-                if (!isDestroyed && !openScreen(screen)) say(R.string.rebuild_no_shrimpl_page)
+                if (!isDestroyed && !openScreen(screen)) fail(R.string.rebuild_no_shrimpl_page)
             }
         }
 
-        override fun say(message: Int) = tell(AppMessage(getString(message), MessageTone.ERROR))
+        private fun fail(@StringRes message: Int) = tell(AppMessage(getString(message), MessageTone.ERROR))
     }
 
     /** Opens the page Shrimpl made for this app (docs/SHRIMPL_SPEC.md R11.11), over this window; false when it can't. */
@@ -1807,27 +1818,23 @@ class MainActivity : AppCompatActivity() {
 
     // ----- App options hint (T5.8) -----
 
-    /** The hint showing now, if any; null once it is gone. */
-    private var optionsHint: OptionsHintBanner? = null
-
-    /** The hint is offered once per launch at most, after the first page loads. */
-    private var optionsHintOffered = false
+    /** The hint, once offered in this window. */
+    private var optionsHint: AppMessage? = null
 
     /**
-     * Shows the App options hint once per app, after its first page loads: a card floating over the
-     * page that stays until Okay, the panel opened another way, or Hide element, whose bar needs the bottom.
+     * Shows the App options hint once per app, after its first page loads: a message that stays until Dismiss, App
+     * options opened another way, or Hide element, whose bar needs the bottom. Other messages take its place meanwhile.
      */
     private fun offerOptionsHint() {
-        if (optionsHintOffered || prefs.optionsHintSeen || isFinishing || isDestroyed) return
-        optionsHintOffered = true
-        optionsHint = OptionsHintBanner(this, root, ::optionsHintSeen).also { it.show() }
+        if (optionsHint != null || prefs.optionsHintSeen || isFinishing || isDestroyed) return
+        optionsHint = AppMessage(getString(R.string.options_hint), MessageTone.INFO, stays = true, onAction = ::optionsHintSeen).also(messages::stand)
+        messageLayer.bringToFront()
     }
 
     /** The hint was dealt with: it goes, and never shows again in this app. */
     private fun optionsHintSeen() {
         if (!prefs.optionsHintSeen) prefs.optionsHintSeen = true
-        optionsHint?.dismiss()
-        optionsHint = null
+        if (optionsHint != null) messages.stand(null)
     }
 
     /** Messages over the page (T3.5). */
@@ -1836,14 +1843,19 @@ class MainActivity : AppCompatActivity() {
             val params = FrameLayout.LayoutParams(MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
             val margin = OptionRows.dp(this, MessageHost.MARGIN_DP)
             params.setMargins(margin, margin, margin, margin)
-            root.addView(host.view, params)
+            messageLayer.addView(host.view, params)
+            root.addView(messageLayer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
     }
 
-    /** Shows [message] over the bottom of the page, in front of what else is there. */
+    /** As large as the window, as a message swiped away reaches out of its place, and [root] clips what does. */
+    private val messageLayer by lazy { FrameLayout(this).apply { clipChildren = false } }
+
+    /** Shows [message] in App options while that is open, else over the bottom of the page, in front of what else is there. */
     private fun tell(message: AppMessage) {
+        optionsPanel?.let { return it.tell(message) }
         messages.show(message)
-        messages.view.bringToFront()
+        messageLayer.bringToFront()
     }
 
     /**
@@ -1973,9 +1985,8 @@ class MainActivity : AppCompatActivity() {
     /** The system font size as a percentage (1.3 is 130). */
     private fun fontScalePercent(): Int = (resources.configuration.fontScale * 100).roundToInt()
 
-    private fun toast(message: Int) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-    }
+    /** Says that something couldn't be done. */
+    private fun fail(@StringRes message: Int) = tell(AppMessage(getString(message), MessageTone.ERROR))
 
     private companion object {
         /** Where camera photos and videos for file inputs go, in the cache (res/xml/shared_files.xml). */

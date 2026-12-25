@@ -15,7 +15,6 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -45,7 +44,6 @@ import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
 import com.valghora.shrimpl.core.OptionSearch
@@ -149,10 +147,10 @@ class AppOptionsPanel(
     private var searchField: OptionSearchField? = null
     private var results: Results? = null
 
-    /** Says that Shrimpl isn't installed, over the bottom of the settings showing. */
-    private var notice: View? = null
+    /** Says that Shrimpl isn't installed, over the bottom of the settings showing, as long as one of them needs it. */
+    private val notice = AppMessage(activity.getString(R.string.rebuild_needs_shrimpl), MessageTone.INFO, stays = true) { noticeRead = true }
 
-    /** Okay was selected on [notice], which then stays away until App options opens again. */
+    /** Dismiss was selected on [notice], which then stays away until App options opens again. */
     private var noticeRead = false
 
     /** The legend over the settings showing, if they need one. */
@@ -242,6 +240,7 @@ class AppOptionsPanel(
 
     /** Opens Back up or restore (T5.14) at [step]. */
     fun askBackup(step: BackupStep = BackupStep.Start) {
+        messages?.clearError()
         backup?.replace()
         backup = BackupWindow(themed(), source.backups, step) { backup = null }.also { it.open() }
     }
@@ -256,8 +255,7 @@ class AppOptionsPanel(
         settings?.refresh?.invoke()
         legend?.show(waiting = source.waiting > 0)
         queueButtons?.show(source.waiting)
-        notice?.isVisible = saysShrimplIsNeeded(categories)
-        floatingPages?.update()
+        showNotice(categories)
     }
 
     /** Lays App options out again when the window's new size calls for another layout, or its theme changed. */
@@ -315,7 +313,7 @@ class AppOptionsPanel(
     private fun styleBars(context: Context, full: Boolean) {
         val window = dialog.window ?: return
         val app = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-        val light = MaterialColors.isColorLight(OptionRows.color(context, SURFACE))
+        val light = OptionRows.isLight(context)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = if (full) light else app.isAppearanceLightStatusBars
             isAppearanceLightNavigationBars = if (full) light else app.isAppearanceLightNavigationBars
@@ -393,35 +391,28 @@ class AppOptionsPanel(
     }
 
     /**
-     * An empty holder for the settings' pages in [style], and over its bottom, on a fade, a message (T3.5),
+     * An empty holder for the settings' pages in [style], and over its bottom, on a fade, a message (T3.5) or
      * the notice that settings need Shrimpl, and Discard and Rebuild (T5.13), each while there is reason to.
      */
     private fun floatingPages(context: Context, style: PageStyle): FloatingPages {
-        val told = MessageHost(context) { shown ->
-            message = shown
-            floatingPages?.update()
-        }
-        val needed = shrimplNotice(context).also { it.isVisible = false }
+        val told = MessageHost(context) { message = it }
         val buttons = QueueButtons(context)
         val floating = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             val side = dp(context, style.side)
             setPadding(side, dp(context, FADE_DP), side, dp(context, FLOATING_BOTTOM_DP))
             background = Fade(OptionRows.color(context, if (style === POPUP_PAGE) CONTAINER else SURFACE), dp(context, FADE_DP + FLOATING_BOTTOM_DP))
-            // The gap between those of them that show.
-            dividerDrawable = GradientDrawable().apply { setSize(0, dp(context, 12)) }
-            showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
-            for (part in listOf(told.view, needed, buttons.view)) {
+            clipChildren = false
+            clipToPadding = false
+            for (part in listOf(told.view, buttons.view)) {
                 addView(part, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL })
             }
         }
-        notice = needed
         queueButtons = buttons
         messages = told
-        val pages = FloatingPages(context, FrameLayout(context), floating, style)
+        val pages = FloatingPages(context, FrameLayout(context), floating, told.view, buttons.view, style)
         floatingPages = pages
-        val before = message
-        if (before != null) told.show(before) else pages.update()
+        message?.let(told::show)
         return pages
     }
 
@@ -481,8 +472,7 @@ class AppOptionsPanel(
                 addView(group.view)
             }
         } ?: group.view
-        notice?.isVisible = saysShrimplIsNeeded(source.categories())
-        floatingPages?.update()
+        showNotice(source.categories())
         return page(context, category.title, content, style, onBack, onClose, contentTop = if (legend != null) 0 else style.contentTop)
     }
 
@@ -635,8 +625,7 @@ class AppOptionsPanel(
                 OptionRows.group(context, { part.of(source.categories()) }, items, ::refresh) { editor = it }.also { found.addView(it.view) }
             }
             settings = OptionRows.Group(found) { groups.forEach { it.refresh() } }
-            notice?.isVisible = saysShrimplIsNeeded(categories)
-            floatingPages?.update()
+            showNotice(categories)
         }
 
         private fun find(categories: List<OptionCategory>): List<Settings> = categories.mapIndexedNotNull { index, category ->
@@ -865,9 +854,14 @@ class AppOptionsPanel(
      * any wait.
      */
     private inner class QueueButtons(context: Context) {
-        private val rebuild = MaterialButton(context).apply { setOnClickListener { source.rebuild() } }
+        private val rebuild = MaterialButton(context).apply {
+            setOnClickListener {
+                messages?.clearError()
+                source.rebuild()
+            }
+        }
 
-        val view = LinearLayout(context).apply {
+        private val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL or Gravity.END
             addView(MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
@@ -886,13 +880,17 @@ class AppOptionsPanel(
             })
         }
 
+        val view = Unfolding(context)
+
         init {
-            show(source.waiting)
+            if (source.waiting > 0) show(source.waiting)
+            view.held.addView(row)
         }
 
         fun show(waiting: Int) {
-            view.isVisible = waiting > 0
+            if (waiting == 0) return view.fold()
             rebuild.text = view.context.getString(R.string.action_rebuild_count, waiting)
+            view.unfold()
         }
     }
 
@@ -908,7 +906,10 @@ class AppOptionsPanel(
 
         override fun draw(canvas: Canvas) = canvas.drawRect(bounds, paint)
 
-        override fun setAlpha(alpha: Int) = Unit
+        override fun setAlpha(alpha: Int) {
+            paint.alpha = alpha
+            invalidateSelf()
+        }
 
         override fun setColorFilter(colorFilter: ColorFilter?) = Unit
 
@@ -916,39 +917,12 @@ class AppOptionsPanel(
         override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
 
-    /** Whether a setting [showing] is off because Shrimpl isn't installed, and Okay hasn't been selected on that. */
-    private fun saysShrimplIsNeeded(categories: List<OptionCategory>) = !noticeRead && showing.any { part ->
-        categories[part.category].needsShrimpl && part.of(categories).any { it is LabeledOption && !it.label.enabled }
-    }
-
-    /** Shrimpl's info notice on one line (docs/SHRIMPL_SPEC.md R3.3), ended by Okay: the settings above it need Shrimpl. */
-    private fun shrimplNotice(context: Context): View = LinearLayout(context).apply {
-        val content = OptionRows.color(context, com.google.android.material.R.attr.colorOnSecondaryContainer)
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPaddingRelative(dp(context, 16), dp(context, 4), dp(context, 4), dp(context, 4))
-        background = rounded(context, CARD_RADIUS_DP, com.google.android.material.R.attr.colorSecondaryContainer)
-        addView(
-            ImageView(context).apply {
-                setImageResource(R.drawable.ic_info)
-                imageTintList = ColorStateList.valueOf(content)
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            },
-            LinearLayout.LayoutParams(dp(context, 24), dp(context, 24)).apply { marginEnd = dp(context, 12) },
-        )
-        addView(
-            OptionRows.text(context, context.getString(R.string.rebuild_needs_shrimpl), com.google.android.material.R.attr.textAppearanceBodyMedium).apply { setTextColor(content) },
-            // Okay's own padding is the gap after the words, which then fit a phone's width on one line.
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-        )
-        addView(MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
-            setText(R.string.action_okay)
-            OptionRows.colorButton(this, content)
-            setOnClickListener {
-                noticeRead = true
-                refresh()
-            }
-        })
+    /** Shows [notice] while a setting [showing] is off because Shrimpl isn't installed, unless it was dismissed. */
+    private fun showNotice(categories: List<OptionCategory>) {
+        val needed = !noticeRead && showing.any { part ->
+            categories[part.category].needsShrimpl && part.of(categories).any { it is LabeledOption && !it.label.enabled }
+        }
+        messages?.stand(notice.takeIf { needed })
     }
 
     /**
@@ -967,25 +941,29 @@ class AppOptionsPanel(
     )
 
     /**
-     * The pages in [holder], with [floating] over their bottom: always filling the window, where every page
-     * fades out, and in a popup only while something floats there. What scrolls gets as much room at its
-     * end as [floating] is tall at this width and text size, so its last setting scrolls clear of it.
+     * The pages in [holder], with [floating] over their bottom, which holds [messages] over [buttons] on its fade. The
+     * fade always shows filling the window, where every page fades out, and in a popup as much as something floats there.
+     * What scrolls gets as much room at its end as [floating] is tall at this width and text size, so its last setting
+     * scrolls clear of it.
      * Filling the window, each page is as wide as that and pads what it holds: clear of the bars, and in a
      * column of at most [PAGE_MAX_WIDTH_DP].
      */
-    private inner class FloatingPages(context: Context, val holder: FrameLayout, private val floating: ViewGroup, private val style: PageStyle) : FrameLayout(context) {
+    private inner class FloatingPages(
+        context: Context,
+        val holder: FrameLayout,
+        private val floating: ViewGroup,
+        private val messages: Unfolding,
+        private val buttons: Unfolding,
+        private val style: PageStyle,
+    ) : FrameLayout(context) {
         private val full = style === FULL_PAGE
         private val column = if (full) dp(context, PAGE_MAX_WIDTH_DP + 2 * style.side) else Int.MAX_VALUE
         private val side = dp(context, style.side)
 
         init {
+            clipChildren = false
             addView(holder)
             addView(floating, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
-        }
-
-        /** After what floats came or went. */
-        fun update() {
-            floating.isVisible = full || floating.children.any { it.isVisible }
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -995,11 +973,16 @@ class AppOptionsPanel(
             val beside = (room - width) / 2
             // Read by the measuring below; setting the parameters anew would ask for another layout every time.
             (floating.layoutParams as LayoutParams).setMargins(edges.left + beside, 0, edges.right + beside, edges.bottom)
+            (buttons.layoutParams as LinearLayout.LayoutParams).topMargin = (dp(context, FLOATING_GAP_DP) * messages.presence * buttons.presence).roundToInt()
             floating.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            // One that comes as the other goes keeps the fade as it is.
+            val floats = if (full) 1f else (messages.presence + buttons.presence).coerceAtMost(1f)
+            floating.background.alpha = (floats * 255).roundToInt()
+            val end = (side + (floating.measuredHeight - side) * floats).roundToInt()
             for (page in holder.children.filterIsInstance<PageView>()) {
                 page.setPadding(edges.left + beside, 0, edges.right + beside, edges.bottom)
                 page.barHolder?.updatePadding(top = edges.top)
-                page.scrolling?.updatePadding(bottom = if (floating.isVisible) floating.measuredHeight else side)
+                page.scrolling?.updatePadding(bottom = end)
             }
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }
@@ -1045,6 +1028,9 @@ class AppOptionsPanel(
 
         /** The fade over the bottom of the settings, above what floats there. */
         const val FADE_DP = 56
+
+        /** The space between a message and Discard and Rebuild there. */
+        const val FLOATING_GAP_DP = 12
 
         /** The space under what floats there. */
         const val FLOATING_BOTTOM_DP = 16

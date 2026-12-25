@@ -1,15 +1,19 @@
 package com.valghora.shrimpl.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import com.valghora.shrimpl.BuildConfig
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
@@ -144,6 +148,25 @@ class UpdatesTest {
         compose.onNodeWithText(string(R.string.action_dismiss)).performClick()
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(notice)).fetchSemanticsNodes().isEmpty() }
         assertEquals(199, updates.status.value.dismissedCode)
+    }
+
+    /** R14.4, R3.3: a swipe dismisses it too, and the notice of the next release shows in its place. */
+    @Test
+    fun aNewerReleaseShowsAfterTheHomeNoticeWasSwipedAway() {
+        TestApps.save()
+        updates.record(UpdateResult.Available(release), System.currentTimeMillis())
+        home()
+        compose.awaitHome()
+        val notice = compose.onNodeWithText(string(R.string.update_notice, "1.9.9"))
+        val place = notice.getUnclippedBoundsInRoot().left
+        notice.performTouchInput { swipeRight() }
+        compose.waitUntil(5_000) { updates.status.value.dismissedCode == 199 }
+        compose.waitForIdle()
+        notice.assertDoesNotExist()
+        updates.record(UpdateResult.Available(release.copy(version = "2.0.0", code = 200)), System.currentTimeMillis())
+        compose.waitForIdle()
+        val next = compose.onNodeWithText(string(R.string.update_notice, "2.0.0")).assertIsDisplayed()
+        assertEquals("it is off its place", place.value, next.getUnclippedBoundsInRoot().left.value, 0.5f)
     }
 
     /** R14.4: the notice also sits above a list of apps. */

@@ -80,6 +80,11 @@ fun paneDirective(): PaneScaffoldDirective {
     return if (roomForTwo) material else material.copy(maxHorizontalPartitions = 1)
 }
 
+/** Whether the window shows two panes, the list and a page beside it (R1.1). */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@Composable
+fun showsTwoPanes(): Boolean = paneDirective().maxHorizontalPartitions > 1
+
 /** The window's width. */
 @Composable
 fun windowWidth(): Dp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
@@ -88,9 +93,8 @@ fun windowWidth(): Dp = with(LocalDensity.current) { LocalWindowInfo.current.con
  * Whether the Changelog, App icon, build progress and Custom icon open as popups (R1.1): where the
  * window shows two panes. Elsewhere, and in a window too short for one, they are bottom sheets.
  */
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun showsPopups(): Boolean = isMediumHeight() && paneDirective().maxHorizontalPartitions > 1
+fun showsPopups(): Boolean = isMediumHeight() && showsTwoPanes()
 
 /**
  * The narrowest window sharing the screen with two panes, Material's Large width class: the settings then get about

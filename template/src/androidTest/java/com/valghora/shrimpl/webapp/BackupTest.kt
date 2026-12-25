@@ -89,7 +89,6 @@ class BackupTest {
 
         override fun refresh() = Unit
         override fun zoomBy(direction: Int) = Unit
-        override fun say(message: Int) = Unit
     }
 
     private val app = TestApp()
@@ -129,7 +128,7 @@ class BackupTest {
         assertEquals(string(R.string.backup_not_saved), app.message?.text)
         assertEquals(MessageTone.ERROR, app.message?.tone)
         app.backups.saved(true)
-        assertTrue("the message goes before it is read", app.message?.stays == true)
+        assertNull("a backup that worked asks for a tap", app.message?.action)
     }
 
     @Test
@@ -363,20 +362,20 @@ class BackupTest {
     }
 
     @Test
-    fun aMessageWithOkayStaysUntilItIsSelectedAndOthersGo() = withOptions(411, 891) { scenario, panel ->
+    fun aMessageThatStaysGoesWithDismissAndOthersGoByThemselves() = withOptions(411, 891) { scenario, panel ->
         var acted = 0
-        scenario.onActivity { panel.tell(AppMessage("Stays", MessageTone.SUCCESS, R.string.action_okay, stays = true) { acted++ }) }
+        scenario.onActivity { panel.tell(AppMessage("Stays", MessageTone.SUCCESS, stays = true) { acted++ }) }
         assertTrue("no message", awaitText("Stays"))
         scenario.onActivity {
-            val okay = shown { (it as? MaterialButton)?.text?.toString() == string(R.string.action_okay) } as MaterialButton
-            val hovered = requireNotNull(okay.rippleColor).getColorForState(intArrayOf(android.R.attr.state_hovered), 0)
-            assertEquals("a pointer over Okay shows in its text's color", okay.currentTextColor, ColorUtils.setAlphaComponent(hovered, 255))
-            assertTrue("a pointer over Okay shows nothing", Color.alpha(hovered) > 0)
+            val dismiss = shown { (it as? MaterialButton)?.text?.toString() == string(R.string.action_dismiss) } as MaterialButton
+            val hovered = requireNotNull(dismiss.rippleColor).getColorForState(intArrayOf(android.R.attr.state_hovered), 0)
+            assertEquals("a pointer over Dismiss shows in its text's color", dismiss.currentTextColor, ColorUtils.setAlphaComponent(hovered, 255))
+            assertTrue("a pointer over Dismiss shows nothing", Color.alpha(hovered) > 0)
         }
         Thread.sleep(12_000)
         assertTrue("it went by itself", device.hasObject(By.text("Stays")))
-        tapText(string(R.string.action_okay))
-        assertTrue("Okay didn't close it", device.wait(Until.gone(By.text("Stays")), 5_000))
+        tapText(string(R.string.action_dismiss))
+        assertTrue("Dismiss didn't close it", device.wait(Until.gone(By.text("Stays")), 5_000))
         assertEquals(1, acted)
         scenario.onActivity { panel.tell(AppMessage("Goes", MessageTone.INFO)) }
         assertTrue("no second message", awaitText("Goes"))

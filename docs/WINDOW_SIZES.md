@@ -72,7 +72,8 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | Bottom sheet: the list of apps to back up or restore | as tall as its apps need, at most 600 | the screen under it stays in sight on a phone | `LIST_SHEET_HEIGHT` |
 | Bottom sheet: every other step of a backup or restore, here and in a web app | 415 over the navigation bar at the usual text size | the popup's rows and Cancel, under the drag handle; one height for all of them, measured, so large text keeps it | `OneHeight`; `BackupWindow` |
 | Beside the rows of a bottom sheet | 16, its title 24 | the Changelog's; the longest description fits one line on a phone 411 wide | `SHEET_SIDE`; `BackupWindow.SHEET_SIDE_DP` |
-| Message | at most 600 wide, 16 from the edges, at least 56 tall; in App options as wide as the settings | a line much longer is slow to read across | `MESSAGE_WIDTH`; `MessageHost.MAX_WIDTH_DP` |
+| Message, and in web apps the hint and the Hide element bar | at most 600 wide, 16 from the edges; a message at least 56 tall; in App options as wide as the settings, and in the icon picker as wide as its sources | a line much longer is slow to read across | `MESSAGE_WIDTH`; `MessageHost.MAX_WIDTH_DP`, `MARGIN_DP` |
+| Between the labels of a card's two buttons | 40 with one pane, 48 with two | the owner's choice: apart enough to read as two, a little more where the window has room; it goes by the window, so cards beside each other match | `BUTTON_GAP`, `TWO_PANE_BUTTON_GAP`, each less the buttons' own 12 on both sides |
 | Space around a popup | at least 56 from the window's sides, its title bar and its bottom | the window stays recognizable behind it, with somewhere to select to close it | `POPUP_MARGIN` |
 | Bottom sheet | at most 640 wide | Material's limit | Material's `BottomSheetDefaults.SheetMaxWidth` |
 | Gap over a bottom sheet, from 600 wide and 480 tall | 56 below the title bar | the sheet stays clear of the title bar | `SHEET_TOP_GAP` |
@@ -93,7 +94,6 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | Search, over the categories | 56 tall, as Shrimpl's New app page has it: a pill and, 8 after it, a round button; 16 above the categories | `OptionSearchField` |
 | Filling the window | the page is at most 924 wide, 16 side margins, as Shrimpl's | `PAGE_MAX_WIDTH_DP` |
 | Filling the window: the title | shrinks from 32 to 22 sp over the first 56 of scrolling, as Shrimpl's | `COLLAPSE_DISTANCE_DP` |
-| The hint that App options is in the menu | at most 600 wide, 8 from the edges; at the bottom where App options fills the window, else at the top | `OptionsHintBanner` |
 | Filling the window: the bottom | every page fades out over 56, ending 16 from the bottom, or at the top of Rebuild and Discard while they float there, 16 from the bottom; its end scrolls clear of the fade, which is measured, so large text keeps it | `FADE_DP` |
 
 `OptionsLayout` in `:core` picks the layout from the window's width and height; the other sizes are in

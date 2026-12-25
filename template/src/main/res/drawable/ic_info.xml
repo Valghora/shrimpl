@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Icons "info" (Apache 2.0): the notice that Shrimpl isn't installed. -->
+<!-- Material Icons "info" (Apache 2.0): a message that is good to know (docs/TEMPLATE_SPEC.md T3.5). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

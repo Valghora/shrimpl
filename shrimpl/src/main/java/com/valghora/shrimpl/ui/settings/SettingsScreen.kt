@@ -49,12 +49,13 @@ import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.ui.common.AppSecureTextField
+import com.valghora.shrimpl.ui.common.BACKUP_ICON_HALF_WIDTH
+import com.valghora.shrimpl.ui.common.BackupButton
+import com.valghora.shrimpl.ui.common.BadgeColors
 import com.valghora.shrimpl.ui.common.DropdownItem
 import com.valghora.shrimpl.ui.common.FormColumnLayout
 import com.valghora.shrimpl.ui.common.MessageHost
 import com.valghora.shrimpl.ui.common.NavigationItem
-import com.valghora.shrimpl.ui.common.BACKUP_ICON_HALF_WIDTH
-import com.valghora.shrimpl.ui.common.BackupButton
 import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.SettingsSection
@@ -216,14 +217,14 @@ fun SettingsScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackup: () -> U
                 }
 
                 SettingsSection(stringResource(R.string.settings_signing), R.drawable.ic_section_signing) {
-                    // R5.4: the certificate's SHA-256 fingerprint, with a copy button.
+                    // R5.4: the SHA-256 fingerprint of the key's certificate, with a copy button.
                     SettingsItem(
-                        stringResource(R.string.signing_certificate),
+                        stringResource(R.string.signing_key),
                         summary = if (fingerprint == null) stringResource(R.string.signing_none) else null,
                         trailing = fingerprint?.let { value ->
                             {
-                                TooltipIconButton(stringResource(R.string.action_copy_certificate), { copyFingerprint(context, value) }) {
-                                    Icon(CopyIcon, contentDescription = stringResource(R.string.action_copy_certificate))
+                                TooltipIconButton(stringResource(R.string.action_copy_fingerprint), { copyFingerprint(context, value) }) {
+                                    Icon(CopyIcon, contentDescription = stringResource(R.string.action_copy_fingerprint))
                                 }
                             }
                         },
@@ -295,9 +296,9 @@ fun SettingsScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackup: () -> U
 private fun AccessItem(title: Int, detail: Int?, failed: Int, state: StateFlow<SettingsViewModel.Access>, onRequest: () -> Unit) {
     val access by state.collectAsStateWithLifecycle()
     val (background, content) = when (access) {
-        SettingsViewModel.Access.GRANTED -> Tone.SUCCESS.container to Tone.SUCCESS.content
-        SettingsViewModel.Access.FAILED -> Tone.ERROR.container to Tone.ERROR.content
-        else -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        SettingsViewModel.Access.GRANTED -> Tone.SUCCESS.badge
+        SettingsViewModel.Access.FAILED -> Tone.ERROR.badge
+        else -> BadgeColors(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
     }
     val request = stringResource(R.string.action_request_access)
     val success = stringResource(R.string.access_success)
@@ -328,10 +329,10 @@ private fun AccessItem(title: Int, detail: Int?, failed: Int, state: StateFlow<S
     )
 }
 
-/** Copies the certificate's SHA-256 fingerprint; Android confirms the copy itself. */
+/** Copies the SHA-256 fingerprint of the key's certificate; Android confirms the copy itself. */
 private fun copyFingerprint(context: Context, fingerprint: String) {
     val clipboard = context.getSystemService(ClipboardManager::class.java)
-    clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.signing_certificate), fingerprint))
+    clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.signing_key), fingerprint))
 }
 
 /** Material's "content copy" symbol; material-icons-core doesn't include it. */
@@ -357,7 +358,7 @@ private fun methodDetail(method: InstallMethod) = when (method) {
 }
 
 /**
- * Asks for a certificate password; with [confirm], twice. The typed text lives in [model], so it
+ * Asks for the password of a signing key backup; with [confirm], twice. The typed text lives in [model], so it
  * survives rotation and resizing without being written to saved state. The array is the caller's
  * to clear.
  */

@@ -206,18 +206,29 @@ binary translation) on any device.
   *Outside code:* the wording of `shrimpl/src/main/res/values/strings.xml`, kept by review.
 - R1.7 Messages: a short text about what just happened shows as a card at the bottom of the screen, over
   its contents and above its floating button, 16 dp in from the edges and at most 600 dp wide, centered.
-  - It has the shape of a notice, an icon that is decoration, and the colors of what it is about: Success (a
-    check in a circle), Error (an exclamation mark in a circle) or Info (docs/UI_TEXT.md).
-  - One shows at a time, a new one in place of the last. It goes by itself after 4 seconds, or later where
-    the user asked Android for more time to read. One with Undo goes after 10 seconds, or later in the same
-    way, and selecting Undo takes it away. "Settings of 4 apps backed up" stays until its Okay is
-    selected. These buttons, as every button on a notice (R3.3), have the color of the card's words, and so
-    does their background under a pointer, a press or keyboard focus (`ToneButton`).
-  - Screen readers hear it as it appears (a polite live region).
+  - It has the shape of a notice, its button where a notice has one (R3.3), an icon that is
+    decoration, and the colors of what it is about: Success (a check in a circle), Error (a cross in
+    an octagon) or Info (docs/UI_TEXT.md).
+  - What it is about sets how long it shows (docs/UI_TEXT.md, "Which kind of message"), or longer where the
+    user asked Android for more time to read or act:
+    - something that worked or is good to know goes after 4 seconds, or after 10 with Undo, which
+      takes it away when selected;
+    - an error stays until its Dismiss is selected, or until what failed is tried again. One the
+      screen shows too, as "Fix the highlighted settings first", goes after 4 seconds;
+    - what worked but leaves the user something to do stays the same way: a restored signing key
+      while apps are signed with the old one (R5.2), and restored settings while an app needs Fix
+      (R11.12).
+  - These buttons, as every button on a notice (R3.3), have the color of the card's icon, and so does
+    their background under a pointer, a press or keyboard focus (`ToneCard`).
+  - Any of them goes when swiped left or right, as a notice does (R3.3), which selects none of its
+    buttons, and screen readers can dismiss it. It fades as it comes and goes, and where something is
+    below or above it, as in the custom icon picker, that slides into its place.
+  - One shows at a time, the newest: the one before it doesn't come back.
+  - Screen readers hear it as it appears (a polite live region), an error with "Error" before it, as only
+    its icon and color say so on screen. They hear a notice (R3.3) that appears the same way, once.
   - One that belongs to no screen shows on the screen in front, and with two panes on the list only.
-  - A few are Android's toasts instead, where a card would be covered or have no screen: an icon
-    that can't be read, an icon pack that is gone or a device without an app to pick files with, said
-    while the icon picker's sheet or popup is open, and that no browser is installed (R3.3).
+  - The custom icon picker (R10.1), whose sheet or popup covers the page, has its own, above Cancel.
+  - Shrimpl shows no Android toasts.
   - The web apps' messages look the same (docs/TEMPLATE_SPEC.md T3.5).
 
 ## R2 Home
@@ -269,11 +280,11 @@ binary translation) on any device.
     whatever key it had (R11.7).
   - A not-installed app's icon and name are greyed out (65 % opacity, so the name keeps 4.5:1
     contrast in both themes); its row button keeps its colors.
-  - Row buttons are small icon-only buttons (48 x 32 dp, Control corners, a 48 dp touch target) whose
-    tooltip names the action and the app. Each is in its status's pastel with the deep shade for the
-    icon (Notice.kt's Tone, fixed on every theme, 7:1 contrast; or as the Badge theme sets, R2.5),
-    matching the tile badges. The two line icons (replay, up arrow) are weighted to match the solid
-    wrench.
+  - Row buttons are small icon-only buttons (48 x 32 dp, Control corners, a 48 dp touch target)
+    whose tooltip names the action and the app. Each is in its status's badge colors
+    (docs/UI_TEXT.md, "Color": one fixed pair for light themes and one for dark, 7:1 contrast; or as
+    the Badge theme sets, R2.5), matching the tile badges. The two line icons (replay, up arrow) are
+    weighted to match the solid wrench.
 - R2.3 The edit page.
   - It offers every profile setting of R3.3 (the app ID is not shown) and the icon options (R10), on
     two levels as in the app's own Settings (T5.8): the seven categories, under the app's name, each
@@ -339,13 +350,13 @@ binary translation) on any device.
   | Section | Setting | Values | Behavior |
   |---|---|---|---|
   | Appearance | Theme | System (default): "Follows the system's light or dark theme"; Light: "Always uses the light theme"; Dark: "Always uses the dark theme" | Light or dark only: every choice uses the wallpaper's dynamic colors (R1.3). |
-  | Appearance | Badge theme | Shrimpl (default): "Each status keeps its own pastel color"; Harmony: "Status colors are tinted toward your wallpaper's colors"; Mono: "Every status uses your wallpaper's main color" | Home badges and row buttons (R2.2, R2.6) only, not notices. Shrimpl: each status's fixed pastel and deep shade. Harmony: both run through Material's harmonize with the theme's primary color, the hue turned up to 15 degrees and the tone kept, so 7:1 contrast holds. Mono: the theme's primary container and on-primary-container colors for every status, which the symbols then tell apart. |
+  | Appearance | Badge theme | Shrimpl (default): "Each status keeps its own color"; Harmony: "Status colors are tinted toward your wallpaper's colors"; Mono: "Every status uses your wallpaper's main color" | Home badges and row buttons (R2.2, R2.6) only, not notices. Shrimpl: each status's fixed badge colors for a light or dark theme (docs/UI_TEXT.md). Harmony: both run through Material's harmonize with the theme's primary color, the hue turned up to 15 degrees and the tone kept, so 7:1 contrast holds. Mono: the theme's primary container and on-primary-container colors for every status, which the symbols then tell apart. |
   | Appearance | App icon | the current icon's name, with its preview at the end | Opens the App icon picker (R2.7). |
   | Installation | Method | System: "Android asks you to confirm each install"; Shizuku: "Installs silently through Shizuku/Shevery"; Root: "Installs silently with root access" (R6.2) | Shizuku and Root add the Request Shizuku / Request Root item. The Shizuku method is the Shevery method of R6.1, labeled with the name users know. The Google Play build has no Installation section (R12.8). |
   | Behavior | Default select action | Edit (default): "Opens the app's settings"; Open: "Opens the app" | What a tap does on an installed app with no pending action, or with Selecting fixes first off. |
   | Behavior | Selecting fixes first | a switch, off by default: "When an app needs an update, fix or reinstall, selecting it does that instead." | On: tapping an app with a pending action (Fix, Update or Reinstall) does that action instead, in rows and tiles, and accessibility services hear the tap named after it ("Fix Example"). Off: the Default select action applies, and an app signed with another key or not installed still does nothing on a tap (R2.2). |
   | Behavior | Haptic feedback | a switch at the end of the section, on by default: "Vibrates when a long-press opens a menu" | On: a long-press that opens an app's menu vibrates (R2.1); the system's touch feedback setting still applies. |
-  | Signing | | the certificate's SHA-256 fingerprint with a copy button, "Export…" and "Import…" | Export and import the certificate (R5). |
+  | Signing | | the signing key's SHA-256 fingerprint with a copy button, "Export…" and "Import…" | Export and import the signing key (R5). |
   | About | "Shrimpl <version>" with the update state and "Select for changelog", which opens the Changelog, then Pre-release builds (R14.8) and Update check frequency; in the Google Play build the version alone (R12.8) | R14.3 | Shrimpl's own updates from GitHub (R14). |
 
 - R2.6 Tiles: the layout switch shows the apps as tiles instead of rows, and the choice is kept.
@@ -490,8 +501,8 @@ binary translation) on any device.
       T6.19, R15); Hide app banners, a switch, on for a new app ("Hides banners and popups that ask
       you to use the site's app", T6.22); last, Hidden elements, what the app hides with Hide
       element (T5.10), its count as the summary ("3 hidden", or "None"), opening a dialog that lists
-      each element's label with Show again (heard as "Show again:" and the label), Show all again
-      after a confirmation ("Show every hidden element again?"; Show all, Cancel), and Done; with
+      each element's label with Show again (heard as "Show again:" and the label), Show all again,
+      which closes the dialog and says "Every hidden element shows again" with Undo (R1.7), and Done; with
       nothing hidden it says how to hide something in the app. Elements are hidden only in the app;
       the page shows them again, and like any change, that waits for Save.
     - **Menu:** no settings yet. The edit page's category says so ("There are no settings here yet"), and the
@@ -509,36 +520,38 @@ binary translation) on any device.
       default), default and minimum window size.
   - Site keyboard shortcuts (`appShortcuts`) are not editable in the form; a profile keeps any it has.
   - Values discovered with low or medium confidence say where they came from (a permission only when
-    discovery turned it on); discovery's notes
-    appear as Info, Caution or Error notices.
+    discovery turned it on); discovery's notes appear as Info or Caution notices, and the status code or
+    words of a site that refuses web apps go to the log.
   - Every field is validated as the user types, by the core validator (R4.2).
   - Notices (here and on home, R11.7) have Notice corners (R1.5):
-    - Every dismissable notice has a Dismiss button (never an X) and is also dismissed by swiping it
-      left or right. A dismissed notice shrinks and fades away, its spacing with it, so what follows
-      slides up into its place.
-    - A one-paragraph notice with no other button, whose Dismiss fits on its line, keeps it there, so
-      short notices stay one line tall. Otherwise the buttons sit in a row under the text, their
-      labels 12 dp below it and 12 dp above the card's bottom.
-    - Dismiss always ends the row, its button as far from the card's end as the text is from the
-      card's start (the icon column mirrored), whatever the card's width.
-    - Another button (such as Open settings) depends on the card's width, not the window's:
-      - narrower than 480 dp (a phone, or a narrow pane), the two split to the row's ends: the other
-        button starts where the text starts, and Dismiss ends at its mirrored inset;
-      - from 480 dp, where splitting would leave a wide gap between them, both sit together at the
-        end, the other button 16 dp before Dismiss;
-      - where the two don't fit on one line, as with larger text on a phone, Dismiss goes under the other.
-    - A site that needs a Google sign-in gets a Caution notice: "Google doesn't allow signing in from
-      apps like this one. To use your Google account, open the site in Chrome and install it from
-      Chrome's menu." Its button, Open in Chrome, opens the start address in Chrome, where the user can
-      sign in and install the site as an app (Android lets no other app start that install). Without
-      Chrome it reads Open in browser, the text says "your browser" and "the browser's menu", and the
-      default browser opens; with no browser, a toast says so. Create stays available.
+    - Every notice has a Dismiss button (never an X) and is also dismissed by swiping it left or
+      right; it fades on the way (`SwipeAway`). Only what asks for a decision, such as a dialog, can't be
+      swiped away.
+    - A notice that goes shrinks and fades away, its spacing with it, so what follows slides up into
+      its place. So does one that no longer holds, such as the notice of apps signed with another key
+      once they are fixed; one that turns up on an open page grows into its place (`NoticePresence`).
+    - Where its buttons go, and a message's (R1.7), depends on how many there are and how long the text is:
+      - one button is beside a one-paragraph text that takes at most two lines there, both centered;
+      - one button of a longer text is in a row of its own under it, and so are two, however short the text;
+      - two are never split: Dismiss, then the other (such as Open settings), together at the end,
+        their labels 40 dp apart in a window with one pane and 48 dp with two
+        (docs/WINDOW_SIZES.md);
+      - where two don't fit on one line, as with large text on a phone, the other goes above Dismiss.
+    - The last button's label ends 28 dp from the card's end, where the corner begins to curve,
+      wherever the button is. A text has at least 12 dp above and below it, and so do the labels
+      under it: a card of one line is 56 dp tall, and one of two lines beside its button 64 dp.
+    - A site that needs a Google sign-in gets a Caution notice: "Google blocks signing in from web
+      apps. To use your account, install the site from Chrome's menu." Its button, Open in Chrome,
+      opens the start address in Chrome, where the user can sign in and install the site as an app
+      (Android lets no other app start that install). Without Chrome it reads Open in browser, the
+      text says "the browser's menu", and the default browser opens; with no browser, a message
+      (R1.7) says so. Create stays available.
 - R3.4 Create builds, signs and installs (R8, R6), in a bottom sheet, or a popup beside two panes (R1.1).
   - Its title: "Creating an app for <name>…", "Updating <name>…" for an update, or "Reinstalling
     <name>…" for a known app that isn't installed, with "(n of m)" during Update all and Reinstall
     all.
   - It shows each stage (drawing, building, signing, checking, installing; each on screen for at least
-    0.5 s), or the failure.
+    0.5 s), or the failure with the Error icon (R1.7).
   - While it builds, only Cancel ends it: Back, Esc, a swipe and selecting outside do nothing.
   - While it builds, one row of buttons sits under the stages at every step, so the sheet or popup keeps
     one height until the build ends (R6.5); Cancel there is unavailable while the system's own screen is
@@ -549,7 +562,7 @@ binary translation) on any device.
   - When Android refuses the install because the installed copy is signed with another key (every
     install method passes on the code `INSTALL_FAILED_UPDATE_INCOMPATIBLE`), the failure reads "Can't
     update this app" and explains, in place of Android's message, that a different Shrimpl install
-    created the app: import that certificate in Settings (R5.2), or select Fix (R11.7) to uninstall
+    created the app: import that signing key in Settings (R5.2), or select Fix (R11.7) to uninstall
     and rebuild it, keeping its settings but not its site data. Fix shows only when Shrimpl has the
     app's record; without it the text says to uninstall the app and create it again. Try again isn't
     offered, since it would fail the same way.
@@ -605,14 +618,17 @@ binary translation) on any device.
 - R5.1 On first use Shrimpl generates one RSA 3072 key with a self-signed certificate (CN=Shrimpl
   apps; an older key keeps its own, CN=Shrimpl web apps), stored as PKCS12 in app-private
   storage; the file's random password is encrypted with an AES key in the Android Keystore.
-- R5.2 Export certificate writes the PKCS12 through the Storage Access Framework, protected by a
-  password the user types twice (at least 8 characters). Import certificate replaces the key after its
-  password. Password fields hide what is typed, briefly showing each character only when the system
-  setting to show passwords is on, and hold it in memory only, never in saved state. Import asks for confirmation when apps exist and the
-  imported certificate differs (they could no longer be updated).
+- R5.2 Export signing key writes the PKCS12 through the Storage Access Framework, protected by a
+  password the user types twice (at least 8 characters). Import signing key replaces the key after
+  its password. Password fields hide what is typed, briefly showing each character only when the
+  system setting to show passwords is on, and hold it in memory only, never in saved state. Import
+  asks for confirmation when apps exist and the imported key differs (they could no longer be
+  updated). A message (R1.7) says what came of either in a fixed sentence, whatever Android's
+  reason, which goes to the log.
 - R5.3 After the first app is created without a backup, a one-time prompt explains why to back up,
-  with "Back up now" and "Later".
-- R5.4 Settings shows the certificate's SHA-256 fingerprint, with a copy button.
+  with "Back up now" and "Not now".
+- R5.4 Settings shows the signing key's SHA-256 fingerprint (its certificate's), with a copy button. On screen
+  the key and its certificate are both "signing key".
 
 ## R6 Install methods
 
@@ -698,7 +714,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
 ## R9 Discovery (on the device)
 
 - R9.1 Input: a URL. Output: a draft profile in which every field carries a source and a confidence
-  (high, medium, low), plus notes with a level (info, caution, error).
+  (high, medium, low), plus notes with a level (info or caution).
 - R9.2 Static pass (rules in `:core`, network in `:shrimpl`): fetch the page following redirects and
   read the HTML head (title, `application-name`, `apple-mobile-web-app-title`, `og:site_name`,
   `theme-color` with media, manifest link, `mask-icon`, icon links, `apple-touch-icon`) and the web
@@ -742,7 +758,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   |---|---|---|
   | **Brand** | the simple-icons glyph (or the site's mask-icon glyph) in the Glyph color on the Background color. The default when found; not shown when the site has no brand glyph. | Glyph color, Background color |
   | **Website** | the site's own icon: the best square web manifest icon, apple-touch-icon or icon link of at least 192 px (R9.2); a letter on the background color when the site has none. Selected when there is no brand glyph. Changing the name updates a letter icon. | for a letter, Glyph color and Background color, as for Brand; for an image, Fill icon canvas: a switch, on for maskable manifest icons, that enlarges the image to fill the whole icon shape instead of keeping it inside the safe zone |
-  | **Custom** | a dashed tile with a plus until an icon is picked. Tapping it (empty, or again once selected) opens a sheet, or a popup beside two panes (R1.1), with Cancel, of sources: Photos (the Photo Picker) and Files (any image), cropped to a centered square and filling the icon shape, and every installed icon pack (R10.2). | Background color, behind and around the picked image |
+  | **Custom** | a dashed tile with a plus until an icon is picked. Tapping it (empty, or again once selected) opens a sheet, or a popup beside two panes (R1.1), with Cancel, of sources: Photos (the Photo Picker) and Files (any image), cropped to a centered square and filling the icon shape, and every installed icon pack (R10.2). What goes wrong, such as an image that can't be read, is said in the sheet or popup itself (R1.7). | Background color, behind and around the picked image |
 
   The selected option's settings show under the tiles.
 - R10.2 Icon packs: installed apps answering the launchers' `org.adw.launcher.icons.ACTION_PICK_ICON`
@@ -808,10 +824,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     after another and ends with what was fixed and what failed.
   - Not installed (say, its Fix stopped after the uninstall), the key no longer matters: it is shown
     and reinstalled like any app that isn't installed (R2.2).
-  - Home shows a Caution notice explaining both ways out (import the certificate backup, R5.2, or
-    Fix, keeping the settings but not the site data), with Open settings at the start and Dismiss at
-    the end (or a swipe, R3.3). Dismiss hides it for the apps it covered; another such app shows it
-    again.
+  - Home shows a Caution notice explaining both ways out (import the signing key's backup, R5.2, or
+    Fix, keeping the settings but not the site data), with Dismiss (or a swipe) and Open settings
+    (R3.3). Dismiss hides it for the apps it covered; another such app shows it again.
   - Only installed apps count for the notice and Fix all.
 - R11.8 Versions. Shrimpl (`shrimpl.appVersion`) and the template (`shrimpl.templateVersion`) each
   have a version `major.minor.patch`, in `gradle.properties`, minor and patch each 0 to 9.
@@ -870,7 +885,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     nothing.
   - An app removed from Shrimpl meanwhile, or changed so that the changes make no valid app any
     more, isn't rebuilt: the page closes and a message says "This app is no longer in Shrimpl" or
-    "These changes no longer fit <name>. Check them in its Settings."
+    "These changes no longer fit <name>'s settings".
   - The changes join the app's record as it is by then, and are saved with the installed build, as
     every update is (R11.3). Cancel closes the page, brings the web app back and changes nothing. A
     failure also says "<name> keeps its earlier version, and your changes are still waiting in its
@@ -890,19 +905,19 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     This app, Multiple apps or Shrimpl on the edit page of an installed app, the only page with an
     app for This app to mean. This app skips the list: a backup goes straight to the file picker,
     named as the app's own would be, and a restore goes on to "Restore <name>", or says "This app
-    isn't in this backup". With no file picked it asks again. Multiple apps and Shrimpl in a web app
+    isn't in this file". With no file picked it asks again. Multiple apps and Shrimpl in a web app
     skip the questions.
   - **Shrimpl** has no list either. A backup goes straight to the file picker, and "Shrimpl settings
-    backed up" stays until Okay is selected. A restore applies as soon as the file is picked, as
+    backed up" says so (R1.7). A restore applies as soon as the file is picked, as
     nothing needs a rebuild, and says "Shrimpl settings restored".
     - It holds every choice in Settings (R2.5), the app icon (R2.7) and the home layout (R2.6), but not the
-      certificate, which has its own export behind a password (R5.2).
+      signing key, which has its own export behind a password (R5.2).
     - A restore changes only what the file has and this version and build know: the Google Play
       build leaves out the install method and the update settings (R12.8), and takes neither. A
       restored update check asks to allow notifications, as choosing it does (R14.5). Shizuku or
       Root that isn't allowed yet shows its Request item.
-    - A file of apps says "This backup has no Shrimpl settings", and Shrimpl's own, picked for
-      several apps, "This backup has no app settings".
+    - A file of apps says "No Shrimpl settings in this file", and Shrimpl's own, picked for several
+      apps, "No app settings in this file".
   - **The file** is JSON (`SettingsBackup`), the same kind a web app writes for itself: a format
     name, a version, and Shrimpl's settings, or for each app its ID and its settings, those that
     apply at once and those that need a rebuild. The changes waiting for a rebuild are in it as if
@@ -911,11 +926,11 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     Shrimpl's own, the date and ".json". Android's file picker chooses where it goes and which one
     is read, so Shrimpl needs no storage permission.
   - A file comes from anywhere: at most 8 MB are read, anything but a backup says "This file isn't a
-    settings backup", a later format "This backup needs a newer version of Shrimpl", and each app's
+    settings backup", a later format "Update Shrimpl to use this file", and each app's
     settings are checked as the edit page checks them. A setting the file doesn't have stays as it
     is, as does one with a choice this version doesn't know.
-  - One file picker opens at a time. With no app to pick files with, a message says "This device has
-    no app to pick files with".
+  - One file picker opens at a time. With no app to pick files with, a message says "No app can
+    pick files".
   - **Backup** lists the installed apps, with their icons, under Select all; all are selected at first.
     Cancel and Backup with the number selected, off at none, float under the list. Then the file picker
     opens, and a message (R1.7) says how many apps were backed up.
@@ -931,7 +946,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
       needs it, it is an Import.
     - An app signed with another key (R11.7) can't be updated, only fixed, which removes its site
       data, so a Rebuild leaves it out: its settings are restored, its changes wait, and the
-      question and the message say "1 app needs Fix first, so its changes wait."
+      question says "1 app needs Fix first, so its changes wait." The message, "Settings of 4 apps
+      restored. 1 needs Fix first.", stays until Dismiss is selected.
     - When a record can't be saved, as with full storage, the restore stops there, nothing is
       rebuilt, and a message says how many apps were restored.
   - An app takes a restore from Shrimpl's answer (R11.10) the next time it comes to the front, live settings
@@ -1134,14 +1150,15 @@ the standard build does (R12.8); Google Play updates its build.
     ("Checks every hour"), 6 hours ("Checks every 6 hours"), 12 hours ("Checks every 12 hours"), 1 day
     ("Checks once a day") or 1 week ("Checks once a week").
   - Choosing an interval, or Check, asks for the notification permission when Shrimpl lacks it.
-- R14.4 Home shows an Info notice for a release found and not dismissed: "Shrimpl <version> is
-  available on GitHub. Update to get the latest fixes and features.", with Update and Dismiss
-  (R3.3), above the apps or above the empty state. Dismiss hides it until a newer release.
+- R14.4 Home shows a notice in the Update colors (docs/UI_TEXT.md) for a release found and not
+  dismissed: "Shrimpl <version> is available on GitHub", with Dismiss and Update (R3.3), above the
+  apps or above the empty state. Dismiss hides it until a newer release.
 - R14.5 The background check posts a notification once per release, on an "Updates" channel: "Shrimpl
   <version> is available on GitHub", "Select to see it in Settings", with an Update action. Selecting it opens
   Settings; Update opens Settings and starts the update. Update goes through an activity that isn't
-  exported (`UpdateActionActivity`), so no other app can start an update. Without the notification
-  permission, Home's notice and the Settings row still show the release.
+  exported (`UpdateActionActivity`), so no other app can start an update. It has the blue of Shrimpl's icon,
+  and goes when the update is dismissed on Home or started in Settings; a release dismissed before a check
+  has none. Without the notification permission, Home's notice and the Settings row still show the release.
 - R14.6 Update downloads the APK and its checksum file, installs the APK with the chosen install method
   (R6) only when its SHA-256 matches, and Android refuses an APK not signed with Shrimpl's key. The APK
   streams to a file, up to 256 MiB (the release answer and checksum file up to 1 MiB); a larger one

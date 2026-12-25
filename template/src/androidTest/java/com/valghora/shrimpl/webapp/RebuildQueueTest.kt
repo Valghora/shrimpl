@@ -48,7 +48,7 @@ class RebuildQueueTest {
 
     private inner class TestApp : AppOptions.App {
         val opened = mutableListOf<Pair<String, Bundle>>()
-        var said: Int? = null
+        var said: AppMessage? = null
         override val options = AppOption.entries.toList()
         override val siteLayout = UaMode.MOBILE
         override val zoom = 100
@@ -61,7 +61,7 @@ class RebuildQueueTest {
             opened += method to extras
         }
 
-        override fun say(message: Int) {
+        override fun tell(message: AppMessage) {
             said = message
         }
 
@@ -221,7 +221,8 @@ class RebuildQueueTest {
         tapText(context.getString(R.string.action_okay))
         assertTrue("the row doesn't say what is wrong", awaitText("must not be empty"))
         requireNotNull(device.wait(Until.findObject(rebuildButton(1)), 10_000)) { "no Rebuild (1)" }.click()
-        awaitUntil("a message", 10_000) { app.said == R.string.rebuild_fix_settings }
+        awaitUntil("a message", 10_000) { app.said?.text == context.getString(R.string.rebuild_fix_settings) }
+        assertFalse("the message stays, though the row says it too", requireNotNull(app.said).stays)
         assertTrue("Shrimpl was asked all the same", app.opened.isEmpty())
     }
 
@@ -243,14 +244,14 @@ class RebuildQueueTest {
     }
 
     @Test
-    fun okayHidesTheNoticeUntilAppOptionsOpensAgain() {
+    fun dismissHidesTheNoticeUntilAppOptionsOpensAgain() {
         app.shrimplInstalled = false
         val notice = context.getString(R.string.rebuild_needs_shrimpl)
         withOptions {
             openAppOptionsCategory(R.string.option_section_permissions)
             assertTrue("no notice", awaitText(notice))
-            tapText(context.getString(R.string.action_okay))
-            assertTrue("Okay didn't hide the notice", device.wait(Until.gone(By.text(notice)), 10_000))
+            tapText(context.getString(R.string.action_dismiss))
+            assertTrue("Dismiss didn't hide the notice", device.wait(Until.gone(By.text(notice)), 10_000))
             assertFalse("Microphone can be changed", row(R.string.option_microphone).isEnabled)
             device.pressBack()
             openAppOptionsCategory(R.string.option_section_window)

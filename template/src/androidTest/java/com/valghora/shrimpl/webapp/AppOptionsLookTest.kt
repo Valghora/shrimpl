@@ -5,6 +5,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
+import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -16,6 +18,7 @@ import com.google.android.material.shape.MaterialShapeDrawable
 import com.valghora.shrimpl.core.records.AppBackup
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -309,6 +312,36 @@ class AppOptionsLookTest {
         click(awaitRow("First"))
         assertEquals("the settings aren't at rest", 0f, away("Switch, Says what it does"))
         assertNull("the categories still show", row("First"))
+    }
+
+    /** T3.1: App options opened before the device turns dark, or after it, are dark then. */
+    @Test
+    fun theDevicesThemeAppliesWhileTheAppIsOpen() = withDeviceTheme(dark = false) {
+        withOptions(881, 1015) { scenario, panel ->
+            fun isDark() = ColorUtils.calculateLuminance(requireNotNull((card()?.background as MaterialShapeDrawable).fillColor).defaultColor) < 0.5
+            awaitDeviceTheme(scenario, dark = false)
+            assertFalse("dark in a light theme", isDark())
+            setDeviceTheme(dark = true)
+            awaitDeviceTheme(scenario, dark = true)
+            // The app tells its own App options of the change; this one is the test's.
+            scenario.onActivity { panel.onConfigurationChanged() }
+            awaitUntil("App options to turn dark", 10_000) { isDark() }
+        }
+    }
+
+    /** T3.5: the room a message takes at the end of a popup's page goes little by little, so a page scrolled there slides. */
+    @Test
+    fun aPagesEndSlidesDownAsItsMessageGoes() = withOptions(881, 1015) { scenario, panel ->
+        fun room() = (find { it is NestedScrollView && it.isShown } as NestedScrollView).getChildAt(0).paddingBottom
+        assertEquals("the page's end with nothing over it", 24, room())
+        withAnimatorScale(10) {
+            scenario.onActivity { panel.tell(AppMessage("It failed", MessageTone.ERROR)) }
+            // The fade, the card and the space under it.
+            awaitUntil("room for the message", 10_000) { room() == 56 + 56 + 16 }
+            click(requireNotNull(find { it is MaterialButton && it.isShown && it.text.toString() == string(R.string.action_dismiss) }) { "no Dismiss" })
+            awaitUntil("the room to be on its way out", 3_000) { room() in 30..120 }
+            awaitUntil("the page's end to be back", 10_000) { room() == 24 }
+        }
     }
 
     @Test

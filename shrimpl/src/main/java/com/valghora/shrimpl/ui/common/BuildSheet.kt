@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -108,7 +107,7 @@ fun BuildSheet(
 }
 
 @Composable
-private fun FailedIcon() = Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+private fun FailedIcon() = Icon(ErrorIcon, contentDescription = null, tint = MaterialTheme.colorScheme.error)
 
 @Composable
 private fun buildTitle(state: BuildState): String = when (state) {

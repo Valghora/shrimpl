@@ -101,6 +101,11 @@ verification metadata ("Dependency verification").
   `isLightTheme` again on a configuration change, not on a reload: changing the theme and reloading
   left the page on the old scheme until the app restarted (DarkModeTest found it). `DarkTheme.apply`
   passes the theme change on with `dispatchConfigurationChanged` before the reload.
+- **The activity's theme after a theme change (2026-12-25).** An activity that handles `uiMode` itself keeps
+  the styles its theme resolved as it opened, so what it shows later is still light on a dark device
+  (OptionsHintTest found it). `Theme.rebase()` isn't enough: `DynamicColors` applied the light overlay by its
+  own ID, which a rebase applies again. The app applies its theme and then the dynamic colors anew
+  (`MainActivity.renewTheme`).
 - **Package visibility.** `<queries>` (launcher apps, icon packs, Shevery) instead of
   `QUERY_ALL_PACKAGES` (R6.1): narrower, and enough, since every web app has a launcher entry.
 - **Network state.** `ACCESS_NETWORK_STATE` (a normal permission) lets discovery tell "No internet
@@ -127,6 +132,10 @@ verification metadata ("Dependency verification").
   uses for `com.hamondev.shevery.api` alone. The API bundles its own copy of Shizuku's client classes,
   so it can't sit beside Shizuku's library, and it brings `androidx.annotation` 1.11.0-alpha01.
   A saved install method of `SHIZUKU` reads as Shevery (`installMethodOf`).
+- **A test of a whole Shrimpl activity can hang on a tooltip.** Without touch mode the first button takes
+  focus as the activity starts, its tooltip opens, and Compose asks for frame after frame while any
+  popup is open, so Robolectric's `setup()` never returns. `setInTouchMode(true)` on the instrumentation
+  first starts it as a touch does. Whether it hangs depends on which tests ran before.
 - **WorkManager starts on first use.** Robolectric doesn't run androidx.startup's provider, so
   WorkManager was never initialised in unit tests ("WorkManager is not initialized properly"). Shrimpl's
   Application implements `Configuration.Provider` and the manifest removes `WorkManagerInitializer`, so

@@ -34,10 +34,10 @@ import com.valghora.shrimpl.ui.common.NavigationItem
  * The edit page's Hidden elements item (docs/SHRIMPL_SPEC.md R3.3): what the app hides (T5.10), shown
  * as a count, and a dialog that lists it with Show again and Show all again. Elements are hidden in the
  * app only; here they can only be shown again, and like every change on the page, that waits for Save
- * (a live setting, R11.10).
+ * (a live setting, R11.10). [onShowAll] shows them all, on the page, where its Undo is.
  */
 @Composable
-internal fun HiddenElementsItem(hiddenElements: List<HiddenElement>, onChange: (List<HiddenElement>) -> Unit) {
+internal fun HiddenElementsItem(hiddenElements: List<HiddenElement>, onShowAll: () -> Unit, onChange: (List<HiddenElement>) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     NavigationItem(
         stringResource(R.string.field_hidden_elements),
@@ -48,12 +48,26 @@ internal fun HiddenElementsItem(hiddenElements: List<HiddenElement>, onChange: (
             pluralStringResource(R.plurals.hidden_elements_count, hiddenElements.size, hiddenElements.size)
         },
     )
-    if (open) HiddenElementsDialog(hiddenElements, onChange, onDismiss = { open = false })
+    if (open) {
+        HiddenElementsDialog(
+            hiddenElements,
+            onChange,
+            onShowAll = {
+                open = false
+                onShowAll()
+            },
+            onDismiss = { open = false },
+        )
+    }
 }
 
 @Composable
-private fun HiddenElementsDialog(hiddenElements: List<HiddenElement>, onChange: (List<HiddenElement>) -> Unit, onDismiss: () -> Unit) {
-    var confirmingAll by rememberSaveable { mutableStateOf(false) }
+private fun HiddenElementsDialog(
+    hiddenElements: List<HiddenElement>,
+    onChange: (List<HiddenElement>) -> Unit,
+    onShowAll: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.field_hidden_elements)) },
@@ -72,25 +86,12 @@ private fun HiddenElementsDialog(hiddenElements: List<HiddenElement>, onChange: 
                     HiddenRow(element) { onChange(hiddenElements.filterNot { it.selector == element.selector }) }
                 }
                 if (hiddenElements.isNotEmpty()) {
-                    OutlinedButton(onClick = { confirmingAll = true }) { Text(stringResource(R.string.hidden_elements_show_all)) }
+                    OutlinedButton(onClick = onShowAll) { Text(stringResource(R.string.hidden_elements_show_all)) }
                 }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) } },
     )
-    if (confirmingAll) {
-        AlertDialog(
-            onDismissRequest = { confirmingAll = false },
-            title = { Text(stringResource(R.string.hidden_elements_show_all_title)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmingAll = false
-                    onChange(emptyList())
-                }) { Text(stringResource(R.string.hidden_elements_show_all_confirm)) }
-            },
-            dismissButton = { TextButton(onClick = { confirmingAll = false }) { Text(stringResource(R.string.action_cancel)) } },
-        )
-    }
 }
 
 /** One hidden element: its label, and Show again, which names the element for a screen reader. */

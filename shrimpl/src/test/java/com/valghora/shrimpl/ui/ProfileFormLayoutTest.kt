@@ -14,6 +14,7 @@ import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.ui.common.LocalInPane
+import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.form.ProfileFormFields
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -53,7 +54,7 @@ class ProfileFormLayoutTest {
             MaterialTheme {
                 CompositionLocalProvider(LocalInPane provides inPane) {
                     Box(Modifier.width(pane).height(1600.dp)) {
-                        ProfileFormFields(draft, onChange = {}, hints = emptyMap(), notes = emptyList())
+                        ProfileFormFields(draft, onChange = {}, hints = emptyMap(), notes = emptyList(), messages = MessageState())
                     }
                 }
             }

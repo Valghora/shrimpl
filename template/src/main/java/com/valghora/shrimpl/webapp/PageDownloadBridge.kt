@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -13,8 +14,11 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.util.Log
 import android.webkit.WebView
 import android.widget.Toast
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -34,10 +38,15 @@ import org.json.JSONObject
  * Saves the files a page makes itself, `blob:` and `data:` downloads (docs/TEMPLATE_SPEC.md T6.15): a
  * document-start script remembers the name each download link gives and, when WebView reports the
  * download, reads the file and posts it in chunks to a `WebMessageListener` limited to the internal
- * origins. The file goes to Downloads through MediaStore, which needs no storage permission, then a
- * notification opens it.
+ * origins. The file goes to Downloads through MediaStore, which needs no storage permission. While the
+ * window is [inSight], one of its messages (T3.5) says what came of it, which [tell] shows; else a notification does.
  */
-class PageDownloadBridge(context: Context, private val controller: DesktopSessionController) {
+class PageDownloadBridge(
+    context: Context,
+    private val controller: DesktopSessionController,
+    private val inSight: () -> Boolean,
+    private val tell: (AppMessage) -> Unit,
+) {
 
     private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
@@ -62,7 +71,7 @@ class PageDownloadBridge(context: Context, private val controller: DesktopSessio
 
     /**
      * Adds the listener and script to [webView] before its first load, if WebView supports both (T6.15);
-     * without them, page-made downloads keep showing the unsupported toast.
+     * without them, a page-made download only says it is unsupported.
      */
     fun install(webView: WebView) {
         installBridge(webView, BRIDGE, SCRIPT, listener)
@@ -116,44 +125,82 @@ class PageDownloadBridge(context: Context, private val controller: DesktopSessio
 
     private fun report(event: TransferEvent<DownloadSink>) {
         when (event) {
-            is TransferEvent.Saved -> main.post { notifySaved(event.name, event.sink.uri) }
-            is TransferEvent.Failed -> main.post { toast(appContext.getString(R.string.toast_save_failed, event.name)) }
+            is TransferEvent.Started -> main.post { onStarted(event.name) }
+            is TransferEvent.Saved -> main.post { onSaved(event.name, event.sink.uri) }
+            is TransferEvent.Failed -> main.post { onFailed(event.name) }
             TransferEvent.None -> Unit
         }
     }
 
-    /** A completion notification that opens the file, as the download manager's does; a toast without permission. */
-    private fun notifySaved(name: String, uri: Uri) {
+    /** Says that a file is on its way, once that takes [STARTED_AFTER_MS]. */
+    private var starting: Runnable? = null
+
+    private fun onStarted(name: String) {
+        starting?.let(main::removeCallbacks)
+        starting = Runnable { if (inSight()) tell(AppMessage(appContext.getString(R.string.download_started, name), MessageTone.INFO)) }
+            .also { main.postDelayed(it, STARTED_AFTER_MS) }
+    }
+
+    private fun onSaved(name: String, uri: Uri) {
+        starting?.let(main::removeCallbacks)
+        val open = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, appContext.contentResolver.getType(uri))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        val saved = AppMessage(appContext.getString(R.string.download_saved, name), MessageTone.SUCCESS, R.string.action_open) { open(open) }
+        if (inSight()) tell(saved) else post(name, saved.text, R.string.notification_saved, android.R.drawable.stat_sys_download_done, open)
+    }
+
+    private fun onFailed(name: String) {
+        starting?.let(main::removeCallbacks)
+        val failed = AppMessage(appContext.getString(R.string.download_failed, name), MessageTone.ERROR)
+        val app = Intent(appContext, MainActivity::class.java)
+            .setAction(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (inSight()) tell(failed) else post(name, failed.text, R.string.notification_not_saved, android.R.drawable.stat_notify_error, app)
+    }
+
+    /** Starts [file], which opens the file saved, in an app that can. */
+    private fun open(file: Intent) = try {
+        appContext.startActivity(file)
+    } catch (e: ActivityNotFoundException) {
+        Log.w(WebApp.profile.appId, "No app opens this file: ${e.message}")
+        tell(AppMessage(appContext.getString(R.string.file_no_app), MessageTone.ERROR))
+    }
+
+    /**
+     * Posts a notification titled [name], as the download manager's are, saying [text], which opens [open] when
+     * selected. Without the permission a toast says [said], the only thing that can show over other apps then.
+     */
+    private fun post(name: String, said: String, @StringRes text: Int, @DrawableRes icon: Int, open: Intent) {
         if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            toast(appContext.getString(R.string.toast_saved, name))
+            Toast.makeText(appContext, said, Toast.LENGTH_LONG).show()
             return
         }
         val manager = appContext.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, appContext.getString(R.string.channel_downloads), NotificationManager.IMPORTANCE_LOW),
         )
-        val open = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, appContext.contentResolver.getType(uri))
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        val id = uri.hashCode()
+        val id = name.hashCode()
         val contentIntent = PendingIntent.getActivity(appContext, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(appContext, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setSmallIcon(icon)
             .setColor(WebApp.profile.iconBackground.toColorInt())
             .setContentTitle(name)
-            .setContentText(appContext.getString(R.string.notification_saved))
+            .setContentText(appContext.getString(text))
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
             .build()
         NotificationManagerCompat.from(appContext).notify(id, notification)
     }
 
-    private fun toast(message: String) = Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show()
-
     private companion object {
         const val BRIDGE = "AndroidDownload"
         const val SAVE = "__shrimplSaveDownload"
         const val CHANNEL = "downloads"
+
+        /** Most files take less; a message that they are on their way would only flash by. */
+        const val STARTED_AFTER_MS = 500L
 
         /**
          * Remembers each download link's name and, for a `blob:` link, takes hold of the file at once:

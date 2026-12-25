@@ -186,6 +186,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
     fun open(restore: Boolean, shrimpl: Boolean) {
         if (build.state.value is BuildState.Running) return
         build.dismiss()
+        messages.clearError()
         close()
         saved[KEY_RESTORE] = restore
         saved[KEY_OF] = (if (shrimpl) BackupOf.SHRIMPL else BackupOf.APPS).name
@@ -199,6 +200,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
     fun start(appId: String?) {
         if (build.state.value is BuildState.Running) return
         build.dismiss()
+        messages.clearError()
         close()
         saved[KEY_APP] = appId
         saved[KEY_ASKED] = true
@@ -394,7 +396,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
                 withFile("write") { files.openOutputStream(file, "wt")?.use { it.write(text.encodeToByteArray()) } } != null
             }
             if (!written) return@launch fail(R.string.backup_not_saved)
-            messages.show(AppMessage(Tone.SUCCESS, stays = true) {
+            messages.show(AppMessage(Tone.SUCCESS) {
                 if (shrimpl != null) it.getString(R.string.backup_shrimpl_saved) else it.getQuantityString(R.plurals.backup_saved, records.size, records.size)
             })
         }
@@ -447,10 +449,12 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
                 build.startAll(ready.map { BuildRequest(requireNotNull(it.waiting).applyTo(it.profile), it.iconOptions, newImages = emptyMap(), existing = it) })
                 return@launch
             }
+            // Fix is for the user to do, so the message that says so stays.
+            val needsFix = rebuild && fix.isNotEmpty()
             messages.show(
-                AppMessage(Tone.SUCCESS) {
+                AppMessage(Tone.SUCCESS, stays = needsFix) {
                     val restored = it.getQuantityString(R.plurals.backup_restored, records.size, records.size)
-                    if (rebuild && fix.isNotEmpty()) "$restored. ${it.getQuantityString(R.plurals.backup_needs_fix, fix.size, fix.size)}" else restored
+                    if (needsFix) "$restored. ${it.getQuantityString(R.plurals.backup_restored_fix, fix.size, fix.size)}" else restored
                 },
             )
         }

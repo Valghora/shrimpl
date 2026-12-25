@@ -24,6 +24,9 @@ interface PageFileSink {
 
 /** What a message from the page did to its transfer (T6.15). */
 sealed interface TransferEvent<out S> {
+    /** The page began sending the file, which goes under [name]. */
+    data class Started(val name: String) : TransferEvent<Nothing>
+
     /** The file is complete in [sink], under [name]. */
     data class Saved<S>(val name: String, val sink: S) : TransferEvent<S>
 
@@ -68,7 +71,7 @@ class PageDownloads<S : PageFileSink>(private val open: (name: String, mimeType:
         val name = fileName(message.name, message.mimeType)
         val sink = open(name, message.mimeType.ifBlank { DEFAULT_TYPE }) ?: return TransferEvent.Failed(name)
         transfers[message.id] = Transfer(name, sink, 0)
-        return TransferEvent.None
+        return TransferEvent.Started(name)
     }
 
     private fun chunk(message: Message): TransferEvent<S> {

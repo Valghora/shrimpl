@@ -1,7 +1,10 @@
 package com.valghora.shrimpl.update
 
+import android.Manifest
+import android.app.NotificationManager
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
@@ -29,6 +32,9 @@ class UpdateActionTest {
 
     @Before
     fun found() {
+        // Without touch the window's first button takes keyboard focus and opens its tooltip. Compose asks for frames as
+        // long as a popup is open, and starting the activity waits for the last one.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         val release = Release("9.9.9", 999, "https://example.com/a.apk", "https://example.com/a.apk.sha256", "https://example.com/")
         updates.record(UpdateResult.Available(release), System.currentTimeMillis())
     }
@@ -42,6 +48,22 @@ class UpdateActionTest {
         assertEquals(ShrimplActivity::class.java.name, opened.component?.className)
         assertEquals(ShrimplActivity.ACTION_SHOW_UPDATES, opened.action)
         assertTrue(activity.isFinishing)
+    }
+
+    /** The notification goes once the update is dismissed on My Apps or started in Settings, and has Shrimpl's color. */
+    @Test
+    fun theNotificationGoesOnceTheUpdateIsDealtWith() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val shown = shadowOf(app.getSystemService(NotificationManager::class.java))
+        val release = (updates.status.value.result as UpdateResult.Available).release
+        assertTrue(UpdateNotification.show(app, release))
+        assertEquals(app.getColor(R.color.notification_accent), shown.allNotifications.single().color)
+        updates.dismiss(release)
+        assertEquals("dismissed on My Apps", 0, shown.size())
+        assertTrue(UpdateNotification.show(app, release))
+        updates.install(release)
+        ShadowLooper.idleMainLooper()
+        assertEquals("started in Settings", 0, shown.size())
     }
 
     @Test

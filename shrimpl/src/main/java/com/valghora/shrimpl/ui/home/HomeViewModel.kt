@@ -185,6 +185,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      * user chose to [keep] it, removes it from the list. A cancelled or failed uninstall keeps it.
      */
     fun uninstall(record: WebAppRecord, keep: Boolean, installer: Installer = container.installers.preferred()) {
+        messages.clearError()
         viewModelScope.launch {
             val result = try {
                 installer.uninstall(record.packageName)

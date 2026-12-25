@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.ui
 
+import android.app.Application
 import android.graphics.Insets
 import android.view.KeyEvent
 import android.view.WindowInsets
@@ -47,7 +48,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowDialog
+import androidx.test.core.app.ApplicationProvider
 
 /**
  * docs/SHRIMPL_SPEC.md R1.1 and R1.3, with the sizes of docs/WINDOW_SIZES.md: the Changelog (R14.7), App
@@ -169,6 +172,30 @@ class PopupsAndSheetsTest {
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
         assertEquals(1, dismissed)
+    }
+
+    /**
+     * R10.1: a source that fails says so in the picker itself, over whose page nothing shows, and still does once the
+     * window is resized. Cancel stays in sight, and the next picker starts without it.
+     */
+    @Test
+    fun whatGoesWrongInTheIconPickerIsSaidInIt() {
+        val picker: @Composable () -> Unit = { CustomIconSheet(onPicked = { _, _, _ -> }, onDismiss = { dismissed++ }) }
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(true)
+        show(1225, 1015, content = picker)
+        compose.onNodeWithText(string(R.string.icon_source_files)).performClick()
+        val said = string(R.string.no_file_picker)
+        val inPopup = compose.onNodeWithText(said).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val popup = compose.onNode(pane(string(R.string.icon_choose_from))).fetchSemanticsNode().boundsInRoot
+        assertTrue("not in the popup ($inPopup, $popup)", popup.contains(inPopup.topLeft) && popup.contains(inPopup.bottomRight))
+        resize(411, 891, picker)
+        compose.onNodeWithText(said).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.action_cancel)).assertIsDisplayed().performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        assertEquals(1, dismissed)
+        resize(1225, 1015, picker)
+        assertTrue("it is still said", compose.onAllNodes(hasText(said)).fetchSemanticsNodes().isEmpty())
     }
 
     @Test

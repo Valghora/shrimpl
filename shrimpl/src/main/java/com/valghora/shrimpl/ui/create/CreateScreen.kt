@@ -71,7 +71,6 @@ import com.valghora.shrimpl.ui.common.FormColumnLayout
 import com.valghora.shrimpl.ui.common.MainActionButton
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.MessageHost
-import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.PageFocus
 import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.SECTION_LABEL_INSET
@@ -95,7 +94,6 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
     val draft by model.draft.collectAsStateWithLifecycle()
     val buildState by model.build.state.collectAsStateWithLifecycle()
     val backupPrompt by model.showBackupPrompt.collectAsStateWithLifecycle()
-    val messages = remember { MessageState() }
     // Every step takes controls of the last one away: a search turns the address field off, and Cancel and
     // Continue go with their steps. The page takes the focus before they do (R1.1).
     val focus = remember { PageFocus() }
@@ -114,7 +112,6 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
         if (!opened) focus.hold()
         opened = true
     }
-    val invalidMessage = stringResource(R.string.create_fix_fields)
 
     val reviewing = step == CreateViewModel.Step.Review
     BackHandler(enabled = reviewing) { model.backToUrl() }
@@ -138,7 +135,7 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
                     MainActionButton(
                         text = stringResource(R.string.action_create),
                         icon = Icons.Filled.Check,
-                        onClick = { if (!model.create()) messages.show(AppMessage.error(invalidMessage)) },
+                        onClick = { if (!model.create()) model.messages.show(AppMessage.fixFirst()) },
                         modifier = Modifier.atContentEnd(paneWidth).onSizeChanged { buttonHeight = it.height },
                     )
                 } else if (step is CreateViewModel.Step.Failed) {
@@ -151,7 +148,7 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
                     )
                 }
             },
-            snackbarHost = { MessageHost(messages) },
+            snackbarHost = { MessageHost(model.messages) },
         ) { padding ->
             val current = draft
             if (reviewing && current != null) {
@@ -161,6 +158,7 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
                         onChange = model::update,
                         hints = model.hints,
                         notes = model.notes,
+                        messages = model.messages,
                         bottomInset = padding.calculateBottomPadding(),
                         scrollState = scroll,
                         buttonHeight = with(LocalDensity.current) { buttonHeight.toDp() },
@@ -212,7 +210,7 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
                 TextButton(onClick = {
                     model.backupPromptHandled()
                     onClose()
-                }) { Text(stringResource(R.string.action_later)) }
+                }) { Text(stringResource(R.string.action_not_now)) }
             },
         )
     }
@@ -332,8 +330,8 @@ private fun StepLine(label: String, state: StepState) {
             StepState.DONE -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = mark)
             StepState.CURRENT -> CircularProgressIndicator(mark, strokeWidth = 3.dp)
             // The "!" is drawn only; the row's state says "Failed".
-            StepState.FAILED -> Box(mark.clip(CircleShape).background(Tone.ERROR.container).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-                Text("!", color = Tone.ERROR.content, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            StepState.FAILED -> Box(mark.clip(CircleShape).background(Tone.ERROR.badge.container).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+                Text("!", color = Tone.ERROR.badge.content, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             }
             StepState.PENDING -> Box(mark.border(2.dp, MaterialTheme.colorScheme.outline, CircleShape))
         }

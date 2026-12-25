@@ -279,7 +279,8 @@ class ElementHider(
         }
 
         fun layoutParams() = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            setMargins(dp(12), dp(12), dp(12), dp(12))
+            val margin = dp(MessageHost.MARGIN_DP)
+            setMargins(margin, margin, margin, margin)
         }
 
         private fun row(first: View, second: View, fill: Boolean) = LinearLayout(context).apply {

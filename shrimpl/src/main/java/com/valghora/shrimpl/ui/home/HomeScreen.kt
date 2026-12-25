@@ -132,6 +132,7 @@ import com.valghora.shrimpl.ui.common.MessageHost
 import com.valghora.shrimpl.ui.common.NewWebAppButton
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.NoticeCard
+import com.valghora.shrimpl.ui.common.rememberNoticePresence
 import com.valghora.shrimpl.ui.common.PitchText
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.TooltipIconButton
@@ -178,7 +179,9 @@ fun HomeScreen(
     val outdated = apps.outdated
     // R11.7: the notice shows until dismissed, and again when another such app turns up.
     val keyNoticeDismissed by model.keyNoticeDismissed.collectAsStateWithLifecycle()
-    val showKeyNotice = otherKey.isNotEmpty() && !keyNoticeDismissed.containsAll(otherKey)
+    val keyNotice = rememberNoticePresence(otherKey.takeIf { !keyNoticeDismissed.containsAll(it) })
+    // R14.4: a newer Shrimpl release, until dismissed.
+    val updateNotice = rememberNoticePresence(updates.notice)
     val toFix = apps.toFix
     var confirmUpdateAll by rememberSaveable { mutableStateOf(false) }
     var confirmUninstall by rememberSaveable { mutableStateOf<String?>(null) }
@@ -241,20 +244,21 @@ fun HomeScreen(
             },
             snackbarHost = { MessageHost(model.messages, showsShared = true) },
         ) { padding ->
-            // R14.4: a newer Shrimpl release, until updated or dismissed; above the apps, or the empty state.
-            val updateNotice: @Composable (Modifier) -> Unit = { modifier ->
-                updates.notice?.let { release ->
+            // Above the apps, or the empty state.
+            val updateCard: @Composable (Modifier) -> Unit = { modifier ->
+                updateNotice.shown?.let { release ->
                     NoticeCard(
-                        Notice(Notice.Kind.INFO, stringResource(R.string.update_notice, release.version)),
-                        modifier = modifier,
+                        Notice(Notice.Kind.UPDATE, stringResource(R.string.update_notice, release.version)),
+                        updateNotice,
                         onDismiss = { model.dismissUpdate(release) },
+                        modifier = modifier,
                         action = stringResource(R.string.action_update) to { model.installUpdate(release) },
                     )
                 }
             }
             if (records.isEmpty()) Box(Modifier.fillMaxSize()) {
                 HomeEmptyState(inPane, padding)
-                updateNotice(Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding() + 8.dp).padding(horizontal = 16.dp))
+                updateCard(Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding() + 8.dp).padding(horizontal = 16.dp))
             } else if (apps.looked.isNotEmpty()) {
                 // R2.2: uninstalled apps sit at the bottom (in rows, under a "Not installed" label), each
                 // group in name order.
@@ -268,20 +272,21 @@ fun HomeScreen(
                     tiles = tiles,
                     present = present,
                     absent = absent,
-                    notice = if (updates.notice != null) UPDATE_NOTICE else OTHER_KEY_NOTICE.takeIf { showKeyNotice },
-                    notices = { inset ->
-                        if (updates.notice != null) {
+                    notice = if (updateNotice.shown != null) UPDATE_NOTICE else OTHER_KEY_NOTICE.takeIf { keyNotice.shown != null },
+                    notices = { spacing ->
+                        if (updateNotice.shown != null) {
                             item(key = UPDATE_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = UPDATE_NOTICE) {
-                                updateNotice(Modifier.padding(horizontal = 16.dp - inset, vertical = 8.dp))
+                                updateCard(Modifier.padding(spacing))
                             }
                         }
                         // R11.6, R11.7: apps from a previous install, signed with a key Shrimpl no longer has.
-                        if (showKeyNotice) {
+                        if (keyNotice.shown != null) {
                             item(key = OTHER_KEY_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = OTHER_KEY_NOTICE) {
                                 NoticeCard(
                                     Notice(Notice.Kind.CAUTION, stringResource(R.string.other_key_notice)),
-                                    modifier = Modifier.padding(horizontal = 16.dp - inset, vertical = 8.dp),
+                                    keyNotice,
                                     onDismiss = { model.dismissKeyNotice(otherKey) },
+                                    modifier = Modifier.padding(spacing),
                                     action = stringResource(R.string.action_open_settings) to onSettings,
                                 )
                             }
@@ -343,8 +348,8 @@ fun HomeScreen(
 /**
  * The apps as rows or [tiles] (R2.1, R2.6): [notices] first, across the grid, then the [present]
  * (installed) apps and the [absent] ones; in rows the absent ones sit under a "Not installed" label.
- * [notices] gets the grid's side inset, so a notice can keep 16 dp from the window's edges, and [notice] is the
- * key of the first of them, if any. The apps fade out across the last [fade] of the window, if any.
+ * [notices] gets the space around a notice, which keeps 16 dp from the window's edges, and [notice] is the key of the
+ * first of them, if any. The apps fade out across the last [fade] of the window, if any.
  */
 @Composable
 private fun HomeGrid(
@@ -355,12 +360,15 @@ private fun HomeGrid(
     present: List<WebAppRecord>,
     absent: List<WebAppRecord>,
     notice: String?,
-    notices: LazyGridScope.(inset: Dp) -> Unit,
+    notices: LazyGridScope.(spacing: PaddingValues) -> Unit,
     item: @Composable (WebAppRecord) -> Unit,
 ) {
     val layoutDirection = LocalLayoutDirection.current
     // Tiles sit 12 dp in from the sides; rows run edge to edge with their own inset.
     val gridInset = if (tiles) TILE_INSET else 0.dp
+    // The space between tiles is each tile's own, and a notice's is the notice's: the grid's own would stay until a
+    // notice that shrank away is gone, and then go at once.
+    val gap = if (tiles) TILE_GAP else 0.dp
     val mediumWidth = isMediumWidth()
     // A grid holds on to the item at its top when another comes in above it, which would hide a notice that
     // turns up later. A list that wasn't scrolled stays at its top instead.
@@ -381,12 +389,11 @@ private fun HomeGrid(
                     start = padding.calculateStartPadding(layoutDirection) + gridInset,
                     top = padding.calculateTopPadding() + 8.dp,
                     end = padding.calculateEndPadding(layoutDirection) + gridInset,
-                    bottom = if (fade > 0.dp) fade else 168.dp,
+                    bottom = (if (fade > 0.dp) fade else 168.dp) - gap,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(GRID_GAP),
-                verticalArrangement = Arrangement.spacedBy(if (tiles) 8.dp else 0.dp),
             ) {
-                notices(gridInset)
+                notices(PaddingValues(start = 16.dp - gridInset, end = 16.dp - gridInset, top = 8.dp, bottom = 8.dp + gap))
                 val contentType = if (tiles) APP_TILE else APP_ROW
                 items(present, key = { it.appId }, contentType = { contentType }) { item(it) }
                 if (tiles) {
@@ -530,7 +537,7 @@ private fun AppItem(
     }
     val status = state.status?.let { stringResource(it) }
     if (tile) {
-        Box {
+        Box(Modifier.padding(bottom = TILE_GAP)) {
             AppTile(record, installed, state, loadImage, selected, Modifier.appGestures(record.appId, onTap, tapLabel, showOptions, hapticFeedback, showMenu, vibrate) { openMenu(DpOffset(16.dp, 64.dp)) })
             menu()
         }
@@ -645,7 +652,7 @@ private fun Modifier.appGestures(
 
 /**
  * A tile in the theme's container color (R2.6): the icon (56 dp) and the name. A badge on the icon
- * marks an app that needs something (R2.2's pastels): a red wrench (signed with another key, R11.7), a
+ * marks an app that needs something (R2.2's colors): a red wrench (signed with another key, R11.7), a
  * green up arrow (a template update, R11.4) or a yellow replay (not installed); accessibility services
  * hear it as the tile's state.
  */
@@ -751,6 +758,9 @@ private val TILE_INSET = 12.dp
 /** The space between columns of rows or tiles. */
 private val GRID_GAP = 8.dp
 
+/** The space under a tile. */
+private val TILE_GAP = 8.dp
+
 
 
 /**
@@ -799,7 +809,7 @@ private fun Modifier.greyedOut(): Modifier = drawWithContent {
 
 /**
  * A small icon-only row button (R2.2): 48 x 32 dp in a full 48 dp touch target, with a tooltip naming the
- * action, in its status's pastel with a deep icon: Fix in red, Reinstall in yellow, Update in green.
+ * action, in its status's colors: Fix in red, Reinstall in yellow, Update in green.
  * The symbol and colors are [state]'s, as on a tile's badge ([StatusBadge]), so a state looks the same
  * in both layouts. [state] is never [AppState.NONE].
  */
