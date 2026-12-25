@@ -2,6 +2,7 @@ package com.valghora.shrimpl.store
 
 import android.content.Context
 import com.valghora.shrimpl.BuildConfig
+import com.valghora.shrimpl.data.AppSettings
 import com.valghora.shrimpl.install.Installer
 import com.valghora.shrimpl.install.Installers
 import com.valghora.shrimpl.install.RootInstaller
@@ -13,6 +14,6 @@ import com.valghora.shrimpl.update.Updates
 object Store : StoreFeatures {
     override fun privilegedInstallers(context: Context): List<Installer> = listOf(SheveryInstaller(context), RootInstaller())
 
-    override fun selfUpdates(context: Context, installers: Installers): SelfUpdates =
-        Updates(context, installers, installedCode = BuildConfig.VERSION_CODE, debug = BuildConfig.DEBUG)
+    override fun selfUpdates(context: Context, installers: Installers, settings: AppSettings): SelfUpdates =
+        Updates(context, installers, installedCode = BuildConfig.VERSION_CODE, debug = BuildConfig.DEBUG, preReleases = settings.preReleases::value)
 }

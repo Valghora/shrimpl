@@ -197,6 +197,7 @@ binary translation) on any device.
     for the user, and use "app" and plain words, not internals such as the user agent or ADB.
   - "Select" is the pointing verb, since Googlebooks have touch and a trackpad; labels are sentence
     case.
+  - Pre-release builds (R14.8) is worded as the owner chose (docs/DEVIATIONS.md).
   *Outside code:* the wording of `shrimpl/src/main/res/values/strings.xml`, kept by review.
 - R1.7 Messages: a short text about what just happened shows as a card at the bottom of the screen, over
   its contents and above its floating button, 16 dp in from the edges and at most 600 dp wide, centered.
@@ -311,7 +312,7 @@ binary translation) on any device.
   | Behavior | Selecting fixes first | a switch, off by default: "When an app needs an update, fix or reinstall, selecting it does that instead." | On: tapping an app with a pending action (Fix, Update or Reinstall) does that action instead, in rows and tiles, and accessibility services hear the tap named after it ("Fix Example"). Off: the Default select action applies, and an app signed with another key or not installed still does nothing on a tap (R2.2). |
   | Behavior | Haptic feedback | a switch at the end of the section, on by default: "Vibrates when a long-press opens a menu" | On: a long-press that opens an app's menu vibrates (R2.1); the system's touch feedback setting still applies. |
   | Signing | | the certificate's SHA-256 fingerprint with a copy button, "Export…" and "Import…" | Export and import the certificate (R5). |
-  | About | "Shrimpl <version>" with the update state and "Select for changelog", which opens the Changelog, then Update check frequency; in the Google Play build the version alone (R12.8) | R14.3 | Shrimpl's own updates from GitHub (R14). |
+  | About | "Shrimpl <version>" with the update state and "Select for changelog", which opens the Changelog, then Pre-release builds (R14.8) and Update check frequency; in the Google Play build the version alone (R12.8) | R14.3 | Shrimpl's own updates from GitHub (R14). |
 
 - R2.6 Tiles: the layout switch shows the apps as tiles instead of rows, and the choice is kept.
   - Tiles flow three across on phones (at least 100 dp wide, 8 dp apart, 12 dp in from the sides),
@@ -839,7 +840,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     - It holds every choice in Settings (R2.5), the app icon (R2.7) and the home layout (R2.6), but not the
       certificate, which has its own export behind a password (R5.2).
     - A restore changes only what the file has and this version and build know: the Google Play build leaves out the
-      install method and the update check (R12.8), and takes neither. A restored update check asks to allow
+      install method and the update settings (R12.8), and takes neither. A restored update check asks to allow
       notifications, as choosing it does (R14.5). Shizuku or Root that isn't allowed yet shows its Request item.
     - A file of apps says "This backup has no Shrimpl settings", and Shrimpl's own, picked for several apps, "This
       backup has no app settings".
@@ -939,7 +940,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   *Outside code:* the workflow in AGENTS.md, `.github/workflows/android.yml`, `scripts/verified_commit.sh`.
 - R12.6 The Release workflow publishes a release when run by hand on `main`; until F-Droid builds
   Shrimpl as it is published (docs/fdroid/README.md), a merge into main doesn't run it. Run as a
-  pre-release, the release reaches no one: `releases/latest` (R14.1) and Obtainium skip it, while
+  pre-release, the release reaches only those who turned on Pre-release builds (R14.8): `releases/latest` (R14.1) and Obtainium skip it, while
   F-Droid still downloads its APK by tag. It names the release after `shrimpl.appVersion`, publishes nothing when that
   version is already released (a merge of documentation only) and fails when its tag exists without a
   release. It builds Shrimpl's standard release APK (R12.8) with the release key from the repository secrets
@@ -1053,6 +1054,7 @@ the standard build does (R12.8); Google Play updates its build.
     Under the line, a second one in the usual summary color says "Select for changelog": selecting
     the row anywhere but its button opens the Changelog (R14.7). In the Google Play build the row has
     no state or button, only that line, and opens the Changelog the same way (R12.8).
+  - "Pre-release builds", a switch (R14.8).
   - "Update check frequency", a choice: Disabled ("Never checks for updates automatically", the default), 1 hour
     ("Checks every hour"), 6 hours ("Checks every 6 hours"), 12 hours ("Checks every 12 hours"), 1 day
     ("Checks once a day") or 1 week ("Checks once a week").
@@ -1091,6 +1093,12 @@ the standard build does (R12.8); Google Play updates its build.
   (Android's first install and last update times are equal) and starts from its own version; an
   update from a version before this feature counts the newest release as new. `## Unreleased` counts
   as the installed version.
+- R14.8 Pre-release builds, a switch under the version row, off by default: "Exclude pre-release builds in update
+  checks", or on "Include pre-release builds in update checks". On, a check reads GitHub's 10 most recent releases
+  and takes the highest version, whether it is a pre-release (R12.6) or not; everything after that is the same. A
+  change forgets what the last check found, as it may not hold any more, so the version row says "Not checked yet"
+  and Home's notice goes. With a check frequency set, Shrimpl then checks again at once. Turning it off leaves an
+  installed pre-release in place until a higher release comes out.
 
 ## R15 Ad blocking lists
 

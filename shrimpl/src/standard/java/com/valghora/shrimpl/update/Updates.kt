@@ -30,13 +30,14 @@ import kotlinx.coroutines.withContext
  * Shrimpl's own updates (docs/SHRIMPL_SPEC.md R14): checks GitHub's latest release, keeps what it
  * found across restarts, and downloads, checks and installs a newer one with the chosen install method.
  * [installedCode] is this build's version code (R11.8); [debug] builds can't take a release, which is
- * signed with another key.
+ * signed with another key. [preReleases]: whether a check counts pre-releases (R14.8).
  */
 class Updates(
     context: Context,
     private val installers: Installers,
     private val installedCode: Int,
     private val debug: Boolean,
+    private val preReleases: () -> Boolean = { false },
     private val fetch: Fetch = Fetch(::httpGet),
 ) : SelfUpdates {
     private val appContext = context.applicationContext
@@ -51,12 +52,21 @@ class Updates(
         get() = prefs.getInt(KEY_NOTIFIED, 0)
         set(value) = prefs.edit { putInt(KEY_NOTIFIED, value) }
 
-    /** Asks GitHub for the latest release and records what it found (R14.1); returns it. */
+    /** Asks GitHub for the latest release, or the newest one with pre-releases (R14.8), and records what it found (R14.1); returns it. */
     suspend fun check(): UpdateResult {
         // The background check and the UI can both call this: only the one that claims CHECKING looks up.
         val before = _status.getAndUpdate { if (it.work == null) it.copy(work = UpdateWork.CHECKING) else it }
         if (before.work != null) return before.result ?: UpdateResult.UpToDate
-        val result = withContext(Dispatchers.IO) { lookUp() }
+        val result = withContext(Dispatchers.IO) {
+            var counted = preReleases()
+            var found = lookUp(counted)
+            // The setting changed meanwhile, so the answer is to the wrong question.
+            while (counted != preReleases()) {
+                counted = !counted
+                found = lookUp(counted)
+            }
+            found
+        }
         record(result, System.currentTimeMillis())
         return result
     }
@@ -64,6 +74,11 @@ class Updates(
     /** Starts [check] in Shrimpl's own scope, so leaving the screen doesn't stop it. */
     override fun checkNow() {
         scope.launch { check() }
+    }
+
+    override fun forget() {
+        prefs.edit { remove(KEY_KIND) }
+        _status.update { it.copy(result = null, installError = null) }
     }
 
     /** Hides [release]'s Home notice until a newer release (R14.4). */
@@ -111,16 +126,16 @@ class Updates(
         InstallResult.Failure(e.message ?: e.javaClass.simpleName)
     }
 
-    private fun lookUp(): UpdateResult {
+    private fun lookUp(preReleases: Boolean): UpdateResult {
         val answer = try {
-            fetchText(Releases.LATEST)
+            fetchText(if (preReleases) Releases.RECENT else Releases.LATEST)
         } catch (_: IOException) {
             return UpdateResult.Failed(appContext.getString(R.string.update_error_unreachable))
         }
         return when {
             answer.status == HttpURLConnection.HTTP_NOT_FOUND -> UpdateResult.Failed(appContext.getString(R.string.update_error_no_release))
             answer.status != HttpURLConnection.HTTP_OK -> UpdateResult.Failed(appContext.getString(R.string.update_error_http, answer.status))
-            else -> when (val release = Releases.parse(answer.text)) {
+            else -> when (val release = if (preReleases) Releases.newest(answer.text) else Releases.parse(answer.text)) {
                 null -> UpdateResult.Failed(appContext.getString(R.string.update_error_no_apk))
                 else -> if (release.code > installedCode) UpdateResult.Available(release) else UpdateResult.UpToDate
             }

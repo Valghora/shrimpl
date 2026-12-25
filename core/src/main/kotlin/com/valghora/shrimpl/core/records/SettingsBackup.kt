@@ -62,6 +62,7 @@ data class ShrimplBackup(
     val hapticFeedback: Boolean? = null,
     val homeLayout: String? = null,
     val updateFrequency: String? = null,
+    val preReleases: Boolean? = null,
 )
 
 /**

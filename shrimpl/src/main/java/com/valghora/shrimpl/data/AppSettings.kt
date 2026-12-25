@@ -177,8 +177,20 @@ class AppSettings(context: Context) {
         _updateFrequency.value = frequency
     }
 
+    private val _preReleases = MutableStateFlow(prefs.getBoolean(KEY_PRE_RELEASES, false))
+
+    /** Whether update checks count pre-releases (R14.8); off by default. */
+    val preReleases: StateFlow<Boolean> = _preReleases.asStateFlow()
+
+    /** Saves Pre-release builds (R14.8); the caller has the last check's result forgotten. */
+    fun setPreReleases(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_PRE_RELEASES, enabled) }
+        _preReleases.value = enabled
+    }
+
     private companion object {
         const val KEY_UPDATE_FREQUENCY = "update_frequency"
+        const val KEY_PRE_RELEASES = "pre_releases"
         const val KEY_INSTALL_METHOD = "install_method"
         const val KEY_THEME = "theme"
         const val KEY_CLICK_ACTION = "click_action"

@@ -27,6 +27,15 @@ class ReleasesTest {
         )
     }
 
+    private fun release(version: String) = answer("v$version", listOf("shrimpl-$version.apk", "shrimpl-$version.apk.sha256"))
+
+    @Test
+    fun theNewestOfSeveralIsTheHighestVersion() {
+        assertEquals("1.1.0", Releases.newest("[${release("1.0.9")}, ${release("1.1.0")}, ${release("1.0.8")}]")?.version)
+        assertEquals("one without files is passed over", "1.0.9", Releases.newest("[${answer("v1.1.0", emptyList())}, 1, ${release("1.0.9")}]")?.version)
+        listOf("[]", "<html>", release("1.0.9")).forEach { assertNull(it, Releases.newest(it)) }
+    }
+
     @Test
     fun anythingElseIsNoRelease() {
         assertNull("no checksum file", Releases.parse(answer(assets = listOf("shrimpl-1.0.3.apk"))))

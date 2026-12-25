@@ -351,7 +351,7 @@ class BackupPageTest {
         pick(Intent.ACTION_OPEN_DOCUMENT, file)
         await(string(R.string.backup_shrimpl_restored))
         val after = app.container.shrimplBackup()
-        assertEquals(changed.copy(installMethod = before.installMethod, updateFrequency = before.updateFrequency), after)
+        assertEquals(changed.copy(installMethod = before.installMethod, updateFrequency = before.updateFrequency, preReleases = before.preReleases), after)
     }
 
     @Test

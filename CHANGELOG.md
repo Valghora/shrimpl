@@ -11,6 +11,7 @@
 - Back up and restore an app's settings from its own Settings. Update your apps to get this.
 - Back up and restore the settings of one app or several with the button at the top of Shrimpl's Settings and of an app's edit page.
 - Back up and restore Shrimpl's own settings with the same button.
+- Turn on Pre-release builds in Settings to have update checks include them.
 
 ### Changed
 

@@ -88,6 +88,7 @@ class PlayBuildTest {
         val backup = app.container.shrimplBackup()
         assertNull(backup.installMethod)
         assertNull(backup.updateFrequency)
+        assertNull(backup.preReleases)
     }
 
     @Test
@@ -96,6 +97,7 @@ class PlayBuildTest {
         compose.onNodeWithText(string(R.string.update_current, BuildConfig.VERSION_NAME)).performScrollTo().assertExists()
         compose.onNodeWithText(string(R.string.install_method)).assertDoesNotExist()
         compose.onNodeWithText(string(R.string.update_check)).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.pre_releases)).assertDoesNotExist()
         compose.onNodeWithText(string(R.string.action_check)).assertDoesNotExist()
     }
 }

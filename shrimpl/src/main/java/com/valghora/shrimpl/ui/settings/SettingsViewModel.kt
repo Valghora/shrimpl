@@ -38,6 +38,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val hapticFeedback: StateFlow<Boolean> = container.settings.hapticFeedback
     val badgeTheme: StateFlow<BadgeTheme> = container.settings.badgeTheme
     val updateFrequency: StateFlow<UpdateFrequency> = container.settings.updateFrequency
+    val preReleases: StateFlow<Boolean> = container.settings.preReleases
     val appIcon: StateFlow<AppIcon> = container.launcherIcons.current
     val updateStatus: StateFlow<UpdateStatus> = container.updates?.status ?: UpdateStatus.NONE
 
@@ -49,6 +50,9 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         container.settings.setUpdateFrequency(frequency)
         container.scheduleUpdateChecks()
     }
+
+    /** Saves Pre-release builds (R14.8). */
+    fun setPreReleases(enabled: Boolean) = container.setPreReleases(enabled)
 
     /** Shows [icon] in the launcher (R2.7). */
     fun setAppIcon(icon: AppIcon) = container.launcherIcons.set(icon)

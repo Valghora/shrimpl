@@ -50,6 +50,9 @@ interface SelfUpdates {
     /** Check (R14.3): a check by hand. */
     fun checkNow()
 
+    /** Forgets what the last check found, as a change of Pre-release builds may undo it (R14.8). */
+    fun forget()
+
     /** Dismiss on the Home notice: hidden until a newer release (R14.4). */
     fun dismiss(release: Release)
 

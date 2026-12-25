@@ -71,7 +71,7 @@ class SettingsBackupTest {
     fun shrimplsOwnSettingsAreAFileOfTheirOwn() {
         val shrimpl = ShrimplBackup(
             theme = "DARK", badgeTheme = "MONO", appIcon = "LIME", installMethod = "ROOT", clickAction = "OPEN",
-            resolveOnTap = true, hapticFeedback = false, homeLayout = "TILES", updateFrequency = "DAY",
+            resolveOnTap = true, hapticFeedback = false, homeLayout = "TILES", updateFrequency = "DAY", preReleases = true,
         )
         assertEquals(SettingsBackup.Result.Read(emptyList(), shrimpl), SettingsBackup.read(SettingsBackup.write(shrimpl)))
         assertNull("a file of apps has none", read(SettingsBackup.write(listOf(AppBackup.of(built)))).shrimpl)

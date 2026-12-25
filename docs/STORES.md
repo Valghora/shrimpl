@@ -26,7 +26,7 @@ stay out.
 
 | Feature | GitHub, Obtainium, F-Droid | Play | Why |
 |---|---|---|---|
-| Self-updater (R14) | yes | no | Play forbids an app updating itself from anywhere but Play. F-Droid allows it with the user's consent: checks are off until the user picks an interval, and each offer names GitHub. |
+| Self-updater (R14) | yes | no | Play forbids an app updating itself from anywhere but Play. F-Droid allows it with the user's consent: checks are off until the user picks an interval, pre-releases count only once the user turns them on, and each offer names GitHub. |
 | Shevery and Root install methods (R6.1) | yes | no | Silent installs through ADB or superuser fall under Play's device and network abuse policy. |
 | System install method, REQUEST_INSTALL_PACKAGES (R6.1) | yes | to declare | Play allows the permission only for an app whose core purpose is installing apps, declared in the Play Console; building and installing web apps is Shrimpl's purpose. |
 | The template APK in assets (R7) | yes | open question | Play's policy on bundling other APKs in an app's assets may apply. Undecided. |

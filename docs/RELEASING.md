@@ -28,7 +28,7 @@ can't push them; docs/BUILD_NOTES.md, "CI decisions").
 4. Until F-Droid builds Shrimpl as it is published, the merge publishes nothing on its own: once the
    owner says to publish, dispatch the Release workflow (R12.6) on main
    (`gh api -X POST repos/Valghora/shrimpl/actions/workflows/release.yml/dispatches -f ref=main`; add
-   `-f 'inputs[prerelease]=true'` for a release users shouldn't be offered). It tags the merge
+   `-f 'inputs[prerelease]=true'` for one offered only to users who turned on Pre-release builds, R14.8). It tags the merge
    `v<version>` (`shrimpl.appVersion`) and publishes it; check that it published.
 5. Until Shrimpl is listed on F-Droid, move the open fdroiddata merge request to the release, right
    after the Release workflow publishes it, without asking first (the owner's standing instruction)

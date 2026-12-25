@@ -5,10 +5,10 @@ import java.io.InputStream
 import java.security.MessageDigest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
 
 /**
  * How often the background check runs (docs/SHRIMPL_SPEC.md R14.2): never ([DISABLED], checks only by
@@ -48,6 +48,9 @@ data class Release(
 object Releases {
     const val LATEST = "https://api.github.com/repos/Valghora/shrimpl/releases/latest"
 
+    /** The last few releases, with the pre-releases that [LATEST] leaves out. */
+    const val RECENT = "https://api.github.com/repos/Valghora/shrimpl/releases?per_page=10"
+
     fun apkName(version: String) = "shrimpl-$version.apk"
 
     fun checksumName(version: String) = "${apkName(version)}.sha256"
@@ -58,8 +61,15 @@ object Releases {
      * The release in GitHub's latest-release answer, or null when it isn't a Shrimpl release this
      * scheme knows: a `v<major.minor.patch>` tag with both files attached.
      */
-    fun parse(answer: String): Release? {
-        val root = runCatching { json.parseToJsonElement(answer).jsonObject }.getOrNull() ?: return null
+    fun parse(answer: String): Release? = (element(answer) as? JsonObject)?.let(::release)
+
+    /** The newest of the releases in GitHub's [RECENT] answer, pre-releases included; null when none is a release as [parse] reads it. */
+    fun newest(answer: String): Release? =
+        (element(answer) as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::release) }.maxByOrNull { it.code }
+
+    private fun element(answer: String): JsonElement? = runCatching { json.parseToJsonElement(answer) }.getOrNull()
+
+    private fun release(root: JsonObject): Release? {
         val version = root.string("tag_name")?.removePrefix("v") ?: return null
         val code = Versions.code(version) ?: return null
         val assets = (root["assets"] as? JsonArray).orEmpty()

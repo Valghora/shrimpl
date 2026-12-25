@@ -20,6 +20,7 @@ import com.valghora.shrimpl.ui.common.DropdownItem
 import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.SettingsSection
 import com.valghora.shrimpl.ui.common.StatusButton
+import com.valghora.shrimpl.ui.common.SwitchItem
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.rememberAskForNotifications
 import com.valghora.shrimpl.update.UpdateResult
@@ -28,8 +29,8 @@ import com.valghora.shrimpl.update.UpdateWork
 
 /**
  * The About section of Settings (docs/SHRIMPL_SPEC.md R14.3): Shrimpl's version, with the latest
- * update check and Check or Update, which opens the Changelog when selected (R14.7), then Update check
- * frequency: how often the background check runs or Disabled. Choosing an interval or checking by hand
+ * update check and Check or Update, which opens the Changelog when selected (R14.7), then whether
+ * checks count pre-release builds (R14.8) and Update check frequency: how often the background check runs or Disabled. Choosing an interval or checking by hand
  * asks for the notification permission the update notification needs. A build that a store updates
  * shows the version alone, which opens the Changelog the same way (R12.8).
  */
@@ -53,6 +54,7 @@ fun AboutSection(model: SettingsViewModel) {
         return
     }
     val frequency by model.updateFrequency.collectAsStateWithLifecycle()
+    val preReleases by model.preReleases.collectAsStateWithLifecycle()
     val status by model.updateStatus.collectAsStateWithLifecycle()
     val askForNotifications = rememberAskForNotifications()
     SettingsSection(stringResource(R.string.settings_about), R.drawable.ic_section_about) {
@@ -64,6 +66,12 @@ fun AboutSection(model: SettingsViewModel) {
             },
             onUpdate = model::installUpdate,
             onChangelog = { changelog = true },
+        )
+        SwitchItem(
+            stringResource(R.string.pre_releases),
+            preReleases,
+            model::setPreReleases,
+            summary = stringResource(if (preReleases) R.string.pre_releases_on else R.string.pre_releases_off),
         )
         DropdownItem(
             stringResource(R.string.update_check),

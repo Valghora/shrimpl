@@ -3,13 +3,13 @@ name: Release
 # R12.6: run by hand on main, it publishes Shrimpl's release APK, signed with the release key, as the
 # release v<version> that Shrimpl's update check reads (R14.1). The workflow creates the tag itself, so
 # nobody pushes one. Until F-Droid builds Shrimpl as it is published, a merge into main publishes
-# nothing on its own. A pre-release reaches no one: Shrimpl's update check (releases/latest) and
-# Obtainium skip it, while F-Droid still downloads its APK by tag.
+# nothing on its own. A pre-release reaches only those who turned on Pre-release builds (R14.8):
+# Shrimpl's usual update check (releases/latest) and Obtainium skip it, while F-Droid still downloads its APK by tag.
 on:
   workflow_dispatch:
     inputs:
       prerelease:
-        description: Publish as a pre-release, which update checks skip
+        description: Publish as a pre-release, which only checks with Pre-release builds on find
         type: boolean
         default: false
 

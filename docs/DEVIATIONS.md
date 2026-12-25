@@ -8,6 +8,7 @@ commit as the change. Anything not listed is followed as written.
 
 | Requirement | What we do instead | Why |
 |---|---|---|
+| R1.6 (a switch's description is fixed, says what it does when on and starts with a verb such as Keeps) | Pre-release builds (R14.8) says "Include…" when on and "Exclude…" when off. | The owner's wording: it says what checks do either way. |
 | T3.3 (header color from the first frame) | The starting window uses the system surface color until the app applies the profile's header color at launch. | The window background is a compiled resource; making it per app would mean patching `resources.arsc`. |
 
 ## From Android's adaptive guidance

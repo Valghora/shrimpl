@@ -419,6 +419,9 @@
     <string name="google_sign_in_notice_browser">Google doesn\'t allow signing in from apps like this one. To use your Google account, open the site in your browser and install it from the browser\'s menu.</string>
     <string name="no_browser">No browser can open the site</string>
     <!-- Shrimpl updates (docs/SHRIMPL_SPEC.md R14). -->
+    <string name="pre_releases">Pre-release builds</string>
+    <string name="pre_releases_on">Include pre-release builds in update checks</string>
+    <string name="pre_releases_off">Exclude pre-release builds in update checks</string>
     <string name="update_check">Update check frequency</string>
     <string name="update_frequency_disabled">Disabled</string>
     <string name="update_frequency_hour">1 hour</string>

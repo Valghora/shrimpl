@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.valghora.shrimpl.build.WebAppFactory
+import com.valghora.shrimpl.core.update.UpdateFrequency
 import com.valghora.shrimpl.data.AppScreens
 import com.valghora.shrimpl.data.AppSettings
 import com.valghora.shrimpl.data.LauncherIcons
@@ -61,7 +62,7 @@ class AppContainer(context: Context) {
     }
 
     /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8). */
-    val updates: SelfUpdates? = Store.selfUpdates(context, installers)
+    val updates: SelfUpdates? = Store.selfUpdates(context, installers, settings)
     val filterLists = FilterListStore(context)
     val appScreens = AppScreens()
     val changelogNotes = ChangelogNotes(context, settings, BuildConfig.VERSION_CODE)
@@ -99,6 +100,17 @@ class AppContainer(context: Context) {
         } else {
             WorkManager.getInstance(appContext).cancelUniqueWork(SelfUpdates.WORK)
         }
+    }
+
+    /**
+     * Has update checks count pre-releases, or not (R14.8). What the last check found may not hold any more, so it is
+     * forgotten, and looked up again at once where Shrimpl checks by itself.
+     */
+    fun setPreReleases(enabled: Boolean) {
+        if (enabled == settings.preReleases.value) return
+        settings.setPreReleases(enabled)
+        updates?.forget()
+        if (settings.updateFrequency.value != UpdateFrequency.DISABLED) updates?.checkNow()
     }
 }
 

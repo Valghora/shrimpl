@@ -18,6 +18,7 @@ fun AppContainer.shrimplBackup() = ShrimplBackup(
     hapticFeedback = settings.hapticFeedback.value,
     homeLayout = settings.homeLayout.value.name,
     updateFrequency = settings.updateFrequency.value.name.takeIf { updates != null },
+    preReleases = settings.preReleases.value.takeIf { updates != null },
 )
 
 /**
@@ -33,10 +34,15 @@ fun AppContainer.restoreShrimpl(backup: ShrimplBackup): Boolean {
     backup.resolveOnTap?.let(settings::setResolveOnTap)
     backup.hapticFeedback?.let(settings::setHapticFeedback)
     named<HomeLayout>(backup.homeLayout)?.let(settings::setHomeLayout)
-    val frequency = named<UpdateFrequency>(backup.updateFrequency)?.takeIf { updates != null } ?: return false
-    settings.setUpdateFrequency(frequency)
-    scheduleUpdateChecks()
-    return frequency != UpdateFrequency.DISABLED
+    if (updates == null) return false
+    val frequency = named<UpdateFrequency>(backup.updateFrequency)
+    if (frequency != null) {
+        settings.setUpdateFrequency(frequency)
+        scheduleUpdateChecks()
+    }
+    // After the frequency, which says whether this looks for updates at once.
+    backup.preReleases?.let(::setPreReleases)
+    return frequency != null && frequency != UpdateFrequency.DISABLED
 }
 
 private inline fun <reified T : Enum<T>> named(name: String?): T? = enumValues<T>().firstOrNull { it.name == name }

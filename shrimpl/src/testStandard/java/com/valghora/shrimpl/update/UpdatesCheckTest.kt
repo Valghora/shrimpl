@@ -3,6 +3,7 @@ package com.valghora.shrimpl.update
 import androidx.test.core.app.ApplicationProvider
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
+import com.valghora.shrimpl.core.update.Releases
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -58,6 +59,31 @@ class UpdatesCheckTest {
     fun theSameOrAnOlderReleaseIsUpToDate() {
         assertEquals(UpdateResult.UpToDate, check { ok(answer("v1.0.2")) })
         assertEquals(UpdateResult.UpToDate, check { ok(answer("v1.0.1")) })
+    }
+
+    /** R14.8: pre-releases count only while the setting is on, and a change of it undoes what was found. */
+    @Test
+    fun aPreReleaseIsFoundOnlyWhenTheyCount() {
+        var counted = false
+        val updates = Updates(app, app.container.installers, installedCode = 102, debug = false, preReleases = { counted }, fetch = fake { url ->
+            ok(if (url == Releases.RECENT) "[${answer("v1.0.3")}, ${answer("v1.0.2")}]" else answer("v1.0.2"))
+        })
+        assertEquals(UpdateResult.UpToDate, runBlocking { updates.check() })
+        counted = true
+        assertEquals("1.0.3", (runBlocking { updates.check() } as UpdateResult.Available).release.version)
+        updates.forget()
+        assertEquals(null, updates.status.value.result)
+        assertEquals("it came back after a restart", null, updates { error("no fetch on load") }.status.value.result)
+    }
+
+    @Test
+    fun aCheckTheSettingChangedUnderLooksAgain() {
+        var counted = true
+        val updates = Updates(app, app.container.installers, installedCode = 102, debug = false, preReleases = { counted }, fetch = fake { url ->
+            counted = false
+            ok(if (url == Releases.RECENT) "[${answer("v1.0.3")}]" else answer("v1.0.2"))
+        })
+        assertEquals(UpdateResult.UpToDate, runBlocking { updates.check() })
     }
 
     @Test

@@ -2,6 +2,8 @@ package com.valghora.shrimpl.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -11,8 +13,11 @@ import androidx.compose.ui.test.performScrollTo
 import com.valghora.shrimpl.BuildConfig
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
+import com.valghora.shrimpl.core.records.ShrimplBackup
 import com.valghora.shrimpl.core.update.Release
 import com.valghora.shrimpl.core.update.UpdateFrequency
+import com.valghora.shrimpl.data.restoreShrimpl
+import com.valghora.shrimpl.data.shrimplBackup
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.home.HomeScreen
@@ -44,6 +49,7 @@ class UpdatesTest {
     @After
     fun reset() {
         container.settings.setUpdateFrequency(UpdateFrequency.DEFAULT)
+        container.settings.setPreReleases(false)
     }
 
     private fun settings() = compose.setContent { MaterialTheme { SettingsScreen(inPane = false, onBack = {}, onBackup = {}) } }
@@ -81,6 +87,23 @@ class UpdatesTest {
         compose.onNodeWithText(string(R.string.update_frequency_week)).performClick()
         assertEquals(UpdateFrequency.WEEK, container.settings.updateFrequency.value)
         shows(string(R.string.update_frequency_week_detail))
+    }
+
+    /** R14.8: off by default; turning it on says so and forgets what the last check found, and a backup has it (R11.12). */
+    @Test
+    fun preReleaseBuildsAreASwitchUnderTheVersion() {
+        updates.record(UpdateResult.UpToDate, System.currentTimeMillis())
+        settings()
+        val item = compose.onNode(hasText(string(R.string.pre_releases)) and hasClickAction()).performScrollTo()
+        item.assertIsOff()
+        shows(string(R.string.pre_releases_off))
+        item.performClick()
+        item.assertIsOn()
+        shows(string(R.string.pre_releases_on))
+        shows(string(R.string.update_not_checked))
+        assertEquals(true, container.shrimplBackup().preReleases)
+        container.restoreShrimpl(ShrimplBackup(preReleases = false))
+        item.assertIsOff()
     }
 
     /** R14.3: a found release is offered with Update. */
