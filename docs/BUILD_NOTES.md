@@ -188,6 +188,13 @@ verification metadata ("Dependency verification").
   - *Pinned shortcuts.* Android 16's launcher puts the asking app's icon on the shortcut as a badge, the Pixel's with
     Android 17 doesn't. Asking again for a pinned ID fires the callback at once on both. Android 16 then shows its
     question again and still had one icon after a second yes. The Pixel added a second icon without a question.
+  - *The desktop's taskbar and title bar* (Android 17's own, on an emulator with desktop windowing; a Googlebook's may
+    differ). The taskbar shows one icon per app, not per window: `TaskbarRecentAppsController` keeps one task per
+    package, with the flag `enable_multi_instance_menu_taskbar`, on since Android 16. Four sites had one icon, that of
+    one of the sites, and which one changed. A click brought up that site only. With
+    `PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI` its menu also has New Window and Manage Windows, which shows a picture
+    of each window without a name. The title bar shows the app's name and the icon in its manifest
+    (`WindowDecorTaskResourceLoaderImpl`), so `TaskDescription` changes neither.
   - *One app, several windows.* `TaskDescription` gives each its own icon in Recents. Notifications with a tag per site
     stay apart, but Android groups them under the app's name.
 
