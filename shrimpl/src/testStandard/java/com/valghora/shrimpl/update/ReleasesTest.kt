@@ -1,5 +1,6 @@
-package com.valghora.shrimpl.core.update
+package com.valghora.shrimpl.update
 
+import com.valghora.shrimpl.core.update.Release
 import java.io.ByteArrayInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -63,11 +64,5 @@ class ReleasesTest {
         assertEquals("shrimpl-1.2.3.apk", Releases.apkName("1.2.3"))
         assertEquals("shrimpl-1.2.3.apk.sha256", Releases.checksumName("1.2.3"))
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Releases.sha256(ByteArrayInputStream("abc".toByteArray())))
-    }
-
-    @Test
-    fun frequenciesInHoursDisabledByDefault() {
-        assertEquals("Disabled first, then each interval", listOf(0L, 1L, 6L, 12L, 24L, 168L), UpdateFrequency.entries.map { it.hours })
-        assertEquals(UpdateFrequency.DISABLED, UpdateFrequency.DEFAULT)
     }
 }

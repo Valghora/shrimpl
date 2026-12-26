@@ -1,4 +1,4 @@
-package com.valghora.shrimpl.core.build
+package com.valghora.shrimpl.core.apk
 
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -6,10 +6,10 @@ import java.nio.ByteOrder
 
 /**
  * A string pool chunk of Android's binary resource formats, as aapt2 writes it in compiled XML
- * ([ManifestPatcher]) and in `resources.arsc` ([ResourceTable]): UTF-8 or UTF-16 strings, and any
+ * (the builder's manifest patcher, docs/SHRIMPL_SPEC.md R8.2) and in `resources.arsc` ([ResourceTable]): UTF-8 or UTF-16 strings, and any
  * styles kept as they are. Re-encoding rewrites the strings and keeps the pool unsorted.
  */
-internal class StringPool(
+class StringPool(
     val strings: MutableList<String>,
     val flags: Int,
     val styleOffsets: IntArray,
@@ -17,6 +17,7 @@ internal class StringPool(
 ) {
     val utf8 get() = flags and UTF8_FLAG != 0
 
+    /** The pool as a chunk, its strings as they are now. */
     fun encode(): ByteArray {
         val data = ByteArrayOutputStream()
         val offsets = IntArray(strings.size)
@@ -66,6 +67,7 @@ internal class StringPool(
         private const val SORTED_FLAG = 0x1
         private const val UTF8_FLAG = 0x100
 
+        /** The pool whose chunk begins at [start] in [buf]. */
         fun parse(buf: ByteBuffer, start: Int): StringPool {
             val size = buf.getInt(start + 4)
             val count = buf.getInt(start + 8)

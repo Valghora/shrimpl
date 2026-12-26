@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.core.content.edit
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.update.Release
-import com.valghora.shrimpl.core.update.Releases
 import com.valghora.shrimpl.core.update.UpdateFrequency
 import com.valghora.shrimpl.install.InstallResult
 import com.valghora.shrimpl.install.Installers

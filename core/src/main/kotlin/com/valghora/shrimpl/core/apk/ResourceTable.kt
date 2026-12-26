@@ -1,4 +1,4 @@
-package com.valghora.shrimpl.core.build
+package com.valghora.shrimpl.core.apk
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -9,8 +9,8 @@ class ResourceTableException(message: String) : RuntimeException(message)
 /**
  * The files an APK's resource table (`resources.arsc`) names, by resource type and name
  * (docs/SHRIMPL_SPEC.md R7.4). AGP's release build gives resource files short, unpredictable paths
- * (`res/K8.png`), but the table still names each resource, so the builder finds the template's icons
- * here instead of at fixed paths.
+ * (`res/K8.png`), but the table still names each resource, so the builder and recovery
+ * find the icons here instead of at fixed paths.
  *
  * Reads every package, type chunks in each encoding aapt2 writes (32-bit offsets, 16-bit offsets,
  * sparse) and entries in both forms (full and compact). An entry that is a map (a style, an array) or

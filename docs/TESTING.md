@@ -8,7 +8,7 @@ commit. Toolchain versions and platform findings are in [BUILD_NOTES.md](BUILD_N
 
 | Layer | Where it runs | When | What it is good at |
 |---|---|---|---|
-| `:core` unit tests (JUnit, JaCoCo, 95 % line coverage) | JVM, in CI and the cloud container | before a merge (by hand) | Pure logic: profiles, the manifest patcher and web app builder (against the real template APK), discovery rules, icons, the page download, file access, share and camera-choice protocols |
+| `:core` and `:core-apk` unit tests (JUnit, JaCoCo, 95 % line coverage) | JVM, in CI and the cloud container | before a merge (by hand) | Pure logic: profiles, the manifest patcher and web app builder (against the real template APK), discovery rules, icons, the page download, file access, share and camera-choice protocols |
 | Shrimpl Robolectric tests (`shrimpl/src/test`, and per flavor `testStandard`, `testPlay`) | JVM, in CI and the cloud container | before a merge (by hand) | Compose layout at the nine window sizes, what a state shows, simple interactions, state surviving recreation |
 | Template unit tests (`template/src/test`) | JVM | before a merge (by hand) | The profile asset, the check of the builder's certificate, and the spring of the page slide |
 | Static checks | CI | before a merge (by hand) | Lint (0 errors), no native code (R0), 16 KB page alignment, shellcheck on the scripts (`scripts/check_rules.sh`), and the comment and document checks (`scripts/check_comments.sh`, `scripts/check_docs.py`): references resolve and every requirement is traced |
@@ -191,7 +191,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
   `./gradlew :shrimpl:createStandardDebugUnitTestCoverageReport` writes a JaCoCo report of the unit and
   Robolectric tests to `shrimpl/build/reports/coverage/test/standard/debug/` (and likewise for `play`). JaCoCo has to include classes
   without a source location (Robolectric loads the app's classes itself) and leave out `jdk.internal`.
-  There is no threshold for Shrimpl; the 95 % rule is for `:core`.
+  There is no threshold for Shrimpl; the 95 % rule is for `:core` and `:core-apk`.
 - Google's Accessibility Test Framework checks for Compose (`enableAccessibilityChecks()` from
   `androidx.compose.ui:ui-test-junit4-accessibility` from the Compose BOM; 1.12.1 and ATF 4.1.1 when
   last checked) don't work under Robolectric: with them enabled, an unlabelled, clickable 10 dp box with near-invisible text passes, whether the

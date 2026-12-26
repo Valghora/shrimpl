@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.core.build
 
+import com.valghora.shrimpl.core.apk.StringPool
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder

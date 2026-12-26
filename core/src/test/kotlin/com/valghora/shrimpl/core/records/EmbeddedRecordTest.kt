@@ -1,12 +1,14 @@
-package com.valghora.shrimpl.core.build
+package com.valghora.shrimpl.core.records
 
+import com.valghora.shrimpl.core.apk.TemplateApk
+import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.profile.Profile
-import com.valghora.shrimpl.core.records.EmbeddedRecord
-import com.valghora.shrimpl.core.records.IconOptions
-import com.valghora.shrimpl.core.records.IconRecord
+import com.valghora.shrimpl.core.profile.ProfileCodec
 import java.io.File
 import java.nio.file.Files
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -14,7 +16,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-/** docs/SHRIMPL_SPEC.md R11.6: a built web app carries enough to list it again after a reinstall. */
+/**
+ * docs/SHRIMPL_SPEC.md R11.6: a web app's APK carries enough to list it again after a reinstall. The APKs here are the
+ * template with the entries a builder replaces and adds; `:core-apk` tests that its builder makes them so.
+ */
 class EmbeddedRecordTest {
     private val tmp: File = Files.createTempDirectory("embedded").toFile()
 
@@ -48,9 +53,21 @@ class EmbeddedRecordTest {
         tmp.deleteRecursively()
     }
 
+    /** The template as an app's APK: its profile, and [extras] beside it. */
     private fun build(extras: Map<String, ByteArray>): File {
         val out = File(tmp, "app.apk")
-        WebAppBuilder.build(TemplateFixture.apk, out, WebAppSpec(profile, buildNumber = 3, extras = extras), TemplateFixture.key)
+        val entries = mapOf(WebAppApk.Paths.PROFILE to ProfileCodec.encode(profile).toByteArray()) + extras
+        ZipFile(TemplateApk.file).use { template ->
+            ZipOutputStream(out.outputStream()).use { zip ->
+                fun add(name: String, data: ByteArray) {
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(data)
+                    zip.closeEntry()
+                }
+                template.entries().asSequence().filter { it.name !in entries }.forEach { entry -> add(entry.name, template.getInputStream(entry).use { it.readBytes() }) }
+                entries.forEach(::add)
+            }
+        }
         return out
     }
 
@@ -138,13 +155,6 @@ class EmbeddedRecordTest {
         val apk = build(EmbeddedRecord.entries(options, mapOf(IconOptions.WEBSITE_IMAGE to website, IconOptions.CUSTOM_IMAGE to huge)::getValue))
         ZipFile(apk).use { zip ->
             assertThrows(EmbeddedRecord.RecoveryException::class.java) { EmbeddedRecord.recover(zip, installed) { _, _ -> null } }
-        }
-    }
-
-    @Test
-    fun extrasStayInsideTheShrimplAssets() {
-        listOf("assets/other.json", WebAppBuilder.Paths.PROFILE, "assets/shrimpl/../x").forEach { path ->
-            assertThrows(BuildException::class.java) { build(mapOf(path to byteArrayOf(1))) }
         }
     }
 }

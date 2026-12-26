@@ -1,7 +1,7 @@
 # Shrimpl
 
 Shrimpl (`:shrimpl`, Compose) builds, signs and installs web apps on the device from a bundled
-template (`:template`, AndroidX Views + WebView), using pure-JVM logic in `:core`. It works on every
+template (`:template`, AndroidX Views + WebView), using pure-JVM logic in `:core` and `:core-apk` (which makes the APKs). It works on every
 form factor; its primary users are on Googlebooks (Android laptops, not Chromebooks).
 
 ## What to read
@@ -62,8 +62,8 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
    `SetJavaScriptEnabled` on the template's `applyWebSettings`), no lint baselines, disabled checks,
    lowered thresholds, or deleted or weakened tests. Lint reports 0 errors. After three failed fix
    attempts, stop and report the log.
-4. **`:core` is pure JVM.** No `android.*`, `androidx.*` or `com.google.android.*` imports; line
-   coverage stays at or above 95 %.
+4. **`:core` and `:core-apk` are pure JVM.** No `android.*`, `androidx.*` or `com.google.android.*` imports; line
+   coverage of each stays at or above 95 %.
 5. **The template stays small.** AndroidX Views only (T1.1), no site values in its code or resources.
    Raise `shrimpl.templateVersion` in `gradle.properties` whenever template code or resources change
    (R11.4).
@@ -94,7 +94,7 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
 
 ```bash
 git fetch -q origin develop
-./gradlew $GRADLE_FLAGS --console=plain :core:check :template:testDebugUnitTest :template:lintRelease \
+./gradlew $GRADLE_FLAGS --console=plain :core:check :core-apk:check :template:testDebugUnitTest :template:lintRelease \
   :template:assembleRelease :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest \
   :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug
 scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk

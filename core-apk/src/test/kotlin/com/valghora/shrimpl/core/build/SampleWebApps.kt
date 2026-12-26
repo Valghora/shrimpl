@@ -9,7 +9,7 @@ import org.junit.Test
 /**
  * Builds sample web apps for trying on a device, only when SHRIMPL_SAMPLES_OUT names a directory:
  *
- *     SHRIMPL_SAMPLES_OUT=/tmp/samples ./gradlew :core:test --tests '*SampleWebApps*'
+ *     SHRIMPL_SAMPLES_OUT=/tmp/samples ./gradlew :core-apk:test --tests '*SampleWebApps*'
  *
  * Both are signed with one key, made for the run, as Shrimpl will do.
  */

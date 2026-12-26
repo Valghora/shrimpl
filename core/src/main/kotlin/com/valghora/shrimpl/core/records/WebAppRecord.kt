@@ -1,6 +1,6 @@
 package com.valghora.shrimpl.core.records
 
-import com.valghora.shrimpl.core.build.WebAppBuilder
+import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.discovery.IconChooser
 import com.valghora.shrimpl.core.icons.IconSource
 import com.valghora.shrimpl.core.icons.SvgGlyph
@@ -154,7 +154,7 @@ data class WebAppRecord(
     val restored: Long? = null,
 ) {
     val appId: String get() = profile.appId
-    val packageName: String get() = WebAppBuilder.packageNameFor(profile.appId)
+    val packageName: String get() = WebAppApk.packageNameFor(profile.appId)
     val nextBuildNumber: Int get() = buildNumber + 1
 
     /** The icon options, upgraded from [icon] for older records. */

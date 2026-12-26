@@ -51,15 +51,14 @@ val neutralTemplateApk: RegularFile =
 
 android {
     namespace = "com.valghora.shrimpl"
-    // API 37.2: Compose 1.13 needs at least 37.1, and `compileSdk = 37` alone picks 37.0.
     compileSdk {
-        version = release(37) { minorApiLevel = 2 }
+        version = release(libs.versions.sdkCompile.get().toInt()) { minorApiLevel = libs.versions.sdkCompileMinor.get().toInt() }
     }
 
     defaultConfig {
         applicationId = "com.valghora.shrimpl"
-        minSdk = 36
-        targetSdk = 37
+        minSdk = libs.versions.sdkMin.get().toInt()
+        targetSdk = libs.versions.sdkTarget.get().toInt()
         // R11.8: shrimpl.appVersion, as its code; the code only ever rises, so Shrimpl always updates in place.
         versionCode = rootProject.extra["shrimplVersionCode"] as Int
         versionName = providers.gradleProperty("shrimpl.appVersion").get()
@@ -185,6 +184,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":core-apk"))
     implementation(libs.androidx.core.ktx)
     // Keeps a pre-release from Shevery's requests out of the standard build (gradle/libs.versions.toml).
     implementation(libs.androidx.annotation)

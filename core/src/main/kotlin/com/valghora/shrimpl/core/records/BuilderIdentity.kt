@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.core.records
 
+import com.valghora.shrimpl.core.apk.WebAppApk
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -21,7 +22,7 @@ data class BuilderIdentity(val packageName: String, val signerSha256: String) {
 
     companion object {
         /** Where the builder puts it in the APK; the template reads it as `shrimpl/builder.json` from its assets. */
-        const val ASSET = "assets/shrimpl/builder.json"
+        const val ASSET = "${WebAppApk.DIRECTORY}builder.json"
 
         private const val DIGEST_BYTES = 32
         private val HEX_BYTE = Regex("[0-9A-Fa-f]{2}")

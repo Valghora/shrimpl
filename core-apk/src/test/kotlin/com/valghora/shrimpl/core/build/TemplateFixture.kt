@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.core.build
 
+import com.valghora.shrimpl.core.apk.WebAppApk
 import java.io.File
 import java.util.zip.ZipFile
 
@@ -10,7 +11,7 @@ object TemplateFixture {
     /** The code of shrimpl.templateVersion in gradle.properties (R11.8): the versionCode the template APK must carry. */
     val version: Int = requireNotNull(System.getProperty("templateVersion")) { "templateVersion not set by Gradle" }.toInt()
 
-    val manifest: ByteArray by lazy { entry(apk, WebAppBuilder.Paths.MANIFEST) }
+    val manifest: ByteArray by lazy { entry(apk, WebAppApk.Paths.MANIFEST) }
 
     /** One key for the whole test run: RSA 3072 generation takes a moment. */
     val key: SigningKey by lazy { SigningKeys.generate() }

@@ -41,8 +41,8 @@ verification metadata ("Dependency verification").
   installs and checks the cmdline-tools zip's SHA-256: a new platform or build-tools changes that file,
   and with it the CI cache keys. It also installs build-tools 36.0.0, which AGP 9.5 builds with when
   no `buildToolsVersion` is set and would otherwise download during the build. API 37 platforms have minor versions (android-37.0,
-  37.1, ...); `compileSdk = 37` alone builds against 37.0, so the modules name the minor version
-  (`compileSdk { version = release(37) { minorApiLevel = 2 } }`). Compose 1.13 (BOM 2026.12.00)
+  37.1, ...); `compileSdk = 37` alone builds against 37.0, so the version catalog names the minor version too
+  (R4.5; `compileSdk { version = release(…) { minorApiLevel = … } }`). Compose 1.13 (BOM 2026.12.00)
   needs 37.1 or later: AGP's `checkDebugAarMetadata` fails on 37.0.
 - **JDK.** Only JDK 21 is installed in the cloud container; every module uses `jvmToolchain(21)`
   and Java 17 bytecode so `:core` is consumable by the Android modules.
@@ -51,7 +51,7 @@ verification metadata ("Dependency verification").
   `settings.gradle.kts` lists Google's Central mirror first.
 - **Configuration cache.** Gradle can't serialize a `doFirst` that reads a build-script value; copy
   it into a local `val` first.
-- **`.gitignore` and `build/`.** `core/.../build/` is a source package; `!**/src/**/build/` keeps it
+- **`.gitignore` and `build/`.** `core-apk/.../build/` is a source package; `!**/src/**/build/` keeps it
   tracked.
 - **KDoc gotcha.** `https://*.d` inside `/** */` opens a nested comment in Kotlin.
 - **Git remote.** The cloud session's git remote uses the repository's former URL; GitHub redirects
@@ -74,7 +74,7 @@ verification metadata ("Dependency verification").
   X.509 v3 certificate itself (30 years, GeneralizedTime after 2049); identical on Android.
 - **aapt2 37 badging.** The min SDK line is `minSdkVersion:'36'`; the release build's shortened paths
   show in badging too (`icon='res/E4.xml'`), so a test compares the icon with the file the resource
-  table names for `mipmap/ic_launcher`. Core's aapt2 checks run only with `ANDROID_HOME` set, and skip
+  table names for `mipmap/ic_launcher`. `:core-apk`'s aapt2 checks run only with `ANDROID_HOME` set, and skip
   without it (as in a shell the setup script didn't prepare); CI sets it.
 - **WebView features.** webkit 1.18.0 has `USER_AGENT_METADATA`, `WEB_MESSAGE_LISTENER` and
   `DOCUMENT_START_SCRIPT`. Lint's RequiresFeature doesn't follow `a && b`, or early returns; nest

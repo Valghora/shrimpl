@@ -2,13 +2,20 @@ package com.valghora.shrimpl.core.build
 
 import com.android.apksig.ApkVerifier
 import com.valghora.shrimpl.core.Versions
+import com.valghora.shrimpl.core.apk.ResourceTable
+import com.valghora.shrimpl.core.apk.WebAppApk
+import com.valghora.shrimpl.core.icons.IconSet
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileCodec
 import com.valghora.shrimpl.core.profile.WindowSize
+import com.valghora.shrimpl.core.records.EmbeddedRecord
+import com.valghora.shrimpl.core.records.IconOptions
+import com.valghora.shrimpl.core.records.IconRecord
 import java.io.File
 import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -50,7 +57,7 @@ class WebAppBuilderTest {
         WebAppBuilder.build(template, File(tmp, name), spec, key)
 
     /** The one file of [name] in [apk], as its resource table names it (R7.4). */
-    private fun iconFile(apk: File, name: String): String = ZipFile(apk).use { WebAppBuilder.iconFiles(it).getValue(name).single() }
+    private fun iconFile(apk: File, name: String): String = ZipFile(apk).use { WebAppApk.iconFiles(it).getValue(name).single() }
 
     /**
      * R7.4: the template's release build shortens its resource paths, and its resource table still
@@ -59,9 +66,9 @@ class WebAppBuilderTest {
     @Test
     fun templateNamesItsIconFilesInItsResourceTable() {
         ZipFile(template).use { zip ->
-            WebAppBuilder.Paths.REQUIRED.forEach { assertTrue("$it missing from the template", zip.getEntry(it) != null) }
-            val files = WebAppBuilder.iconFiles(zip)
-            assertEquals(WebAppBuilder.Icons.ALL, files.keys)
+            WebAppApk.Paths.REQUIRED.forEach { assertTrue("$it missing from the template", zip.getEntry(it) != null) }
+            val files = WebAppApk.iconFiles(zip)
+            assertEquals(WebAppApk.Icons.ALL, files.keys)
             files.values.flatten().forEach { path ->
                 assertTrue("$path missing from the template", zip.getEntry(path) != null)
                 assertFalse("$path is a full resource path: the release build no longer shortens them", path.startsWith("res/drawable"))
@@ -95,7 +102,7 @@ class WebAppBuilderTest {
         assertTrue("${result.errors}", result.isVerified)
         assertEquals(key.certificate, result.signerCertificates.single())
 
-        val info = ManifestPatcher.read(TemplateFixture.entry(built.apk, WebAppBuilder.Paths.MANIFEST))
+        val info = ManifestPatcher.read(TemplateFixture.entry(built.apk, WebAppApk.Paths.MANIFEST))
         assertEquals("Example", info.literalLabel)
         assertEquals(Versions.webAppVersionName(TemplateFixture.version, 7), info.versionName)
         assertEquals(WindowLayout(1000, 700, 360, 480), info.window)
@@ -106,19 +113,19 @@ class WebAppBuilderTest {
     @Test
     fun replacesProfileAndIcons() {
         val apk = build().apk
-        assertEquals(profile, ProfileCodec.decode(TemplateFixture.entry(apk, WebAppBuilder.Paths.PROFILE).decodeToString()))
-        assertArrayEquals(icons.background, TemplateFixture.entry(apk, iconFile(apk, WebAppBuilder.Icons.BACKGROUND)))
-        assertArrayEquals(icons.foreground, TemplateFixture.entry(apk, iconFile(apk, WebAppBuilder.Icons.FOREGROUND)))
-        assertArrayEquals(icons.monochrome, TemplateFixture.entry(apk, iconFile(apk, WebAppBuilder.Icons.MONOCHROME)))
-        assertArrayEquals(icons.notification, TemplateFixture.entry(apk, iconFile(apk, WebAppBuilder.Icons.NOTIFICATION)))
+        assertEquals(profile, ProfileCodec.decode(TemplateFixture.entry(apk, WebAppApk.Paths.PROFILE).decodeToString()))
+        assertArrayEquals(icons.background, TemplateFixture.entry(apk, iconFile(apk, WebAppApk.Icons.BACKGROUND)))
+        assertArrayEquals(icons.foreground, TemplateFixture.entry(apk, iconFile(apk, WebAppApk.Icons.FOREGROUND)))
+        assertArrayEquals(icons.monochrome, TemplateFixture.entry(apk, iconFile(apk, WebAppApk.Icons.MONOCHROME)))
+        assertArrayEquals(icons.notification, TemplateFixture.entry(apk, iconFile(apk, WebAppApk.Icons.NOTIFICATION)))
     }
 
     @Test
     fun keepsTemplateIconsWhenNoneGiven() {
         val apk = build(WebAppSpec(profile, 1)).apk
         assertArrayEquals(
-            TemplateFixture.entry(template, iconFile(template, WebAppBuilder.Icons.FOREGROUND)),
-            TemplateFixture.entry(apk, iconFile(apk, WebAppBuilder.Icons.FOREGROUND)),
+            TemplateFixture.entry(template, iconFile(template, WebAppApk.Icons.FOREGROUND)),
+            TemplateFixture.entry(apk, iconFile(apk, WebAppApk.Icons.FOREGROUND)),
         )
     }
 
@@ -151,7 +158,7 @@ class WebAppBuilderTest {
     @Test
     fun keepsLocationWhenAllowed() {
         val apk = build(WebAppSpec(profile.copy(allowLocation = true), 1)).apk
-        val info = ManifestPatcher.read(TemplateFixture.entry(apk, WebAppBuilder.Paths.MANIFEST))
+        val info = ManifestPatcher.read(TemplateFixture.entry(apk, WebAppApk.Paths.MANIFEST))
         assertTrue(info.permissions.containsAll(listOf("android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION")))
         assertTrue("android.hardware.location.gps" in info.features)
     }
@@ -159,7 +166,7 @@ class WebAppBuilderTest {
     @Test
     fun removesDisabledCapabilities() {
         val apk = build(WebAppSpec(profile.copy(allowNotifications = false, enableMultiWindow = false), 1)).apk
-        val info = ManifestPatcher.read(TemplateFixture.entry(apk, WebAppBuilder.Paths.MANIFEST))
+        val info = ManifestPatcher.read(TemplateFixture.entry(apk, WebAppApk.Paths.MANIFEST))
         assertEquals(
             listOf(
                 "android.permission.INTERNET",
@@ -177,7 +184,7 @@ class WebAppBuilderTest {
     @Test
     fun keepsEnabledCapabilities() {
         val apk = build(WebAppSpec(profile.copy(allowMicrophone = true, allowCamera = true), 1)).apk
-        val info = ManifestPatcher.read(TemplateFixture.entry(apk, WebAppBuilder.Paths.MANIFEST))
+        val info = ManifestPatcher.read(TemplateFixture.entry(apk, WebAppApk.Paths.MANIFEST))
         assertTrue(info.permissions.containsAll(listOf("android.permission.RECORD_AUDIO", "android.permission.CAMERA", "android.permission.POST_NOTIFICATIONS")))
         assertTrue(info.features.containsAll(listOf("android.hardware.microphone", "android.hardware.camera")))
     }
@@ -185,7 +192,7 @@ class WebAppBuilderTest {
     /** docs/TEMPLATE_SPEC.md T4.6: the label is in every web app, unchanged by the patcher, and opens nothing. */
     @Test
     fun aWebAppCarriesTheLabelShrimplFindsItBy() {
-        val tree = TemplateFixture.aapt2("dump", "xmltree", "--file", WebAppBuilder.Paths.MANIFEST, build().apk.path) ?: return
+        val tree = TemplateFixture.aapt2("dump", "xmltree", "--file", WebAppApk.Paths.MANIFEST, build().apk.path) ?: return
         val filters = tree.split("E: intent-filter").drop(1).map { it.substringBefore("E: layout") }
         val label = filters.single { "\"com.valghora.shrimpl.action.WEB_APP\"" in it }
         assertFalse("no category, so no implicit intent opens the app through it", "E: category" in label)
@@ -200,7 +207,7 @@ class WebAppBuilderTest {
         assertFalse(badging, badging.contains("android.permission.CAMERA"))
         // R7.4: the launcher icon is the adaptive icon, at whatever short path the release build gave it.
         val launcher = ZipFile(apk).use { zip ->
-            val arsc = zip.getInputStream(zip.getEntry(WebAppBuilder.Paths.RESOURCES)).use { it.readBytes() }
+            val arsc = zip.getInputStream(zip.getEntry(WebAppApk.Paths.RESOURCES)).use { it.readBytes() }
             ResourceTable.files(arsc, "mipmap", setOf("ic_launcher")).getValue("ic_launcher").single()
         }
         assertTrue(badging, badging.contains("icon='$launcher'"))
@@ -252,5 +259,46 @@ class WebAppBuilderTest {
         assertFalse(special in on)
         assertFalse("the microphone type with the microphone", mic in on)
         assertTrue("no camera type without the camera", camera in on)
+    }
+
+    /** R11.6: what the builder makes is what Shrimpl can list again after a reinstall. */
+    @Test
+    fun aBuiltAppCanBeListedAgain() {
+        val options = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.image(maskable = false, origin = "web manifest icon", file = IconOptions.WEBSITE_IMAGE))
+        val image = byteArrayOf(9, 8, 7)
+        val built = build(WebAppSpec(profile, 3, extras = EmbeddedRecord.entries(options) { image }))
+        val installed = EmbeddedRecord.Installed(built.packageName, built.versionCode.toLong(), built.versionName, built.signerFingerprint, 100, 200)
+        val recovered = ZipFile(built.apk).use { EmbeddedRecord.recover(it, installed) { _, _ -> error("not needed") } }
+        assertEquals(profile, recovered.record.profile)
+        assertEquals(options, recovered.record.icons)
+        assertEquals(3 to TemplateFixture.version, recovered.record.buildNumber to recovered.record.templateVersion)
+        assertArrayEquals(image, recovered.images.getValue(IconOptions.WEBSITE_IMAGE))
+    }
+
+    @Test
+    fun aTemplateWithoutItsIconsIsRefused() {
+        fun without(name: String): File = File(tmp, "without.apk").also { out ->
+            ZipFile(template).use { zip ->
+                ZipOutputStream(out.outputStream()).use { copy ->
+                    zip.entries().asSequence().filter { it.name != name }.forEach { entry ->
+                        copy.putNextEntry(ZipEntry(entry.name))
+                        zip.getInputStream(entry).use { it.copyTo(copy) }
+                        copy.closeEntry()
+                    }
+                }
+            }
+        }
+        val icon = iconFile(template, WebAppApk.Icons.FOREGROUND)
+        listOf(icon to "icon", WebAppApk.Paths.RESOURCES to "missing").forEach { (path, why) ->
+            val e = assertThrows(path, BuildException::class.java) { WebAppBuilder.build(without(path), File(tmp, "x.apk"), WebAppSpec(profile, 1, icons), key) }
+            assertTrue("${e.message}", e.message.orEmpty().contains(why))
+        }
+    }
+
+    @Test
+    fun extrasStayInsideTheShrimplAssets() {
+        listOf("assets/other.json", WebAppApk.Paths.PROFILE, "assets/shrimpl/../x").forEach { path ->
+            assertThrows(BuildException::class.java) { build(WebAppSpec(profile, 1, extras = mapOf(path to byteArrayOf(1)))) }
+        }
     }
 }

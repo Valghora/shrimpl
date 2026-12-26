@@ -12,7 +12,7 @@ import com.valghora.shrimpl.build.BuildOutcome
 import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.core.build.SigningKey
 import com.valghora.shrimpl.core.build.SigningKeys
-import com.valghora.shrimpl.core.build.WebAppBuilder
+import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
@@ -53,7 +53,7 @@ class FixFlowTest {
         internalDomains = listOf("example.com"),
         iconBackground = "#3367D6",
     )
-    private val packageName = WebAppBuilder.packageNameFor(profile.appId)
+    private val packageName = WebAppApk.packageNameFor(profile.appId)
     private var originalKey: SigningKey? = null
 
     @After

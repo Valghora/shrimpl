@@ -4,6 +4,11 @@ import com.android.apksig.ApkSigner
 import com.android.apksig.ApkVerifier
 import com.android.apksig.KeyConfig
 import com.valghora.shrimpl.core.Versions
+import com.valghora.shrimpl.core.apk.ResourceTableException
+import com.valghora.shrimpl.core.apk.WebAppApk
+import com.valghora.shrimpl.core.apk.WebAppApk.Icons
+import com.valghora.shrimpl.core.apk.WebAppApk.Paths
+import com.valghora.shrimpl.core.icons.IconSet
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileCodec
 import com.valghora.shrimpl.core.profile.ProfileValidator
@@ -12,14 +17,6 @@ import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
-
-/** Replacement launcher and notification icon layers, as PNG bytes (docs/SHRIMPL_SPEC.md R10.3). */
-class IconSet(
-    val background: ByteArray,
-    val foreground: ByteArray,
-    val monochrome: ByteArray,
-    val notification: ByteArray,
-)
 
 /**
  * What to build: a profile, its build number, optionally its icons (null keeps the template's), and
@@ -31,7 +28,7 @@ data class WebAppSpec(
     val icons: IconSet? = null,
     val extras: Map<String, ByteArray> = emptyMap(),
 ) {
-    val packageName: String get() = WebAppBuilder.packageNameFor(profile.appId)
+    val packageName: String get() = WebAppApk.packageNameFor(profile.appId)
 }
 
 /** The built APK and what it was checked to contain. */
@@ -58,43 +55,7 @@ class BuildCancelledException : Exception("Build cancelled")
  * (R8.3), signs with Shrimpl's key, and verifies the signature, package and label (R8.4).
  */
 object WebAppBuilder {
-    const val PACKAGE_PREFIX = "com.valghora.shrimpl.app"
     const val TEMPLATE_PACKAGE = "com.valghora.shrimpl.template"
-
-    /** Fixed paths inside the template APK (R7.4); resource files have none, see [Icons]. */
-    object Paths {
-        const val MANIFEST = "AndroidManifest.xml"
-        const val PROFILE = "assets/shrimpl/profile.json"
-        const val RESOURCES = "resources.arsc"
-        val REQUIRED = listOf(MANIFEST, PROFILE, RESOURCES)
-    }
-
-    /**
-     * The template's icon drawables, by resource name (R7.4): the adaptive icon's layers and the
-     * notification icon, PNG placeholders the builder replaces. The release build shortens their file
-     * paths, so [iconFiles] finds them through the resource table.
-     */
-    object Icons {
-        const val BACKGROUND = "ic_launcher_background"
-        const val FOREGROUND = "ic_launcher_foreground"
-        const val MONOCHROME = "ic_launcher_monochrome"
-        const val NOTIFICATION = "ic_stat_notify"
-        val ALL = setOf(BACKGROUND, FOREGROUND, MONOCHROME, NOTIFICATION)
-    }
-
-    /**
-     * The files of [apk]'s [Icons], by resource name, as its resource table names them (R7.4): a
-     * template's, a built web app's (it keeps the template's table) or an installed one's. Throws
-     * [BuildException] when the APK has no readable table.
-     */
-    fun iconFiles(apk: ZipFile): Map<String, List<String>> {
-        val entry = apk.getEntry(Paths.RESOURCES) ?: throw BuildException("The APK has no resource table")
-        return try {
-            ResourceTable.files(apk.getInputStream(entry).use { it.readBytes() }, "drawable", Icons.ALL)
-        } catch (e: ResourceTableException) {
-            throw BuildException("The APK's resource table can't be read: ${e.message}")
-        }
-    }
 
     enum class Stage { PATCHING, SIGNING, VERIFYING }
 
@@ -103,12 +64,8 @@ object WebAppBuilder {
     private const val FOREGROUND_SERVICE_MICROPHONE = "android.permission.FOREGROUND_SERVICE_MICROPHONE"
     private const val FOREGROUND_SERVICE_CAMERA = "android.permission.FOREGROUND_SERVICE_CAMERA"
 
-    private const val EXTRAS_DIRECTORY = "assets/shrimpl/"
     private val V1_SIGNATURE = Regex("""META-INF/(MANIFEST\.MF|[^/]+\.(SF|RSA|DSA|EC))""")
     private val PACKAGE_NAME = Regex("""[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+""")
-
-    /** The installed package name for [appId] (R8.2). */
-    fun packageNameFor(appId: String) = "$PACKAGE_PREFIX.$appId"
 
     /**
      * Permissions and features to remove for capabilities the profile does not enable (R7.3). Stay
@@ -162,7 +119,7 @@ object WebAppBuilder {
             throw BuildException("Invalid settings: " + errors.joinToString("; ") { "${it.field}: ${it.message}" })
         }
         if (spec.buildNumber < 1) throw BuildException("Build number must be at least 1")
-        spec.extras.keys.firstOrNull { !it.startsWith(EXTRAS_DIRECTORY) || it in Paths.REQUIRED || ".." in it }?.let {
+        spec.extras.keys.firstOrNull { !it.startsWith(WebAppApk.DIRECTORY) || it in Paths.REQUIRED || ".." in it }?.let {
             throw BuildException("Invalid extra entry $it")
         }
         val packageName = spec.packageName
@@ -271,7 +228,11 @@ object WebAppBuilder {
     /** Each of [icons] at every file the template names for it; one it doesn't have stops the build. */
     private fun iconReplacements(zip: ZipFile, icons: Map<String, ByteArray>): Map<String, ByteArray> {
         if (icons.isEmpty()) return emptyMap()
-        val files = iconFiles(zip)
+        val files = try {
+            WebAppApk.iconFiles(zip)
+        } catch (e: ResourceTableException) {
+            throw BuildException("The template's resource table can't be read: ${e.message}", e)
+        }
         return icons.flatMap { (name, data) ->
             val paths = files[name].orEmpty().filter { zip.getEntry(it) != null }
             if (paths.isEmpty()) throw BuildException("The template has no $name icon")

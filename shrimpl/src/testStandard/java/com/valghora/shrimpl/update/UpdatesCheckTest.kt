@@ -3,7 +3,6 @@ package com.valghora.shrimpl.update
 import androidx.test.core.app.ApplicationProvider
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
-import com.valghora.shrimpl.core.update.Releases
 import java.io.File
 import java.io.IOException
 import java.io.InputStream

@@ -10,7 +10,7 @@ import android.graphics.Canvas
 import android.graphics.Rect
 import android.util.Log
 import androidx.core.graphics.createBitmap
-import com.valghora.shrimpl.core.build.WebAppBuilder
+import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.records.EmbeddedRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
 import java.io.ByteArrayOutputStream
@@ -42,7 +42,7 @@ class WebAppRecovery(
     private suspend fun recoverAll() {
         val key = currentKey()
         val pm = context.packageManager
-        val prefix = WebAppBuilder.PACKAGE_PREFIX + "."
+        val prefix = WebAppApk.PACKAGE_PREFIX + "."
         // Web apps are found through their launcher entry, which Shrimpl's <queries> makes visible.
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         pm.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))

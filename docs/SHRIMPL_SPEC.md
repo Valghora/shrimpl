@@ -653,11 +653,13 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
 
 ## R4 Modules
 
-- R4.1 Three Gradle modules: `:core` (Kotlin JVM), `:template` (Android app, the web app) and
+- R4.1 The Gradle modules: `:core` and `:core-apk` (Kotlin JVM), `:template` (Android app, the web app) and
   `:shrimpl` (Android app, the manager). Both apps depend on `:core`; `:shrimpl` bundles the
-  template's release APK (R8.1).
+  template's release APK (R8.1). `:core-apk`, which makes APKs, depends on `:core` and never the other way
+  round, so that a Shrimpl without the APK builder has none of it.
   *Outside code:* `settings.gradle.kts` and each module's build file.
-- R4.2 `:core` MUST NOT import `android.*`, `androidx.*` or `com.google.android.*`. It holds:
+- R4.2 `:core` and `:core-apk` MUST NOT import `android.*`, `androidx.*` or `com.google.android.*`. `:core-apk` holds
+  `ManifestPatcher`, `WebAppBuilder` and `SigningKeys` (R5, R8). `:core` holds:
   - the profile model, JSON codec (kotlinx.serialization) and validator with field-level messages
     (at most 200 domains, an https start address covered by them, colors, window sizes,
     shortcuts), and derived values (header darkness, automatic glyph color, allowed origin rules,
@@ -665,15 +667,18 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   - `DesktopSessionController` (T2);
   - the discovery rules (R9.2), icon geometry and SVG glyph handling (R10);
   - the web app records (R11) and the editing model (`WebAppDraft`);
-  - `ManifestPatcher`, `WebAppBuilder` and `SigningKeys` (R5, R8).
-- R4.3 `:core` tests reach at least 95 % line coverage (JaCoCo, verified by `:core:check`); they
-  include the patcher and builder run against the real template release APK, and discovery on stored
-  fixtures of three real sites and a made-up one.
-  *Outside code:* `core/build.gradle.kts` (JaCoCo verification in `:core:check`).
-- R4.4 Dependencies are those in `gradle/libs.versions.toml`: for `:core` only kotlinx-serialization-json
-  and apksig, for `:template` exactly T1.1's. A new runtime dependency MUST satisfy R0 and is recorded
+  - what is where in a web app's APK (`WebAppApk`), which records and recovery (R11.6) need without a builder.
+- R4.3 The tests of `:core` and of `:core-apk` each reach at least 95 % line coverage (JaCoCo, verified by their
+  `check` tasks); they include the patcher and builder run against the real template release APK, and
+  discovery on stored fixtures of three real sites and a made-up one.
+  *Outside code:* `core/build.gradle.kts` and `core-apk/build.gradle.kts` (JaCoCo verification in `check`).
+- R4.4 Dependencies are those in `gradle/libs.versions.toml`: for `:core` only kotlinx-serialization-json,
+  for `:core-apk` only `:core` and apksig, for `:template` exactly T1.1's. A new runtime dependency MUST satisfy R0 and is recorded
   in docs/BUILD_NOTES.md.
   *Outside code:* `gradle/libs.versions.toml` and the modules' build files.
+- R4.5 The minimum, target and compile SDK are named in one place, `gradle/libs.versions.toml`, which every
+  Android module reads, so they always change together.
+  *Outside code:* `gradle/libs.versions.toml`; checked by `scripts/check_rules.sh`.
 
 ## R5 Signing key
 
@@ -765,7 +770,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   keeps Shrimpl's own builds reproducible. Shrimpl copies it out once per install
   of itself (an update included), never keyed on the version alone, so a new build of Shrimpl always
   builds web apps from its own template.
-- R8.2 Manifest patching (binary XML, in `:core`): package `com.valghora.shrimpl.app.<appId>` (and
+- R8.2 Manifest patching (binary XML, in `:core-apk`): package `com.valghora.shrimpl.app.<appId>` (and
   every string derived from the template package), the literal label, versionCode = build number,
   versionName = `<template version>.<build>` (for example `1.0.0.12`, R11.8), removal of disabled permissions
   and features, launch mode, `<layout>` sizes and the multi-instance flag.
@@ -774,7 +779,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   apksig chooses for minSdk 36).
 - R8.4 Before installing, verify the signature (`ApkVerifier`) and that the package and label read
   back from the patched manifest are the intended ones; fail with a clear message otherwise.
-- R8.5 Host tests in `:core`, against the real template release APK: package rename, label,
+- R8.5 Host tests in `:core-apk`, against the real template release APK: package rename, label,
   versions, permission stripping, window values, profile and icon replacement, signature, stable icon
   paths, no native code (R0), and `aapt2 dump badging` when the SDK is present.
 - R8.6 Building runs off the main thread, can be cancelled before install, and reports its stages.
@@ -1052,7 +1057,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
 ## R12 Repository, CI and releases
 
 - R12.1 The repository builds exactly two apps, the template and Shrimpl (in a build for each
-  store, R12.8), from `:core`, `:template` and `:shrimpl`. Developer scripts are in `scripts/`:
+  store, R12.8), from the modules of R4.1. Developer scripts are in `scripts/`:
   setup (`scripts/setup_agent_env.sh`, `scripts/setup_android_sdk.sh`), the Verify checks of AGENTS.md
   and the workflows' helpers.
   *Outside code:* the repository layout and `scripts/`.
@@ -1062,7 +1067,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   comment and document checks (new lines measured against the branch it comes from, R12.5), then a
   Build job (skipped for a commit whose files already passed Build, as develop's after a merge of a
   branch that passed, and for a change to documentation only, docs/ and Markdown) that tests
-  `:core` with coverage, the template and both of Shrimpl's store builds (R12.8), lints both apps'
+  `:core` and `:core-apk` with coverage, the template and both of Shrimpl's store builds (R12.8), lints both apps'
   release variants (each of Shrimpl's) to 0 errors, builds the template's release APK and Shrimpl's
   two debug APKs, and checks them all for R0 and 16 KB page alignment (`scripts/check_page_alignment.sh`).
   Shrimpl's release APK is built by the Release workflow (R12.6), not here. Test and

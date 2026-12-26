@@ -1,4 +1,11 @@
 [versions]
+# The Android versions every module is built for (docs/SHRIMPL_SPEC.md R4.5), named only here: scripts/check_rules.sh
+# fails on a build file that names its own. Compose 1.13 needs API 37.1 or later, and compileSdk 37 alone is 37.0,
+# hence the minor version.
+sdkMin = "36"
+sdkTarget = "37"
+sdkCompile = "37"
+sdkCompileMinor = "2"
 agp = "9.5.3"
 # Newer than AGP 9.5.3's own R8 (9.5.29), whose output can differ between runs (docs/BUILD_NOTES.md, "R8").
 r8 = "9.6.1"
@@ -54,7 +61,7 @@ robolectric-android-all = { group = "org.robolectric", name = "android-all-instr
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-ui-test-junit4-accessibility = { group = "androidx.compose.ui", name = "ui-test-junit4-accessibility" }
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
-# APK signing on the device (core's WebAppBuilder).
+# APK signing on the device (:core-apk's WebAppBuilder).
 apksig = { group = "com.android.tools.build", name = "apksig", version.ref = "apksig" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }

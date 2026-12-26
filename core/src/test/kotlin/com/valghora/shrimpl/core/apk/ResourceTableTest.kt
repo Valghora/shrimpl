@@ -1,4 +1,4 @@
-package com.valghora.shrimpl.core.build
+package com.valghora.shrimpl.core.apk
 
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -16,10 +16,10 @@ import org.junit.Test
 class ResourceTableTest {
     @Test
     fun findsTheTemplatesIconFilesThroughItsTable() {
-        ZipFile(TemplateFixture.apk).use { zip ->
-            val arsc = zip.getInputStream(zip.getEntry(WebAppBuilder.Paths.RESOURCES)).use { it.readBytes() }
-            val files = ResourceTable.files(arsc, "drawable", WebAppBuilder.Icons.ALL)
-            assertEquals(WebAppBuilder.Icons.ALL, files.keys)
+        ZipFile(TemplateApk.file).use { zip ->
+            val arsc = zip.getInputStream(zip.getEntry(WebAppApk.Paths.RESOURCES)).use { it.readBytes() }
+            val files = ResourceTable.files(arsc, "drawable", WebAppApk.Icons.ALL)
+            assertEquals(WebAppApk.Icons.ALL, files.keys)
             files.values.forEach { paths ->
                 val path = paths.single()
                 assertTrue("$path isn't in the template", zip.getEntry(path) != null)

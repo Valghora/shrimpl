@@ -26,5 +26,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "shrimpl"
 include(":core")
+include(":core-apk")
 include(":template")
 include(":shrimpl")

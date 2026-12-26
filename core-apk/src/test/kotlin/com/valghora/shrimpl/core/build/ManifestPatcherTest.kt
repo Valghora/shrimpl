@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.core.build
 
 import com.valghora.shrimpl.core.Versions
+import com.valghora.shrimpl.core.apk.WebAppApk
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertArrayEquals
@@ -84,11 +85,11 @@ class ManifestPatcherTest {
         val file = kotlin.io.path.createTempFile(suffix = ".apk").toFile()
         try {
             ZipOutputStream(file.outputStream()).use { zip ->
-                zip.putNextEntry(ZipEntry(WebAppBuilder.Paths.MANIFEST))
+                zip.putNextEntry(ZipEntry(WebAppApk.Paths.MANIFEST))
                 zip.write(ManifestPatcher.patch(template, edits))
                 zip.closeEntry()
             }
-            val tree = TemplateFixture.aapt2("dump", "xmltree", "--file", WebAppBuilder.Paths.MANIFEST, file.path) ?: return
+            val tree = TemplateFixture.aapt2("dump", "xmltree", "--file", WebAppApk.Paths.MANIFEST, file.path) ?: return
             assertTrue(tree, tree.contains("package=\"$pkg\""))
             assertTrue(tree, tree.contains("versionCode(0x0101021b)=3"))
             assertTrue(tree, tree.contains("versionName(0x0101021c)=\"1.3\""))
