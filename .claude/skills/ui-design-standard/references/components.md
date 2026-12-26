@@ -133,7 +133,8 @@ Without a status button the text ends 16 before "more".
 - A setting that depends on another always shows. While it can't be used it is at 38 %, and its description says what to
   change: "Turn on Sync to use this". **Fixed.**
 - Nothing is collapsed, and there are no nested groups. A page that is too long gets categories, each a page of its own.
-  They are items with an icon of 24 in `primary` before the title, and a chevron. **Default.**
+  They are items with an icon of 24 in `primary` before the title, and a chevron. Beside their settings they are separate cards
+  ([Options](#options)). **Default.**
 - A value that is wrong stays, with the error under the description, in Body Medium and the Error color for surfaces. A status button's
   failure is its description, without a message. A value that couldn't be kept goes back to the old one, with
   an Error message that stays. So does anything else that shows before it is done, such as a new name or a row that went. **Fixed.**
@@ -172,6 +173,9 @@ group has the corners of its place there, which cut into its color.
 
 - **Options that act at once** (the steps of a task: "Back up" or "Restore") are the same cards, but none is ever selected. Each is a
   button, with a chevron at its end if it opens another step.
+- **Categories beside their settings** (`layout.md`, "Settings over one full-window content") are separate cards as well, 8 apart, however many there
+  are, as one of them is always selected. They are items with an icon and a title. The selected one has no check: what shows beside it says
+  which it is. Where they only open pages, with a chevron, none is selected and they stay a joined group.
 - **One option alone isn't shown.** There is nothing to pick.
 - **Not options:** a value of a setting (a menu), pictures ("Choices of pictures"), things to check off, and settings. The items of those
   groups stay joined.
