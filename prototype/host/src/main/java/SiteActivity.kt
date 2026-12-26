@@ -103,7 +103,7 @@ class SiteActivity : Activity() {
     /** Android's own parts of the bar are what [WindowInsets.getBoundingRects] gives; the site goes between them. */
     private fun placeTitle(root: View, i: WindowInsets) {
         val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()); val bar = i.getInsets(WindowInsets.Type.captionBar()).top
-        val taken = i.getBoundingRects(WindowInsets.Type.captionBar()); val width = root.width.takeIf { it > 0 } ?: windowManager.currentWindowMetrics.bounds.width()
+        val taken = i.getBoundingRects(WindowInsets.Type.captionBar()); val width = windowManager.currentWindowMetrics.bounds.width()
         val left = taken.filter { it.left < width / 2 }.maxOfOrNull { it.right } ?: 0; val right = taken.filter { it.left >= width / 2 }.minOfOrNull { it.left } ?: width
         if (caption != "$bar $taken") { caption = "$bar $taken"; Report.line("Title bar of ${site.id}: $bar px high, window $width px wide, Android's own parts $taken, free from $left to $right") }
         titleRow.visibility = if (bar > 0) View.VISIBLE else View.GONE

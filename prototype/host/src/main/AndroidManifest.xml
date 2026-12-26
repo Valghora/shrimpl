@@ -7,7 +7,7 @@
         <package android:name="com.valghora.shrimpl.proto.app" /></queries>
     <application android:name=".App" android:usesCleartextTraffic="true" android:label="Shrimpl Prototype" android:icon="@android:drawable/ic_menu_view"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
-        <property android:name="android.window.PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI" android:value="true" />
+        <property android:name="android.window.PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI" android:value="false" />
         <activity android:name=".HostActivity" android:exported="true" android:launchMode="singleTask">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>
