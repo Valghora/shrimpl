@@ -60,6 +60,7 @@ class SiteActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        actionBar?.hide()  // It would cover the row drawn in the title bar.
         site = site(intent.data?.schemeSpecificPart)
         openWindows += this
         val m = windowManager.currentWindowMetrics

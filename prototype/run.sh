@@ -17,6 +17,35 @@ $A install -r prototype/host/build/outputs/apk/debug/host-debug.apk; $A install 
 for p in POST_NOTIFICATIONS ACCESS_LOCAL_NETWORK; do $A shell pm grant $P android.permission.$p; done
 
 $A shell am start -n $P/.HostActivity; sleep 12; shot home
+if [ "$KIND" = titlebar ]; then
+  host "Open Apple pie"; sleep 20; shot title-light; $A shell cmd uimode night yes; sleep 6; shot title-dark; $A shell cmd uimode night no; sleep 4
+  host "Tile test pages"; sleep 40; shot four-titles
+  $A shell uiautomator dump --windows /sdcard/w.xml; $A pull /sdcard/w.xml "$OUT/windows-titles.xml" > /dev/null
+  find_text() { python3 -I - "$OUT/$1.xml" "$2" <<'P'
+import re, sys
+found = []
+for n in re.findall(r'<node [^>]*>', open(sys.argv[1], errors='ignore').read()):
+    a = dict(re.findall(r'([\w-]+)="([^"]*)"', n)); w = a.get('text', '') + '|' + a.get('content-desc', '')
+    if re.search(sys.argv[2], w) and 'launcher' in a.get('package', ''):
+        x1, y1, x2, y2 = map(int, re.findall(r'\d+', a['bounds'])); found.append(((y1 + y2) // 2, (x1 + x2) // 2, w))
+found.sort(); print(found, file=sys.stderr)
+if found: print(found[-1][1], found[-1][0])
+P
+  }
+  dump() { $A shell uiautomator dump --windows /sdcard/w.xml > /dev/null; $A pull /sdcard/w.xml "$OUT/$1.xml" > /dev/null; }
+  dump taskbar; XY=$(find_text taskbar 'Shrimpl Prototype'); echo "taskbar icon at $XY"
+  # A finger held on the icon opens the menu a right-click does.
+  menu() { $A shell input touchscreen swipe $XY $XY 1500; sleep 3; shot "$1"; dump "$1"; }
+  menu menu-1; M=$(find_text menu-1 '[Nn]ew [Ww]indow'); echo "New Window at $M"
+  if [ -n "$M" ]; then $A shell input touchscreen tap $M; sleep 8; shot after-new-window; windows "after New Window"; menu menu-2; fi
+  M=$(find_text menu-2 '[Mm]anage [Ww]indows'); echo "Manage Windows at $M"
+  if [ -n "$M" ]; then $A shell input touchscreen tap $M; sleep 4; shot manage-windows; $A shell am start -n $P/.HostActivity > /dev/null; sleep 4; menu menu-3; fi
+  M=$(find_text menu-3 '^\|?Close'); echo "Close at $M"
+  if [ -n "$M" ]; then $A shell input touchscreen tap $M; sleep 6; shot after-close; windows "after Close"; fi
+  $A shell am start -n $P/.HostActivity > /dev/null; sleep 4; host "Open Blueberry at 600 x 800"; sleep 12; shot title-narrow
+  $A logcat -d -v time > "$OUT/logcat.txt"; grep "I/Proto " "$OUT/logcat.txt" | cut -c1-260
+  exit 0
+fi
 host "Open Apple pie"; sleep 20; shot default-size; windows "default size, opened from Shrimpl"
 host "Tile test pages"; sleep 40; shot four-test-pages; windows "four test pages"
 # The second look: each site again, for what its worker, cache and storage kept.
