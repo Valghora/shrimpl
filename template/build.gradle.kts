@@ -64,6 +64,8 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.swiperefreshlayout)
     testImplementation(libs.junit)
+    // The certificate tests serve their pages under a key made here; the template itself never has this module.
+    androidTestImplementation(project(":core-apk"))
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.rules)
