@@ -38,7 +38,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,7 +78,7 @@ import com.valghora.shrimpl.ui.common.FOCUS_ROOM
 import com.valghora.shrimpl.ui.common.FadingColumn
 import com.valghora.shrimpl.ui.common.FullSheet
 import com.valghora.shrimpl.ui.common.ITEM_GAP
-import com.valghora.shrimpl.ui.common.LocalInGroup
+import com.valghora.shrimpl.ui.common.OPTION_GAP
 import com.valghora.shrimpl.ui.common.PopupWindow
 import com.valghora.shrimpl.ui.common.RecoveredAppsConfirmation
 import com.valghora.shrimpl.ui.common.SMALL_POPUP_WIDTH
@@ -384,8 +383,8 @@ private fun Steps(step: BackupStep, model: BackupViewModel, style: TextStyle, po
     ) {
         when (step) {
             is BackupStep.Start -> ChoiceStep(step, onBack = null, style, popup) {
-                Choice(0, R.drawable.ic_backup_save, R.string.backup_title, opens = true) { model.choose(restore = false) }
-                Choice(1, R.drawable.ic_backup_restore, R.string.backup_restore_title, opens = true) { model.choose(restore = true) }
+                Choice(R.drawable.ic_backup_save, R.string.backup_title, opens = true) { model.choose(restore = false) }
+                Choice(R.drawable.ic_backup_restore, R.string.backup_restore_title, opens = true) { model.choose(restore = true) }
             }
             is BackupStep.Which -> WhichStep(step, model, style, popup, leave)
             is BackupStep.Restore -> RestoreStep(step, model, style, popup, leave)
@@ -411,13 +410,13 @@ private fun rebuildText(step: BackupStep.Rebuild): String = listOfNotNull(
 private fun WhichStep(step: BackupStep.Which, model: BackupViewModel, style: TextStyle, popup: Boolean, leave: (then: () -> Unit) -> Unit) {
     val choices = BackupOf.entries.filter { step.fromApp || it != BackupOf.THIS_APP }
     ChoiceStep(step, onBack = { model.back() }, style, popup) {
-        choices.forEachIndexed { index, of ->
+        choices.forEach { of ->
             val (icon, title) = when (of) {
                 BackupOf.THIS_APP -> R.drawable.ic_section_window to R.string.backup_this_app
                 BackupOf.APPS -> R.drawable.ic_backup_apps to if (step.fromApp) R.string.backup_multiple_apps else R.string.backup_apps
                 BackupOf.SHRIMPL -> R.drawable.ic_stat_shrimpl to R.string.backup_shrimpl
             }
-            Choice(index, icon, title, opens = true, count = choices.size) {
+            Choice(icon, title, opens = true) {
                 // Where the file picker is next, a sheet slides away first; where the list is, it stays.
                 if (of == BackupOf.APPS && !step.restore) model.chooseWhich(of) else leave { model.chooseWhich(of) }
             }
@@ -429,36 +428,33 @@ private fun WhichStep(step: BackupStep.Which, model: BackupViewModel, style: Tex
 private fun RestoreStep(step: BackupStep.Restore, model: BackupViewModel, style: TextStyle, popup: Boolean, leave: (then: () -> Unit) -> Unit) {
     val one = step.app != null
     ChoiceStep(step, onBack = { model.back() }, style, popup) {
-        Choice(0, R.drawable.ic_backup_import, R.string.backup_import, if (one) R.string.backup_import_detail_one else R.string.backup_import_detail) {
+        Choice(R.drawable.ic_backup_import, R.string.backup_import, if (one) R.string.backup_import_detail_one else R.string.backup_import_detail) {
             leave { model.restore(rebuild = false) }
         }
         // It may ask next, so the sheet stays.
-        Choice(1, R.drawable.ic_backup_rebuild, R.string.action_rebuild, if (one) R.string.backup_rebuild_detail_one else R.string.backup_rebuild_detail) {
+        Choice(R.drawable.ic_backup_rebuild, R.string.action_rebuild, if (one) R.string.backup_rebuild_detail_one else R.string.backup_rebuild_detail) {
             model.restore(rebuild = true)
         }
     }
 }
 
-/** A step of a few [rows] to choose from. */
+/** A step of a few [Choice]s, each a card of its own. */
 @Composable
-private fun ChoiceStep(step: BackupStep, onBack: (() -> Unit)?, style: TextStyle, popup: Boolean, rows: @Composable () -> Unit) =
-    TitledStep(step, onBack, style, popup) { Column(verticalArrangement = Arrangement.spacedBy(ITEM_GAP)) { rows() } }
+private fun ChoiceStep(step: BackupStep, onBack: (() -> Unit)?, style: TextStyle, popup: Boolean, choices: @Composable () -> Unit) =
+    TitledStep(step, onBack, style, popup) { Column(verticalArrangement = Arrangement.spacedBy(OPTION_GAP)) { choices() } }
 
-/** One of the [count] rows of a [ChoiceStep], the [index]th, with a chevron when it [opens] another step. */
+/** One card of a [ChoiceStep], with a chevron when it [opens] another step. */
 @Composable
-private fun Choice(index: Int, icon: Int, title: Int, detail: Int? = null, opens: Boolean = false, count: Int = 2, onClick: () -> Unit) {
-    CompositionLocalProvider(LocalInGroup provides true) {
-        SettingsItem(
-            stringResource(title),
-            Modifier.clip(groupShape(index, count)),
-            summary = detail?.let { stringResource(it) },
-            role = Role.Button,
-            onClick = onClick,
-            container = MaterialTheme.colorScheme.surfaceContainerHigh,
-            leading = { Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-            trailing = if (opens) ({ Chevron() }) else null,
-        )
-    }
+private fun Choice(icon: Int, title: Int, detail: Int? = null, opens: Boolean = false, onClick: () -> Unit) {
+    SettingsItem(
+        stringResource(title),
+        summary = detail?.let { stringResource(it) },
+        role = Role.Button,
+        onClick = onClick,
+        container = MaterialTheme.colorScheme.surfaceContainerHigh,
+        leading = { Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        trailing = if (opens) ({ Chevron() }) else null,
+    )
 }
 
 /** The title of [step] over its [content]. */
@@ -521,7 +517,7 @@ internal val LIST_SHEET_HEIGHT = 600.dp
 internal val LIST_POPUP_HEIGHT = 520.dp
 
 /** The least height of every other step's popup, the same as in the web apps. */
-internal val STEP_POPUP_HEIGHT = 383.dp
+internal val STEP_POPUP_HEIGHT = 393.dp
 
 /** The list's top corners, so rows scroll out under the title in the shape of their group. */
 private val LIST_SHAPE = RoundedCornerShape(topStart = AppShapes.ItemRadius, topEnd = AppShapes.ItemRadius)

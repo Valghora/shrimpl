@@ -517,8 +517,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     items (Item corners, 3 dp apart, 56 dp tall as the field is), each with an X that removes it and
     names it to a screen reader. Keyboard focus moves to the field after adding, and to a
     neighboring X after removing.
-  - The color dialog has three tabs in a connected button group (one choice, each button read as a
-    radio button), opening on Hues: Hues, hue across and white through the full color to black down;
+  - The color dialog has three tabs, buttons of one size and shape side by side, 8 dp apart (one choice,
+    each button read as a radio button, the selected one's label bold), opening on Hues: Hues, hue across and white through the full color to black down;
     Grid, 12 by 10 swatches, grays on top and then each hue from pale to deep, read by name and shade
     ("Blue, shade 4"); and Slider, hue, saturation and brightness with their values. The labels are
     short so the three fit across a phone's dialog at the largest text size, shrinking (down to 11 sp)
@@ -984,7 +984,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   Settings (R2.5), the edit page (R2.3), or "Multiple apps" and "Shrimpl" in a web app's own
   Settings (docs/TEMPLATE_SPEC.md T5.14), which open the page as R11.11 does.
   - **Backup or restore**, an icon button in the top bar of Settings and the edit page, asks which
-    first, with the rows and icons of T5.14, then whose settings: Apps or Shrimpl in Settings, and
+    first, with the cards and icons of T5.14, then whose settings: Apps or Shrimpl in Settings, and
     This app, Multiple apps or Shrimpl on the edit page of an installed app, the only page with an
     app for This app to mean. This app skips the list: a backup goes straight to the file picker,
     named as the app's own would be, and a restore goes on to "Restore <name>", or says "This app

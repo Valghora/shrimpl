@@ -244,7 +244,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     |---|---|
     | Narrower than 600 dp, or shorter than 480 dp | fills the window, one level at a time: a back arrow and a large title that shrinks as the page scrolls (32 to 22 sp over 56 dp, still centered on its line), as Shrimpl's settings pages with one pane |
     | From 600 dp | a centered popup, 720 by 480 dp on every page: one level at a time, with a back arrow on a category's settings and an X that closes it |
-    | From 1200 dp | a centered popup, 1040 by 720 dp, with two panes: the categories, one selected (General at first), and its settings, with an X that closes it and no back arrow |
+    | From 1200 dp | a centered popup, 1040 by 720 dp, with two panes: the categories, one selected (General at first), and its settings, with an X that closes it and no back arrow. There the categories are cards of their own, 8 dp apart; those that open a page are one group |
 
     A popup keeps at least 56 dp from the window's sides, title bar and bottom, and shrinks to do so. Its
     contents scroll under its title. Resizing the window changes the layout in place and keeps the
@@ -460,13 +460,14 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T5.14 Backup or restore: a 48 dp icon button at the end of the categories' title (T5.8) backs up
   and restores the app's settings, or opens Shrimpl's page for several apps or for Shrimpl's own
   settings.
-  - It is a step at a time, each two or three rows with an icon: "Backup or restore" with Backup and
-    Restore; each of those with This app, Multiple apps and Shrimpl; and "Restore <name>" with
-    Import and Rebuild, once a file is picked. A back arrow and Back go one step back.
+  - It is a step at a time, each two or three cards with an icon, 8 dp apart and with the same
+    corners: "Backup or restore" with Backup and Restore; each of those with This app, Multiple apps
+    and Shrimpl; and "Restore <name>" with Import and Rebuild, once a file is picked. A back arrow and Back go one step back.
   - It is a bottom sheet where App options fills the window, and elsewhere a centered popup, both
-    with Cancel at the bottom end, on the surface container color with its rows on surface container
-    high. Every step has the same height, that of Shrimpl's own steps (docs/WINDOW_SIZES.md). In a window too short for them the rows scroll, and fade out over Cancel as
-    in Shrimpl (docs/SHRIMPL_SPEC.md R1.3).
+    with Cancel at the bottom end, on the surface container color with its cards on surface container
+    high. Every step has the same height, that of Shrimpl's own steps (docs/WINDOW_SIZES.md). In a
+    window too short for them the cards scroll, and fade out over Cancel as in Shrimpl
+    (docs/SHRIMPL_SPEC.md R1.3).
   - Steps slide as App options' pages do (T5.8, `PageSlide`), and the back gesture moves them with
     the finger. The sheet's handle and Cancel stay.
   - The file is Shrimpl's (docs/SHRIMPL_SPEC.md R11.12, `SettingsBackup`): the live settings (T5.9)

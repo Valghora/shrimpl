@@ -701,12 +701,15 @@ class AppOptionsPanel(
             fillColor = ColorStateList.valueOf(OptionRows.color(context, color))
         }
 
-    /** The categories as one group of rows; [onOpen] gets the index of the one selected. */
+    /**
+     * The categories: with a [chevron] one group of rows that open a page, without one cards beside their settings, one of
+     * them selected (T5.8). [onOpen] gets the index of the one selected.
+     */
     private fun categoryGroup(context: Context, chevron: Boolean, @AttrRes itemColor: Int, onOpen: (Int) -> Unit): View {
         rows = source.categories().mapIndexed { index, category -> OptionRows.categoryRow(context, category, chevron, itemColor) { onOpen(index) } }
         return OptionRows.ItemGroup(context).apply {
             rows.forEach { addView(it.view) }
-            OptionRows.shapeItems(this, itemColor)
+            OptionRows.shapeItems(this, itemColor, options = !chevron)
             rows.forEach { it.select(false) }
         }
     }

@@ -139,6 +139,24 @@ class AppOptionsLookTest {
 
     private fun fill(view: View) = (view.background as MaterialShapeDrawable).fillColor?.defaultColor?.let { "#%08X".format(it) }
 
+    /** The space between the first two categories, and the first one's corners at its top and bottom, in dp. */
+    private fun gapAndCorners(): Triple<Int, Float, Float> {
+        val (first, second) = awaitRow("First") to awaitRow("Second")
+        lateinit var found: Triple<Int, Float, Float>
+        instrumentation.runOnMainSync {
+            val shape = first.background as MaterialShapeDrawable
+            found = Triple(second.top - first.bottom, shape.topLeftCornerResolvedSize, shape.bottomLeftCornerResolvedSize)
+        }
+        return found
+    }
+
+    /** T5.8: beside their settings the categories are cards of their own; those that open a page are one group. */
+    @Test
+    fun categoriesBesideTheirSettingsStandApart() = withOptions(1280, 1000) { _, _ -> assertEquals(Triple(8, 20f, 20f), gapAndCorners()) }
+
+    @Test
+    fun categoriesThatOpenAPageAreOneGroup() = withOptions(411, 891) { _, _ -> assertEquals(Triple(3, 20f, 4f), gapAndCorners()) }
+
     private fun color(view: View, attribute: Int) = "#%08X".format(MaterialColors.getColor(view.context, attribute, 0))
 
     @Test
