@@ -177,7 +177,8 @@ verification metadata ("Dependency verification").
   the emulator, 2026-12-17).
 - **Plugins and site windows, tried with a throwaway app** on the owner's Pixel 11 Pro with Android 17, and on GitHub's
   emulators with Android 16 (a tablet, WebView 133) and Android 17's desktop image (WebView 149) (2026-12-26). WebView
-  doesn't start on an emulator without hardware support, so pages need GitHub's. A Googlebook is still to be tried.
+  doesn't start on an emulator without hardware support, so pages need GitHub's. The same day also on the owner's
+  Googlebook (HP Googlebook 14, Android 17, WebView 159): what it showed is under "On a Googlebook".
   - *Several sites in one process,* each with its own WebView profile (WebView 159). At one and the same address they
     kept their storage, cookies and databases apart, also from a WebView in the app's main process,
     and a popup given the profile of its site had that site's data. `deleteProfile` returned true at the process's next
@@ -192,14 +193,15 @@ verification metadata ("Dependency verification").
     own processes, and the site process itself 170 to 340 MB. That is one run on a phone, with seven of the windows
     covered and without ad blocking. On the desktop, four real sites in visible windows took about 340 MB (PSS): the site
     process 116 MB, their pages' processes 37 to 64 MB each.
-  - *A frozen plugin.* Once a full screen of another app covered the caller for about a minute, the Android 16 emulator
-    froze a plugin app too, even with its provider connection held. The desktop didn't within
-    four minutes, the longest tried, and the plugin's work went on there. Longer, and with a minimized window, is
-    unknown: Android 17's code (`OomAdjuster`, behind the flag `perceptibleTasks`) protects an app the user has had in front
-    for five minutes after its window is hidden, and less after that. A call to a frozen plugin ends its process (`unstable content provider`). Without a call it
-    lives on, and carries on with its work when the caller is visible again. Android's install question is a dialog,
-    so the plugin keeps working behind it. On the Pixel the caller was covered for 11 seconds at most and nothing froze:
-    Android waits about 70 seconds there (`ActivityManagerConstants`, `config_defaultFreezerDebounceTimeout`).
+  - *A frozen plugin.* Once a full screen of another app covered the caller for about a minute, the Android 16
+    emulator froze a plugin app too, even with its provider connection held. The desktop didn't within four minutes,
+    the longest tried, and the plugin's work went on there. Longer, and with a minimized window, is unknown: Android
+    17's code (`OomAdjuster`, behind the flag `perceptibleTasks`) protects an app the user has had in front for five
+    minutes after its window is hidden, and less after that. A call to a frozen plugin ends its process (`unstable
+    content provider`). Without a call it lives on, and carries on with its work when the caller is visible again.
+    Android's install question is a dialog, so the plugin keeps working behind it. On the Pixel the caller was covered
+    for 11 seconds at most and nothing froze: Android waits about 70 seconds there (`ActivityManagerConstants`,
+    `config_defaultFreezerDebounceTimeout`).
   - *Descriptors.* A file or a pipe handed over in `ContentProvider.call()` can still be read after the call returned
     (50 apps, 2.9 MB on the Pixel and 1.2 MB on the emulator).
   - *A plugin that ends* gives a caller with an unstable connection a `DeadObjectException`, and the caller stays up.
@@ -213,7 +215,8 @@ verification metadata ("Dependency verification").
     package, with the flag `enable_multi_instance_menu_taskbar`, on since Android 16. Four sites had one icon, the app's
     or that of one of the sites, and which one changed. With several windows open, a click shows a picture of each, the
     app's own included, without names or icons. A picture can be older than the window: when four sites were opened in quick
-    succession, three of the pictures were blank although the pages had long loaded. On an earlier image it brought up one site only. With
+    succession, three of the pictures were blank although the pages had long loaded. On an earlier image it brought up
+    one site only. With
     `PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI` its menu also has New Window, which opens what the icon itself opens,
     not the site (`NewWindowTaskbarShortcut`). The pictures come without that property too. Close in that menu ends every
     window of the app (`CloseAppTaskbarShortcut`).
@@ -221,14 +224,22 @@ verification metadata ("Dependency verification").
     transparent, from the manifest (`WindowDecorTaskResourceLoaderImpl`), so `TaskDescription` changes neither. An app can
     draw beside it, as web apps color it (`APPEARANCE_TRANSPARENT_CAPTION_BAR_BACKGROUND`): a site's icon and name fit
     there in light and dark, at 1000 and 600 dp. `WindowInsets.getBoundingRects` gives Android's parts, first none and
-    then the real ones, after 1 to 7 seconds on the slow emulator. After a resize they come before the view has its new width, so measure with the
-    window's (`currentWindowMetrics`). The view's old width put the name out of sight.
+    then the real ones, after 1 to 7 seconds on the slow emulator. After a resize they come before the view has its new
+    width, so measure with the window's (`currentWindowMetrics`). The view's old width put the name out of sight.
   - *A window's size.* A site window opened from the app without a size got 1000 x 700 dp, the default size in its
     manifest, and one with launch bounds got those (600 x 800 dp).
   - *One app, several windows.* `TaskDescription` gives each its own icon in Recents, but not its own name: the
     launcher shows the label from the manifest, on the phone and on the desktop. Notifications with a tag per site
     stay apart, and each opened its own site's window. Android groups them under the app's name, unless each site has a
     notification group of its own (the Pixel).
+  - *On a Googlebook.* Four sites and the app had one taskbar icon, and a click showed a picture of each window, all with
+    the right page and none blank. Android adds no names, but the site's name drawn in the title bar could be read in
+    the pictures. The overview showed no site names. Android's parts of the title bar came within a second. All windows
+    report a bar of no height again from time to time, for less than a second, so keep the last one. A pinned shortcut can sit
+    in the taskbar. It opened its own site with others open, at the manifest's 1000 x 700 dp. A window moved to
+    another desktop could still be reached. A plugin's work never paused: 519 seconds with the window minimized, longest
+    step 1014 ms, on power. A window behind another app's was never reported as stopped, so that part says nothing
+    about pausing. `WebAppManager.isAvailable()` is false. Four real sites took 186 to 195 MB in the site process.
 
 ## Compose stability
 
