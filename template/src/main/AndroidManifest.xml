@@ -73,6 +73,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- A label, never started: it lets a Shrimpl ask Android for web apps alone (T4.6). Without the
+                 DEFAULT category no implicit intent opens the app through it. -->
+            <intent-filter>
+                <action android:name="com.valghora.shrimpl.action.WEB_APP" />
+            </intent-filter>
 
             <layout
                 android:defaultWidth="1280dp"
