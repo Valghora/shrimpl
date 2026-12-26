@@ -14,6 +14,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -126,6 +127,18 @@ class SessionInstallerTest {
         runBlocking { session.giveUp(PACKAGE) }
         assertNull(installer.getSessionInfo(left))
         assertEquals(other, installer.getSessionInfo(other)?.sessionId)
+    }
+
+    /** R6.5: a new question takes the place of one an earlier install left open; Show installer brings the same one back. */
+    @Test
+    fun aNewQuestionReplacesOneLeftOpen() {
+        val asked = InstallStatusReceiver.register("session 3")
+        askUser(asked.id)
+        fun clears() = shadowOf(app).nextStartedActivity.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK != 0
+        assertTrue("the new question", clears())
+        session.showConfirmation()
+        assertFalse("the same question again", clears())
+        send(asked.id, PackageInstaller.STATUS_FAILURE_ABORTED)
     }
 
     /** Android's late answer to an earlier process's question names another ID, so it answers none of this one's. */

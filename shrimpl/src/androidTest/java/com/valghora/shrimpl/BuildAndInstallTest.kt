@@ -2,6 +2,7 @@ package com.valghora.shrimpl
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -131,7 +132,10 @@ class BuildAndInstallTest {
         }
     }
 
-    /** R11.13: an install that waits for the user can be given up by its app's name, and doesn't happen after that. */
+    /**
+     * R11.13: an install that waits for the user can be given up by its app's name, and doesn't happen after that. Its
+     * question stays open, and trying again shows a new one in its place (R6.5).
+     */
     @Test
     fun anInstallLeftWaitingIsGivenUp() {
         try {
@@ -150,6 +154,15 @@ class BuildAndInstallTest {
                 awaitUntil("the build to end", 30_000) { build.state.value !is BuildState.Running }
                 assertEquals(null, container.installedBuild(packageName))
                 assertEquals(null, container.store.get(profile.appId))
+
+                build.start(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null)))
+                awaitUntil("Android to ask again", 120_000) { container.builder.session.confirmation.value != null }
+                // Answered only once the new question had time to open: a tap on the old one would close that first.
+                SystemClock.sleep(3_000)
+                val confirmer = acceptInstallDialog()
+                awaitUntil("the second try to end", 60_000) { build.state.value !is BuildState.Running }
+                confirmer.stop()
+                assertTrue("the second try ended with ${build.state.value}", build.state.value is BuildState.Done)
             } finally {
                 scope.cancel()
             }

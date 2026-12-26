@@ -91,6 +91,7 @@
 - Tooltips of the buttons at the top open below them, clear of the window's title bar.
 - The address and search steps of a new app line up with its title.
 - Done stays in reach when many apps fail to update.
+- Building again after you left Android's install question open shows the new question instead of the old one, which did nothing.
 - The text of an empty My Apps scrolls when it doesn't fit, instead of being cut off.
 - The buttons shown when an app can't be built are no longer squeezed together.
 - Buttons on colored messages show a background when you point at or press them.

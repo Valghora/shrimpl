@@ -100,7 +100,8 @@ class CertificateTest {
     @Test
     fun aSiteOnTheInternetStaysBlockedAndSaysWhy() {
         val invalid = context.getString(R.string.certificate_invalid)
-        open("https://example.com/") { page ->
+        // A name no other test opens: a page the app has in its cache shows without asking the site.
+        open("https://certificate.example.com/") { page ->
             assertTrue("no message", awaitText(invalid, 30_000))
             assertFalse("it asked", shows(R.string.action_continue))
             assertTrue("no Try again", shows(R.string.action_try_again))

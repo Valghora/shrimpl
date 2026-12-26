@@ -744,6 +744,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   - If the user leaves the confirmation unfinished and comes back to Shrimpl, the waiting step reads
     "Waiting for you" in place of Installing (or Uninstalling), Show installer (opens the confirmation
     again) fades in beside Cancel, and Cancel becomes available.
+  - A new confirmation replaces one that an earlier install or uninstall left open: Android would show
+    the old one again, which answers nothing any more.
   - Cancel abandons the install session and waits for Android's last word, as Android finishes an
     install that is already running. The step reads "Cancelling" meanwhile, and another Cancel changes nothing.
     The build ends as installed then, with its record, and as cancelled otherwise. When Android says nothing

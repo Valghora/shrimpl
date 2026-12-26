@@ -94,6 +94,9 @@ verification metadata ("Dependency verification").
   address. A Pixel at 192.168.0.180 got the same error for its router at 192.168.0.1, and connected 10 ms after the
   permission was given. While its connections left from 172.18.11.218, probably a VPN's address, it reached the router
   without the permission.
+- **Android's install question stays after its session (2026-12-26).** Abandoning a session leaves its question open. The next
+  one started with `FLAG_ACTIVITY_NEW_TASK` only brings that old one to the front, as the two intents differ in their extras
+  alone, and Install on it does nothing (Android 17 emulator). `FLAG_ACTIVITY_CLEAR_TASK` replaces it.
 - **Certificates in WebView (2026-12-26).** Without `onReceivedSslError`, WebView cancels a load whose certificate it can't
   confirm, as many routers and NAS devices have one: the page stays blank, and `onReceivedError` isn't called. After
   `proceed()`, the login page of a Verizon Fios router loaded.

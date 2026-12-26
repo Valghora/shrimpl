@@ -206,7 +206,9 @@ class InstallStatusReceiver : BroadcastReceiver() {
                 } else if (pending[id]?.cancelled?.isActive == true) {
                     val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, NO_SESSION)
                     _waiting.value = Confirmation(id, sessionId, Intent(confirm))
-                    context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    // CLEAR_TASK: Android tells its questions apart by no session, so an earlier one that is still open,
+                    // which answers nothing any more, would come to the front in place of this one.
+                    context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> finish(id, InstallResult.Success)
