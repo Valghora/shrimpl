@@ -10,6 +10,8 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.valghora.shrimpl.core.profile.HeaderMode
+import java.net.InetAddress
+import java.net.ServerSocket
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -90,6 +92,23 @@ class PageColorsTest {
                     SystemClock.sleep(1_000)
                     assertTrue("the page took the header's color", near(behindThePage(), Color.WHITE))
                     assertFalse("the header isn't dark", near(statusBarColor(), Color.WHITE))
+                }
+            }
+        }
+    }
+
+    /** The start page's address takes the connection and never answers, so no page shows. */
+    @Test
+    fun theWindowHasTheHeadersColorUntilAPageShows() = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { silent ->
+        val profile = WebApp.profile.copy(headerMode = HeaderMode.CUSTOM, headerColor = "#7A1020", startUrl = "https://127.0.0.1:${silent.localPort}/")
+        withProfile(profile) {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                answerPermissionPrompt("^allow$", 5_000)
+                silent.soTimeout = 30_000
+                silent.accept().use {
+                    awaitUntil("the empty window to have the header's color", 10_000) { near(behindThePage(), Color.rgb(0x7A, 0x10, 0x20)) }
+                    SystemClock.sleep(1_000)
+                    assertTrue("the empty window lost the header's color", near(behindThePage(), Color.rgb(0x7A, 0x10, 0x20)))
                 }
             }
         }
