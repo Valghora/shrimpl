@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Color
 import androidx.annotation.StringRes
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -179,7 +180,7 @@ class CertificateTest {
 
     private lateinit var scenario: ActivityScenario<MainActivity>
 
-    private fun open(url: String, body: (PageDriver) -> Unit) = withProfile(WebApp.profile.copy(startUrl = url)) {
+    private fun open(url: String, body: (PageDriver) -> Unit) = withProfile(WebApp.profile.copy(startUrl = url, internalDomains = listOf(url.toUri().host!!))) {
         ActivityScenario.launch(MainActivity::class.java).use {
             scenario = it
             runCatching { body(PageDriver(it)) }.onFailure { keepPicture("failed-${System.currentTimeMillis()}") }.getOrThrow()
