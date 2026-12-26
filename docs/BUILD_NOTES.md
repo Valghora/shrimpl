@@ -176,35 +176,46 @@ verification metadata ("Dependency verification").
   before it does nothing, so a web app applies one zoom at a time (docs/TEMPLATE_SPEC.md T5.7; found on
   the emulator, 2026-12-17).
 - **Plugins and site windows, tried with a throwaway app** on an Android 16 emulator and the owner's Pixel 11 Pro with
-  Android 17 (2026-12-26). A Googlebook is still to be tried.
+  Android 17 (2026-12-26). Everything about pages is from the Pixel, with windows that filled its screen: WebView doesn't
+  start on an emulator without hardware support, so its windows were empty. Pages in windows on a desktop, sites kept
+  apart on Android 16, the default size of a window and a Googlebook are still to be tried.
   - *Several sites in one process,* each with its own WebView profile (WebView 159). At one and the same address they
-    kept their storage, cookies, databases and service workers apart, also from a WebView in the app's main process,
-    and a popup given the profile of its site had that site's data. `deleteProfile` works at the process's next start.
+    kept their storage, cookies and databases apart, also from a WebView in the app's main process,
+    and a popup given the profile of its site had that site's data. `deleteProfile` returned true at the process's next
+    start and the profile was off the list. The files on disk weren't looked at. Each site's service worker was fetched
+    through its own profile's client, but what the workers keep wasn't compared.
   - *Crashes.* With eight real sites open, a crashed page took down its own window's page only. A crash of the process
-    closed all site windows, and the app's main process stayed up.
+    closed all site windows, and the app's main process stayed up. Android brings back only a window that had been stopped
+    before, so on a desktop those on screen are gone (`ActivityRecord`).
   - *Memory.* Eight real sites took about 0.8 GB more of the device's free memory than none, which includes the pages'
-    own processes, and the site process itself 170 to 340 MB.
-  - *A frozen plugin.* Once a full screen of another app covers the caller, Android freezes a plugin app too, even with
+    own processes, and the site process itself 170 to 340 MB. That is one run on a phone, with seven of the windows
+    covered and without ad blocking.
+  - *A frozen plugin* (the Android 16 emulator). Once a full screen of another app covers the caller for a while, Android freezes a plugin app too, even with
     its provider connection held. A call to it then ends its process (`unstable content provider`). Without a call it
     lives on, and carries on with its work when the caller is visible again. Android's install question is a dialog,
-    so the plugin keeps working behind it.
+    so the plugin keeps working behind it. On the Pixel the caller was covered for 11 seconds at most and nothing froze:
+    Android waits about 70 seconds there (`ActivityManagerConstants`, `config_defaultFreezerDebounceTimeout`).
   - *Descriptors.* A file or a pipe handed over in `ContentProvider.call()` can still be read after the call returned
-    (50 apps, 1.2 MB).
+    (50 apps, 2.9 MB on the Pixel and 1.2 MB on the emulator).
   - *A plugin that ends* gives a caller with an unstable connection a `DeadObjectException`, and the caller stays up.
   - *No launcher icon.* An app without a launcher activity gets no entry from `LauncherApps` either.
   - *Pinned shortcuts.* Android 16's launcher puts the asking app's icon on the shortcut as a badge, the Pixel's with
     Android 17 doesn't. Asking again for a pinned ID fires the callback at once on both. Android 16 then shows its
     question again and still had one icon after a second yes. The Pixel added a second icon without a question.
-  - *The desktop's taskbar and title bar* (Android 17's own, on an emulator with desktop windowing; a Googlebook's may
-    differ). The taskbar shows one icon per app, not per window: `TaskbarRecentAppsController` keeps one task per
+  - *The desktop's taskbar and title bar* (Android 17's own, on an emulator with desktop windowing). A Googlebook groups
+    an app's windows under one icon too, and a click there shows them all (Google's help, "Customize your Taskbar on your
+    Googlebook"). The taskbar shows one icon per app, not per window: `TaskbarRecentAppsController` keeps one task per
     package, with the flag `enable_multi_instance_menu_taskbar`, on since Android 16. Four sites had one icon, that of
     one of the sites, and which one changed. A click brought up that site only. With
     `PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI` its menu also has New Window and Manage Windows, which shows a picture
-    of each window without a name. The title bar shows the app's name and the icon in its manifest
-    (`WindowDecorTaskResourceLoaderImpl`), so `TaskDescription` changes neither.
+    of each window without a name. Close in that menu ends every window of the app (`CloseAppTaskbarShortcut`), and New
+    Window opens what the icon itself opens, not the site (`NewWindowTaskbarShortcut`). The title bar shows the app's name and the icon in its manifest
+    (`WindowDecorTaskResourceLoaderImpl`), so `TaskDescription` changes neither. An app can draw beside
+    them in the bar, as web apps color it (`APPEARANCE_TRANSPARENT_CAPTION_BAR_BACKGROUND`).
   - *One app, several windows.* `TaskDescription` gives each its own icon in Recents, but not its own name: the
     launcher shows the label from the manifest. Notifications with a tag per site
-    stay apart, but Android groups them under the app's name.
+    stay apart, and each opened its own site's window. Android groups them under the app's name, unless each site has a
+    notification group of its own (the Pixel).
 
 ## Compose stability
 
