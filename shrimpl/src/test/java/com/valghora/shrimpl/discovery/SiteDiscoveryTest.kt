@@ -1,10 +1,11 @@
 package com.valghora.shrimpl.discovery
 
+import com.valghora.shrimpl.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The address people type (R9.1, R9.4: http is upgraded) and the rendered pass's desktop user agent (R9.3). */
+/** The address people type (R9.1, R9.4: http is upgraded), what an unconfirmed certificate says (R3.2) and the rendered pass's desktop user agent (R9.3). */
 class SiteDiscoveryTest {
     @Test
     fun normalizesWhatPeopleType() {
@@ -19,6 +20,12 @@ class SiteDiscoveryTest {
         listOf("", "   ", "not a url", "localhost", "ftp://example.com", "javascript:alert(1)", "https://").forEach {
             assertNull(it, SiteDiscovery.normalizeUrl(it))
         }
+    }
+
+    @Test
+    fun anUnconfirmedCertificateIsTheEndOnlyOnTheInternet() {
+        for (host in listOf("192.168.0.1", "nas.local", "[fd00::1]")) assertEquals(host, R.string.search_certificate_private, SiteDiscovery.unconfirmedAt(host))
+        for (host in listOf("example.com", "8.8.8.8")) assertEquals(host, R.string.search_certificate, SiteDiscovery.unconfirmedAt(host))
     }
 
     @Test

@@ -6,6 +6,9 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URL
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 /** A downloaded document: where it ended up, how it got there, and what came back. */
 class Fetched(
@@ -18,6 +21,9 @@ class Fetched(
     val body: ByteArray,
 )
 
+/** The certificate of [host], a site asked for or one it redirected to, couldn't be confirmed. */
+class UnconfirmedCertificate(val host: String, cause: SSLException) : IOException(cause.message, cause)
+
 /**
  * Discovery's HTTP client (docs/SHRIMPL_SPEC.md R9.4): HTTPS only, a 15 second timeout per request,
  * a size cap per response, redirects followed by hand so the chain is known, and no cookies.
@@ -25,7 +31,8 @@ class Fetched(
 class Network(private val userAgent: String) {
     /**
      * Fetches [url], following up to 10 redirects. Throws [IOException] for a URL that
-     * isn't https, too many redirects, a body over [maxBytes], or a network failure.
+     * isn't https, too many redirects, a body over [maxBytes], or a network failure, and
+     * [UnconfirmedCertificate], which is one too.
      */
     fun get(url: String, maxBytes: Int = MAX_BYTES): Fetched {
         var current = url
@@ -54,6 +61,9 @@ class Network(private val userAgent: String) {
                 val stream = if (status >= 400) connection.errorStream else connection.inputStream
                 val body = stream?.use { read(it, maxBytes) } ?: ByteArray(0)
                 return Fetched(current, chain, status, headers, body)
+            } catch (e: SSLException) {
+                val unconfirmed = e is SSLPeerUnverifiedException || generateSequence<Throwable>(e) { it.cause }.any { it is CertificateException }
+                throw if (unconfirmed) UnconfirmedCertificate(URI(current).host.orEmpty(), e) else e
             } finally {
                 connection.disconnect()
             }

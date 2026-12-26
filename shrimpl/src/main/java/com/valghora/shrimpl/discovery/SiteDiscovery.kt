@@ -188,6 +188,7 @@ class SiteDiscovery(private val context: Context) {
             TestSearch.OFFLINE -> R.string.search_offline
             TestSearch.TIMEOUT -> R.string.search_timeout
             TestSearch.CERTIFICATE -> R.string.search_certificate
+            TestSearch.PRIVATE_CERTIFICATE -> R.string.search_certificate_private
             TestSearch.NOT_LOADED -> R.string.search_not_loaded
         }
         throw SearchFailure(Stage.entries[test.stage], context.getString(message))
@@ -198,6 +199,7 @@ class SiteDiscovery(private val context: Context) {
         offline() -> R.string.search_offline
         e is UnknownHostException -> R.string.search_not_found
         e is SocketTimeoutException -> R.string.search_timeout
+        e is UnconfirmedCertificate -> unconfirmedAt(e.host)
         e is SSLException -> R.string.search_certificate
         else -> R.string.search_not_loaded
     }
@@ -287,6 +289,11 @@ class SiteDiscovery(private val context: Context) {
 
     companion object {
         private const val TAG = "SiteDiscovery"
+
+        /** What an unconfirmed certificate of [host] says: the app asks about a private host's (docs/TEMPLATE_SPEC.md T6.25). */
+        internal fun unconfirmedAt(host: String): Int =
+            if (PublicAddress.isPrivateHost(host)) R.string.search_certificate_private else R.string.search_certificate
+
         private const val DESKTOP_TIMEOUT_MS = 12_000L
         private const val SECONDARY_TIMEOUT_MS = 4_000L
         private const val HTTP_ERROR = 400
