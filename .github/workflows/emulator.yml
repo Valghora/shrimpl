@@ -1,12 +1,7 @@
-name: Emulator
+name: Desktop prototype
 
-# Instrumented tests on a real Android system (docs/SHRIMPL_SPEC.md R12.4, docs/TESTING.md, "The emulator's environment"): the template's WebView
-# and its bridges, and Shrimpl building, installing and launching a web app. GitHub's Linux runners
-# expose KVM, so the x86_64 emulator runs at hardware speed; the cloud containers coding agents work in
-# has no KVM and can't run one.
-#
-# By hand only (workflow_dispatch), on a branch that is ready to merge: it is the slowest check, so it
-# doesn't run on every push. Main only fast-forwards to a commit it passed on.
+# Temporary, on this branch only: tries the prototype of site windows with real pages (docs/BUILD_NOTES.md on
+# feat/plugins). It takes the place of the Emulator workflow, as only a workflow main also has can be started by hand.
 on:
   workflow_dispatch:
     inputs:
@@ -19,7 +14,7 @@ on:
 
 # The name says whether the whole suite ran: the main gate and the Release workflow accept only a run
 # named "Emulator (full suite)" (scripts/verified_commit.sh).
-run-name: "${{ inputs.tests == '' && 'Emulator (full suite)' || format('Emulator: {0}', inputs.tests) }}"
+run-name: "Desktop prototype"
 
 permissions:
   contents: read
@@ -33,11 +28,20 @@ env:
   EMULATOR_DIR: ${{ github.workspace }}/emulator-out
 
 jobs:
-  instrumented:
-    name: Instrumented tests
+  prototype:
+    name: ${{ matrix.kind }}
     runs-on: ubuntu-latest
-    # Full runs take 30 to 44 minutes (docs/TESTING.md, "Run time"); a test that hangs runs into this limit.
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: desktop, image: "system-images;android-37.1;android-desktop;x86_64", size: 1920x1200, density: 160 }
+          - { kind: tablet, image: "system-images;android-36;google_apis;x86_64", size: 1920x1200, density: 160 }
+    env:
+      EMULATOR_IMAGE: ${{ matrix.image }}
+      SIZE: ${{ matrix.size }}
+      DENSITY: ${{ matrix.density }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -50,70 +54,27 @@ jobs:
         with:
           cache-read-only: false
 
-      # The runner's disk is small next to an emulator's data partition; drop software this job never uses.
       - name: Free disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost /usr/share/swift
-          df -h / | tail -1
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost /usr/share/swift
 
-      # Not cached: restoring the SDK and system image from the Actions cache took 136 s, downloading takes about 70.
       - name: Set up Android SDK
         run: scripts/setup_android_sdk.sh
 
-      # The runner has 7 GB and the emulator takes 4: building with it running killed the runner (2026-11-08,
-      # "AAPT2 daemon unexpectedly exit", then a shutdown signal). So everything is built first and the
-      # Gradle daemons stopped before the emulator starts; the test step then only installs and runs. The app
-      # APKs are built here too: the connected-test tasks would otherwise build them with the emulator running.
-      - name: Build the APKs and test APKs
-        run: >-
-          ./gradlew --console=plain :template:assembleDebug :shrimpl:assembleStandardDebug
-          :template:assembleDebugAndroidTest :shrimpl:assembleStandardDebugAndroidTest
-          -x :template:lintVitalRelease
-
-      # The minified releases, for the smoke launch below; a run of chosen tests skips them (R8 takes minutes).
-      - name: Build the release APKs
-        if: inputs.tests == ''
-        run: >-
-          ./gradlew --console=plain :shrimpl:assembleStandardRelease :shrimpl:assemblePlayRelease
-          -Pshrimpl.signWithDebugKey=true
-
-      - name: Free memory for the emulator
+      - name: Build the prototype
         run: |
+          ./gradlew -p prototype --console=plain :host:assembleDebug :plugin:assembleDebug
           ./gradlew --stop
-          pkill -f KotlinCompileDaemon || true
-          free -m | head -2
 
       - name: Start the emulator
         run: scripts/start_emulator.sh
 
-      # One Gradle run for both modules, which continues past a failure so a run shows every failure at once;
-      # a module that reports no tests at all is retried alone and then fails the job.
-      - name: Instrumented tests
-        env:
-          ONLY_TESTS: ${{ inputs.tests }}
-        run: scripts/run_instrumented_tests.sh
+      - name: Run the prototype
+        run: prototype/run.sh ${{ matrix.kind }}
 
-      # Runs after failed tests as well, so one run reports both.
-      - name: Launch the release APKs
-        if: ${{ !cancelled() && inputs.tests == '' }}
-        run: >-
-          scripts/smoke_release.sh shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk
-          shrimpl/build/outputs/apk/play/release/shrimpl-play-release.apk
-
-      - name: Collect emulator evidence
-        if: always()
-        run: scripts/collect_emulator_artifacts.sh
-
-      - name: Upload test results and evidence
+      - name: Upload what it left
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: instrumented-results
-          path: |
-            emulator-out/
-            template/build/reports/androidTests/
-            template/build/outputs/androidTest-results/
-            shrimpl/build/reports/androidTests/
-            shrimpl/build/outputs/androidTest-results/
-          if-no-files-found: ignore
+          name: prototype-${{ matrix.kind }}
+          path: emulator-out/
           retention-days: 1

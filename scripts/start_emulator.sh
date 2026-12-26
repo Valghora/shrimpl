@@ -44,9 +44,15 @@ log "emulator $(revision "$ANDROID_HOME/emulator"), image $(revision "$ANDROID_H
 
 log "creating the AVD"
 echo no | "$AVDMANAGER" create avd -n ci -k "$IMAGE" -d pixel_6 --force 2>&1 | grep -v '^Picked up JAVA_TOOL_OPTIONS' | tail -2
-cat >> "$ANDROID_AVD_HOME/ci.avd/config.ini" <<'INI'
-hw.ramSize=3072
-disk.dataPartition.size=3G
+cat >> "$ANDROID_AVD_HOME/ci.avd/config.ini" <<INI
+hw.ramSize=6144
+hw.lcd.width=${SIZE%x*}
+hw.lcd.height=${SIZE#*x}
+hw.lcd.density=$DENSITY
+skin.name=$SIZE
+skin.path=$SIZE
+showDeviceFrame=no
+disk.dataPartition.size=6G
 hw.keyboard=yes
 INI
 

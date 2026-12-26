@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <application android:label="Prototype plugin" android:icon="@android:drawable/ic_menu_manage" android:description="@string/about">
+        <provider android:name=".PluginProvider" android:authorities="com.valghora.shrimpl.proto.plugin" android:exported="true">
+            <intent-filter><action android:name="com.valghora.shrimpl.proto.action.PLUGIN" /></intent-filter>
+            <meta-data android:name="protocol" android:value="1" />
+            <meta-data android:name="pluginId" android:value="proto" />
+            <meta-data android:name="kind" android:value="site-backend" />
+        </provider>
+        <!-- Draws nothing: takes the user from Shrimpl to Android's question and back. -->
+        <activity android:name=".QuestionActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" />
+        <receiver android:name=".StatusReceiver" android:exported="false" />
+    </application>
+</manifest>

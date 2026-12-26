@@ -1,0 +1,21 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <queries><intent><action android:name="com.valghora.shrimpl.proto.action.PLUGIN" /></intent>
+        <package android:name="com.valghora.shrimpl.proto.app" /></queries>
+    <application android:name=".App" android:usesCleartextTraffic="true" android:label="Shrimpl Prototype" android:icon="@android:drawable/ic_menu_view"
+        android:theme="@android:style/Theme.DeviceDefault.DayNight">
+        <property android:name="android.window.PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI" android:value="true" />
+        <activity android:name=".HostActivity" android:exported="true" android:launchMode="singleTask">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+        <activity android:name=".SiteActivity" android:process=":sites" android:exported="false"
+            android:documentLaunchMode="intoExisting" android:maxRecents="50" android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|colorMode|touchscreen">
+            <layout android:defaultWidth="1000dp" android:defaultHeight="700dp" android:gravity="center" android:minWidth="400dp" android:minHeight="500dp" />
+        </activity>
+        <receiver android:name=".PinnedReceiver" android:exported="false" />
+    </application>
+</manifest>
