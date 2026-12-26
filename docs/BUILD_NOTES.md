@@ -195,7 +195,7 @@ verification metadata ("Dependency verification").
     process 116 MB, their pages' processes 37 to 64 MB each.
   - *A frozen plugin.* Once a full screen of another app covered the caller for about a minute, the Android 16
     emulator froze a plugin app too, even with its provider connection held. The desktop didn't within four minutes,
-    the longest tried, and the plugin's work went on there. Longer, and with a minimized window, is unknown: Android
+    the longest tried, and the plugin's work went on there. A Googlebook didn't in almost nine (below). Android
     17's code (`OomAdjuster`, behind the flag `perceptibleTasks`) protects an app the user has had in front for five
     minutes after its window is hidden, and less after that. A call to a frozen plugin ends its process (`unstable
     content provider`). Without a call it lives on, and carries on with its work when the caller is visible again.
