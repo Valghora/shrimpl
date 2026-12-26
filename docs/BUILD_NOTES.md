@@ -47,6 +47,13 @@ verification metadata ("Dependency verification").
 - **JDK.** Only JDK 21 is installed in the cloud container; every module uses `jvmToolchain(21)`
   and Java 17 bytecode so `:core` is consumable by the Android modules.
 - **AGP 9 built-in Kotlin.** Apply only `com.android.application` or `com.android.library`, never `kotlin-android`.
+- **`:apk-builder` from another project (2026-12-26).** With Shrimpl as a Git submodule and `includeBuild("shrimpl")`, a
+  throwaway app built with the library and got the template APK, with no change to Shrimpl's build files: its modules still
+  find their own root project, which holds the version codes. The outer project reads `gradle/libs.versions.toml` as its
+  catalog and names the library in a `dependencySubstitution`. It also has to name the catalog's Kotlin plugin
+  (`apply false`), or AGP brings an older Kotlin that can't read the library.
+- **Memory.** Two Gradle builds at once ran the 15 GB cloud container out of memory, and one ended with "Gradle build
+  daemon disappeared unexpectedly". Run one at a time, and `./gradlew --stop` before building another project.
 - **Maven Central rate limits.** Parallel downloads through the session proxy got HTTP 429;
   `settings.gradle.kts` lists Google's Central mirror first.
 - **Configuration cache.** Gradle can't serialize a `doFirst` that reads a build-script value; copy
