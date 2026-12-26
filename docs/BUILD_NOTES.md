@@ -168,6 +168,21 @@ verification metadata ("Dependency verification").
 - **WebView drops a scale set too early.** `setInitialScale` while the page is still laying out the scale
   before it does nothing, so a web app applies one zoom at a time (docs/TEMPLATE_SPEC.md T5.7; found on
   the emulator, 2026-12-17).
+- **Plugins and site windows, tried with a throwaway app** on an Android 16 emulator (2026-12-26). Devices, Android 17
+  and everything a WebView does are still to be tried.
+  - *A frozen plugin.* Once a full screen of another app covers the caller, Android freezes a plugin app too, even with
+    its provider connection held. A call to it then ends its process (`unstable content provider`). Without a call it
+    lives on, and carries on with its work when the caller is visible again. Android's install question is a dialog,
+    so the plugin keeps working behind it.
+  - *Descriptors.* A file or a pipe handed over in `ContentProvider.call()` can still be read after the call returned
+    (50 apps, 1.2 MB).
+  - *A plugin that ends* gives a caller with an unstable connection a `DeadObjectException`, and the caller stays up.
+  - *No launcher icon.* An app without a launcher activity gets no entry from `LauncherApps` either.
+  - *Pinned shortcuts.* The launcher puts the asking app's icon on the shortcut as a badge. Asking again for a pinned ID
+    shows the question again, and its callback fires before the user answers. The home screen still had one icon after
+    a second yes.
+  - *One app, several windows.* `TaskDescription` gives each its own icon in Recents. Notifications with a tag per site
+    stay apart, but Android groups them under the app's name.
 
 ## Compose stability
 
