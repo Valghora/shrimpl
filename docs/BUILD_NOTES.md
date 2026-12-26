@@ -83,6 +83,10 @@ verification metadata ("Dependency verification").
   hold ACCESS_LOCAL_NETWORK: a socket to another device times out, and a WebView's page fails at once with error -1 and
   the description `net::ERR_LOCAL_NETWORK_PERMISSION_MISSING`, which no constant names. The device's own addresses,
   127.0.0.1 included, need no permission, and once it is granted the next connection works without a restart.
+  Local means the subnet the device itself is on (`ConnectivityService.getEffectiveLocalPrefixes`), not every private
+  address: a Pixel at 172.18.11.218 reached 192.168.0.1 without the permission.
+- **A certificate no authority signed (2026-12-26),** as many routers and NAS devices have. WebView cancels the load unless
+  `onReceivedSslError` is handled, which the template doesn't do. The page stays blank, and `onReceivedError` isn't called.
 - **Desktop windowing.** Every app gets a caption bar; transparent caption appearance and
   caption-bar insets give the header color (T3). From API 36, `resizeableActivity` is ignored on
   displays of 600 dp and wider, and API 37 ignores orientation and aspect ratio limits on large
@@ -169,7 +173,7 @@ verification metadata ("Dependency verification").
   before it does nothing, so a web app applies one zoom at a time (docs/TEMPLATE_SPEC.md T5.7; found on
   the emulator, 2026-12-17).
 - **Plugins and site windows, tried with a throwaway app** on an Android 16 emulator and the owner's Pixel 11 Pro with
-  Android 17 (2026-12-26). A Googlebook is still to be tried, and a site on the home network.
+  Android 17 (2026-12-26). A Googlebook is still to be tried, and a site on the device's own subnet.
   - *Several sites in one process,* each with its own WebView profile (WebView 159). At one and the same address they
     kept their storage, cookies, databases and service workers apart, also from a WebView in the app's main process,
     and a popup given the profile of its site had that site's data. `deleteProfile` works at the process's next start.
@@ -195,7 +199,8 @@ verification metadata ("Dependency verification").
     `PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI` its menu also has New Window and Manage Windows, which shows a picture
     of each window without a name. The title bar shows the app's name and the icon in its manifest
     (`WindowDecorTaskResourceLoaderImpl`), so `TaskDescription` changes neither.
-  - *One app, several windows.* `TaskDescription` gives each its own icon in Recents. Notifications with a tag per site
+  - *One app, several windows.* `TaskDescription` gives each its own icon in Recents, but not its own name: the
+    launcher shows the label from the manifest. Notifications with a tag per site
     stay apart, but Android groups them under the app's name.
 
 ## Compose stability
