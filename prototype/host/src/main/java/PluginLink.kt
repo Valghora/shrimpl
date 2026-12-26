@@ -123,12 +123,16 @@ class PluginLink(private val host: Activity, private val onStep: (String) -> Uni
     }
 
     /** Work of [seconds] steps of a second each, watched only while Shrimpl is visible: a paused plugin shows as one long step. */
-    fun long(seconds: Int) = thread {
+    fun long(seconds: Int, how: String = "") = thread {
         try {
             val held = client(); val (id, _) = start("slow", seconds, 100, false, held)
-            Report.line("Long work of $seconds steps started")
+            Report.line("Long work of $seconds steps started $how"); onStep("Working. You can $how the window now.".replace("covered", "cover").replace("minimized", "minimize"))
             while (true) {
-                Thread.sleep(700); val (o, b) = progress(id, held)
+                Thread.sleep(700); val away = !visible; val from = SystemClock.elapsedRealtime()
+                // A pause counts only once the step it was in is over.
+                val gone = if (away) { awaitVisible(); val g = (SystemClock.elapsedRealtime() - from) / 1000; Thread.sleep(3000); g } else 0
+                val (o, b) = progress(id, held)
+                if (away) { val s = "Work with the window $how for $gone s: step ${o.optInt("step")}, longest step ${o.optLong("longestStepMs")} ms, interrupted ${b.getBoolean("interrupted")}"; Report.line(s); onStep(s) }
                 if (b.getBoolean("interrupted") || o.optString("state") in listOf("done", "failed")) { Report.line("Long work: ${o.optString("state")}, interrupted ${b.getBoolean("interrupted")}, step ${o.optInt("step")} of $seconds, longest step ${o.optLong("longestStepMs")} ms"); break }
             }
             done(id); held.close()

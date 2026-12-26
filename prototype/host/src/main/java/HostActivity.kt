@@ -51,6 +51,7 @@ class HostActivity : Activity() {
         val pad = (20 * resources.displayMetrics.density).toInt()
         col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
         setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(col) })
+        if (big) { googlebook(); return }
         text("A throwaway app that answers questions for the plugin work. It isn't Shrimpl and doesn't look like it. Go from top to bottom, answer Yes or No, then tap Copy report at the end.")
 
         head("Home network test (the only one left)")
@@ -129,10 +130,58 @@ class HostActivity : Activity() {
         pluginInfo.text = runCatching { link.find() }.getOrElse { "Plugin search failed: $it" }; link.afterStart()
     }
 
+    /** What only a Googlebook can show. Everything that can be measured goes into the report by itself. */
+    private fun googlebook() {
+        Report.line("Android can make apps from websites (WebAppManager): " + if (Build.VERSION.SDK_INT >= 37) runCatching { getSystemService(android.content.pm.webapp.WebAppManager::class.java)?.isAvailable() }.toString() else "needs API 37")
+        text("A throwaway app for the questions only a Googlebook can answer. It isn't Shrimpl and doesn't look like it. Go from top to bottom. Screenshots help wherever something looks odd.")
+
+        head("1. Four sites and the taskbar")
+        row("Open four sites" to { tile({ it.real }) })
+        text("Wait until all four windows show their page, about 30 seconds.")
+        ask("title", "Does each window's title bar show the site's own icon and name (Apple pie, Blueberry, Clover, Dandelion), with nothing covering them?")
+        ask("oneicon", "Do all four share one icon in the taskbar?")
+        text("Click that taskbar icon once, and take a screenshot of what it shows.")
+        ask("pictures", "Does it show each window with a picture?")
+        ask("picturesright", "Does each picture show the right page, with none of them blank?")
+        ask("picturenames", "Is there a name under or on each picture that tells the sites apart?")
+        text("Right-click that taskbar icon, and take a screenshot of its menu. Don't select anything in it.")
+        text("Open the overview of all windows.")
+        ask("overview", "Does it show each site's own name there?")
+
+        head("2. A site's shortcut")
+        row("Add shortcut for Apple pie" to { pin("a") })
+        ask("pinned", "Did you get a shortcut with a red A?")
+        ask("pinbar", "Can you put that shortcut in the taskbar?")
+        text("Close Apple pie's window and leave Blueberry open. Then open Apple pie from the shortcut, in the taskbar if it went there.")
+        ask("pinopen", "Did it open Apple pie, and not another site's window?")
+
+        head("3. Several desktops")
+        text("Skip this if you don't use them. Move Apple pie's window to another desktop, go back to this one, and click the taskbar icon.")
+        ask("desktops", "Can you still get to Apple pie from there?")
+
+        head("4. Does work go on in the background?")
+        text("This needs the second app, Prototype plugin. Each part takes 8 minutes, and you can use the Googlebook meanwhile. Don't open Shrimpl Prototype until they are over.")
+        pluginInfo = text(""); pluginStep = text("")
+        link = PluginLink(this) { s -> runOnUiThread { pluginStep.text = s } }
+        text("First part: select the button, then open Chrome or another app in full screen, so it covers this window. Come back after 8 minutes and wait 10 seconds.")
+        row("Start, then cover this window" to { withPlugin { link.long(1500, "covered") } })
+        text("Second part: select the button, then minimize this window. Come back after 8 minutes and wait 10 seconds.")
+        row("Start, then minimize this window" to { withPlugin { link.long(1500, "minimized") } })
+
+        head("Report")
+        val note = EditText(this).apply { hint = "Anything else you noticed"; setText(answers.getString("note", "")) }; col.addView(note)
+        row("Copy report" to { answers.edit().putString("note", note.text.toString()).commit(); copy() }, "Clear" to { Report.file.delete(); answers.edit().clear().commit(); recreate() })
+        log = text("").apply { typeface = Typeface.MONOSPACE; textSize = 12f; setTextIsSelectable(true) }
+        pluginInfo.text = runCatching { link.find() }.getOrElse { "Plugin search failed: $it" }; link.afterStart()
+    }
+
+    /** Apart from [handler], which stops when this window pauses, as it may under the ones being opened. */
+    private val opener = Handler(Looper.getMainLooper())
+
     /** Test pages or real sites in four windows side by side, all visible. */
     private fun tile(url: (Site) -> String, big: Int = 0) {
         val b = windowManager.maximumWindowMetrics.bounds; val w = b.width() / 2; val h = (b.height() - 120) / 2
-        sites.take(4).forEachIndexed { i, s -> handler.postDelayed({
+        sites.take(4).forEachIndexed { i, s -> opener.postDelayed({
             val r = if (big > 0) Rect(40, 40, 40 + big, 40 + b.height() * 2 / 3) else Rect(i % 2 * w + 8, i / 2 * h + 48, i % 2 * w + w - 8, i / 2 * h + h + 32)
             startActivity(s.intent(this, url(s), "tile"), ActivityOptions.makeBasic().setLaunchBounds(r).toBundle())
         }, i * 4000L) }
@@ -203,7 +252,7 @@ class HostActivity : Activity() {
     } }
 
     private fun copy() {
-        val s = buildString { appendLine("Shrimpl prototype report 2, ${Build.MODEL}, ${if (big) "large screen" else "phone"}, pc=${packageManager.hasSystemFeature("android.hardware.type.pc")}"); questions.forEach { appendLine("${it.key}: ${answers.getString(it.key, "not answered")}  (${it.text})") }; appendLine("note: ${answers.getString("note", "")}"); appendLine(); append(if (Report.file.exists()) Report.file.readText() else "") }
+        val s = buildString { appendLine("Shrimpl prototype report 3, ${Build.MODEL}, ${if (big) "large screen" else "phone"}, pc=${packageManager.hasSystemFeature("android.hardware.type.pc")}"); questions.forEach { appendLine("${it.key}: ${answers.getString(it.key, "not answered")}  (${it.text})") }; appendLine("note: ${answers.getString("note", "")}"); appendLine(); append(if (Report.file.exists()) Report.file.readText() else "") }
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("report", s))
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, s), "Send the report"))
     }
