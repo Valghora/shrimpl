@@ -164,6 +164,12 @@ class MainActivity : AppCompatActivity() {
     /** The page's top and bottom edge colors, once the Dynamic header's script reported them. */
     private var pageColors: Pair<Int, Int>? = null
 
+    /**
+     * A page has shown, so the WebView's background is white from now on, for pages without one of their own
+     * (T3.3). A load that brought no page doesn't count.
+     */
+    private var pageShown = false
+
     /** Cross-fades the bars to new page colors. */
     private var barsAnimator: ValueAnimator? = null
     private val popups = mutableListOf<Popup>()
@@ -548,7 +554,8 @@ class MainActivity : AppCompatActivity() {
         barsBackground.top = top
         barsBackground.bottom = bottom
         barsBackground.invalidateSelf()
-        webView.setBackgroundColor(color)
+        // A page without a background has black text, which a dark header color would hide.
+        webView.setBackgroundColor(if (pageShown) android.graphics.Color.WHITE else color)
         tintLoadingBar()
 
         val mask = WindowInsetsController.APPEARANCE_TRANSPARENT_CAPTION_BAR_BACKGROUND or
@@ -829,6 +836,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         override fun onPageCommitVisible(view: WebView, url: String?) {
+            if (!pageShown) {
+                pageShown = true
+                view.setBackgroundColor(android.graphics.Color.WHITE)
+            }
             // T5.12: the reloaded page shows; the loading bar carries on with the rest.
             pullLayout.isRefreshing = false
         }

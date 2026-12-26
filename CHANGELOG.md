@@ -99,6 +99,7 @@
 - Shrimpl no longer closes when a device has no app to pick files with.
 - Very large photos and website icons take much less memory, and ones that would take too much are refused.
 - Shrimpl no longer closes when a restored signing key can't be saved.
+- "Webpage not available" and pages without a background of their own can be read when the device or the header is dark. Update your apps to get this.
 - An app's own Settings, menus and messages turn dark or light with the device while the app is open. Update your apps to get this.
 - Screen readers say when a message is about an error.
 - Screen readers say when a message in one of your apps is about an error. Update your apps to get this.
