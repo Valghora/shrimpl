@@ -168,8 +168,15 @@ verification metadata ("Dependency verification").
 - **WebView drops a scale set too early.** `setInitialScale` while the page is still laying out the scale
   before it does nothing, so a web app applies one zoom at a time (docs/TEMPLATE_SPEC.md T5.7; found on
   the emulator, 2026-12-17).
-- **Plugins and site windows, tried with a throwaway app** on an Android 16 emulator (2026-12-26). Devices, Android 17
-  and everything a WebView does are still to be tried.
+- **Plugins and site windows, tried with a throwaway app** on an Android 16 emulator and the owner's Pixel 11 Pro with
+  Android 17 (2026-12-26). A Googlebook is still to be tried, and a site on the home network.
+  - *Several sites in one process,* each with its own WebView profile (WebView 159). At one and the same address they
+    kept their storage, cookies, databases and service workers apart, also from a WebView in the app's main process,
+    and a popup given the profile of its site had that site's data. `deleteProfile` works at the process's next start.
+  - *Crashes.* With eight real sites open, a crashed page took down its own window's page only. A crash of the process
+    closed all site windows, and the app's main process stayed up.
+  - *Memory.* Eight real sites took about 0.8 GB more of the device's free memory than none, which includes the pages'
+    own processes, and the site process itself 170 to 340 MB.
   - *A frozen plugin.* Once a full screen of another app covers the caller, Android freezes a plugin app too, even with
     its provider connection held. A call to it then ends its process (`unstable content provider`). Without a call it
     lives on, and carries on with its work when the caller is visible again. Android's install question is a dialog,
@@ -178,9 +185,9 @@ verification metadata ("Dependency verification").
     (50 apps, 1.2 MB).
   - *A plugin that ends* gives a caller with an unstable connection a `DeadObjectException`, and the caller stays up.
   - *No launcher icon.* An app without a launcher activity gets no entry from `LauncherApps` either.
-  - *Pinned shortcuts.* The launcher puts the asking app's icon on the shortcut as a badge. Asking again for a pinned ID
-    shows the question again, and its callback fires before the user answers. The home screen still had one icon after
-    a second yes.
+  - *Pinned shortcuts.* Android 16's launcher puts the asking app's icon on the shortcut as a badge, the Pixel's with
+    Android 17 doesn't. Asking again for a pinned ID fires the callback at once on both. Android 16 then shows its
+    question again and still had one icon after a second yes. The Pixel added a second icon without a question.
   - *One app, several windows.* `TaskDescription` gives each its own icon in Recents. Notifications with a tag per site
     stay apart, but Android groups them under the app's name.
 
