@@ -93,7 +93,9 @@ Under 480 tall all of them are sheets.
 | "Shrimpl isn't installed" | the same, pinned under the settings that need Shrimpl | T5.13 | the same |
 | Right-click menu | at the pointer or finger, Settings last, under a divider | T5.5 | `show` in `ContextMenuPopup.kt` |
 | "Hide this?" bar | bottom, 16 from the edges, at most 600. Smaller and Larger, under them Cancel and Hide | T5.10 | not a window of its own |
-| Questions of the site and permissions | dialogs | docs/TEMPLATE_SPEC.md | `requestForPage` in `MainActivity.kt` |
+| Questions of the site and permissions | dialogs with an icon before the title | T6.5, T6.24 | `askOverPage` in `MainActivity.kt` |
+| "Continue to 192.168.0.1?" | the same, its icon a shield with an exclamation mark (Material's `gpp_maybe`): Cancel, Continue | T6.25 | the same |
+| A site that didn't open for its certificate | a message: Info with Try again after Cancel, Error with Dismiss and Try again on the internet | T6.25 | not a window of its own |
 | A window the site opens | over the site, 90 % of its width and height | T6.6 | `show` in `MainActivity.kt` |
 | The values of a setting | a menu under the value | T5.8 | `menu` in `OptionRows.kt` |
 

@@ -89,6 +89,27 @@ class MessageCardTest {
         assertFalse("it came back after its Dismiss", device.hasObject(By.text("It stands")))
     }
 
+    @Test
+    fun anErrorThatCanBeTriedAgainHasDismissBeforeIt() = withHost { scenario, host ->
+        var tried = 0
+        val error = AppMessage("It failed", MessageTone.ERROR, R.string.action_try_again) { tried++ }
+        scenario.onActivity { host.show(error) }
+        assertTrue("it doesn't show", awaitText("It failed"))
+        val words = device.findObject(By.text("It failed")).visibleBounds
+        val first = device.findObject(By.text(dismiss)).visibleBounds
+        val last = device.findObject(By.text(context.getString(R.string.action_try_again))).visibleBounds
+        assertEquals("the buttons aren't in one row", first.centerY(), last.centerY())
+        assertEquals("the gap between them", 16f, (last.left - first.right) / context.resources.displayMetrics.density, 1f)
+        assertTrue("they aren't under the text", first.centerY() > words.bottom)
+        tapText(dismiss)
+        assertTrue("Dismiss didn't end it", device.wait(Until.gone(By.text("It failed")), 5_000))
+        assertEquals("Dismiss tried again", 0, tried)
+        scenario.onActivity { host.show(error) }
+        tapText(context.getString(R.string.action_try_again))
+        assertTrue("it stayed when tried again", device.wait(Until.gone(By.text("It failed")), 5_000))
+        assertEquals(1, tried)
+    }
+
     /** Drags what says [text] by [dp] to the right, or to the left if that is negative, in [steps] of 5 ms. */
     private fun drag(text: String, dp: Int, steps: Int) {
         val at = requireNotNull(device.wait(Until.findObject(By.text(text)), 5_000)) { "\"$text\" doesn't show" }.visibleCenter

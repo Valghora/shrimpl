@@ -18,6 +18,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -46,6 +47,7 @@ import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ServiceWorkerClient
 import android.webkit.ServiceWorkerController
+import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -57,12 +59,14 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.PopupWindow
+import android.widget.TextView
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -87,6 +91,7 @@ import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.CaptureChoice
+import com.valghora.shrimpl.core.CertificateAnswer
 import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.HexColor
 import com.valghora.shrimpl.core.HitType
@@ -112,6 +117,7 @@ import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.SettingsBackup
 import java.io.File
 import java.net.URISyntaxException
+import java.security.MessageDigest
 import java.util.Collections
 import java.util.WeakHashMap
 import java.util.concurrent.ExecutorService
@@ -236,11 +242,14 @@ class MainActivity : AppCompatActivity() {
     /** The address that failed for want of Android's local network permission (T6.24), until it loads again. */
     private var localNetworkUrl: String? = null
 
+    /** The app loaded such a page again by itself in this window (T6.24). */
+    private var localNetworkReloaded = false
+
     private val localNetworkPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { finishLocalNetwork() }
 
-    /** The dialog explaining a permission before Android asks again (T6.5), while it shows. */
-    private var permissionDialog: AlertDialog? = null
+    /** The question over the page, while it shows: one explaining a permission (T6.5), or about a certificate (T6.25). */
+    private var questionDialog: AlertDialog? = null
 
     /** Permissions whose "off" message this window showed already: once each per window (T6.5). */
     private val offShown = mutableSetOf<String>()
@@ -319,7 +328,7 @@ class MainActivity : AppCompatActivity() {
                 WebApp.profile.pullToRefreshOn(hasFinePointer(this@MainActivity)) && fullscreenView == null &&
                     !(::elementHider.isInitialized && elementHider.isShowing)
             }
-            setOnRefreshListener { webView.reload() }
+            setOnRefreshListener { reload() }
         }
         root.addView(pullLayout, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         loadingBar = LoadingBar(this)
@@ -445,7 +454,7 @@ class MainActivity : AppCompatActivity() {
         contextPopup?.dismiss()
         workspaceMonitor.unregister()
         popups.toList().forEach { it.destroy() }
-        permissionDialog?.dismiss()
+        questionDialog?.dismiss()
         // The panel's dismiss listener runs after this, once the sender has stopped, so its changes go now.
         sendOptionChanges()
         optionsPanel?.dismiss()
@@ -804,17 +813,26 @@ class MainActivity : AppCompatActivity() {
     }
 
     private inner class MainClient : WebViewClient() {
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-            request.isForMainFrame && routeMainFrame(request.url.toString())
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            if (!request.isForMainFrame) return false
+            if (routeMainFrame(request.url.toString())) return true
+            loadingHost = request.url.host
+            return false
+        }
 
         /**
-         * Blocks ads (T6.19), on WebView's network thread: it reads only volatile state there
-         * ([WebApp.profile], [pageHost], AdBlocker's filter) and [DesktopSessionController.classify].
+         * Blocks ads (T6.19), on WebView's network thread: it touches only volatile state there
+         * ([WebApp.profile], [pageHost], [loadingHost], AdBlocker's filter) and [DesktopSessionController.classify].
          */
-        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-            AdBlocker.intercept(request, controller, pageHost)
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+            if (request.isForMainFrame) loadingHost = request.url.host
+            return AdBlocker.intercept(request, controller, pageHost)
+        }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            loadingHost = null
+            unopened?.message?.let(messages::withdraw)
+            unopened = null
             url?.toUri()?.host?.let { pageHost = it }
             pageDownloads.pageGone(view)
             elementHider.onPageStarted()
@@ -843,6 +861,10 @@ class MainActivity : AppCompatActivity() {
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (request.isForMainFrame && LOCAL_NETWORK_ERROR in error.description) askForLocalNetwork(request.url)
         }
+
+        /** The page the window is opening may ask about its certificate (T6.25); what a page loads may not. */
+        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) =
+            answerCertificate(handler, error, isPage = error.url.toUri().host == loadingHost)
 
         /** Removes and destroys the crashed WebView and recreates the activity (T6.7). */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -965,6 +987,9 @@ class MainActivity : AppCompatActivity() {
             if (url != null) popup.onPageStarted(url)
         }
 
+        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) =
+            answerCertificate(handler, error, isPage = false)
+
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             popup.dismiss()
             return true
@@ -1052,7 +1077,7 @@ class MainActivity : AppCompatActivity() {
         override fun onPermissionRequestCanceled(request: PermissionRequest) {
             if (pendingPermissionRequest == request) {
                 pendingPermissionRequest = null
-                permissionDialog?.dismiss()
+                questionDialog?.dismiss()
             }
         }
 
@@ -1076,7 +1101,7 @@ class MainActivity : AppCompatActivity() {
         override fun onGeolocationPermissionsHidePrompt() {
             if (pendingGeolocation != null) {
                 pendingGeolocation = null
-                permissionDialog?.dismiss()
+                questionDialog?.dismiss()
             }
         }
 
@@ -1147,6 +1172,8 @@ class MainActivity : AppCompatActivity() {
     /** Gets Android's local network permission for the page at [url], which failed without it, then loads it again. */
     private fun askForLocalNetwork(url: Uri) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return
+        // Failing again although it is allowed: once more could go on forever, so the page's error stays.
+        if (localNetworkReloaded && isGranted(Manifest.permission.ACCESS_LOCAL_NETWORK)) return
         localNetworkUrl = url.toString()
         if (askingForNotifications) return // asked once that is answered
         val permission = Manifest.permission.ACCESS_LOCAL_NETWORK
@@ -1165,7 +1192,68 @@ class MainActivity : AppCompatActivity() {
         val url = localNetworkUrl ?: return
         localNetworkUrl = null
         prefs.clearAsked(listOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
-        if (webViewAlive && webView.url == url) webView.reload()
+        if (!webViewAlive || webView.url != url) return
+        localNetworkReloaded = true
+        webView.reload()
+    }
+
+    // ----- A certificate WebView can't confirm (T6.25) -----
+
+    /** The host the main window is loading a page from, until that page shows. Set on WebView's network thread too. */
+    @Volatile private var loadingHost: String? = null
+
+    /** A page the main window didn't open for its certificate, and what [message] said so, until another page shows. */
+    private class Unopened(val url: String, val message: AppMessage)
+
+    private var unopened: Unopened? = null
+
+    /**
+     * Continues with a certificate the user accepted for this site before, asks about one of a private host, and
+     * blocks any other. Only the main window's own page ([isPage]) asks or says why it didn't open.
+     */
+    private fun answerCertificate(handler: SslErrorHandler, error: SslError, isPage: Boolean) {
+        val url = error.url.toUri()
+        val host = url.host.orEmpty()
+        val site = "$host:${if (url.port == -1) HTTPS_PORT else url.port}"
+        val fingerprint = error.certificate.x509Certificate?.let { certificate ->
+            MessageDigest.getInstance("SHA-256").digest(certificate.encoded).toHexString()
+        }
+        val answer = CertificateAnswer.of(host, fingerprint, prefs.acceptedCertificate(site))
+        if (answer == CertificateAnswer.CONTINUE) return handler.proceed()
+        if (!isPage || fingerprint == null || answer == CertificateAnswer.BLOCK) {
+            handler.cancel()
+            if (isPage) tellUnopened(error.url, getString(R.string.certificate_invalid), MessageTone.ERROR)
+            return
+        }
+        val decline = {
+            handler.cancel()
+            tellUnopened(error.url, getString(R.string.certificate_declined, host), MessageTone.INFO)
+        }
+        val explanation = if (answer == CertificateAnswer.ASK_AGAIN) {
+            listOf(getString(R.string.certificate_explain_changed), getString(R.string.certificate_trust))
+        } else {
+            listOf(getString(R.string.certificate_explain), getString(R.string.certificate_remembered))
+        }
+        askOverPage(R.drawable.ic_certificate, getString(R.string.certificate_title, host), explanation, R.string.action_cancel, decline) {
+            prefs.acceptCertificate(site, fingerprint)
+            handler.proceed()
+        }
+    }
+
+    /** Says that the page at [url] didn't open, with a way to try again. */
+    private fun tellUnopened(url: String, text: String, tone: MessageTone) {
+        loadingHost = null
+        loadingBar.finished()
+        pullLayout.isRefreshing = false
+        val message = AppMessage(text, tone, R.string.action_try_again) { if (webViewAlive) webView.loadUrl(url) }
+        unopened = Unopened(url, message)
+        tell(message)
+    }
+
+    /** Loads the page again, or the one that didn't open where there is none yet. */
+    private fun reload() {
+        val url = unopened?.url
+        if (url != null && webView.copyBackForwardList().size == 0) webView.loadUrl(url) else webView.reload()
     }
 
     // ----- Android permissions for a page (T6.5, android-permissions-security skill) -----
@@ -1192,22 +1280,35 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val labels = PermissionLabels.of(plan.ask)
-        val explanation = OptionRows.text(
-            this,
-            getString(labels.explanation, host, WebApp.profile.name),
-            com.google.android.material.R.attr.textAppearanceBodyMedium,
-            secondary = true,
-        )
-        permissionDialog?.cancel()
-        permissionDialog = MaterialAlertDialogBuilder(this)
-            .setIcon(labels.icon)
-            .setTitle(labels.title)
-            .setView(OptionDialogs.body(this, listOf(explanation)))
-            .setNegativeButton(R.string.action_not_now) { _, _ -> finish() }
-            .setPositiveButton(R.string.action_continue) { _, _ -> ask() }
-            .setOnCancelListener { finish() }
-            .setOnDismissListener { dialog -> if (permissionDialog === dialog) permissionDialog = null }
+        askOverPage(labels.icon, getString(labels.title), listOf(getString(labels.explanation, host, WebApp.profile.name)), R.string.action_not_now, finish, ask)
+    }
+
+    /**
+     * Asks [title] over the page, with [explanation] under it in paragraphs. Continue runs [onContinue]; the button
+     * [no], Back, selecting outside and another question taking this one's place run [onNo].
+     */
+    private fun askOverPage(@DrawableRes icon: Int, title: String, explanation: List<String>, @StringRes no: Int, onNo: () -> Unit, onContinue: () -> Unit) {
+        val paragraphs = explanation.map {
+            OptionRows.text(this, it, com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true)
+        }
+        questionDialog?.cancel()
+        questionDialog = MaterialAlertDialogBuilder(this)
+            .setIcon(icon)
+            .setTitle(title)
+            .setView(OptionDialogs.body(this, paragraphs))
+            .setNegativeButton(no) { _, _ -> onNo() }
+            .setPositiveButton(R.string.action_continue) { _, _ -> onContinue() }
+            .setOnCancelListener { onNo() }
+            .setOnDismissListener { dialog -> if (questionDialog === dialog) questionDialog = null }
             .show()
+            // A site's name is part of what is asked, so all of it shows; Material cuts a title off after a line or two.
+            .apply { findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.showAll() }
+    }
+
+    private fun TextView.showAll() {
+        isSingleLine = false
+        maxLines = Int.MAX_VALUE
+        ellipsize = null
     }
 
     /** Says [permissions] are off for this app, once per window each, with a way to its Settings page. */
@@ -1610,7 +1711,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun performKeyAction(action: KeyAction) {
         when (action) {
-            KeyAction.RELOAD -> webView.reload()
+            KeyAction.RELOAD -> reload()
             KeyAction.ZOOM_IN -> zoom(1)
             KeyAction.ZOOM_OUT -> zoom(-1)
             KeyAction.ZOOM_RESET -> zoom(0)
@@ -2080,6 +2181,7 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         /** How WebView names a load Android stopped for want of the local network permission (docs/BUILD_NOTES.md). */
         const val LOCAL_NETWORK_ERROR = "ERR_LOCAL_NETWORK_PERMISSION_MISSING"
+        const val HTTPS_PORT = 443
 
         /** Where camera photos and videos for file inputs go, in the cache (res/xml/shared_files.xml). */
         const val CAMERA_DIR = "camera"

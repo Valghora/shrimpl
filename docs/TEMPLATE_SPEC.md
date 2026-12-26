@@ -100,7 +100,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Its colors are those of the device's light or dark theme (the design standard, color.md, "Status"), also when that
     changes while it shows.
   - How long it shows follows R1.7 there: 4 seconds, or 10 with a button such as Undo, and later
-    where the user asked Android for more time to read or act. An error stays until its Dismiss is
+    where the user asked Android for more time to read or act. An error stays until its Dismiss, or its other button, is
     selected or until what failed is tried again, except "Fix the highlighted settings first", which
     the settings show too. One App options still shows as they close goes on over the page, and back with
     them when they open again.
@@ -114,10 +114,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - When its button goes with the keyboard focus on it, the focus goes back to the page, which stays where it was
     scrolled to, or to what had it in App options, not to the first link or control. The same goes for Discard and
     Rebuild (T5.13), and for the page as the "Hide this?" bar (T5.10) or full-screen video (T6.13) goes.
-  - Its button, if any, is in the color of the card's icon, as is its background under a pointer, a
-    press or keyboard focus. It is where Shrimpl's are (docs/SHRIMPL_SPEC.md R3.3): beside a text
+  - Its buttons are in the color of the card's icon, as is their background under a pointer, a
+    press or keyboard focus. They are where Shrimpl's are (docs/SHRIMPL_SPEC.md R3.3): one beside a text
     that takes at most two lines there, else in a row under it, its label ending 28 dp from the
-    card's end either way.
+    card's end either way. One that stays and has a button that acts has Dismiss before it, both under the text.
   - Screen readers hear it as it appears (a polite live region), an error with "Error" before it, as only
     its icon and color say so on screen.
   - The hint (T5.8) and the notice that Shrimpl is needed (T5.13) are the same card in the same place,
@@ -728,8 +728,28 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Turned down, the page's error stays, and a message says "Local network access is off", with
     Settings, once per window. Allowed in Android's settings, the page loads again as soon as the
     window is back.
+  - The app loads it again by itself once per window. If it fails for the same reason after that, its error stays.
   - Only the main window's own page asks. What a page on the internet requests from the local network,
     and a popup there, fail without a question until the permission is given.
+
+- T6.25 A site whose certificate WebView can't confirm, as routers and NAS devices often have.
+  - Only a private host asks (`PublicAddress.isPrivateHost`): an address that isn't public, a name without a dot, or
+    one under a domain reserved for private networks, such as `.local`, `.home.arpa` and `.lan`. Any other name stays
+    blocked, also one that leads to a private address, since whoever runs the network decides where names lead.
+  - The question is "Continue to 192.168.0.1?", with the whole host in it however long, Cancel and Continue. It
+    says "Android can't confirm which device answers at this address. That's usual for routers and servers at home.
+    Continue only on a network you trust." and "You won't be asked again unless the site's certificate changes."
+  - Continue is remembered for this certificate at this host and port (its SHA-256, in `SessionPrefs`), also after a new
+    build. With another certificate there it asks again and says so: "This site's certificate has changed since you
+    last continued. That's usual after an update or reset of the device. Otherwise another device may have taken its
+    place."
+  - After Cancel, Back or selecting outside, the page that was there stays, or an empty one, and an Info message (T3.5)
+    says "192.168.0.1 wasn't opened", with Try again. Without a page, reloading (T5.3, T5.12) tries again too.
+  - A site that stays blocked has an Error message: "This site's certificate isn't valid", with Dismiss and Try again.
+    Either message goes as another page shows.
+  - Only the main window's own page asks or says so. What a page loads from elsewhere, and a popup, get in only with a
+    certificate the user continued with before. Downloads Android makes (T6.3) from such a site fail, as Android's
+    download manager checks certificates itself.
 
 ## T7 Notifications (with `profile.allowNotifications`)
 

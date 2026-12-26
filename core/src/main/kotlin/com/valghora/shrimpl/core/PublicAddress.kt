@@ -33,4 +33,21 @@ object PublicAddress {
     fun isLocalNetwork(host: String, addresses: List<InetAddress>): Boolean =
         host.endsWith(".local", ignoreCase = true) ||
             addresses.any { !isPublic(it) && !it.isLoopbackAddress && !it.isAnyLocalAddress }
+
+    /**
+     * Whether [host], as an address has it, can only be on this device or a private network: an address that isn't
+     * public, or a name no public one can be. A name that merely leads to a private address isn't one, since whoever
+     * runs the network decides where names lead (docs/TEMPLATE_SPEC.md T6.25).
+     */
+    fun isPrivateHost(host: String): Boolean {
+        val name = host.removeSurrounding("[", "]").removeSuffix(".").lowercase()
+        if (':' in name || IPV4.matches(name)) return runCatching { !isPublic(InetAddress.getByName(name)) }.getOrDefault(false)
+        // A name of digits alone is an IPv4 address in another notation.
+        return name.any(Char::isLetter) && ('.' !in name || PRIVATE_DOMAINS.any(name::endsWith))
+    }
+
+    private val IPV4 = Regex("""((25[0-5]|2[0-4]\d|1?\d?\d)(\.(?!$)|$)){4}""")
+
+    /** Reserved for private networks (RFC 6762 with its appendix G, RFC 8375, ICANN's `.internal`), so no authority signs for them. */
+    private val PRIVATE_DOMAINS = listOf(".local", ".home.arpa", ".internal", ".intranet", ".private", ".corp", ".home", ".lan")
 }

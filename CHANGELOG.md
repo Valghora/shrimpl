@@ -19,6 +19,7 @@
 - Press Enter in a dialog to select Okay.
 - Press Enter in a dialog of an app's Settings to select Okay. Update your apps to get this.
 - Press the Menu key or Shift+F10 on an app in My Apps to open its menu.
+- Open routers and other devices at home whose certificate Android can't confirm, after a question. Update your apps to get this.
 
 ### Changed
 
@@ -124,6 +125,7 @@
 - An error in an app's Settings stays until you dismiss it, also after you close Settings. Update your apps to get this.
 - Esc closes the sheets that open from the bottom in small windows.
 - Screen readers say the hint on how to open an app's Settings. Update your apps to get this.
+- A site whose certificate isn't valid says so instead of staying empty. Update your apps to get this.
 
 ## 1.7.0
 

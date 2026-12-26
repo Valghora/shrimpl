@@ -30,7 +30,7 @@ enum class MessageTone(@param:DrawableRes val icon: Int) {
 
 /**
  * A short message (docs/TEMPLATE_SPEC.md T3.5): [text], and a button, if any, which runs [onAction]. It goes by itself
- * after a while, unless it [stays] until its button is selected, as an error does, and any goes when swiped left or right.
+ * after a while, unless it [stays] until a button is selected, as an error does, and any goes when swiped left or right.
  */
 class AppMessage(
     val text: String,
@@ -42,6 +42,9 @@ class AppMessage(
     /** The button's label; one that stays always has a button, Dismiss unless told otherwise. */
     @StringRes
     val action: Int? = action ?: R.string.action_dismiss.takeIf { stays }
+
+    /** Its buttons' labels, the one that acts last: Dismiss comes before the [action] of one that stays. */
+    val buttons: List<Int> = listOfNotNull(R.string.action_dismiss.takeIf { stays && this.action != it }, this.action)
 
     companion object {
         /** Some settings are wrong. App options highlights those, so this one goes by itself. */
@@ -174,17 +177,17 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         words.setTextColor(colors.content)
-        val button = message.action?.let { label ->
+        val buttons = message.buttons.map { label ->
             MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
                 setText(label)
                 // As wide as its label and padding, so every label ends the same distance from the card's end.
                 minWidth = 0
                 minimumWidth = 0
                 OptionRows.colorButton(this, colors.accent)
-                setOnClickListener { end(message, byButton = true) }
+                setOnClickListener { end(message, byButton = label == message.action) }
             }
         }
-        return MessageCard(colors.container, icon, words, button)
+        return MessageCard(colors.container, icon, words, buttons)
     }
 
     /** A message's background, its text, and its icon and button. */
@@ -205,43 +208,48 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
 
     /**
      * A message's card in the color [container], laid out as Shrimpl's notices and messages are (docs/SHRIMPL_SPEC.md
-     * R3.3): [button] beside [words] that take at most [MAX_LINES_BESIDE] lines there, else in a row of its own under
-     * them. Either way its label ends where the card's corner begins to curve.
+     * R3.3): one button beside [words] that take at most [MAX_LINES_BESIDE] lines there, else under them, as two are in
+     * a row. Two that don't fit a row stack, the last on top. The last label ends where the card's corner begins to curve.
      */
     private inner class MessageCard(
         @ColorInt container: Int,
         private val icon: View,
         private val words: TextView,
-        private val button: View?,
+        private val buttons: List<View>,
     ) : ViewGroup(context) {
         private val shape = MaterialShapeDrawable().apply { fillColor = ColorStateList.valueOf(container) }
 
-        /** Whether [button], if any, is beside [words] rather than under them. */
+        /** Whether the button, if any, is beside [words] rather than under them. */
         private var beside = true
+
+        /** Whether [buttons] under [words] share one row. */
+        private var inRow = true
 
         init {
             background = shape
-            // Takes the clicks its button doesn't, which would otherwise reach the page under it.
+            // Takes the clicks its buttons don't, which would otherwise reach the page under it.
             isClickable = true
             isFocusable = false
             words.setLineHeight(TypedValue.COMPLEX_UNIT_SP, LINE_SP)
             addView(icon, LayoutParams(dp(ICON_DP), dp(ICON_DP)))
             addView(words, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-            if (button != null) addView(button, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            buttons.forEach { addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)) }
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val width = MeasureSpec.getSize(widthMeasureSpec)
             icon.measure(exactly(dp(ICON_DP)), exactly(dp(ICON_DP)))
-            button?.measure(atMost(width - dp(SIDE_DP) - dp(BUTTON_END_DP)), UNBOUNDED)
-            val besideEnd = if (button == null) dp(SIDE_DP) else dp(BUTTON_END_DP) + button.measuredWidth + dp(GAP_DP)
+            val room = width - dp(SIDE_DP) - dp(BUTTON_END_DP)
+            buttons.forEach { it.measure(atMost(room), UNBOUNDED) }
+            inRow = buttons.sumOf { it.measuredWidth } + dp(BUTTON_GAP_DP) * (buttons.size - 1) <= room
+            val besideEnd = buttons.singleOrNull()?.let { dp(BUTTON_END_DP) + it.measuredWidth + dp(GAP_DP) } ?: dp(SIDE_DP)
             words.measure(atMost(width - dp(TEXT_START_DP) - besideEnd), UNBOUNDED)
-            beside = words.lineCount <= MAX_LINES_BESIDE
+            beside = buttons.size < 2 && words.lineCount <= MAX_LINES_BESIDE
             if (!beside) words.measure(atMost(width - dp(TEXT_START_DP) - dp(SIDE_DP)), UNBOUNDED)
             val height = when {
-                beside -> maxOf(dp(HEIGHT_DP), textHeight() + dp(VERTICAL_DP) * 2, (button?.measuredHeight ?: 0) + dp(BUTTON_VERTICAL_DP) * 2)
-                button == null -> textHeight() + dp(TEXT_TOP_DP) * 2
-                else -> buttonTop() + button.measuredHeight - labelInset() + dp(VERTICAL_DP)
+                beside -> maxOf(dp(HEIGHT_DP), textHeight() + dp(VERTICAL_DP) * 2, buttonsHeight() + dp(BUTTON_VERTICAL_DP) * 2)
+                buttons.isEmpty() -> textHeight() + dp(TEXT_TOP_DP) * 2
+                else -> buttonTop() + buttonsHeight() - labelInset() + dp(VERTICAL_DP)
             }
             // A pill with one line of text, at any text size.
             shape.setCornerSize(if (beside && words.lineCount == 1) height / 2f else dp(CORNER_DP).toFloat())
@@ -256,8 +264,15 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
             // The room the lines have over the font's own height goes below each, except the last.
             val leading = (words.lineHeight * words.lineCount - words.measuredHeight) / 2
             place(words, dp(TEXT_START_DP), if (beside) middle - words.measuredHeight / 2 else dp(TEXT_TOP_DP) + leading)
-            if (button != null) place(button, width - dp(BUTTON_END_DP) - button.measuredWidth, if (beside) middle - button.measuredHeight / 2 else buttonTop())
+            var end = width - dp(BUTTON_END_DP)
+            var buttonTop = if (beside) middle - buttonsHeight() / 2 else buttonTop()
+            buttons.asReversed().forEach { button ->
+                place(button, end - button.measuredWidth, buttonTop)
+                if (inRow) end -= button.measuredWidth + dp(BUTTON_GAP_DP) else buttonTop += button.measuredHeight
+            }
         }
+
+        private fun buttonsHeight() = if (inRow) buttons.maxOfOrNull { it.measuredHeight } ?: 0 else buttons.sumOf { it.measuredHeight }
 
         /** Puts [child] [start] from this card's start, whichever side that is on. */
         private fun place(child: View, start: Int, top: Int) {
@@ -270,7 +285,7 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
         /** Under the text: the label, not the touch area around it, is [VERTICAL_DP] from the text and the card's bottom. */
         private fun buttonTop() = dp(TEXT_TOP_DP) + textHeight() + dp(VERTICAL_DP) - labelInset()
 
-        private fun labelInset() = ((button?.measuredHeight ?: 0) - words.lineHeight) / 2
+        private fun labelInset() = ((buttons.firstOrNull()?.measuredHeight ?: 0) - words.lineHeight) / 2
 
         private fun dp(value: Int) = OptionRows.dp(context, value)
 
@@ -318,5 +333,8 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
 
         /** With the button's own 12 dp padding, its label ends 28 dp from the card's end. */
         private const val BUTTON_END_DP = 16
+
+        /** Between two buttons in a row: 40 dp between their labels. */
+        private const val BUTTON_GAP_DP = 16
     }
 }

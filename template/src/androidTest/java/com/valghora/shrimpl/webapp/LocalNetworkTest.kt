@@ -2,9 +2,12 @@ package com.valghora.shrimpl.webapp
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.core.net.toUri
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,6 +46,15 @@ class LocalNetworkTest {
 
                 page.reload()
                 assertFalse("Android asked again though it is allowed", answerPermissionPrompt("^allow$", 3_000))
+
+                // The same error again, though the network is allowed: the app loaded the page again once, and leaves it now.
+                page.js("window.stays = true")
+                scenario.onActivity { activity ->
+                    MainActivity::class.java.getDeclaredMethod("askForLocalNetwork", Uri::class.java).apply { isAccessible = true }
+                        .invoke(activity, "https://10.0.2.2:5037/".toUri())
+                }
+                Thread.sleep(3_000)
+                assertEquals("the page loaded again", "true", page.js("window.stays === true"))
             }
         }
 

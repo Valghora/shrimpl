@@ -83,6 +83,8 @@ verification metadata ("Dependency verification").
   hold ACCESS_LOCAL_NETWORK: a socket to another device times out, and a WebView's page fails at once with error -1 and
   the description `net::ERR_LOCAL_NETWORK_PERMISSION_MISSING`, which no constant names. The device's own addresses,
   127.0.0.1 included, need no permission, and once it is granted the next connection works without a restart.
+- **Certificates in WebView (2026-12-26).** Without `onReceivedSslError`, WebView cancels a load whose certificate it can't
+  confirm: the page stays blank, and `onReceivedError` isn't called.
 - **Desktop windowing.** Every app gets a caption bar; transparent caption appearance and
   caption-bar insets give the header color (T3). From API 36, `resizeableActivity` is ignored on
   displays of 600 dp and wider, and API 37 ignores orientation and aspect ratio limits on large
