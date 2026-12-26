@@ -22,6 +22,7 @@ device has none.
 | Status colors | `design_<status>_card`, `_card_text`, `_card_accent`, `_badge`, `_on_badge`, `_on_surface`. Info: `colorSecondaryContainer` and `colorOnSecondaryContainer` | |
 | Text | `textAppearanceTitleMedium` and the like from the theme, never a size | set the color by role: a text appearance has none |
 | A group of settings | a vertical `LinearLayout`, then `shapeGroup` after every change to its items | measure the controls first, and end every text of the group 24 before the widest |
+| Options | a vertical `LinearLayout` of rows with corners of 20 each and 8 between them, never `shapeGroup` | give each the radio button's class name and its checked state |
 | Sheet | `BottomSheetDialog`, `STATE_EXPANDED`, `skipCollapsed` | set the corners through the theme |
 | Dialog and popup | `MaterialAlertDialogBuilder`, its window's width set on show and on every resize | Material draws it in from its window's sides |
 | Menu | a `PopupWindow` or `ListPopupWindow` with a rounded background, elevation 8 and focusable | arrow keys and Esc work only if it is focusable |

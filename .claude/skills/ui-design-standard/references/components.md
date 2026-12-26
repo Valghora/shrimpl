@@ -1,10 +1,10 @@
 # Components: which one, and how it looks
 
 Sizes in dp. The labels are explained in `../SKILL.md`. Material 3's current components, unless a row says otherwise. Never
-one that Material marks as replaced (segmented buttons, for example: use connected button groups).
+one that Material marks as replaced (segmented buttons, for example: use [options](#options)).
 
 Contents: [Which component](#which-component) · [Which kind of message](#which-kind-of-message) · [Rows and tiles](#rows-and-tiles) ·
-[Settings](#settings) · [Text fields and search](#text-fields-and-search) · [Buttons](#buttons) ·
+[Settings](#settings) · [Options](#options) · [Text fields and search](#text-fields-and-search) · [Buttons](#buttons) ·
 [Sheets, popups and dialogs](#sheets-popups-and-dialogs) · [Menus](#menus) · [Notices and messages](#notices-and-messages) ·
 [Badges and status buttons](#badges-and-status-buttons) · [Progress](#progress) · [Choices of pictures](#choices-of-pictures) ·
 [Empty states](#empty-states)
@@ -17,7 +17,8 @@ Contents: [Which component](#which-component) · [Which kind of message](#which-
 | opens a thing, settings or a form | a page: over the list at S and M, beside it at L and XL | a dialog, a new window | Fixed |
 | turns something on or off, at once | a setting with a switch | a checkbox | Fixed |
 | picks one of a few known values | a setting with a menu | radio buttons in a dialog | Fixed |
-| picks one of two to five short words that change what is under them | a connected button group | tabs, segmented buttons | Default |
+| picks one of two to five options that decide what the page or the task is | option cards, one above the other ([Options](#options)) | a setting with a menu, a group of settings, radio buttons | Fixed |
+| picks one of two to five short words that change what is under them | option buttons, side by side ([Options](#options)) | tabs, segmented buttons, a connected button group | Fixed |
 | picks one of several pictures | a grid of choices with a ring | a menu | Fixed |
 | picks several of many | one-line items, 56 tall, with a picture of 32 and a checkbox at the end. "Select all" is one of its own, 12 over them | switches | Default |
 | types a value, or a few that belong together | a setting that opens a dialog | a field in the page | Default |
@@ -140,6 +141,40 @@ Without a status button the text ends 16 before "more".
 - A setting has no menu, so a right-click and a long-press on it do nothing. **Default.**
 - This button is Success where all is as it should be (up to date, allowed), Update where a newer version of the app is there, and Info only
   while nothing is known or asked for yet (not checked, not requested). **Fixed.**
+
+## Options
+
+**Fixed.** Two to five things of which the user picks one, all in view. Each stands on its own: **every option has the same corners all
+around, selected or not,** and 8 between it and the next. They are never joined like the items of a group, because a selected item in a
+group has the corners of its place there, which cut into its color.
+
+```text
+.-----------------------------------.
+| (icon)  Notebook                v |   selected: primaryContainer, name bold, a check at its end
+|         Pages in an order         |
+'-----------------------------------'   8 between options, corners 20 on every card
+.-----------------------------------.
+| (icon)  Board                     |   not selected: the color of an item, the check's place left empty
+|         Cards you can move        |
+'-----------------------------------'
+
+(  Day  ) (  Week  ) (  Month  )        side by side: pills, 48 tall, as wide as each other, 8 apart
+```
+
+| What | Option cards | Option buttons |
+|---|---|---|
+| For | options that need an icon or a line to tell them apart | one short word each |
+| Corners | `Item` | `Pill` |
+| Contents | those of a setting: an icon of 24 in `primary`, 16, the name in Title Medium, what it does in Body Medium. At least 72 tall | the word in Label Large, in the middle |
+| Selected | `color.md`, "Selection" | the same |
+| Heard as | a radio button in a group | the same |
+| Place | right under the title of the page, sheet or popup, 8 down, without a title of their own | over what they change, as wide as it |
+
+- **Options that act at once** (the steps of a task: "Back up" or "Restore") are the same cards, but none is ever selected. Each is a
+  button, with a chevron at its end if it opens another step.
+- **One option alone isn't shown.** There is nothing to pick.
+- **Not options:** a value of a setting (a menu), pictures ("Choices of pictures"), things to check off, and settings. The items of those
+  groups stay joined.
 
 ## Text fields and search
 

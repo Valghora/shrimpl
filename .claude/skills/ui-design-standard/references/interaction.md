@@ -84,7 +84,7 @@ whichever was opened first. **Fixed.**
 | Titles | page, section, sheet, popup and dialog titles are headings, an empty state's isn't. Sheets and popups have a pane title | Fixed |
 | An item with a switch or checkbox | one thing to hear: title, description, role and state | Fixed |
 | A choice | says that it is a drop-down list, and its value. The open menu says which is selected | Fixed |
-| One of several | radio button role, in a group | Fixed |
+| One of several, options too | radio button role, in a group. Options that act at once are buttons | Fixed |
 | An icon alone | named by its action, and by the thing when there are many: "Options for Kitchen" on a row, "More options" on Kitchen's own page | Fixed |
 | An icon beside words, a badge, a swatch | skipped. The thing's state says what the badge shows ("Update ready") | Fixed |
 | The selected row at L and XL | heard as selected | Fixed |

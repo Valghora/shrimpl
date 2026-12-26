@@ -45,6 +45,7 @@ setContent {
 | A pane's card | a `Surface` with `DesignShapes.Pane` on a `surfaceContainer` background | one composition with one pane or two, or saved state is lost on a resize |
 | Top bar | `LargeTitleBar`. Pass how far the page is scrolled at S and M, null at L and XL. `pageBarPadding` for a page | it is one height, so nothing in it moves. Wrap what you pass in `remember` |
 | Settings | `SettingItem`s in a `SettingGroup`, under a `SectionTitle` | count only the items that show, or the corners are wrong |
+| Options | `OptionCard`s in an `OptionGroup`. Side by side: `ToggleButton`s, 8 apart, with `ToggleButtonShapes(Pill, Pill, Pill)` | Material's own shapes change a button as it is pressed and selected, and those of a connected group differ by place |
 | Page column | `pageColumn`, inside a scroll area as wide as the pane | a width set after `fillMaxSize` on the same modifier doesn't shrink it |
 | Floating buttons | the scaffold's floating button slot, a `Row` or `Column` of `MainButton` and text buttons. Under it a box of the fade's height with `Modifier.buttonFade` | measure the buttons, and end the page's padding above the fade |
 | Sheet or popup | `SheetOrPopup` | keep what the user did above it. Material's sheet ignores Esc: close it on the key's release. A task that may not be left needs `dismissible = false` |

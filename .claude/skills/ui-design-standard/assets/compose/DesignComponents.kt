@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +51,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.offset
@@ -128,6 +131,59 @@ fun SettingItem(
             if (error != null) Text(error, style = MaterialTheme.typography.bodyMedium, color = Status.ERROR.onSurface)
         }
         if (trailing != null) Box(Modifier.onSizeChanged { widths?.set(key, it.width) }) { trailing() }
+    }
+}
+
+/** Two to five [OptionCard]s, of which the user picks one: apart from each other, not joined as a [SettingGroup]'s items are. */
+@Composable
+fun OptionGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Space.space8)) { content() }
+}
+
+/**
+ * One option of an [OptionGroup]: [icon], [title] and what it does, with a check while [selected]. [container] is one tone over
+ * what the group sits on.
+ *
+ * Invariant: the corners are the same all around, selected or not.
+ */
+@Composable
+fun OptionCard(
+    title: String,
+    icon: ImageVector,
+    check: ImageVector,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    summary: String? = null,
+    container: Color = MaterialTheme.colorScheme.surfaceContainer,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(DesignShapes.Item)
+            .background(if (selected) scheme.primaryContainer else container)
+            .selectable(selected, role = Role.RadioButton, onClick = onSelect)
+            .heightIn(min = Sizes.setting)
+            .padding(horizontal = Sizes.settingSide, vertical = Sizes.settingVertical),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = if (selected) scheme.onPrimaryContainer else scheme.primary)
+        Column(
+            Modifier.weight(1f).padding(start = Sizes.iconToText, end = Sizes.textToControl),
+            verticalArrangement = Arrangement.spacedBy(Sizes.titleToSummary),
+        ) {
+            val name = MaterialTheme.typography.titleMedium
+            Text(
+                title,
+                style = if (selected) name.copy(fontWeight = FontWeight.Bold) else name,
+                color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+            )
+            if (summary != null) {
+                Text(summary, style = MaterialTheme.typography.bodyMedium, color = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant)
+            }
+        }
+        // The check's place is kept, so selecting a card doesn't wrap its text anew.
+        Box(Modifier.size(Sizes.icon)) { if (selected) Icon(check, contentDescription = null, tint = scheme.onPrimaryContainer) }
     }
 }
 
