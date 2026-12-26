@@ -28,7 +28,8 @@ import org.junit.Assume.assumeTrue
 class SelfSignedSites : AutoCloseable {
     @Volatile var key: SigningKey = newKey()
 
-    private val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+    // By its number: Android's getLoopbackAddress() is the IPv6 one, which the proxy's address below isn't.
+    private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
 
     init {
         assumeTrue("this WebView takes no proxy", WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE))
