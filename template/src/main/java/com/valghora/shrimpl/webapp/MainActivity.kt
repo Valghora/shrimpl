@@ -18,6 +18,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
@@ -48,6 +49,7 @@ import android.webkit.ServiceWorkerController
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -231,6 +233,12 @@ class MainActivity : AppCompatActivity() {
     private val locationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { finishGeolocation() }
 
+    /** The address that failed for want of Android's local network permission (T6.24), until it loads again. */
+    private var localNetworkUrl: String? = null
+
+    private val localNetworkPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { finishLocalNetwork() }
+
     /** The dialog explaining a permission before Android asks again (T6.5), while it shows. */
     private var permissionDialog: AlertDialog? = null
 
@@ -371,6 +379,8 @@ class MainActivity : AppCompatActivity() {
         hiddenSinceStop = false
         untold?.let(::show)
         untold = null
+        // T6.24: the user may be back from allowing it in Android's settings.
+        loadFromLocalNetwork()
         optionsSender.fetch(prefs, ::applyAnswer)
         waitingSent = prefs.waiting
         optionsSender.findShrimpl { installed ->
@@ -823,6 +833,11 @@ class MainActivity : AppCompatActivity() {
             offerOptionsHint()
         }
 
+        /** The site is on the local network, which Android 17 keeps from an app without its permission (T6.24). */
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (request.isForMainFrame && LOCAL_NETWORK_ERROR in error.description) askForLocalNetwork(request.url)
+        }
+
         /** Removes and destroys the crashed WebView and recreates the activity (T6.7). */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             Log.w(WebApp.profile.appId, "Renderer gone (crashed=${detail.didCrash()}); recreating")
@@ -1121,6 +1136,31 @@ class MainActivity : AppCompatActivity() {
         callback.invoke(origin, hasLocationPermission(), false)
     }
 
+    // ----- A site on the local network (T6.24) -----
+
+    /** Gets Android's local network permission for the page at [url], which failed without it, then loads it again. */
+    private fun askForLocalNetwork(url: Uri) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return
+        localNetworkUrl = url.toString()
+        val permission = Manifest.permission.ACCESS_LOCAL_NETWORK
+        requestForPage(url.host.orEmpty(), listOf(permission), { localNetworkPermissionLauncher.launch(it.single()) }, ::finishLocalNetwork)
+    }
+
+    /** Android or the user has answered: the page loads again, or a message says why it can't. */
+    private fun finishLocalNetwork() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return
+        if (isGranted(Manifest.permission.ACCESS_LOCAL_NETWORK)) loadFromLocalNetwork() else showPermissionOff(listOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
+    }
+
+    /** Loads the page that failed for want of the permission again, once the app holds it and still shows that page. */
+    private fun loadFromLocalNetwork() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN || !isGranted(Manifest.permission.ACCESS_LOCAL_NETWORK)) return
+        val url = localNetworkUrl ?: return
+        localNetworkUrl = null
+        prefs.clearAsked(listOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
+        if (webViewAlive && webView.url == url) webView.reload()
+    }
+
     // ----- Android permissions for a page (T6.5, android-permissions-security skill) -----
 
     /**
@@ -1147,7 +1187,7 @@ class MainActivity : AppCompatActivity() {
         val labels = PermissionLabels.of(plan.ask)
         val explanation = OptionRows.text(
             this,
-            getString(if (labels.plural) R.string.permission_explain_many else R.string.permission_explain_one, host, WebApp.profile.name),
+            getString(labels.explanation, host, WebApp.profile.name),
             com.google.android.material.R.attr.textAppearanceBodyMedium,
             secondary = true,
         )
@@ -1171,17 +1211,23 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    /** The words and icon for a set of permissions: camera, microphone, both, or location. */
-    private enum class PermissionLabels(val title: Int, val off: Int, val icon: Int, val plural: Boolean) {
-        CAMERA(R.string.permission_title_camera, R.string.permission_off_camera, R.drawable.ic_permission_camera, false),
-        MICROPHONE(R.string.permission_title_microphone, R.string.permission_off_microphone, R.drawable.ic_permission_microphone, false),
+    /** The words and icon for a set of permissions: camera, microphone, both, location, or the local network. */
+    private enum class PermissionLabels(val title: Int, val off: Int, val icon: Int, val explanation: Int = R.string.permission_explain_one) {
+        CAMERA(R.string.permission_title_camera, R.string.permission_off_camera, R.drawable.ic_permission_camera),
+        MICROPHONE(R.string.permission_title_microphone, R.string.permission_off_microphone, R.drawable.ic_permission_microphone),
         CAMERA_MICROPHONE(
             R.string.permission_title_camera_microphone,
             R.string.permission_off_camera_microphone,
             R.drawable.ic_permission_camera,
-            true,
+            R.string.permission_explain_many,
         ),
-        LOCATION(R.string.permission_title_location, R.string.permission_off_location, R.drawable.ic_permission_location, false),
+        LOCATION(R.string.permission_title_location, R.string.permission_off_location, R.drawable.ic_permission_location),
+        LOCAL_NETWORK(
+            R.string.permission_title_local_network,
+            R.string.permission_off_local_network,
+            R.drawable.ic_permission_local_network,
+            R.string.permission_explain_local_network,
+        ),
         ;
 
         companion object {
@@ -1192,7 +1238,8 @@ class MainActivity : AppCompatActivity() {
                     camera && microphone -> CAMERA_MICROPHONE
                     camera -> CAMERA
                     microphone -> MICROPHONE
-                    else -> LOCATION
+                    permissions.any { it in LOCATION_PERMISSIONS } -> LOCATION
+                    else -> LOCAL_NETWORK
                 }
             }
         }
@@ -2023,6 +2070,9 @@ class MainActivity : AppCompatActivity() {
     private fun fail(@StringRes message: Int) = tell(AppMessage(getString(message), MessageTone.ERROR))
 
     private companion object {
+        /** How WebView names a load Android stopped for want of the local network permission (docs/BUILD_NOTES.md). */
+        const val LOCAL_NETWORK_ERROR = "ERR_LOCAL_NETWORK_PERMISSION_MISSING"
+
         /** Where camera photos and videos for file inputs go, in the cache (res/xml/shared_files.xml). */
         const val CAMERA_DIR = "camera"
         const val CAMERA_FILE_LIFETIME_MS = 24 * 60 * 60 * 1000L

@@ -73,6 +73,9 @@ class PageDriver(private val scenario: ActivityScenario<MainActivity>) {
         }
     }
 
+    /** Loads the page that shows again, as pulling to refresh does. */
+    fun reload() = instrumentation.runOnMainSync { webView.reload() }
+
     /**
      * Taps the middle of the element [selector] finds with touch events sent to the WebView, as a finger
      * would, and waits for the page to see the click. Scripts can't stand in for it where the page needs

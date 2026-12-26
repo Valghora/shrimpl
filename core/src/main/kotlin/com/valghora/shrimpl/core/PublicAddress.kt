@@ -24,4 +24,13 @@ object PublicAddress {
             else -> first and 0xFE != 0xFC
         }
     }
+
+    /**
+     * Whether [host], found at [addresses], is another device on the local network, which Android 17 keeps from an
+     * app without its permission (docs/SHRIMPL_SPEC.md R9.4). A `.local` name is one without an address: finding
+     * it takes the permission too.
+     */
+    fun isLocalNetwork(host: String, addresses: List<InetAddress>): Boolean =
+        host.endsWith(".local", ignoreCase = true) ||
+            addresses.any { !isPublic(it) && !it.isLoopbackAddress && !it.isAnyLocalAddress }
 }

@@ -79,6 +79,10 @@ verification metadata ("Dependency verification").
 - **WebView features.** webkit 1.18.0 has `USER_AGENT_METADATA`, `WEB_MESSAGE_LISTENER` and
   `DOCUMENT_START_SCRIPT`. Lint's RequiresFeature doesn't follow `a && b`, or early returns; nest
   the checks.
+- **The local network (2026-12-26).** Measured on the Android 17 emulator with an app that targets API 37 and doesn't
+  hold ACCESS_LOCAL_NETWORK: a socket to another device times out, and a WebView's page fails at once with error -1 and
+  the description `net::ERR_LOCAL_NETWORK_PERMISSION_MISSING`, which no constant names. The device's own addresses,
+  127.0.0.1 included, need no permission, and once it is granted the next connection works without a restart.
 - **Desktop windowing.** Every app gets a caption bar; transparent caption appearance and
   caption-bar insets give the header color (T3). From API 36, `resizeableActivity` is ignored on
   displays of 600 dp and wider, and API 37 ignores orientation and aspect ratio limits on large

@@ -21,6 +21,7 @@ import com.valghora.shrimpl.core.profile.AppIds
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.IconRecord
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,6 +88,12 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
 
     private var discovery: Job? = null
 
+    /** A search waits for the user's answer to Android's local network permission (R9.4), which the page then asks for. */
+    private val _askForLocalNetwork = MutableStateFlow(false)
+    val askForLocalNetwork: StateFlow<Boolean> = _askForLocalNetwork.asStateFlow()
+
+    private var localNetworkAnswer: CompletableDeferred<Boolean>? = null
+
     /** Updates the address as typed; a failed search starts over, since its error no longer applies. */
     fun setUrl(value: String) {
         _url.value = value
@@ -109,7 +116,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         discovery = viewModelScope.launch {
             var stage = SiteDiscovery.Stage.FETCHING_PAGE
             try {
-                val found = container.discovery.discover(_url.value) {
+                val found = container.discovery.discover(_url.value, ::localNetworkAllowed) {
                     stage = it
                     delay(pacer.remaining())
                     pacer.shown()
@@ -125,6 +132,26 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
                 _step.value = Step.Failed(stage, e.message.orEmpty())
             }
         }
+    }
+
+    private suspend fun localNetworkAllowed(): Boolean {
+        val answer = CompletableDeferred<Boolean>()
+        localNetworkAnswer = answer
+        _askForLocalNetwork.value = true
+        try {
+            return answer.await()
+        } finally {
+            _askForLocalNetwork.value = false
+        }
+    }
+
+    /** Android's question is on its way, so a page that is made again doesn't ask a second time. */
+    fun localNetworkAsked() {
+        _askForLocalNetwork.value = false
+    }
+
+    fun localNetworkAnswered(allowed: Boolean) {
+        localNetworkAnswer?.complete(allowed)
     }
 
     /** Stops the search and goes back to the address. */

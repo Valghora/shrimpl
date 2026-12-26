@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- R3.2: tells "no internet connection" apart from a site that can't be reached. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- R9.4: searching a site on the local network, asked for only then. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- The system installer path (R6.1). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />

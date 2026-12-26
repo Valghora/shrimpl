@@ -76,6 +76,7 @@ Shrimpl asks for as little as it can. It has no accounts, analytics or ads, and 
 
 - **Internet** (`INTERNET`): loading a site's page, web manifest and icons when you search for it, downloading ad blocking lists, and checking for Shrimpl updates.
 - **Network state** (`ACCESS_NETWORK_STATE`): showing the right message when a search fails, and waiting for a connection before refreshing ad blocking lists.
+- **Local network** (`ACCESS_LOCAL_NETWORK`, Android 17 and later): searching for a site on your own network, such as a NAS. Android asks, as "nearby devices", only when you search for one.
 - **Install apps** (`REQUEST_INSTALL_PACKAGES`): installing and updating your apps through Android's installer, which asks you to confirm each one. Android also asks you once to allow "Install unknown apps" for Shrimpl.
 - **Uninstall apps** (`REQUEST_DELETE_PACKAGES`): uninstalling an app you choose, after Android asks you to confirm.
 - **Notifications** (`POST_NOTIFICATIONS`): telling you when a new version of Shrimpl is available. Android asks before Shrimpl can show one.
@@ -87,6 +88,8 @@ Root installs ask your root manager (such as Magisk) for access when you choose 
 ### The apps Shrimpl builds
 
 Each app asks only for what its site needs, such as camera, microphone, location or notifications. Shrimpl suggests these when you create the app, and you can change them on the app's edit page. Android still asks you before an app uses any of them, and the site must ask too, as it would in a browser.
+
+From Android 17, an app whose site is on your own network, such as a NAS, asks for the local network (`ACCESS_LOCAL_NETWORK`, "nearby devices") when it opens. Other apps never ask for it.
 
 An app with Stay connected turned on also gets permission to run a foreground service (`FOREGROUND_SERVICE`, with its special use, microphone and camera types), so it keeps chats, calls and audio going while its window is hidden. It shows a notification while it runs.
 

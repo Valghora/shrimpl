@@ -194,10 +194,13 @@
     <string name="permission_title_location">Use your location?</string>
     <string name="permission_explain_one">%1$s wants it for this page. Android will ask whether %2$s may use it.</string>
     <string name="permission_explain_many">%1$s wants them for this page. Android will ask whether %2$s may use them.</string>
+    <string name="permission_title_local_network">Use your local network?</string>
+    <string name="permission_explain_local_network">%1$s is on your local network. Android will ask whether %2$s may use nearby devices.</string>
     <string name="permission_off_camera">Camera is off</string>
     <string name="permission_off_microphone">Microphone is off</string>
     <string name="permission_off_camera_microphone">Camera and microphone are off</string>
     <string name="permission_off_location">Location is off</string>
+    <string name="permission_off_local_network">Local network access is off</string>
     <string name="action_not_now">Not now</string>
     <string name="action_continue">Continue</string>
     <string name="action_settings">Settings</string>

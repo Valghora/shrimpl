@@ -484,6 +484,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     | no connection | "No internet connection" |
     | no answer in 15 s | "The site took too long to respond" |
     | a certificate problem | "The site's certificate is invalid" |
+    | on the local network, which Android keeps from Shrimpl (R9.4) | "This site is on your local network. Allow nearby devices for Shrimpl in Android's settings to search it." |
     | anything else | "The site couldn't be loaded" |
 
   - A 403 continues to the rendered pass, since bot protection often refuses plain requests but lets
@@ -815,6 +816,10 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   it is an error (400 or above).
 - R9.4 Network: HTTPS only (http is upgraded), 15 s per request, 5 MB per response (scripts have a
   20 MB budget, fetched four at a time without passing it), no cookies kept.
+  - From Android 17, a site on the local network (a private address, a name that leads to one, or a
+    `.local` name) needs ACCESS_LOCAL_NETWORK. Shrimpl asks for it once such a site is searched, and
+    never for another. Turned down, the search ends with R3.2's message, unless a VPN is on, which may
+    lead to the address without it. Retry asks again, as long as Android lets it.
 
 ## R10 Icons
 

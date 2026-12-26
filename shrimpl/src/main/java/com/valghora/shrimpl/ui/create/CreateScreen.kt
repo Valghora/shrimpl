@@ -1,6 +1,10 @@
 package com.valghora.shrimpl.ui.create
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -91,6 +95,15 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
     LaunchedEffect(Unit) {
         if (!opened) focus.hold()
         opened = true
+    }
+
+    val localNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), model::localNetworkAnswered)
+    LaunchedEffect(model) {
+        model.askForLocalNetwork.collect { ask ->
+            if (!ask || Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return@collect
+            model.localNetworkAsked()
+            localNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        }
     }
 
     val reviewing = step == CreateViewModel.Step.Review

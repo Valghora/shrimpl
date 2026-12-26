@@ -69,6 +69,7 @@
     <string name="search_offline">No internet connection</string>
     <string name="search_timeout">The site took too long to respond</string>
     <string name="search_certificate">The site\'s certificate is invalid</string>
+    <string name="search_local_network">This site is on your local network. Allow nearby devices for Shrimpl in Android\'s settings to search it.</string>
     <string name="search_not_loaded">The site couldn\'t be loaded</string>
     <string name="discovery_fetching">Loading the site</string>
     <string name="discovery_manifest">Consulting the manifest</string>

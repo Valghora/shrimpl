@@ -82,6 +82,8 @@
 
 ### Fixed
 
+- An app whose site is on your local network works on Android 17 once you allow nearby devices for it. Update your apps to get this.
+- Shrimpl can search for a website on your local network on Android 17 once you allow nearby devices for it.
 - Searching for a website with Enter no longer opens the tooltip of a button in the app list.
 - Tooltips of the buttons at the top open below them, clear of the window's title bar.
 - The address and search steps of a new app line up with its title.

@@ -131,7 +131,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   *Outside code:* `template/src/main/AndroidManifest.xml`.
 - T4.2 Features, all `required="false"`: type.pc, touchscreen, microphone, camera,
   camera.autofocus, location, location.gps. Permissions: INTERNET, POST_NOTIFICATIONS, RECORD_AUDIO,
-  MODIFY_AUDIO_SETTINGS, CAMERA, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, and for Stay connected
+  MODIFY_AUDIO_SETTINGS, CAMERA, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, ACCESS_LOCAL_NETWORK (T6.24, in every app), and for Stay connected
   (T8.5) FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE, FOREGROUND_SERVICE_MICROPHONE and
   FOREGROUND_SERVICE_CAMERA. Shrimpl's patcher removes those the profile doesn't enable
   (docs/SHRIMPL_SPEC.md R7.3, R8.2).
@@ -717,6 +717,17 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Accessibility services hear "Loading" once when it shows (a polite live region).
   - Esc stops a load in progress, as in a desktop browser (T5.3); when nothing is loading, Esc goes to
     the page.
+
+- T6.24 A site on the local network, such as a NAS. Android 17 keeps an app from other devices there
+  until the user allows it (ACCESS_LOCAL_NETWORK, in Android's Nearby devices group), the pages in
+  its WebView too. No other site's app ever asks.
+  - When the page in the main window fails for want of the permission, the app gets it in T6.5's three
+    steps, with "Use your local network?" as the question that explains, then loads the page again.
+  - Turned down, the page's error stays, and a message says "Local network access is off", with
+    Settings, once per window. Allowed in Android's settings, the page loads again as soon as the
+    window is back.
+  - Only the main window's own page asks. What a page on the internet requests from the local network,
+    and a popup there, fail without a question until the permission is given.
 
 ## T7 Notifications (with `profile.allowNotifications`)
 
