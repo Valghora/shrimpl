@@ -688,6 +688,10 @@ class BackupPageTest {
         await(string(R.string.backup_this_app))
         assertEquals("three rows", height, height(string(R.string.backup_this_app)), 1f)
         assertEquals("Cancel moved", cancel, cancel())
+        val choices = listOf(R.string.backup_this_app, R.string.backup_multiple_apps, R.string.backup_shrimpl).map {
+            compose.onNode(hasText(string(it)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        }
+        choices.zipWithNext().forEach { (one, next) -> assertEquals("the choices don't stand apart", 8f, (next.top - one.bottom) / compose.density.density, 1f) }
         click(string(R.string.action_cancel))
         compose.waitUntil(TIMEOUT_MS) { !exists(string(R.string.backup_this_app)) }
     }
@@ -775,6 +779,6 @@ class BackupPageTest {
         const val MIDWAY_MS = 100L
 
         /** Every step but the list, in a sheet (docs/WINDOW_SIZES.md). */
-        const val STEP_SHEET_HEIGHT = 407f
+        const val STEP_SHEET_HEIGHT = 417f
     }
 }

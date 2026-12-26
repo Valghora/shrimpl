@@ -17,11 +17,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -31,6 +30,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
@@ -77,6 +78,7 @@ import com.valghora.shrimpl.core.Spectrum
 import com.valghora.shrimpl.core.Swatches
 import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.DialogField
+import com.valghora.shrimpl.ui.common.OPTION_GAP
 import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlin.math.roundToInt
@@ -89,8 +91,8 @@ private enum class ColorTab(val label: Int) {
 }
 
 /**
- * The color dialog (docs/SHRIMPL_SPEC.md R3.3): Hues, Grid and Slider under a connected
- * button group, then the current and new colors, the hex field, and a reset button that sets [reset]
+ * The color dialog (docs/SHRIMPL_SPEC.md R3.3): Hues, Grid and Slider under three
+ * buttons, one of them selected, then the current and new colors, the hex field, and a reset button that sets [reset]
  * (the site's color; empty for the automatic choice [emptyLabel] names). All three tabs edit one
  * color, which the hex field shows. [onDone] gets the field's text, an empty or invalid one included:
  * the form checks it.
@@ -163,22 +165,17 @@ private fun parse(text: String): Hsv? = HexColor.normalize(text)?.let(Hsv::of)
 private fun swatchColor(hex: String?): Color? = hex?.let(HexColor::normalize)?.let { Color(it.toColorInt()) }
 
 /**
- * The tabs as a connected button group (Material 3's successor to segmented buttons): one choice,
- * each button at least 48 dp tall and read as a radio button.
+ * The tabs as buttons side by side: one choice, each at least 48 dp tall and read as a radio button. They stand apart
+ * with the same corners, selected or not, unlike Material's connected button group (docs/DEVIATIONS.md).
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TabGroup(selected: ColorTab, onSelect: (ColorTab) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(OPTION_GAP)) {
         ColorTab.entries.forEach { tab ->
             ToggleButton(
                 checked = tab == selected,
                 onCheckedChange = { onSelect(tab) },
-                shapes = when (tab.ordinal) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    ColorTab.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
+                shapes = ToggleButtonShapes(AppShapes.Control, AppShapes.Control, AppShapes.Control),
                 modifier = Modifier.weight(1f).heightIn(min = TOUCH).semantics { role = Role.RadioButton },
                 contentPadding = PaddingValues(horizontal = TAB_PADDING),
             ) {
@@ -187,6 +184,7 @@ private fun TabGroup(selected: ColorTab, onSelect: (ColorTab) -> Unit) {
                 val style = LocalTextStyle.current
                 Text(
                     stringResource(tab.label),
+                    fontWeight = if (tab == selected) FontWeight.Bold else null,
                     maxLines = 1,
                     softWrap = false,
                     autoSize = TextAutoSize.StepBased(minFontSize = MIN_TAB_TEXT, maxFontSize = style.fontSize),

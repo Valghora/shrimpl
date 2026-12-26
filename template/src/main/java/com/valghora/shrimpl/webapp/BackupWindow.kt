@@ -75,7 +75,7 @@ sealed interface BackupStep {
 }
 
 /**
- * Back up or restore (docs/TEMPLATE_SPEC.md T5.14): a step at a time, each two or three rows to choose
+ * Back up or restore (docs/TEMPLATE_SPEC.md T5.14): a step at a time, each two or three cards to choose
  * from, in a bottom sheet where App options fills the window and in a popup elsewhere. Every step has the same
  * height, that of the tallest at this width and text size (docs/WINDOW_SIZES.md). The steps slide as App options'
  * pages do ([PageSlide]), over Cancel and the sheet's handle, which stay. [onDismiss] runs once it closed.
@@ -249,7 +249,7 @@ class BackupWindow(private val context: Context, private val actions: BackupActi
         )
         addView(OptionRows.ItemGroup(context).apply {
             rows.forEach(::addView)
-            OptionRows.shapeItems(this, ITEMS)
+            OptionRows.shapeItems(this, ITEMS, options = true)
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             setMargins(side, 0, side, 0)
         })
@@ -325,7 +325,7 @@ class BackupWindow(private val context: Context, private val actions: BackupActi
         val ITEMS = com.google.android.material.R.attr.colorSurfaceContainerHigh
 
         /** The popup's least height, which every step fits at the usual text size. */
-        const val POPUP_HEIGHT_DP = 383
+        const val POPUP_HEIGHT_DP = 393
         const val POPUP_WIDTH_DP = 480
         const val POPUP_BOTTOM_DP = 24
 

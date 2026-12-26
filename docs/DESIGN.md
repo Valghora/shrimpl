@@ -67,7 +67,7 @@ Under 480 tall all of them are sheets.
 | Replace the signing key? | asks | Cancel, Replace key | R5 | `SettingsScreen` in `SettingsScreen.kt` |
 | Back up your signing key, after the first app | offers | Not now, Back up now | R5 | `CreateScreen` in `CreateScreen.kt` |
 | A text value, domains, window size | edits, 560 wide | Cancel, Okay | R3.3 | `TextDialog` in `SettingsItems.kt`; `DomainsDialog` in `DomainsDialog.kt`; `SizeDialog` in `ProfileFormFields.kt` |
-| Color | edits: Hues, Grid and Slider in a connected button group | Cancel, Okay | R10.1 | `ColorDialog` in `ColorDialog.kt` |
+| Color | edits: Hues, Grid and Slider as option buttons | Cancel, Okay | R10.1 | `ColorDialog` in `ColorDialog.kt` |
 | Hidden elements | a list | Show all again, Done | R3.3 | `HiddenElementsDialog` in `HiddenElementsItem.kt` |
 
 | Menu | Opens with | Items, in order | Spec | In the code |
@@ -82,7 +82,7 @@ Under 480 tall all of them are sheets.
 |---|---|---|---|---|---|
 | Settings | fills the window, its categories first | popup, 720 x 480 | popup, 1040 x 720, categories 328 beside one category | T5.8 | `AppOptionsPanel` in `AppOptionsPanel.kt` |
 | Its bottom end | Discard, Rebuild, while changes wait | the same | the same, at the end of the category's card | T5.13 | the same |
-| Backup or restore | sheet | popup, 480 x 383 | the same | T5.14 | `sheet` in `BackupWindow.kt`; `popup` in `BackupWindow.kt` |
+| Backup or restore | sheet | popup, 480 x 393 | the same | T5.14 | `sheet` in `BackupWindow.kt`; `popup` in `BackupWindow.kt` |
 | A setting's dialog | 24 from the window's sides | 560 wide | the same | T5.8 | `dialog` in `OptionDialogs.kt` |
 
 | What | Where, at every size | Spec | In the code |
@@ -134,8 +134,6 @@ The standard's options (the skill's `references/components.md`, "Options"), and 
 | Theme, Badge theme, Method, Site layout, Header color, Ad blocking and the like | a setting with a menu | a check in the menu |
 | App icon, a web app's icon | pictures with a ring | the ring |
 | Apps to back up or restore | a list to check off, joined | checkboxes |
-
-Derived: the height of a backup step's popup grows from 383 to 393, for the wider gaps of three options.
 
 ### Badge themes
 
@@ -252,6 +250,7 @@ sees that the number is in a table, not that it is the right one in that place. 
 | `areaOutlineSide` | 10 | `FOCUS_SIDE` in `Sheets.kt` |
 | `areaOutlineRoom` | 6 | `FOCUS_ROOM` in `Sheets.kt` |
 | `areaOutlineCorner` | 26 | `FOCUS_CORNER` in `Sheets.kt` |
+| `space8` | 8 | `OPTION_GAP` in `SettingsItems.kt`; `OPTION_GAP_DP` in `OptionRows.kt` |
 | `itemGap` | 3 | `ITEM_GAP` in `SettingsItems.kt`; `ITEM_GAP_DP` in `OptionRows.kt` |
 | `textToControl` | 24 | `TEXT_GAP` in `SettingsItems.kt`; `TEXT_GAP_DP` in `OptionRows.kt` |
 | `card` | 56 | `MIN_HEIGHT` in `ToneCard.kt`; `HEIGHT_DP` in `webapp/MessageCard.kt` |
@@ -295,7 +294,7 @@ Shrimpl's own values:
 | Corners where items meet | 4 | `ItemInnerRadius` in `theme/Shapes.kt`; `INNER_RADIUS_DP` in `OptionRows.kt` |
 | List of apps to back up or restore: sheet, at most | 600 | `LIST_SHEET_HEIGHT` in `BackupPage.kt` |
 | The same as a popup | 520 | `LIST_POPUP_HEIGHT` in `BackupPage.kt` |
-| Every other step of a backup, as a popup | 383 | `STEP_POPUP_HEIGHT` in `BackupPage.kt`; `POPUP_HEIGHT_DP` in `BackupWindow.kt` |
+| Every other step of a backup, as a popup | 393 | `STEP_POPUP_HEIGHT` in `BackupPage.kt`; `POPUP_HEIGHT_DP` in `BackupWindow.kt` |
 | Web apps' settings, one page: width | 720 | `ONE_PAGE_WIDTH_DP` in `AppOptionsPanel.kt` |
 | Its height | 480 | `ONE_PAGE_HEIGHT_DP` in `AppOptionsPanel.kt` |
 | Web apps' settings, two panes: width | 1040 | `TWO_PANE_WIDTH_DP` in `AppOptionsPanel.kt` |
@@ -351,8 +350,4 @@ Colors of statuses, in the standard's order of shades:
 
 Decided, but not built. A row goes in the commit that makes the code follow. The check above insists on it for values with a name.
 
-| What | Decided | Now | Where, and what changes with it |
-|---|---|---|---|
-| Options apart, the same corners on each | option buttons in the color dialog | a connected button group | the tabs in `ColorDialog.kt`; R3.3 |
-| The same | option cards in Backup or restore | rows joined as a group, 3 apart | the steps in `BackupPage.kt` and `BackupWindow.kt`; both popups' heights (383 to 393), docs/WINDOW_SIZES.md, R11.12, T5.14 |
-| The same | the categories of a web app's Settings from 1200 as separate cards | rows joined as a group, 3 apart | the categories in `AppOptionsPanel.kt`; T5.8 |
+Nothing now.

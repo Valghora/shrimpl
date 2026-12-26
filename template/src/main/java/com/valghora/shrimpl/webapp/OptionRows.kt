@@ -128,6 +128,9 @@ internal object OptionRows {
     private const val INNER_RADIUS_DP = 4
     private const val ITEM_GAP_DP = 3
 
+    /** Between options, of which one is picked: cards of their own (docs/DESIGN.md, "Where the user picks one of a few"). */
+    private const val OPTION_GAP_DP = 8
+
     /** How far dimmed a row that can't be selected is, as Shrimpl's. */
     private const val DISABLED_ALPHA = 0.38f
 
@@ -204,14 +207,17 @@ internal object OptionRows {
         }
     }
 
-    /** Rounds [group]'s items as one group, with the gap between them. */
-    fun shapeItems(group: ViewGroup, @AttrRes itemColor: Int) {
+    /**
+     * Rounds [group]'s items as one group, with the gap between them; as [options] each is a card of its own, with the
+     * same corners all around.
+     */
+    fun shapeItems(group: ViewGroup, @AttrRes itemColor: Int, options: Boolean = false) {
         val items = group.children.toList()
         items.forEachIndexed { index, item ->
-            item.background = itemShape(group.context, itemColor, first = index == 0, last = index == items.lastIndex)
+            item.background = itemShape(group.context, itemColor, first = options || index == 0, last = options || index == items.lastIndex)
             // The item's ripple stays inside its rounded shape.
             item.clipToOutline = true
-            (item.layoutParams as ViewGroup.MarginLayoutParams).topMargin = if (index > 0) dp(group.context, ITEM_GAP_DP) else 0
+            (item.layoutParams as ViewGroup.MarginLayoutParams).topMargin = if (index > 0) dp(group.context, if (options) OPTION_GAP_DP else ITEM_GAP_DP) else 0
         }
     }
 

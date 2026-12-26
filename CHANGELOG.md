@@ -33,6 +33,7 @@
 - A file one of your apps saves shows a message with Open while the app is on screen. Update your apps to get this.
 - Show all again on an app's edit page shows every hidden element at once, with Undo.
 - What goes wrong while you pick a custom icon is said right where you pick it.
+- Hues, Grid and Slider in the color dialog are separate buttons.
 - Errors have a new icon, an octagon with a cross.
 - The icon of notices that ask for caution has rounded corners.
 - Many of Shrimpl's icons have Material's current shapes.

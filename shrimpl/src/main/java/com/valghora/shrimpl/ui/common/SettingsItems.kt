@@ -75,6 +75,9 @@ import com.valghora.shrimpl.ui.theme.AppShapes
 /** The gap between items in a group. */
 internal val ITEM_GAP = 3.dp
 
+/** The gap between options to pick one of, which stand apart (docs/DESIGN.md, "Where the user picks one of a few"). */
+internal val OPTION_GAP = 8.dp
+
 /**
  * A section's wrap line (R3.3): its items report the width of what they show at their end, and every
  * item's text wraps [TEXT_GAP] before the widest of them, so descriptions keep clear of values and
