@@ -175,23 +175,26 @@ verification metadata ("Dependency verification").
 - **WebView drops a scale set too early.** `setInitialScale` while the page is still laying out the scale
   before it does nothing, so a web app applies one zoom at a time (docs/TEMPLATE_SPEC.md T5.7; found on
   the emulator, 2026-12-17).
-- **Plugins and site windows, tried with a throwaway app** on an Android 16 emulator and the owner's Pixel 11 Pro with
-  Android 17 (2026-12-26). Everything about pages is from the Pixel, with windows that filled its screen: WebView doesn't
-  start on an emulator without hardware support, so its windows were empty. Pages in windows on a desktop, sites kept
-  apart on Android 16, the default size of a window and a Googlebook are still to be tried.
+- **Plugins and site windows, tried with a throwaway app** on the owner's Pixel 11 Pro with Android 17, and on GitHub's
+  emulators with Android 16 (a tablet, WebView 133) and Android 17's desktop image (WebView 149) (2026-12-26). WebView
+  doesn't start on an emulator without hardware support, so pages need GitHub's. A Googlebook is still to be tried.
   - *Several sites in one process,* each with its own WebView profile (WebView 159). At one and the same address they
     kept their storage, cookies and databases apart, also from a WebView in the app's main process,
     and a popup given the profile of its site had that site's data. `deleteProfile` returned true at the process's next
     start and the profile was off the list. The files on disk weren't looked at. Each site's service worker was fetched
-    through its own profile's client, but what the workers keep wasn't compared.
+    through its own profile's client. On both emulators, four sites at one address also kept what their service workers
+    store and their HTTP caches apart, on the desktop with all four windows visible.
   - *Crashes.* With eight real sites open, a crashed page took down its own window's page only. A crash of the process
     closed all site windows, and the app's main process stayed up. Android brings back only a window that had been stopped
-    before, so on a desktop those on screen are gone (`ActivityRecord`).
+    before, so on a desktop those on screen are gone (`ActivityRecord`): four visible windows all closed, and only the
+    main process's window was left.
   - *Memory.* Eight real sites took about 0.8 GB more of the device's free memory than none, which includes the pages'
     own processes, and the site process itself 170 to 340 MB. That is one run on a phone, with seven of the windows
-    covered and without ad blocking.
-  - *A frozen plugin* (the Android 16 emulator). Once a full screen of another app covers the caller for a while, Android freezes a plugin app too, even with
-    its provider connection held. A call to it then ends its process (`unstable content provider`). Without a call it
+    covered and without ad blocking. On the desktop, four real sites in visible windows took about 340 MB (PSS): the site
+    process 116 MB, their pages' processes 37 to 64 MB each.
+  - *A frozen plugin.* Once a full screen of another app covered the caller for about a minute, the Android 16 emulator
+    froze a plugin app too, even with its provider connection held. The desktop didn't in four minutes, and the
+    plugin's work went on there. A call to a frozen plugin ends its process (`unstable content provider`). Without a call it
     lives on, and carries on with its work when the caller is visible again. Android's install question is a dialog,
     so the plugin keeps working behind it. On the Pixel the caller was covered for 11 seconds at most and nothing froze:
     Android waits about 70 seconds there (`ActivityManagerConstants`, `config_defaultFreezerDebounceTimeout`).
@@ -205,15 +208,22 @@ verification metadata ("Dependency verification").
   - *The desktop's taskbar and title bar* (Android 17's own, on an emulator with desktop windowing). A Googlebook groups
     an app's windows under one icon too, and a click there shows them all (Google's help, "Customize your Taskbar on your
     Googlebook"). The taskbar shows one icon per app, not per window: `TaskbarRecentAppsController` keeps one task per
-    package, with the flag `enable_multi_instance_menu_taskbar`, on since Android 16. Four sites had one icon, that of
-    one of the sites, and which one changed. A click brought up that site only. With
-    `PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI` its menu also has New Window and Manage Windows, which shows a picture
-    of each window without a name. Close in that menu ends every window of the app (`CloseAppTaskbarShortcut`), and New
-    Window opens what the icon itself opens, not the site (`NewWindowTaskbarShortcut`). The title bar shows the app's name and the icon in its manifest
-    (`WindowDecorTaskResourceLoaderImpl`), so `TaskDescription` changes neither. An app can draw beside
-    them in the bar, as web apps color it (`APPEARANCE_TRANSPARENT_CAPTION_BAR_BACKGROUND`).
+    package, with the flag `enable_multi_instance_menu_taskbar`, on since Android 16. Four sites had one icon, the app's
+    or that of one of the sites, and which one changed. With several windows open, a click shows a picture of each, the
+    app's own included, without names or icons. On an earlier image it brought up one site only. With
+    `PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI` its menu also has New Window, which opens what the icon itself opens,
+    not the site (`NewWindowTaskbarShortcut`). The pictures come without that property too. Close in that menu ends every
+    window of the app (`CloseAppTaskbarShortcut`).
+  - *The site in the title bar.* Android's part of the bar has the app's name, or only its icon where the bar is
+    transparent, from the manifest (`WindowDecorTaskResourceLoaderImpl`), so `TaskDescription` changes neither. An app can
+    draw beside it, as web apps color it (`APPEARANCE_TRANSPARENT_CAPTION_BAR_BACKGROUND`): a site's icon and name fit
+    there in light and dark, at 1000 and 600 dp. `WindowInsets.getBoundingRects` gives Android's parts, first none and
+    some seconds later the real ones. After a resize they come before the view has its new width, so measure with the
+    window's (`currentWindowMetrics`). The view's old width put the name out of sight.
+  - *A window's size.* A site window opened from the app without a size got 1000 x 700 dp, the default size in its
+    manifest, and one with launch bounds got those (600 x 800 dp).
   - *One app, several windows.* `TaskDescription` gives each its own icon in Recents, but not its own name: the
-    launcher shows the label from the manifest. Notifications with a tag per site
+    launcher shows the label from the manifest, on the phone and on the desktop. Notifications with a tag per site
     stay apart, and each opened its own site's window. Android groups them under the app's name, unless each site has a
     notification group of its own (the Pixel).
 
