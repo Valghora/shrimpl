@@ -149,6 +149,11 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T4.5 Multi-window: with `profile.enableMultiWindow` the launch mode is `singleInstancePerTask`,
   `PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI` is true, and NEW_WINDOW starts `MainActivity` with
   `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_MULTIPLE_TASK` at the start URL. Otherwise `singleTask`.
+- T4.6 A label for web apps: `MainActivity` has an intent filter with the action
+  `com.valghora.shrimpl.action.WEB_APP` and no category. Nothing starts it. With it a Shrimpl that may
+  not see every app with a launcher icon can still ask Android for web apps alone. Shrimpl finds them by
+  their launcher icon for now (docs/SHRIMPL_SPEC.md R2.2, R11.6), since older ones don't have the label.
+  *Outside code:* `template/src/main/AndroidManifest.xml`.
 
 ## T5 Input
 

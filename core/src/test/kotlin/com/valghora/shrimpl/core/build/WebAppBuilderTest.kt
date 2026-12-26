@@ -182,6 +182,15 @@ class WebAppBuilderTest {
         assertTrue(info.features.containsAll(listOf("android.hardware.microphone", "android.hardware.camera")))
     }
 
+    /** docs/TEMPLATE_SPEC.md T4.6: the label is in every web app, unchanged by the patcher, and opens nothing. */
+    @Test
+    fun aWebAppCarriesTheLabelShrimplFindsItBy() {
+        val tree = TemplateFixture.aapt2("dump", "xmltree", "--file", WebAppBuilder.Paths.MANIFEST, build().apk.path) ?: return
+        val filters = tree.split("E: intent-filter").drop(1).map { it.substringBefore("E: layout") }
+        val label = filters.single { "\"com.valghora.shrimpl.action.WEB_APP\"" in it }
+        assertFalse("no category, so no implicit intent opens the app through it", "E: category" in label)
+    }
+
     @Test
     fun aapt2BadgingShowsTheWebApp() {
         val apk = build().apk
