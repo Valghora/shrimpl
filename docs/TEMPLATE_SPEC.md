@@ -722,7 +722,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   until the user allows it (ACCESS_LOCAL_NETWORK, in Android's Nearby devices group), the pages in
   its WebView too. No other site's app ever asks.
   - When the page in the main window fails for want of the permission, the app gets it in T6.5's three
-    steps, with "Use your local network?" as the question that explains, then loads the page again.
+    steps, with "Use your local network?" as the question that explains, then loads the page again. On
+    a fresh launch it asks after T7.5's question is answered, since Android turns down a second one meanwhile.
   - Turned down, the page's error stays, and a message says "Local network access is off", with
     Settings, once per window. Allowed in Android's settings, the page loads again as soon as the
     window is back.

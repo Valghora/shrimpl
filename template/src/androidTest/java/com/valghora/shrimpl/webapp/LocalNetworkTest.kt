@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.webapp
 
 import android.Manifest
+import android.content.pm.PackageManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,10 +24,11 @@ class LocalNetworkTest {
     @Test
     fun theAppAsksForTheNetworkExplainsAfterARefusalAndLoadsThePageAgain() =
         withProfile(WebApp.profile.copy(startUrl = "https://10.0.2.2:5037/")) {
-            // The notification prompt of a fresh launch (T7.5) would come together with this one.
-            InstrumentationRegistry.getInstrumentation().uiAutomation
-                .grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+            // A fresh launch asks for notifications first (T7.5), unless an earlier test was allowed them.
+            val asksForNotifications =
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                if (asksForNotifications) assertTrue("Android didn't ask for notifications", answerPermissionPrompt("^allow$"))
                 assertTrue("Android didn't ask for the local network", answerPermissionPrompt("^don.t allow$", 20_000))
                 val off = context.getString(R.string.permission_off_local_network)
                 assertTrue("no message said the local network is off", awaitText(off))

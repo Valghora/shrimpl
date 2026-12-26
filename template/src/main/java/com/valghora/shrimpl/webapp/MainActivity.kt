@@ -267,8 +267,14 @@ class MainActivity : AppCompatActivity() {
         runOnUiThread { if (!isDestroyed) done(result) }
     }
 
+    /** Android's notification question is open (T7.5). It turns down any other asked meanwhile, as if the user had. */
+    private var askingForNotifications = false
+
     private val notificationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            askingForNotifications = false
+            localNetworkUrl?.toUri()?.let(::askForLocalNetwork)
+        }
 
     // ----- Lifecycle -----
 
@@ -1142,6 +1148,7 @@ class MainActivity : AppCompatActivity() {
     private fun askForLocalNetwork(url: Uri) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return
         localNetworkUrl = url.toString()
+        if (askingForNotifications) return // asked once that is answered
         val permission = Manifest.permission.ACCESS_LOCAL_NETWORK
         requestForPage(url.host.orEmpty(), listOf(permission), { localNetworkPermissionLauncher.launch(it.single()) }, ::finishLocalNetwork)
     }
@@ -1326,6 +1333,7 @@ class MainActivity : AppCompatActivity() {
     /** Asks for POST_NOTIFICATIONS on a fresh launch when it isn't granted (T7.5). */
     private fun requestNotificationPermissionIfNeeded() {
         if (!isGranted(Manifest.permission.POST_NOTIFICATIONS)) {
+            askingForNotifications = true
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
