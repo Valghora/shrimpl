@@ -56,7 +56,8 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
      where long-press has one, keyboard shortcuts listed in the Keyboard Shortcuts Helper;
    - current Material 3 components only: check Material's current guidance before proposing or
      mocking one, and never offer a component it marks as replaced or no longer recommended (such as
-     segmented buttons, replaced by connected button groups); use its successor.
+     segmented buttons); use its successor, or what the design standard has in its place (its "Options").
+     Shrimpl's own departures from Material are in `docs/DEVIATIONS.md`.
 3. **No suppressions.** No Kotlin `@Suppress`, no `@SuppressLint` (the single exception:
    `SetJavaScriptEnabled` on the template's `applyWebSettings`), no lint baselines, disabled checks,
    lowered thresholds, or deleted or weakened tests. Lint reports 0 errors. After three failed fix

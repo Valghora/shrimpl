@@ -107,8 +107,8 @@ The sizes of sheets, popups, dialogs and cards are in `components.md`, those of 
 
 | Role | Corners | Used for |
 |---|---|---|
-| `Pill` | fully round | every button with a container, every text field (passwords too), a list row's highlight (36 at most), a card with one line, badges, swatches, round pictures |
-| `Item` | 20 | a setting on its own, a tile, a card in a sheet |
+| `Pill` | fully round | every button with a container, options side by side too, every text field (passwords too), a list row's highlight (36 at most), a card with one line, badges, swatches, round pictures |
+| `Item` | 20 | a setting on its own, a tile, a card in a sheet, an option card |
 | `inGroup` | 20 outside, 4 where items meet | the items of a group |
 | `Card` | 28 | a notice or message of more than one line, a bar that floats like one |
 | `Surface` | 28 | bottom sheets (their upper corners), popups, dialogs |
@@ -120,6 +120,8 @@ The sizes of sheets, popups, dialogs and cards are in `components.md`, those of 
 How the items of a group meet: the first is round at the top, the last at the bottom, those between have 4 on every corner, and
 one alone is round all around. They stand 3 apart, and there is no line between them. When an item comes or goes, the others take
 the corners of their new place.
+
+**Options aren't a group.** Where the user picks one of a few, every option has the same corners all around (`components.md`, "Options").
 
 Why a card is a pill with one line and 28 with more: 28 is half its height of 56, so the ends look alike in both.
 

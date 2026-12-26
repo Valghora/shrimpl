@@ -114,7 +114,7 @@ dark. For each line answer yes, no or doesn't apply, with where you looked.
 11. The status colors only for a status, each with its icon or, on a setting's status button, with the state in words on it or beside it. Nothing
     is told by color alone.
 12. Every gap is on the scale, or has a value of its own in one of the tables.
-13. Every corner is a role's.
+13. Every corner is a role's. Options have the same corners all around, selected or not.
 14. Every text has a style from the table, and none has its own size or weight. Bold only for what is selected.
 15. Icons are filled, 24 (18 in a button with a label), and mean what the table says.
 

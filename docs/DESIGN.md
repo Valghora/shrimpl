@@ -121,6 +121,20 @@ An update of a web app is Success, as the standard has it for the user's own thi
 The selected app is marked by 8 % of `onSurface` on a row, so that the colored button on it stays visible, and by
 `surfaceContainerHighest` on a tile. Categories and icons are marked as the standard says.
 
+### Where the user picks one of a few
+
+The standard's options (the skill's `references/components.md`, "Options"), and what isn't one.
+
+| Where | Is | Selected |
+|---|---|---|
+| Color dialog: Hues, Grid, Slider | option buttons | yes |
+| Backup or restore, in Shrimpl and in web apps: every step with two or three rows | option cards that act at once | no, each opens the next step or starts |
+| Theme, Badge theme, Method, Site layout, Header color, Ad blocking and the like | a setting with a menu | a check in the menu |
+| App icon, a web app's icon | pictures with a ring | the ring |
+| Apps to back up or restore | a list to check off, joined | checkboxes |
+
+Derived: the height of a backup step's popup grows from 383 to 393, for the wider gaps of three options.
+
 ### Badge themes
 
 The Badge theme setting (R2.5) changes badges and status buttons, never notices or messages.
@@ -335,4 +349,7 @@ Colors of statuses, in the standard's order of shades:
 
 Decided, but not built. A row goes in the commit that makes the code follow. The check above insists on it for values with a name.
 
-Nothing now.
+| What | Decided | Now | Where, and what changes with it |
+|---|---|---|---|
+| Options apart, the same corners on each | option buttons in the color dialog | a connected button group | the tabs in `ColorDialog.kt`; R3.3 |
+| The same | option cards in Backup or restore | rows joined as a group, 3 apart | the steps in `BackupPage.kt` and `BackupWindow.kt`; both popups' heights (383 to 393), docs/WINDOW_SIZES.md, R11.12, T5.14 |

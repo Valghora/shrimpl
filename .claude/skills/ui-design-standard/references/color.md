@@ -98,7 +98,8 @@ to Error.
 | The open row of a list, the selected one of several categories | `primaryContainer`, everything on it `onPrimaryContainer`, its name bold | not recorded | Fixed |
 | The selected picture among choices | a ring of 3 in `primary` around it, its name bold and in `onSurface`, the others' in `onSurfaceVariant` | not recorded | Fixed |
 | The selected value in a menu | a check at its end | Material's | Fixed |
-| The selected one of two to five words side by side | Material's connected button group | Material's successor of segmented buttons | Default |
+| The selected option card | `primaryContainer`, everything on it `onPrimaryContainer`, its name bold, a check of 24 at its end | in the light theme the two colors are too close (about 1.1:1) to tell which is selected, so the check does | Fixed |
+| The selected option button | `primary`, its word `onPrimary` and bold. The others: `surfaceContainer` and `onSurfaceVariant` | Material's toggle button. The two colors differ by more than 3:1, so it needs no check | Default |
 | Hover, press | Material's state layers: `onSurface` at 8 % for hover, 10 % for press | | Fixed |
 | Focus by keyboard | always visible, as Material draws it: `onSurface` at 10 %, on text fields the edge of 2. The app removes none, and adds only the outline in `primary` around an area that scrolls by keyboard (`interaction.md`) | not recorded | Default |
 | A control that is off | its text and icon at 38 %, its fill as Material has it (about 10 %) | Material's | Fixed |
