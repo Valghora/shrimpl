@@ -284,6 +284,7 @@ settings open over it, with their categories as the list.
   so the window stays recognizable, with somewhere to select to close the popup.
 - **Closing (Fixed):** filling the window, with the back arrow. A popup, with an X at the end of its title, with Esc, or by
   selecting outside it.
+- Beside a category's settings the categories are separate cards, 8 apart, each with corners of 20 all around (`components.md`, "Options").
 - The selected category is `primaryContainer` with a bold title. The first is selected at first.
 
 ## Resizing
