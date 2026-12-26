@@ -315,7 +315,7 @@ class MessageCardTest {
                 measured
             }
             scenario.onActivity { activity ->
-                val button = host.view.descendants.first { it is MaterialButton } as MaterialButton
+                val button = host.view.descendants.first { it is MaterialButton && it.text == label } as MaterialButton
                 val end = host.view.left() + host.view.width - (button.left() + button.width - button.paddingEnd - spareSide(button))
                 assertEquals("$label's end, in dp", 28f, end / activity.resources.displayMetrics.density, 1f)
                 assertTrue("$label is too narrow to touch", button.width >= OptionRows.dp(activity, 48))

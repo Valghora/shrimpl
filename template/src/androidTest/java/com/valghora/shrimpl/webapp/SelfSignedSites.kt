@@ -1,5 +1,8 @@
 package com.valghora.shrimpl.webapp
 
+import android.util.Log
+import android.webkit.WebView
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
@@ -36,9 +39,15 @@ class SelfSignedSites : AutoCloseable {
                 } catch (_: IOException) {
                     break
                 }
-                thread(isDaemon = true) { runCatching { socket.use(::answer) } } // WebView hangs up on a certificate it turns down
+                thread(isDaemon = true) {
+                    // WebView hangs up on a certificate it turns down, so a failed handshake is expected here.
+                    runCatching { socket.use(::answer) }.onFailure { Log.i(TAG, "Connection ended: $it") }
+                }
             }
         }
+        // WebView takes a proxy only once it has started, which its first instance does.
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync { WebView(instrumentation.targetContext).destroy() }
         val proxy = ProxyConfig.Builder().addProxyRule("http://127.0.0.1:${server.localPort}").build()
         change { done -> ProxyController.getInstance().setProxyOverride(proxy, Runnable::run, done) }
     }
@@ -49,6 +58,7 @@ class SelfSignedSites : AutoCloseable {
 
     private fun answer(socket: Socket) {
         val request = readHead(socket)
+        Log.i(TAG, "Asked for ${request.lineSequence().first()}")
         if (!request.startsWith("CONNECT ")) return
         socket.getOutputStream().write("HTTP/1.1 200 OK\r\n\r\n".toByteArray())
         val password = CharArray(0)
@@ -92,6 +102,8 @@ class SelfSignedSites : AutoCloseable {
     }
 
     private companion object {
+        const val TAG = "SelfSignedSites"
+
         fun newKey() = SigningKeys.generate()
     }
 }

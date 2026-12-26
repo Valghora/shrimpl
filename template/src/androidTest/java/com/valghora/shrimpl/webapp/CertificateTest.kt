@@ -114,7 +114,7 @@ class CertificateTest {
     private fun open(url: String, body: (PageDriver) -> Unit) = withProfile(WebApp.profile.copy(startUrl = url)) {
         ActivityScenario.launch(MainActivity::class.java).use {
             scenario = it
-            body(PageDriver(it))
+            runCatching { body(PageDriver(it)) }.onFailure { keepPicture("failed-${System.currentTimeMillis()}") }.getOrThrow()
         }
     }
 
