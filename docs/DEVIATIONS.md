@@ -36,6 +36,12 @@ meets is in docs/SHRIMPL_SPEC.md R1.1 and docs/TEMPLATE_SPEC.md T3 to T6.
 | Skill step 8: custom cursors | Default cursors. | Material components already show the right pointer; nothing is draggable or resizable in Shrimpl. |
 | Transient `remember` state | In-flight search status, whether an app's menu on Home is open and where it was pressed, and derived bitmaps use plain `remember`. | They are not user input; losing them on a configuration change is correct. A menu belongs to the place pressed, which a resize moves. |
 
+## From Android's reference
+
+| Guidance | What this project does | Why |
+|---|---|---|
+| `WebViewClient.onReceivedSslError`: always cancel, and don't ask the user, who is unlikely to be able to decide it well | A web app asks about a private host's certificate and remembers a yes (docs/TEMPLATE_SPEC.md T6.25). | Routers and NAS devices at home often have a certificate no authority signed, and couldn't be opened at all. The cost: on a hostile network a user can continue to an attacker's device, which then sees what they enter. What limits it: only private hosts ask, a yes holds for that exact certificate at that host and port, and the question says to continue only on a network one trusts. |
+
 ## From the vendored skills
 
 ### testing-setup

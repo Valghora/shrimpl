@@ -734,22 +734,24 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 
 - T6.25 A site whose certificate WebView can't confirm, as routers and NAS devices often have.
   - Only a private host asks (`PublicAddress.isPrivateHost`): an address that isn't public, a name without a dot, or
-    one under a domain reserved for private networks, such as `.local`, `.home.arpa` and `.lan`. Any other name stays
-    blocked, also one that leads to a private address, since whoever runs the network decides where names lead.
+    one under a domain that is reserved for private networks or commonly used there, such as `.local`, `.home.arpa` and
+    `.lan`. Any other name stays blocked, also one that leads to a private address, since whoever runs the network decides where names lead.
   - The question is "Continue to 192.168.0.1?", with the whole host in it however long, Cancel and Continue. It
     says "Android can't confirm which device answers at this address. That's usual for routers and servers at home.
     Continue only on a network you trust." and "You won't be asked again unless the site's certificate changes."
   - Continue is remembered for this certificate at this host and port (its SHA-256, in `SessionPrefs`), also after a new
     build. With another certificate there it asks again and says so: "This site's certificate has changed since you
     last continued. That's usual after an update or reset of the device. Otherwise another device may have taken its
-    place."
+    place." The app has no way to take a yes back: it holds until the certificate changes or the app's storage is cleared.
+  - When the page under the question opens another one, the question goes without a message.
   - After Cancel, Back or selecting outside, the page that was there stays, or an empty one, and an Info message (T3.5)
     says "192.168.0.1 wasn't opened", with Try again. Without a page, reloading (T5.3, T5.12) tries again too.
   - A site that stays blocked has an Error message: "This site's certificate isn't valid", with Dismiss and Try again.
-    Either message goes as another page shows.
+    Either message goes as another page shows, also from App options or while the window is hidden.
   - Only the main window's own page asks or says so. What a page loads from elsewhere, and a popup, get in only with a
     certificate the user continued with before. Downloads Android makes (T6.3) from such a site fail, as Android's
-    download manager checks certificates itself.
+    download manager checks certificates itself. The site's service workers get nothing from it either: WebView turns
+    down requests that come from no page without asking the app.
 
 ## T7 Notifications (with `profile.allowNotifications`)
 

@@ -251,6 +251,9 @@ class MainActivity : AppCompatActivity() {
     /** The question over the page, while it shows: one explaining a permission (T6.5), or about a certificate (T6.25). */
     private var questionDialog: AlertDialog? = null
 
+    /** The last question that explained a permission a page wants, which the page may take back. */
+    private var permissionQuestion: AlertDialog? = null
+
     /** Permissions whose "off" message this window showed already: once each per window (T6.5). */
     private val offShown = mutableSetOf<String>()
 
@@ -816,22 +819,23 @@ class MainActivity : AppCompatActivity() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (!request.isForMainFrame) return false
             if (routeMainFrame(request.url.toString())) return true
-            loadingHost = request.url.host
+            opening = request.url.withoutFragment()
             return false
         }
 
         /**
          * Blocks ads (T6.19), on WebView's network thread: it touches only volatile state there
-         * ([WebApp.profile], [pageHost], [loadingHost], AdBlocker's filter) and [DesktopSessionController.classify].
+         * ([WebApp.profile], [pageHost], [opening], AdBlocker's filter) and [DesktopSessionController.classify].
          */
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-            if (request.isForMainFrame) loadingHost = request.url.host
+            if (request.isForMainFrame) opening = request.url.withoutFragment()
             return AdBlocker.intercept(request, controller, pageHost)
         }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-            loadingHost = null
-            unopened?.message?.let(messages::withdraw)
+            opened(url)
+            dropCertificateQuestion()
+            unopened?.message?.let(::takeBack)
             unopened = null
             url?.toUri()?.host?.let { pageHost = it }
             pageDownloads.pageGone(view)
@@ -864,7 +868,7 @@ class MainActivity : AppCompatActivity() {
 
         /** The page the window is opening may ask about its certificate (T6.25); what a page loads may not. */
         override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) =
-            answerCertificate(handler, error, isPage = error.url.toUri().host == loadingHost)
+            answerCertificate(handler, error, isPage = error.url.toUri().withoutFragment() == opening)
 
         /** Removes and destroys the crashed WebView and recreates the activity (T6.7). */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -1077,7 +1081,7 @@ class MainActivity : AppCompatActivity() {
         override fun onPermissionRequestCanceled(request: PermissionRequest) {
             if (pendingPermissionRequest == request) {
                 pendingPermissionRequest = null
-                questionDialog?.dismiss()
+                permissionQuestion?.dismiss()
             }
         }
 
@@ -1101,7 +1105,7 @@ class MainActivity : AppCompatActivity() {
         override fun onGeolocationPermissionsHidePrompt() {
             if (pendingGeolocation != null) {
                 pendingGeolocation = null
-                questionDialog?.dismiss()
+                permissionQuestion?.dismiss()
             }
         }
 
@@ -1199,8 +1203,32 @@ class MainActivity : AppCompatActivity() {
 
     // ----- A certificate WebView can't confirm (T6.25) -----
 
-    /** The host the main window is loading a page from, until that page shows. Set on WebView's network thread too. */
-    @Volatile private var loadingHost: String? = null
+    /**
+     * The address the main window is opening, without its fragment, until a page from there shows. The whole address: a
+     * download never shows a page, and what the page there loads afterwards from the same host mustn't count as one.
+     * Set on WebView's network thread too.
+     */
+    @Volatile private var opening: String? = null
+
+    /** The page at [url] shows or didn't open. The next one may be on its way by then, so only that address is done. */
+    private fun opened(url: String?) {
+        if (url?.toUri()?.withoutFragment() == opening) opening = null
+    }
+
+    private fun Uri.withoutFragment() = buildUpon().fragment(null).build().toString()
+
+    /** The question about a certificate, and the load that waits for its answer. */
+    private class CertificateQuestion(val dialog: AlertDialog, val handler: SslErrorHandler)
+
+    private var certificateQuestion: CertificateQuestion? = null
+
+    /** Takes the question back without a message: the window opens something else, so its load no longer matters. */
+    private fun dropCertificateQuestion() {
+        val question = certificateQuestion ?: return
+        certificateQuestion = null
+        question.dialog.dismiss()
+        question.handler.cancel()
+    }
 
     /** A page the main window didn't open for its certificate, and what [message] said so, until another page shows. */
     private class Unopened(val url: String, val message: AppMessage)
@@ -1226,6 +1254,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val decline = {
+            certificateQuestion = null
             handler.cancel()
             tellUnopened(error.url, getString(R.string.certificate_declined, host), MessageTone.INFO)
         }
@@ -1234,15 +1263,18 @@ class MainActivity : AppCompatActivity() {
         } else {
             listOf(getString(R.string.certificate_explain), getString(R.string.certificate_remembered))
         }
-        askOverPage(R.drawable.ic_certificate, getString(R.string.certificate_title, host), explanation, R.string.action_cancel, decline) {
+        dropCertificateQuestion()
+        val dialog = askOverPage(R.drawable.ic_certificate, getString(R.string.certificate_title, host), explanation, R.string.action_cancel, decline) {
+            certificateQuestion = null
             prefs.acceptCertificate(site, fingerprint)
             handler.proceed()
         }
+        certificateQuestion = CertificateQuestion(dialog, handler)
     }
 
     /** Says that the page at [url] didn't open, with a way to try again. */
     private fun tellUnopened(url: String, text: String, tone: MessageTone) {
-        loadingHost = null
+        opened(url)
         loadingBar.finished()
         pullLayout.isRefreshing = false
         val message = AppMessage(text, tone, R.string.action_try_again) { if (webViewAlive) webView.loadUrl(url) }
@@ -1280,29 +1312,31 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val labels = PermissionLabels.of(plan.ask)
-        askOverPage(labels.icon, getString(labels.title), listOf(getString(labels.explanation, host, WebApp.profile.name)), R.string.action_not_now, finish, ask)
+        permissionQuestion = askOverPage(labels.icon, getString(labels.title), listOf(getString(labels.explanation, host, WebApp.profile.name)), R.string.action_not_now, finish, ask)
     }
 
     /**
      * Asks [title] over the page, with [explanation] under it in paragraphs. Continue runs [onContinue]; the button
      * [no], Back, selecting outside and another question taking this one's place run [onNo].
      */
-    private fun askOverPage(@DrawableRes icon: Int, title: String, explanation: List<String>, @StringRes no: Int, onNo: () -> Unit, onContinue: () -> Unit) {
+    private fun askOverPage(@DrawableRes icon: Int, title: String, explanation: List<String>, @StringRes no: Int, onNo: () -> Unit, onContinue: () -> Unit): AlertDialog {
         val paragraphs = explanation.map {
             OptionRows.text(this, it, com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true)
         }
         questionDialog?.cancel()
-        questionDialog = MaterialAlertDialogBuilder(this)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setIcon(icon)
             .setTitle(title)
             .setView(OptionDialogs.body(this, paragraphs))
             .setNegativeButton(no) { _, _ -> onNo() }
             .setPositiveButton(R.string.action_continue) { _, _ -> onContinue() }
             .setOnCancelListener { onNo() }
-            .setOnDismissListener { dialog -> if (questionDialog === dialog) questionDialog = null }
+            .setOnDismissListener { gone -> if (questionDialog === gone) questionDialog = null }
             .show()
-            // A site's name is part of what is asked, so all of it shows; Material cuts a title off after a line or two.
-            .apply { findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.showAll() }
+        // A site's name is part of what is asked, so all of it shows; Material cuts a title off after a line or two.
+        dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.showAll()
+        questionDialog = dialog
+        return dialog
     }
 
     private fun TextView.showAll() {
@@ -2039,6 +2073,13 @@ class MainActivity : AppCompatActivity() {
     /** Shows [message], or keeps it until the window is back if it is hidden: it would go before anyone saw it. */
     internal fun tell(message: AppMessage) {
         if (inSight()) show(message) else untold = message
+    }
+
+    /** Takes [message] back wherever it is: over the page, in App options, or waiting for the window to be back. */
+    private fun takeBack(message: AppMessage) {
+        if (untold === message) untold = null
+        messages.withdraw(message)
+        optionsPanel?.withdraw(message)
     }
 
     /** Shows [message] in App options while that is open, else over the bottom of the page, in front of what else is there. */

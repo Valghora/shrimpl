@@ -255,6 +255,11 @@ class AppOptionsPanel(
         messages?.show(message)
     }
 
+    /** Takes [message] away if it still shows here. */
+    fun withdraw(message: AppMessage) {
+        messages?.withdraw(message)
+    }
+
     /** Opens Back up or restore (T5.14) for the user, who tries again what an error there says failed. */
     private fun openBackup() {
         messages?.clearError()

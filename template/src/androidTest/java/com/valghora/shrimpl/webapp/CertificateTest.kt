@@ -2,6 +2,7 @@ package com.valghora.shrimpl.webapp
 
 import android.Manifest
 import android.content.Context
+import android.graphics.Color
 import androidx.annotation.StringRes
 import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
@@ -10,7 +11,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import java.security.MessageDigest
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -74,6 +77,7 @@ class CertificateTest {
             tapText(context.getString(R.string.action_cancel))
             assertTrue("no message", awaitText(declined))
             keepPicture("declined-dark")
+            assertTrue("the empty page is light under a dark theme", luminanceBehindThePage() < 0.2f)
             assertFalse("the site opened", page.jsOrNull(SITE_SHOWS, 3_000) == "true")
 
             tapText(context.getString(R.string.action_try_again))
@@ -107,6 +111,70 @@ class CertificateTest {
             tapText(context.getString(R.string.action_dismiss))
             assertTrue("Dismiss left the message", device.wait(Until.gone(By.text(invalid)), 5_000))
         }
+    }
+
+    @Test
+    fun whatAPageLoadsNeverAsks() = open("https://192.168.7.7/") { page ->
+        continueTo(page)
+        val certificate = sites.ownCertificate("10.9.8.7:443")
+        assertEquals("a picture from another host", "failed", page.picture("https://10.9.8.7/a.svg"))
+        assertNothingSaid()
+
+        // An answer without content never shows a page, as a download doesn't, and its host is still this page's.
+        sites.ownCertificate("192.168.7.7:8443")
+        page.js("location.href = '${SelfSignedSites.NOTHING}'; 0")
+        awaitUntil("the answer without content") { SelfSignedSites.NOTHING in sites.asked }
+        assertEquals("a picture from another port", "failed", page.picture("https://192.168.7.7:8443/a.svg"))
+        assertNothingSaid()
+
+        SessionPrefs(context).acceptCertificate("10.9.8.7:443", MessageDigest.getInstance("SHA-256").digest(certificate.encoded).toHexString())
+        assertEquals("a picture from a host the user continued to", "shown", page.picture("https://10.9.8.7/b.svg"))
+    }
+
+    @Test
+    fun aPopupNeverAsks() = open("https://192.168.7.7/") { page ->
+        continueTo(page)
+        sites.ownCertificate("192.168.7.7:8443")
+        page.js("window.__popup = window.open('https://192.168.7.7:8443/'); 0")
+        awaitUntil("the popup to connect") { "192.168.7.7:8443" in sites.asked }
+        assertNothingSaid()
+        page.js("window.__popup.close(); 0")
+    }
+
+    @Test
+    fun theQuestionGoesWhenThePageUnderItOpensAnother() = open("https://192.168.7.7/") { page ->
+        continueTo(page)
+        sites.ownCertificate("192.168.7.7:8443")
+        page.js("location.href = 'https://192.168.7.7:8443/'; 0")
+        assertTrue("no question", awaitText(question("192.168.7.7"), 30_000))
+        page.js("location.href = '/second'; 0")
+        page.awaitJs("location.pathname === '/second' && $SITE_SHOWS", "the page that opened instead", 30_000)
+        assertNothingSaid()
+    }
+
+    private fun continueTo(page: PageDriver) {
+        assertTrue("no question", awaitText(question("192.168.7.7"), 30_000))
+        tapText(context.getString(R.string.action_continue))
+        page.awaitJs(SITE_SHOWS, "the site after Continue", 30_000)
+    }
+
+    /** Whether the page gets to show the picture at [url]. */
+    private fun PageDriver.picture(url: String): String {
+        js("window.__picture = ''; { const i = new Image(); i.onload = () => __picture = 'shown'; i.onerror = () => __picture = 'failed'; i.src = '$url'; } 0")
+        awaitJs("__picture !== ''", "an answer about $url", 30_000)
+        return js("__picture").trim('"')
+    }
+
+    /** Neither a question nor a message shows, also not after a moment. */
+    private fun assertNothingSaid() {
+        Thread.sleep(3_000)
+        for (text in listOf(R.string.action_continue, R.string.action_try_again)) assertFalse(context.getString(text), shows(text))
+    }
+
+    /** How light the window is at its middle, from 0 to 1. */
+    private fun luminanceBehindThePage(): Float {
+        val screen = instrumentation.uiAutomation.takeScreenshot()
+        return Color.luminance(screen.getPixel(screen.width / 2, screen.height / 2))
     }
 
     private lateinit var scenario: ActivityScenario<MainActivity>

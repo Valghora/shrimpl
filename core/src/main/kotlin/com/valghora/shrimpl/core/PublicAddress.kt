@@ -36,7 +36,7 @@ object PublicAddress {
 
     /**
      * Whether [host], as an address has it, can only be on this device or a private network: an address that isn't
-     * public, or a name no public one can be. A name that merely leads to a private address isn't one, since whoever
+     * public, or a name that sites on the internet don't have. A name that merely leads to a private address isn't one, since whoever
      * runs the network decides where names lead (docs/TEMPLATE_SPEC.md T6.25).
      */
     fun isPrivateHost(host: String): Boolean {
@@ -48,6 +48,9 @@ object PublicAddress {
 
     private val IPV4 = Regex("""((25[0-5]|2[0-4]\d|1?\d?\d)(\.(?!$)|$)){4}""")
 
-    /** Reserved for private networks (RFC 6762 with its appendix G, RFC 8375, ICANN's `.internal`), so no authority signs for them. */
+    /**
+     * `.local` (RFC 6762), `.home.arpa` (RFC 8375) and ICANN's `.internal` are reserved for private networks. The others
+     * are only commonly used there (RFC 6762, appendix G): one that ICANN ever gives out has to go.
+     */
     private val PRIVATE_DOMAINS = listOf(".local", ".home.arpa", ".internal", ".intranet", ".private", ".corp", ".home", ".lan")
 }
