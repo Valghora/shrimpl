@@ -84,9 +84,12 @@ verification metadata ("Dependency verification").
   the description `net::ERR_LOCAL_NETWORK_PERMISSION_MISSING`, which no constant names. The device's own addresses,
   127.0.0.1 included, need no permission, and once it is granted the next connection works without a restart.
   Local means the subnet the device itself is on (`ConnectivityService.getEffectiveLocalPrefixes`), not every private
-  address: a Pixel at 172.18.11.218 reached 192.168.0.1 without the permission.
+  address. A Pixel at 192.168.0.180 got the same error for its router at 192.168.0.1, and connected 10 ms after the
+  permission was given. While its connections left from 172.18.11.218, probably a VPN's address, it reached the router
+  without the permission.
 - **A certificate no authority signed (2026-12-26),** as many routers and NAS devices have. WebView cancels the load unless
   `onReceivedSslError` is handled, which the template doesn't do. The page stays blank, and `onReceivedError` isn't called.
+  With a question that calls `proceed()`, the login page of a Verizon Fios router loaded.
 - **Desktop windowing.** Every app gets a caption bar; transparent caption appearance and
   caption-bar insets give the header color (T3). From API 36, `resizeableActivity` is ignored on
   displays of 600 dp and wider, and API 37 ignores orientation and aspect ratio limits on large
@@ -173,7 +176,7 @@ verification metadata ("Dependency verification").
   before it does nothing, so a web app applies one zoom at a time (docs/TEMPLATE_SPEC.md T5.7; found on
   the emulator, 2026-12-17).
 - **Plugins and site windows, tried with a throwaway app** on an Android 16 emulator and the owner's Pixel 11 Pro with
-  Android 17 (2026-12-26). A Googlebook is still to be tried, and a site on the device's own subnet.
+  Android 17 (2026-12-26). A Googlebook is still to be tried.
   - *Several sites in one process,* each with its own WebView profile (WebView 159). At one and the same address they
     kept their storage, cookies, databases and service workers apart, also from a WebView in the app's main process,
     and a popup given the profile of its site had that site's data. `deleteProfile` works at the process's next start.
