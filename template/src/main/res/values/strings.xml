@@ -204,4 +204,14 @@
     <string name="action_not_now">Not now</string>
     <string name="action_continue">Continue</string>
     <string name="action_settings">Settings</string>
+    <string name="action_try_again">Try again</string>
+
+    <!-- A site's certificate that Android can't confirm (TEMPLATE_SPEC T6.25). %1$s is the site's host. -->
+    <string name="certificate_title">Continue to %1$s?</string>
+    <string name="certificate_explain">Android can\'t confirm which device answers at this address. That\'s usual for routers and servers at home. Continue only on a network you trust.</string>
+    <string name="certificate_remembered">You won\'t be asked again unless the site\'s certificate changes.</string>
+    <string name="certificate_explain_changed">This site\'s certificate has changed since you last continued. That\'s usual after an update or reset of the device. Otherwise another device may have taken its place.</string>
+    <string name="certificate_trust">Continue only on a network you trust.</string>
+    <string name="certificate_declined">%1$s wasn\'t opened</string>
+    <string name="certificate_invalid">This site\'s certificate isn\'t valid</string>
 </resources>

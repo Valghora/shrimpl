@@ -5,7 +5,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The dark-mode fetch reaches only public addresses (docs/TEMPLATE_SPEC.md T6.21); a search asks first for the local network (docs/SHRIMPL_SPEC.md R9.4). */
+/**
+ * The dark-mode fetch reaches only public addresses (docs/TEMPLATE_SPEC.md T6.21); a search asks first for the local network (docs/SHRIMPL_SPEC.md
+ * R9.4); a certificate question is for private hosts only (docs/TEMPLATE_SPEC.md T6.25).
+ */
 class PublicAddressTest {
     private fun public(literal: String) = PublicAddress.isPublic(InetAddress.getByName(literal))
 
@@ -41,5 +44,21 @@ class PublicAddressTest {
         assertFalse(local("0.0.0.0", "0.0.0.0"))
         assertFalse(local("nohost.example.com"))
         assertFalse(local("local.example.com", "8.8.8.8"))
+    }
+
+    @Test
+    fun privateHostsAreAddressesAndNamesNoPublicSiteHas() {
+        listOf(
+            "192.168.0.1", "10.0.0.2", "100.100.1.1", "127.0.0.1", "[fe80::1]", "[fd12:3456::1]", "::1", "localhost", "router",
+            "nas.local", "NAS.LOCAL.", "diskstation.home.arpa", "server.lan", "vm.internal",
+        ).forEach { assertTrue(it, PublicAddress.isPrivateHost(it)) }
+    }
+
+    @Test
+    fun otherHostsAreNotPrivateWhereverTheyLead() {
+        listOf(
+            "8.8.8.8", "[2606:4700::1111]", "example.com", "192.168.0.1.example.com", "nas.local.example.com", "notlocal.com",
+            "fritz.box", "192.168.0.256", "192.168.0", "3232235521", "", ".", "[nonsense:]",
+        ).forEach { assertFalse(it, PublicAddress.isPrivateHost(it)) }
     }
 }

@@ -87,9 +87,9 @@ verification metadata ("Dependency verification").
   address. A Pixel at 192.168.0.180 got the same error for its router at 192.168.0.1, and connected 10 ms after the
   permission was given. While its connections left from 172.18.11.218, probably a VPN's address, it reached the router
   without the permission.
-- **A certificate no authority signed (2026-12-26),** as many routers and NAS devices have. WebView cancels the load unless
-  `onReceivedSslError` is handled, which the template doesn't do. The page stays blank, and `onReceivedError` isn't called.
-  With a question that calls `proceed()`, the login page of a Verizon Fios router loaded.
+- **Certificates in WebView (2026-12-26).** Without `onReceivedSslError`, WebView cancels a load whose certificate it can't
+  confirm, as many routers and NAS devices have one: the page stays blank, and `onReceivedError` isn't called. After
+  `proceed()`, the login page of a Verizon Fios router loaded.
 - **Desktop windowing.** Every app gets a caption bar; transparent caption appearance and
   caption-bar insets give the header color (T3). From API 36, `resizeableActivity` is ignored on
   displays of 600 dp and wider, and API 37 ignores orientation and aspect ratio limits on large

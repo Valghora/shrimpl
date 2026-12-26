@@ -484,6 +484,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     | no connection | "No internet connection" |
     | no answer in 15 s | "The site took too long to respond" |
     | a certificate problem | "The site's certificate is invalid" |
+    | the same at a private host, where the app asks (docs/TEMPLATE_SPEC.md T6.25) | "Android can't confirm this site's certificate. You can still continue, and the app will ask when it opens the site." |
     | on the local network, which Android keeps from Shrimpl (R9.4) | "This site is on your local network. Allow nearby devices for Shrimpl in Android's settings to search it." |
     | anything else | "The site couldn't be loaded" |
 
@@ -1225,8 +1226,9 @@ Release builds never read tags or test addresses.
 
 - R13.3 Searching for a test address goes through the steps up to its failing one without going
   online, then fails as a real search would (R3.2): 404.test, 400.test, 500.test, offline.test,
-  nohost.test, timeout.test, certificate.test and unloaded.test fail at Loading the site; 403.test
-  fails at Researching permissions. The .test domain is reserved and never resolves.
+  nohost.test, timeout.test, certificate.test, home-certificate.test and unloaded.test fail at
+  Loading the site; 403.test fails at Researching permissions. The .test domain is reserved and never
+  resolves.
 
 ## R14 Shrimpl updates
 

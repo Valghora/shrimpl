@@ -84,7 +84,14 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
     /** A granted permission starts over: if it is revoked in Settings, Android asks again. */
     fun clearAsked(permissions: List<String>) = prefs.edit { permissions.forEach { remove(KEY_ASKED + it) } }
 
+    /** The SHA-256 of the certificate the user chose to continue with at [site], its host and port (T6.25). */
+    fun acceptedCertificate(site: String): String? = prefs.getString(KEY_CERTIFICATE + site, null)
+
+    /** Records that the user continued to [site] with the certificate of [fingerprint] (T6.25). */
+    fun acceptCertificate(site: String, fingerprint: String) = put(KEY_CERTIFICATE + site, fingerprint)
+
     private companion object {
+        const val KEY_CERTIFICATE = "certificate_"
         const val KEY_ASKED = "asked_"
         const val KEY_TOGGLE_TOKEN = "toggle_token"
         const val KEY_LIVE_CHOICES = "live_choices"
