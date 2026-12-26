@@ -36,12 +36,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { kind: desktop, image: "system-images;android-37.1;android-desktop;x86_64", size: 1920x1200, density: 160 }
-          - { kind: tablet, image: "system-images;android-36;google_apis;x86_64", size: 1920x1200, density: 160 }
+          - { kind: desktop, image: "system-images;android-37.1;android-desktop;x86_64", device: desktop_api37, size: "" }
+          - { kind: tablet, image: "system-images;android-36;google_apis;x86_64", device: pixel_6, size: 1920x1200 }
     env:
       EMULATOR_IMAGE: ${{ matrix.image }}
       SIZE: ${{ matrix.size }}
-      DENSITY: ${{ matrix.density }}
+      DEVICE: ${{ matrix.device }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
