@@ -2,13 +2,13 @@ package com.valghora.shrimpl.ui.edit
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.valghora.shrimpl.core.backend.RemoveResult
+import com.valghora.shrimpl.backend.SigningKeyCheck
+import com.valghora.shrimpl.backend.Backend
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
-import com.valghora.shrimpl.core.build.SigningKeyException
-import com.valghora.shrimpl.install.InstallResult
-import com.valghora.shrimpl.install.Installer
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.BuildState
@@ -22,7 +22,6 @@ import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.ui.home.signedWithOtherKey
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -128,12 +127,8 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         viewModelScope.launch {
             val (found, otherKey) = withContext(Dispatchers.IO) {
                 val found = container.isInstalled(record.packageName)
-                val otherKey = found && try {
-                    signedWithOtherKey(record, container.keys.current()?.fingerprint)
-                } catch (_: SigningKeyException) {
-                    false
-                }
-                found to otherKey
+                val key = if (found) container.backends.of(record).key.check() else SigningKeyCheck.Unknown
+                found to (key is SigningKeyCheck.Read && signedWithOtherKey(record, key.fingerprint))
             }
             _installed.value = found
             _otherKey.value = otherKey
@@ -246,31 +241,23 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     }
 
     /**
-     * Uninstalls the app with the chosen method (R2.3) and, unless the user chose to [keep] it,
+     * Uninstalls the app with [backend], the one that made it (R2.3), and, unless the user chose to [keep] it,
      * removes it from the list and leaves the page ([onRemoved]). A cancelled or failed uninstall keeps it.
      * Once gone, the app is no longer signed with another key, so its state is Reinstall, not Fix (R11.7).
      */
-    fun uninstall(keep: Boolean, onRemoved: () -> Unit, installer: Installer = container.installers.preferred()) {
+    fun uninstall(keep: Boolean, onRemoved: () -> Unit, backend: Backend? = null) {
         val record = _record.value ?: return
         messages.clearError()
         viewModelScope.launch {
-            val result = try {
-                installer.uninstall(record.packageName)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // viewModelScope has no handler: an installer's exception becomes the message, not a crash.
-                InstallResult.Failure(e.message ?: e.javaClass.simpleName)
-            }
-            when (result) {
-                InstallResult.Success -> if (keep) {
+            when (val result = (backend ?: container.backends.of(record)).remove(record.packageName)) {
+                RemoveResult.Removed -> if (keep) {
                     _installed.value = false
                     _otherKey.value = false
                 } else {
                     remove(onRemoved)
                 }
-                InstallResult.NeedsUnknownSources, InstallResult.Cancelled -> Unit
-                is InstallResult.Failure -> messages.show(AppMessage.error(result.message))
+                RemoveResult.Kept -> Unit
+                is RemoveResult.Failed -> messages.show(AppMessage.error(result.message))
             }
         }
     }

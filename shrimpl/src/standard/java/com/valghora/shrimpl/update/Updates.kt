@@ -1,12 +1,12 @@
 package com.valghora.shrimpl.update
 
+import com.valghora.shrimpl.apkbuilder.InstallResult
 import android.content.Context
 import androidx.core.content.edit
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.update.Release
 import com.valghora.shrimpl.core.update.UpdateFrequency
-import com.valghora.shrimpl.install.InstallResult
-import com.valghora.shrimpl.install.Installers
+import com.valghora.shrimpl.backend.Installers
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException

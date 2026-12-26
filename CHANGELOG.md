@@ -13,6 +13,7 @@
 - Back up and restore Shrimpl's own settings with the same button.
 - Discard unsaved changes on an app's edit page with a button beside Save, or bring them back with Undo, also after leaving the page.
 - Try again after Update all or Fix all builds only the apps that are left.
+- Try again after Shrimpl closed during a build, with nothing you chose lost.
 - Turn on Pre-release builds in Settings to have update checks include them.
 - Press Ctrl+F to search an app's settings on its edit page and Ctrl+S to save them.
 - Press Ctrl+F in an app's Settings to search them. Update your apps to get this.

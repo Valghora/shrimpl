@@ -13,7 +13,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performTextInput
 import com.valghora.shrimpl.R
-import com.valghora.shrimpl.build.WebAppFactory
+import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.AppSecureTextField
@@ -83,7 +83,7 @@ class AccessibilityTest {
     fun buildStepsSayTheirState() {
         compose.setContent {
             MaterialTheme {
-                BuildSheet(BuildState.Running(WebAppFactory.Stage.SIGNING, "Example", BuildKind.CREATE), FakeBuildActions(), onOpen = {})
+                BuildSheet(BuildState.Running(BuildStage.SIGNING, "Example", BuildKind.CREATE), FakeBuildActions(), onOpen = {})
             }
         }
         fun state(label: Int) = compose.onNode(hasText(string(label))).fetchSemanticsNode().config[SemanticsProperties.StateDescription]

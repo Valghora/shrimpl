@@ -5,7 +5,11 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.work.Configuration
 import androidx.work.WorkManager
-import com.valghora.shrimpl.build.WebAppFactory
+import com.valghora.shrimpl.backend.ApkBackend
+import com.valghora.shrimpl.backend.Backends
+import com.valghora.shrimpl.backend.Installers
+import com.valghora.shrimpl.backend.KeyUnreadableException
+import com.valghora.shrimpl.build.WorkLog
 import com.valghora.shrimpl.core.update.UpdateFrequency
 import com.valghora.shrimpl.data.AppScreens
 import com.valghora.shrimpl.data.AppSettings
@@ -14,15 +18,11 @@ import com.valghora.shrimpl.data.FilterListSchedule
 import com.valghora.shrimpl.data.FilterListStore
 import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.data.InstalledApps
-import com.valghora.shrimpl.data.SigningKeyStore
-import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.core.records.DiscardedChanges
-import com.valghora.shrimpl.data.TemplateProvider
 import com.valghora.shrimpl.data.WebAppRecovery
 import com.valghora.shrimpl.data.WebAppStore
 import com.valghora.shrimpl.data.ChangelogNotes
 import com.valghora.shrimpl.discovery.SiteDiscovery
-import com.valghora.shrimpl.install.Installers
 import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.update.SelfUpdates
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +36,10 @@ import kotlinx.coroutines.launch
 /** Shrimpl's long-lived objects, created once with the application. */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Which build of [packageName] is installed, or null; off the main thread. */
+    fun installedBuild(packageName: String) = InstalledApps.build(appContext, packageName)
 
     /** Whether [packageName] is installed now; a binder call, so not on the main thread. */
     fun isInstalled(packageName: String) = InstalledApps.isInstalled(appContext, packageName)
@@ -46,10 +50,9 @@ class AppContainer(context: Context) {
     val settings = AppSettings(context)
     val launcherIcons = LauncherIcons(context)
     val store = WebAppStore(context)
-    val keys = SigningKeyStore(context)
-    val template = TemplateProvider(context)
     val installers = Installers(context, settings)
-    val factory = WebAppFactory(context, store, keys, template)
+    val backends = Backends(ApkBackend(context, installers))
+    val work = WorkLog(appContext, store, backends, scope)
     val discovery = SiteDiscovery(context)
     val recovery = WebAppRecovery(context, store, settings, ::currentKeyFingerprint)
 
@@ -58,8 +61,8 @@ class AppContainer(context: Context) {
      * the first time: call off the main thread.
      */
     fun currentKeyFingerprint(): String? = try {
-        keys.current()?.fingerprint
-    } catch (_: SigningKeyException) {
+        backends.included.key.fingerprint()
+    } catch (_: KeyUnreadableException) {
         null
     }
 
@@ -80,7 +83,10 @@ class AppContainer(context: Context) {
         get() = appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_PC) ||
             appContext.resources.configuration.smallestScreenWidthDp >= 600
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** Lists the apps whose install outlived Shrimpl's last process (R11.13). */
+    fun recoverWork() {
+        scope.launch { work.recover() }
+    }
 
     /**
      * Keeps the list downloads in step with the records (R15.2). A list some app starts using is fetched
@@ -134,6 +140,7 @@ class ShrimplApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        container.recoverWork()
         container.scheduleUpdateChecks()
         container.watchFilterLists()
     }

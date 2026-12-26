@@ -1,10 +1,12 @@
 package com.valghora.shrimpl.build
 
-import com.valghora.shrimpl.data.InstallMethod
-import com.valghora.shrimpl.install.Availability
-import com.valghora.shrimpl.install.InstallResult
-import com.valghora.shrimpl.install.Installer
+import com.valghora.shrimpl.apkbuilder.Availability
+import com.valghora.shrimpl.apkbuilder.InstallResult
+import com.valghora.shrimpl.apkbuilder.Installer
+import com.valghora.shrimpl.backend.ApkBackend
+import com.valghora.shrimpl.backend.Backend
 import com.valghora.shrimpl.ui.TestApps
+import com.valghora.shrimpl.ui.common.BuildController
 import org.robolectric.Shadows.shadowOf
 import java.io.File
 
@@ -19,8 +21,6 @@ internal class FakeInstaller(
     private val onInstall: suspend (String) -> InstallResult,
 ) : Installer {
     val uninstalled = mutableListOf<String>()
-
-    override val method = InstallMethod.SESSION
 
     override suspend fun availability() = Availability.AVAILABLE
 
@@ -41,3 +41,12 @@ internal class FakeInstaller(
         return onUninstall(packageName).also { if (it == InstallResult.Success) shadowOf(TestApps.app.packageManager).removePackage(packageName) }
     }
 }
+
+/** Shrimpl's own backend, except that it installs with [installer] rather than as Settings say. */
+internal fun backendWith(installer: Installer): Backend = ApkBackend(TestApps.app, TestApps.builder) { installer }
+
+internal fun BuildController.start(order: BuildOrder, installer: Installer) = start(order, backendWith(installer))
+
+internal fun BuildController.startAll(orders: List<BuildOrder>, installer: Installer) = startAll(orders, backendWith(installer))
+
+internal fun BuildController.startFix(orders: List<BuildOrder>, installer: Installer) = startFix(orders, backendWith(installer))

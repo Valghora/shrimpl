@@ -6,28 +6,6 @@ plugins {
     jacoco
 }
 
-/** Copies the neutral template release APK and its version into the generated assets (R8.1). */
-abstract class BundleTemplate : DefaultTask() {
-    @get:InputFile
-    @get:PathSensitive(PathSensitivity.NONE)
-    abstract val templateApk: RegularFileProperty
-
-    @get:Input
-    abstract val templateVersion: Property<Int>
-
-    @get:OutputDirectory
-    abstract val outputDir: DirectoryProperty
-
-    @TaskAction
-    fun bundle() {
-        val out = outputDir.get().asFile.resolve("template")
-        out.deleteRecursively()
-        out.mkdirs()
-        templateApk.get().asFile.copyTo(out.resolve("template.apk"))
-        out.resolve("version").writeText(templateVersion.get().toString())
-    }
-}
-
 /** Copies CHANGELOG.md into the generated assets, for What's new after an update (R14.7). */
 abstract class BundleChangelog : DefaultTask() {
     @get:InputFile
@@ -45,9 +23,6 @@ abstract class BundleChangelog : DefaultTask() {
         changelog.get().asFile.copyTo(out.resolve("CHANGELOG.md"))
     }
 }
-
-val neutralTemplateApk: RegularFile =
-    rootProject.layout.projectDirectory.file("template/build/outputs/apk/release/template-release-unsigned.apk")
 
 android {
     namespace = "com.valghora.shrimpl"
@@ -153,12 +128,6 @@ android {
 
 androidComponents {
     onVariants { variant ->
-        val bundle = tasks.register<BundleTemplate>("bundle${variant.name.replaceFirstChar { it.uppercase() }}Template") {
-            dependsOn(":template:assembleRelease")
-            templateApk.set(neutralTemplateApk)
-            templateVersion.set(rootProject.extra["templateVersionCode"] as Int)
-        }
-        variant.sources.assets?.addGeneratedSourceDirectory(bundle, BundleTemplate::outputDir)
         val changelog = tasks.register<BundleChangelog>("bundle${variant.name.replaceFirstChar { it.uppercase() }}Changelog") {
             changelog.set(rootProject.layout.projectDirectory.file("CHANGELOG.md"))
         }
@@ -184,7 +153,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
-    implementation(project(":core-apk"))
+    implementation(project(":apk-builder"))
     implementation(libs.androidx.core.ktx)
     // Keeps a pre-release from Shevery's requests out of the standard build (gradle/libs.versions.toml).
     implementation(libs.androidx.annotation)
@@ -227,22 +196,9 @@ dependencies {
     androidTestImplementation(libs.androidx.test.uiautomator)
 }
 
-// Robolectric's Android runtime comes through Gradle (cached, retried, the same repositories as every
-// other dependency) and the tests run Robolectric offline against it, so they never download at test
-// time (docs/TESTING.md, "Robolectric").
-val robolectricRuntime: Configuration = configurations.create("robolectricRuntime")
-dependencies { robolectricRuntime(libs.robolectric.android.all) { isTransitive = false } }
-val robolectricRuntimeDir = layout.buildDirectory.dir("robolectric-runtime")
-val prepareRobolectricRuntime = tasks.register<Sync>("prepareRobolectricRuntime") {
-    from(robolectricRuntime)
-    into(robolectricRuntimeDir)
-}
+apply(from = rootProject.layout.projectDirectory.file("gradle/robolectric.gradle.kts"))
+
 tasks.withType<Test>().configureEach {
-    dependsOn(prepareRobolectricRuntime)
-    systemProperty("robolectric.offline", "true")
-    systemProperty("robolectric.dependency.dir", robolectricRuntimeDir.get().asFile.absolutePath)
-    // Robolectric reaches into these JDK internals to emulate Android's file descriptors (Java 17+).
-    jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED", "--add-opens=java.base/java.io=ALL-UNNAMED")
     // Coverage of classes Robolectric loads through its own class loader, without the JDK's internals.
     extensions.configure<JacocoTaskExtension> {
         isIncludeNoLocationClasses = true

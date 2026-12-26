@@ -152,10 +152,12 @@ data class WebAppRecord(
     val waiting: RebuildChanges? = null,
     /** The restore [waiting] is of, until the app has taken it (R11.12); null when the app's own word counts. */
     val restored: Long? = null,
+    /** What made the app and builds it again (R4.6); records from before there was a choice name none. */
+    val backend: BackendRef = BackendRef.APK_BUILDER,
 ) {
     val appId: String get() = profile.appId
     val packageName: String get() = WebAppApk.packageNameFor(profile.appId)
-    val nextBuildNumber: Int get() = buildNumber + 1
+    val nextBuildNumber: Int get() = nextBuildNumber(this, installed = null)
 
     /** The icon options, upgraded from [icon] for older records. */
     val iconOptions: IconOptions get() = icons ?: IconOptions.legacy(icon, profile.name)
@@ -228,17 +230,28 @@ data class WebAppRecord(
             signerFingerprint: String,
             now: Long,
             siteColors: SiteColors? = null,
+            buildNumber: Int = FIRST_BUILD,
+            backend: BackendRef = BackendRef.APK_BUILDER,
         ) = WebAppRecord(
             profile = profile,
             icon = icons.icon,
             icons = icons,
-            buildNumber = FIRST_BUILD,
+            buildNumber = buildNumber,
             templateVersion = templateVersion,
             signerFingerprint = signerFingerprint,
             createdAt = now,
             updatedAt = now,
             siteColors = siteColors,
+            backend = backend,
         )
+
+        /**
+         * The number of an app's next build (R11.3): one more than its [record]'s, if it has one, or than the
+         * [installed] copy's version code, whichever is higher. Another Shrimpl can have built it since, and Android
+         * refuses a lower one.
+         */
+        fun nextBuildNumber(record: WebAppRecord?, installed: Long?): Int =
+            maxOf(record?.buildNumber?.toLong() ?: 0L, installed ?: 0L).coerceAtMost(Int.MAX_VALUE - 1L).toInt() + 1
 
         fun encode(record: WebAppRecord): String = json.encodeToString(serializer(), record)
 

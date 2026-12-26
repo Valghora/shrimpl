@@ -5,12 +5,15 @@ import android.content.pm.PackageInstaller
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.FakeInstaller
 import com.valghora.shrimpl.build.request
+import com.valghora.shrimpl.build.start
+import com.valghora.shrimpl.build.startAll
+import com.valghora.shrimpl.build.startFix
 import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.data.FakeKeystore
 import com.valghora.shrimpl.data.InstallMethod
-import com.valghora.shrimpl.install.InstallResult
-import com.valghora.shrimpl.install.InstallStatusReceiver
+import com.valghora.shrimpl.apkbuilder.InstallResult
+import com.valghora.shrimpl.apkbuilder.InstallStatusReceiver
 import com.valghora.shrimpl.ui.TestApps
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -233,11 +236,11 @@ class BuildBatchTest {
     /** R6.5: only Android's answer says whether the app was installed, so a second Cancel doesn't end the run without it. */
     @Test
     fun aSecondCancelWaitsForAndroidToo() = withApps { build ->
-        val (id, asked) = InstallStatusReceiver.register()
+        val asked = InstallStatusReceiver.register("test")
         build.start(
             BuildOrder.again(TestApps.example),
             FakeInstaller {
-                val question = Intent().putExtra(InstallStatusReceiver.EXTRA_ID, id).putExtra(Intent.EXTRA_INTENT, Intent("confirm"))
+                val question = Intent().putExtra(InstallStatusReceiver.EXTRA_ID, asked.id).putExtra(Intent.EXTRA_INTENT, Intent("confirm"))
                 InstallStatusReceiver().onReceive(TestApps.app, question.putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_PENDING_USER_ACTION))
                 asked.result.await()
             },
@@ -245,7 +248,7 @@ class BuildBatchTest {
         withTimeout(60_000) { build.state.first { (it as? BuildState.Running)?.waitingForUser == true } }
         repeat(2) { build.cancel() }
         assertEquals(true, build.await<BuildState.Running>().cancelling)
-        InstallStatusReceiver.finish(id, InstallResult.Success)
+        InstallStatusReceiver.finish(asked.id, InstallResult.Success)
         assertEquals("a build the record must know of", 2, build.end<BuildState.Done>().record.buildNumber)
     }
 

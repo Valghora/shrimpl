@@ -1,6 +1,5 @@
-package com.valghora.shrimpl.install
+package com.valghora.shrimpl.apkbuilder
 
-import com.valghora.shrimpl.data.InstallMethod
 import java.io.File
 
 /** Whether an install method can be used right now (docs/SHRIMPL_SPEC.md R6.2). */
@@ -37,8 +36,6 @@ private const val OTHER_KEY_CODE = "INSTALL_FAILED_UPDATE_INCOMPATIBLE"
 
 /** One way to install and uninstall web apps (R1.4, R6.1): the system installer, Shevery or root. */
 interface Installer {
-    val method: InstallMethod
-
     /** Whether this method can be used now (Shevery running and permitted, root granted). */
     suspend fun availability(): Availability
 

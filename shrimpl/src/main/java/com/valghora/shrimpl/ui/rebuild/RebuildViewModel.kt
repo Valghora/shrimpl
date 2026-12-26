@@ -4,6 +4,8 @@ import android.content.res.Resources
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.valghora.shrimpl.core.backend.SavedWork
+import com.valghora.shrimpl.ui.interrupted.SavedImages
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.BuildOrder
@@ -29,7 +31,7 @@ import kotlinx.coroutines.launch
  * The rebuild page a web app opens from its Settings (docs/SHRIMPL_SPEC.md R11.11): asks, then rebuilds
  * the app with the changes that waited there. They reach the app's record only once the rebuild is
  * installed, so turned down or failed, the app still holds them. The page asked for is in [saved], so it
- * outlives Shrimpl's process; a build doesn't, and the page then asks again.
+ * outlives Shrimpl's process, and then shows how the build ended ([goesOn]), or asks again when there was none.
  */
 class RebuildViewModel(private val container: AppContainer, private val saved: SavedStateHandle) : ViewModel() {
     val build = BuildController(container, viewModelScope)
@@ -70,6 +72,13 @@ class RebuildViewModel(private val container: AppContainer, private val saved: S
         saved[KEY_CHANGES] = changes.encode()
         saved[KEY_APP] = appId
     }
+
+    /**
+     * Shows how [work], which Shrimpl's end interrupted (R11.13), ended, if it is the rebuild this page was opened for;
+     * whether it is. The page outlived that process ([saved]).
+     */
+    fun goesOn(work: SavedWork, images: SavedImages): Boolean =
+        work.alone && work.apps.single().appId == asked.value && build.restore(work, images)
 
     /** Rebuild was selected: builds the app with the changes. */
     fun confirm() {

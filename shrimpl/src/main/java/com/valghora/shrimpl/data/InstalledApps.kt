@@ -15,6 +15,9 @@ import java.security.MessageDigest
  */
 data class InstalledApp(val packageName: String, val versionCode: Long, val lastUpdated: Long, val icon: Bitmap)
 
+/** A build that is installed: its [versionCode], and its [signer]'s certificate as [InstalledApps.signerFingerprint] gives it. */
+data class InstalledBuild(val versionCode: Long, val signer: String)
+
 /** Installed web apps, as the package manager reports them. */
 object InstalledApps {
     /** The size installed icons are drawn at: the largest Home shows them, a tile's. */
@@ -58,6 +61,14 @@ object InstalledApps {
         true
     } catch (_: PackageManager.NameNotFoundException) {
         false
+    }
+
+    /** Which build of [packageName] is installed, or null when none is; a binder call, so off the main thread. */
+    fun build(context: Context, packageName: String): InstalledBuild? = try {
+        val info = context.packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
+        InstalledBuild(info.longVersionCode, signerFingerprint(info))
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
     }
 
     /**

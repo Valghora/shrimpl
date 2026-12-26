@@ -8,15 +8,16 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.valghora.shrimpl.core.backend.MIN_KEY_PASSWORD
+import com.valghora.shrimpl.backend.KeyUnreadableException
+import com.valghora.shrimpl.backend.KeyBackup
+import com.valghora.shrimpl.backend.SigningKeyCheck
 import com.valghora.shrimpl.AppContainer
-import com.valghora.shrimpl.core.build.SigningKey
-import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.core.update.UpdateFrequency
 import com.valghora.shrimpl.data.AppIcon
 import com.valghora.shrimpl.data.BadgeTheme
 import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.InstallMethod
-import com.valghora.shrimpl.data.SigningKeyStore
 import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.MessageState
@@ -34,6 +35,7 @@ import kotlinx.coroutines.withContext
 
 /** Shrimpl's settings (docs/SHRIMPL_SPEC.md R2.5, R2.7, R5.2, R6.2). */
 class SettingsViewModel(private val container: AppContainer) : ViewModel() {
+    private val key = container.backends.included.key
     val installMethod: StateFlow<InstallMethod> = container.settings.installMethod
     val theme: StateFlow<ThemeSetting> = container.settings.theme
     val clickAction: StateFlow<ClickAction> = container.settings.clickAction
@@ -98,9 +100,9 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         return AppMessage(Tone.ERROR) { it.getString(text) }
     }
 
-    /** Signs with [key], which came from a backup, and says [done]. */
-    private fun take(key: SigningKey, done: AppMessage): AppMessage = try {
-        container.keys.replace(key)
+    /** Signs with the key in [backup], and says [done]. */
+    private fun take(backup: KeyBackup, done: AppMessage): AppMessage = try {
+        key.replace(backup)
         container.settings.setKeyBackedUp(true)
         done
     } catch (e: IOException) {
@@ -114,8 +116,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** A backup that holds a different key while web apps exist: the user must confirm (R5.2). */
-    private val _pendingRestore = MutableStateFlow<SigningKey?>(null)
-    val pendingRestore: StateFlow<SigningKey?> = _pendingRestore.asStateFlow()
+    private val _pendingRestore = MutableStateFlow<KeyBackup?>(null)
+    val pendingRestore: StateFlow<KeyBackup?> = _pendingRestore.asStateFlow()
 
     // The password dialog's text and the password waiting for the export file picker. Held here, not
     // in saved state, so they survive configuration changes but never reach disk.
@@ -183,7 +185,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             val outcome = withContext(Dispatchers.IO) {
                 try {
-                    val bytes = container.keys.export(password)
+                    val bytes = key.export(password)
                     requireNotNull(resolver.openOutputStream(uri, "wt")) { "The file can't be opened" }.use { it.write(bytes) }
                     container.settings.setKeyBackedUp(true)
                     AppMessage(Tone.SUCCESS) { it.getString(R.string.signing_saved) }
@@ -191,7 +193,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
                     failed(R.string.signing_not_saved, e)
                 } catch (e: IllegalArgumentException) {
                     failed(R.string.signing_not_saved, e)
-                } catch (e: SigningKeyException) {
+                } catch (e: KeyUnreadableException) {
                     failed(R.string.signing_unreadable, e)
                 } finally {
                     password.fill('\u0000')
@@ -213,28 +215,28 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
             val outcome = withContext(Dispatchers.IO) {
                 try {
                     val bytes = requireNotNull(resolver.openInputStream(uri)) { "The file can't be opened" }.use { it.readBytes() }
-                    val key = try {
-                        container.keys.read(bytes, password)
-                    } catch (e: SigningKeyException) {
+                    val backup = try {
+                        key.read(bytes, password)
+                    } catch (e: KeyUnreadableException) {
                         return@withContext failed(R.string.signing_not_opened, e)
                     }
-                    val current = if (container.keys.exists()) container.keys.current() else null
+                    val current = key.fingerprint()
                     when {
-                        current?.fingerprint == key.fingerprint -> {
+                        current == backup.fingerprint -> {
                             container.settings.setKeyBackedUp(true)
                             AppMessage(Tone.INFO) { it.getString(R.string.signing_same) }
                         }
                         current != null && container.store.records.value.isNotEmpty() -> {
-                            _pendingRestore.value = key
+                            _pendingRestore.value = backup
                             null
                         }
-                        else -> take(key, AppMessage(Tone.SUCCESS) { it.getString(R.string.signing_restored) })
+                        else -> take(backup, AppMessage(Tone.SUCCESS) { it.getString(R.string.signing_restored) })
                     }
                 } catch (e: IOException) {
                     failed(R.string.backup_unreadable, e)
                 } catch (e: IllegalArgumentException) {
                     failed(R.string.backup_unreadable, e)
-                } catch (e: SigningKeyException) {
+                } catch (e: KeyUnreadableException) {
                     // The key in use, which the backup's is compared with.
                     failed(R.string.signing_unreadable, e)
                 } finally {
@@ -248,12 +250,12 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Replaces the key although existing web apps were signed with another one. */
     fun confirmRestore() {
-        val key = _pendingRestore.value ?: return
+        val backup = _pendingRestore.value ?: return
         _pendingRestore.value = null
         viewModelScope.launch {
             // The apps are for the user to uninstall, so the message that says so stays.
             val replaced = AppMessage(Tone.SUCCESS, stays = true) { it.getString(R.string.signing_replaced) }
-            messages.show(withContext(Dispatchers.IO) { take(key, replaced) })
+            messages.show(withContext(Dispatchers.IO) { take(backup, replaced) })
             loadFingerprint()
         }
     }
@@ -265,18 +267,12 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun loadFingerprint() {
         viewModelScope.launch {
-            _fingerprint.value = withContext(Dispatchers.IO) {
-                try {
-                    container.keys.current()?.fingerprint
-                } catch (_: SigningKeyException) {
-                    null
-                }
-            }
+            _fingerprint.value = withContext(Dispatchers.IO) { (key.check() as? SigningKeyCheck.Read)?.fingerprint }
         }
     }
 
     companion object {
-        const val MIN_PASSWORD = SigningKeyStore.MIN_PASSWORD
+        const val MIN_PASSWORD = MIN_KEY_PASSWORD
 
         /** Whether [password] can protect a backup, typed the same in [repeat], or, without one, may open a backup there is. */
         fun usable(password: CharSequence, repeat: CharSequence?): Boolean =

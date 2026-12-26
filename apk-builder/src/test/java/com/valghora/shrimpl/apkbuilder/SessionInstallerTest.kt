@@ -1,9 +1,10 @@
-package com.valghora.shrimpl.install
+package com.valghora.shrimpl.apkbuilder
 
+import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
-import com.valghora.shrimpl.ui.TestApps
+import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -26,7 +27,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 class SessionInstallerTest {
-    private val app get() = TestApps.app
+    private val app get() = ApplicationProvider.getApplicationContext<Application>()
     private val packages get() = shadowOf(app.packageManager)
     private val session by lazy { SessionInstaller(app) }
     private val apk by lazy { File(app.cacheDir, "example-2.apk").apply { writeText("an APK") } }
@@ -42,18 +43,21 @@ class SessionInstallerTest {
         longVersionCode = version
     }
 
-    private fun send(id: Int, status: Int, extras: Intent.() -> Unit = {}) = InstallStatusReceiver().onReceive(
+    private fun send(id: String, status: Int, extras: Intent.() -> Unit = {}) = InstallStatusReceiver().onReceive(
         app,
         Intent().putExtra(InstallStatusReceiver.EXTRA_ID, id).putExtra(PackageInstaller.EXTRA_STATUS, status).apply(extras),
     )
 
-    private fun askUser(id: Int) = send(id, PackageInstaller.STATUS_PENDING_USER_ACTION) { putExtra(Intent.EXTRA_INTENT, Intent("confirm")) }
+    private fun askUser(id: String) = send(id, PackageInstaller.STATUS_PENDING_USER_ACTION) { putExtra(Intent.EXTRA_INTENT, Intent("confirm")) }
 
     /** Asks for [work], lets Android ask the user to confirm it, cancels, and then does what [after] says. */
-    private fun cancelled(work: suspend SessionInstaller.() -> InstallResult, after: (id: Int) -> Unit): InstallResult = runBlocking {
-        val (last, _) = InstallStatusReceiver.register()
-        val id = last + 1
+    private fun cancelled(work: suspend SessionInstaller.() -> InstallResult, after: (id: String) -> Unit): InstallResult = runBlocking {
+        val before = InstallStatusReceiver.unanswered
         val result: Deferred<InstallResult> = async(Dispatchers.Default) { session.work() }
+        val id = withTimeout(LIMIT_MS) {
+            while (InstallStatusReceiver.unanswered == before) delay(20)
+            (InstallStatusReceiver.unanswered - before).single()
+        }
         withTimeout(LIMIT_MS) {
             while (session.confirmation.value == null) {
                 askUser(id)
@@ -108,6 +112,30 @@ class SessionInstallerTest {
         assertFalse(session.needsUnknownSources())
         packages.setCanRequestPackageInstalls(false)
         assertEquals(InstallResult.NeedsUnknownSources, runBlocking { session.install(apk) })
+    }
+
+    /** R11.13: what an earlier process left waiting can't finish later unnoticed; another app's install goes on. */
+    @Test
+    fun givingUpEndsTheInstallsOfOneApp() {
+        val installer = app.packageManager.packageInstaller
+        fun session(name: String) = installer.createSession(
+            PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply { setAppPackageName(name) },
+        )
+        val left = session(PACKAGE)
+        val other = session("$PACKAGE.other")
+        runBlocking { session.giveUp(PACKAGE) }
+        assertNull(installer.getSessionInfo(left))
+        assertEquals(other, installer.getSessionInfo(other)?.sessionId)
+    }
+
+    /** Android's late answer to an earlier process's question names another ID, so it answers none of this one's. */
+    @Test
+    fun anAnswerToAnotherQuestionAnswersNothing() {
+        val asked = InstallStatusReceiver.register("session 2")
+        send("session 1", PackageInstaller.STATUS_SUCCESS)
+        assertFalse(asked.result.isCompleted)
+        send(asked.id, PackageInstaller.STATUS_FAILURE_ABORTED)
+        assertEquals(InstallResult.Cancelled, runBlocking { asked.result.await() })
     }
 
     private companion object {

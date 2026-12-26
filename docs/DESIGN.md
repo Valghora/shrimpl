@@ -51,6 +51,7 @@ page, sheet, popup, dialog or menu that has no row here, and when a row names on
 | Build progress, one app | sheet | popup | 480 | Cancel. Then Done and Open, or Close and Try again or Fix | R3.4 | `BuildSheet` in `BuildSheet.kt` |
 | Build progress, Update all and Fix all | sheet | popup | 480 | Cancel. Then Done, and Try again while an app isn't updated | R2.4 | the same |
 | Rebuild, asked for by a web app | sheet | popup | 480 | Cancel, Rebuild | R11.11 | the same, from `RebuildPage.kt` |
+| A build that Shrimpl's end interrupted, over any page | sheet | popup | 480 | as the build's own end: Close and Try again | R11.13 | the same, from `InterruptedBuilds.kt` |
 | Backup or restore | sheet | popup | 480 | Cancel, then what the step does | R11.12 | `BackupWindow` in `backup/BackupPage.kt` |
 
 Under 480 tall all of them are sheets.
@@ -158,6 +159,8 @@ All other text follows the skill's `references/wording.md`.
 - **"Signing key", never "certificate":** the key that signs web apps. A certificate is a website's.
 - **The change log** follows the wording rules too, "select" and few commas included, as Shrimpl shows it after an
   update (R14.7).
+- **"Shrimpl closed before the build was done"** (Derived): why a build failed that Shrimpl's end interrupted, under "Something went wrong"
+  (R11.13). It says what happened, not why: Shrimpl can't know whether Android or the user ended it.
 - **The specs quote every setting's text exactly.** `scripts/check_docs.py` reports a quote that no string resource has.
 
 ### Other departures

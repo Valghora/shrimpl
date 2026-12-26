@@ -653,10 +653,11 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
 
 ## R4 Modules
 
-- R4.1 The Gradle modules: `:core` and `:core-apk` (Kotlin JVM), `:template` (Android app, the web app) and
-  `:shrimpl` (Android app, the manager). Both apps depend on `:core`; `:shrimpl` bundles the
-  template's release APK (R8.1). `:core-apk`, which makes APKs, depends on `:core` and never the other way
-  round, so that a Shrimpl without the APK builder has none of it.
+- R4.1 The Gradle modules: `:core` and `:core-apk` (Kotlin JVM), `:apk-builder` (Android library, the APK
+  builder), `:template` (Android app, the web app) and `:shrimpl` (Android app, the manager). Both apps
+  depend on `:core`. `:apk-builder` depends on `:core-apk`, which makes the APKs, and bundles the
+  template's release APK (R8.1); neither depends on `:shrimpl`, and `:core` on none of them, so that a
+  Shrimpl without the APK builder has none of it, and another app can hold it.
   *Outside code:* `settings.gradle.kts` and each module's build file.
 - R4.2 `:core` and `:core-apk` MUST NOT import `android.*`, `androidx.*` or `com.google.android.*`. `:core-apk` holds
   `ManifestPatcher`, `WebAppBuilder` and `SigningKeys` (R5, R8). `:core` holds:
@@ -673,12 +674,24 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   discovery on stored fixtures of three real sites and a made-up one.
   *Outside code:* `core/build.gradle.kts` and `core-apk/build.gradle.kts` (JaCoCo verification in `check`).
 - R4.4 Dependencies are those in `gradle/libs.versions.toml`: for `:core` only kotlinx-serialization-json,
-  for `:core-apk` only `:core` and apksig, for `:template` exactly T1.1's. A new runtime dependency MUST satisfy R0 and is recorded
+  for `:core-apk` only `:core` and apksig, for `:apk-builder` only those two modules and
+  kotlinx-coroutines, for `:template` exactly T1.1's. A new runtime dependency MUST satisfy R0 and is recorded
   in docs/BUILD_NOTES.md.
   *Outside code:* `gradle/libs.versions.toml` and the modules' build files.
 - R4.5 The minimum, target and compile SDK are named in one place, `gradle/libs.versions.toml`, which every
   Android module reads, so they always change together.
   *Outside code:* `gradle/libs.versions.toml`; checked by `scripts/check_rules.sh`.
+- R4.6 What makes and installs web apps is a backend. The APK builder (`:apk-builder`) is the one there is,
+  included in Shrimpl.
+  - Shrimpl's pages, and its records, know only the `Backend` interface: it does a piece of work for one or
+    several apps and says how each goes, uninstalls an app, and holds the signing key (R5). Shrimpl draws the
+    icons, keeps the records and works out from the device what is installed. Outside the packages `backend` and
+    `store`, and the standard build's own code, nothing in Shrimpl names a class of the builder's
+    (`scripts/check_rules.sh`).
+  - A web app's record names its backend (R11.1), which builds it again and uninstalls it. One saved before
+    there were backends belongs to the included APK builder.
+  - `:apk-builder` names nothing of Shrimpl's: the installers of R6 that need a store's permission (Shizuku,
+    Root) are passed to it, and so is who may answer the apps it builds (R11.9).
 
 ## R5 Signing key
 
@@ -764,7 +777,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
 
 ## R8 Building a web app (on the device)
 
-- R8.1 `:shrimpl` bundles the template's release APK, built in the same Gradle invocation, as
+- R8.1 `:apk-builder` bundles the template's release APK, built in the same Gradle invocation, as
   `assets/template/template.apk`, with its version (R11.4). It is unsigned: every web app is signed
   with Shrimpl's key (R8.3), and with no key in it the template is the same whoever builds it, which
   keeps Shrimpl's own builds reproducible. Shrimpl copies it out once per install
@@ -865,13 +878,15 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - the colors discovery found on the site when the app was created (its brand color and theme
     color), which the color dialog's reset button returns to (R3.3); a record saved before they were
     kept has none;
-  - the changes waiting for a rebuild in the app, and the number of a restore it hasn't taken yet (R11.12).
+  - the changes waiting for a rebuild in the app, and the number of a restore it hasn't taken yet (R11.12);
+  - the backend that made it (R4.6).
 
   Older profiles and records are upgraded when read.
 - R11.2 The app ID comes from the name (lowercase letters and digits, starting with a letter),
   deduplicated with a numeric suffix, and is fixed at creation.
-- R11.3 Rebuilds increment the build number; a failed install doesn't use one up. A live setting
-  (R11.10) changed while the app is rebuilt keeps its newer value.
+- R11.3 A rebuild's number is one more than the record's or the installed copy's version code, whichever is
+  higher, as another Shrimpl can have built the app since and Android refuses an older one; a failed
+  install doesn't use one up. A live setting (R11.10) changed while the app is rebuilt keeps its newer value.
 - R11.4 The template version is `shrimpl.templateVersion` in `gradle.properties` (R11.8), and its code
   is the template's versionCode.
   - It MUST be raised whenever template code or resources change (R11.8).
@@ -1053,6 +1068,21 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     The height eases to the list's and back on the same spring.
   - The step, the file and what is selected survive recreation and Shrimpl's process ending.
   - The provider answers only a web app Shrimpl built (R11.9), and tells it nothing about the others.
+- R11.13 Builds that Shrimpl's end interrupts. Android can end Shrimpl's process during a build, above all while
+  its own question is open, and can finish an install without it.
+  - Shrimpl writes each run down before it starts, and each app before its build: what is built, with the new
+    images, its number and its signing certificate, in no-backup storage. An app's entry goes once its end is
+    known.
+  - At every start of its process Shrimpl compares what is left with the device. An app whose installed copy has
+    the build's package, signing certificate and version code is saved to the list as if Shrimpl had seen the
+    install end. The package and the certificate alone don't tell: before an update they match already.
+  - When a screen opens, Shrimpl first gives up the installs that still wait, so that none can finish later
+    unnoticed. Then the build sheet (R3.4) shows how each run ended, as it would have: an app that isn't
+    installed wasn't built, "Shrimpl closed before the build was done", one that Fix (R11.7) had uninstalled says
+    that it is uninstalled, and the apps whose turn hadn't come wait. Try again builds what is left, with the
+    live settings changed since. A run whose apps are all installed shows nothing. A rebuild asked for by a web app
+    (R11.11) shows its end on its own page.
+  - A build cancelled during its install (R6.5) shows nothing more, and is compared once more at the next start.
 
 ## R12 Repository, CI and releases
 
@@ -1067,7 +1097,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   comment and document checks (new lines measured against the branch it comes from, R12.5), then a
   Build job (skipped for a commit whose files already passed Build, as develop's after a merge of a
   branch that passed, and for a change to documentation only, docs/ and Markdown) that tests
-  `:core` and `:core-apk` with coverage, the template and both of Shrimpl's store builds (R12.8), lints both apps'
+  `:core` and `:core-apk` with coverage, the APK builder, the template and both of Shrimpl's store builds (R12.8), lints the APK builder's and both apps'
   release variants (each of Shrimpl's) to 0 errors, builds the template's release APK and Shrimpl's
   two debug APKs, and checks them all for R0 and 16 KB page alignment (`scripts/check_page_alignment.sh`).
   Shrimpl's release APK is built by the Release workflow (R12.6), not here. Test and

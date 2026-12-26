@@ -28,6 +28,8 @@ robolectricAndroidAll = "17-robolectric-16653203-i7"
 apksig = "9.5.3"
 kotlinxSerialization = "1.13.0"
 lifecycle = "2.11.1"
+# The version AndroidX's lifecycle already brings.
+coroutines = "1.9.0"
 # Background update checks (docs/SHRIMPL_SPEC.md R14.2); no native code.
 work = "2.12.0"
 composeBom = "2026.12.00"
@@ -78,10 +80,12 @@ androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lif
 shevery-api = { group = "com.hamondev.shevery.api", name = "api", version.ref = "shevery" }
 shevery-provider = { group = "com.hamondev.shevery.api", name = "provider", version.ref = "shevery" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 android-r8 = { group = "com.android.tools", name = "r8", version.ref = "r8" }
 
 [plugins]
+android-library = { id = "com.android.library", version.ref = "agp" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

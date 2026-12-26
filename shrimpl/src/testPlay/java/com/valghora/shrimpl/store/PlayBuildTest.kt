@@ -14,13 +14,14 @@ import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.data.restoreShrimpl
 import com.valghora.shrimpl.data.shrimplBackup
-import com.valghora.shrimpl.install.Installers
+import com.valghora.shrimpl.backend.Installers
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.settings.SettingsScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
@@ -75,7 +76,7 @@ class PlayBuildTest {
         app.container.settings.setInstallMethod(InstallMethod.SHEVERY)
         val installers = Installers(app, app.container.settings)
         assertEquals(InstallMethod.SESSION, app.container.settings.installMethod.value)
-        assertEquals(InstallMethod.SESSION, installers.preferred().method)
+        assertSame(installers.session, installers.preferred())
     }
 
     /** R11.12: a backup from a standard build brings no install method or update check, and this build's has neither. */

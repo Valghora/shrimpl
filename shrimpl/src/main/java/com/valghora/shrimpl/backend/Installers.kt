@@ -1,6 +1,8 @@
-package com.valghora.shrimpl.install
+package com.valghora.shrimpl.backend
 
 import android.content.Context
+import com.valghora.shrimpl.apkbuilder.Installer
+import com.valghora.shrimpl.apkbuilder.SessionInstaller
 import com.valghora.shrimpl.data.AppSettings
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.store.Store
@@ -11,7 +13,7 @@ import com.valghora.shrimpl.store.Store
  */
 class Installers(context: Context, private val settings: AppSettings) {
     val session = SessionInstaller(context)
-    private val byMethod = (listOf(session) + Store.privilegedInstallers(context)).associateBy { it.method }
+    private val byMethod = mapOf(InstallMethod.SESSION to session) + Store.privilegedInstallers(context)
 
     /** The methods Settings offers, in the order it lists them. */
     val methods: List<InstallMethod> = InstallMethod.entries.filter { it in byMethod }

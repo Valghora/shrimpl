@@ -1,9 +1,9 @@
-package com.valghora.shrimpl.data
+package com.valghora.shrimpl.apkbuilder
 
 import android.content.Context
 import java.io.File
 
-/** The bundled web app template (docs/SHRIMPL_SPEC.md R8.1), copied out of the APK's assets once per install of Shrimpl. */
+/** The bundled web app template (docs/SHRIMPL_SPEC.md R8.1), copied out of the APK's assets once per install. */
 class TemplateProvider(private val context: Context) {
     /** The bundled template's version (R11.4). */
     val version: Int by lazy {

@@ -2,9 +2,11 @@ package com.valghora.shrimpl.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.valghora.shrimpl.core.backend.RemoveResult
+import com.valghora.shrimpl.backend.SigningKeyCheck
+import com.valghora.shrimpl.backend.Backend
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.build.BuildOrder
-import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.core.testing.TestTag
 import com.valghora.shrimpl.core.update.Release
@@ -13,8 +15,6 @@ import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.HomeLayout
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.InstalledApp
-import com.valghora.shrimpl.install.InstallResult
-import com.valghora.shrimpl.install.Installer
 import com.valghora.shrimpl.testing.TestMode
 import com.valghora.shrimpl.ui.common.AppState
 import com.valghora.shrimpl.ui.common.AppMessage
@@ -48,7 +48,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /** What Android said about the apps, read again whenever the screen resumes (R2.2). */
     private val look = MutableStateFlow(Look())
 
-    val templateVersion: Int get() = container.template.version
+    val templateVersion: Int get() = container.backends.included.templateVersion
 
     /** What tapping an app does (R2.5). */
     val clickAction: StateFlow<ClickAction> = container.settings.clickAction
@@ -91,14 +91,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             }
             // A damaged key leaves the check Unknown rather than crashing Home on every launch, so
             // Settings stays reachable to restore a backup (R5.2).
-            val key = withContext(Dispatchers.IO) {
-                try {
-                    SigningKeyCheck.Read(container.keys.current()?.fingerprint)
-                } catch (_: SigningKeyException) {
-                    SigningKeyCheck.Unknown
-                }
-            }
-            _signingKey.value = key
+            _signingKey.value = withContext(Dispatchers.IO) { container.backends.included.key.check() }
         }
     }
 
@@ -179,27 +172,19 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     val messages = MessageState()
 
     /**
-     * Uninstalls the web app (R2.2) with [installer], the method chosen in Settings, and, unless the
+     * Uninstalls the web app (R2.2) with [backend], the one that made it, and, unless the
      * user chose to [keep] it, removes it from the list. A cancelled or failed uninstall keeps it.
      */
-    fun uninstall(record: WebAppRecord, keep: Boolean, installer: Installer = container.installers.preferred()) {
+    fun uninstall(record: WebAppRecord, keep: Boolean, backend: Backend = container.backends.of(record)) {
         messages.clearError()
         viewModelScope.launch {
-            val result = try {
-                installer.uninstall(record.packageName)
-            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // viewModelScope has no handler: an installer's exception becomes the message, not a crash.
-                InstallResult.Failure(e.message ?: e.javaClass.simpleName)
-            }
-            when (result) {
-                InstallResult.Success -> {
+            when (val result = backend.remove(record.packageName)) {
+                RemoveResult.Removed -> {
                     if (!keep) container.store.delete(record.appId)
                     refresh()
                 }
-                InstallResult.NeedsUnknownSources, InstallResult.Cancelled -> Unit
-                is InstallResult.Failure -> messages.show(AppMessage.error(result.message))
+                RemoveResult.Kept -> Unit
+                is RemoveResult.Failed -> messages.show(AppMessage.error(result.message))
             }
         }
     }
@@ -232,13 +217,6 @@ data class HomeApps(
 
 /** The [packages] Android was asked about, and the [installed] ones among them by package name. */
 private data class Look(val packages: Set<String> = emptySet(), val installed: Map<String, InstalledApp> = emptyMap())
-
-/** Shrimpl's signing key as Home knows it: not read yet, or read ([fingerprint] null when there is none yet). */
-sealed interface SigningKeyCheck {
-    data object Unknown : SigningKeyCheck
-
-    data class Read(val fingerprint: String?) : SigningKeyCheck
-}
 
 /**
  * [record] was last signed with a key other than [current], Shrimpl's key's fingerprint (R11.7); R13:

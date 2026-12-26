@@ -10,6 +10,7 @@ commit. Toolchain versions and platform findings are in [BUILD_NOTES.md](BUILD_N
 |---|---|---|---|
 | `:core` and `:core-apk` unit tests (JUnit, JaCoCo, 95 % line coverage) | JVM, in CI and the cloud container | before a merge (by hand) | Pure logic: profiles, the manifest patcher and web app builder (against the real template APK), discovery rules, icons, the page download, file access, share and camera-choice protocols |
 | Shrimpl Robolectric tests (`shrimpl/src/test`, and per flavor `testStandard`, `testPlay`) | JVM, in CI and the cloud container | before a merge (by hand) | Compose layout at the nine window sizes, what a state shows, simple interactions, state surviving recreation |
+| `:apk-builder` Robolectric tests (`apk-builder/src/test`) | JVM, in CI and the cloud container | before a merge (by hand) | The system installer's answers, late ones and none, and the copy of the bundled template. Whole builds run in Shrimpl's tests, which have a keystore (`FakeKeystore`) and the records |
 | Template unit tests (`template/src/test`) | JVM | before a merge (by hand) | The profile asset, the check of the builder's certificate, and the spring of the page slide |
 | Static checks | CI | before a merge (by hand) | Lint (0 errors), no native code (R0), 16 KB page alignment, shellcheck on the scripts (`scripts/check_rules.sh`), and the comment and document checks (`scripts/check_comments.sh`, `scripts/check_docs.py`): references resolve and every requirement is traced |
 | **Emulator tests** (`src/androidTest` in `:template` and `:shrimpl`) | A real Android 37 system image (x86_64, KVM) in the Emulator workflow | by hand, on `develop` before a merge into `main` (R12.5) | What only a real system does: the real WebView and its bridges, real installs, real accessibility checks, real window manager |
@@ -158,7 +159,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
   build already uses.
 - Robolectric's own downloader fetches that runtime at test time from Maven Central, which answered
   429 (rate limited) here. Gradle fetches it instead (the `robolectricRuntime` configuration and
-  `prepareRobolectricRuntime` task in `shrimpl/build.gradle.kts`), and the tests run Robolectric
+  `prepareRobolectricRuntime` task in `gradle/robolectric.gradle.kts`), and the tests run Robolectric
   offline against it: cached, retried, and the same repositories as every other dependency.
 - On Java 17 and later the test JVM needs `--add-exports=java.base/jdk.internal.access=ALL-UNNAMED`
   (and `--add-opens=java.base/java.io=ALL-UNNAMED`): Robolectric emulates Android's file descriptors

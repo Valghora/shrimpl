@@ -11,7 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.Lifecycle
 import com.valghora.shrimpl.R
-import com.valghora.shrimpl.build.WebAppFactory
+import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.BuildKind
@@ -36,9 +36,9 @@ class BuildSheetHeightTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private var state by mutableStateOf<BuildState>(running(WebAppFactory.Stage.BUILDING))
+    private var state by mutableStateOf<BuildState>(running(BuildStage.BUILDING))
 
-    private fun running(stage: WebAppFactory.Stage, waiting: Boolean = false) =
+    private fun running(stage: BuildStage, waiting: Boolean = false) =
         BuildState.Running(stage, "Wikipedia", BuildKind.UPDATE, waitingForUser = waiting)
 
     private val title get() = string(R.string.build_title_updating_one, "Wikipedia")
@@ -68,7 +68,7 @@ class BuildSheetHeightTest {
         val top = titleTop()
         compose.onNodeWithText(string(R.string.action_cancel)).assertIsEnabled()
 
-        state = running(WebAppFactory.Stage.INSTALLING, waiting = true)
+        state = running(BuildStage.INSTALLING, waiting = true)
         settle(500)
         assertEquals("the system's screen opening moved the sheet", top, titleTop())
         compose.onNodeWithText(string(R.string.action_cancel)).assertIsNotEnabled()
@@ -83,7 +83,7 @@ class BuildSheetHeightTest {
 
     @Test
     fun returningAfterTheConfirmationCoveredShrimplWaitsBeforeOffering() {
-        state = running(WebAppFactory.Stage.INSTALLING, waiting = true)
+        state = running(BuildStage.INSTALLING, waiting = true)
         show()
         val scenario = compose.activityRule.scenario
         scenario.moveToState(Lifecycle.State.STARTED)
@@ -108,7 +108,7 @@ class BuildSheetHeightTest {
         val confirmation = compose.onNodeWithText(string(R.string.stage_confirmation)).getUnclippedBoundsInRoot().top
         compose.onNodeWithText(string(R.string.action_rebuild)).assertIsEnabled()
 
-        state = running(WebAppFactory.Stage.RENDERING_ICON)
+        state = running(BuildStage.RENDERING_ICON)
         settle(1000)
         assertEquals("the build starting moved the sheet", asked, titleTop())
         assertEquals("the first step moved", confirmation, compose.onNodeWithText(string(R.string.stage_confirmation)).getUnclippedBoundsInRoot().top)

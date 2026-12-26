@@ -1,7 +1,8 @@
 # Shrimpl
 
 Shrimpl (`:shrimpl`, Compose) builds, signs and installs web apps on the device from a bundled
-template (`:template`, AndroidX Views + WebView), using pure-JVM logic in `:core` and `:core-apk` (which makes the APKs). It works on every
+template (`:template`, AndroidX Views + WebView), using pure-JVM logic in `:core` and `:core-apk` (which makes the APKs). `:apk-builder` is the APK builder as a library,
+which Shrimpl's pages reach only through its `Backend` interface (R4.6). It works on every
 form factor; its primary users are on Googlebooks (Android laptops, not Chromebooks).
 
 ## What to read
@@ -94,7 +95,8 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
 
 ```bash
 git fetch -q origin develop
-./gradlew $GRADLE_FLAGS --console=plain :core:check :core-apk:check :template:testDebugUnitTest :template:lintRelease \
+./gradlew $GRADLE_FLAGS --console=plain :core:check :core-apk:check :apk-builder:testDebugUnitTest \
+  :apk-builder:lintRelease :template:testDebugUnitTest :template:lintRelease \
   :template:assembleRelease :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest \
   :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug
 scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk
@@ -112,7 +114,7 @@ scripts/check_prerelease_deps.sh
 
 `$GRADLE_FLAGS` comes from `scripts/setup_agent_env.sh`; without it the commands work as well. The
 `--diff` checks stop with exit 2 when `origin/develop` is missing, which the fetch on the first line
-prevents. `check_rules.sh` checks what rules 3, 4 and 6 make mechanical, and that every lint warning
+prevents. `check_rules.sh` checks what rules 3, 4 and 6 and R4.6 make mechanical, and that every lint warning
 is one `docs/BUILD_NOTES.md` allows. `check_design_values.py` fails when a size or color differs between
 `docs/DESIGN.md`, the design skill and the code, when the code has one that neither lists, and when a value
 `docs/DESIGN.md` lists as not followed yet is. `check_docs.py` fails when a page, sheet, popup, dialog or menu has no row in

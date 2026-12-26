@@ -6,7 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.valghora.shrimpl.R
-import com.valghora.shrimpl.install.InstallResult
+import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.BuildState

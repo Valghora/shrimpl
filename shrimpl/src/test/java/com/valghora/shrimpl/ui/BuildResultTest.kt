@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.R
-import com.valghora.shrimpl.build.WebAppFactory
+import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.Batch
@@ -96,7 +96,7 @@ class BuildResultTest {
     private fun batch(vararg results: Result, fixing: Boolean = false) =
         Batch(results.mapIndexed { i, result -> BatchApp("App ${i + 1}", "com.example.app$i", result) }, fixing)
 
-    private fun running(batch: Batch, stage: WebAppFactory.Stage = WebAppFactory.Stage.BUILDING) =
+    private fun running(batch: Batch, stage: BuildStage = BuildStage.BUILDING) =
         BuildState.Running(stage, batch.apps.first { it.result == Result.Building }.name, BuildKind.UPDATE, batch)
 
     private fun shown(text: String) = compose.onNodeWithText(text).assertIsDisplayed()
@@ -113,10 +113,19 @@ class BuildResultTest {
             compose.onNodeWithText(string(button)).getUnclippedBoundsInRoot().bottom,
         )
         val start = places(updating, R.string.action_cancel)
-        change(running(batch(Result.Done, Result.Done, Result.Building), WebAppFactory.Stage.INSTALLING))
+        change(running(batch(Result.Done, Result.Done, Result.Building), BuildStage.INSTALLING))
         assertEquals("the last app moved the list", start, places(updating, R.string.action_cancel))
         change(BuildState.BatchDone(batch(Result.Done, Result.Done, Result.Done)))
         assertEquals("the end moved the list", start, places(string(R.string.batch_updated), R.string.action_done))
+    }
+
+    /** R11.13: Shrimpl's process ended during the build, which the sheet says in place of a reason. */
+    @Test
+    fun aBuildThatShrimplsEndInterruptedSaysSo() {
+        show(BuildState.Failed(null, name = "Example", interrupted = true))
+        compose.onNodeWithText(string(R.string.build_title_failed)).assertExists()
+        compose.onNodeWithText(string(R.string.build_interrupted)).assertExists()
+        compose.onNodeWithText(string(R.string.action_try_again)).assertExists()
     }
 
     @Test
@@ -128,7 +137,7 @@ class BuildResultTest {
     /** Each app is one item for a screen reader: its name with its state. */
     @Test
     fun everyAppSaysWhereItIs() {
-        show(running(batch(Result.Done, Result.Failed("No space left"), Result.Building, Result.Waiting), WebAppFactory.Stage.SIGNING))
+        show(running(batch(Result.Done, Result.Failed("No space left"), Result.Building, Result.Waiting), BuildStage.SIGNING))
         fun assertSays(app: String, state: String) = compose.onNode(hasText(app) and hasText(state)).assertIsDisplayed()
         assertSays("App 1", string(R.string.batch_app_updated))
         assertSays("App 2", string(R.string.batch_app_update_failed))
@@ -209,7 +218,7 @@ class BuildResultTest {
     /** R6.5: Android's answer to a cancel can take a while, in which the sheet says that Cancel is at work. */
     @Test
     fun aCancelThatWaitsForAndroidShows() {
-        val apps = running(batch(Result.Building, Result.Waiting), WebAppFactory.Stage.INSTALLING).copy(cancelling = true)
+        val apps = running(batch(Result.Building, Result.Waiting), BuildStage.INSTALLING).copy(cancelling = true)
         show(apps)
         shown(string(R.string.step_cancelling))
         listOf(null to R.string.stage_installing, true to R.string.stage_uninstalling).forEach { (uninstalling, step) ->
@@ -228,7 +237,7 @@ class BuildResultTest {
         val apps = batch(Result.Done, Result.Failed("no"), Result.Building, Result.Waiting)
         show(running(apps))
         assertEquals(listOf(1, 2), announced())
-        change(running(apps, WebAppFactory.Stage.INSTALLING).copy(waitingForUser = true))
+        change(running(apps, BuildStage.INSTALLING).copy(waitingForUser = true))
         compose.mainClock.advanceTimeBy(5_000)
         settle()
         assertEquals("waiting for the user", listOf(1, 2, 3), announced())

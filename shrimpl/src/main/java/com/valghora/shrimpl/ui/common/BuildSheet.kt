@@ -52,8 +52,8 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.R
-import com.valghora.shrimpl.build.WebAppFactory
 import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlinx.coroutines.Dispatchers
@@ -168,7 +168,7 @@ private fun buildTitle(state: BuildState): String = when (state) {
     is BuildState.Failed -> stringResource(
         when {
             state.otherKey -> R.string.build_title_other_key
-            state.message == null -> R.string.build_title_not_fixed
+            state.message == null && !state.interrupted -> R.string.build_title_not_fixed
             else -> R.string.build_title_failed
         },
     )
@@ -181,7 +181,7 @@ private fun BuildDetail(state: BuildState, waiting: Boolean, fromApp: Boolean) {
         is BuildState.Confirming -> {
             RebuildText(state.name)
             ConfirmationRow(done = false)
-            WebAppFactory.Stage.entries.forEach { StageRow(it, current = null) }
+            BuildStage.entries.forEach { StageRow(it, current = null) }
         }
         is BuildState.Running -> if (state.batch != null) {
             BatchList(state.batch, building = state, waiting)
@@ -197,7 +197,7 @@ private fun BuildDetail(state: BuildState, waiting: Boolean, fromApp: Boolean) {
             state.uninstalling?.let { inProgress ->
                 StepLine(label.takeIf { inProgress } ?: stringResource(R.string.stage_uninstalling), if (inProgress) StepState.CURRENT else StepState.DONE)
             }
-            WebAppFactory.Stage.entries.forEach { stage ->
+            BuildStage.entries.forEach { stage ->
                 val current = if (state.uninstalling == true) null else state.stage
                 StageRow(stage, current, label.takeIf { stage == current })
             }
@@ -212,6 +212,7 @@ private fun BuildDetail(state: BuildState, waiting: Boolean, fromApp: Boolean) {
         is BuildState.Failed -> {
             // Android's own message names a code, not what to do; for another key the sheet says both.
             val detail = when {
+                state.interrupted -> stringResource(R.string.build_interrupted)
                 !state.otherKey -> state.message
                 state.canFix -> stringResource(R.string.build_other_key_detail)
                 else -> stringResource(R.string.build_other_key_detail_no_fix)
@@ -393,7 +394,7 @@ private fun MainButton(label: Int, popup: Boolean, onClick: () -> Unit) {
  * replaces the stage's name, for Installing while the system waits for the user.
  */
 @Composable
-private fun StageRow(stage: WebAppFactory.Stage, current: WebAppFactory.Stage?, label: String? = null) = StepLine(
+private fun StageRow(stage: BuildStage, current: BuildStage?, label: String? = null) = StepLine(
     label ?: stageName(stage),
     when {
         current == null || stage.ordinal > current.ordinal -> StepState.WAITING
@@ -403,13 +404,13 @@ private fun StageRow(stage: WebAppFactory.Stage, current: WebAppFactory.Stage?, 
 )
 
 @Composable
-private fun stageName(stage: WebAppFactory.Stage): String = stringResource(
+private fun stageName(stage: BuildStage): String = stringResource(
     when (stage) {
-        WebAppFactory.Stage.RENDERING_ICON -> R.string.stage_rendering_icon
-        WebAppFactory.Stage.BUILDING -> R.string.stage_building
-        WebAppFactory.Stage.SIGNING -> R.string.stage_signing
-        WebAppFactory.Stage.VERIFYING -> R.string.stage_verifying
-        WebAppFactory.Stage.INSTALLING -> R.string.stage_installing
+        BuildStage.RENDERING_ICON -> R.string.stage_rendering_icon
+        BuildStage.BUILDING -> R.string.stage_building
+        BuildStage.SIGNING -> R.string.stage_signing
+        BuildStage.VERIFYING -> R.string.stage_verifying
+        BuildStage.INSTALLING -> R.string.stage_installing
     },
 )
 

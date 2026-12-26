@@ -1,6 +1,8 @@
 package com.valghora.shrimpl.install
 
-import com.valghora.shrimpl.data.InstallMethod
+import com.valghora.shrimpl.apkbuilder.Availability
+import com.valghora.shrimpl.apkbuilder.InstallResult
+import com.valghora.shrimpl.apkbuilder.Installer
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -9,8 +11,6 @@ import kotlinx.coroutines.withContext
 
 /** Installs as root (docs/SHRIMPL_SPEC.md R6.1): `pm install` through `su`, the APK on stdin. */
 class RootInstaller : Installer {
-    override val method = InstallMethod.ROOT
-
     /** Asking `su` may show the root manager's grant dialog; it is only asked when root is wanted. */
     override suspend fun availability(): Availability = withContext(Dispatchers.IO) {
         try {

@@ -37,6 +37,8 @@ import com.valghora.shrimpl.ui.backup.BackupViewModel
 import com.valghora.shrimpl.ui.common.LocalMessages
 import com.valghora.shrimpl.ui.common.LocalPageShortcuts
 import com.valghora.shrimpl.ui.common.PageShortcuts
+import com.valghora.shrimpl.ui.interrupted.InterruptedBuilds
+import com.valghora.shrimpl.ui.interrupted.InterruptedViewModel
 import com.valghora.shrimpl.ui.rebuild.RebuildPage
 import com.valghora.shrimpl.ui.rebuild.RebuildViewModel
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
@@ -63,6 +65,12 @@ class ShrimplActivity : ComponentActivity() {
     /** Backing up and restoring apps (R11.12), over whatever screen shows. */
     private val backup: BackupViewModel by viewModels {
         viewModelFactory { initializer { BackupViewModel(container, application.contentResolver, createSavedStateHandle()) } }
+    }
+
+    /** The builds Shrimpl's last process left unfinished (R11.13), over whatever screen shows. */
+    private val interrupted: InterruptedViewModel by viewModels {
+        val page = rebuild
+        viewModelFactory { initializer { InterruptedViewModel(container, page::goesOn) } }
     }
 
     /** What Ctrl+F and Ctrl+S do on the page that is open (R1.1). */
@@ -96,6 +104,7 @@ class ShrimplActivity : ComponentActivity() {
                     ShrimplNavigation(pages.receiveAsFlow(), onBackup = backup::start)
                     RebuildPage(rebuild, onLeave = { moveTaskToBack(true) })
                     BackupPage(backup, onLeave = { moveTaskToBack(true) })
+                    InterruptedBuilds(interrupted)
                     // R14.7: the Changelog after an update, once, over whatever screen opened first.
                     val unseen by container.changelogNotes.pending.collectAsStateWithLifecycle()
                     if (unseen) {

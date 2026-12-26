@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.valghora.shrimpl.build.WebAppFactory
+import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.ui.common.BuildKind
 import com.valghora.shrimpl.ui.common.BuildSheet
@@ -49,7 +49,7 @@ fun RebuildPage(model: RebuildViewModel, onLeave: () -> Unit) {
         }
     }
     BuildSheet(
-        state = if (done == null || offersOpen) shown else BuildState.Running(WebAppFactory.Stage.INSTALLING, done.record.profile.name, BuildKind.UPDATE),
+        state = if (done == null || offersOpen) shown else BuildState.Running(BuildStage.INSTALLING, done.record.profile.name, BuildKind.UPDATE),
         actions = model.actions,
         onOpen = {
             InstalledApps.open(context, it)

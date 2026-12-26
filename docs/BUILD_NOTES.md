@@ -46,12 +46,12 @@ verification metadata ("Dependency verification").
   needs 37.1 or later: AGP's `checkDebugAarMetadata` fails on 37.0.
 - **JDK.** Only JDK 21 is installed in the cloud container; every module uses `jvmToolchain(21)`
   and Java 17 bytecode so `:core` is consumable by the Android modules.
-- **AGP 9 built-in Kotlin.** Apply only `com.android.application`, never `kotlin-android`.
+- **AGP 9 built-in Kotlin.** Apply only `com.android.application` or `com.android.library`, never `kotlin-android`.
 - **Maven Central rate limits.** Parallel downloads through the session proxy got HTTP 429;
   `settings.gradle.kts` lists Google's Central mirror first.
 - **Configuration cache.** Gradle can't serialize a `doFirst` that reads a build-script value; copy
   it into a local `val` first.
-- **`.gitignore` and `build/`.** `core-apk/.../build/` is a source package; `!**/src/**/build/` keeps it
+- **`.gitignore` and `build/`.** `core-apk/.../build/` and `shrimpl/.../build/` are source packages; `!**/src/**/build/` keeps it
   tracked.
 - **KDoc gotcha.** `https://*.d` inside `/** */` opens a nested comment in Kotlin.
 - **Git remote.** The cloud session's git remote uses the repository's former URL; GitHub redirects

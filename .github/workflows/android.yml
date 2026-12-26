@@ -165,6 +165,11 @@ jobs:
       - name: Core
         run: ./gradlew --console=plain :core:check :core-apk:check :core:jacocoTestReport :core-apk:jacocoTestReport -x :template:lintVitalRelease
 
+      - name: APK builder
+        run: >-
+          ./gradlew --console=plain :apk-builder:testDebugUnitTest :apk-builder:lintRelease
+          -x :template:lintVitalRelease
+
       - name: Template
         run: >-
           ./gradlew --console=plain :template:testDebugUnitTest :template:lintRelease :template:assembleRelease
@@ -220,6 +225,8 @@ jobs:
             core/build/test-results/
             core-apk/build/reports/
             core-apk/build/test-results/
+            apk-builder/build/reports/
+            apk-builder/build/test-results/
             template/build/reports/
             template/build/test-results/
             shrimpl/build/reports/

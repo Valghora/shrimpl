@@ -1,9 +1,10 @@
-package com.valghora.shrimpl.data
+package com.valghora.shrimpl.apkbuilder
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
+import com.valghora.shrimpl.core.backend.MIN_KEY_PASSWORD
 import com.valghora.shrimpl.core.build.SigningKey
 import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.core.build.SigningKeys
@@ -48,7 +49,7 @@ class SigningKeyStore(context: Context) {
 
     /** A PKCS12 backup protected by [password] (R5.2). */
     fun export(password: CharArray): ByteArray {
-        require(password.size >= MIN_PASSWORD) { "The password must have at least $MIN_PASSWORD characters" }
+        require(password.size >= MIN_KEY_PASSWORD) { "The password must have at least $MIN_KEY_PASSWORD characters" }
         return SigningKeys.export(getOrCreate(), password)
     }
 
@@ -131,10 +132,9 @@ class SigningKeyStore(context: Context) {
         }
     }
 
-    companion object {
-        const val MIN_PASSWORD = 8
-        private const val ANDROID_KEYSTORE = "AndroidKeyStore"
-        private const val ALIAS = "shrimpl-signing-key-password"
-        private const val TRANSFORMATION = "AES/GCM/NoPadding"
+    private companion object {
+        const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        const val ALIAS = "shrimpl-signing-key-password"
+        const val TRANSFORMATION = "AES/GCM/NoPadding"
     }
 }

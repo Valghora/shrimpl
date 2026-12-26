@@ -1,4 +1,4 @@
-package com.valghora.shrimpl.data
+package com.valghora.shrimpl.apkbuilder
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider

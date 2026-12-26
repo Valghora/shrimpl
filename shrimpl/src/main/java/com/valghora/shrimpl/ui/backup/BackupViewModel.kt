@@ -8,11 +8,11 @@ import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.valghora.shrimpl.backend.SigningKeyCheck
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.request
-import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.core.records.AppBackup
 import com.valghora.shrimpl.core.records.SettingsBackup
 import com.valghora.shrimpl.core.records.ShrimplBackup
@@ -318,12 +318,8 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
 
     /** Those of [records] signed with another key; none while the key can't be read (R5.2). Off the main thread. */
     private fun signedWithOtherKey(records: List<WebAppRecord>): Set<String> {
-        val key = try {
-            container.keys.current()?.fingerprint
-        } catch (_: SigningKeyException) {
-            return emptySet()
-        }
-        return records.filter { signedWithOtherKey(it, key) }.mapTo(mutableSetOf()) { it.appId }
+        val key = container.backends.included.key.check() as? SigningKeyCheck.Read ?: return emptySet()
+        return records.filter { signedWithOtherKey(it, key.fingerprint) }.mapTo(mutableSetOf()) { it.appId }
     }
 
     fun select(appIds: Set<String>) {
@@ -447,7 +443,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
             }
             val (fix, ready) = records.filter { it.waiting != null }.partition { it.appId in otherKey }
             if (rebuild && ready.isNotEmpty()) {
-                build.startAll(ready.map { app -> BuildOrder.again(app) { it.request(it.wanted) } })
+                build.startAll(ready.map(BuildOrder::withWaiting))
                 return@launch
             }
             // Fix is for the user to do, so the message that says so stays.

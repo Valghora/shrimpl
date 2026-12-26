@@ -2,6 +2,8 @@ package com.valghora.shrimpl.ui
 
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.content.pm.Signature
+import android.content.pm.SigningInfo
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.KeyEvent
@@ -15,6 +17,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
+import com.valghora.shrimpl.apkbuilder.ApkBuilder
+import com.valghora.shrimpl.backend.ApkBackend
 import com.valghora.shrimpl.core.build.SigningKeys
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.IconOptions
@@ -35,6 +39,9 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter
  */
 internal object TestApps {
     val app: ShrimplApp get() = RuntimeEnvironment.getApplication() as ShrimplApp
+
+    /** The APK builder of [app]'s container. */
+    val builder: ApkBuilder get() = (app.container.backends.included as ApkBackend).builder
 
     val example = record("Example")
     val squoosh = record("Squoosh")
@@ -62,17 +69,22 @@ internal object TestApps {
 
     /** Gives Shrimpl a signing key, and [records] the same one, so they can be updated rather than only fixed (R5.1, R11.7). */
     fun sign(vararg records: WebAppRecord) {
-        FakeKeystore.use { app.container.keys.replace(key) }
+        FakeKeystore.use { builder.keys.replace(key) }
         runBlocking { records.forEach { record -> app.container.store.update(record.appId) { it.copy(signerFingerprint = key.fingerprint) } } }
     }
 
     /** Making one takes a moment, so all tests share it. */
     private val key by lazy { SigningKeys.generate() }
 
+    /** Fakes the install of [record]'s build [number], signed with Shrimpl's key once it has the one of [sign]. */
+    fun installBuild(record: WebAppRecord, number: Int) = install(record, number, SigningInfo().also { shadowOf(it).setSignatures(arrayOf(Signature(key.certificate.encoded))) })
+
     /** Fakes the install of [record]. */
-    fun install(record: WebAppRecord) {
+    fun install(record: WebAppRecord, number: Int = 0, signer: SigningInfo? = null) {
         val installed = PackageInfo().apply {
             packageName = record.packageName
+            longVersionCode = number.toLong()
+            signingInfo = signer
             applicationInfo = ApplicationInfo().apply { packageName = record.packageName }
         }
         shadowOf(app.packageManager).installPackage(installed)

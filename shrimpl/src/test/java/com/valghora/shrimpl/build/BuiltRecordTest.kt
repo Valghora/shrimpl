@@ -6,8 +6,16 @@ import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.data.FakeKeystore
-import com.valghora.shrimpl.install.InstallResult
+import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.ui.TestApps
+import com.valghora.shrimpl.ui.common.BuildController
+import com.valghora.shrimpl.ui.common.BuildState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -23,19 +31,27 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class WebAppFactoryTest {
+class BuiltRecordTest {
     private val container get() = TestApps.app.container
     private val example get() = container.store.get(TestApps.example.appId)
 
-    /** Builds Example with camera access, saved with [before]'s settings, while [work] happens. */
-    private fun rebuild(before: WebAppRecord = TestApps.example, result: InstallResult = InstallResult.Success, work: suspend () -> Unit): BuildOutcome =
-        FakeKeystore.use {
-            runBlocking {
-                container.store.save(before, emptyMap())
-                val profile = before.profile.copy(allowCamera = true)
-                container.factory.build(BuildRequest(profile, before.iconOptions, emptyMap(), existing = before), FakeInstaller { _ -> work(); result }) {}
-            }
+    /** How the build of [order] with [installer] ends. */
+    private fun build(order: BuildOrder, installer: FakeInstaller): BuildState = FakeKeystore.use {
+        runBlocking {
+            val scope = CoroutineScope(Dispatchers.Default + Job())
+            val build = BuildController(container, scope)
+            build.start(order, installer)
+            val end = withTimeout(60_000) { build.state.first { it != null && it !is BuildState.Running } }
+            scope.cancel()
+            requireNotNull(end)
         }
+    }
+
+    /** Builds Example with camera access, saved with [before]'s settings, while [work] happens. */
+    private fun rebuild(before: WebAppRecord = TestApps.example, result: InstallResult = InstallResult.Success, work: suspend () -> Unit): BuildState {
+        runBlocking { container.store.save(before, emptyMap()) }
+        return build(BuildOrder.again(before) { it.request(it.profile.copy(allowCamera = true)) }, FakeInstaller { _ -> work(); result })
+    }
 
     /** Dark mode turned on, as the app's own call saves it (R11.9). */
     private suspend fun darkMode() {
@@ -45,8 +61,8 @@ class WebAppFactoryTest {
     @Test
     fun aSettingChangedInTheAppWhileItIsRebuiltStays() {
         val outcome = rebuild { darkMode() }
-        assertTrue("$outcome", outcome is BuildOutcome.Installed)
-        assertEquals(example, (outcome as BuildOutcome.Installed).record)
+        assertTrue("$outcome", outcome is BuildState.Done)
+        assertEquals(example, (outcome as BuildState.Done).record)
         assertEquals("the app's change", DarkMode.DARK, example?.profile?.darkMode)
         assertEquals("the rebuild's", true, example?.profile?.allowCamera)
         assertEquals(TestApps.example.nextBuildNumber, example?.buildNumber)
@@ -62,7 +78,7 @@ class WebAppFactoryTest {
     @Test
     fun aFailedInstallKeepsTheRecordAsTheAppLeftIt() {
         val outcome = rebuild(result = InstallResult.Failure("no")) { darkMode() }
-        assertTrue("$outcome", outcome is BuildOutcome.Failed)
+        assertTrue("$outcome", outcome is BuildState.Failed)
         assertEquals(TestApps.example.copy(profile = TestApps.example.profile.copy(darkMode = DarkMode.DARK)), example)
     }
 
@@ -76,14 +92,13 @@ class WebAppFactoryTest {
     fun aNewAppIsSavedOnceInstalled() {
         val profile = TestApps.squoosh.profile
         val icons = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('S'))
-        FakeKeystore.use {
-            runBlocking {
-                container.factory.build(BuildRequest(profile, icons, emptyMap(), existing = null), FakeInstaller { _ ->
-                    assertNull("saved before it was installed", container.store.get(profile.appId))
-                    InstallResult.Success
-                }) {}
-            }
+        var early: WebAppRecord? = null
+        val installer = FakeInstaller { _ ->
+            early = container.store.get(profile.appId)
+            InstallResult.Success
         }
+        build(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null)), installer)
+        assertNull("saved before it was installed", early)
         assertEquals(profile, container.store.get(profile.appId)?.profile)
     }
 }
