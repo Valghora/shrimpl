@@ -200,8 +200,9 @@ def ended_after_install():
 def ended_while_fix_uninstalls():
     create("broth")
     tap_on("Install", INSTALLER)
-    wait_until("the app to be installed", lambda: installed("broth"))
-    tap_on("Done")
+    # A new app that is installed is back in the list, with nothing to close (R3.4).
+    wait_for("the app in the list", lambda nodes: shows("Broth")(nodes) and button("New app")(nodes))
+    assert installed("broth"), "the list has an app that isn't installed"
     # A new Shrimpl has another key, and finds the app that the old one's key signed (R11.6).
     clean(SHRIMPL)
     install_shrimpl()
