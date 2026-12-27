@@ -7,7 +7,8 @@ Force stop would also stop its receivers and close its question.
 
   1. The user selects Install after Shrimpl's end: the app is installed, and is in the list with nothing said but the
      reminder to back up the key (R5.3).
-  2. Shrimpl opens again while the question is open: the build shows as interrupted, and Try again installs the app.
+  2. Shrimpl opens again while the question is open: the build shows as interrupted, also when Shrimpl ends once more
+     before that is closed, and Try again installs the app.
 
   scripts/test_ended_builds.py <shrimpl debug apk>
 """
@@ -143,11 +144,14 @@ def interrupted_at_the_question():
     end_process()
     open_shrimpl()
     wait_for("the interrupted build", shows("Shrimpl closed before the build was done"))
+    end_process()
+    open_shrimpl()
+    wait_for("the interrupted build again", shows("Shrimpl closed before the build was done"))
     assert not installed("soup"), "the app is installed without an answer"
     tap_on("Try again")
     tap_on("Install", INSTALLER)
     wait_until("the app to be installed", lambda: installed("soup"))
-    tap_on("Close")
+    tap_on("Done")
     wait_for("the app in the list", shows("Soup"))
 
 

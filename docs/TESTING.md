@@ -253,7 +253,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 | Accessibility (touch targets, contrast, labels) on the real screens, with a control that must fail | `AccessibilityChecksTest`, `AccessibilityChecksAreLiveTest`, `BackupStepsTest` |
 | R1.1, R1.3: a real Esc closes a bottom sheet and leaves the page under it | `SheetKeysTest` |
 | R11.12: with a real installed app, a file picked for a restore reaches the app's record, and its changes wait | `BackupStepsTest` |
-| R11.13, R5.3: an install the user agrees to after Shrimpl's process ended is in the list, with the reminder to back up the key; a build whose question was open says that it was interrupted, and Try again installs the app | `scripts/test_ended_builds.py` (Emulator workflow, full suite) |
+| R11.13, R5.3: an install the user agrees to after Shrimpl's process ended is in the list, with the reminder to back up the key; a build whose question was open says that it was interrupted, also after another end, and Try again installs the app | `scripts/test_ended_builds.py` (Emulator workflow, full suite) |
 | R12.4: both minified releases install and start without a crash (R8 kept what reflection needs) | `scripts/smoke_release.sh` (Emulator workflow, full suite) |
 | 16 KB page alignment of every APK | `scripts/check_page_alignment.sh` (Android workflow) |
 | Only signatures in the release APK's signing block (R12.3) | `scripts/check_signing_blocks.sh` (Release workflow) |
