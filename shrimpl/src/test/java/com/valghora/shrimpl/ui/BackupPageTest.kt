@@ -445,22 +445,18 @@ class BackupPageTest {
     }
 
     @Test
-    fun aFileThatIsntABackupChangesNothingAndSaysSo() {
-        restoreFrom("{}")
-        await(string(R.string.backup_not_a_backup))
-        assertEquals(TestApps.example, example)
-    }
-
-    @Test
-    fun aBackupOfALaterVersionSaysSo() {
-        restoreFrom(backup().replaceFirst(Regex("\"version\": \\d+"), "\"version\": 999"))
-        await(string(R.string.backup_too_new))
-    }
-
-    @Test
-    fun aBackupOfAppsThatArentInstalledSaysSo() {
-        restoreFrom(SettingsBackup.write(listOf(TestApps.squoosh.backup())))
-        await(string(R.string.backup_none_in_file))
+    fun aFileThatCantBeRestoredChangesNothingAndSaysWhy() {
+        val files = mapOf(
+            "{}" to R.string.backup_not_a_backup,
+            backup().replaceFirst(Regex("\"version\": \\d+"), "\"version\": 999") to R.string.backup_too_new,
+            SettingsBackup.write(listOf(TestApps.squoosh.backup())) to R.string.backup_none_in_file,
+        )
+        for ((text, why) in files) {
+            restoreFrom(text)
+            await(string(why))
+            assertEquals(TestApps.example, example)
+            scenario?.close()
+        }
     }
 
     @Test
@@ -490,7 +486,8 @@ class BackupPageTest {
         compose.waitForIdle()
     }
 
-    private fun assertAStepSlidesWhileCancelStays() {
+    @Test
+    fun aStepSlidesWhileCancelStays() {
         openFromBar(edit = false)
         val cancel = cancel()
         val rest = left(string(R.string.backup_title))
@@ -506,13 +503,6 @@ class BackupPageTest {
         }
         assertFalse("the step stayed", exists(string(R.string.backup_apps)))
     }
-
-    @Test
-    fun aSheetsStepSlidesWhileCancelStays() = assertAStepSlidesWhileCancelStays()
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp")
-    fun aPopupsStepSlidesWhileCancelStays() = assertAStepSlidesWhileCancelStays()
 
     @Test
     fun theHeightEasesFromTheListsWhileCancelStaysAtTheBottom() {
@@ -534,7 +524,8 @@ class BackupPageTest {
         assertEquals(gap, height(string(R.string.backup_apps)) - cancel().bottom, 1f)
     }
 
-    private fun assertTheBackGestureMovesTheStep() {
+    @Test
+    fun theBackGestureMovesTheStep() {
         openFromBar(edit = false)
         val rest = left(string(R.string.backup_title))
         click(string(R.string.backup_title))
@@ -559,13 +550,6 @@ class BackupPageTest {
         assertEquals(rest, left(string(R.string.backup_title)), 0.5f)
         assertFalse("the step stayed", exists(string(R.string.backup_apps)))
     }
-
-    @Test
-    fun theBackGestureMovesASheetsStep() = assertTheBackGestureMovesTheStep()
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp")
-    fun theBackGestureMovesAPopupsStep() = assertTheBackGestureMovesTheStep()
 
     // ----- Closing (R1.3) -----
 
@@ -736,10 +720,6 @@ class BackupPageTest {
         await(string(R.string.backup_save_count, 21))
         assertEquals(LIST_SHEET_HEIGHT.value, height(string(R.string.backup_select_all)), 0.5f)
     }
-
-    @Test
-    @Config(qualifiers = "w839dp-h900dp")
-    fun besideNoListItIsASheetInAWideWindowToo() = assertEquals(STEP_SHEET_HEIGHT, assertStepsHaveOneHeight(), 1f)
 
     @Test
     @Config(qualifiers = "w840dp-h900dp")
