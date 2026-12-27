@@ -704,8 +704,8 @@ class BuildController(private val container: AppContainer, private val scope: Co
         val fixing: Boolean? get() = if (fix) false else null
     }
 
-    /** The user has closed the end of the run [id], or it goes on as another: only an install that can still finish is kept of it. */
-    private fun forget(id: String, job: Job? = this.job) {
+    /** The user has closed the end of the run [id]: only an install that can still finish is kept of it. */
+    private fun forget(id: String) {
         written -= id
         container.work.finish(id, job)
     }
