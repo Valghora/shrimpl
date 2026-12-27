@@ -70,14 +70,13 @@ import kotlinx.coroutines.withContext
  * the current one spinning, then the app with Open and Done, or the failure with what can be done about it.
  * Update all and Fix all (R2.4) show one list of their apps from the first build to the end instead. A bottom
  * sheet, or a popup where the window shows two panes (R1.1). While it builds, only Cancel ends it.
- * [actions] is what the buttons do, except Open.
+ * [actions] is what the buttons do; Open also starts the app.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BuildSheet(
     state: BuildState,
     actions: BuildActions,
-    onOpen: (String) -> Unit,
 ) {
     HoldsBackEarlierBuilds()
     val running = state is BuildState.Running
@@ -93,7 +92,7 @@ fun BuildSheet(
     val waiting = state is BuildState.Running && state.waitingForUser && leftUnfinished()
     val openPermission = if (state is BuildState.NeedsUnknownSources) permissionRequest { actions.retry() } else null
     val buttons: @Composable RowScope.(popup: Boolean) -> Unit = { popup ->
-        BuildButtons(state, popup, waiting, openPermission, actions, onOpen)
+        BuildButtons(state, popup, waiting, openPermission, actions)
     }
     if (showsPopups()) {
         CenteredPopup(
@@ -355,8 +354,8 @@ private fun BuildButtons(
     waiting: Boolean,
     openPermission: (() -> Unit)?,
     actions: BuildActions,
-    onOpen: (String) -> Unit,
 ) {
+    val context = LocalContext.current
     when (state) {
         is BuildState.Running -> {
             // While the system is in charge, Cancel waits until the user has left its screen unfinished, if there is one.
@@ -365,7 +364,8 @@ private fun BuildButtons(
         }
         is BuildState.Done -> {
             TextButton(onClick = actions::dismiss) { Text(stringResource(R.string.action_done)) }
-            MainButton(R.string.action_open, popup) { onOpen(state.record.packageName) }
+            // Whoever comes back from the app is done with the sheet. It stays only where nothing opened.
+            MainButton(R.string.action_open, popup) { if (InstalledApps.open(context, state.record.packageName)) actions.dismiss() }
         }
         is BuildState.BatchDone -> if (state.batch.apps.any { it.canTryAgain }) {
             TextButton(onClick = actions::dismiss) { Text(stringResource(R.string.action_done)) }

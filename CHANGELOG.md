@@ -79,6 +79,7 @@
 
 ### Fixed
 
+- Selecting Open after an app is installed or updated closes the message, so it no longer waits for you in Shrimpl.
 - Shrimpl no longer says "Waiting for you" while Android installs an app you agreed to.
 - Cancel works while Android is still installing an app.
 - An app whose site is on your local network works on Android 17 once you allow nearby devices for it. Update your apps to get this.

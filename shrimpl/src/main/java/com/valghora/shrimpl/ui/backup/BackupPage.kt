@@ -52,7 +52,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.SubcomposeLayout
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -69,7 +68,6 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.records.SettingsBackup
-import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.ui.common.BUTTON_FADE
 import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
 import com.valghora.shrimpl.ui.common.BuildSheet
@@ -104,7 +102,6 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun BackupPage(model: BackupViewModel) {
-    val context = LocalContext.current
     val steps by model.steps.collectAsStateWithLifecycle()
     val building by model.build.state.collectAsStateWithLifecycle()
     // Android names some JSON files as text, or not at all.
@@ -119,10 +116,7 @@ fun BackupPage(model: BackupViewModel) {
 
     RecoveredAppsConfirmation(model.build)
     building?.let { state ->
-        BuildSheet(state, model.build, onOpen = {
-            InstalledApps.open(context, it)
-            model.build.dismiss()
-        })
+        BuildSheet(state, model.build)
     }
 }
 

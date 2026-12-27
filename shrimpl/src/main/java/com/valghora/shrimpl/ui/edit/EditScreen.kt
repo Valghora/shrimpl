@@ -313,7 +313,7 @@ fun EditScreen(
     }
     RecoveredAppsConfirmation(model.build)
     buildState?.let { state ->
-        BuildSheet(state, model.build, onOpen = { InstalledApps.open(context, it) })
+        BuildSheet(state, model.build)
     }
 }
 

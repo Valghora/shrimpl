@@ -1,5 +1,9 @@
 package com.valghora.shrimpl.ui
 
+import android.app.Application
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
@@ -45,6 +49,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
@@ -75,7 +80,7 @@ class BuildResultTest {
             it.setContent {
                 CompositionLocalProvider(LocalSharingScreen provides true) {
                     ShrimplTheme(ThemeSetting.DARK) {
-                        BuildSheet(state, actions, onOpen = {})
+                        BuildSheet(state, actions)
                     }
                 }
             }
@@ -326,5 +331,22 @@ class BuildResultTest {
         shown(string(R.string.build_title_installed))
         change(BuildState.Done(TestApps.squoosh, BuildKind.REINSTALL, fixed = true))
         shown(string(R.string.build_title_fixed))
+    }
+
+    /** Open starts the app and closes the sheet, which would otherwise wait for the user in Shrimpl; it stays when nothing opened. */
+    @Test
+    fun openStartsTheAppAndClosesTheSheet() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
+        show(BuildState.Done(TestApps.squoosh, BuildKind.UPDATE))
+        compose.onNodeWithText(string(R.string.action_open)).performClick()
+        assertEquals("closed without an app to open", emptyList<String>(), actions.pressed)
+
+        val packageName = TestApps.squoosh.packageName
+        val launcher = ComponentName(packageName, "$packageName.Main")
+        shadowOf(app.packageManager).addActivityIfNotPresent(launcher)
+        shadowOf(app.packageManager).addIntentFilterForActivity(launcher, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        compose.onNodeWithText(string(R.string.action_open)).performClick()
+        assertEquals(packageName, shadowOf(app).nextStartedActivity?.component?.packageName)
+        assertEquals(listOf(FakeBuildActions.DISMISS), actions.pressed)
     }
 }

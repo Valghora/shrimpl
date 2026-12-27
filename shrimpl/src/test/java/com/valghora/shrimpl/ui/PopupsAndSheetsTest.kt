@@ -96,7 +96,7 @@ class PopupsAndSheetsTest {
 
     private fun changelog(): @Composable () -> Unit = { ChangelogSheet(releases, "2.0.0") { dismissed++ } }
     private fun building(): @Composable () -> Unit =
-        { BuildSheet(build, FakeBuildActions { dismissed++ }, onOpen = {}) }
+        { BuildSheet(build, FakeBuildActions { dismissed++ }) }
 
     private fun pane(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)
 

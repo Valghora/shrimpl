@@ -3,13 +3,11 @@ package com.valghora.shrimpl.ui.interrupted
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.core.backend.SavedApp
-import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.ui.common.BackupReminder
 import com.valghora.shrimpl.ui.common.BackupReminderDialog
 import com.valghora.shrimpl.ui.common.BuildController
@@ -59,12 +57,11 @@ class InterruptedViewModel(private val container: AppContainer) : ViewModel() {
 /** The end of the builds in [model], over whatever screen Shrimpl shows. [onBackUpKey] opens the signing key's settings. */
 @Composable
 fun InterruptedBuilds(model: InterruptedViewModel, onBackUpKey: () -> Unit) {
-    val context = LocalContext.current
     val state by model.build.state.collectAsStateWithLifecycle()
     val backupReminder by model.backupReminder.showing.collectAsStateWithLifecycle()
     RecoveredAppsConfirmation(model.build)
     CompositionLocalProvider(LocalBuildSheets provides null) {
-        state?.let { BuildSheet(it, model.build, onOpen = { app -> InstalledApps.open(context, app) }) }
+        state?.let { BuildSheet(it, model.build) }
         if (backupReminder && state == null) BackupReminderDialog(model.backupReminder, onBackUp = onBackUpKey, onNotNow = {})
     }
 }

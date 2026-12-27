@@ -61,7 +61,7 @@ class BuildSheetHeightTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             ShrimplTheme(ThemeSetting.DARK) {
-                BuildSheet(state, FakeBuildActions(), onOpen = {})
+                BuildSheet(state, FakeBuildActions())
             }
         }
         settle(1000)
@@ -128,7 +128,7 @@ class BuildSheetHeightTest {
 
     /** R11.13: the window knows that it shows a build, for as long as its sheet is there. */
     @Test
-    fun theWindowKnowsOfItsSheet() = holdsBack { BuildSheet(state, FakeBuildActions(), onOpen = {}) }
+    fun theWindowKnowsOfItsSheet() = holdsBack { BuildSheet(state, FakeBuildActions()) }
 
     /** R5.3, R11.13: the reminder follows a build's sheet, and an earlier build waits for it too. */
     @Test

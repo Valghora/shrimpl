@@ -83,7 +83,7 @@ class AccessibilityTest {
     fun buildStepsSayTheirState() {
         compose.setContent {
             MaterialTheme {
-                BuildSheet(BuildState.Running(BuildStage.SIGNING, "Example", BuildKind.CREATE), FakeBuildActions(), onOpen = {})
+                BuildSheet(BuildState.Running(BuildStage.SIGNING, "Example", BuildKind.CREATE), FakeBuildActions())
             }
         }
         fun state(label: Int) = compose.onNode(hasText(string(label))).fetchSemanticsNode().config[SemanticsProperties.StateDescription]

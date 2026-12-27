@@ -33,7 +33,7 @@ class BuildOtherKeyTest {
 
     private fun sheet(state: BuildState.Failed) = compose.setContent {
         MaterialTheme {
-            BuildSheet(state, actions, onOpen = {})
+            BuildSheet(state, actions)
         }
     }
 

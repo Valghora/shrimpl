@@ -622,7 +622,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     one height until the build ends (R6.5); Cancel there is unavailable while the system's own screen is
     in charge. Only the change to the result changes the height, and it eases there.
   - On success: "App updated", or "App installed" for one that wasn't installed and "App fixed" after
-    Fix (R11.7), over the app's launcher icon and name with the Success icon, then Done and Open. No
+    Fix (R11.7), over the app's launcher icon and name with the Success icon, then Done and Open, which starts the app and closes the sheet. No
     build number (build numbers are internal, R11.3). A new app from the Create app page instead drops
     the user back on the app list, after the one-time backup prompt (R5.3). When the build fails or is
     cancelled, that page stays, with everything entered on it.
