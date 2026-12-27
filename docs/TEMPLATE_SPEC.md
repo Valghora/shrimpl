@@ -249,7 +249,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     tooltip; the percentage resets to 100 % ("Reset to 100%") and is a polite live region, and a
     button that can't zoom further is disabled.
   - A hint makes it known: once per app, after its first page loads, an Info message (T3.5) says
-    "Right-click or long-press for Quick Settings".
+    "Right-click or long-press for Settings".
     It stays until its Dismiss, App options opened any other way, or Hide element (T5.10) chosen from the
     menu it names; then it never shows again in that app (kept in `SessionPrefs`, which a new build
     keeps). Apps built before it show it once too.

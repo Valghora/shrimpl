@@ -55,7 +55,7 @@
     <string name="option_all_settings_needs">Shrimpl isn\'t installed</string>
     <string name="option_all_settings_failed">Shrimpl can\'t open this app</string>
     <string name="page_loading">Loading</string>
-    <string name="options_hint">Right-click or long-press for Quick Settings</string>
+    <string name="options_hint">Right-click or long-press for Settings</string>
     <string name="option_site_layout">Site layout</string>
     <string name="option_site_layout_desktop">Desktop</string>
     <string name="option_site_layout_mobile">Mobile</string>
