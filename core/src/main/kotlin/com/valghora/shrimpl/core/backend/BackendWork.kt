@@ -76,6 +76,9 @@ interface WorkObserver {
     /** [app] has come to [stage]. */
     fun building(app: Int, stage: BuildStage)
 
+    /** [app]'s install is about to be handed to Android, in its install session [session]; not every install method has one. */
+    suspend fun installing(app: Int, session: Int)
+
     /** The work on [app] ended. */
     suspend fun ended(app: Int, result: AppResult)
 }

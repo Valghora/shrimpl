@@ -27,9 +27,11 @@ import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -57,8 +59,8 @@ sealed interface BuildState {
      * the old copy is still being uninstalled (true) or already is (false); null without that step.
      * [waitingForUser]: installing or uninstalling, and the system is waiting for the user to
      * confirm (R6.5). [cancelling]: the user no longer waits, and Android hasn't said yet what came of it.
-     * [resumed]: an install that went on while Shrimpl was closed (R11.13). The user has agreed to it, so no screen of
-     * Android's is open that could cancel it instead.
+     * [agreed]: the user has agreed to the install and Android works on it, so no screen of Android's is open that could
+     * cancel it instead.
      */
     data class Running(
         val stage: BuildStage,
@@ -68,7 +70,7 @@ sealed interface BuildState {
         val uninstalling: Boolean? = null,
         val waitingForUser: Boolean = false,
         val cancelling: Boolean = false,
-        val resumed: Boolean = false,
+        val agreed: Boolean = false,
     ) : BuildState {
         /** The system's own screen is in charge: installing, or uninstalling for Fix. */
         val withSystem: Boolean get() = stage == BuildStage.INSTALLING || uninstalling == true
@@ -181,9 +183,12 @@ class BuildController(private val container: AppContainer, private val scope: Co
     /** Whether Android asks the user about this run (R6.5), not about one in another window. */
     private val asking = MutableStateFlow(false)
 
-    val state: StateFlow<BuildState?> = combine(_state, asking) { state, asking ->
-        if (state is BuildState.Running && state.withSystem && asking) {
-            state.copy(waitingForUser = true)
+    /** Whether the user has agreed to its install, which Android works on. */
+    private val agreed = MutableStateFlow(false)
+
+    val state: StateFlow<BuildState?> = combine(_state, asking, agreed) { state, asking, agreed ->
+        if (state is BuildState.Running && state.withSystem && (asking || agreed)) {
+            state.copy(waitingForUser = asking, agreed = agreed && !asking)
         } else {
             state
         }
@@ -225,6 +230,9 @@ class BuildController(private val container: AppContainer, private val scope: Co
     /** Cancel came while the system installer was asked: the run stops at this app, whatever came of it. */
     @Volatile
     private var stopping = false
+
+    /** Whether the run only waits for installs that Android goes on with ([goOn]): ending its job wouldn't stop them. */
+    private var goingOn = false
 
     /** Called with the record after each successful install. */
     var onInstalled: (WebAppRecord) -> Unit = {}
@@ -349,24 +357,29 @@ class BuildController(private val container: AppContainer, private val scope: Co
      */
     private fun goOn(work: SavedWork, apps: List<BatchItem>, images: SavedImages) {
         stopping = false
+        goingOn = true
         fun show(item: BatchItem) {
             val uninstalling = if (fixing) false else null
-            _state.value = BuildState.Running(BuildStage.INSTALLING, item.app.name, item.kind(), if (alone) null else batch(), uninstalling, resumed = true)
+            _state.value = BuildState.Running(
+                BuildStage.INSTALLING, item.app.name, item.kind(), if (alone) null else batch(), uninstalling, cancelling = stopping,
+            )
         }
         show(apps.first())
         job = scope.launch {
             val turn = Turn(work.id, currentCoroutineContext().job)
             for (item in apps) {
-                // Cancel ends the run. Android can still install the rest of it, and then they count ([found]).
-                if (stopping) {
-                    result(item.id, BatchApp.Result.Cancelled)
-                    continue
-                }
                 show(item)
                 val app = work.apps.first { it.appId == item.order.appId }
                 val backend = backend(item)
                 turn.goOn(backend, item, requireNotNull(app.build) { "an app that is installed was asked for" }, images[app.appId].orEmpty())
-                working(work.id, backend) { turn.finish(item.id, backend.goOn(work.id, app)) }
+                working(work.id, backend) {
+                    coroutineScope {
+                        // From its first step on it can be cancelled, which may have been asked for before this, or of the app before it.
+                        val result = async(start = CoroutineStart.UNDISPATCHED) { backend.goOn(work.id, app) }
+                        if (stopping) backend.cancel(work.id)
+                        turn.finish(item.id, result.await())
+                    }
+                }
                 ensureActive()
             }
             end(ended())
@@ -431,6 +444,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
         val stopped = job
         val id = runId
         stopping = false
+        goingOn = false
         // A list goes on at once: the run before it can take a moment to stop, and its end would still show, with buttons
         // that do nothing.
         if (!alone) {
@@ -558,12 +572,16 @@ class BuildController(private val container: AppContainer, private val scope: Co
     private suspend fun working(id: String, backend: Backend, work: suspend () -> Unit) {
         working = backend to id
         coroutineScope {
-            val questions = launch { backend.asking(id).collect { asking.value = it } }
+            val questions = launch {
+                launch { backend.asking(id).collect { asking.value = it } }
+                backend.agreed(id).collect { agreed.value = it }
+            }
             try {
                 work()
             } finally {
                 questions.cancel()
                 asking.value = false
+                agreed.value = false
                 working = null
             }
         }
@@ -647,6 +665,12 @@ class BuildController(private val container: AppContainer, private val scope: Co
         }
 
         override fun building(app: Int, stage: BuildStage) = show(ids[app], stage)
+
+        override suspend fun installing(app: Int, session: Int) {
+            val build = known.computeIfPresent(ids[app]) { _, it -> it.copy(build = it.build?.copy(session = session)) }?.build
+            val appId = item(ids[app]).order.appId
+            container.work.update(runId) { work -> work.copy(apps = work.apps.map { if (it.appId == appId) it.copy(build = build) else it }) }
+        }
 
         override suspend fun ended(app: Int, result: AppResult) = finish(ids[app], result)
 
@@ -783,7 +807,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
             if (stopping) return
             // Before the question goes, or "Installing" would show for a moment. Without a question the end below replaces it.
             _state.update { (it as? BuildState.Running)?.copy(cancelling = true) ?: it }
-            if (working?.let { (backend, id) -> backend.cancel(id) } == true) {
+            if (working?.let { (backend, id) -> backend.cancel(id) } == true || goingOn) {
                 stopping = true
                 // Written down at once: a process that ends before Android's answer doesn't make a failure of it.
                 container.work.updateLater(runId, job = null) { it.inStep() }

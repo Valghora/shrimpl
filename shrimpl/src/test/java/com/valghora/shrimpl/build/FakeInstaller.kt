@@ -31,7 +31,7 @@ internal class FakeInstaller(
 
     override fun needsUnknownSources() = !allowed
 
-    override suspend fun install(apk: File, work: String?): InstallResult {
+    override suspend fun install(apk: File, work: String?, onSession: suspend (Int) -> Unit): InstallResult {
         check(apk.length() > 0) { "no APK to install" }
         this.work = work
         if (!allowed) return InstallResult.NeedsUnknownSources

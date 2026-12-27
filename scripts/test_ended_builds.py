@@ -116,6 +116,15 @@ def open_shrimpl():
         return pid()
 
     wait_until("Shrimpl to open", runs)
+    # A start that crashed could otherwise pass as one that went to the dead process, once a later one works.
+    assert_no_crash()
+
+
+def assert_no_crash():
+    log = shell("logcat -d -b crash -v brief", check=False)
+    crash = [line for line in log.splitlines() if "AndroidRuntime" in line]
+    # Android names the process in the line after "FATAL EXCEPTION"; its web apps' names begin like Shrimpl's own.
+    assert not any(re.search(rf"Process: {re.escape(SHRIMPL)}(:\S+)?,", line) for line in crash), "Shrimpl crashed:\n" + "\n".join(crash[-40:])
 
 
 def end_process():
@@ -196,6 +205,8 @@ def main():
     for package in apps:
         clean(package)
     adb("install", sys.argv[1])
+    # What crashed before this has nothing to do with it.
+    shell("logcat -b crash -c", check=False)
     failed = False
     try:
         shell(f"appops set {SHRIMPL} REQUEST_INSTALL_PACKAGES allow")
@@ -204,6 +215,7 @@ def main():
             started = time.monotonic()
             try:
                 test()
+                assert_no_crash()
                 print(f"[test_ended_builds] {test.__name__} passed in {time.monotonic() - started:.0f} s")
             except (AssertionError, subprocess.TimeoutExpired) as e:
                 failed = True

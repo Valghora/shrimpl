@@ -99,6 +99,8 @@ data class SavedBuild(
     val templateVersion: Int,
     /** Empty until the key is there: making it can take seconds, and nothing is installed before. */
     val signerFingerprint: String = "",
+    /** Android's install session that has it, once there is one: Android can have another one for the same app. */
+    val session: Int? = null,
 ) {
     /** Whether it can be installed: nothing is before the key is there. */
     val canBeInstalled: Boolean get() = signerFingerprint.isNotEmpty()

@@ -154,7 +154,7 @@ class BuildAndInstallTest {
                 assertEquals("the app's sessions", 1, left())
                 closed.cancel()
                 awaitUntil("the build to end", 30_000) { container.builder.session.questions.value.isEmpty() }
-                assertFalse("nobody has agreed to it", runBlocking { container.backends.included.giveUp(packageName) })
+                assertEquals("nobody has agreed to it", emptySet<Int>(), runBlocking { container.builder.session.giveUp(packageName) })
                 assertEquals("sessions left", 0, left())
                 assertEquals(null, container.installedBuild(packageName))
                 assertEquals(null, container.store.get(profile.appId))

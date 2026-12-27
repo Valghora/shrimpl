@@ -27,6 +27,9 @@ interface Backend {
     /** Whether Android asks the user to confirm an install or uninstall of the work [workId] now (R6.5). */
     fun asking(workId: String): Flow<Boolean>
 
+    /** Whether the user has agreed to the install of the work [workId], and Android works on it now, which can take long. */
+    fun agreed(workId: String): Flow<Boolean>
+
     /** Brings Android's question about [workId] back, for when the user left it unfinished (R6.5). */
     fun showQuestion(workId: String)
 
@@ -40,8 +43,8 @@ interface Backend {
     suspend fun run(work: BackendWork, observer: WorkObserver)
 
     /**
-     * Cancels the install or uninstall of [workId] that Android asks about (R6.5), or that [goOn] waits for; [run] and
-     * [goOn] end with what came of it. False when there is none, so that cancelling [run]'s coroutine is what ends it.
+     * Cancels the install of [workId] that Android has, or the uninstall that it asks about (R6.5); [run] and [goOn] end
+     * with what came of it. False when there is none, so that cancelling [run]'s coroutine is what ends it.
      */
     fun cancel(workId: String): Boolean
 
@@ -49,10 +52,11 @@ interface Backend {
     suspend fun remove(packageName: String): RemoveResult
 
     /**
-     * Gives up what an earlier process or window left of [packageName]'s install (R11.13), so that it can't finish later
-     * unnoticed. True when Android is working on it: the user has agreed to it, so it goes on, and [goOn] waits for it.
+     * Gives up what an earlier process or window left of [app]'s installs (R11.13), so that none can finish later
+     * unnoticed. True when Android is working on the one of its [SavedApp.build]: the user has agreed to it, so it goes
+     * on, and [goOn] waits for it.
      */
-    suspend fun giveUp(packageName: String): Boolean
+    suspend fun giveUp(app: SavedApp): Boolean
 
     /**
      * Waits for the install of [app] that goes on ([giveUp]), now as part of the work [workId], and returns how it ended.

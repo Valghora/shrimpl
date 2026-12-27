@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +16,8 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.common.BackupReminder
+import com.valghora.shrimpl.ui.common.BackupReminderDialog
 import com.valghora.shrimpl.ui.common.BuildKind
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.BuildSheets
@@ -114,23 +117,33 @@ class BuildSheetHeightTest {
         state = running(BuildStage.INSTALLING)
         show()
         compose.onNodeWithText(string(R.string.action_cancel)).assertIsNotEnabled()
-        state = BuildState.Running(BuildStage.INSTALLING, "Wikipedia", BuildKind.UPDATE, resumed = true)
+        state = BuildState.Running(BuildStage.INSTALLING, "Wikipedia", BuildKind.UPDATE, agreed = true)
         settle(500)
         compose.onNodeWithText(string(R.string.action_cancel)).assertIsEnabled()
         compose.onNodeWithText(showInstaller).assertDoesNotExist()
-        state = BuildState.Running(BuildStage.INSTALLING, "Wikipedia", BuildKind.UPDATE, resumed = true, cancelling = true)
+        state = BuildState.Running(BuildStage.INSTALLING, "Wikipedia", BuildKind.UPDATE, agreed = true, cancelling = true)
         settle(500)
         compose.onNodeWithText(string(R.string.action_cancel)).assertIsNotEnabled()
     }
 
     /** R11.13: the window knows that it shows a build, for as long as its sheet is there. */
     @Test
-    fun theWindowKnowsOfItsSheet() {
+    fun theWindowKnowsOfItsSheet() = holdsBack { BuildSheet(state, FakeBuildActions(), onOpen = {}) }
+
+    /** R5.3, R11.13: the reminder follows a build's sheet, and an earlier build waits for it too. */
+    @Test
+    fun theWindowKnowsOfItsReminder() {
+        val settings = TestApps.app.container.settings
+        settings.askForBackup()
+        holdsBack { BackupReminderDialog(BackupReminder(settings), onBackUp = {}, onNotNow = {}) }
+    }
+
+    private fun holdsBack(content: @Composable () -> Unit) {
         val sheets = BuildSheets()
         var shows by mutableStateOf(true)
         compose.setContent {
             CompositionLocalProvider(LocalBuildSheets provides sheets) {
-                ShrimplTheme(ThemeSetting.DARK) { if (shows) BuildSheet(state, FakeBuildActions(), onOpen = {}) }
+                ShrimplTheme(ThemeSetting.DARK) { if (shows) content() }
             }
         }
         compose.waitForIdle()

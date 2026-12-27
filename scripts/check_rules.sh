@@ -75,12 +75,15 @@ grep -qx "PLATFORM=\"$platform\"" scripts/setup_android_sdk.sh ||
 
 # 5. Shrimpl's pages and records reach the APK builder only through the Backend interface (docs/SHRIMPL_SPEC.md R4.6).
 # The container, which makes both, is the only other place that knows the classes that lead to it: Backend and
-# InstallMethods, which pages get, don't.
+# InstallMethods, which pages get, don't. The members that lead to it need no import, so they are named too. A comment
+# may speak of any of them.
 names='\bcom\.valghora\.shrimpl\.((apkbuilder|core\.build)\.|backend\.(ApkBackend|Installers|\*))'
-git grep -nE "$names" -- 'shrimpl/src/main' 'shrimpl/src/play' 'shrimpl/src/standard' \
+members='\.installers\b|\bprivilegedInstallers\b'
+comment='^[^:]*:[0-9]+: *(\*|/\*|//)'
+git grep -nE "$names|$members" -- 'shrimpl/src/main' 'shrimpl/src/play' 'shrimpl/src/standard' \
   ':!shrimpl/src/*/assets/*' ':!shrimpl/src/*/java/com/valghora/shrimpl/backend/*' ':!shrimpl/src/*/java/com/valghora/shrimpl/store/*' \
   ':!shrimpl/src/main/java/com/valghora/shrimpl/ShrimplApp.kt' \
-  ':!shrimpl/src/standard/java/com/valghora/shrimpl/install/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/update/*' | while read -r hit; do
+  ':!shrimpl/src/standard/java/com/valghora/shrimpl/install/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/update/*' | grep -vE "$comment" | while read -r hit; do
   echo "check_rules: the APK builder outside backend/, store/, install/ and update/ (docs/SHRIMPL_SPEC.md R4.6): $hit"
 done | grep . && fail=1
 

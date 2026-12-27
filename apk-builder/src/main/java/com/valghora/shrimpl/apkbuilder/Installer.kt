@@ -43,7 +43,7 @@ interface Installer {
     fun needsUnknownSources(): Boolean = false
 
     /** Installs or updates [apk]; the system installer may wait for the user to confirm (R6.5), a question of [work]'s. */
-    suspend fun install(apk: File, work: String? = null): InstallResult
+    suspend fun install(apk: File, work: String? = null, onSession: suspend (Int) -> Unit = {}): InstallResult
 
     /** Uninstalls [packageName] with this method; the system installer shows its own dialog (R6.4), a question of [work]'s. */
     suspend fun uninstall(packageName: String, work: String? = null): InstallResult

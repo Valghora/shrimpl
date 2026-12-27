@@ -64,7 +64,8 @@ Writing an emulator test:
   time, or `ended-builds` for the test below. A merge still needs a run of the whole suite.
 - **Ending Shrimpl's process.** An instrumented test runs in the process it would end, so `scripts/test_ended_builds.py`
   drives the debug build from outside, with adb. It ends the process with `run-as <package> kill -9 <pid>`, as Android
-  does when it needs memory. Force stop isn't the same: it also stops the app's receivers and closes its question.
+  does when it needs memory. Force stop isn't the same: it also stops the app's receivers and closes its question. It fails
+  on a crash of Shrimpl's after any start, which a second start would otherwise hide.
 - **Display sizes.** `WindowSizesTest` resizes the display with `wm size` and `wm density` and always
   resets them, so other tests see the emulator's own screen.
 - **System dialogs.** `InstallRobot` answers the installer's Install, Update and Uninstall screens.
@@ -271,7 +272,7 @@ These need hardware, a person, or a service an emulator doesn't have:
   16, Shevery installs there included, are checked on a device.
 - **An install that takes long** (R11.13): Play Protect can check an app for a minute or ask about it, which the emulator
   doesn't: there the install is over by the time Shrimpl has opened again. Shrimpl ended or closed right after Install
-  shows the build at Installing until Android is done.
+  shows the build at Installing until Android is done, and "Waiting for you" doesn't show once Install is selected.
 - **Installing a real update** (R14.6): it needs a release published with the release key, and a
   release-signed Shrimpl to install over. `UpdatesCheckTest` covers the check, the checksum and the
   debug-build refusal against a fake GitHub.

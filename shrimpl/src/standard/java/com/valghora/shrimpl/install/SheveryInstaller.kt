@@ -62,7 +62,7 @@ class SheveryInstaller(private val context: Context) : Installer {
         }
     }
 
-    override suspend fun install(apk: File, work: String?): InstallResult = withService { service ->
+    override suspend fun install(apk: File, work: String?, onSession: suspend (Int) -> Unit): InstallResult = withService { service ->
         val (read, write) = ParcelFileDescriptor.createPipe()
         // Write the APK into the pipe while the service reads it into `pm install`. When pm stops
         // reading early the write fails; pm's own result says why, so the write error is dropped.

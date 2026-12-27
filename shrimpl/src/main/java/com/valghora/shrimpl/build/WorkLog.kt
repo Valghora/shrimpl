@@ -64,8 +64,8 @@ class WorkLog(
     /** The last change of each run that nobody waits for ([later]). */
     private val changes = ConcurrentHashMap<String, Job>()
 
-    /** The runs whose end the user has closed, until that is written down. */
-    private val closing: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /** The runs whose end the user has closed in this process, also when that can't be written down. */
+    private val closed: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** An app of the run [run] that failed or was cancelled, and turned out to be installed: its record. */
     data class Found(val run: String, val record: WebAppRecord)
@@ -153,7 +153,7 @@ class WorkLog(
      * installed is kept for [recover].
      */
     fun finish(id: String, job: Job?) {
-        closing += id
+        closed += id
         leave(id, job) { it.copy(closedAt = System.currentTimeMillis()) }
     }
 
@@ -161,15 +161,12 @@ class WorkLog(
     fun release(id: String, job: Job?) = leave(id, job) { it }
 
     private fun leave(id: String, job: Job?, change: (SavedWork) -> SavedWork) = later(id, job) {
-        locked {
-            followed.remove(id)?.let { keep(before = null, checked(change(it))) }
-            closing -= id
-        }
+        locked { followed.remove(id)?.let { keep(before = null, checked(change(it))) } ?: Unit }
     }
 
     /** The app IDs of the new apps whose builds the user hasn't closed: each can still be installed under its ID (R11.2). */
     suspend fun newIds(): Set<String> = locked {
-        (followed.values + left()).filter { it.closedAt == null && it.id !in closing }
+        (followed.values + left()).filter { it.closedAt == null && it.id !in closed }
             .flatMapTo(mutableSetOf()) { work -> work.apps.filterNot { it.listed }.map { it.appId } }
     }
 
@@ -193,7 +190,7 @@ class WorkLog(
         while (true) {
             // Followed before anything of it ends, so that another window doesn't take it too.
             val work = locked {
-                left().firstOrNull { it.closedAt == null && which(it) }?.also { found ->
+                left().firstOrNull { it.closedAt == null && it.id !in closed && which(it) }?.also { found ->
                     followed[found.id] = found
                     // Here, as the screen can end before it has heard of the run.
                     screen.invokeOnCompletion { release(found.id, job = null) }
@@ -239,7 +236,7 @@ class WorkLog(
 
     /** Whether [app], whose build was stopped, is being installed all the same; what waits for the user is given up. */
     private suspend fun goesOn(app: SavedApp): Boolean = withContext(Dispatchers.IO) {
-        val goesOn = app.build?.let { backends.of(it.backend).giveUp(app.packageName) } == true
+        val goesOn = app.build?.let { backends.of(it.backend).giveUp(app) } == true
         // R11.7: an uninstall the user has just agreed to takes a moment.
         if (app.removeFirst) withTimeoutOrNull(UNINSTALL_MS) { while (InstalledApps.isInstalled(context, app.packageName)) delay(CHECK_MS) }
         goesOn
@@ -281,7 +278,8 @@ class WorkLog(
 
     /**
      * Writes [work], which no screen follows, if it differs from [before]. Of one the user has closed only what can still turn
-     * out to be installed is kept, for a day, and longer only what is installed and couldn't be saved; nothing left deletes it.
+     * out to be installed is kept, for a day, and longer only what is installed and couldn't be saved; nothing left deletes
+     * it, and so does a full storage, except for what is installed.
      */
     private fun keep(before: SavedWork?, work: SavedWork) {
         val apps = work.closedAt?.let { closedAt ->
@@ -290,7 +288,14 @@ class WorkLog(
         } ?: work.apps
         if (apps.isEmpty()) return delete(work.id)
         val now = work.copy(apps = apps)
-        if (now != before) orLog("write down a build") { write(now) }
+        if (now == before) return
+        try {
+            write(now)
+        } catch (e: IOException) {
+            Log.w(TAG, "Can't write down a build: ${e.message}")
+            // What storage still has of it says that nobody has closed it, so it would show again.
+            if (now.closedAt != null && apps.none(::isInstalled)) delete(work.id)
+        }
     }
 
     /** The runs no screen follows, oldest first. */

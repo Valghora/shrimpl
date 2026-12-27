@@ -168,18 +168,23 @@ class InterruptedBuildTest {
             val session = requireNotNull(installer.getSessionInfo(id))
             ReflectionHelpers.setField(session, "isCommitted", true)
             ReflectionHelpers.setField(session, "active", active)
+            // Robolectric counts the sessions of each test from the start, and the receiver's memory outlives a test.
+            InstallStatusReceiver.register("session $id")
+            InstallStatusReceiver.hear(app, "session $id")
+            InstallStatusReceiver.finish("session $id", InstallResult.Cancelled)
         }
     }
 
     /** Android's word on the install in [session], as its broadcast brings it to whichever process of Shrimpl runs by then. */
     private fun androidSays(session: Int, status: Int) = InstallStatusReceiver().onReceive(
         app,
-        Intent().putExtra(InstallStatusReceiver.EXTRA_ID, "session $session").putExtra(PackageInstaller.EXTRA_STATUS, status),
+        Intent().putExtra(InstallStatusReceiver.EXTRA_ID, "session $session").putExtra(PackageInstaller.EXTRA_STATUS, status)
+            .putExtra(PackageInstaller.EXTRA_SESSION_ID, session).putExtra(Intent.EXTRA_INTENT, Intent("confirm")),
     )
 
     /** Waits until [container]'s process waits for the install of the build that is written down, and so hears how it ends. */
     private fun followed(container: AppContainer) = settle("the install to be waited for") {
-        (container.backends.included as ApkBackend).builder.session.isGoingOn(files().single())
+        (container.backends.included as ApkBackend).builder.session.isUnderway(files().single())
     }
 
     /** The page a web app opened for [appId] from its Settings, which outlived Shrimpl's process. */
@@ -534,11 +539,31 @@ class InterruptedBuildTest {
             build.dismiss()
             container.work.release(id, job = null)
             settle("the end to be closed") { build.state.value == null }
-            Thread.sleep(200)
+            settle("it to be deleted, as it can't be written down that it is closed") { files().isEmpty() }
+            assertNull("in the next window", shown(container).second)
+            assertNull("in the next process", shown().second)
             assertNull(thrown.get()?.stackTraceToString(), thrown.get())
         } finally {
             Thread.setDefaultUncaughtExceptionHandler(before)
         }
+    }
+
+    /** Full storage: what is installed and can't be saved is kept, and yet doesn't come back in this process once it is closed. */
+    @Test
+    fun aClosedBuildStaysClosedWithFullStorage() = keystore {
+        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        val id = files().single()
+        File(app.noBackupFilesDir, "work/$id/work.json.new/full").mkdirs()
+        File(app.filesDir, "webapps/newapp").writeText("")
+        TestApps.installBuild(newRecord, 1)
+        val container = started()
+        val (build, state) = shown(container)
+        assertTrue("$state", state is BuildState.Failed)
+        build.dismiss()
+        settle("the end to be closed") { build.state.value == null }
+        pass(500) { assertFalse(waiting(container)) }
+        assertEquals("its ID is free", emptySet<String>(), runBlocking { container.work.newIds() })
+        assertEquals("the app is installed", listOf(id), files())
     }
 
     /** An app that is installed and can't be saved to the list, as when storage is full, is saved to it later. */
@@ -592,6 +617,22 @@ class InterruptedBuildTest {
         assertEquals("not installed", 1, listed(TestApps.squoosh).buildNumber)
     }
 
+    /** R5.3: the question about a backup comes once, whatever the user answered. */
+    @Test
+    fun anAnsweredReminderDoesntComeBackWithTheNextApp() = keystore {
+        val settings = app.container.settings
+        settings.askForBackup()
+        assertTrue(settings.backupDue.value)
+        settings.setBackupAnswered()
+        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        TestApps.installBuild(newRecord, 1)
+        val container = started()
+        assertEquals("a new app is in the list", new.profile, container.store.get("newapp")?.profile)
+        val model = InterruptedViewModel(container, page = null)
+        settle("nothing to be left to show") { model.showing.isCompleted }
+        assertFalse(model.backupReminder.showing.value)
+    }
+
     /** R5.3: the first app Shrimpl made may be one whose build it never saw end. */
     @Test
     fun theFirstAppAsksForABackupOfTheKey() = keystore {
@@ -604,11 +645,13 @@ class InterruptedBuildTest {
 
     /** Everything a build was in the middle of installing: Android has it, and [active] says whether the user has agreed. */
     private fun endsInstalling(active: Boolean): Int {
+        val session = handedToAndroid(newRecord, active)
         ends(listOf(BuildOrder.create(new))) {
             it.next(0)
             it.building(0, BuildStage.INSTALLING)
+            it.installing(0, session)
         }
-        return handedToAndroid(newRecord, active)
+        return session
     }
 
     /** R11.13: Android goes on with an install the user agreed to, however long it takes, and Shrimpl shows the build as if nothing had happened. */
@@ -618,11 +661,11 @@ class InterruptedBuildTest {
         val container = started()
         val model = InterruptedViewModel(container, page = null)
         settle("the build to show") { model.build.state.value != null }
-        val installing = BuildState.Running(BuildStage.INSTALLING, "New", BuildKind.CREATE, resumed = true)
+        val installing = BuildState.Running(BuildStage.INSTALLING, "New", BuildKind.CREATE, agreed = true)
         pass(3_000) { assertEquals(installing, model.build.state.value) }
         TestApps.installBuild(newRecord, 1)
         androidSays(session, PackageInstaller.STATUS_SUCCESS)
-        settle("the build to be done") { model.build.state.value != installing }
+        settle("the build to be done") { model.build.state.value is BuildState.Done }
         assertEquals("New", (model.build.state.value as BuildState.Done).record.profile.name)
         assertEquals(new.profile, container.store.get("newapp")?.profile)
         assertArrayEquals(picture, container.store.image("newapp", "icon-image"))
@@ -665,11 +708,117 @@ class InterruptedBuildTest {
         assertNull(shown().second)
     }
 
+    /** R11.13: Android can start Shrimpl only to say something of the install, before a window waits for it. */
+    @Test
+    fun whatAndroidSaysBeforeAWindowOpensCounts() = keystore {
+        val asking = endsInstalling(active = true)
+        val container = started()
+        androidSays(asking, PackageInstaller.STATUS_PENDING_USER_ACTION)
+        val model = InterruptedViewModel(container, page = null)
+        settle("the question to show") { (model.build.state.value as? BuildState.Running)?.waitingForUser == true }
+        androidSays(asking, PackageInstaller.STATUS_FAILURE_STORAGE)
+        settle("the build to fail") { model.build.state.value is BuildState.Failed }
+        assertEquals("Installer status 6", (model.build.state.value as BuildState.Failed).message)
+        installer.abandonSession(asking)
+    }
+
+    /** R11.13: Android can have two installs of one app, and the build waits for its own, whichever began last. */
+    @Test
+    fun aBuildWaitsForItsOwnInstall() = keystore {
+        val session = endsInstalling(active = true)
+        val other = handedToAndroid(newRecord, active = true)
+        val container = started()
+        val (build, _) = shown(container)
+        followed(container)
+        installer.abandonSession(other)
+        androidSays(other, PackageInstaller.STATUS_FAILURE_ABORTED)
+        pass(3_000) { assertTrue("the other one's end isn't this one's", build.state.value is BuildState.Running) }
+        androidSays(session, PackageInstaller.STATUS_FAILURE_STORAGE)
+        settle("the build to fail") { build.state.value is BuildState.Failed }
+        installer.abandonSession(session)
+    }
+
+    /** R11.13: an install of the same app that isn't the build's says nothing about it, though Android goes on with that one. */
+    @Test
+    fun anotherInstallOfTheAppIsntTheBuilds() = keystore {
+        val session = endsInstalling(active = true)
+        installer.abandonSession(session)
+        val other = handedToAndroid(newRecord, active = true)
+        assertEquals(BuildState.Failed(null, name = "New", interrupted = true), shown().second)
+        assertEquals("it goes on", other, installer.getSessionInfo(other)?.sessionId)
+        installer.abandonSession(other)
+    }
+
+    /** R11.13: which install session a build has is written down before Android has it. */
+    @Test
+    fun aBuildsSessionIsWrittenDown() = keystore {
+        packages.setCanRequestPackageInstalls(true)
+        try {
+            val build = controller(app.container)
+            build.start(BuildOrder.create(new))
+            settle("the session to be written down") { files().size == 1 && "\"session\":" in text() }
+            assertTrue(text(), "\"session\":${installer.mySessions.last().sessionId}" in text())
+            build.cancel()
+        } finally {
+            packages.setCanRequestPackageInstalls(false)
+        }
+    }
+
+    /** R11.13: Cancel stops an install that goes on, also before Shrimpl has begun to wait for it, and each one of a list. */
+    @Test
+    fun aCancelRightAwayStopsEachInstall() = keystore {
+        val apps = listOf(TestApps.example, TestApps.squoosh)
+        val sessions = apps.map { handedToAndroid(it, active = true) }
+        ends(apps.map { BuildOrder.again(listed(it)) }) {
+            for (i in apps.indices) {
+                it.next(i)
+                it.installing(i, sessions[i])
+            }
+        }
+        val container = started()
+        val work = requireNotNull(runBlocking { container.work.interrupted(Job()) })
+        // Main runs nothing until settle(), so the run hasn't begun to wait by the time of the cancel.
+        val build = BuildController(container, CoroutineScope(Dispatchers.Main + Job()).also(scopes::add))
+        assertTrue(build.restore(work, emptyMap()))
+        build.cancel()
+        settle("the list to end") { build.state.value is BuildState.BatchDone }
+        assertEquals(listOf(null, null), sessions.map { installer.getSessionInfo(it) })
+        assertEquals(List(2) { BatchApp.Result.Cancelled }, (build.state.value as BuildState.BatchDone).batch.apps.map { it.result })
+    }
+
+    /** R11.13: Android can go on with several installs of one list, and each ends as Android says, in whichever order. */
+    @Test
+    fun aListWaitsForEachInstallThatGoesOn() = keystore {
+        val apps = listOf(TestApps.example, TestApps.squoosh)
+        val sessions = apps.map { handedToAndroid(it, active = true) }
+        ends(apps.map { BuildOrder.again(listed(it)) }) {
+            for (i in apps.indices) {
+                it.next(i)
+                it.installing(i, sessions[i])
+            }
+        }
+        val container = started()
+        val (build, state) = shown(container)
+        fun results(state: BuildState?) = (state as? BuildState.BatchDone)?.batch?.apps?.map { it.result }
+        assertEquals(List(2) { BatchApp.Result.Building }, (state as BuildState.Running).batch?.apps?.map { it.result })
+        followed(container)
+        androidSays(sessions[1], PackageInstaller.STATUS_FAILURE_STORAGE)
+        installer.abandonSession(sessions[1])
+        pass(500) { assertTrue("the first still goes on", build.state.value is BuildState.Running) }
+        TestApps.installBuild(TestApps.example, 2)
+        androidSays(sessions[0], PackageInstaller.STATUS_SUCCESS)
+        settle("the list to end") { build.state.value is BuildState.BatchDone }
+        assertEquals(listOf(BatchApp.Result.Done, BatchApp.Result.Failed("Installer status 6")), results(build.state.value))
+    }
+
     /** R11.13: a list waits for its app that Android still installs, and then shows what became of each. */
     @Test
     fun aListWaitsForTheInstallThatGoesOn() = keystore {
-        ends(listOf(TestApps.example, TestApps.squoosh).map { BuildOrder.again(listed(it)) }) { it.next(0) }
         val session = handedToAndroid(TestApps.example, active = true)
+        ends(listOf(TestApps.example, TestApps.squoosh).map { BuildOrder.again(listed(it)) }) {
+            it.next(0)
+            it.installing(0, session)
+        }
         val container = started()
         val (build, state) = shown(container)
         assertEquals(listOf(BatchApp.Result.Building, BatchApp.Result.Waiting), (state as BuildState.Running).batch?.apps?.map { it.result })

@@ -164,7 +164,9 @@ All other text follows the skill's `references/wording.md`.
 - **"Shrimpl closed before the build was done. Your choices are saved until you close this."** (the owner's): why a build
   failed that the end of Shrimpl's process or window interrupted, under "Something went wrong" (R11.13). It says what
   happened, not why: Shrimpl can't know whether Android or the user ended it. The sheet closes as every sheet does, also
-  with a tap outside, and that forgets the choices, so the text says how long they stay.
+  with a tap outside, and that forgets the choices, so the text says how long they stay. On the page a web app opened
+  for a rebuild (R11.11), where the app keeps its changes itself, only the first sentence shows (the owner's), above "<name>
+  keeps its earlier version, and your changes are still waiting in its Settings".
 - **The specs quote every setting's text exactly.** `scripts/check_docs.py` reports a quote that no string resource has.
 
 ### Other departures

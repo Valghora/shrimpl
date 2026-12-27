@@ -82,12 +82,7 @@ fun BuildSheet(
     fromApp: Boolean = false,
     onConfirm: () -> Unit = {},
 ) {
-    LocalBuildSheets.current?.let { sheets ->
-        DisposableEffect(sheets) {
-            sheets.opened()
-            onDispose(sheets::closed)
-        }
-    }
+    HoldsBackEarlierBuilds()
     val running = state is BuildState.Running
     // Back, Esc and a tap outside do what the button that ends it does.
     val dismiss = {
@@ -140,7 +135,7 @@ fun BuildSheet(
 }
 
 /**
- * How many build sheets the pages of a window show, so that the end of an earlier build waits for them (docs/SHRIMPL_SPEC.md
+ * How many build sheets the pages of a window show, and reminders to back up the key that follow one, so that the end of an earlier build waits for them (docs/SHRIMPL_SPEC.md
  * R11.13): two at once would hide each other.
  */
 class BuildSheets {
@@ -165,6 +160,17 @@ class BuildSheets {
 
 /** The [BuildSheets] of the window; null where nothing waits for them. */
 val LocalBuildSheets = staticCompositionLocalOf<BuildSheets?> { null }
+
+/** Has the end of an earlier build wait for as long as this is shown, as a part of the sheet or dialog that it waits for. */
+@Composable
+fun HoldsBackEarlierBuilds() {
+    LocalBuildSheets.current?.let { sheets ->
+        DisposableEffect(sheets) {
+            sheets.opened()
+            onDispose(sheets::closed)
+        }
+    }
+}
 
 /** Whether apps show as rows, which stand further out than the text over them. */
 private val BuildState.listsApps: Boolean get() = this is BuildState.Done || this is BuildState.BatchDone || this is BuildState.Running && batch != null
@@ -249,14 +255,16 @@ private fun BuildDetail(state: BuildState, waiting: Boolean, fromApp: Boolean) {
         BuildState.NeedsUnknownSources -> Explanation(stringResource(R.string.build_permission_detail))
         is BuildState.Failed -> {
             // Android's own message names a code, not what to do; for another key the sheet says both.
+            // R11.11: the app keeps the changes itself, whatever happens to this page.
+            val kept = state.name.takeIf { fromApp && !state.uninstalled }
             val detail = when {
-                state.interrupted -> stringResource(R.string.build_interrupted)
+                state.interrupted -> stringResource(if (kept != null) R.string.build_interrupted_kept else R.string.build_interrupted)
                 !state.otherKey -> state.message
                 state.canFix -> stringResource(R.string.build_other_key_detail)
                 else -> stringResource(R.string.build_other_key_detail_no_fix)
             }
             detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            if (fromApp && !state.uninstalled) state.name?.let { Explanation(stringResource(R.string.rebuild_page_failed, it)) }
+            kept?.let { Explanation(stringResource(R.string.rebuild_page_failed, it)) }
             if (state.uninstalled) Explanation(stringResource(R.string.build_uninstalled))
             if (state.offerSystemInstaller) Explanation(stringResource(R.string.build_method_unavailable))
         }
@@ -381,7 +389,7 @@ private fun BuildButtons(
         }
         is BuildState.Running -> {
             // While the system is in charge, Cancel waits until the user has left its screen unfinished, if there is one.
-            TextButton(onClick = actions::cancel, enabled = !state.withSystem || waiting || state.resumed && !state.cancelling) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = actions::cancel, enabled = !state.withSystem || waiting || state.agreed && !state.cancelling) { Text(stringResource(R.string.action_cancel)) }
             AnimatedVisibility(waiting, enter = fadeIn(), exit = fadeOut()) { MainButton(R.string.action_show_installer, popup, actions::showInstaller) }
         }
         is BuildState.Done -> {

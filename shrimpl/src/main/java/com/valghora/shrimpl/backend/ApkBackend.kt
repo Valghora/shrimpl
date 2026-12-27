@@ -33,6 +33,8 @@ class ApkBackend(private val context: Context, val builder: ApkBuilder, private 
 
     override fun asking(workId: String) = builder.asking(workId)
 
+    override fun agreed(workId: String) = builder.agreed(workId)
+
     override fun showQuestion(workId: String) = builder.showQuestion(workId)
 
     override fun signerForBuild(): String = builder.keys.getOrCreate().fingerprint
@@ -58,11 +60,13 @@ class ApkBackend(private val context: Context, val builder: ApkBuilder, private 
         }
     }
 
-    override suspend fun giveUp(packageName: String) = builder.session.giveUp(packageName)
+    override suspend fun giveUp(app: SavedApp): Boolean = builder.session.giveUp(app.packageName).contains(app.build?.session)
 
-    override suspend fun goOn(workId: String, app: SavedApp): AppResult? =
+    override suspend fun goOn(workId: String, app: SavedApp): AppResult? {
+        val build = app.build ?: return null
         // As it was built: the template and the key can have been replaced since.
-        app.build?.let { builder.goOn(workId, app.packageName, AppResult.Installed(it.templateVersion, it.signerFingerprint)) }
+        return builder.goOn(workId, build.session ?: return null, AppResult.Installed(build.templateVersion, build.signerFingerprint))
+    }
 
     /**
      * This Shrimpl's package and signing certificate (T5.9), for the apps' [BuilderIdentity] entry, so an app takes live

@@ -109,6 +109,6 @@ fun InterruptedBuilds(model: InterruptedViewModel, onBackUpKey: () -> Unit) {
     RecoveredAppsConfirmation(model.build)
     CompositionLocalProvider(LocalBuildSheets provides null) {
         state?.let { BuildSheet(it, model.build, onOpen = { app -> InstalledApps.open(context, app) }) }
+        if (backupReminder && state == null) BackupReminderDialog(model.backupReminder, onBackUp = onBackUpKey, onNotNow = {})
     }
-    if (backupReminder && state == null) BackupReminderDialog(model.backupReminder, onBackUp = onBackUpKey, onNotNow = {})
 }

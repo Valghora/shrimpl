@@ -75,7 +75,7 @@ class ApkBuilder(
                 removed == InstallResult.NeedsUnknownSources -> AppResult.NeedsPermission
                 // Turned down, the app stays as it was; cancelled too late to keep it, it is gone.
                 removed == InstallResult.Cancelled || work.id in stopping -> AppResult.Cancelled
-                else -> build(contents, installer, owner, work.id) { observer.building(i, it) }
+                else -> build(contents, installer, owner, work.id, onSession = { observer.installing(i, it) }) { observer.building(i, it) }
             }
         }
     } catch (e: BuildCancelledException) {
@@ -111,7 +111,14 @@ class ApkBuilder(
     }
 
     /** Builds and installs one app, reporting each stage (R8.6); the built APK is deleted either way. */
-    private suspend fun build(contents: AppContents, installer: Installer, owner: BuilderIdentity?, work: String, onStage: (BuildStage) -> Unit): AppResult {
+    private suspend fun build(
+        contents: AppContents,
+        installer: Installer,
+        owner: BuilderIdentity?,
+        work: String,
+        onSession: suspend (Int) -> Unit,
+        onStage: (BuildStage) -> Unit,
+    ): AppResult {
         val stages = StagePacer(onStage)
         val output = File(context.cacheDir, "builds/${contents.profile.appId}-${contents.buildNumber}.apk")
         try {
@@ -141,7 +148,7 @@ class ApkBuilder(
             }
 
             stages.next(BuildStage.INSTALLING)
-            return ended(installer.install(built.apk, work), AppResult.Installed(template.version, built.signerFingerprint))
+            return ended(installer.install(built.apk, work, onSession), AppResult.Installed(template.version, built.signerFingerprint))
         } finally {
             output.delete()
         }
@@ -156,11 +163,11 @@ class ApkBuilder(
     }
 
     /**
-     * Waits for the install of [packageName] that an earlier process or window of Shrimpl left Android working on
+     * Waits for the install in [sessionId] that an earlier process or window of Shrimpl left Android working on
      * ([SessionInstaller.giveUp]), as part of the work [workId]: the app is [installed] then. Null when nobody heard how it ended.
      */
-    suspend fun goOn(workId: String, packageName: String, installed: AppResult.Installed): AppResult? = try {
-        session.goOn(packageName, workId)?.let { ended(it, installed) }
+    suspend fun goOn(workId: String, sessionId: Int, installed: AppResult.Installed): AppResult? = try {
+        session.goOn(sessionId, workId)?.let { ended(it, installed) }
     } finally {
         stopping -= workId
     }
@@ -171,21 +178,24 @@ class ApkBuilder(
     /** Whether Android asks the user about the work [workId] now. */
     fun asking(workId: String): Flow<Boolean> = session.questions.map { questions -> questions.any { it.work == workId } }.distinctUntilChanged()
 
+    /** Whether the user has agreed to the install of the work [workId], and Android works on it now. */
+    fun agreed(workId: String): Flow<Boolean> = session.agreed.map { workId in it }.distinctUntilChanged()
+
     /** Brings back Android's question about the work [workId]. */
     fun showQuestion(workId: String) {
         question(workId)?.let(session::show)
     }
 
     /**
-     * Cancels the install or uninstall of the work [workId] that Android asks the user about, or that [goOn] waits for:
+     * Cancels the install of the work [workId] that Android has, or the uninstall that it asks the user about:
      * Android's answer still counts, and the work ends after it. False when there is none: cancelling [run]'s coroutine
      * ends it.
      */
     fun cancel(workId: String): Boolean {
         val question = question(workId)
-        if (question == null && !session.isGoingOn(workId)) return false
+        if (question == null && !session.isUnderway(workId)) return false
         stopping += workId
-        if (question != null) session.cancel(question) else session.cancelGoingOn(workId)
+        if (question != null) session.cancel(question) else session.cancelUnderway(workId)
         return true
     }
 }

@@ -44,6 +44,7 @@ class BackupReminder(private val settings: AppSettings) {
  */
 @Composable
 fun BackupReminderDialog(reminder: BackupReminder, onBackUp: () -> Unit, onNotNow: () -> Unit) {
+    HoldsBackEarlierBuilds()
     val due by reminder.due.collectAsStateWithLifecycle()
     val notNow = {
         reminder.answered()
