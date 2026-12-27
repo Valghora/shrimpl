@@ -256,6 +256,7 @@ group has the corners of its place there, which cut into its color.
 | Name | Value | Where |
 |---|---|---|
 | `sheetTopGap` | 56 | above a full sheet, from 600 wide and 480 tall |
+| `sheetTopGapSmall` | 24 | above a sheet dragged to its full height, under 600 wide. None under 480 tall. **Derived** |
 | `sheetMax` | 640 | a sheet's width |
 | `popupWidth` | 720 | a popup with lists or settings: the page column's own width |
 | `smallPopupWidth` | 480 | a popup with a few short lines, where 720 would be mostly empty |
@@ -266,6 +267,8 @@ group has the corners of its place there, which cut into its color.
 
 - **The same thing in both.** A sheet and the popup that stands in for it have the same title, contents, steps and buttons. **Fixed.**
 - **A sheet opens fully**, with a drag handle and no half-open stop. **Fixed.**
+- **A short sheet of settings that apply at once** opens as tall as they are and can be dragged taller, to below the status or
+  title bar. Its contents end at the window's end at both heights. **Fixed.**
 - **Whatever asks something has Cancel**, though a swipe closes it too. **Fixed.**
 - **While a task runs, only Cancel ends it.** A swipe, Back, Esc and selecting outside do nothing. **Fixed.**
 - **One height for all steps** of one task, so nothing jumps under the pointer. Only the end of the task may change it, and that

@@ -4,6 +4,7 @@ import android.graphics.drawable.InsetDrawable
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.descendants
@@ -168,7 +169,15 @@ class AppOptionsLookTest {
     /** Waits until the sheet has come up. */
     private fun awaitAtBottom(height: Int) {
         awaitStill()
-        assertEquals("the sheet's bottom", height, bottom(container()))
+        // The sheet itself goes on under the window's end, for when it is dragged taller.
+        assertEquals("where the sheet's contents end", height, bottom(content()) + container().paddingBottom)
+    }
+
+    /** Drags the sheet by its handle until its top is at [y]. */
+    private fun dragTo(y: Int) {
+        val x = start(content()) + content().width / 2
+        device.swipe(x, top(content()) + HANDLE_MIDDLE, x, y + HANDLE_MIDDLE, 40)
+        awaitStill()
     }
 
     private val siteLayoutTile get() = row(R.string.option_site_layout)
@@ -294,6 +303,32 @@ class AppOptionsLookTest {
         }
     }
 
+    /** T5.8: the sheet and the hidden elements in its place can be dragged taller, and stop 24 dp below the status bar. */
+    @Test
+    fun theSheetCanBeDraggedTallerAndBack() = withProfile(manyHidden) {
+        withOptions(411, 891) { _, _ ->
+            val opened = top(content())
+            var bar = 0
+            val content = content()
+            instrumentation.runOnMainSync { bar = content.rootWindowInsets.getInsets(WindowInsets.Type.systemBars()).top }
+            dragTo(0)
+            assertEquals("where it stops", bar + 24, top(content()))
+            awaitAtBottom(891)
+            click(row(R.string.hidden_elements))
+            awaitUntil("the list", 10_000) { textView(R.string.app_options) == null }
+            awaitAtBottom(891)
+            assertEquals("the list isn't as tall", bar + 24, top(content()))
+            scrollToEnd()
+            assertTrue("the last element is cut off", bottom(requireNotNull(find { it is TextView && it.text.toString() == "Element 19" })) <= 891)
+            val scroll = scroll()
+            instrumentation.runOnMainSync { scroll.scrollTo(0, 0) }
+            dragTo(opened)
+            assertEquals("the height it opened with", opened, top(content()))
+            awaitAtBottom(891)
+            assertEquals("dragging it back closed it", 0, closed)
+        }
+    }
+
     /** T3.1: App options opened before the device turns dark are dark then. */
     @Test
     fun theDevicesThemeAppliesWhileTheyAreOpen() = withDeviceTheme(dark = false) {
@@ -339,5 +374,10 @@ class AppOptionsLookTest {
             assertTrue("it is still off with Shrimpl back", row(R.string.option_all_settings).isEnabled)
             assertNull("it still says why", textView(R.string.option_all_settings_needs))
         }
+    }
+
+    private companion object {
+        /** From the top of a sheet to the middle of its handle, at 160 dpi. */
+        const val HANDLE_MIDDLE = 24
     }
 }

@@ -33,6 +33,7 @@
 
     <!-- Sheets, popups, dialogs and messages -->
     <dimen name="design_sheet_top_gap">56dp</dimen>
+    <dimen name="design_sheet_top_gap_small">24dp</dimen>
     <dimen name="design_sheet_max">640dp</dimen>
     <dimen name="design_popup_width">720dp</dimen>
     <dimen name="design_small_popup_width">480dp</dimen>

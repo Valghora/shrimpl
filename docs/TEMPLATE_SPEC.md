@@ -216,12 +216,16 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     middle, 560 dp wide or as wide as the window has room for. Either is as tall as its
     tiles, which scroll only where the window itself is too short for them. Resizing changes the form in place and
     keeps what was scrolled to.
+  - The sheet can be dragged taller, by its handle or its contents, until 24 dp below the status bar or a desktop window's
+    title bar, or right below it in a window shorter than 480 dp. It rests only there and at the height it opened with,
+    and dragging it down from there closes it. Selecting the handle, or Enter on it, switches between the two. The hidden
+    elements (T5.11) keep the height it has.
   - The title "Quick Settings" is over the tiles, with **All settings**, a text button, at its end. It closes App options and
     opens the app's edit page in Shrimpl (docs/SHRIMPL_SPEC.md R11.11), after any change made here is saved there. When
     Shrimpl gives no page, as an older one doesn't, or one that doesn't know the app, a message (T3.5) says "Shrimpl can't
     open this app". Without the Shrimpl that built the app the button is greyed out and "Shrimpl isn't installed" is under
     the title.
-  - The dialog has Done under the tiles. The sheet has none: its handle, which a mouse can drag too, closes it. The title and Done are always in
+  - The dialog has Done under the tiles. The sheet has none: swiping it down closes it, with a mouse too. The title and Done are always in
     sight; only the tiles scroll, fading out at the end while there is more.
   - Its tiles, in order:
     - Zoom (T5.7), which only the app has and Shrimpl never sees, in a row of its own.

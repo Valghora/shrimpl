@@ -13,7 +13,7 @@ title bar included.
 
 | Window | Shrimpl's panes | Shrimpl's Changelog, App icon, build progress and Custom icon | App options in a web app |
 |---|---|---|---|
-| Narrower than 600 | One | Bottom sheet, up to the status bar | Bottom sheet, as tall as its tiles |
+| Narrower than 600 | One | Bottom sheet, up to the status bar | Bottom sheet, as tall as its tiles; it can be dragged up to 24 below the status or title bar |
 | 600 to 1199 (every Googlebook window snapped to half the screen) | One, its settings at most 924 wide | Bottom sheet that stops 56 below the title bar | Dialog, 560 wide, as tall as its tiles |
 | From 1200 | Two | Centered popup | The same dialog |
 | Exception: filling a tablet or foldable, 840 to 1199 | Two | Centered popup | The same dialog |
@@ -86,6 +86,7 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | What | Size | Why | Constant |
 |---|---|---|---|
 | Sheet | at most 640 wide, as tall as its tiles | the owner's choice: every setting in sight without scrolling; about half of a phone 891 tall | `AppOptionsPanel.fit` |
+| Sheet, dragged taller | up to 24 below the status bar or title bar; in a window shorter than 480 right below it | the owner's choice that it can be; the 24 is derived: with the status bar about 48 of the page stays in sight, enough to select and close the sheet, and 56 would take over a tenth of a phone's height | `SHEET_TOP_GAP_DP`, `TallSheet` |
 | Dialog | 560 wide, or 24 from the window's sides; as tall as its tiles, up to 24 from the window's top and bottom | Material's widest dialog; two tiles beside each other need no more | `DIALOG_WIDTH_DP`, `DIALOG_MARGIN_DP` |
 | Either in a window shorter than 480 | the two wide tiles in one row | one row less, so nothing has to scroll on a phone on its side | `Grid` in `OptionTiles.kt` |
 | Hidden elements | as large as App options in the same window, measured | the owner's choice: one size, so nothing moves as one takes the other's place; a longer list scrolls | `AppOptionsPanel.optionsHeight` |

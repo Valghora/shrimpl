@@ -13,7 +13,6 @@ import androidx.appcompat.view.ContextThemeWrapper
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
-import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDragHandleView
 import com.google.android.material.button.MaterialButton
@@ -25,19 +24,22 @@ import com.valghora.shrimpl.webapp.OptionRows.dp
 /**
  * App options (docs/TEMPLATE_SPEC.md T5.8) over the page, and the hidden elements (T5.11) in its place once their tile is
  * selected: a bottom sheet, or a dialog in a wide window ([OptionsLayout]), with the title above what scrolls. Only the
- * dialog has Done: the sheet has a handle to swipe it down by. [onDismiss] runs once it closed, not as one takes the
+ * dialog has Done: the sheet has a handle to drag it taller ([TallSheet]) or swipe it down by. [onDismiss] runs once it closed, not as one takes the
  * other's place.
  */
 class AppOptionsPanel(private val activity: Context, private val options: AppOptions, private val onDismiss: (AppOptionsPanel) -> Unit) {
     private enum class Page(@StringRes val title: Int) { OPTIONS(R.string.app_options), HIDDEN_ELEMENTS(R.string.hidden_elements) }
 
     /** What the views were built for; anything else needs new ones. */
-    private data class Form(val layout: OptionsLayout, val night: Int, val density: Int, val fontScale: Float)
+    private data class Form(val layout: OptionsLayout, val short: Boolean, val night: Int, val density: Int, val fontScale: Float)
 
     /** The dialog showing [page] in [form]. */
     private class Shown(val page: Page, val form: Form, val dialog: Dialog, val content: Content, val scroll: FadingScroll, val body: OptionRows.Group, val allSettings: AllSettings?)
 
     private var shown: Shown? = null
+
+    /** Whether the sheet was dragged to its full height. Hidden elements take it over, and so does the sheet in another theme. */
+    private var tall = false
 
     fun show() = open(Page.OPTIONS)
 
@@ -58,7 +60,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     }
 
     private fun form() = activity.resources.configuration.run {
-        Form(OptionsLayout.of(screenWidthDp, screenHeightDp), uiMode and Configuration.UI_MODE_NIGHT_MASK, densityDpi, fontScale)
+        Form(OptionsLayout.of(screenWidthDp, screenHeightDp), screenHeightDp < OptionsLayout.DIALOG_MIN_HEIGHT_DP, uiMode and Configuration.UI_MODE_NIGHT_MASK, densityDpi, fontScale)
     }
 
     /** Shows [page], scrolled down by [scrolled], in place of the one showing. */
@@ -145,7 +147,10 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         }
     }
 
-    /** The title, what scrolls and any Done, at most [maxHeight] pixels tall together, and exactly [fixedHeight] where that fits: only the middle one gives way. */
+    /**
+     * The title, what scrolls and any Done, at most [maxHeight] pixels tall together, and exactly [fixedHeight] where that
+     * fits: only the middle one gives way. A sheet dragged taller says exactly how tall they are ([TallSheet]).
+     */
     private class Content(context: Context) : LinearLayout(context) {
         var maxHeight = Int.MAX_VALUE
             set(value) {
@@ -166,6 +171,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) return super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             val room = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) maxHeight else minOf(maxHeight, MeasureSpec.getSize(heightMeasureSpec))
             val fixed = fixedHeight
             super.onMeasure(widthMeasureSpec, if (fixed == null) MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST) else MeasureSpec.makeMeasureSpec(minOf(fixed, room), MeasureSpec.EXACTLY))
@@ -223,9 +229,10 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     private fun wide(weight: Float = 0f) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, weight)
 
     private fun sheet(context: Context, content: View): Dialog = BottomSheetDialog(context).apply {
-        setContentView(content)
-        behavior.skipCollapsed = true
-        behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        val gap = if (form().short) 0 else dp(context, SHEET_TOP_GAP_DP)
+        val sheet = TallSheet(context, content, gap)
+        setContentView(sheet)
+        sheet.attach(behavior, tall) { tall = it }
         // Material's sheets are a shade lower than Shrimpl's (docs/SHRIMPL_SPEC.md R1.3).
         findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.backgroundTintList = container(context)
     }
@@ -247,6 +254,9 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
 
         /** Material's widest sheet, which its behavior keeps to. */
         const val SHEET_WIDTH_DP = 640
+
+        /** Above a sheet at its full height, below the status or title bar; none in a window too short for a dialog. */
+        const val SHEET_TOP_GAP_DP = 24
 
         /** Beside the tiles, the rows and the buttons, and beside the title over them. */
         const val SIDE_DP = 16

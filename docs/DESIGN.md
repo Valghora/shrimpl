@@ -80,7 +80,7 @@ Under 480 tall all of them are sheets.
 
 | What | S, or under 480 tall | 600 to 1199 | From 1200 | Spec | In the code |
 |---|---|---|---|---|---|
-| Quick Settings: tiles, with All settings at the end of the title | sheet, as tall as its tiles. No Done | dialog, 560 wide, as tall as its tiles. Done | the same | T5.8 | `sheet` in `AppOptionsPanel.kt`; `dialog` in `AppOptionsPanel.kt` |
+| Quick Settings: tiles, with All settings at the end of the title | sheet, as tall as its tiles, and can be dragged taller. No Done | dialog, 560 wide, as tall as its tiles. Done | the same | T5.8 | `sheet` in `AppOptionsPanel.kt`; `dialog` in `AppOptionsPanel.kt` |
 | Hidden elements | the same, in the place of Quick Settings and as large; a longer list scrolls | the same | the same | T5.11 | the same |
 
 | What | Where, at every size | Spec | In the code |
@@ -323,6 +323,7 @@ Shrimpl's own values:
 | App icon in Settings | 40 | `APP_ICON_PREVIEW` in `SettingsScreen.kt` |
 | Handle of the color picker | 28 | `HANDLE` in `ColorDialog.kt` |
 | Least text of its tabs | 11 | `MIN_TAB_TEXT` in `ColorDialog.kt` |
+| Above a sheet in web apps dragged to its full height, below the status or title bar | 24 | `SHEET_TOP_GAP_DP` in `AppOptionsPanel.kt` |
 | Over and under the handle of a sheet in web apps, as Material has it in Shrimpl's | 22 | `HANDLE_ROOM_DP` in `AppOptionsPanel.kt` |
 | Swiping a message away in web apps: distance | 56 | `FAR_DP` in `webapp/SwipeAway.kt` |
 | Swiping a message away in web apps: speed a second | 125 | `FLING_DP` in `webapp/SwipeAway.kt` |

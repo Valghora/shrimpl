@@ -52,6 +52,7 @@
 - Quick Settings in your apps are tiles that show each setting at a glance. Update your apps to get this.
 - Site layout and Ad blocking in Quick Settings change to their next value each time you select them. Update your apps to get this.
 - Quick Settings in your apps are only as tall as they need to be, so the page stays in view. Update your apps to get this.
+- Quick Settings and Hidden elements in your apps can be dragged taller. Update your apps to get this.
 - Hide app banners is now only in Shrimpl, on the app's edit page. Update your apps to get this.
 - Beside the app list, pages have no X, and a back arrow shows only when there is a page to go back to.
 - My Apps fades out under New app.
