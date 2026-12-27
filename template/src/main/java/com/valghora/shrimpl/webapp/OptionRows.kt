@@ -3,38 +3,28 @@ package com.valghora.shrimpl.webapp
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.Drawable
-import android.graphics.drawable.InsetDrawable
-import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.AttrRes
 import androidx.annotation.ColorInt
-import androidx.appcompat.widget.ListPopupWindow
 import androidx.core.graphics.ColorUtils
-import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.children
-import androidx.core.view.doOnDetach
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
-import androidx.core.widget.TextViewCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
 import com.valghora.shrimpl.core.adblock.HiddenElement
-import kotlin.math.ceil
 
 /**
  * The list of hidden elements (docs/TEMPLATE_SPEC.md T5.11), which looks like a group of Shrimpl's edit page
- * (docs/SHRIMPL_SPEC.md R3.3): rounded items, the group's outer corners round and the inner ones small. Also the menu, the
+ * (docs/SHRIMPL_SPEC.md R3.3): rounded items, the group's outer corners round and the inner ones small. Also the
  * texts and the colors the template's other views share. Built in code, like the rest of the template's UI (T3.1).
  */
 internal object OptionRows {
@@ -172,86 +162,6 @@ internal object OptionRows {
         }
     }
 
-    // ----- Menus -----
-
-    /** The menu of [labels] over [anchor], at its start, or under it without the room, the [selected] one checked; [onPick] gets the index picked. */
-    fun menu(context: Context, anchor: View, labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
-        val popup = ListPopupWindow(context)
-        popup.anchorView = anchor
-        popup.isModal = true
-        popup.setContentWidth(menuWidth(context, labels, labels[selected]))
-        popup.setDropDownGravity(Gravity.START)
-        // Shrimpl's menus' shape: 16 dp corners, 8 dp above and below the items, each item's highlight
-        // its own 12 dp shape inset 6 dp from the menu's sides; on surfaceContainerHigh with a shadow.
-        popup.setBackgroundDrawable(
-            MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(context, 16).toFloat()).build()).apply {
-                fillColor = ColorStateList.valueOf(color(context, com.google.android.material.R.attr.colorSurfaceContainerHigh))
-                setPadding(0, dp(context, 8), 0, dp(context, 8))
-            },
-        )
-        val items = menuItems(context, labels, selected)
-        popup.setAdapter(items)
-        val height = heightOf(context, items) + 2 * dp(context, 8)
-        val top = IntArray(2).also(anchor::getLocationOnScreen)[1]
-        if (top >= height) popup.verticalOffset = -anchor.height - height
-        popup.setListSelector(Color.TRANSPARENT.toDrawable())
-        // A resize can rebuild the tiles with the menu open (AppOptionsPanel); it goes with its tile.
-        anchor.doOnDetach { popup.dismiss() }
-        popup.setOnItemClickListener { _, _, position, _ ->
-            popup.dismiss()
-            onPick(position)
-        }
-        popup.show()
-        // ListPopupWindow has no elevation to set; this is the view its popup raises.
-        (popup.listView?.parent as? View)?.elevation = dp(context, 8).toFloat()
-    }
-
-    /** The menu's items: 48 dp tall, the [selected] one checked. */
-    private fun menuItems(context: Context, labels: List<String>, selected: Int) =
-        object : ArrayAdapter<String>(context, android.R.layout.simple_list_item_1, labels) {
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
-                (super.getView(position, convertView, parent) as TextView).apply {
-                    minHeight = dp(context, 48)
-                    // The background first: setting it resets the padding to the highlight's 6 dp inset.
-                    background = menuItemHighlight(context)
-                    setPaddingRelative(dp(context, MENU_ITEM_SIDE_DP), 0, dp(context, MENU_ITEM_SIDE_DP), 0)
-                    setTextAppearance(resolve(context, com.google.android.material.R.attr.textAppearanceLabelLarge))
-                    setTextColor(color(context, com.google.android.material.R.attr.colorOnSurface))
-                    val check = if (position == selected) R.drawable.ic_check else 0
-                    setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, check, 0)
-                    TextViewCompat.setCompoundDrawableTintList(this, ColorStateList.valueOf(color(context, com.google.android.material.R.attr.colorOnSurfaceVariant)))
-                    isSelected = position == selected
-                }
-        }
-
-    /** How tall all of [items] are together. */
-    private fun heightOf(context: Context, items: ArrayAdapter<String>): Int {
-        val list = FrameLayout(context)
-        return (0 until items.count).sumOf { index ->
-            items.getView(index, null, list).run {
-                measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-                measuredHeight
-            }
-        }
-    }
-
-    /** As wide as the longest of [labels] needs, the [checked] one with its check, within Material's 112 to 280 dp. */
-    private fun menuWidth(context: Context, labels: List<String>, checked: String): Int {
-        val paint = text(context, "", com.google.android.material.R.attr.textAppearanceLabelLarge).paint
-        val widest = labels.maxOf { ceil(paint.measureText(it)).toInt() + if (it == checked) dp(context, 24 + 12) else 0 }
-        return (widest + 2 * dp(context, MENU_ITEM_SIDE_DP)).coerceIn(dp(context, 112), dp(context, 280))
-    }
-
-    /** A menu item's press, hover and focus highlight: a 12 dp shape, inset 6 dp from the menu's sides. */
-    private fun menuItemHighlight(context: Context): Drawable {
-        val shape = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(context, 12).toFloat()).build()).apply {
-            fillColor = ColorStateList.valueOf(Color.WHITE)
-        }
-        val inset = dp(context, 6)
-        val highlight = ColorStateList.valueOf(MaterialColors.getColor(context, androidx.appcompat.R.attr.colorControlHighlight, 0))
-        return RippleDrawable(highlight, null, InsetDrawable(shape, inset, 0, inset, 0))
-    }
-
     // ----- Shared parts -----
 
     /**
@@ -296,7 +206,4 @@ internal object OptionRows {
 
     private fun resolve(context: Context, attr: Int): Int =
         TypedValue().also { context.theme.resolveAttribute(attr, it, true) }.resourceId
-
-    /** The space from a menu's side to its items' text. */
-    private const val MENU_ITEM_SIDE_DP = 18
 }

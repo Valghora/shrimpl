@@ -171,7 +171,7 @@ class AppOptionsLookTest {
         assertEquals("the sheet's bottom", height, bottom(container()))
     }
 
-    private val mobileLayout get() = row(R.string.option_site_layout, ", ${string(R.string.option_site_layout_mobile)}")
+    private val siteLayoutTile get() = row(R.string.option_site_layout)
 
     private fun canScroll() = scroll().run { canScrollVertically(1) || canScrollVertically(-1) }
 
@@ -231,7 +231,7 @@ class AppOptionsLookTest {
     fun aPhoneOnItsSideHasTheWideTilesInOneRow() = withOptions(915, 412) { _, _ ->
         awaitAtBottom(412)
         val hidden = row(R.string.hidden_elements)
-        assertTrue("Hidden elements isn't in the first row", bottom(hidden) <= top(mobileLayout))
+        assertTrue("Hidden elements isn't in the first row", bottom(hidden) <= top(siteLayoutTile))
         assertEquals("Zoom has another row", top(hidden) + hidden.height / 2, awaitText(R.string.option_zoom).run { top(this) + height / 2 })
     }
 

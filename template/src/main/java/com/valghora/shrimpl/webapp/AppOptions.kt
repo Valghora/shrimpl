@@ -57,7 +57,7 @@ class AppOptions(private val context: Context, private val app: App) {
         if (app.offersSiteLayout) {
             val icon = if (app.siteLayout == UaMode.DESKTOP) R.drawable.ic_option_desktop else R.drawable.ic_option_mobile
             val labels = listOf(R.string.option_site_layout_desktop, R.string.option_site_layout_mobile).map(context::getString)
-            OptionMenu(context.getString(R.string.option_site_layout), icon, labels, SITE_LAYOUTS.place(app.siteLayout)) { app.change(LiveChanges(userAgentMode = SITE_LAYOUTS[it])) }
+            OptionCycle(context.getString(R.string.option_site_layout), icon, labels, SITE_LAYOUTS.place(app.siteLayout)) { app.change(LiveChanges(userAgentMode = SITE_LAYOUTS[it])) }
         } else {
             null
         },
@@ -82,7 +82,7 @@ class AppOptions(private val context: Context, private val app: App) {
         /** Ad blocking's values, in the order its tile steps through: Off, Standard, Strict. */
         val AD_BLOCKING_LEVELS = listOf(AdBlocking.OFF, AdBlocking.ADS, AdBlocking.ADS_AND_TRACKERS)
 
-        /** Site layout's values, in the order Shrimpl's edit page lists them. */
+        /** Site layout's values, in the order its tile steps through, which is that of Shrimpl's edit page. */
         val SITE_LAYOUTS = listOf(UaMode.DESKTOP, UaMode.MOBILE)
     }
 }

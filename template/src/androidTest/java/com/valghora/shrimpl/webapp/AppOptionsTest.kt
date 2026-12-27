@@ -9,7 +9,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.valghora.shrimpl.core.AdBlocking
 import java.util.regex.Pattern
@@ -19,7 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * App options (docs/TEMPLATE_SPEC.md T5.8): Ctrl+, opens them, the Site layout menu (T6.11) keeps
+ * App options (docs/TEMPLATE_SPEC.md T5.8): Ctrl+, opens them, the Site layout tile (T6.11) keeps
  * what was chosen, Back closes them, and they have no context menu switch (T5.5: the menu is always on). Saving the choice to Shrimpl's edit page (docs/SHRIMPL_SPEC.md R11.9) needs Shrimpl's own build of the app, so
  * it isn't tested here.
  */
@@ -29,23 +28,26 @@ class AppOptionsTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val context = instrumentation.targetContext
 
-    /**
-     * The Site layout row, which accessibility services hear as one drop-down list named by its value
-     * (T5.8).
-     */
-    private fun siteLayoutRow(): UiObject2 =
-        requireNotNull(device.wait(Until.findObject(By.descStartsWith(context.getString(R.string.option_site_layout))), 10_000)) {
-            "the Site layout row isn't on screen"
-        }
-
     private val desktop get() = context.getString(R.string.option_site_layout_desktop)
     private val mobile get() = context.getString(R.string.option_site_layout_mobile)
 
-    /** The layout the Site layout row shows: Desktop or Mobile. */
-    private fun siteLayout(): String = if (siteLayoutRow().contentDescription.endsWith(", $desktop")) desktop else mobile
+    /** What the tile named [title] says, and what screen readers hear as its state. */
+    private fun says(title: Int): List<String> {
+        val said = mutableListOf<String>()
+        instrumentation.runOnMainSync {
+            val tile = WindowInspector.getGlobalWindowViews().filterIsInstance<ViewGroup>().flatMap { it.descendants }
+                .firstOrNull { it.contentDescription?.toString() == context.getString(title) } as? ViewGroup
+            tile?.descendants?.filterIsInstance<TextView>()?.last { it.isShown }?.let { said += it.text.toString() }
+            tile?.stateDescription?.let { said += it.toString() }
+        }
+        return said
+    }
 
-    /** Picks [layout] from the Site layout menu, and waits for the row to show it. */
-    private fun pickSiteLayout(layout: String) = pickFromMenu(context.getString(R.string.option_site_layout), layout)
+    /** Selects the tile named [title], and waits for it to say [value]: it takes its next one at once, without a menu. */
+    private fun step(title: Int, value: String) {
+        findOptionRow(title).click()
+        awaitUntil("${context.getString(title)} to say $value", 10_000) { says(title) == listOf(value, value) }
+    }
 
     @Test
     fun ctrlCommaOpensThemAndTheSiteLayoutChosenIsKept() {
@@ -53,14 +55,16 @@ class AppOptionsTest {
             answerPermissionPrompt("^allow$", 5_000) // The notification prompt of a fresh launch (T7.5), if it shows.
             PageDriver(scenario).loadTestPage()
             openAppOptions(scenario)
-            val started = siteLayout()
+            findOptionRow(R.string.option_site_layout)
+            val started = says(R.string.option_site_layout).first()
             val other = if (started == desktop) mobile else desktop
-            pickSiteLayout(other)
+            step(R.string.option_site_layout, other)
             closeAppOptions(scenario)
 
             openAppOptions(scenario)
-            assertEquals("the choice wasn't kept", other, siteLayout())
-            pickSiteLayout(started) // Back as it was, for the next test.
+            findOptionRow(R.string.option_site_layout)
+            assertEquals("the choice wasn't kept", listOf(other, other), says(R.string.option_site_layout))
+            step(R.string.option_site_layout, started) // Back as it was, for the next test.
             closeAppOptions(scenario)
         }
     }
@@ -80,33 +84,6 @@ class AppOptionsTest {
         }
     }
 
-    /** A menu row (T5.8), which accessibility services hear as one drop-down list named by [title]. */
-    private fun menuRow(title: String): UiObject2 =
-        requireNotNull(device.wait(Until.findObject(By.descStartsWith("$title, ")), 10_000)) { "the $title row isn't on screen" }
-
-    /** Picks [label] from the menu of the row named [title], and waits for the row to say it. */
-    private fun pickFromMenu(title: String, label: String) {
-        // Read first: while the menu is open, UiAutomator sees nothing but it.
-        val tileTop = menuRow(title).run { visibleBounds.top.also { click() } }
-        // Its tile says one of the words too.
-        val menu = requireNotNull(device.wait(Until.findObject(By.clazz(android.widget.ListView::class.java)), 10_000)) { "$title opened no menu" }
-        assertTrue("the menu isn't over its tile", menu.visibleBounds.bottom <= tileTop)
-        requireNotNull(menu.findObject(By.text(label))) { "the menu has no $label" }.click()
-        awaitUntil("$title to show $label", 10_000) { menuRow(title).contentDescription == "$title, $label" }
-    }
-
-    /** What the Ad blocking tile says, and what screen readers hear as its state. */
-    private fun adBlockingSays(): List<String> {
-        val said = mutableListOf<String>()
-        instrumentation.runOnMainSync {
-            val tile = WindowInspector.getGlobalWindowViews().filterIsInstance<ViewGroup>().flatMap { it.descendants }
-                .firstOrNull { it.contentDescription?.toString() == context.getString(R.string.option_ad_blocking) } as? ViewGroup
-            tile?.descendants?.filterIsInstance<TextView>()?.last { it.isShown }?.let { said += it.text.toString() }
-            tile?.stateDescription?.let { said += it.toString() }
-        }
-        return said
-    }
-
     /** T5.8: each press on Ad blocking takes its next level, without a menu, and Back closes App options. */
     @Test
     fun adBlockingStepsThroughItsLevelsAndBackCloses() {
@@ -116,16 +93,14 @@ class AppOptionsTest {
                 PageDriver(scenario).loadTestPage()
                 openAppOptions(scenario)
                 val off = context.getString(R.string.option_off)
-                assertEquals(listOf(off, off), adBlockingSays())
+                assertEquals(listOf(off, off), says(R.string.option_ad_blocking))
                 // Off last, as it was, for the next test.
                 listOf(
                     AdBlocking.ADS to R.string.option_ad_blocking_standard,
                     AdBlocking.ADS_AND_TRACKERS to R.string.option_ad_blocking_strict,
                     AdBlocking.OFF to R.string.option_off,
                 ).forEach { (level, name) ->
-                    findOptionRow(R.string.option_ad_blocking).click()
-                    val says = context.getString(name)
-                    awaitUntil("Ad blocking to say $says", 10_000) { adBlockingSays() == listOf(says, says) }
+                    step(R.string.option_ad_blocking, context.getString(name))
                     assertEquals(level, WebApp.profile.adBlocking)
                 }
                 device.pressBack()

@@ -226,7 +226,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Its tiles, in order:
     - Zoom (T5.7), which only the app has and Shrimpl never sees, in a row of its own.
     - Dark mode (T6.21) and Pull to refresh (T5.12), which selecting turns on or off.
-    - Site layout, when the profile allows the toggle (T6.11), a menu of Desktop and Mobile, with a laptop or a phone as its icon;
+    - Site layout, when the profile allows the toggle (T6.11), whose every press takes the other of Desktop and Mobile, with a laptop or a phone as its icon;
       Ad blocking, whose every press takes the next of Off, Standard (EasyList) and Strict (EasyList and EasyPrivacy, T6.19), then Off again.
     - Hidden elements, which opens their list (T5.11), in a row of its own.
   - Closing: Esc, Back, selecting outside, swiping the sheet down, or Done in the dialog.
@@ -237,14 +237,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     container color and a bold title, so neither color nor words alone say it.
     - In a window shorter than 480 dp Zoom and Hidden elements share the first row where both fit on one line.
     - With a font scale over 1.3, once a title or value no longer fits on one line, every tile takes a whole row.
-  - A menu opens over its tile, or under it without the room, and checks the selected value. Menus are shaped like
-    Shrimpl's (R1.5): 16 dp corners, 8 dp above and below the items, each item's text 18 dp from the menu's sides and its
-    highlight a 12 dp shape 6 dp in from them; as wide as its longest item (112 to 280 dp), on surface container high,
-    with a shadow.
   - Screen readers hear the title as it opens, and as a heading.
   - Each option applies at once and is remembered in `SessionPrefs`. A whole tile is one control: accessibility services
-    hear Dark mode and Pull to refresh as a switch with its state, Site layout as a drop-down list with its
-    value, Ad blocking as a button with its value as the state, which is heard as it changes, and Hidden elements as a button, which ends in a chevron. The Zoom tile has its title, then Zoom out, the zoom in percent
+    hear Dark mode and Pull to refresh as a switch with its state, Site layout and Ad blocking
+    as a button with its value as the state, which is heard as it changes, and Hidden elements as a button, which ends in a chevron. The Zoom tile has its title, then Zoom out, the zoom in percent
     ("125%", on one line) and Zoom in, the buttons round and tonal, each a 48 dp target with a
     tooltip; the percentage resets to 100 % ("Reset to 100%") and is a polite live region, and a
     button that can't zoom further is disabled.
@@ -422,7 +418,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T6.10 Store-redirect fallback (`profile.uaStoreRedirectFallback`, no override): in mobile mode,
   without a user choice or a learned preference, a Play Store redirect in the first 10 s after start
   is blocked, desktop mode is learned, and the start URL reloads. At most once per install.
-- T6.11 Desktop/mobile toggle (`profile.uaUserToggle`, no override): the Site layout menu of App
+- T6.11 Desktop/mobile toggle (`profile.uaUserToggle`, no override): the Site layout tile of App
   options (T5.8), which saves the choice and reloads the start URL: Desktop is the Desktop user agent,
   Mobile the Mobile one.
 - T6.12 One startup log line: `UA mode=<mode> reason=<reason> metadata=<applied|unsupported|default>`

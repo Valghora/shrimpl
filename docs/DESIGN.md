@@ -95,7 +95,6 @@ Under 480 tall all of them are sheets.
 | "Continue to 192.168.0.1?" | the same, its icon a shield with an exclamation mark (Material's `gpp_maybe`): Cancel, Continue | T6.25 | the same |
 | A site that didn't open for its certificate | a message: Info with Try again after Cancel, Error with Dismiss and Try again on the internet | T6.25 | not a window of its own |
 | A window the site opens | over the site, 90 % of its width and height | T6.6 | `show` in `MainActivity.kt` |
-| The values of a setting | a menu over its tile, under it without the room | T5.8 | `menu` in `OptionRows.kt` |
 
 **The header** isn't a surface of the standard: the status bar, the title bar and the space behind the page take the site's color, a color
 the user picks, or the system's `surfaceContainer` (T3.3).
@@ -182,7 +181,7 @@ All other text follows the skill's `references/wording.md`.
 | Icons of Reinstall and Rebuild | Material's older "replay" and "refresh" | the drawings of their Material Symbols | with the outline that makes them as heavy as the wrench beside them, the arrow of the current ones is hard to make out |
 | The "Hide this?" bar | `surfaceContainerHigh`, shadow 3 | a card has no shadow | not recorded. It floats over a site |
 | Quick Settings in web apps | tiles, two to a row, each with an icon; one that is on has `primaryContainer` | rows without icons, with the control at the end | The owner's choice: six settings in sight without scrolling, over as much of the page as can stay |
-| Ad blocking in Quick Settings | a press takes the next of Off, Standard and Strict | one of a few is picked from a menu or options | The owner's choice: one press in place of two |
+| Site layout and Ad blocking in Quick Settings | a press takes the next value: the other of Desktop and Mobile, or the next of Off, Standard and Strict | one of a few is picked from a menu or options | The owner's choice: one press in place of two |
 | Done in Quick Settings and Hidden elements in web apps | only in the dialog | a sheet and what stands in for it have the same buttons | The owner's choice: the sheet has a handle to swipe, and stays shorter |
 | Pre-release builds | the description changes with the switch | it stays | docs/DEVIATIONS.md |
 | Tabs of the color dialog | shrink to 11 sp before they are cut off | text keeps its size | R3.3 |

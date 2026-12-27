@@ -10,7 +10,6 @@ import android.view.accessibility.AccessibilityEvent
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
 import androidx.annotation.AttrRes
@@ -47,9 +46,6 @@ sealed interface PanelOption {
 /** A tile that turns something on or off. */
 class OptionSwitch(override val title: String, override val icon: Int, val checked: Boolean, val onChange: (Boolean) -> Unit) : PanelOption
 
-/** A choice from a menu: [labels] name the values, and [onChange] gets the new index. */
-class OptionMenu(override val title: String, override val icon: Int, val labels: List<String>, val selected: Int, val onChange: (Int) -> Unit) : PanelOption
-
 /** A choice of [labels] that selecting the tile steps through, the first after the last; [onChange] gets the new index. */
 class OptionCycle(override val title: String, override val icon: Int, val labels: List<String>, val selected: Int, val onChange: (Int) -> Unit) : PanelOption
 
@@ -82,7 +78,6 @@ internal object OptionTiles {
         val tiles = read().map { option ->
             when (option) {
                 is OptionSwitch -> switchTile(context, option, onChanged)
-                is OptionMenu -> menuTile(context, option, onChanged)
                 is OptionCycle -> cycleTile(context, option, onChanged)
                 is OptionZoom -> zoomTile(context, option, onChanged)
                 is OptionLink -> linkTile(context, option)
@@ -254,29 +249,6 @@ internal object OptionTiles {
             info.setChecked(if (option.checked) AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE else AccessibilityNodeInfoCompat.CHECKED_STATE_FALSE)
         }
         return Bound(tile) { show(it as OptionSwitch) }
-    }
-
-    /**
-     * Selecting it opens a menu that marks the selected value, and a choice applies at once. Accessibility services hear
-     * one drop-down list named by the title and the value.
-     */
-    private fun menuTile(context: Context, first: OptionMenu, onChanged: () -> Unit): Bound {
-        var option = first
-        val tile = Tile(context)
-        val show = { now: OptionMenu ->
-            option = now
-            tile.show(now, now.labels[now.selected])
-            tile.contentDescription = "${now.title}, ${now.labels[now.selected]}"
-        }
-        show(first)
-        oneControl(tile, Spinner::class.java.name, {
-            OptionRows.menu(context, tile, option.labels, option.selected) { index ->
-                if (index == option.selected) return@menu
-                option.onChange(index)
-                onChanged()
-            }
-        })
-        return Bound(tile) { show(it as OptionMenu) }
     }
 
     /**
