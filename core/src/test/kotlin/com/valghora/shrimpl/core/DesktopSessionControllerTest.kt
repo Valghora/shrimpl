@@ -144,7 +144,7 @@ class DesktopSessionControllerTest {
     fun theZoomLevelsAreADesktopBrowsers() {
         val c = controller(FakeZoomStore(50))
         val levels = mutableListOf(c.zoom)
-        while (c.canZoomIn) levels += c.zoomIn()
+        while (c.zoom < 300) levels += c.zoomIn()
         assertEquals(listOf(50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300), levels)
     }
 
@@ -170,11 +170,8 @@ class DesktopSessionControllerTest {
     @Test
     fun zoomStopsAtTheLimits() {
         val high = controller(FakeZoomStore(300))
-        assertFalse(high.canZoomIn)
-        assertTrue(high.canZoomOut)
         assertEquals(300, high.zoomIn())
         val low = controller(FakeZoomStore(50))
-        assertFalse(low.canZoomOut)
         assertEquals(50, low.zoomOut())
     }
 
@@ -375,43 +372,26 @@ class DesktopSessionControllerTest {
 
     // ----- User agent -----
 
+    /** T6.12: the user's choice, then a learned desktop preference, then the profile's mode, then the device. */
     @Test
-    fun userChoiceHasTopPriority() {
-        val c = controller()
-        assertEquals(UaMode.DESKTOP, c.resolveUaMode(UaMode.MOBILE, false, UaMode.DESKTOP, false))
-        assertEquals(UaMode.MOBILE, c.resolveUaMode(UaMode.DESKTOP, true, UaMode.MOBILE, true))
-        assertEquals(UaReason.USER, c.resolveUa(UaMode.AUTO, true, UaMode.MOBILE, true, "").reason)
-    }
-
-    @Test
-    fun autoUserChoiceIsTreatedAsUnset() {
-        val c = controller()
-        assertEquals(UaMode.DESKTOP, c.resolveUaMode(UaMode.MOBILE, false, UaMode.AUTO, true))
-        assertEquals(UaMode.MOBILE, c.resolveUaMode(UaMode.MOBILE, true, UaMode.AUTO, false))
-        assertEquals(UaMode.MOBILE, c.resolveUaMode(UaMode.AUTO, false, null, false))
-    }
-
-    @Test
-    fun learnedDesktopBeatsConfig() {
-        val c = controller()
-        assertEquals(UaMode.DESKTOP, c.resolveUaMode(UaMode.MOBILE, false, null, true))
-        assertEquals(UaReason.LEARNED, c.resolveUa(UaMode.MOBILE, false, null, true, "").reason)
-        assertEquals(UaMode.MOBILE, c.resolveUaMode(UaMode.MOBILE, true, null, false))
-    }
-
-    @Test
-    fun configModeAppliesWhenNothingStored() {
-        val c = controller()
-        assertEquals(UaMode.DESKTOP, c.resolveUaMode(UaMode.DESKTOP, false, null, false))
-        assertEquals(UaMode.MOBILE, c.resolveUaMode(UaMode.MOBILE, true, null, false))
-        assertEquals(UaReason.CONFIG, c.resolveUa(UaMode.DESKTOP, false, null, false, "").reason)
-    }
-
-    @Test
-    fun autoResolvesByDeviceClass() {
-        val c = controller()
-        assertEquals(UaResolution(UaMode.DESKTOP, UaReason.AUTO_LARGE), c.resolveUa(UaMode.AUTO, true, null, false, ""))
-        assertEquals(UaResolution(UaMode.MOBILE, UaReason.AUTO_COMPACT), c.resolveUa(UaMode.AUTO, false, null, false, ""))
+    fun theUserAgentModeComesFromTheFirstThatSays() {
+        val (auto, desktop, mobile) = listOf(UaMode.AUTO, UaMode.DESKTOP, UaMode.MOBILE)
+        fun check(expected: UaMode, reason: UaReason, config: UaMode, large: Boolean, user: UaMode?, learned: Boolean) = assertEquals(
+            "config $config, large $large, user $user, learned $learned",
+            UaResolution(expected, reason),
+            controller().resolveUa(config, large, user, learned, override = ""),
+        )
+        check(desktop, UaReason.USER, mobile, large = false, user = desktop, learned = false)
+        check(mobile, UaReason.USER, desktop, large = true, user = mobile, learned = true)
+        check(mobile, UaReason.USER, auto, large = true, user = mobile, learned = true)
+        // A choice of Auto is no choice.
+        check(desktop, UaReason.LEARNED, mobile, large = false, user = auto, learned = true)
+        check(mobile, UaReason.CONFIG, mobile, large = true, user = auto, learned = false)
+        check(desktop, UaReason.LEARNED, mobile, large = false, user = null, learned = true)
+        check(desktop, UaReason.CONFIG, desktop, large = false, user = null, learned = false)
+        check(mobile, UaReason.CONFIG, mobile, large = true, user = null, learned = false)
+        check(desktop, UaReason.AUTO_LARGE, auto, large = true, user = null, learned = false)
+        check(mobile, UaReason.AUTO_COMPACT, auto, large = false, user = null, learned = false)
     }
 
     @Test
@@ -489,13 +469,6 @@ class DesktopSessionControllerTest {
         assertFalse(c.isStoreRedirect("https://exa mple.com/"))
         assertFalse(c.isStoreRedirect("mailto:a@b.c"))
         assertFalse(c.isStoreRedirect("not a url"))
-    }
-
-    @Test
-    fun togglesBetweenDesktopAndMobile() {
-        val c = controller()
-        assertEquals(UaMode.MOBILE, c.toggleTarget(UaMode.DESKTOP))
-        assertEquals(UaMode.DESKTOP, c.toggleTarget(UaMode.MOBILE))
     }
 
     // ----- Shortcut validation -----

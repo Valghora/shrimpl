@@ -65,10 +65,6 @@ class DesktopSessionController(
     var zoom: Int = snapZoom(zoomStore.load())
         private set
 
-    /** Whether [zoomIn] and [zoomOut] would change [zoom]; at a limit, they don't. */
-    val canZoomIn: Boolean get() = zoom < ZOOM_LEVELS.last()
-    val canZoomOut: Boolean get() = zoom > ZOOM_LEVELS.first()
-
     /**
      * The text zoom for a page laid out in a window-width viewport, or in a wide overview ([overview],
      * desktop on a small screen, T6.1): the window-width page zooms whole, by its scale (T5.7), so its
@@ -248,10 +244,6 @@ class DesktopSessionController(
         return if (override.isNotEmpty()) resolution.copy(reason = UaReason.OVERRIDE) else resolution
     }
 
-    /** The mode of [resolveUa] without an override. */
-    fun resolveUaMode(configMode: UaMode, isLargeOrPc: Boolean, userChoice: UaMode?, learnedDesktop: Boolean): UaMode =
-        resolveUa(configMode, isLargeOrPc, userChoice, learnedDesktop, override = "").mode
-
     /**
      * The user agent string for [mode]: [override] if set; else the WebView's own without its
      * WebView markers, or for desktop a Linux Chrome string with the same Chrome version.
@@ -277,10 +269,6 @@ class DesktopSessionController(
             else -> false
         }
     }
-
-    /** The mode the desktop/mobile toggle switches to from [current] (T6.11). */
-    fun toggleTarget(current: UaMode): UaMode =
-        if (current == UaMode.DESKTOP) UaMode.MOBILE else UaMode.DESKTOP
 
     // ----- Shortcut validation -----
 
