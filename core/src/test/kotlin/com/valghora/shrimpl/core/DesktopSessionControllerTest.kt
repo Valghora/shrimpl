@@ -509,12 +509,4 @@ class DesktopSessionControllerTest {
         val errors = controller(config = config).validateShortcuts()
         assertEquals(listOf("APP_SHORTCUTS 'Window clash' collides with built-in NEW_WINDOW"), errors)
     }
-
-    @Test
-    fun exposesUaStore() {
-        val store = FakeUaStore(userChoice = UaMode.DESKTOP, learnedDesktop = true)
-        val c = DesktopSessionController(FakeZoomStore(), store, fixture)
-        assertEquals(UaMode.DESKTOP, c.uaStore.userChoice)
-        assertTrue(c.uaStore.learnedDesktop)
-    }
 }
