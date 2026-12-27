@@ -26,6 +26,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -133,7 +134,7 @@ class BuildAndInstallTest {
     }
 
     /**
-     * R11.13: an install that waits for the user can be given up by its app's name, and doesn't happen after that. Its
+     * R11.13: an install whose window was closed while Android asked is given up, and doesn't happen after that. Its
      * question stays open, and trying again shows a new one in its place (R6.5).
      */
     @Test
@@ -141,20 +142,22 @@ class BuildAndInstallTest {
         try {
             robot.allowInstalls(context.packageName)
             val icons = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('C'))
+            val closed = CoroutineScope(Dispatchers.Default + Job())
             val scope = CoroutineScope(Dispatchers.Default + Job())
             val installer = context.packageManager.packageInstaller
             fun left() = installer.mySessions.count { it.appPackageName == packageName }
             try {
-                val build = BuildController(container, scope)
-                build.start(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null)))
+                BuildController(container, closed).start(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null)))
                 awaitUntil("Android to ask", 120_000) { container.builder.session.questions.value.isNotEmpty() }
                 assertEquals("the app's sessions", 1, left())
-                runBlocking { container.backends.included.giveUp(packageName) }
+                closed.cancel()
+                awaitUntil("the build to end", 30_000) { container.builder.session.questions.value.isEmpty() }
+                assertFalse("nobody has agreed to it", runBlocking { container.backends.included.giveUp(packageName) })
                 assertEquals("sessions left", 0, left())
-                awaitUntil("the build to end", 30_000) { build.state.value !is BuildState.Running }
                 assertEquals(null, container.installedBuild(packageName))
                 assertEquals(null, container.store.get(profile.appId))
 
+                val build = BuildController(container, scope)
                 build.start(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null)))
                 awaitUntil("Android to ask again", 120_000) { container.builder.session.questions.value.isNotEmpty() }
                 // Answered only once the new question had time to open: a tap on the old one would close that first.
@@ -164,6 +167,7 @@ class BuildAndInstallTest {
                 confirmer.stop()
                 assertTrue("the second try ended with ${build.state.value}", build.state.value is BuildState.Done)
             } finally {
+                closed.cancel()
                 scope.cancel()
             }
         } catch (e: Throwable) {
