@@ -8,15 +8,16 @@ import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 
 /**
- * The contents of a bottom sheet that opens as tall as [content] and can be dragged taller, up to [gap] pixels below the
+ * The contents of a bottom sheet that opens as tall as its only child and can be dragged taller, up to [gap] pixels below the
  * status bar or a desktop window's title bar (docs/TEMPLATE_SPEC.md T5.8, docs/WINDOW_SIZES.md).
  *
  * Material moves a sheet without resizing it. So the sheet always has its greatest height, partly under the window's end,
- * and [content] is as tall as the part in sight.
+ * and the child is as tall as the part in sight.
  *
- * Invariant: [content] never reaches past the window's end, or its last rows couldn't be scrolled to.
+ * Invariant: the child never reaches past the window's end, or its last rows couldn't be scrolled to.
  */
-class TallSheet(context: Context, private val content: View, private val gap: Int) : FrameLayout(context) {
+class TallSheet(context: Context) : FrameLayout(context) {
+    var gap = 0
     private var behavior: BottomSheetBehavior<*>? = null
     private var topInset = 0
 
@@ -29,7 +30,6 @@ class TallSheet(context: Context, private val content: View, private val gap: In
         }
 
     init {
-        addView(content)
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             topInset = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()).top
             requestLayout()
@@ -44,16 +44,10 @@ class TallSheet(context: Context, private val content: View, private val gap: In
         inSight = if (tall) Int.MAX_VALUE else 0
         behavior.addBottomSheetCallback(object : BottomSheetBehavior.BottomSheetCallback() {
             override fun onStateChanged(bottomSheet: View, newState: Int) {
-                when (newState) {
-                    BottomSheetBehavior.STATE_EXPANDED -> {
-                        inSight = Int.MAX_VALUE
-                        onTall(true)
-                    }
-                    BottomSheetBehavior.STATE_COLLAPSED -> {
-                        inSight = 0
-                        onTall(false)
-                    }
-                }
+                if (newState != BottomSheetBehavior.STATE_EXPANDED && newState != BottomSheetBehavior.STATE_COLLAPSED) return
+                val nowTall = newState == BottomSheetBehavior.STATE_EXPANDED
+                inSight = if (nowTall) Int.MAX_VALUE else 0
+                onTall(nowTall)
             }
 
             override fun onSlide(bottomSheet: View, slideOffset: Float) {
@@ -63,6 +57,7 @@ class TallSheet(context: Context, private val content: View, private val gap: In
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val content = getChildAt(0)
         val greatest = (MeasureSpec.getSize(heightMeasureSpec) - topInset - gap).coerceAtLeast(0)
         content.measure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
         val least = minOf(content.measuredHeight, greatest)

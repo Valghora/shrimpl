@@ -229,8 +229,10 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     private fun wide(weight: Float = 0f) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, weight)
 
     private fun sheet(context: Context, content: View): Dialog = BottomSheetDialog(context).apply {
-        val gap = if (form().short) 0 else dp(context, SHEET_TOP_GAP_DP)
-        val sheet = TallSheet(context, content, gap)
+        val sheet = TallSheet(context).apply {
+            gap = if (form().short) 0 else dp(context, SHEET_TOP_GAP_DP)
+            addView(content)
+        }
         setContentView(sheet)
         sheet.attach(behavior, tall) { tall = it }
         // Material's sheets are a shade lower than Shrimpl's (docs/SHRIMPL_SPEC.md R1.3).
