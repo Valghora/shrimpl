@@ -127,8 +127,4 @@ class DarkModeTest {
             }
         }
     }
-
-        page.awaitJs("document.querySelector('style.darkreader') !== null", "Dark Reader to darken the page")
-        assertEquals("true", page.js("typeof window.DarkReader === 'undefined'"))
-    }
 }

@@ -202,11 +202,6 @@ class AppOptionsLookTest {
         assertNotNull("On isn't said in words", (pull as ViewGroup).descendants.firstOrNull { it is TextView && it.text.toString() == string(R.string.option_on) })
     }
 
-        awaitAtBottom(640)
-        assertFalse("something is cut off", canScroll())
-        assertTrue("the last tile is cut off", bottom(row(R.string.hidden_elements)) <= 640 - 16)
-    }
-
     /** With larger text a small phone has no room for them all. */
     @Test
     fun aSmallPhoneShowsEveryTileUntilLargerTextMakesThemScrollUnderTheTitle() = withOptions(320, 640) { scenario, panel ->
