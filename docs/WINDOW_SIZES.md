@@ -13,19 +13,15 @@ title bar included.
 
 | Window | Shrimpl's panes | Shrimpl's Changelog, App icon, build progress and Custom icon | App options in a web app |
 |---|---|---|---|
-| Narrower than 600 | One | Bottom sheet, up to the status bar | Fills the window, one page at a time |
-| 600 to 1199 (every Googlebook window snapped to half the screen) | One, its settings at most 924 wide | Bottom sheet that stops 56 below the title bar | Popup, 720 × 480, one page at a time |
-| From 1200 | Two | Centered popup | Popup, 1040 × 720, two panes |
-| Exception: filling a tablet or foldable, 840 to 1199 | Two | Centered popup | Popup, 720 × 480, one page at a time |
-| Exception: shorter than 480 (a phone on its side) | By width, as above | Bottom sheet, up to the status bar | Fills the window, one page at a time |
-
-Backing up and restoring settings in a web app is what App options is there: a centered popup from 600 wide and 480
-tall, over the popup it opens from, and a bottom sheet in a smaller window. In Shrimpl it follows the table.
+| Narrower than 600 | One | Bottom sheet, up to the status bar | Bottom sheet, at most two thirds of the window tall |
+| 600 to 1199 (every Googlebook window snapped to half the screen) | One, its settings at most 924 wide | Bottom sheet that stops 56 below the title bar | Dialog, 560 wide, at most two thirds of the window tall |
+| From 1200 | Two | Centered popup | The same dialog |
+| Exception: filling a tablet or foldable, 840 to 1199 | Two | Centered popup | The same dialog |
+| Exception: shorter than 480 (a phone on its side) | By width, as above | Bottom sheet, up to the status bar | Bottom sheet that may fill the window |
 
 Small dialogs (Uninstall, passwords, the color picker) are Material's own dialogs at every size, at
-most 560 wide. Those that edit a setting's text, domains or window size, in Shrimpl and in a web app, are always 560
-wide, or 24 from the window's sides where it is narrower, so one is never wider than the next (`SettingDialog`,
-`OptionDialogs.fit`).
+most 560 wide. Those that edit a setting's text, domains or window size, are always 560
+wide, or 24 from the window's sides where it is narrower, so one is never wider than the next (`SettingDialog`).
 
 ## Names for the sizes
 
@@ -49,12 +45,12 @@ says which one was used.
 
 | Size | What changes there | Why this number | Constant |
 |---|---|---|---|
-| 600 wide | Bottom sheets keep a gap under the title bar; App options becomes a popup | Material's Medium width class | `WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND`; `OptionsLayout.POPUP_MIN_WIDTH_DP` |
+| 600 wide | Bottom sheets keep a gap under the title bar; App options becomes a dialog | Material's Medium width class | `WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND`; `OptionsLayout.DIALOG_MIN_WIDTH_DP` |
 | 840 wide | Shrimpl shows two panes when it fills the screen | Material's Expanded width class | Material's `calculatePaneScaffoldDirective` |
-| 1200 wide | Shrimpl shows two panes when it shares the screen; App options shows two panes | Material's Large width class. The owner found it on the HP Googlebook: at 1000 the settings looked squashed, at about 1225 they had room (list 412, settings about 720) | `SHARED_TWO_PANE_MIN_WIDTH`; `OptionsLayout.TWO_PANE_MIN_WIDTH_DP` |
+| 1200 wide | Shrimpl shows two panes when it shares the screen | Material's Large width class. The owner found it on the HP Googlebook: at 1000 the settings looked squashed, at about 1225 they had room (list 412, settings about 720) | `SHARED_TWO_PANE_MIN_WIDTH` |
 | 1600 wide | The list pane widens from 412 to 540, four tiles across | Material's Extra-large width class | `EXTRA_LARGE_WIDTH` |
-| 320 tall, the page | Below it Discard, Save and Create app's buttons come after the last setting instead of floating; App options has no fade, Discard or Rebuild while the on-screen keyboard is open | Under a top bar of 64, the buttons (56, with 16 under them) and their fade (56) leave 128 at 320, one setting and a bit. A phone on its side with the on-screen keyboard has about 200 | `FLOATING_MIN_HEIGHT`; `FLOATS_FROM_DP` |
-| 480 tall | Below it there are no popups and no gap over a sheet | Material's Medium height class. A phone on its side is wide enough for a popup and about 400 tall, so a popup would show barely two settings | `WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND`; `OptionsLayout.POPUP_MIN_HEIGHT_DP` |
+| 320 tall, the page | Below it Discard, Save and Create app's buttons come after the last setting instead of floating | Under a top bar of 64, the buttons (56, with 16 under them) and their fade (56) leave 128 at 320, one setting and a bit. A phone on its side with the on-screen keyboard has about 200 | `FLOATING_MIN_HEIGHT` |
+| 480 tall | Below it there are no popups, no gap over a sheet and no limit on App options | Material's Medium height class. A phone on its side is wide enough for a popup and about 400 tall, so a popup would show barely two settings | `WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND`; `OptionsLayout.DIALOG_MIN_HEIGHT_DP` |
 
 A separating hinge splits Shrimpl's panes whatever the width, and popups go with two panes there too.
 
@@ -66,40 +62,35 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | Gap between the panes | 24 | Material's spacer | `PANE_GAP` |
 | Settings beside the list | at most 720 wide, centered, at least 24 from the pane's sides | about 70 characters a line beside a value | `MAX_COLUMN` |
 | Settings with one pane | at most 924 wide, 16 side margins | fills every snapped Googlebook window: 817 on the Dell (849), 849 on the HP (881), 924 at 956 | `MAX_ONE_PANE_COLUMN` |
-| The edit page | its categories or one category, never side by side; the search as in App options, 16 above the categories | the app list is the second pane already, and beside it a third would leave the settings narrower than their 720 | `CategoriesPage`, `CategoryPage` |
+| The edit page | its categories or one category, never side by side; the search as on the New app page, 16 above the categories | the app list is the second pane already, and beside it a third would leave the settings narrower than their 720 | `CategoriesPage`, `CategoryPage` |
 | Popup: Changelog, App icon | 720 wide, at most 800 tall | one width for every Googlebook, the settings column's; the Changelog always takes the full height, so it never jumps as versions open and close, and App icon is as tall as its icons | `POPUP_WIDTH`, `POPUP_MAX_HEIGHT` |
 | Popup: build progress, Custom icon | 480 wide, as tall as its contents | a few short lines or rows; 720 would be mostly empty | `SMALL_POPUP_WIDTH` |
 | Popup: the list of apps to back up or restore | 480 × 520 | one height whatever is in it, about five apps before it scrolls | `LIST_POPUP_HEIGHT` |
-| Popup: every other step of a backup or restore, here and in a web app | 480 × 393 | as tall as three cards with Cancel, its tallest step, so it never changes size on the way, nor between an app's three choices and Settings' two | `STEP_POPUP_HEIGHT`; `BackupWindow.POPUP_HEIGHT_DP` |
-| Bottom sheet: the list of apps to back up or restore | as tall as its apps need, at most 600 | the screen under it stays in sight on a phone | `LIST_SHEET_HEIGHT` |
-| Bottom sheet: every other step of a backup or restore, here and in a web app | 417 over the navigation bar at the usual text size | the popup's cards and Cancel, under the drag handle; one height for all of them, measured, so large text keeps it | `OneHeight`; `BackupWindow` |
-| Beside the rows of a bottom sheet | 16, its title 24 | the Changelog's; the longest description fits one line on a phone 411 wide | `SHEET_SIDE`; `BackupWindow.SHEET_SIDE_DP` |
-| Message, and in web apps the hint and the Hide element bar | at most 600 wide, 16 from the edges; a message at least 56 tall; in App options as wide as the settings, and in the icon picker as wide as its sources | a line much longer is slow to read across | `MESSAGE_WIDTH`; `MessageHost.MAX_WIDTH_DP`, `MARGIN_DP` |
+| Popup: every other step of a backup or restore | 480 × 393 | as tall as three cards with Cancel, its tallest step, so it never changes size on the way, nor between an app's three choices and Settings' two | `STEP_POPUP_HEIGHT` |
+| Bottom sheet: the list of apps to back up or restore | as tall as its apps need, at least as tall as the other steps, below, and at most 600 | the sheet never shrinks from one step to the next, and the screen under it stays in sight on a phone | `AtLeastAsTall`, `LIST_SHEET_HEIGHT` |
+| Bottom sheet: every other step of a backup or restore | 417 over the navigation bar at the usual text size | the popup's cards and Cancel, under the drag handle; one height for all of them, measured, so large text keeps it | `OneHeight` |
+| Beside the rows of a bottom sheet | 16, its title 24 | the Changelog's; the longest description fits one line on a phone 411 wide | `SHEET_SIDE`; `AppOptionsPanel.SIDE_DP`, `TITLE_SIDE_DP` |
+| Message, and in web apps the hint and the Hide element bar | at most 600 wide, 16 from the edges; a message at least 56 tall; in the icon picker as wide as its sources | a line much longer is slow to read across | `MESSAGE_WIDTH`; `MessageHost.MAX_WIDTH_DP`, `MARGIN_DP` |
 | Between the labels of a card's two buttons | 40 with one pane, 48 with two | the owner's choice: apart enough to read as two, a little more where the window has room; it goes by the window, so cards beside each other match | `BUTTON_GAP`, `TWO_PANE_BUTTON_GAP`, each less the buttons' own 12 on both sides |
 | Space around a popup | at least 56 from the window's sides, its title bar and its bottom | the window stays recognizable behind it, with somewhere to select to close it | `POPUP_MARGIN` |
 | Bottom sheet | at most 640 wide | Material's limit | Material's `BottomSheetDefaults.SheetMaxWidth` |
 | Gap over a bottom sheet, from 600 wide and 480 tall | 56 below the title bar | the sheet stays clear of the title bar | `SHEET_TOP_GAP` |
 | Gap over a bottom sheet in a smaller window | none: it stops at the status bar | the sheet keeps the height it needs and never runs under the bar | `FullSheet` |
 | App icons in a row | as many of at least 80 as fit and leave no row short: 8 in the popup, 6 in a wide sheet, 4 on a phone | 24 icons in even rows | `CELL_MIN` |
-| Buttons floating at the bottom: New app, Fix all and Update all on My Apps; Discard and Save on a web app's settings and Cancel, Continue and Create on a new app's page, at the column's end; in a sheet the Changelog's Done and App icon's Cancel and Apply; the list of apps to back up or restore | 16 from the bottom, under a 56 fade; as in a web app's own Settings, below | one fade under floating buttons everywhere; the clearance is measured, so large text keeps it | `BUTTON_FADE`, `BUTTON_MARGIN` |
+| Buttons floating at the bottom: New app, Fix all and Update all on My Apps; Discard and Save on a web app's settings and Cancel, Continue and Create on a new app's page, at the column's end; in a sheet the Changelog's Done and App icon's Cancel and Apply; the list of apps to back up or restore | 16 from the bottom, under a 56 fade | one fade under floating buttons everywhere; the clearance is measured, so large text keeps it | `BUTTON_FADE`, `BUTTON_MARGIN` |
 | Buttons under what is as tall as its contents: every other sheet, popup and dialog, in web apps too | 16 from the bottom of a sheet, Material's 24 in a popup and a dialog; what scrolls fades out over 56, or a quarter of its height where that is less, until its end | the same fade, without taking a short window's few lines; none where all of it fits | `FadingColumn`, `FADE_SHARE`; `FadingScroll` |
 | A new window | 1280 × 800, centered; on wider screens Android 17 makes it up to three quarters of the screen wide (docs/BUILD_NOTES.md) | room for two panes, and the size web apps open at | `<layout>` in `shrimpl/src/main/AndroidManifest.xml` |
 
 ## App options in web apps
 
-| What | Size | Constant |
-|---|---|---|
-| One page at a time | 720 × 480 on every page, so it never jumps | `ONE_PAGE_WIDTH_DP`, `ONE_PAGE_HEIGHT_DP` |
-| Two panes | 1040 × 720 | `TWO_PANE_WIDTH_DP`, `TWO_PANE_HEIGHT_DP` |
-| Space around the popup | at least 56, so a new 1280 × 800 window shows two panes about 648 tall | `POPUP_MARGIN_DP` |
-| Two panes: border and divider | 16 and 24, in the lighter color; the panes are darker cards with 16 corners, as Shrimpl's are | `PANE_BORDER_DP`, `PANE_GAP_DP`, `PANE_RADIUS_DP` |
-| Two panes: categories | 328 wide; the settings take the other 656 | `CATEGORIES_WIDTH_DP` |
-| Search, over the categories | 56 tall, as Shrimpl's New app page has it: a pill and, 8 after it, a round button; 16 above the categories | `OptionSearchField` |
-| Filling the window | the page is at most 924 wide, 16 side margins, as Shrimpl's | `PAGE_MAX_WIDTH_DP` |
-| Filling the window: the title | shrinks from 32 to 22 sp over the first 56 of scrolling, as Shrimpl's | `COLLAPSE_DISTANCE_DP` |
-| Filling the window: the bottom | every page fades out over 56, ending 16 from the bottom, or at the top of Rebuild and Discard while they float there, 16 from the bottom; its end scrolls clear of the fade, which is measured, so large text keeps it | `FADE_DP` |
+| What | Size | Why | Constant |
+|---|---|---|---|
+| Sheet | at most 640 wide, as tall as its rows, at most two thirds of the window | the owner's choice: the page stays in view behind the settings that change it | `OptionsLayout.maxHeightDp` |
+| Dialog | 560 wide, or 24 from the window's sides; as tall as the sheet | Material's widest dialog; six short rows need no more | `DIALOG_WIDTH_DP`, `DIALOG_MARGIN_DP` |
+| Either in a window shorter than 480 | the whole height if its rows need it | two thirds of a phone on its side is about 270, less than two rows between the title and Done | `OptionsLayout.maxHeightDp` |
+| Its title and Done | always in sight: the rows between them scroll and fade out over Done | the design standard's, for contents over buttons | `AppOptionsPanel.Content`, `FadingScroll` |
 
-`OptionsLayout` in `:core` picks the layout from the window's width and height; the other sizes are in
+`OptionsLayout` in `:core` picks the form from the window's width and height; the other sizes are in
 `template/src/main/java/com/valghora/shrimpl/webapp/AppOptionsPanel.kt`.
 
 ## Standards behind the sizes
@@ -119,5 +110,4 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
   Changelog, the icon chosen, and where a build waits for the user.
 - A page beside the list keeps its place when the window goes to one pane and back: the category on screen,
   a search, how far it was scrolled and an open dialog.
-- App options keeps the category on screen. Coming from two panes to one page, it shows that category.
-  A search stays too, with what it finds.
+- App options turns from a sheet into a dialog or back, and keeps what was scrolled to. So does the list of hidden elements.

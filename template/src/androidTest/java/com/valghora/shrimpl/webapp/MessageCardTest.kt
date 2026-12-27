@@ -47,26 +47,25 @@ class MessageCardTest {
         PageDriver(scenario).loadTestPage()
         lateinit var host: MessageHost
         scenario.onActivity { activity ->
-            host = MessageHost(activity, MessageHost.MAX_WIDTH_DP)
+            host = MessageHost(activity)
             activity.addContentView(host.view, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER))
         }
         block(scenario, host)
     }
 
     @Test
-    fun anErrorStaysAndSaysItIsOneUntilTriedAgain() = withHost { scenario, host ->
+    fun anErrorStaysAndSaysItIsOneUntilItIsTakenBack() = withHost { scenario, host ->
+        val error = AppMessage("It failed", MessageTone.ERROR)
         awaitSaid(context.getString(R.string.message_error_spoken, "It failed")) {
-            scenario.onActivity { host.show(AppMessage("It failed", MessageTone.ERROR)) }
+            scenario.onActivity { host.show(error) }
         }
         Thread.sleep(12_000)
         assertTrue("it went by itself", device.hasObject(By.text("It failed")))
         assertTrue("no Dismiss", device.hasObject(By.text(dismiss)))
-        scenario.onActivity { host.clearError() }
-        assertTrue("it stayed when tried again", device.wait(Until.gone(By.text("It failed")), 5_000))
-        scenario.onActivity { host.show(AppMessage.fixFirst(it)) }
-        val fix = By.text(context.getString(R.string.rebuild_fix_settings))
-        assertTrue("no second error", device.wait(Until.hasObject(fix), 5_000))
-        assertTrue("an error the settings show too stayed", device.wait(Until.gone(fix), 15_000))
+        scenario.onActivity { host.withdraw(AppMessage("It failed", MessageTone.ERROR)) }
+        assertTrue("another message's going took it", device.hasObject(By.text("It failed")))
+        scenario.onActivity { host.withdraw(error) }
+        assertTrue("it stayed", device.wait(Until.gone(By.text("It failed")), 5_000))
     }
 
     @Test
@@ -250,27 +249,16 @@ class MessageCardTest {
         assertTrue("it stayed", device.wait(Until.gone(By.text("It was saved")), 15_000))
     }
 
-    /** An error App options show stays over the page once they close, and goes back with them. */
+    /** What there is to say while App options cover the page waits until they close (T3.5). */
     @Test
-    fun anErrorOutlivesAppOptions() = ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+    fun aMessageWaitsUntilAppOptionsClose() = ActivityScenario.launch(MainActivity::class.java).use { scenario ->
         PageDriver(scenario).loadTestPage()
         openAppOptions(scenario)
-        scenario.onActivity { it.tell(AppMessage("It failed", MessageTone.ERROR)) }
-        assertTrue("App options don't show it", awaitText("It failed"))
-        fun overThePage(): Boolean {
-            var there = false
-            scenario.onActivity { activity -> there = activity.window.decorView.let { it as ViewGroup }.descendants.any { it is TextView && it.isShown && it.text.toString() == "It failed" } }
-            return there
-        }
+        scenario.onActivity { it.tell(AppMessage("It was saved", MessageTone.SUCCESS)) }
+        Thread.sleep(5_000)
         closeAppOptions(scenario)
-        awaitUntil("it over the page", 5_000, ::overThePage)
-        openAppOptions(scenario)
-        awaitUntil("it to leave the page", 5_000) { !overThePage() }
-        assertTrue("App options don't show it again", awaitText("It failed"))
-        tapText(dismiss)
-        assertTrue("Dismiss didn't take it away", device.wait(Until.gone(By.text("It failed")), 5_000))
-        closeAppOptions(scenario)
-        assertFalse("it came back", awaitText("It failed", timeoutMs = 1_000))
+        assertTrue("it went unseen", awaitText("It was saved"))
+        assertTrue("it stayed", device.wait(Until.gone(By.text("It was saved")), 15_000))
     }
 
     /** What is over a message slides down into its place rather than jumping. */
@@ -293,11 +281,12 @@ class MessageCardTest {
         withAnimatorScale(10) {
             fun height(): Int = host.view.run { if (visibility == View.VISIBLE) height else 0 }
             val rest = over.bottom
-            scenario.onActivity { host.show(AppMessage("It failed", MessageTone.ERROR)) }
+            val error = AppMessage("It failed", MessageTone.ERROR)
+            scenario.onActivity { host.show(error) }
             val full = OptionRows.dp(context, 56)
             awaitUntil("it to be on its way in", 3_000) { height() in 1 until full }
             awaitUntil("it to have come", 10_000) { height() == full && over.bottom == rest - full }
-            scenario.onActivity { host.clearError() }
+            scenario.onActivity { host.withdraw(error) }
             awaitUntil("what is over it to be on its way down", 3_000) { over.bottom in rest - full + 1 until rest }
             awaitUntil("what is over it to have its place", 10_000) { over.bottom == rest && height() == 0 }
         }

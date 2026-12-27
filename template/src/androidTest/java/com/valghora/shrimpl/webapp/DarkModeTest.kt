@@ -114,8 +114,7 @@ class DarkModeTest {
                 val page = PageDriver(scenario).also { it.loadTestPage() }
                 assertEquals("false", page.js("matchMedia('(prefers-color-scheme: dark)').matches"))
                 openAppOptions(scenario)
-                openAppOptionsCategory(R.string.option_section_page)
-                val row = By.descStartsWith("${context.getString(R.string.option_dark_mode)}, ").checkable(true)
+                val row = By.desc(context.getString(R.string.option_dark_mode)).checkable(true)
                 requireNotNull(device.wait(Until.findObject(row), 10_000)) { "the Dark mode switch isn't on screen" }.click()
                 try {
                     page.awaitJs("matchMedia('(prefers-color-scheme: dark)').matches", "the page to hear the dark theme")

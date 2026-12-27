@@ -845,7 +845,7 @@ private fun Modifier.greyedOut(): Modifier = drawWithContent {
 
 /**
  * A small icon-only row button (R2.2): 48 x 32 dp in a full 48 dp touch target, with a tooltip naming the
- * action, in its status's colors: Fix in red, Reinstall in yellow, Update in green.
+ * action, in its status's colors: Fix in red, Reinstall in yellow, Update and Rebuild in green.
  * The symbol and colors are [state]'s, as on a tile's badge ([StatusBadge]), so a state looks the same
  * in both layouts. [state] is never [AppState.NONE].
  */

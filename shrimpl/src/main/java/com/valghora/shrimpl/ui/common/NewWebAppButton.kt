@@ -178,7 +178,7 @@ private fun StyledEmptyStateText(text: AnnotatedString, title: Boolean) {
     )
 }
 
-/** The top bar button for backing up or restoring settings (R11.12), the same as in an app's own settings. */
+/** The top bar button for backing up or restoring settings (R11.12). */
 @Composable
 fun BackupButton(onClick: () -> Unit) = TooltipIconButton(stringResource(R.string.backup_or_restore), onClick) {
     Icon(painterResource(R.drawable.ic_section_backup), contentDescription = stringResource(R.string.backup_or_restore))

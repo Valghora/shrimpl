@@ -15,8 +15,6 @@ import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.core.records.DiscardedChanges
-import com.valghora.shrimpl.core.records.LiveChanges
-import com.valghora.shrimpl.core.records.LiveSettings
 import com.valghora.shrimpl.core.records.SiteColors
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.core.profile.ProfileForm
@@ -89,7 +87,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     init {
-        // R11.9, R11.11: the app's own settings can change its record while this page is open.
+        // R11.9: the app's own settings can change its record while this page is open.
         viewModelScope.launch {
             container.store.records.collect { records ->
                 if (_record.value == null) return@collect
@@ -167,7 +165,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         /** The form has errors: nothing is saved. */
         INVALID,
 
-        /** Only live settings changed in an installed app: they are saved and reach it without a build. */
+        /** An installed app needs no build for it ([WebAppRecord.needsBuild]): it is saved, and live settings reach the app. */
         LIVE,
 
         /** Anything else: a rebuild, which the page asks about first. */
@@ -181,22 +179,21 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         val profile = draft.form.result().profile ?: return SaveKind.INVALID
         val live = _installed.value == true && !_otherKey.value &&
             draft.icons == record.iconOptions && draft.newImages.isEmpty() &&
-            !LiveSettings.needsRebuild(record.profile, profile)
+            !record.needsBuild(profile)
         return if (live) SaveKind.LIVE else SaveKind.REBUILD
     }
 
     /**
-     * Saves live settings to the record only (R11.10): the app asks for them when it next comes to the
-     * front, so nothing is built. Call when [saveKind] is LIVE.
+     * Saves to the record only (R11.10): the app asks for its live settings when it next comes to the front, so
+     * nothing is built. Call when [saveKind] is LIVE.
      */
     fun saveLive() {
         val record = _record.value ?: return
         val profile = _draft.value?.form?.result()?.profile ?: return
-        val changes = LiveChanges.between(record.profile, profile)
         messages.clearError()
         viewModelScope.launch {
             val saved = try {
-                container.store.update(appId) { it.copy(profile = changes.applyTo(it.profile), updatedAt = System.currentTimeMillis()) }
+                container.store.update(appId) { it.saved(profile, shown = record).copy(updatedAt = System.currentTimeMillis()) }
             } catch (_: IOException) {
                 // Full storage, say. The edits stay on the page.
                 messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.edit_not_saved) })
@@ -270,5 +267,6 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         }
     }
 
-    private fun draftOf(record: WebAppRecord) = WebAppDraft(ProfileForm.from(record.profile, container.largeOrPc), record.iconOptions, siteColors = record.siteColors ?: SiteColors())
+    /** With what waits for the next build (R11.12), so the page shows the settings the app is to have. */
+    private fun draftOf(record: WebAppRecord) = WebAppDraft(ProfileForm.from(record.wanted, container.largeOrPc), record.iconOptions, siteColors = record.siteColors ?: SiteColors())
 }

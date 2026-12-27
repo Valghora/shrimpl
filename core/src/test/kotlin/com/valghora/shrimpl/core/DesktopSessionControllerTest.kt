@@ -1,9 +1,7 @@
 package com.valghora.shrimpl.core
 
 import com.valghora.shrimpl.core.adblock.HiddenElement
-import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.LiveChanges
-import com.valghora.shrimpl.core.records.RebuildChanges
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -293,13 +291,10 @@ class DesktopSessionControllerTest {
         assertEquals(listOf(hide, options), c.plainMenuActions())
     }
 
-    // ----- App options (T5.8) -----
+    // ----- The app's settings (T5.8) -----
 
     @Test
-    fun appOptionsOfferEverySettingAndSiteLayoutOnlyWithTheToggle() {
-        val c = controller()
-        assertEquals(AppOption.entries, c.appOptions(uaToggle = true))
-        assertEquals(AppOption.entries - AppOption.SITE_LAYOUT, c.appOptions(uaToggle = false))
+    fun theSettingsOfACategorySitTogether() {
         assertEquals("the settings of a category sit together", AppOption.entries.sortedBy { it.group }, AppOption.entries)
     }
 
@@ -316,18 +311,14 @@ class DesktopSessionControllerTest {
     fun aNewBuildForgetsTheLiveChoicesAndTheChangesItHas() {
         val ua = FakeUaStore(userChoice = UaMode.DESKTOP)
         val live = LiveChanges(adBlocking = AdBlocking.ADS, hiddenElements = listOf(HiddenElement("#ad", "Ad")))
-        val built = Profile(name = "New", appId = "a", startUrl = "https://example.com/", internalDomains = listOf("example.com"), iconBackground = "#123456")
-        val waiting = RebuildChanges(name = "New", allowCamera = !built.allowCamera)
-        val options = UnsavedOptions(optionsBuild = 3, liveChoices = live, waiting = waiting)
+        val options = UnsavedOptions(optionsBuild = 3, liveChoices = live)
         val c = DesktopSessionController(FakeZoomStore(), ua, fixture, optionStore = options)
-        c.startBuild(3, built)
+        c.startBuild(3)
         assertEquals(UaMode.DESKTOP, ua.userChoice)
         assertEquals(live, options.liveChoices)
-        assertEquals("the same build started again keeps what waits", waiting, options.waiting)
-        c.startBuild(4, built)
+        c.startBuild(4)
         assertNull(ua.userChoice)
         assertEquals(LiveChanges(), options.liveChoices)
-        assertEquals("the name is in the new build; the camera still waits", setOf(AppOption.CAMERA), options.waiting.options)
         assertEquals(4L, options.optionsBuild)
     }
 

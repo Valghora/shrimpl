@@ -93,9 +93,16 @@ class BackupViewModelTest {
 
     private fun messageText() = model.messages.current?.text?.invoke(app.resources)
 
+    /** Goes on from Settings to back up or restore [of]. */
+    private fun BackupViewModel.open(restore: Boolean, of: BackupOf) {
+        start(appId = null)
+        choose(restore)
+        chooseWhich(of)
+    }
+
     /** Opens a restore of the file, up to what to do with both apps. */
     private fun restoreBoth(model: BackupViewModel = this.model) {
-        model.open(restore = true, shrimpl = false)
+        model.open(restore = true, BackupOf.APPS)
         model.picked(file)
         await("the list") { model.steps.value.lastOrNull() is BackupStep.Apps }
         model.next()
@@ -144,9 +151,7 @@ class BackupViewModelTest {
             override fun draw(canvas: Canvas) = late.read { super.draw(canvas) }
         }
         shadowOf(app.packageManager).setApplicationIcon(TestApps.example.packageName, icon)
-        model.start(appId = null)
-        model.choose(restore = false)
-        model.chooseWhich(BackupOf.APPS)
+        model.open(restore = false, BackupOf.APPS)
         late.begun()
         model.back()
         late.finish()
@@ -157,7 +162,7 @@ class BackupViewModelTest {
     fun aFileThatIsReadLateDoesntTouchThePageOpenedAfter() {
         val late = LateRead()
         shadowOf(app.contentResolver).registerInputStreamSupplier(file) { late.read { ByteArrayInputStream(backup) } }
-        model.open(restore = true, shrimpl = true)
+        model.open(restore = true, BackupOf.SHRIMPL)
         model.picked(file)
         late.begun()
         model.start(appId = null)
@@ -169,7 +174,7 @@ class BackupViewModelTest {
     @Test
     fun onePickerIsOpenAtATime() = runBlocking {
         fun asked() = runBlocking { withTimeoutOrNull(200) { model.pickNewFile.first() } }
-        model.open(restore = false, shrimpl = false)
+        model.open(restore = false, BackupOf.APPS)
         await("the list") { model.steps.value.lastOrNull() is BackupStep.Apps }
         model.backUp()
         assertNotNull(asked())
@@ -179,7 +184,7 @@ class BackupViewModelTest {
         model.backUp()
         assertNotNull("after the first closed", asked())
         model.cancel()
-        model.open(restore = false, shrimpl = true)
+        model.open(restore = false, BackupOf.SHRIMPL)
         assertNotNull("a page opened anew asks again", asked())
     }
 

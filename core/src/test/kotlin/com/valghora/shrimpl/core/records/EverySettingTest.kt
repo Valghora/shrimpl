@@ -91,12 +91,11 @@ class EverySettingTest {
         assertNotEquals(name, profile, changed)
         val changes = RebuildChanges.between(profile, changed)
         assertEquals(name, changed, changes.applyTo(profile))
-        assertEquals("$name is one of the settings waiting", 1, changes.options.size)
         assertEquals("$name in a backup", changed, RebuildChanges.of(changed).applyTo(profile))
         assertEquals("$name doesn't apply at once", LiveChanges(), LiveChanges.between(profile, changed))
     }
 
-    /** What the app or a restore changes joins an edit page open with edits of its own (R11.9, R11.11). */
+    /** What the app or a restore changes joins an edit page open with edits of its own (R11.9, R11.12). */
     @Test
     fun everySettingJoinsAnOpenForm() {
         val saved = ProfileForm.from(profile)

@@ -67,15 +67,6 @@ import com.valghora.shrimpl.ui.form.rememberAppSettings
 import com.valghora.shrimpl.ui.rememberPageMotion
 import kotlinx.serialization.Serializable
 
-/**
- * What a web app asked to edit here (R11.11): its header color, whose dialog opens in Page, or its icon, in
- * General. [token] is a value of its own for each time it asks.
- */
-@Serializable
-data class EditRequest(val token: String, val headerColor: Boolean) {
-    internal val category get() = if (headerColor) AppOptionGroup.PAGE else AppOptionGroup.GENERAL
-}
-
 // Invariant: these keys aren't private, as the saved back stack finds their serializers by reflection.
 
 /** The edit page's categories. */
@@ -89,13 +80,13 @@ internal data class CategoryKey(val group: AppOptionGroup) : NavKey
 /**
  * A web app's settings (docs/SHRIMPL_SPEC.md R2.3): change, save as the next build, uninstall. They are two
  * levels, the categories and one category's settings, which slide as pages do (R1.1); what is changed on any
- * of them is one draft. A [request] opens its category, once. [onBack] and [onClose]
+ * of them is one draft. Each new [request], the app's own (R11.11), goes back to the categories. [onBack] and [onClose]
  * are those of [PageTopBar]. [onBackup] opens the backup page (R11.12), given the app unless it isn't installed.
  */
 @Composable
 fun EditScreen(
     appId: String,
-    request: EditRequest? = null,
+    request: String? = null,
     onBack: (() -> Unit)?,
     onClose: () -> Unit,
     onBackup: (appId: String?) -> Unit,
@@ -162,19 +153,17 @@ fun EditScreen(
         return
     }
 
-    // Saved, so a request opens its category once, not again when the window is recreated.
-    var answered by rememberSaveable { mutableStateOf(request?.token) }
-    var openColor by rememberSaveable { mutableStateOf(request?.headerColor == true) }
-    val pages = rememberNavBackStack(*listOfNotNull(CategoriesKey, request?.let { CategoryKey(it.category) }).toTypedArray())
+    val pages = rememberNavBackStack(CategoriesKey)
     val open: (AppOptionGroup) -> Unit = { group ->
         while (pages.size > 1) pages.removeAt(pages.lastIndex)
         pages.add(CategoryKey(group))
     }
+    // Saved, so a request is answered once, not again when the window is recreated.
+    var answered by rememberSaveable { mutableStateOf(request) }
     LaunchedEffect(request) {
-        if (request == null || request.token == answered) return@LaunchedEffect
-        answered = request.token
-        openColor = request.headerColor
-        if (pages.last() != CategoryKey(request.category)) open(request.category)
+        if (request == answered) return@LaunchedEffect
+        answered = request
+        while (pages.size > 1) pages.removeAt(pages.lastIndex)
     }
     // R11.10: live settings save at once; anything else asks before the rebuild.
     val save: () -> Unit = {
@@ -264,7 +253,7 @@ fun EditScreen(
                             }
                             // R2.3: the home menu without Edit, and without Update: this page saves a rebuild
                             // instead. Until the install is checked it offers Rebuild and Remove.
-                            val state = installed?.let { AppState.of(otherKey, it, updateAvailable = false) } ?: AppState.NONE
+                            val state = installed?.let { AppState.of(otherKey, it, updateAvailable = false, waiting = current.waiting != null) } ?: AppState.NONE
                             val actions = appMenu(
                                 state,
                                 installed,
@@ -292,8 +281,7 @@ fun EditScreen(
                     CategoryPage(
                         group = key.group,
                         settings = rememberAppSettings(
-                            draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt },
-                            openColor = openColor, onColorOpened = { openColor = false }, onShowAll = showAll,
+                            draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt }, onShowAll = showAll,
                         ),
                         onBack = { pages.removeLastOrNull() },
                         onClose = currentOnClose,
@@ -332,7 +320,7 @@ fun EditScreen(
 /** "Changes discarded" (R2.3), with an Undo that runs [undo]. */
 private fun discardedMessage(undo: () -> Unit) = AppMessage(Tone.SUCCESS, undo = undo) { it.getString(R.string.edit_discarded) }
 
-/** Discard, a text button as in a web app's own Settings (docs/TEMPLATE_SPEC.md T5.13), and Save after it, with its shortcut in the tooltip. */
+/** Discard, a text button, and Save after it, with its shortcut in the tooltip. */
 @Composable
 private fun SaveButtons(onDiscard: () -> Unit, onSave: () -> Unit, modifier: Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

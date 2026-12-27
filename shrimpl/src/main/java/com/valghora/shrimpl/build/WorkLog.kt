@@ -181,16 +181,16 @@ class WorkLog(
     }
 
     /**
-     * The oldest run of those that [which] takes, which ended before the user closed its end, with what came of each
+     * The oldest run which ended before the user closed its end, with what came of each
      * app; null when there is none. It is followed from now on, until [finish], or until [screen] has ended without that. An
      * install that waits for the user is given up first, which can take a moment, and an app whose install goes on
      * ([com.valghora.shrimpl.backend.Backend.giveUp]) is still being built.
      */
-    suspend fun interrupted(screen: Job, which: (SavedWork) -> Boolean = { true }): SavedWork? {
+    suspend fun interrupted(screen: Job): SavedWork? {
         while (true) {
             // Followed before anything of it ends, so that another window doesn't take it too.
             val work = locked {
-                left().firstOrNull { it.closedAt == null && it.id !in closed && which(it) }?.also { found ->
+                left().firstOrNull { it.closedAt == null && it.id !in closed }?.also { found ->
                     followed[found.id] = found
                     // Here, as the screen can end before it has heard of the run.
                     screen.invokeOnCompletion { release(found.id, job = null) }

@@ -52,7 +52,7 @@ data class ProfileForm(
 ) {
     /**
      * This form with what changed [from] one saved form to another, [to], over its own values
-     * (R11.9, R11.11): the settings a web app can change itself. The rest of the edits stay.
+     * (R11.9): the settings a web app can change itself. The rest of the edits stay.
      */
     fun withChanges(from: ProfileForm, to: ProfileForm): ProfileForm {
         fun <T> pick(value: (ProfileForm) -> T): T = value(if (value(from) == value(to)) this else to)

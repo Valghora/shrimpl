@@ -4,21 +4,16 @@
 
 ### New
 
-- Change an app's name, address, domains, permissions and window sizes in its own Settings. Update your apps to get this.
-- Changes that need a rebuild wait together in an app's Settings until you select Rebuild. Update your apps to get this.
-- An app's Settings can change its header color and power settings. Update your apps to get this.
-- Search an app's Settings. Update your apps to get this.
-- Back up and restore an app's settings from its own Settings. Update your apps to get this.
+- Open all of an app's settings in Shrimpl with All settings in the app. Update your apps to get this.
 - Back up and restore the settings of one app or several with the button at the top of Shrimpl's Settings and of an app's edit page.
 - Back up and restore Shrimpl's own settings with the same button.
+- Restored settings that need a rebuild wait until you select Rebuild on the app in My Apps.
 - Discard unsaved changes on an app's edit page with a button beside Save, or bring them back with Undo, also after leaving the page.
 - Try again after Update all or Fix all builds only the apps that are left.
 - Try again after Shrimpl closed during a build, with nothing you chose lost.
 - Turn on Pre-release builds in Settings to have update checks include them.
 - Press Ctrl+F to search an app's settings on its edit page and Ctrl+S to save them.
-- Press Ctrl+F in an app's Settings to search them. Update your apps to get this.
 - Press Enter in a dialog to select Okay.
-- Press Enter in a dialog of an app's Settings to select Okay. Update your apps to get this.
 - Press the Menu key or Shift+F10 on an app in My Apps to open its menu.
 - Open routers and other devices at home whose certificate Android can't confirm, after a question. Update your apps to get this.
 
@@ -54,17 +49,15 @@
 - Header color changes reach an app without a rebuild. Update your apps to get this.
 - Right-click or long-press anywhere in an app to get a menu with Settings. Update your apps to get this.
 - App options in your apps is now called Settings and is at the bottom of the context menu. Update your apps to get this.
-- An app's Settings are sorted into seven categories. Update your apps to get this.
-- An app's Settings have the app's name as their title. Update your apps to get this.
-- An app's Settings show their categories beside them in wide windows. Update your apps to get this.
-- Pages in an app's Settings slide in and out as Shrimpl's do, following your finger on the back gesture. Update your apps to get this.
-- Every setting in an app's Settings says what it does. Update your apps to get this.
+- An app's Settings leave at least a third of the window for the page. Update your apps to get this.
+- Hide app banners is now only in Shrimpl, on the app's edit page. Update your apps to get this.
 - Beside the app list, pages have no X, and a back arrow shows only when there is a page to go back to.
 - My Apps fades out under New app.
 - Windows and dialogs with more to scroll to fade out over their buttons.
 - Cancel is at the bottom while Shrimpl searches for a website.
 - Choosing a custom icon has Cancel in narrow windows too.
-- An app's edit page is sorted into the same seven categories as the app's own Settings, with a search over them.
+- An app's edit page is sorted into seven categories, with a search over them.
+- Settings that turn on or off grow and shrink smoothly.
 - Create app groups its settings the same way.
 - Resizing Shrimpl between one pane and two keeps your place on the open page.
 - Create app has the same centered column as other pages, with its button at the end of it.
@@ -74,7 +67,7 @@
 - Bottom sheets stop below the status bar, and short of the title bar in wide windows.
 - Save is at the bottom of an app's edit page, which fades out under it.
 - The Changelog and the app icon choices fade out under their buttons in narrow windows.
-- An app's Settings fade out at the bottom in small windows. Update your apps to get this.
+- An app's Settings fade out over Done when there is more to scroll to. Update your apps to get this.
 - The hint on how to open an app's Settings is at the bottom of the window. Update your apps to get this.
 - The Changelog lists the last three versions.
 - Shrimpl opens in a window wide enough for two panes.
@@ -124,9 +117,7 @@
 - An app that saves a file while it is out of sight says so once you return to it. Update your apps to get this.
 - Two files with the same name each get a notification in your apps. Update your apps to get this.
 - One of your apps says so when reloading or closing a page cuts off a file it was saving. Update your apps to get this.
-- Search in an app's Settings stays in sight on a phone held sideways. Update your apps to get this.
 - Dismissing a message with the keyboard keeps your place in your apps. Update your apps to get this.
-- An error in an app's Settings stays until you dismiss it, also after you close Settings. Update your apps to get this.
 - Esc closes the sheets that open from the bottom in small windows.
 - Screen readers say the hint on how to open an app's Settings. Update your apps to get this.
 - A site whose certificate isn't valid says so instead of staying empty. Update your apps to get this.

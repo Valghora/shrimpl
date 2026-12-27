@@ -14,9 +14,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * App options (docs/TEMPLATE_SPEC.md T5.8): Ctrl+, opens its categories, Page's Site layout menu (T6.11) comes first
- * and keeps what was chosen, Back goes a level at a time, and it has no context menu switch (T5.5: the menu is always
- * on). Saving the choice to Shrimpl's edit page (docs/SHRIMPL_SPEC.md R11.9) needs Shrimpl's own build of the app, so
+ * App options (docs/TEMPLATE_SPEC.md T5.8): Ctrl+, opens them, the Site layout menu (T6.11) comes first
+ * and keeps what was chosen, Back closes them, and they have no context menu switch (T5.5: the menu is always on). Saving the choice to Shrimpl's edit page (docs/SHRIMPL_SPEC.md R11.9) needs Shrimpl's own build of the app, so
  * it isn't tested here.
  */
 @RunWith(AndroidJUnit4::class)
@@ -26,8 +25,8 @@ class AppOptionsTest {
     private val context = instrumentation.targetContext
 
     /**
-     * The Site layout row, which accessibility services hear as one drop-down list named by its value and what it
-     * does (T5.8).
+     * The Site layout row, which accessibility services hear as one drop-down list named by its value
+     * (T5.8).
      */
     private fun siteLayoutRow(): UiObject2 =
         requireNotNull(device.wait(Until.findObject(By.descStartsWith(context.getString(R.string.option_site_layout))), 10_000)) {
@@ -38,7 +37,7 @@ class AppOptionsTest {
     private val mobile get() = context.getString(R.string.option_site_layout_mobile)
 
     /** The layout the Site layout row shows: Desktop or Mobile. */
-    private fun siteLayout(): String = if (", $desktop, " in siteLayoutRow().contentDescription) desktop else mobile
+    private fun siteLayout(): String = if (siteLayoutRow().contentDescription.endsWith(", $desktop")) desktop else mobile
 
     /** Picks [layout] from the Site layout menu, and waits for the row to show it. */
     private fun pickSiteLayout(layout: String) = pickFromMenu(context.getString(R.string.option_site_layout), layout)
@@ -49,7 +48,6 @@ class AppOptionsTest {
             answerPermissionPrompt("^allow$", 5_000) // The notification prompt of a fresh launch (T7.5), if it shows.
             PageDriver(scenario).loadTestPage()
             openAppOptions(scenario)
-            openAppOptionsCategory(R.string.option_section_page)
             val zoom = requireNotNull(device.wait(Until.findObject(By.text(context.getString(R.string.option_zoom))), 10_000)) { "Zoom isn't on screen" }
             assertTrue("Site layout isn't above Zoom", siteLayoutRow().visibleBounds.top < zoom.visibleBounds.top)
             val started = siteLayout()
@@ -58,7 +56,6 @@ class AppOptionsTest {
             closeAppOptions(scenario)
 
             openAppOptions(scenario)
-            openAppOptionsCategory(R.string.option_section_page)
             assertEquals("the choice wasn't kept", other, siteLayout())
             pickSiteLayout(started) // Back as it was, for the next test.
             closeAppOptions(scenario)
@@ -66,14 +63,13 @@ class AppOptionsTest {
     }
 
     @Test
-    fun withoutTheTogglePageHasNoSiteLayoutAndNoContextMenuSwitch() {
+    fun withoutTheToggleThereIsNoSiteLayoutAndNoContextMenuSwitch() {
         withProfile(WebApp.profile.copy(uaUserToggle = false)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 PageDriver(scenario).loadTestPage()
                 openAppOptions(scenario)
-                openAppOptionsCategory(R.string.option_section_page)
-                assertTrue("Dark mode is missing", device.wait(Until.hasObject(By.descStartsWith(context.getString(R.string.option_dark_mode))), 10_000))
+                    assertTrue("Dark mode is missing", device.wait(Until.hasObject(By.descStartsWith(context.getString(R.string.option_dark_mode))), 10_000))
                 assertTrue("Site layout shows without the toggle", !device.hasObject(By.descStartsWith(context.getString(R.string.option_site_layout))))
                 assertTrue("a context menu switch shows", !device.hasObject(By.desc(Pattern.compile("(?i).*context menu.*")).checkable(true)))
                 closeAppOptions(scenario)
@@ -90,64 +86,24 @@ class AppOptionsTest {
         menuRow(title).click()
         requireNotNull(device.wait(Until.findObject(By.text(label).clazz(android.widget.TextView::class.java)), 10_000)) { "the menu has no $label" }
         device.findObjects(By.text(label)).last().click()
-        awaitUntil("$title to show $label", 10_000) { menuRow(title).contentDescription.startsWith("$title, $label, ") }
+        awaitUntil("$title to show $label", 10_000) { menuRow(title).contentDescription == "$title, $label" }
     }
 
-    /** T5.8: the categories, in order, and the way back from one to them; Back on them closes App options. */
+    /** T5.8: a level picked for Ad blocking is what its row says, and Back closes App options. */
     @Test
-    fun theCategoriesOpenTheirSettingsAndBackReturnsToThem() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            answerPermissionPrompt("^allow$", 5_000)
-            PageDriver(scenario).loadTestPage()
-            openAppOptions(scenario)
-            val names = listOf(
-                R.string.option_section_general, R.string.option_section_page, R.string.option_section_blocking, R.string.option_section_menu,
-                R.string.option_section_permissions, R.string.option_section_power, R.string.option_section_window,
-            ).map(context::getString)
-            val tops = names.map { requireNotNull(device.findObject(optionRow(it))) { "no $it" }.visibleBounds.top }
-            assertEquals("not $names from the top", tops.sorted(), tops)
-
-            openAppOptionsCategory(R.string.option_section_blocking)
-            menuRow(context.getString(R.string.option_ad_blocking))
-            assertTrue("the categories still show", device.wait(Until.gone(optionRow(names.first())), 10_000))
-            device.pressBack()
-            assertTrue("Back didn't return to the categories", device.wait(Until.hasObject(optionRow(names.first())), 10_000))
-            device.pressBack()
-            assertTrue("Back didn't close App options", device.wait(Until.gone(optionRow(names.first())), 10_000))
-        }
-    }
-
-    /** T5.8: Menu has no settings, and says so. */
-    @Test
-    fun menuSaysItHasNoSettings() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            answerPermissionPrompt("^allow$", 5_000)
-            PageDriver(scenario).loadTestPage()
-            openAppOptions(scenario)
-            openAppOptionsCategory(R.string.option_section_menu)
-            assertTrue("Menu shows nothing", awaitText(context.getString(R.string.option_section_empty)))
-            closeAppOptions(scenario)
-        }
-    }
-
-    /** T5.8: Ad blocking opens Blocking, as a menu whose description says what the selected level does. */
-    @Test
-    fun adBlockingIsAMenuWhoseDescriptionFollowsItsValue() {
+    fun adBlockingIsAMenuAndBackCloses() {
         withProfile(WebApp.profile.copy(uaUserToggle = false, adBlocking = com.valghora.shrimpl.core.AdBlocking.OFF)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 PageDriver(scenario).loadTestPage()
                 openAppOptions(scenario)
-                openAppOptionsCategory(R.string.option_section_blocking)
                 val adBlocking = context.getString(R.string.option_ad_blocking)
-                val banners = requireNotNull(device.wait(Until.findObject(By.descStartsWith(context.getString(R.string.option_app_banners)).checkable(true)), 10_000))
-                assertTrue("Ad blocking isn't above Hide app banners", menuRow(adBlocking).visibleBounds.top < banners.visibleBounds.top)
                 val off = context.getString(R.string.option_ad_blocking_off)
-                assertEquals("$adBlocking, $off, ${context.getString(R.string.option_ad_blocking_off_detail)}", menuRow(adBlocking).contentDescription)
+                assertEquals("$adBlocking, $off", findOptionRow(R.string.option_ad_blocking).contentDescription)
                 pickFromMenu(adBlocking, context.getString(R.string.option_ad_blocking_standard))
-                assertTrue("the description didn't follow", awaitText(context.getString(R.string.option_ad_blocking_standard_detail)))
                 pickFromMenu(adBlocking, off) // Back as it was, for the next test.
-                closeAppOptions(scenario)
+                device.pressBack()
+                assertTrue("Back didn't close App options", device.wait(Until.gone(By.descStartsWith("$adBlocking, ")), 10_000))
             }
         }
     }

@@ -21,9 +21,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
-import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.WebAppRecord
-import com.valghora.shrimpl.data.AppScreen
 import com.valghora.shrimpl.data.HomeLayout
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -152,13 +150,5 @@ class AccessibilityChecksTest {
         compose.onNodeWithText(context.getString(R.string.backup_title)).performClick()
         // The seeded apps aren't installed, so the page offers no "This app".
         checkWindowWith(context.getString(R.string.backup_apps))
-    }
-
-    /** R11.11. */
-    @Test
-    fun rebuildPage() {
-        waitForApps()
-        compose.activity.open(AppScreen.Rebuild("a11y${seeded.first().lowercase()}", RebuildChanges(allowCamera = true)))
-        checkWindowWith(context.getString(R.string.rebuild_title, seeded.first()))
     }
 }

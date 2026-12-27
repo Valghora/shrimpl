@@ -100,15 +100,13 @@ import kotlinx.coroutines.launch
 
 /**
  * The backup page (docs/SHRIMPL_SPEC.md R11.12), over whatever screen Shrimpl shows: whose settings to back up or
- * restore, the apps to choose from, what to do with the restored ones, and the rebuilds that follow. [onLeave]: it
- * closed with nothing done, so the web app it was opened from comes back.
+ * restore, the apps to choose from, what to do with the restored ones, and the rebuilds that follow.
  */
 @Composable
-fun BackupPage(model: BackupViewModel, onLeave: () -> Unit) {
+fun BackupPage(model: BackupViewModel) {
     val context = LocalContext.current
     val steps by model.steps.collectAsStateWithLifecycle()
     val building by model.build.state.collectAsStateWithLifecycle()
-    val latestOnLeave by rememberUpdatedState(onLeave)
     // Android names some JSON files as text, or not at all.
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), model::picked)
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SettingsBackup.MIME_TYPE), model::save)
@@ -116,7 +114,6 @@ fun BackupPage(model: BackupViewModel, onLeave: () -> Unit) {
     LaunchedEffect(model) { model.pickNewFile.collect { create.launch(model.fileName(), onNoApp = model::noPicker) } }
     val askForNotifications by rememberUpdatedState(rememberAskForNotifications())
     LaunchedEffect(model) { model.askForNotifications.collect { askForNotifications() } }
-    LaunchedEffect(model) { model.left.collect { latestOnLeave() } }
 
     if (steps.isNotEmpty()) BackupWindow(steps, model)
 
@@ -130,9 +127,9 @@ fun BackupPage(model: BackupViewModel, onLeave: () -> Unit) {
 }
 
 /**
- * The last of [steps] in a bottom sheet, or a popup where the window shows two panes (R1.1, R1.3). The list of apps is
- * as tall as its apps need in a sheet, up to [LIST_SHEET_HEIGHT], and [LIST_POPUP_HEIGHT] in a popup; every other step
- * is as tall as three rows and the buttons, the tallest (docs/WINDOW_SIZES.md).
+ * The last of [steps] in a bottom sheet, or a popup where the window shows two panes (R1.1, R1.3). Every step
+ * is as tall as three rows and the buttons, the tallest, but for the list of apps: it is that tall at least in a sheet, up
+ * to [LIST_SHEET_HEIGHT], and [LIST_POPUP_HEIGHT] in a popup (docs/WINDOW_SIZES.md).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -201,19 +198,24 @@ private fun StepPages(
                     val step = shown[0] ?: return@NavEntry
                     // The color hides the step underneath, also below this one while the height still eases to it.
                     val solid = Modifier.fillMaxWidth().drawBehind { drawRect(color, size = size.copy(height = size.height + LIST_SHEET_HEIGHT.toPx())) }
-                    if (step is BackupStep.Apps) {
-                        AppList(step, model, listScroll, style, popup, clearance = buttons, solid)
-                    } else {
+                    val choices: @Composable (BackupStep, Modifier) -> Unit = { step, modifier ->
                         val side = if (popup) POPUP_SIDE else SHEET_SIDE
                         FadingColumn(
                             color,
-                            solid
+                            modifier
                                 .heightIn(min = if (popup) STEP_POPUP_HEIGHT else 0.dp)
                                 .padding(top = if (popup) POPUP_TOP else 0.dp, bottom = buttons - BUTTON_FADE),
                             padding = PaddingValues(start = side, end = side, bottom = BUTTON_MARGIN),
                             // A step slides in a frame that cuts off what is over it, right at a sheet's.
                             top = if (popup) 0.dp else FOCUS_ROOM,
                         ) { Steps(step, model, style, popup, leave) }
+                    }
+                    when {
+                        step !is BackupStep.Apps -> choices(step, solid)
+                        popup -> AppList(step, model, listScroll, style, popup, clearance = buttons, solid)
+                        else -> AtLeastAsTall(reference = { choices(BackupStep.Start, Modifier) }) {
+                            AppList(step, model, listScroll, style, popup, clearance = buttons, solid)
+                        }
                     }
                 }
             },
@@ -320,7 +322,7 @@ private fun AppList(step: BackupStep.Apps, model: BackupViewModel, scroll: Scrol
             .then(if (popup) Modifier.height(LIST_POPUP_HEIGHT).padding(top = POPUP_TOP) else Modifier.heightIn(max = LIST_SHEET_HEIGHT - HANDLE_HEIGHT))
             .padding(horizontal = if (popup) POPUP_SIDE else SHEET_SIDE),
     ) {
-        TitleRow(title(step), style, popup, onBack = if (step.hasBack) ({ model.back() }) else null)
+        TitleRow(title(step), style, popup, onBack = { model.back() })
         ScrollsClearOf(clearance) {
             Column(Modifier.weight(1f, fill = false).padding(top = 8.dp).clip(LIST_SHAPE).verticalScroll(scroll).padding(bottom = clearance)) {
                 val state = when (selected) {
@@ -487,6 +489,16 @@ private fun OneHeight(reference: @Composable () -> Unit, content: @Composable ()
     }
 }
 
+/** [content], at least as tall as [reference], which is measured but never shown, heard or focused. */
+@Composable
+private fun AtLeastAsTall(reference: @Composable () -> Unit, content: @Composable () -> Unit) {
+    Layout(contents = listOf({ Box(Modifier.clearAndSetSemantics {}) { reference() } }, content)) { (referenceSlot, contentSlot), constraints ->
+        val least = referenceSlot.maxOf { it.measure(constraints.copy(minHeight = 0)).height }
+        val placeables = contentSlot.map { it.measure(constraints.copy(minHeight = least)) }
+        layout(constraints.maxWidth, placeables.maxOf { it.height }) { placeables.forEach { it.place(0, 0) } }
+    }
+}
+
 /** The button that carries on: filled in a sheet, a text button in a popup, as in the build sheet (R3.4). */
 @Composable
 private fun MainButton(label: String, popup: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
@@ -516,7 +528,7 @@ internal val LIST_SHEET_HEIGHT = 600.dp
 /** The list's popup, which keeps one height whatever is in it. */
 internal val LIST_POPUP_HEIGHT = 520.dp
 
-/** The least height of every other step's popup, the same as in the web apps. */
+/** The least height of every other step's popup. */
 internal val STEP_POPUP_HEIGHT = 393.dp
 
 /** The list's top corners, so rows scroll out under the title in the shape of their group. */

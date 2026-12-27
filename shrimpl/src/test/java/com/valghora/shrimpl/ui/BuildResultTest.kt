@@ -66,7 +66,7 @@ class BuildResultTest {
     @After
     fun tearDown() = scenario.close()
 
-    private fun show(first: BuildState, width: Int = 411, height: Int = 891, fromApp: Boolean = false) {
+    private fun show(first: BuildState, width: Int = 411, height: Int = 891) {
         state = first
         RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp")
         compose.mainClock.autoAdvance = false
@@ -75,7 +75,7 @@ class BuildResultTest {
             it.setContent {
                 CompositionLocalProvider(LocalSharingScreen provides true) {
                     ShrimplTheme(ThemeSetting.DARK) {
-                        BuildSheet(state, actions, onOpen = {}, fromApp)
+                        BuildSheet(state, actions, onOpen = {})
                     }
                 }
             }
@@ -126,15 +126,6 @@ class BuildResultTest {
         compose.onNodeWithText(string(R.string.build_title_failed)).assertExists()
         compose.onNodeWithText(string(R.string.build_interrupted)).assertExists()
         compose.onNodeWithText(string(R.string.action_try_again)).assertExists()
-    }
-
-    /** R11.11: the app that asked for the rebuild keeps the changes itself, so the page doesn't say that they go as it closes. */
-    @Test
-    fun anInterruptedRebuildSaysWhatIsKept() {
-        show(BuildState.Failed(null, name = "Example", interrupted = true), fromApp = true)
-        compose.onNodeWithText(string(R.string.build_interrupted_kept)).assertExists()
-        compose.onNodeWithText(string(R.string.rebuild_page_failed, "Example")).assertExists()
-        compose.onNodeWithText(string(R.string.build_interrupted)).assertDoesNotExist()
     }
 
     @Test

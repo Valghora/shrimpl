@@ -148,10 +148,8 @@ data class WebAppRecord(
     val unverified: Boolean = false,
     /** The colors found on the site when the app was created (R3.3); null in records saved before they were kept. */
     val siteColors: SiteColors? = null,
-    /** The changes waiting for a rebuild in the app (R11.12), as it last said or as a restore left them; null when none do. */
+    /** What a restore changed that the app gets with its next build (R11.12); null when nothing waits. */
     val waiting: RebuildChanges? = null,
-    /** The restore [waiting] is of, until the app has taken it (R11.12); null when the app's own word counts. */
-    val restored: Long? = null,
     /** What made the app and builds it again (R4.6); records from before there was a choice name none. */
     val backend: BackendRef = BackendRef.APK_BUILDER,
 ) {
@@ -168,33 +166,41 @@ data class WebAppRecord(
      */
     fun trusted(currentKey: String?): Boolean = !unverified || signerFingerprint == currentKey
 
-    /** The app's settings with the changes that wait (R11.12), unless they make no valid app. */
+    /** The app's settings with the changes that wait (R11.12), which its next build has, unless they make no valid app. */
     val wanted: Profile get() = waiting?.applyTo(profile)?.takeIf { ProfileValidator.validate(it).isEmpty() } ?: profile
 
     /** The app's settings for a backup (R11.12). */
     fun backup(): AppBackup = AppBackup.of(wanted)
 
     /**
-     * The record after a restore of [backup] in Shrimpl, numbered [id] (R11.12): the app takes its live
-     * settings and [waiting] the next time it opens. Null when the backup makes no valid app.
+     * The record after a restore of [backup] (R11.12): the app takes its live settings the next time it comes to the
+     * front, and the rest with its next build. Null when the backup makes no valid app.
      */
-    fun restored(backup: AppBackup, id: Long): WebAppRecord? =
-        backup.planFor(profile)?.let { copy(profile = it.applied, waiting = it.waiting.takeIf { changes -> changes != RebuildChanges() }, restored = id) }
+    fun restored(backup: AppBackup): WebAppRecord? = backup.planFor(profile)?.let { copy(profile = it.applied, waiting = it.waiting.orNull()) }
 
     /**
-     * The record after the app said that [changes] wait in it (R11.12), having taken the restore [taken], if
-     * any. One it hasn't taken yet stays: what the app says is from before it.
+     * Whether saving [edited] on the edit page needs a build (R2.3): not when only live settings differ, from the app as
+     * it is or from what it is [wanted] to be, as what waits goes on waiting.
      */
-    fun appWaits(changes: RebuildChanges, taken: Long?): WebAppRecord =
-        if (restored != null && restored != taken) this else copy(waiting = changes.takeIf { it != RebuildChanges() }, restored = null)
+    fun needsBuild(edited: Profile): Boolean = LiveSettings.needsRebuild(profile, edited) && LiveSettings.needsRebuild(wanted, edited)
+
+    /**
+     * The record with [edited] saved without a build, when it doesn't [needsBuild]. It was made of the record as [shown];
+     * what the app or a restore changed since stays.
+     */
+    fun saved(edited: Profile, shown: WebAppRecord = this) = copy(
+        profile = LiveChanges.between(shown.profile, edited).applyTo(profile),
+        waiting = if (waiting == shown.waiting) RebuildChanges.between(shown.profile, edited).orNull() else waiting,
+    )
 
     /** True when [bundledTemplateVersion] is newer than the template this app was built with. */
     fun updateAvailable(bundledTemplateVersion: Int) = templateVersion < bundledTemplateVersion
 
     /**
      * The record after a successful install of build [built] of [profile] (R11.3: failed installs never get here).
-     * The live settings changed since the build began, when the record had [before], stay: the app has them
-     * already (R11.9), and takes the record's word for them.
+     * What changed since the build began, when the record was [before], stays: the app has the live settings already
+     * (R11.9), and takes the record's word for them, and a restore waits for the next build. The build has what waited
+     * [before], or what the user made of that on the edit page.
      */
     fun installed(
         profile: Profile,
@@ -203,11 +209,11 @@ data class WebAppRecord(
         templateVersion: Int,
         signerFingerprint: String,
         now: Long,
-        before: Profile = this.profile,
+        before: WebAppRecord = this,
     ) = copy(
-        profile = LiveChanges.between(before, this.profile).applyTo(profile), icon = icons.icon, icons = icons, buildNumber = built,
+        profile = LiveChanges.between(before.profile, this.profile).applyTo(profile), icon = icons.icon, icons = icons, buildNumber = built,
         templateVersion = templateVersion, signerFingerprint = signerFingerprint, updatedAt = now, unverified = false,
-        waiting = waiting?.against(profile)?.takeIf { it != RebuildChanges() },
+        waiting = waiting.takeIf { it != before.waiting }?.against(profile)?.orNull(),
     )
 
     companion object {
@@ -264,3 +270,6 @@ data class WebAppRecord(
         }
     }
 }
+
+/** These changes, or null when there are none. */
+private fun RebuildChanges.orNull() = takeIf { it != RebuildChanges() }

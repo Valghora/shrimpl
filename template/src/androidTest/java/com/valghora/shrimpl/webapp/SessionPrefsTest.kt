@@ -9,7 +9,6 @@ import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.records.LiveChanges
-import com.valghora.shrimpl.core.records.RebuildChanges
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -19,7 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * What App options changed (docs/TEMPLATE_SPEC.md T5.8, T5.13) is kept as it was made and forgotten as a
+ * What App options changed (docs/TEMPLATE_SPEC.md T5.8) is kept as it was made and forgotten as a
  * whole, apart from the rest of the session (zoom, learned desktop mode).
  */
 @RunWith(AndroidJUnit4::class)
@@ -40,16 +39,13 @@ class SessionPrefsTest {
         val choices = LiveChanges(adBlocking = AdBlocking.ADS, darkMode = DarkMode.DARK, hiddenElements = listOf(HiddenElement("#banner", "Banner")))
         prefs.liveChoices = choices
         prefs.userChoice = UaMode.DESKTOP
-        prefs.waiting = RebuildChanges(name = "Another name")
         prefs.learnedDesktop = true
         prefs.save(120)
         assertEquals(choices.copy(userAgentMode = UaMode.DESKTOP), SessionPrefs(context).liveChoices)
-        assertEquals(RebuildChanges(name = "Another name"), SessionPrefs(context).waiting)
 
         prefs.liveChoices = LiveChanges()
 
         assertNull(prefs.userChoice)
-        assertEquals("the changes waiting for a rebuild went too", RebuildChanges(name = "Another name"), prefs.waiting)
         assertTrue(prefs.learnedDesktop)
         assertEquals(120, prefs.load())
     }
@@ -72,7 +68,6 @@ class SessionPrefsTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             shared.registerOnSharedPreferenceChangeListener(listener)
             prefs.liveChoices = LiveChanges()
-            prefs.waiting = RebuildChanges()
             shared.unregisterOnSharedPreferenceChangeListener(listener)
         }
 

@@ -50,7 +50,7 @@ class BuiltRecordTest {
     /** Builds Example with camera access, saved with [before]'s settings, while [work] happens. */
     private fun rebuild(before: WebAppRecord = TestApps.example, result: InstallResult = InstallResult.Success, work: suspend () -> Unit): BuildState {
         runBlocking { container.store.save(before, emptyMap()) }
-        return build(BuildOrder.again(before) { it.request(it.profile.copy(allowCamera = true)) }, FakeInstaller { _ -> work(); result })
+        return build(BuildOrder.again(before) { BuildRequest(it.profile.copy(allowCamera = true), it.iconOptions, emptyMap(), existing = it) }, FakeInstaller { _ -> work(); result })
     }
 
     /** Dark mode turned on, as the app's own call saves it (R11.9). */

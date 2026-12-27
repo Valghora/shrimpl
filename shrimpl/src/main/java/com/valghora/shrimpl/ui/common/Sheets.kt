@@ -174,8 +174,7 @@ private fun OnEsc(onEsc: () -> Unit) {
 
 /**
  * A sheet's page whose [buttons] float at the bottom end over its [content], which fades out under them
- * (docs/SHRIMPL_SPEC.md R1.3), as a web app's settings do under Rebuild and Discard (docs/TEMPLATE_SPEC.md
- * T5.13). The content gets the space to leave under what scrolls, as tall as the buttons and their fade
+ * (docs/SHRIMPL_SPEC.md R1.3). The content gets the space to leave under what scrolls, as tall as the buttons and their fade
  * at any text size, so its end scrolls clear of both, and draws the fade there ([fadesUnderButtons]). The page is as
  * tall as it can be.
  */

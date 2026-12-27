@@ -194,7 +194,6 @@
     <string name="batch_app_uninstalled">Uninstalled, not rebuilt</string>
     <!-- Shrimpl's process ended while an app was being built (R11.13). -->
     <string name="build_interrupted">Shrimpl closed before the build was done. Your choices are saved until you close this.</string>
-    <string name="build_interrupted_kept">Shrimpl closed before the build was done.</string>
     <string name="build_title_failed">Something went wrong</string>
     <!-- Fix (R11.7) was cancelled once the app was uninstalled; build_uninstalled says the rest. -->
     <string name="build_title_not_fixed">App not fixed</string>
@@ -206,11 +205,6 @@
     <string name="build_method_unavailable">The chosen install method stopped working. The system installer can install this one.</string>
     <string name="batch_method_unavailable">The chosen install method stopped working. The system installer can install these.</string>
     <string name="build_uninstalled">The app is uninstalled. Try again to install it.</string>
-    <!-- The rebuild page a web app opens from its Settings (R11.11); %1$s is the app. Its first step waits for the user. -->
-    <string name="stage_confirmation">Confirmation</string>
-    <string name="rebuild_page_text">Save your work in %1$s. It closes for the rebuild and opens again when the rebuild is done.</string>
-    <string name="rebuild_page_failed">%1$s keeps its earlier version, and your changes are still waiting in its Settings</string>
-    <string name="rebuild_page_outdated">These changes no longer fit %1$s\'s settings</string>
     <string name="stage_uninstalling">Uninstalling</string>
     <string name="action_fix">Fix</string>
     <string name="action_fix_all">Fix all</string>
@@ -241,9 +235,9 @@
         <item quantity="other">Restore %1$d apps</item>
     </plurals>
     <string name="backup_import">Import</string>
-    <string name="backup_import_detail">If needed, rebuild later in each app\'s Settings</string>
+    <string name="backup_import_detail">If needed, rebuild later in My Apps</string>
     <string name="backup_rebuild_detail">Apps will automatically be rebuilt if needed</string>
-    <string name="backup_import_detail_one">If needed, rebuild later in the app\'s Settings</string>
+    <string name="backup_import_detail_one">If needed, rebuild later in My Apps</string>
     <string name="backup_rebuild_detail_one">App will automatically be rebuilt if needed</string>
     <plurals name="backup_rebuild_count">
         <item quantity="one">Rebuild %1$d app?</item>
@@ -419,6 +413,7 @@
     <string name="action_app_options">Options for %1$s</string>
     <string name="action_update_app">Update %1$s</string>
     <string name="action_fix_app">Fix %1$s</string>
+    <string name="action_rebuild_app">Rebuild %1$s</string>
     <string name="action_reinstall_app">Reinstall %1$s</string>
     <string name="icon_option_brand">Brand</string>
     <string name="icon_option_website">Website</string>
@@ -470,6 +465,7 @@
     <!-- An app tile's status line (R2.2). -->
     <string name="status_fix_required">Fix required</string>
     <string name="status_update_ready">Update ready</string>
+    <string name="status_rebuild_ready">Rebuild ready</string>
     <!-- The Google sign-in notice on the Create app page (R3.3); two sentences, so it ends with a period. -->
     <string name="google_sign_in_notice">Google blocks signing in from web apps. To use your account, install the site from Chrome\'s menu.</string>
     <string name="google_sign_in_notice_browser">Google blocks signing in from web apps. To use your account, install the site from the browser\'s menu.</string>

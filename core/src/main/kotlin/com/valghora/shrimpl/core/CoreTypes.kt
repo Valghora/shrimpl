@@ -1,7 +1,6 @@
 package com.valghora.shrimpl.core
 
 import com.valghora.shrimpl.core.records.LiveChanges
-import com.valghora.shrimpl.core.records.RebuildChanges
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -78,17 +77,15 @@ enum class HitType { ANCHOR, IMAGE_ANCHOR, IMAGE, OTHER }
 enum class MenuAction { APP_OPTIONS, COPY_LINK, OPEN_LINK, SAVE_IMAGE, HIDE_ELEMENT }
 
 /**
- * One of App options' settings (T5.8), in the order they show, with its category; HIDDEN_ELEMENTS stands
- * for the list of what the user hid (T5.11). [rebuild]: a change waits until the app is rebuilt (T5.13);
- * the others apply at once.
+ * One of an app's settings, in the order Shrimpl's edit page shows them (docs/SHRIMPL_SPEC.md R3.3), with its category;
+ * HIDDEN_ELEMENTS stands for the list of what the user hid (docs/TEMPLATE_SPEC.md T5.11).
  */
-enum class AppOption(val group: AppOptionGroup, val rebuild: Boolean = false) {
-    NAME(AppOptionGroup.GENERAL, rebuild = true),
-    ADDRESS(AppOptionGroup.GENERAL, rebuild = true),
-    DOMAINS(AppOptionGroup.GENERAL, rebuild = true),
-    ICON(AppOptionGroup.GENERAL, rebuild = true),
+enum class AppOption(val group: AppOptionGroup) {
+    NAME(AppOptionGroup.GENERAL),
+    ADDRESS(AppOptionGroup.GENERAL),
+    DOMAINS(AppOptionGroup.GENERAL),
+    ICON(AppOptionGroup.GENERAL),
     SITE_LAYOUT(AppOptionGroup.PAGE),
-    ZOOM(AppOptionGroup.PAGE),
     HEADER_COLOR(AppOptionGroup.PAGE),
     CUSTOM_HEADER_COLOR(AppOptionGroup.PAGE),
     DARK_MODE(AppOptionGroup.PAGE),
@@ -96,22 +93,19 @@ enum class AppOption(val group: AppOptionGroup, val rebuild: Boolean = false) {
     AD_BLOCKING(AppOptionGroup.BLOCKING),
     APP_BANNERS(AppOptionGroup.BLOCKING),
     HIDDEN_ELEMENTS(AppOptionGroup.BLOCKING),
-    MICROPHONE(AppOptionGroup.PERMISSIONS, rebuild = true),
-    CAMERA(AppOptionGroup.PERMISSIONS, rebuild = true),
-    NOTIFICATIONS(AppOptionGroup.PERMISSIONS, rebuild = true),
-    LOCATION(AppOptionGroup.PERMISSIONS, rebuild = true),
-    STAY_CONNECTED(AppOptionGroup.POWER, rebuild = true),
+    MICROPHONE(AppOptionGroup.PERMISSIONS),
+    CAMERA(AppOptionGroup.PERMISSIONS),
+    NOTIFICATIONS(AppOptionGroup.PERMISSIONS),
+    LOCATION(AppOptionGroup.PERMISSIONS),
+    STAY_CONNECTED(AppOptionGroup.POWER),
     PAUSE_SCREEN_OFF(AppOptionGroup.POWER),
     PAUSE_POWER_SAVE(AppOptionGroup.POWER),
-    MULTI_WINDOW(AppOptionGroup.WINDOW, rebuild = true),
-    DEFAULT_WINDOW(AppOptionGroup.WINDOW, rebuild = true),
-    MIN_WINDOW(AppOptionGroup.WINDOW, rebuild = true),
+    MULTI_WINDOW(AppOptionGroup.WINDOW),
+    DEFAULT_WINDOW(AppOptionGroup.WINDOW),
+    MIN_WINDOW(AppOptionGroup.WINDOW),
 }
 
-/**
- * The categories of App options (T5.8) and of Shrimpl's edit page (docs/SHRIMPL_SPEC.md R2.3), in order. MENU has no
- * settings yet.
- */
+/** The categories of Shrimpl's edit page (docs/SHRIMPL_SPEC.md R2.3), in order. MENU has no settings yet. */
 enum class AppOptionGroup { GENERAL, PAGE, BLOCKING, MENU, PERMISSIONS, POWER, WINDOW }
 
 /** A change of the workspace's wake state (T8.3); NONE when nothing changed. */
@@ -155,9 +149,6 @@ interface OptionStore {
     /** The live settings it changed, until Shrimpl's answer replaces them (T5.9). */
     var liveChoices: LiveChanges
 
-    /** The changes waiting for a rebuild (T5.13). */
-    var waiting: RebuildChanges
-
     /** The build [liveChoices] were made in; a new build brings the settings Shrimpl has now. */
     var optionsBuild: Long?
 }
@@ -166,7 +157,6 @@ interface OptionStore {
 class UnsavedOptions(
     override var optionsBuild: Long? = null,
     override var liveChoices: LiveChanges = LiveChanges(),
-    override var waiting: RebuildChanges = RebuildChanges(),
 ) : OptionStore
 
 /** The config values the controller depends on, injectable so tests can cover every branch. */
