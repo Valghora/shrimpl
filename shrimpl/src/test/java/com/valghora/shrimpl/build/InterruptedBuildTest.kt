@@ -861,23 +861,24 @@ class InterruptedBuildTest {
         assertEquals("New", runBlocking { withTimeout(LIMIT_MS) { looking.await() } }?.apps?.single()?.name)
     }
 
-    /** R11.7: the entry of a failed build goes once Fix has taken over, so only one end can show. */
+    /**
+     * R11.7: the entry of a failed build goes once Fix has taken over, also while Fix waits for the permission to install
+     * and builds nothing yet, so only one end can show.
+     */
     @Test
     fun fixReplacesTheFailedBuild() = keystore {
         TestApps.install(TestApps.example)
         val build = controller(app.container)
-        val again = CompletableDeferred<Unit>()
-        var installs = 0
-        build.start(BuildOrder.again(listed(TestApps.example)), FakeInstaller {
-            if (installs++ == 0) InstallResult.Failure("INSTALL_FAILED_UPDATE_INCOMPATIBLE") else { again.complete(Unit); awaitCancellation() }
-        })
+        val fake = FakeInstaller { InstallResult.Failure("INSTALL_FAILED_UPDATE_INCOMPATIBLE") }
+        build.start(BuildOrder.again(listed(TestApps.example)), fake)
         settle("the build to fail") { (build.state.value as? BuildState.Failed)?.canFix == true }
         settle("the failure to be written down") { "FAILED" in text() }
         val failed = files().single()
+        fake.allowed = false
         // The build shows its end a moment before it is over, and until then Fix does nothing.
-        settle("Fix to come to its install") { build.fixFailed(); again.isCompleted }
+        settle("Fix to need the permission") { build.fixFailed(); build.state.value == BuildState.NeedsUnknownSources }
         settle("the failed build to go") { files().none { it == failed && !isOver(it) } }
-        assertEquals("the one that is left", true, files().any { it != failed && "\"fixing\":true" in text(it) })
+        assertTrue("\"fixing\":true" in text(files().single { it != failed }))
     }
 
     /** R11.7: the user approved the uninstall as Shrimpl ended, and Android takes a moment for it. */
