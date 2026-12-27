@@ -101,28 +101,34 @@ class ContextMenuTest {
         }
     }
 
-    /**
-     * With the focus in a field of a closed web component, the app's menu waits for Android's, also inside another
-     * component, where the document says that the outer one has the focus. Empty fields, as their text would answer it.
-     */
+    /** With the focus in a field of a closed web component, the app's menu waits for Android's. */
     @Test
-    fun aFieldInAClosedComponentHasAndroidsMenu() {
-        val box = "style=\"display:block;width:90%;height:90px;margin:8px\""
+    fun aFieldInAClosedComponentHasAndroidsMenu() =
+        assertAndroidsMenuInAField("<closed-component id=\"component\" $FIELD></closed-component>", "close(document.getElementById('component'))")
+
+    /** Also inside another component, where the document says that the outer one has the focus. */
+    @Test
+    fun aFieldInAClosedComponentInsideAnotherHasAndroidsMenu() = assertAndroidsMenuInAField(
+        "<open-component id=\"component\" $FIELD></open-component>",
+        "(() => { const outer = document.getElementById('component').attachShadow({ mode: 'open' }); " +
+            "outer.innerHTML = '<closed-component></closed-component>'; return close(outer.firstChild); })()",
+    )
+
+    /**
+     * Presses the field that [field] makes in [body]. It is empty, as its text would answer the press. Each has a page of
+     * its own: a press opens the keyboard, and one made while the page moves for that is no long press.
+     */
+    private fun assertAndroidsMenuInAField(body: String, field: String) {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000)
-            val driver = PageDriver(scenario).also { it.loadTestPage("<closed-component id=\"direct\" $box></closed-component><open-component id=\"nested\" $box></open-component>") }
+            val driver = PageDriver(scenario).also { it.loadTestPage(body) }
             driver.js(
-                "{ const close = element => { const root = element.attachShadow({ mode: 'closed' }); root.innerHTML = '<input $box>'; return root.firstChild; };" +
-                    "const outer = document.getElementById('nested').attachShadow({ mode: 'open' }); outer.innerHTML = '<closed-component></closed-component>';" +
-                    "window.__fields = { direct: close(document.getElementById('direct')), nested: close(outer.firstChild) };" +
-                    "window.AndroidPressMenu = { postMessage: said => { window.__press.push(JSON.parse(said).press); } }; } 0",
+                "{ const close = element => { const root = element.attachShadow({ mode: 'closed' }); root.innerHTML = '<input $FIELD>'; return root.firstChild; };" +
+                    "window.__press = []; window.AndroidPressMenu = { postMessage: said => { window.__press.push(JSON.parse(said).press); } }; $field.focus(); } 0",
             )
-            for (id in listOf("direct", "nested")) {
-                driver.js("window.__press = []; window.__fields.$id.focus(); 0")
-                driver.longPress("#$id")
-                driver.awaitJs("window.__press.length > 0", "an answer for $id", 5_000)
-                assertEquals(id, "TEXT", driver.js("[...new Set(window.__press)].join()"))
-            }
+            driver.longPress("#component")
+            driver.awaitJs("window.__press.length > 0", "an answer", 5_000)
+            assertEquals("TEXT", driver.js("[...new Set(window.__press)].join()"))
         }
     }
 
@@ -176,5 +182,10 @@ class ContextMenuTest {
             assertTrue("a divider between the only two items", options - hide <= row + 2)
             device.pressBack()
         }
+    }
+
+    private companion object {
+        /** The style of the closed components and their fields. */
+        const val FIELD = "style=\"display:block;width:90%;height:90px;margin:8px\""
     }
 }
