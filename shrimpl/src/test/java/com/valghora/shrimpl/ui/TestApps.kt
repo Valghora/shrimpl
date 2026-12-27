@@ -69,11 +69,17 @@ internal object TestApps {
 
     /** Gives Shrimpl a signing key, and [records] the same one, so they can be updated rather than only fixed (R5.1, R11.7). */
     fun sign(vararg records: WebAppRecord) {
-        FakeKeystore.use { builder.keys.replace(key) }
+        withKey { }
         runBlocking { records.forEach { record -> app.container.store.update(record.appId) { it.copy(signerFingerprint = key.fingerprint) } } }
     }
 
-    /** Making one takes a moment, so all tests share it. */
+    /** Runs [block] with Android's keystore, in which Shrimpl's signing key is there already: making one takes seconds. */
+    fun <T> withKey(block: () -> T): T = FakeKeystore.use {
+        builder.keys.replace(key)
+        block()
+    }
+
+    /** All tests share it, as making one takes a moment. */
     private val key by lazy { SigningKeys.generate() }
 
     /** Fakes the install of [record]'s build [number], signed with Shrimpl's key once it has the one of [sign]. */

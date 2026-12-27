@@ -21,7 +21,6 @@ import com.valghora.shrimpl.core.backend.WorkObserver
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
-import com.valghora.shrimpl.data.FakeKeystore
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.common.BatchApp
 import com.valghora.shrimpl.ui.common.BuildController
@@ -188,7 +187,7 @@ class InterruptedBuildTest {
         (container.backends.included as ApkBackend).builder.session.isUnderway(files().single())
     }
 
-    private fun keystore(test: () -> Unit) = FakeKeystore.use {
+    private fun keystore(test: () -> Unit) = TestApps.withKey {
         TestApps.save()
         TestApps.sign(TestApps.example, TestApps.squoosh)
         test()

@@ -7,7 +7,6 @@ import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.WebAppRecord
-import com.valghora.shrimpl.data.FakeKeystore
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.BuildState
@@ -39,7 +38,7 @@ class BuiltRecordTest {
     private val example get() = container.store.get(TestApps.example.appId)
 
     /** How the build of [order] with [installer] ends. */
-    private fun build(order: BuildOrder, installer: FakeInstaller): BuildState = FakeKeystore.use {
+    private fun build(order: BuildOrder, installer: FakeInstaller): BuildState = TestApps.withKey {
         runBlocking {
             val scope = CoroutineScope(Dispatchers.Default + Job())
             val build = BuildController(container, scope)
