@@ -509,7 +509,6 @@ class BuildController(private val container: AppContainer, private val scope: Co
             app.copy(build = savedBuild(request, backend(item), WebAppRecord.nextBuildNumber(request.existing, installed = null)))
         }
         if (apps.isEmpty()) return
-        val earlier = written.toList()
         written += id
         try {
             container.work.begin(SavedWork(id, System.currentTimeMillis(), alone, fixing, apps), images)
@@ -517,8 +516,6 @@ class BuildController(private val container: AppContainer, private val scope: Co
             // Without storage each build fails with its own message.
             Log.w(TAG, "Can't write the builds down: ${e.message}")
         }
-        // Fix goes on from a failed build, whose own entry had to stay until this one was there.
-        earlier.forEach { forget(it, job = null) }
     }
 
     private fun savedBuild(request: BuildRequest, backend: Backend, number: Int) =

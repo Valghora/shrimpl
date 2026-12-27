@@ -851,13 +851,13 @@ class InterruptedBuildTest {
     @Test
     fun aNewBuildDoesntWaitForAnEarlierOne() = keystore {
         ends(listOf(BuildOrder.create(new))) { it.next(0) }
-        handedToAndroid(newRecord, active = false)
+        val session = handedToAndroid(newRecord, active = false)
         val container = started()
         val looking = CoroutineScope(Dispatchers.Default).async { container.work.interrupted(Job()) }
         settle("the build to be found") { !waiting(container) }
         val app = SavedApp("example", "Example", TestApps.example.packageName, listed = true)
         runBlocking { container.work.begin(SavedWork("next", startedAt = 2, alone = true, fixing = false, apps = listOf(app)), emptyMap()) }
-        assertFalse("it was still looking", looking.isCompleted)
+        assertEquals("it was still looking", session, installer.getSessionInfo(session)?.sessionId)
         assertEquals("New", runBlocking { withTimeout(LIMIT_MS) { looking.await() } }?.apps?.single()?.name)
     }
 
