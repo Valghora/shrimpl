@@ -1,5 +1,7 @@
 package com.valghora.shrimpl.ui
 
+import android.content.Intent
+import android.content.pm.PackageInstaller
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -16,6 +18,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import com.valghora.shrimpl.BuildConfig
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.apkbuilder.InstallResult
+import com.valghora.shrimpl.apkbuilder.InstallStatusReceiver
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.records.ShrimplBackup
 import com.valghora.shrimpl.core.update.Release
@@ -27,14 +31,20 @@ import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.home.HomeScreen
 import com.valghora.shrimpl.ui.settings.SettingsScreen
 import com.valghora.shrimpl.update.UpdateResult
+import com.valghora.shrimpl.update.UpdateStatus
+import com.valghora.shrimpl.update.UpdateWork
 import com.valghora.shrimpl.update.Updates
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 
 /**
  * Shrimpl updates (docs/SHRIMPL_SPEC.md R14): the About section of Settings, and the Home notice for
@@ -136,6 +146,32 @@ class UpdatesTest {
         shows(string(R.string.update_failed))
         compose.onNodeWithText(string(R.string.update_error_unreachable), substring = true).assertDoesNotExist()
         compose.onNode(hasText(string(R.string.action_retry)) and hasClickAction()).assertIsEnabled()
+    }
+
+    /** R14.3, R14.6: the user went away from Android's question about the update, which Update brings back. */
+    @Test
+    fun anUnansweredInstallWaitsForTheUser() {
+        updates.record(UpdateResult.Available(release), System.currentTimeMillis())
+        ReflectionHelpers.getField<MutableStateFlow<UpdateStatus>>(updates, "_status").update { it.copy(work = UpdateWork.INSTALLING) }
+        InstallStatusReceiver.register("session 9", Updates.INSTALL)
+        InstallStatusReceiver().onReceive(
+            TestApps.app,
+            Intent().putExtra(InstallStatusReceiver.EXTRA_ID, "session 9")
+                .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_PENDING_USER_ACTION).putExtra(Intent.EXTRA_INTENT, Intent("confirm")),
+        )
+        try {
+            settings()
+            val update = compose.onNode(hasText(string(R.string.action_update)) and hasClickAction())
+            compose.waitUntil(20_000) { compose.onAllNodes(hasText(string(R.string.step_waiting_for_you), substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            while (shadowOf(TestApps.app).nextStartedActivity != null) Unit
+            update.performScrollTo().performClick()
+            assertEquals("confirm", shadowOf(TestApps.app).nextStartedActivity?.action)
+        } finally {
+            InstallStatusReceiver.finish("session 9", InstallResult.Cancelled)
+        }
+        compose.waitUntil(5_000) { !updates.status.value.asking }
+        shows(string(R.string.update_installing))
+        ReflectionHelpers.getField<MutableStateFlow<UpdateStatus>>(updates, "_status").update { it.copy(work = null) }
     }
 
     /** R14.4: Home shows the found release until it is dismissed, and not again for that version. */

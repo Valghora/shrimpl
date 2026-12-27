@@ -57,6 +57,8 @@ sealed interface BuildState {
      * the old copy is still being uninstalled (true) or already is (false); null without that step.
      * [waitingForUser]: installing or uninstalling, and the system is waiting for the user to
      * confirm (R6.5). [cancelling]: the user no longer waits, and Android hasn't said yet what came of it.
+     * [resumed]: an install that went on while Shrimpl was closed (R11.13). The user has agreed to it, so no screen of
+     * Android's is open that could cancel it instead.
      */
     data class Running(
         val stage: BuildStage,
@@ -66,6 +68,7 @@ sealed interface BuildState {
         val uninstalling: Boolean? = null,
         val waitingForUser: Boolean = false,
         val cancelling: Boolean = false,
+        val resumed: Boolean = false,
     ) : BuildState {
         /** The system's own screen is in charge: installing, or uninstalling for Fix. */
         val withSystem: Boolean get() = stage == BuildStage.INSTALLING || uninstalling == true
@@ -216,6 +219,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
     init {
         // The screen is gone and nobody has seen how the run ended, so the next one shows it.
         scope.coroutineContext[Job]?.invokeOnCompletion { written.forEach { container.work.release(it, job) } }
+        scope.launch { container.work.found.collect { if (it.run in written) found(it.record) } }
     }
 
     /** Cancel came while the system installer was asked: the run stops at this app, whatever came of it. */
@@ -305,8 +309,8 @@ class BuildController(private val container: AppContainer, private val scope: Co
 
     /**
      * Shows how [work], a run whose end the user hasn't closed (R11.13), ended, as if it had been this one: with what
-     * became of each app, and Try again. [images] are the apps' new ones. An app that left the list is left out. False
-     * when there is nothing to show, or this controller has a run already.
+     * became of each app, and Try again. An app Android still installs is waited for first. [images] are the apps' new
+     * ones. An app that left the list is left out. False when there is nothing to show, or this controller has a run already.
      */
     fun restore(work: SavedWork, images: SavedImages): Boolean {
         if (job?.isActive == true || items.isNotEmpty()) return false
@@ -314,7 +318,8 @@ class BuildController(private val container: AppContainer, private val scope: Co
             val listed = container.store.get(app.appId)
             val order = BuildOrder.resume(app, images[app.appId].orEmpty(), listed) ?: return@mapIndexedNotNull null
             val result = when (app.progress) {
-                SavedApp.Progress.WAITING, SavedApp.Progress.BUILDING -> BatchApp.Result.Waiting
+                SavedApp.Progress.WAITING -> BatchApp.Result.Waiting
+                SavedApp.Progress.BUILDING -> BatchApp.Result.Building
                 SavedApp.Progress.DONE -> BatchApp.Result.Done
                 SavedApp.Progress.CANCELLED -> BatchApp.Result.Cancelled
                 SavedApp.Progress.FAILED -> BatchApp.Result.Failed(app.why, app.otherKey, app.methodUnavailable)
@@ -326,13 +331,60 @@ class BuildController(private val container: AppContainer, private val scope: Co
         fixing = work.fixing
         override = null
         systemInstaller = false
+        val goingOn = items.filter { it.app.result == BatchApp.Result.Building }
         val shown = ended()
-        if (shown != null) {
-            runId = work.id
-            written += work.id
+        if (shown == null && goingOn.isEmpty()) {
+            end(null)
+            return false
         }
-        end(shown)
-        return shown != null
+        runId = work.id
+        written += work.id
+        if (goingOn.isEmpty()) end(shown) else goOn(work, goingOn, images)
+        return true
+    }
+
+    /**
+     * Waits for the installs of [apps] of [work], which the user has agreed to and Android goes on with. Each ends as if
+     * this run had begun it, and the run ends with them.
+     */
+    private fun goOn(work: SavedWork, apps: List<BatchItem>, images: SavedImages) {
+        stopping = false
+        fun show(item: BatchItem) {
+            val uninstalling = if (fixing) false else null
+            _state.value = BuildState.Running(BuildStage.INSTALLING, item.app.name, item.kind(), if (alone) null else batch(), uninstalling, resumed = true)
+        }
+        show(apps.first())
+        job = scope.launch {
+            val turn = Turn(work.id, currentCoroutineContext().job)
+            for (item in apps) {
+                // Cancel ends the run. Android can still install the rest of it, and then they count ([found]).
+                if (stopping) {
+                    result(item.id, BatchApp.Result.Cancelled)
+                    continue
+                }
+                show(item)
+                val app = work.apps.first { it.appId == item.order.appId }
+                val backend = backend(item)
+                turn.goOn(backend, item, requireNotNull(app.build) { "an app that is installed was asked for" }, images[app.appId].orEmpty())
+                working(work.id, backend) { turn.finish(item.id, backend.goOn(work.id, app)) }
+                ensureActive()
+            }
+            end(ended())
+        }
+    }
+
+    /** What kind of build the one of an earlier process was. One that installed a known app again counts as an update. */
+    private fun BatchItem.kind() = if (fixing) BuildKind.REINSTALL else if (order.listed == null) BuildKind.CREATE else BuildKind.UPDATE
+
+    /** The app of [record], which failed or was cancelled, turned out to be installed: its end says so, also when it is on screen. */
+    private fun found(record: WebAppRecord) {
+        val item = items.find { it.order.appId == record.appId } ?: return
+        if (item.app.result != BatchApp.Result.Cancelled && item.app.result !is BatchApp.Result.Failed) return
+        update(item.id) {
+            it.copy(app = it.app.copy(result = BatchApp.Result.Done, uninstalled = false), installed = BuildState.Done(record, item.kind(), fixing))
+        }
+        onInstalled(record)
+        if (job?.isActive != true) end(ended())
     }
 
     private fun batch() = Batch(items.map { it.app }, fixing)
@@ -473,7 +525,8 @@ class BuildController(private val container: AppContainer, private val scope: Co
         SavedBuild(backend.ref, request.profile, request.icons, request.siteColors, request.existing, number, backend.templateVersion)
 
     /** What is written down of the run, in step with its [items] as they are by the time this is called, so a late call writes nothing old. */
-    private fun SavedWork.inStep() = copy(apps = apps.map { saved -> items.find { it.order.appId == saved.appId }?.let { item -> saved.with(item) } ?: saved })
+    private fun SavedWork.inStep(items: List<BatchItem> = this@BuildController.items) =
+        copy(apps = apps.map { saved -> items.find { it.order.appId == saved.appId }?.let { item -> saved.with(item) } ?: saved })
 
     private fun SavedApp.with(item: BatchItem): SavedApp {
         val failed = item.app.result as? BatchApp.Result.Failed
@@ -499,11 +552,18 @@ class BuildController(private val container: AppContainer, private val scope: Co
     /** Has [backend] build [apps] of the run [id]. */
     private suspend fun build(id: String, backend: Backend, apps: List<BatchItem>, turn: Turn) {
         turn.begin(backend, apps.map { it.id })
+        working(id, backend) {
+            backend.run(BackendWork(id, apps.map { BackendWork.App(it.app.packageName, it.uninstallFirst) }, systemInstaller), turn)
+        }
+    }
+
+    /** Does [work], which is [backend]'s for the run [id]: the sheet's buttons and Android's questions are about it meanwhile. */
+    private suspend fun working(id: String, backend: Backend, work: suspend () -> Unit) {
         working = backend to id
         coroutineScope {
             val questions = launch { backend.asking(id).collect { asking.value = it } }
             try {
-                backend.run(BackendWork(id, apps.map { BackendWork.App(it.app.packageName, it.uninstallFirst) }, systemInstaller), turn)
+                work()
             } finally {
                 questions.cancel()
                 asking.value = false
@@ -577,6 +637,12 @@ class BuildController(private val container: AppContainer, private val scope: Co
             }
         }
 
+        /** The app of [item] is being installed already: [build], with the new [images]. */
+        fun goOn(backend: Backend, item: BatchItem, build: SavedBuild, images: Map<String, ByteArray>) {
+            begin(backend, listOf(item.id))
+            known[item.id] = Known(item.app.name, item.kind(), if (alone) null else batch(), fixing, build, images)
+        }
+
         override fun removed(app: Int) {
             // From here on, trying again only builds.
             update(ids[app]) { it.copy(uninstallFirst = false, app = it.app.copy(uninstalled = true)) }
@@ -585,8 +651,10 @@ class BuildController(private val container: AppContainer, private val scope: Co
 
         override fun building(app: Int, stage: BuildStage) = show(ids[app], stage)
 
-        override suspend fun ended(app: Int, result: AppResult) {
-            val id = ids[app]
+        override suspend fun ended(app: Int, result: AppResult) = finish(ids[app], result)
+
+        /** The work on the app [id] ended; [result] is null when nobody was there to hear how. */
+        suspend fun finish(id: Int, result: AppResult?) {
             if (result is AppResult.Installed) {
                 val (build, images) = known.getValue(id).let { requireNotNull(it.build) { "an app that is installed was asked for" } to it.images }
                 try {
@@ -603,7 +671,8 @@ class BuildController(private val container: AppContainer, private val scope: Co
         }
 
         /** Takes what came of the app [id], which isn't installed. */
-        fun take(id: Int, result: AppResult) = when (result) {
+        fun take(id: Int, result: AppResult?) = when (result) {
+            null -> failed(id, BatchApp.Result.Failed(why = null))
             is AppResult.Failed -> failed(id, BatchApp.Result.Failed(result.message, result.otherKey, result.methodUnavailable))
             AppResult.NeedsPermission -> {
                 end = result
@@ -726,6 +795,9 @@ class BuildController(private val container: AppContainer, private val scope: Co
         }
         job?.cancel()
         items.filter { it.app.result == BatchApp.Result.Building }.forEach { result(it.id, BatchApp.Result.Cancelled) }
+        // Written down before the job has ended, too: one that installs through Shizuku or Root ends only with that install.
+        val cancelled = items
+        container.work.updateLater(runId, job = null) { it.inStep(cancelled) }
         end(ended())
     }
 

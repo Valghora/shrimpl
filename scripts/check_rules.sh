@@ -74,11 +74,12 @@ grep -qx "PLATFORM=\"$platform\"" scripts/setup_android_sdk.sh ||
   problem "scripts/setup_android_sdk.sh doesn't install $platform, the platform gradle/libs.versions.toml compiles for"
 
 # 5. Shrimpl's pages and records reach the APK builder only through the Backend interface (docs/SHRIMPL_SPEC.md R4.6).
-builder='com\.valghora\.shrimpl\.(apkbuilder|core\.build)\.'
-# An expression can use one without naming its class, through the container, so the ways to one are looked for too.
-through='\binstallers\.(of|preferred|session)\b|\.builder\b'
-git grep -nE "\b$builder|$through" -- 'shrimpl/src/main' 'shrimpl/src/play' 'shrimpl/src/standard' \
+# The container, which makes both, is the only other place that knows the classes that lead to it: Backend and
+# InstallMethods, which pages get, don't.
+names='\bcom\.valghora\.shrimpl\.((apkbuilder|core\.build)\.|backend\.(ApkBackend|Installers|\*))'
+git grep -nE "$names" -- 'shrimpl/src/main' 'shrimpl/src/play' 'shrimpl/src/standard' \
   ':!shrimpl/src/*/assets/*' ':!shrimpl/src/*/java/com/valghora/shrimpl/backend/*' ':!shrimpl/src/*/java/com/valghora/shrimpl/store/*' \
+  ':!shrimpl/src/main/java/com/valghora/shrimpl/ShrimplApp.kt' \
   ':!shrimpl/src/standard/java/com/valghora/shrimpl/install/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/update/*' | while read -r hit; do
   echo "check_rules: the APK builder outside backend/, store/, install/ and update/ (docs/SHRIMPL_SPEC.md R4.6): $hit"
 done | grep . && fail=1

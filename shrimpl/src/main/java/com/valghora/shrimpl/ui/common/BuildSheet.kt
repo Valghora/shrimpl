@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,6 +60,9 @@ import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /**
@@ -77,6 +82,12 @@ fun BuildSheet(
     fromApp: Boolean = false,
     onConfirm: () -> Unit = {},
 ) {
+    LocalBuildSheets.current?.let { sheets ->
+        DisposableEffect(sheets) {
+            sheets.opened()
+            onDispose(sheets::closed)
+        }
+    }
     val running = state is BuildState.Running
     // Back, Esc and a tap outside do what the button that ends it does.
     val dismiss = {
@@ -127,6 +138,33 @@ fun BuildSheet(
         }
     }
 }
+
+/**
+ * How many build sheets the pages of a window show, so that the end of an earlier build waits for them (docs/SHRIMPL_SPEC.md
+ * R11.13): two at once would hide each other.
+ */
+class BuildSheets {
+    private val open = MutableStateFlow(0)
+
+    fun opened() = open.update { it + 1 }
+
+    fun closed() = open.update { it - 1 }
+
+    /** Returns once none is open. A window that is made again, as when it is turned, closes its sheet and opens it at once. */
+    suspend fun awaitNone() {
+        while (open.value > 0) {
+            open.first { it == 0 }
+            delay(MADE_AGAIN_MS)
+        }
+    }
+
+    private companion object {
+        const val MADE_AGAIN_MS = 500L
+    }
+}
+
+/** The [BuildSheets] of the window; null where nothing waits for them. */
+val LocalBuildSheets = staticCompositionLocalOf<BuildSheets?> { null }
 
 /** Whether apps show as rows, which stand further out than the text over them. */
 private val BuildState.listsApps: Boolean get() = this is BuildState.Done || this is BuildState.BatchDone || this is BuildState.Running && batch != null
@@ -342,8 +380,8 @@ private fun BuildButtons(
             MainButton(R.string.action_rebuild, popup, onConfirm)
         }
         is BuildState.Running -> {
-            // While the system is in charge, Cancel waits until the user has left its screen unfinished.
-            TextButton(onClick = actions::cancel, enabled = !state.withSystem || waiting) { Text(stringResource(R.string.action_cancel)) }
+            // While the system is in charge, Cancel waits until the user has left its screen unfinished, if there is one.
+            TextButton(onClick = actions::cancel, enabled = !state.withSystem || waiting || state.resumed && !state.cancelling) { Text(stringResource(R.string.action_cancel)) }
             AnimatedVisibility(waiting, enter = fadeIn(), exit = fadeOut()) { MainButton(R.string.action_show_installer, popup, actions::showInstaller) }
         }
         is BuildState.Done -> {
@@ -422,7 +460,7 @@ private fun stageName(stage: BuildStage): String = stringResource(
  * Shrimpl (a window beside it). The screen opening, which takes a moment, doesn't count.
  */
 @Composable
-private fun leftUnfinished(): Boolean {
+fun leftUnfinished(): Boolean {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Composed as the wait starts, often just as the screen covers Shrimpl: start from where it stands.
     var resumed by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }

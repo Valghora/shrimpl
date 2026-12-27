@@ -35,7 +35,7 @@ class StandardBuildTest {
 
     @Test
     fun offersEveryInstallMethodAndUpdatesItself() {
-        assertEquals(InstallMethod.entries, app.container.installers.methods)
+        assertEquals(InstallMethod.entries, app.container.installMethods.methods)
         assertTrue(app.container.updates is Updates)
     }
 

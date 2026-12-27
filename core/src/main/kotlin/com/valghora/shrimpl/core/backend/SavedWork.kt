@@ -25,8 +25,8 @@ data class SavedWork(
     val alone: Boolean,
     val fixing: Boolean,
     val apps: List<SavedApp>,
-    /** The user has closed its end, and it is kept only for an install that can still turn out to have finished. */
-    val over: Boolean = false,
+    /** When the user closed its end: since then it is kept only for an install that can still turn out to have finished. */
+    val closedAt: Long? = null,
 ) {
     /** The work with [app] in the place of the entry it has for the same app, or as a new one. */
     fun with(app: SavedApp) = copy(apps = if (apps.any { it.appId == app.appId }) apps.map { if (it.appId == app.appId) app else it } else apps + app)

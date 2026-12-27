@@ -141,15 +141,28 @@ class ApkBuilder(
             }
 
             stages.next(BuildStage.INSTALLING)
-            return when (val result = installer.install(built.apk, work)) {
-                InstallResult.Success -> AppResult.Installed(template.version, built.signerFingerprint)
-                InstallResult.NeedsUnknownSources -> AppResult.NeedsPermission
-                InstallResult.Cancelled -> AppResult.Cancelled
-                is InstallResult.Failure -> AppResult.Failed(result.message, result.methodUnavailable, result.otherKey)
-            }
+            return ended(installer.install(built.apk, work), AppResult.Installed(template.version, built.signerFingerprint))
         } finally {
             output.delete()
         }
+    }
+
+    /** What an install that ended with [result] means for its app, which is [installed] if it succeeded. */
+    private fun ended(result: InstallResult, installed: AppResult.Installed): AppResult = when (result) {
+        InstallResult.Success -> installed
+        InstallResult.NeedsUnknownSources -> AppResult.NeedsPermission
+        InstallResult.Cancelled -> AppResult.Cancelled
+        is InstallResult.Failure -> AppResult.Failed(result.message, result.methodUnavailable, result.otherKey)
+    }
+
+    /**
+     * Waits for the install of [packageName] that an earlier process or window of Shrimpl left Android working on
+     * ([SessionInstaller.giveUp]), as part of the work [workId]: the app is [installed] then. Null when nobody heard how it ended.
+     */
+    suspend fun goOn(workId: String, packageName: String, installed: AppResult.Installed): AppResult? = try {
+        session.goOn(packageName, workId)?.let { ended(it, installed) }
+    } finally {
+        stopping -= workId
     }
 
     /** The install or uninstall of the work [workId] that Android asks the user about, if any (R6.5). */
@@ -164,13 +177,15 @@ class ApkBuilder(
     }
 
     /**
-     * Cancels the install or uninstall of the work [workId] that Android asks the user about: Android's answer still
-     * counts, and the work ends after it. False when Android asks nothing: cancelling [run]'s coroutine ends it.
+     * Cancels the install or uninstall of the work [workId] that Android asks the user about, or that [goOn] waits for:
+     * Android's answer still counts, and the work ends after it. False when there is none: cancelling [run]'s coroutine
+     * ends it.
      */
     fun cancel(workId: String): Boolean {
-        val question = question(workId) ?: return false
+        val question = question(workId)
+        if (question == null && !session.isGoingOn(workId)) return false
         stopping += workId
-        session.cancel(question)
+        if (question != null) session.cancel(question) else session.cancelGoingOn(workId)
         return true
     }
 }

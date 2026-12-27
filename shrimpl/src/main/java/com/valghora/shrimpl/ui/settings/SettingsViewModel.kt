@@ -73,14 +73,14 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** The install methods this build offers (R6.2, R12.8); Settings shows the choice only when there are two or more. */
-    val installMethods: List<InstallMethod> = container.installers.methods
+    val installMethods: List<InstallMethod> = container.installMethods.methods
 
     /** Where a root or Shevery access request stands (the Request Access button's states). */
     enum class Access { NOT_REQUESTED, REQUESTING, GRANTED, FAILED }
 
     // Shevery can be checked without a prompt, so a permission granted earlier shows as Success.
     private val access = installMethods.associateWith { method ->
-        MutableStateFlow(if (container.installers.isGranted(method)) Access.GRANTED else Access.NOT_REQUESTED)
+        MutableStateFlow(if (container.installMethods.isGranted(method)) Access.GRANTED else Access.NOT_REQUESTED)
     }
 
     /** Where [method]'s access request stands; only for a method in [installMethods]. */
@@ -157,7 +157,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         if (method == InstallMethod.SESSION) return
         viewModelScope.launch {
             state.value = Access.REQUESTING
-            state.value = if (container.installers.requestAccess(method)) Access.GRANTED else Access.FAILED
+            state.value = if (container.installMethods.requestAccess(method)) Access.GRANTED else Access.FAILED
         }
     }
 

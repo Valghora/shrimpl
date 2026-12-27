@@ -161,9 +161,10 @@ All other text follows the skill's `references/wording.md`.
 - **"Signing key", never "certificate":** the key that signs web apps. A certificate is a website's.
 - **The change log** follows the wording rules too, "select" and few commas included, as Shrimpl shows it after an
   update (R14.7).
-- **"Shrimpl closed before the build was done. Your choices are saved."** (the owner's): why a build failed that the end of
-  Shrimpl's process or window interrupted, under "Something went wrong" (R11.13). It says what happened, not why: Shrimpl
-  can't know whether Android or the user ended it.
+- **"Shrimpl closed before the build was done. Your choices are saved until you close this."** (the owner's): why a build
+  failed that the end of Shrimpl's process or window interrupted, under "Something went wrong" (R11.13). It says what
+  happened, not why: Shrimpl can't know whether Android or the user ended it. The sheet closes as every sheet does, also
+  with a tap outside, and that forgets the choices, so the text says how long they stay.
 - **The specs quote every setting's text exactly.** `scripts/check_docs.py` reports a quote that no string resource has.
 
 ### Other departures

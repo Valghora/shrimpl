@@ -128,6 +128,8 @@
 - Esc closes the sheets that open from the bottom in small windows.
 - Screen readers say the hint on how to open an app's Settings. Update your apps to get this.
 - A site whose certificate isn't valid says so instead of staying empty. Update your apps to get this.
+- Updating Shrimpl no longer hangs at Installing when Android's question was closed without an answer.
+- The reminder to back up your signing key comes back if Shrimpl closed before you answered it.
 
 ## 1.7.0
 

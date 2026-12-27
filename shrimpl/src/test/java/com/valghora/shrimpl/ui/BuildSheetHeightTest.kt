@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,9 +17,17 @@ import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.BuildKind
 import com.valghora.shrimpl.ui.common.BuildSheet
+import com.valghora.shrimpl.ui.common.BuildSheets
 import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.ui.common.LocalBuildSheets
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,6 +106,40 @@ class BuildSheetHeightTest {
         settle(1000)
         compose.onNodeWithText(waitingLabel).assertExists()
         compose.onNodeWithText(showInstaller).assertExists()
+    }
+
+    /** R11.13: nothing of Android's is open over an install that went on while Shrimpl was closed, so Cancel is Shrimpl's. */
+    @Test
+    fun anInstallThatWentOnCanBeCancelled() {
+        state = running(BuildStage.INSTALLING)
+        show()
+        compose.onNodeWithText(string(R.string.action_cancel)).assertIsNotEnabled()
+        state = BuildState.Running(BuildStage.INSTALLING, "Wikipedia", BuildKind.UPDATE, resumed = true)
+        settle(500)
+        compose.onNodeWithText(string(R.string.action_cancel)).assertIsEnabled()
+        compose.onNodeWithText(showInstaller).assertDoesNotExist()
+        state = BuildState.Running(BuildStage.INSTALLING, "Wikipedia", BuildKind.UPDATE, resumed = true, cancelling = true)
+        settle(500)
+        compose.onNodeWithText(string(R.string.action_cancel)).assertIsNotEnabled()
+    }
+
+    /** R11.13: the window knows that it shows a build, for as long as its sheet is there. */
+    @Test
+    fun theWindowKnowsOfItsSheet() {
+        val sheets = BuildSheets()
+        var shows by mutableStateOf(true)
+        compose.setContent {
+            CompositionLocalProvider(LocalBuildSheets provides sheets) {
+                ShrimplTheme(ThemeSetting.DARK) { if (shows) BuildSheet(state, FakeBuildActions(), onOpen = {}) }
+            }
+        }
+        compose.waitForIdle()
+        val closed = CoroutineScope(Dispatchers.Default).async { sheets.awaitNone() }
+        Thread.sleep(1_000)
+        assertFalse("the sheet is open", closed.isCompleted)
+        shows = false
+        compose.waitForIdle()
+        runBlocking { withTimeout(10_000) { closed.await() } }
     }
 
     /** R11.11: the rebuild page starts by asking, at the height it keeps through the build. */

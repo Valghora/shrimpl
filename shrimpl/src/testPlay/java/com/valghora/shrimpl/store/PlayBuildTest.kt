@@ -44,7 +44,7 @@ class PlayBuildTest {
 
     @Test
     fun onlyTheSystemInstallerAndNoUpdater() {
-        assertEquals(listOf(InstallMethod.SESSION), app.container.installers.methods)
+        assertEquals(listOf(InstallMethod.SESSION), app.container.installMethods.methods)
         assertNull(app.container.updates)
     }
 

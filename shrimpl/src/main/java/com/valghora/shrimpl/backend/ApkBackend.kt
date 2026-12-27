@@ -6,8 +6,10 @@ import com.valghora.shrimpl.apkbuilder.ApkBuilder
 import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.apkbuilder.Installer
 import com.valghora.shrimpl.apkbuilder.SigningKeyStore
+import com.valghora.shrimpl.core.backend.AppResult
 import com.valghora.shrimpl.core.backend.BackendWork
 import com.valghora.shrimpl.core.backend.RemoveResult
+import com.valghora.shrimpl.core.backend.SavedApp
 import com.valghora.shrimpl.core.backend.WorkObserver
 import com.valghora.shrimpl.core.build.SigningKey
 import com.valghora.shrimpl.core.build.SigningKeyException
@@ -57,6 +59,10 @@ class ApkBackend(private val context: Context, val builder: ApkBuilder, private 
     }
 
     override suspend fun giveUp(packageName: String) = builder.session.giveUp(packageName)
+
+    override suspend fun goOn(workId: String, app: SavedApp): AppResult? =
+        // As it was built: the template and the key can have been replaced since.
+        app.build?.let { builder.goOn(workId, app.packageName, AppResult.Installed(it.templateVersion, it.signerFingerprint)) }
 
     /**
      * This Shrimpl's package and signing certificate (T5.9), for the apps' [BuilderIdentity] entry, so an app takes live

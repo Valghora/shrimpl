@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import androidx.test.core.app.ApplicationProvider
+import com.valghora.shrimpl.core.backend.AppResult
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -121,7 +122,6 @@ class SessionInstallerTest {
     /** R11.13: what an earlier process left waiting can't finish later unnoticed; another app's install goes on. */
     @Test
     fun givingUpEndsTheInstallsOfOneApp() {
-        val installer = app.packageManager.packageInstaller
         fun session(name: String) = installer.createSession(
             PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply { setAppPackageName(name) },
         )
@@ -133,39 +133,105 @@ class SessionInstallerTest {
     }
 
     /**
+     * What Android says of the session [id]: it is active while Android works on it, not while Android's question is open.
+     * Robolectric's own setSessionActiveState tells only listeners.
+     */
+    private fun state(id: Int, active: Boolean) {
+        val session = requireNotNull(installer.getSessionInfo(id))
+        ReflectionHelpers.setField(session, "isCommitted", true)
+        ReflectionHelpers.setField(session, "active", active)
+    }
+
+    private val installer get() = app.packageManager.packageInstaller
+
+    /** An install that an earlier process handed to Android. */
+    private fun left(active: Boolean): Int {
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply { setAppPackageName(PACKAGE) }
+        return installer.createSession(params).also { state(it, active) }
+    }
+
+    /**
      * R11.13: the user selected Install as Shrimpl started again. Android calls the session active while it works on it,
-     * which it does only a moment later, and drops it once the app is installed.
+     * which it does only a moment later.
      */
     @Test
     fun givingUpLeavesAnInstallTheUserAgreedTo() {
-        val installer = app.packageManager.packageInstaller
-        val id = installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply { setAppPackageName(PACKAGE) })
-        fun state(committed: Boolean, active: Boolean) {
-            ReflectionHelpers.setField(requireNotNull(installer.getSessionInfo(id)), "isCommitted", committed)
-            setActive(id, active)
-        }
-        state(committed = true, active = false)
+        val id = left(active = false)
         runBlocking {
-            val given = async(Dispatchers.Default) { session.giveUp(PACKAGE) }
+            val goesOn = async(Dispatchers.Default) { session.giveUp(PACKAGE) }
             delay(500)
-            state(committed = true, active = true)
-            delay(3_000)
-            assertEquals("the install goes on", id, installer.getSessionInfo(id)?.sessionId)
-            assertFalse("it is waited for", given.isCompleted)
-            state(committed = true, active = false)
-            withTimeout(LIMIT_MS) { given.await() }
+            state(id, active = true)
+            assertTrue("it goes on", withTimeout(LIMIT_MS) { goesOn.await() })
+            assertEquals(id, installer.getSessionInfo(id)?.sessionId)
+            state(id, active = false)
+            assertFalse("nobody answers it", withTimeout(LIMIT_MS) { session.giveUp(PACKAGE) })
         }
-        assertNull("one nobody answers is given up", installer.getSessionInfo(id))
+        assertNull(installer.getSessionInfo(id))
     }
 
-    /** Robolectric's own setSessionActiveState tells only listeners. */
-    private fun setActive(sessionId: Int, active: Boolean) =
-        ReflectionHelpers.setField(requireNotNull(app.packageManager.packageInstaller.getSessionInfo(sessionId)), "active", active)
+    /** R11.13: an install that goes on is waited for however long Android takes, and ends as Android says. */
+    @Test
+    fun anInstallThatGoesOnIsWaitedFor() {
+        fun ended(end: (id: Int) -> Unit): InstallResult? = runBlocking {
+            val id = left(active = true)
+            val result = async(Dispatchers.Default) { session.goOn(PACKAGE, WORK) }
+            delay(3_000)
+            assertFalse("it still goes on", result.isCompleted)
+            end(id)
+            withTimeout(LIMIT_MS) { result.await() }.also { if (installer.getSessionInfo(id) != null) installer.abandonSession(id) }
+        }
+        assertEquals(InstallResult.Success, ended { send(sessionRequest(it), PackageInstaller.STATUS_SUCCESS) })
+        assertEquals("it ended before anyone listened", null, ended { installer.abandonSession(it) })
+        assertEquals(emptySet<String>(), InstallStatusReceiver.unanswered)
+        assertEquals("nothing is left to wait for", null, runBlocking { session.goOn(PACKAGE, WORK) })
+    }
 
-    /** R11.13: the window can be closed while Android installs what the user agreed to; before that, the install is given up. */
+    /** R11.13, R6.5: Android can ask once more, and that question is the new work's, for as long as the user takes. */
+    @Test
+    fun anInstallThatGoesOnCanAskAgain() = runBlocking {
+        val builder = ApkBuilder(app, session = session)
+        val id = left(active = true)
+        val result = async(Dispatchers.Default) { session.goOn(PACKAGE, WORK) }
+        withTimeout(LIMIT_MS) { while (!session.isGoingOn(WORK)) delay(20) }
+        state(id, active = false)
+        send(sessionRequest(id), PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            putExtra(Intent.EXTRA_INTENT, Intent("confirm")).putExtra(PackageInstaller.EXTRA_SESSION_ID, id)
+        }
+        assertTrue(builder.asking(WORK).first())
+        delay(3_000)
+        assertEquals("the question is still open", id, installer.getSessionInfo(id)?.sessionId)
+        assertTrue(builder.cancel(WORK))
+        assertNull("it is given up", installer.getSessionInfo(id))
+        assertEquals(InstallResult.Cancelled, withTimeout(LIMIT_MS) { result.await() })
+    }
+
+    /** R11.13: Cancel stops an install that goes on, though Android asks nothing. */
+    @Test
+    fun anInstallThatGoesOnCanBeCancelled() = runBlocking {
+        val builder = ApkBuilder(app, session = session)
+        val installed = AppResult.Installed(templateVersion = 1, signerFingerprint = "key")
+        assertFalse("nothing to cancel", builder.cancel(WORK))
+        val id = left(active = true)
+        val result = async(Dispatchers.Default) { builder.goOn(WORK, PACKAGE, installed) }
+        withTimeout(LIMIT_MS) { while (!session.isGoingOn(WORK)) delay(20) }
+        assertTrue(builder.cancel(WORK))
+        assertNull(installer.getSessionInfo(id))
+        assertEquals(AppResult.Cancelled, withTimeout(LIMIT_MS) { result.await() })
+
+        val next = left(active = true)
+        val second = async(Dispatchers.Default) { builder.goOn(WORK, PACKAGE, installed) }
+        withTimeout(LIMIT_MS) { while (!session.isGoingOn(WORK)) delay(20) }
+        send(sessionRequest(next), PackageInstaller.STATUS_SUCCESS)
+        assertEquals("as it was built", installed, withTimeout(LIMIT_MS) { second.await() })
+    }
+
+    /**
+     * R11.13: the window can be closed while Android installs what the user agreed to, also in the moment that Android
+     * takes to begin; an install nobody agreed to is given up.
+     */
     @Test
     fun anInstallTheUserAgreedToOutlivesItsWindow() {
-        for (agreed in listOf(false, true)) {
+        for ((atOnce, later) in listOf(true to true, false to true, false to false)) {
             val before = InstallStatusReceiver.unanswered
             runBlocking {
                 val install = async(Dispatchers.Default) { session.install(apk, WORK) }
@@ -177,10 +243,14 @@ class SessionInstallerTest {
                 send(id, PackageInstaller.STATUS_PENDING_USER_ACTION) {
                     putExtra(Intent.EXTRA_INTENT, Intent("confirm")).putExtra(PackageInstaller.EXTRA_SESSION_ID, sessionId)
                 }
-                setActive(sessionId, agreed)
+                state(sessionId, atOnce)
                 install.cancelAndJoin()
-                assertEquals("agreed $agreed", agreed, app.packageManager.packageInstaller.getSessionInfo(sessionId) != null)
                 assertEquals(emptyList<Question>(), session.questions.value)
+                delay(500)
+                state(sessionId, later)
+                delay(3_000)
+                assertEquals("agreed $atOnce $later", later, installer.getSessionInfo(sessionId) != null)
+                if (later) installer.abandonSession(sessionId)
             }
         }
     }

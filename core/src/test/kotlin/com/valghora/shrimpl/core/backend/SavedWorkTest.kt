@@ -27,7 +27,7 @@ class SavedWorkTest {
     @Test
     fun itReadsWhatItWrote() {
         val failed = app("other").copy(progress = SavedApp.Progress.FAILED, why = "no", otherKey = true, removeFirst = true, uninstalled = true, withWaiting = true)
-        val work = SavedWork("id", startedAt = 5, alone = false, fixing = true, apps = listOf(app("example", update), app("new", new), failed), over = true)
+        val work = SavedWork("id", startedAt = 5, alone = false, fixing = true, apps = listOf(app("example", update), app("new", new), failed), closedAt = 7)
         assertEquals(work, SavedWork.decode(SavedWork.encode(work)))
     }
 

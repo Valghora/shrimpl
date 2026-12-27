@@ -173,16 +173,7 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
         BuildSheet(state, model.build, onOpen = { InstalledApps.open(context, it) })
     }
     if (backupPrompt && buildState == null) {
-        BackupReminderDialog(
-            onBackUp = {
-                model.backupReminder.answered()
-                onBackUpKey()
-            },
-            onNotNow = {
-                model.backupReminder.answered()
-                onClose()
-            },
-        )
+        BackupReminderDialog(model.backupReminder, onBackUpKey, onNotNow = onClose)
     }
 }
 

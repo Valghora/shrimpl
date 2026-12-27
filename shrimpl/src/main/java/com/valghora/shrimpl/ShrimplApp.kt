@@ -10,6 +10,7 @@ import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.valghora.shrimpl.backend.ApkBackend
 import com.valghora.shrimpl.backend.Backends
+import com.valghora.shrimpl.backend.InstallMethods
 import com.valghora.shrimpl.backend.Installers
 import com.valghora.shrimpl.backend.KeyUnreadableException
 import com.valghora.shrimpl.build.WorkLog
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Shrimpl's long-lived objects, created once with the application. */
 class AppContainer(context: Context) {
@@ -48,8 +50,12 @@ class AppContainer(context: Context) {
     /** Whether [packageName] is installed now; a binder call, so not on the main thread. */
     fun isInstalled(packageName: String) = InstalledApps.isInstalled(appContext, packageName)
 
-    /** The app IDs of the installed web apps, also of those that aren't in the list; off the main thread. */
-    fun installedIds(): Set<String> = InstalledApps.webApps(appContext).mapNotNullTo(mutableSetOf(), WebAppApk::appIdOf)
+    /**
+     * The app IDs that no new app may take (R11.2) besides those in the list: of the web apps that are installed all the
+     * same, and of new apps whose builds the user hasn't closed.
+     */
+    suspend fun otherIds(): Set<String> =
+        withContext(Dispatchers.IO) { InstalledApps.webApps(appContext).mapNotNullTo(mutableSetOf(), WebAppApk::appIdOf) } + work.newIds()
 
     /** The installed app [packageName], reusing [previous] while it is unchanged; off the main thread. */
     fun installedApp(packageName: String, previous: InstalledApp? = null) = InstalledApps.find(appContext, packageName, previous)
@@ -57,9 +63,10 @@ class AppContainer(context: Context) {
     val settings = AppSettings(context)
     val launcherIcons = LauncherIcons(context)
     val store = WebAppStore(context)
-    val installers = Installers(context, settings)
+    private val installers = Installers(context, settings)
+    val installMethods: InstallMethods = installers
     val backends = Backends(ApkBackend(context, installers))
-    val work = WorkLog(appContext, store, backends, scope)
+    val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup)
     val discovery = SiteDiscovery(context)
     val recovery = WebAppRecovery(context, store, settings, ::currentKeyFingerprint)
 

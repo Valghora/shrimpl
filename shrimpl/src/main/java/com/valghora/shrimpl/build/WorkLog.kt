@@ -14,11 +14,19 @@ import com.valghora.shrimpl.data.WebAppStore
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -42,6 +50,8 @@ class WorkLog(
     private val store: WebAppStore,
     private val backends: Backends,
     private val scope: CoroutineScope,
+    /** Called when a new web app is saved to the list, however Shrimpl learned that it is installed. */
+    private val onNewApp: () -> Unit,
 ) {
     private val root = File(context.noBackupFilesDir, "work")
 
@@ -50,6 +60,20 @@ class WorkLog(
 
     /** Held for each read and write, so that two runs' changes can't interleave. */
     private val turns = Mutex()
+
+    /** The last change of each run that nobody waits for ([later]). */
+    private val changes = ConcurrentHashMap<String, Job>()
+
+    /** The runs whose end the user has closed, until that is written down. */
+    private val closing: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** An app of the run [run] that failed or was cancelled, and turned out to be installed: its record. */
+    data class Found(val run: String, val record: WebAppRecord)
+
+    private val _found = MutableSharedFlow<Found>(extraBufferCapacity = 64)
+
+    /** The apps found installed after their build had ended otherwise, for the screen that still shows that end. */
+    val found: SharedFlow<Found> = _found.asSharedFlow()
 
     private suspend fun <T> locked(work: suspend () -> T): T = withContext(Dispatchers.IO) { turns.withLock { work() } }
 
@@ -84,23 +108,43 @@ class WorkLog(
     suspend fun install(build: SavedBuild, images: Map<String, ByteArray>): WebAppRecord {
         val now = System.currentTimeMillis()
         return store.update(build.profile.appId, images) { build.installed(it, now) }
-            ?: build.installed(null, now).also { store.save(it, images) }
+            ?: build.installed(null, now).also {
+                store.save(it, images)
+                if (build.before == null) onNewApp()
+            }
     }
 
     /** Writes down [change] of the run [id]. */
-    suspend fun update(id: String, change: (SavedWork) -> SavedWork) = locked {
-        val before = followed[id] ?: return@locked
-        val now = change(before)
-        if (now == before) return@locked
-        followed[id] = now
-        orLog("write down how a build goes") { write(now) }
+    suspend fun update(id: String, change: (SavedWork) -> SavedWork): Unit = locked { followed[id]?.let { follow(it, change(it)) } ?: Unit }
+
+    /**
+     * Has the run [before], which a screen follows, go on as [now]. An app whose build ended without an install that
+     * Shrimpl knows of can be installed all the same ([found]); of one that is still built, the build itself will say.
+     */
+    private suspend fun follow(before: SavedWork, now: SavedWork) {
+        val installed = mutableListOf<WebAppRecord>()
+        val work = checked(now, installed) { it.progress == Progress.FAILED || it.progress == Progress.CANCELLED }
+        if (work == before) return
+        followed[work.id] = work
+        orLog("write down how a build goes") { write(work) }
+        installed.forEach { _found.tryEmit(Found(work.id, it)) }
     }
 
     /** [update] once [job] has ended, from a caller that can't wait: by then the run can have gone on, which [change] sees. */
-    fun updateLater(id: String, job: Job?, change: (SavedWork) -> SavedWork) {
-        scope.launch {
-            job?.join()
-            update(id, change)
+    fun updateLater(id: String, job: Job?, change: (SavedWork) -> SavedWork) = later(id, job) { update(id, change) }
+
+    /**
+     * Does [change] to the run [id] once [job] has ended, after the changes that were asked for this way before it: one
+     * that comes after [finish] or [release] finds nothing to change.
+     */
+    private fun later(id: String, job: Job?, change: suspend () -> Unit) {
+        changes.compute(id) { _, before ->
+            scope.launch {
+                before?.join()
+                job?.join()
+                change()
+                changes.remove(id, currentCoroutineContext().job)
+            }
         }
     }
 
@@ -108,44 +152,69 @@ class WorkLog(
      * The user has closed the end of the run [id]; [job] can still be ending. What of it can still turn out to be
      * installed is kept for [recover].
      */
-    fun finish(id: String, job: Job?) = leave(id, job) { it.copy(over = true) }
+    fun finish(id: String, job: Job?) {
+        closing += id
+        leave(id, job) { it.copy(closedAt = System.currentTimeMillis()) }
+    }
 
     /** The screen of the run [id] is gone, by which the run has stopped, so [interrupted] can show it on the next one. */
     fun release(id: String, job: Job?) = leave(id, job) { it }
 
-    private fun leave(id: String, job: Job?, change: (SavedWork) -> SavedWork) {
-        scope.launch {
-            job?.join()
-            locked { followed.remove(id)?.let { keep(before = null, checked(change(it))) } }
+    private fun leave(id: String, job: Job?, change: (SavedWork) -> SavedWork) = later(id, job) {
+        locked {
+            followed.remove(id)?.let { keep(before = null, checked(change(it))) }
+            closing -= id
         }
     }
 
+    /** The app IDs of the new apps whose builds the user hasn't closed: each can still be installed under its ID (R11.2). */
+    suspend fun newIds(): Set<String> = locked {
+        (followed.values + left()).filter { it.closedAt == null && it.id !in closing }
+            .flatMapTo(mutableSetOf()) { work -> work.apps.filterNot { it.listed }.map { it.appId } }
+    }
+
     /**
-     * Brings the records in step with what Android has installed of the runs no screen follows. At every start of the
-     * process, also one without a screen, as the app can be open and ask for its settings (R11.9), and after every
+     * Brings the records in step with what Android has installed of the runs whose apps aren't being built. At every start
+     * of the process, also one without a screen, as the app can be open and ask for its settings (R11.9), and after every
      * install of a web app that Android reports: one can finish long after Shrimpl stopped waiting for it.
      */
-    suspend fun recover() = locked { left().forEach { keep(it, checked(it)) } }
+    suspend fun recover() = locked {
+        left().forEach { keep(it, checked(it)) }
+        followed.values.toList().forEach { follow(it, it) }
+    }
 
     /**
      * The oldest run of those that [which] takes, which ended before the user closed its end, with what came of each
-     * app; null when there is none. It is followed from now on, until [finish], or until [screen] has ended without that. What
-     * still waits of an install ends first ([com.valghora.shrimpl.backend.Backend.giveUp]), which can take a while.
+     * app; null when there is none. It is followed from now on, until [finish], or until [screen] has ended without that. An
+     * install that waits for the user is given up first, which can take a moment, and an app whose install goes on
+     * ([com.valghora.shrimpl.backend.Backend.giveUp]) is still being built.
      */
     suspend fun interrupted(screen: Job, which: (SavedWork) -> Boolean = { true }): SavedWork? {
         while (true) {
             // Followed before anything of it ends, so that another window doesn't take it too.
             val work = locked {
-                left().firstOrNull { !it.over && which(it) }?.also { found ->
+                left().firstOrNull { it.closedAt == null && which(it) }?.also { found ->
                     followed[found.id] = found
                     // Here, as the screen can end before it has heard of the run.
                     screen.invokeOnCompletion { release(found.id, job = null) }
                 }
             } ?: return null
             // Unlocked: a build that starts meanwhile doesn't wait for it.
-            coroutineScope { work.apps.filter { work.isStopped(it) }.forEach { launch { settle(it) } } }
+            val goingOn = coroutineScope {
+                work.apps.filter { work.isStopped(it) }.map { async { if (goesOn(it)) it.appId else null } }.awaitAll()
+            }
             val shown = locked {
-                val now = checked(followed.getValue(work.id)).let { all -> all.copy(apps = all.apps.map { if (all.isStopped(it)) stopped(it) else it }) }
+                val now = checked(followed.getValue(work.id)).let { all ->
+                    all.copy(
+                        apps = all.apps.map {
+                            when {
+                                !all.isStopped(it) -> it
+                                it.appId in goingOn -> it.copy(progress = Progress.BUILDING)
+                                else -> stopped(it)
+                            }
+                        },
+                    )
+                }
                 if (now.apps.isEmpty()) {
                     followed -= work.id
                     delete(work.id)
@@ -159,17 +228,21 @@ class WorkLog(
         }
     }
 
+    /** The run [id], which a screen follows, as it is now: its apps can have been installed or built again since. */
+    suspend fun current(id: String): SavedWork? = locked { followed[id] }
+
     /** The new images of each app of the run [work], for building it again; one that can't be read is left out. */
     suspend fun imagesOf(work: SavedWork): SavedImages = locked { work.apps.associate { it.appId to readImages(work.id, it.appId) } }
 
     /** Whether the end of this run's process or screen stopped [app]: a run of one app begins before its app does. */
     private fun SavedWork.isStopped(app: SavedApp) = app.progress == Progress.BUILDING || alone && app.progress == Progress.WAITING
 
-    /** Waits until Android is done with what it was asked about [app], whose build was stopped. */
-    private suspend fun settle(app: SavedApp): Unit = withContext(Dispatchers.IO) {
-        app.build?.let { backends.of(it.backend).giveUp(app.packageName) }
+    /** Whether [app], whose build was stopped, is being installed all the same; what waits for the user is given up. */
+    private suspend fun goesOn(app: SavedApp): Boolean = withContext(Dispatchers.IO) {
+        val goesOn = app.build?.let { backends.of(it.backend).giveUp(app.packageName) } == true
         // R11.7: an uninstall the user has just agreed to takes a moment.
         if (app.removeFirst) withTimeoutOrNull(UNINSTALL_MS) { while (InstalledApps.isInstalled(context, app.packageName)) delay(CHECK_MS) }
+        goesOn
     }
 
     /** An app whose build was stopped; one that Fix had uninstalled is gone (R11.7). */
@@ -184,15 +257,20 @@ class WorkLog(
     }
 
     /**
-     * [work] with the apps marked as done that turn out to be installed, whose records are saved. One whose record can't
-     * be saved stays as it is, so a later look finds it again.
+     * [work] with those of the apps [which] takes marked as done that turn out to be installed, whose records are saved, and
+     * added to [found]. One whose record can't be saved stays as it is, so a later look finds it again.
      */
-    private suspend fun checked(work: SavedWork): SavedWork = work.copy(
+    private suspend fun checked(
+        work: SavedWork,
+        found: MutableList<WebAppRecord> = mutableListOf(),
+        which: (SavedApp) -> Boolean = { true },
+    ): SavedWork = work.copy(
         apps = work.apps.map { app ->
             val build = app.build
-            if (build == null || !isInstalled(app)) return@map app
+            if (build == null || !which(app) || !isInstalled(app)) return@map app
             try {
-                if (build.isNews(store.get(app.appId))) install(build, readImages(work.id, app.appId))
+                val listed = store.get(app.appId)
+                found += if (listed == null || build.isNews(listed)) install(build, readImages(work.id, app.appId)) else listed
                 app.copy(progress = Progress.DONE, uninstalled = false, build = null)
             } catch (e: IOException) {
                 Log.w(TAG, "Can't save an app that was installed: ${e.message}")
@@ -202,12 +280,14 @@ class WorkLog(
     )
 
     /**
-     * Writes [work], which no screen follows, if it differs from [before]. Of one that is over only what can still turn
+     * Writes [work], which no screen follows, if it differs from [before]. Of one the user has closed only what can still turn
      * out to be installed is kept, for a day, and longer only what is installed and couldn't be saved; nothing left deletes it.
      */
     private fun keep(before: SavedWork?, work: SavedWork) {
-        val old = System.currentTimeMillis() - work.startedAt > OVER_MS
-        val apps = if (work.over) work.apps.filter { it.build?.canBeInstalled == true && (!old || isInstalled(it)) } else work.apps
+        val apps = work.closedAt?.let { closedAt ->
+            val old = System.currentTimeMillis() - closedAt > CLOSED_MS
+            work.apps.filter { it.build?.canBeInstalled == true && (!old || isInstalled(it)) }
+        } ?: work.apps
         if (apps.isEmpty()) return delete(work.id)
         val now = work.copy(apps = apps)
         if (now != before) orLog("write down a build") { write(now) }
@@ -221,11 +301,11 @@ class WorkLog(
         val file = AtomicFile(File(File(root, id), WORK))
         return try {
             SavedWork.decode(file.readFully().decodeToString())
-        } catch (e: FileNotFoundException) {
-            unreadable(id, e)
         } catch (e: IllegalArgumentException) {
             unreadable(id, e)
         } catch (e: IOException) {
+            // A FileNotFoundException can also mean that too many files are open, and the build is there.
+            if (e is FileNotFoundException && !file.baseFile.exists()) return unreadable(id, e)
             Log.w(TAG, "Skipping a saved build: ${e.message}")
             null
         }
@@ -277,8 +357,8 @@ class WorkLog(
         const val TAG = "WorkLog"
         const val WORK = "work.json"
 
-        /** How long a run that is over waits for an install that Android, Shizuku or Root may still finish. */
-        const val OVER_MS = 24 * 60 * 60 * 1000L
+        /** How long a run the user has closed waits for an install that Android, Shizuku or Root may still finish. */
+        const val CLOSED_MS = 24 * 60 * 60 * 1000L
 
         /** How long an uninstall the user has agreed to may take to show. */
         const val UNINSTALL_MS = 2_000L

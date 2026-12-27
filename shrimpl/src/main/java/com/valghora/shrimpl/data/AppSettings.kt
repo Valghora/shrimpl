@@ -123,10 +123,27 @@ class AppSettings(context: Context) {
         _keyNoticeDismissed.value = appIds
     }
 
-    /** The one-time "back up your key" prompt (R5.3) has been shown. */
-    var backupPromptShown: Boolean
-        get() = prefs.getBoolean(KEY_PROMPT_SHOWN, false)
-        set(value) = prefs.edit { putBoolean(KEY_PROMPT_SHOWN, value) }
+    private val _backupDue = MutableStateFlow(prefs.getBoolean(KEY_PROMPT_DUE, false))
+
+    /** Shrimpl has made its first web app, and the user hasn't answered yet whether to back up the signing key (R5.3). */
+    val backupDue: StateFlow<Boolean> = _backupDue.asStateFlow()
+
+    /** A new web app is in the list: asks for a backup of the key, unless there is one or the user has answered before. */
+    fun askForBackup() {
+        if (keyBackedUp.value || prefs.getBoolean(KEY_PROMPT_SHOWN, false)) return
+        setBackupDue(true)
+    }
+
+    /** The user has answered, so nothing asks again. */
+    fun setBackupAnswered() {
+        prefs.edit { putBoolean(KEY_PROMPT_SHOWN, true) }
+        setBackupDue(false)
+    }
+
+    private fun setBackupDue(due: Boolean) {
+        prefs.edit { putBoolean(KEY_PROMPT_DUE, due) }
+        _backupDue.value = due
+    }
 
     /** Saves the install method (R6.2). */
     fun setInstallMethod(method: InstallMethod) {
@@ -153,6 +170,7 @@ class AppSettings(context: Context) {
     fun setKeyBackedUp(backedUp: Boolean) {
         prefs.edit { putBoolean(KEY_BACKED_UP, backedUp) }
         _keyBackedUp.value = backedUp
+        if (backedUp) setBackupDue(false)
     }
 
     /** The version code whose Changelog last showed by itself after an update (R14.7), or null before the first. */
@@ -203,6 +221,7 @@ class AppSettings(context: Context) {
         const val KEY_BACKED_UP = "key_backed_up"
         const val KEY_NOTES_SEEN = "notes_seen"
         const val KEY_PROMPT_SHOWN = "backup_prompt_shown"
+        const val KEY_PROMPT_DUE = "backup_prompt_due"
         const val KEY_RECOVERY_DONE = "recovery_done"
         const val KEY_KEY_NOTICE_DISMISSED = "key_notice_dismissed"
     }

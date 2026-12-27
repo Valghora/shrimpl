@@ -34,6 +34,7 @@ import com.valghora.shrimpl.ui.common.ChangelogSheet
 import com.valghora.shrimpl.ui.common.LocalSharingScreen
 import com.valghora.shrimpl.ui.backup.BackupPage
 import com.valghora.shrimpl.ui.backup.BackupViewModel
+import com.valghora.shrimpl.ui.common.LocalBuildSheets
 import com.valghora.shrimpl.ui.common.LocalMessages
 import com.valghora.shrimpl.ui.common.LocalPageShortcuts
 import com.valghora.shrimpl.ui.common.PageShortcuts
@@ -100,6 +101,7 @@ class ShrimplActivity : ComponentActivity() {
                     LocalSharingScreen provides sharingScreen.value,
                     LocalMessages provides backup.messages,
                     LocalPageShortcuts provides shortcuts,
+                    LocalBuildSheets provides interrupted.sheets,
                 ) {
                     ShrimplNavigation(pages.receiveAsFlow(), onBackup = backup::start)
                     RebuildPage(rebuild, onLeave = { moveTaskToBack(true) })

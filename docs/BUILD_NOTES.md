@@ -102,8 +102,10 @@ verification metadata ("Dependency verification").
 - **An install session is active while Android works on it (2026-12-27, from the source of Android 16).** A committed session
   becomes inactive when Android asks the user, and active again once the user has agreed, which is the only sign of it: the
   app hears nothing until the install has ended. Abandoning a session in that time stops one that is still being verified,
-  so `SessionInstaller.giveUp` waits for an active one. Robolectric never changes `SessionInfo.active`:
-  its `setSessionActiveState` only tells listeners, so tests set the field.
+  so `SessionInstaller.giveUp` leaves an active one alone. Android's answers go to a receiver of the manifest, with the
+  session's number, so a new process of Shrimpl that registers for that number still hears how the install ends
+  (`SessionInstaller.goOn`). Robolectric never changes `SessionInfo.active` or `isCommitted`: its `setSessionActiveState`
+  only tells listeners, so tests set the fields. Its `commit` answers with a failure at once.
 - **Certificates in WebView (2026-12-26).** Without `onReceivedSslError`, WebView cancels a load whose certificate it can't
   confirm, as many routers and NAS devices have one: the page stays blank, and `onReceivedError` isn't called. After
   `proceed()`, the login page of a Verizon Fios router loaded.

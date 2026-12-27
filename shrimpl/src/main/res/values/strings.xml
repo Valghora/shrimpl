@@ -193,7 +193,7 @@
     <string name="batch_app_fix_failed">Fix failed</string>
     <string name="batch_app_uninstalled">Uninstalled, not rebuilt</string>
     <!-- Shrimpl's process ended while an app was being built (R11.13). -->
-    <string name="build_interrupted">Shrimpl closed before the build was done. Your choices are saved.</string>
+    <string name="build_interrupted">Shrimpl closed before the build was done. Your choices are saved until you close this.</string>
     <string name="build_title_failed">Something went wrong</string>
     <!-- Fix (R11.7) was cancelled once the app was uninstalled; build_uninstalled says the rest. -->
     <string name="build_title_not_fixed">App not fixed</string>

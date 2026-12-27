@@ -91,7 +91,6 @@ class InterruptedBuildsTest {
     fun theBackupQuestionOpensSettings() = FakeKeystore.use {
         interrupted()
         TestApps.installBuild(WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "", now = 0), 1)
-        TestApps.app.container.settings.backupPromptShown = false
         open {
             await("the question") { shown(R.string.backup_prompt_title) }
             assertTrue("nothing went wrong", !shown(R.string.build_title_failed))

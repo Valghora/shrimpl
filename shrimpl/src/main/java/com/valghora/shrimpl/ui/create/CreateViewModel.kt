@@ -23,14 +23,12 @@ import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.IconRecord
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** The configuration page (docs/SHRIMPL_SPEC.md R3): URL, discovery, review, create. */
 class CreateViewModel(private val container: AppContainer) : ViewModel() {
@@ -80,14 +78,16 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
 
     val build = BuildController(container, viewModelScope).apply { onInstalled = { backupReminder.created() } }
 
-    /** The app IDs of the installed web apps, also of those that aren't in the list (R11.2); read as the search ends. */
-    private var installedIds = emptySet<String>()
+    /** The app IDs besides the list's that are taken (R11.2); read as the search ends, and again as the app is created. */
+    private var otherIds = emptySet<String>()
 
-    private suspend fun readInstalledIds() {
-        installedIds = withContext(Dispatchers.IO) { container.installedIds() }
+    private suspend fun readOtherIds() {
+        otherIds = container.otherIds()
     }
 
-    private fun newId(name: String) = AppIds.unique(name, container.store.takenIds() + installedIds)
+    private fun takenIds() = container.store.takenIds() + otherIds
+
+    private fun newId(name: String) = AppIds.unique(name, takenIds())
 
     private var discovery: Job? = null
 
@@ -125,7 +125,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
                     pacer.shown()
                     _step.value = Step.Discovering(it)
                 }
-                readInstalledIds()
+                readOtherIds()
                 delay(pacer.remaining())
                 apply(found)
             } catch (e: SearchFailure) {
@@ -178,7 +178,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         _step.value = Step.Continuing
         discovery = viewModelScope.launch {
             val brand = container.discovery.simpleIcon(name)
-            readInstalledIds()
+            readOtherIds()
             val profile = Profile(
                 name = brand?.title ?: name,
                 appId = newId(brand?.title ?: name),
@@ -228,7 +228,12 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
     fun create(): Boolean {
         val draft = _draft.value ?: return false
         val profile = draft.form.result().profile ?: return false
-        build.start(BuildOrder.create(BuildRequest(profile, draft.icons, draft.newImages, existing = null, siteColors = draft.siteColors)))
+        viewModelScope.launch {
+            // Another window can have made an app of this name since the form opened.
+            readOtherIds()
+            val appId = if (profile.appId in takenIds()) newId(profile.name) else profile.appId
+            build.start(BuildOrder.create(BuildRequest(profile.copy(appId = appId), draft.icons, draft.newImages, existing = null, siteColors = draft.siteColors)))
+        }
         return true
     }
 

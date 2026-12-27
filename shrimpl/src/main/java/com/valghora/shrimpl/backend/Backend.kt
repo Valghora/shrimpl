@@ -4,6 +4,7 @@ import com.valghora.shrimpl.core.backend.AppResult
 import com.valghora.shrimpl.core.backend.BackendWork
 import com.valghora.shrimpl.core.backend.MIN_KEY_PASSWORD
 import com.valghora.shrimpl.core.backend.RemoveResult
+import com.valghora.shrimpl.core.backend.SavedApp
 import com.valghora.shrimpl.core.backend.WorkObserver
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -39,8 +40,8 @@ interface Backend {
     suspend fun run(work: BackendWork, observer: WorkObserver)
 
     /**
-     * Cancels the install or uninstall of [workId] that Android asks about (R6.5); [run] ends with what came of it. False
-     * when it asks nothing, so that cancelling [run]'s coroutine is what ends it.
+     * Cancels the install or uninstall of [workId] that Android asks about (R6.5), or that [goOn] waits for; [run] and
+     * [goOn] end with what came of it. False when there is none, so that cancelling [run]'s coroutine is what ends it.
      */
     fun cancel(workId: String): Boolean
 
@@ -48,10 +49,16 @@ interface Backend {
     suspend fun remove(packageName: String): RemoveResult
 
     /**
-     * Ends what an earlier process left of [packageName]'s install (R11.13): one that still waits for the user is given up,
-     * and one the user has agreed to goes on, which this waits for.
+     * Gives up what an earlier process or window left of [packageName]'s install (R11.13), so that it can't finish later
+     * unnoticed. True when Android is working on it: the user has agreed to it, so it goes on, and [goOn] waits for it.
      */
-    suspend fun giveUp(packageName: String)
+    suspend fun giveUp(packageName: String): Boolean
+
+    /**
+     * Waits for the install of [app] that goes on ([giveUp]), now as part of the work [workId], and returns how it ended.
+     * Null when that isn't known: it ended before anyone waited for it, or was given up.
+     */
+    suspend fun goOn(workId: String, app: SavedApp): AppResult?
 }
 
 /** The signing key of a [Backend] (docs/SHRIMPL_SPEC.md R5). All calls can be slow: off the main thread. */

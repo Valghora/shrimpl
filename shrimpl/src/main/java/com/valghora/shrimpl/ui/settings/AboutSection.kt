@@ -23,6 +23,7 @@ import com.valghora.shrimpl.ui.common.SettingsSection
 import com.valghora.shrimpl.ui.common.StatusButton
 import com.valghora.shrimpl.ui.common.SwitchItem
 import com.valghora.shrimpl.ui.common.Tone
+import com.valghora.shrimpl.ui.common.leftUnfinished
 import com.valghora.shrimpl.ui.common.rememberAskForNotifications
 import com.valghora.shrimpl.update.UpdateResult
 import com.valghora.shrimpl.update.UpdateStatus
@@ -98,7 +99,10 @@ private fun VersionItem(status: UpdateStatus, onCheck: () -> Unit, onUpdate: () 
     val result = status.result
     val available = (result as? UpdateResult.Available)?.release
     val neutral = BadgeColors(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+    // The install waits for an answer the user went away from, and Update brings the question back.
+    val waiting = status.work == UpdateWork.INSTALLING && status.asking && leftUnfinished()
     val (state, tone) = when {
+        waiting -> stringResource(R.string.step_waiting_for_you) to Tone.UPDATE
         status.work == UpdateWork.CHECKING -> stringResource(R.string.update_checking) to null
         status.work == UpdateWork.DOWNLOADING -> stringResource(R.string.update_downloading) to Tone.UPDATE
         status.work == UpdateWork.INSTALLING -> stringResource(R.string.update_installing) to Tone.UPDATE
@@ -127,7 +131,7 @@ private fun VersionItem(status: UpdateStatus, onCheck: () -> Unit, onUpdate: () 
                     else -> check
                 },
                 labels = listOf(check, update, retry),
-                busy = status.work != null,
+                busy = status.work != null && !waiting,
                 busyDescription = state,
                 container = container,
                 content = content,

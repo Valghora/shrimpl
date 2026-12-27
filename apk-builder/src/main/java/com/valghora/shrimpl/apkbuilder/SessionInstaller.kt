@@ -13,7 +13,12 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,8 +39,14 @@ class SessionInstaller(private val context: Context) : Installer {
 
     override fun needsUnknownSources() = !context.packageManager.canRequestPackageInstalls()
 
+    /** Where an install ends whose waiter is gone ([install]). */
+    private val leftBehind = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** The sessions that [goOn] waits for, by the work it does so for. */
+    private val goingOn = ConcurrentHashMap<String, Int>()
+
     /**
-     * Installs [apk] through a session (R6.1). A failure or a cancellation abandons the session and drops its waiter, so
+     * Installs [apk] through a session (R6.1). A failure or a cancellation drops the session's waiter and abandons it, so
      * nothing is left behind; failures come back as [InstallResult.Failure] (R6.2). An install the user has agreed to
      * goes on without its waiter, whose screen is gone then: Cancel comes through [cancel] (R11.13).
      */
@@ -63,8 +74,9 @@ class SessionInstaller(private val context: Context) : Installer {
             }
             return answer(asked, INSTALL_ANSWER_MS) { isInstalled(apk) }
         } catch (e: CancellationException) {
-            if (!isApproved(sessionId)) abandon(sessionId)
             InstallStatusReceiver.finish(sessionRequest(sessionId), InstallResult.Cancelled)
+            // The user can have selected Install just now, which Android takes a moment to act on.
+            if (sessionInfo(sessionId)?.isCommitted == true) leftBehind.launch { ends(sessionId) } else abandon(sessionId)
             throw e
         } catch (e: Exception) {
             // IOException from the copy, SecurityException or IllegalStateException from the session calls.
@@ -76,37 +88,81 @@ class SessionInstaller(private val context: Context) : Installer {
     }
 
     /**
-     * Gives up the installs of [packageName] that an earlier process left waiting (R11.13), so none can finish later
-     * unnoticed. One the user has agreed to isn't given up: Android is reading, verifying or installing it, and this
-     * returns once that has ended, or when it takes unusually long.
+     * Gives up the installs of [packageName] that an earlier process or window left waiting (R11.13), so none can finish
+     * later unnoticed. True when the user has agreed to one: Android is reading, verifying or installing it, and [goOn]
+     * waits for it.
      */
-    suspend fun giveUp(packageName: String): Unit = withContext(Dispatchers.IO) {
-        sessions.mySessions.filter { it.appPackageName == packageName }.map { it.sessionId }.forEach { launch { giveUp(it) } }
+    suspend fun giveUp(packageName: String): Boolean = withContext(Dispatchers.IO) {
+        sessions.mySessions.filter { it.appPackageName == packageName }.map { async { !endUnanswered(it.sessionId) } }.awaitAll().any { it }
     }
 
     /**
-     * Android calls a session active while it works on it, and inactive while its question is open. It becomes active
-     * again a moment after the user has agreed, which is what brings Shrimpl back, so an inactive one is watched for a while.
+     * Waits for the install of [packageName] that Android is working on, now for [work], and returns how it ended; null
+     * when nobody heard how. Android can still ask the user something, which [questions] then has.
      */
-    private suspend fun giveUp(sessionId: Int) {
-        withTimeoutOrNull(APPROVED_INSTALL_MS) {
-            var idle = 0L
-            while (idle < UNANSWERED_MS) {
-                val session = sessions.getSessionInfo(sessionId) ?: return@withTimeoutOrNull
-                if (!session.isCommitted) break
-                if (session.isActive) idle = 0 else idle += SESSION_CHECK_MS
-                delay(SESSION_CHECK_MS)
+    suspend fun goOn(packageName: String, work: String): InstallResult? {
+        val sessionId = withContext(Dispatchers.IO) {
+            sessions.mySessions.lastOrNull { it.appPackageName == packageName && it.isCommitted }?.sessionId
+        } ?: return null
+        val asked = InstallStatusReceiver.register(sessionRequest(sessionId), work)
+        goingOn[work] = sessionId
+        try {
+            return coroutineScope {
+                // Android drops a session at about the time it says how it went.
+                val ended = async {
+                    withContext(Dispatchers.IO) { ends(sessionId) }
+                    withTimeoutOrNull(LAST_WORD_MS) { asked.result.await() }
+                }
+                select {
+                    asked.result.onAwait { it }
+                    ended.onAwait { it }
+                    asked.cancelled.onAwait { withTimeoutOrNull(INSTALL_ANSWER_MS) { ended.await() } ?: InstallResult.Cancelled }
+                }.also { ended.cancel() }
             }
-            abandon(sessionId)
-            while (sessions.getSessionInfo(sessionId) != null) delay(SESSION_CHECK_MS)
+        } finally {
+            goingOn -= work
+            InstallStatusReceiver.finish(asked.id, InstallResult.Cancelled)
         }
+    }
+
+    /** Whether [goOn] waits for an install for [work]. */
+    fun isGoingOn(work: String): Boolean = goingOn.containsKey(work)
+
+    /** The user no longer wants the install that [goOn] waits for, for [work]; it ends with what came of it, as in [cancel]. */
+    fun cancelGoingOn(work: String) {
+        val sessionId = goingOn[work] ?: return
+        InstallStatusReceiver.cancel(sessionRequest(sessionId))
+        abandon(sessionId)
+    }
+
+    /** Returns once the install in [sessionId] has ended, or was given up as nobody answered Android's question. */
+    private suspend fun ends(sessionId: Int) {
+        while (!endUnanswered(sessionId)) delay(SESSION_CHECK_MS)
+    }
+
+    /**
+     * Abandons [sessionId], unless Android is working on it; whether it is over then. Android calls a session active while
+     * it works on it, and inactive while its question is open. It becomes active again a moment after the user has agreed,
+     * which is what brings Shrimpl back, so an inactive one is watched for a while. A question that this process can
+     * still show isn't unanswered.
+     */
+    private suspend fun endUnanswered(sessionId: Int): Boolean {
+        var idle = 0L
+        while (idle < UNANSWERED_MS) {
+            val session = sessionInfo(sessionId) ?: return true
+            if (!session.isCommitted) break
+            if (session.isActive || questions.value.any { it.sessionId == sessionId }) return false
+            delay(SESSION_CHECK_MS)
+            idle += SESSION_CHECK_MS
+        }
+        abandon(sessionId)
+        withTimeoutOrNull(INSTALL_ANSWER_MS) { while (sessionInfo(sessionId) != null) delay(SESSION_CHECK_MS) }
+        return true
     }
 
     private val sessions get() = context.packageManager.packageInstaller
 
-    /** Whether the user has agreed to the install in [sessionId]: Android asked, and is working on it again. */
-    private fun isApproved(sessionId: Int): Boolean =
-        InstallStatusReceiver.waiting.value.any { it.id == sessionRequest(sessionId) } && sessions.getSessionInfo(sessionId)?.isActive == true
+    private fun sessionInfo(sessionId: Int) = if (sessionId == NO_SESSION) null else sessions.getSessionInfo(sessionId)
 
     private fun abandon(sessionId: Int) {
         if (sessionId == NO_SESSION) return
@@ -215,8 +271,8 @@ private const val SESSION_CHECK_MS = 100L
 /** How long a session is inactive before its question counts as unanswered: Android takes a moment to go on after Install. */
 private const val UNANSWERED_MS = 2_000L
 
-/** How long to wait for an install the user agreed to: verifying it can take many seconds, and nobody sees why Shrimpl waits. */
-private const val APPROVED_INSTALL_MS = 60_000L
+/** How long after a session is gone Android's word on it can still come. */
+private const val LAST_WORD_MS = 2_000L
 
 /**
  * Receives PackageInstaller results (not exported). A confirmation request starts the system dialog;

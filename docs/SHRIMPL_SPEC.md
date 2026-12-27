@@ -686,9 +686,10 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   included in Shrimpl.
   - Shrimpl's pages, and its records, know only the `Backend` interface: it does a piece of work for one or
     several apps and says how each goes, uninstalls an app, and holds the signing key (R5). Shrimpl draws the
-    icons, keeps the records and works out from the device what is installed. Outside the packages `backend` and
-    `store`, and the standard build's `install` and `update`, nothing in Shrimpl names a class of the builder's or
-    reaches one through the container (`scripts/check_rules.sh`).
+    icons, keeps the records and works out from the device what is installed. Settings chooses among the install
+    methods (R6.2) through `InstallMethods`. The container keeps the installers themselves to itself. Outside it, the
+    packages `backend` and `store`, and the standard build's `install` and `update`, nothing in Shrimpl names a class
+    of the builder's, or one of `backend` that leads to them (`scripts/check_rules.sh`).
   - A backend may ask for an app before the one before it has ended. For each it asks first and says how it ended
     last, once.
   - A web app's record names its backend (R11.1), which builds it again and uninstalls it. One saved before
@@ -708,8 +709,9 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   asks for confirmation when apps exist and the imported key differs (they could no longer be
   updated). A message (R1.7) says what came of either in a fixed sentence, whatever Android's
   reason, which goes to the log.
-- R5.3 After the first app is created without a backup, a one-time prompt explains why to back up,
-  with "Back up now" and "Not now". So it does after one that Android installed without Shrimpl (R11.13).
+- R5.3 After the first app is created without a backup, a prompt explains why to back up, with "Back up now" and
+  "Not now". So it does after one that Android installed without Shrimpl (R11.13). It comes once: a window that
+  opens shows it again only as long as nobody has answered or closed it, as when Shrimpl ended before that.
 - R5.4 Settings shows the signing key's SHA-256 fingerprint (its certificate's), with a copy button. On screen
   the key and its certificate are both "signing key".
 
@@ -892,7 +894,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   Older profiles and records are upgraded when read.
 - R11.2 The app ID comes from the name (lowercase letters and digits, starting with a letter),
   deduplicated with a numeric suffix, and is fixed at creation. The IDs of installed web apps that aren't in the
-  list are taken too: the new app would otherwise replace one, or be refused for its key.
+  list are taken too: the new app would otherwise replace one, or be refused for its key. So are those of new apps
+  whose builds the user hasn't closed, which Try again can still install (R11.13).
 - R11.3 A rebuild's number is one more than the record's or the installed copy's version code, whichever is
   higher, as another Shrimpl can have built the app since and Android refuses an older one; a failed
   install doesn't use one up. A live setting (R11.10) changed while the app is rebuilt keeps its newer value.
@@ -1006,7 +1009,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     page offers Open instead.
   - The page asked for survives recreation and Shrimpl's process ending. A build doesn't, and the page then shows
     how it ended (R11.13), or asks again when there was none. Until it knows, it shows nothing. A page the app opens
-    anew always asks.
+    anew always asks, also when Shrimpl finds out only then how an earlier build ended.
   - **Edit page:** for the icon, in General, and for the custom header color, in Page with its
     dialog open. Unsaved edits on an edit page of the same app stay, and Back goes to the
     categories.
@@ -1091,19 +1094,25 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     an update they match already.
   - An install can also finish after its build has ended: Shizuku, Root or Android can stop answering and go on. So what
     of a closed run can still turn out to be installed is kept for a day, and one that is installed but couldn't be
-    saved, as when storage is full, until it is.
+    saved, as when storage is full, until it is. The day begins as the user closes the end, however long the build took.
+    A build sheet that says that an app failed corrects itself when Android installs the app after all.
   - When a window opens, Shrimpl first gives up the installs that nobody has answered, so that none can finish later
-    unnoticed. One the user has agreed to goes on, and Shrimpl waits for it, up to a minute. Then the build sheet
-    (R3.4) shows how each run ended, one after another, as it would have: an app that isn't installed wasn't built,
-    "Shrimpl closed before the build was done. Your choices are saved.", one that Fix (R11.7) had uninstalled says that
-    it is uninstalled, and the apps whose turn hadn't come wait. Try again builds what is left, with the live settings
-    changed since. Close forgets it. A run whose apps are all installed shows nothing. A rebuild asked for by a web app
-    (R11.11) shows its end on its own page, and other runs wait until that page is closed. With several windows, each
-    run shows in one.
-  - A build cancelled during its install (R6.5) counts as cancelled at once, also when Shrimpl ends before Android's
-    last word, and shows nothing more.
-  - Storage that fails, as when it is full, never keeps Shrimpl from starting or from showing how a build ended. What a
-    failed write left behind, or what an entry can't be read from, is deleted.
+    unnoticed. Then the build sheet (R3.4) shows how each run ended, one after another, as it would have: an app that
+    isn't installed wasn't built, "Shrimpl closed before the build was done. Your choices are saved until you close
+    this.", one that Fix (R11.7) had uninstalled says that it is uninstalled, and the apps whose turn hadn't come wait.
+    Try again builds what is left, with the live settings changed since. Close forgets it. A run whose apps are all
+    installed shows nothing.
+  - An install the user has agreed to goes on without Shrimpl, also when the window is closed just as Install is
+    selected. The build sheet then shows it at Installing, for as long as Android takes, and the build ends as
+    any other: installed, or with what Android says went wrong. Nothing of Android's is open that could cancel it, so
+    Cancel is there from the start (R6.5). Android can still ask something, which shows as in R6.5.
+  - A run waits for its turn until no other build sheet is open in the window. A rebuild asked for by a web app (R11.11)
+    shows its end on its own page, and other runs wait until that page is closed. With several windows, each run shows
+    in one.
+  - A build cancelled during its install (R6.5) counts as cancelled at once, also when Shrimpl ends before the last word
+    of Android, Shizuku or Root, and shows nothing more.
+  - Storage that fails, as when it is full, never keeps Shrimpl from starting or from showing how a build ended. Saved
+    builds that can't be read are deleted. One that only can't be opened at the moment stays.
 
 ## R12 Repository, CI and releases
 
@@ -1277,6 +1286,7 @@ the standard build does (R12.8); Google Play updates its build.
     | no newer release | "Up to date" | green | Check |
     | a newer release | "Update available on GitHub" | blue | Update |
     | downloading, installing | "Downloading…", "Installing…" | blue | spinner |
+    | the install waits for the user (R14.6) | "Waiting for you" | blue | Update (opens Android's question again) |
     | the check failed | "Update check failed" | red | Retry (checks again) |
     | the update failed | "Update failed" | red | Retry (updates again) |
 
@@ -1303,7 +1313,9 @@ the standard build does (R12.8); Google Play updates its build.
   (R6) only when its SHA-256 matches, and Android refuses an APK not signed with Shrimpl's key. The APK
   streams to a file, up to 256 MiB (the release answer and checksum file up to 1 MiB); a larger one
   fails as a download failure and leaves nothing behind. A check or an update that starts while one runs
-  does nothing. Debug builds, signed with another key, refuse with "Debug builds can't install a
+  does nothing, except while Android asks about the install: Update, in Settings or on My Apps, then opens its
+  question again. The user, or another question of Android's (R6.5), can have closed it, and it counts as left
+  unfinished as in R6.5. Debug builds, signed with another key, refuse with "Debug builds can't install a
   release. Install the release APK from GitHub instead."
 - R14.7 Changelog: the releases of `CHANGELOG.md` (bundled into the APK at build time), titled
   "Changelog", with Done. A bottom sheet, where Done floats at the bottom end over the notes, which
