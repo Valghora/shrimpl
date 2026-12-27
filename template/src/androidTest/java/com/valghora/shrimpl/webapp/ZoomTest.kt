@@ -9,6 +9,8 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.runtime.R
+import com.valghora.shrimpl.runtime.SessionPrefs
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import org.junit.Assert.assertTrue
@@ -63,10 +65,10 @@ class ZoomTest {
         else -> null
     }
 
-    private fun percent(zoom: Int) = context.getString(R.string.option_zoom_percent, zoom)
+    private fun percent(zoom: Int) = context.getString(R.string.site_option_zoom_percent, zoom)
 
     private fun tapZoomIn() {
-        requireNotNull(device.wait(Until.findObject(By.desc(context.getString(R.string.shortcut_zoom_in))), 10_000)) { "no Zoom in button" }.click()
+        requireNotNull(device.wait(Until.findObject(By.desc(context.getString(R.string.site_shortcut_zoom_in))), 10_000)) { "no Zoom in button" }.click()
     }
 
     /** Waits for the page's layout width to be [expected] CSS pixels, give or take rounding. */

@@ -12,6 +12,8 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.google.android.material.shape.MaterialShapeDrawable
+import com.valghora.shrimpl.runtime.R
+import com.valghora.shrimpl.runtime.SessionPrefs
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,7 +29,7 @@ class OptionsHintTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val context = instrumentation.targetContext
 
-    private val hint = By.textContains(context.getString(R.string.options_hint))
+    private val hint = By.textContains(context.getString(R.string.site_options_hint))
 
     @Test
     fun dismissEndsTheHintForGood() {
@@ -36,7 +38,7 @@ class OptionsHintTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 answerPermissionPrompt("^allow$", 5_000)
                 assertTrue("the hint didn't show after the page loaded", device.wait(Until.hasObject(hint), 30_000))
-                tapText(context.getString(R.string.action_dismiss))
+                tapText(context.getString(R.string.site_action_dismiss))
                 assertTrue("the hint stayed", device.wait(Until.gone(hint), 10_000))
                 assertTrue("Dismiss didn't count", SessionPrefs(context).optionsHintSeen)
             }
@@ -53,7 +55,7 @@ class OptionsHintTest {
         SessionPrefs(context).optionsHintSeen = false
         try {
             lateinit var scenario: ActivityScenario<MainActivity>
-            awaitSaid(context.getString(R.string.options_hint)) {
+            awaitSaid(context.getString(R.string.site_options_hint)) {
                 scenario = ActivityScenario.launch(MainActivity::class.java)
                 answerPermissionPrompt("^allow$", 5_000)
             }
@@ -98,7 +100,7 @@ class OptionsHintTest {
                     fun isDark(): Boolean? {
                         var card: Int? = null
                         scenario.onActivity { activity ->
-                            val words = (activity.window.decorView as ViewGroup).descendants.firstOrNull { it is TextView && context.getString(R.string.options_hint) in it.text }
+                            val words = (activity.window.decorView as ViewGroup).descendants.firstOrNull { it is TextView && context.getString(R.string.site_options_hint) in it.text }
                             card = ((words?.parent as? View)?.background as? MaterialShapeDrawable)?.fillColor?.defaultColor
                         }
                         return card?.let { ColorUtils.calculateLuminance(it) < 0.5 }

@@ -4,6 +4,7 @@ import android.Manifest
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.valghora.shrimpl.runtime.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -45,8 +46,8 @@ class PagePermissionsTest {
 
             // 2. After one "Don't allow", the template explains first; Continue brings Android's prompt back.
             page.askForMicrophone()
-            assertTrue("the template didn't explain first", awaitText(context.getString(R.string.permission_title_microphone)))
-            tapText(context.getString(R.string.action_continue))
+            assertTrue("the template didn't explain first", awaitText(context.getString(R.string.site_permission_title_microphone)))
+            tapText(context.getString(R.string.site_action_continue))
             assertTrue("Android didn't ask again after Continue", answerPermissionPrompt("^don.t allow$"))
             assertEquals("error:NotAllowedError", page.microphoneAnswer())
 
@@ -55,7 +56,7 @@ class PagePermissionsTest {
             assertEquals("error:NotAllowedError", page.microphoneAnswer())
             assertTrue(
                 "no message said the microphone is off",
-                awaitText(context.getString(R.string.permission_off_microphone)),
+                awaitText(context.getString(R.string.site_permission_off_microphone)),
             )
         }
     }

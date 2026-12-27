@@ -1,0 +1,271 @@
+package com.valghora.shrimpl.runtime
+
+import android.Manifest
+import android.app.Activity
+import android.app.NotificationManager
+import android.service.notification.StatusBarNotification
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import com.valghora.shrimpl.core.PageTimers
+import com.valghora.shrimpl.core.WakeEvent
+import com.valghora.shrimpl.core.AdBlocking
+import com.valghora.shrimpl.core.profile.Profile
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import org.json.JSONObject
+import org.json.JSONTokener
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Two sites in one process, at the same address, so that only their sessions keep them apart (docs/TEMPLATE_SPEC.md
+ * T1.4): what one saves, blocks or is told never reaches the other.
+ */
+@RunWith(AndroidJUnit4::class)
+class TwoSitesTest {
+    @get:Rule
+    val notificationsAllowed: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext.applicationContext
+    private val notifications = context.getSystemService(NotificationManager::class.java)
+    private val lists = File(context.noBackupFilesDir, "adblock")
+    private val pages = TestPages()
+
+    /** Keys no earlier test had, as a WebView profile keeps its data. */
+    private val run = System.nanoTime()
+    private val mail = "mail$run"
+    private val chat = "chat$run"
+
+    @Before
+    fun openBoth() {
+        assertTrue("this WebView can't keep sites apart", ProfileStorage.supported)
+        notifications.cancelAll()
+        lists.mkdirs()
+        File(lists, "easylist.txt").writeText("! Title: test\n/banner.js\n")
+        File(lists, "easylist.version").writeText("1")
+        val shared = BlockLists(context)
+        val timers = PageTimers(WebView::pauseTimers, WebView::resumeTimers)
+        // One site blocks ads, and the app keeps the local network from the other.
+        TestSites.add(context, mail, profile("Mail", AdBlocking.ADS), shared, timers)
+        TestSites.add(context, chat, profile("Chat", AdBlocking.OFF), shared, timers, refused = setOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
+        for (key in listOf(mail, chat)) {
+            bringToFront(key)
+            awaitUntil("the page of $key") { js(key, "document.title") == "test" }
+        }
+    }
+
+    @After
+    fun closeBoth() {
+        instrumentation.runOnMainSync { windows().forEach(Activity::finishAndRemoveTask) }
+        awaitUntil("the windows to close") { windows().isEmpty() }
+        pages.close()
+        notifications.cancelAll()
+        lists.deleteRecursively()
+        TestSites.sessions.clear()
+    }
+
+    private fun profile(name: String, adBlocking: AdBlocking) = Profile(
+        name = name,
+        appId = "site",
+        startUrl = "${pages.address}/",
+        internalDomains = listOf("localhost", "example.com"),
+        iconBackground = "#607D8B",
+        adBlocking = adBlocking,
+    )
+
+    /** Cookies, storage, databases, caches and service workers (T1.4), in the windows and in a window a page opens (T6.6). */
+    @Test
+    fun whatOneSiteSavesTheOtherNeverSees() {
+        assertEquals("saved", runAsync(mail, SAVE))
+        assertEquals("cookie=1 local=1 database=1 cache=1 worker=1", runAsync(mail, FIND))
+        assertEquals("cookie=0 local=0 database=0 cache=0 worker=0", runAsync(chat, FIND))
+
+        assertEquals("a window mail opened isn't mail's", "found=1 local=1", runAsync(mail, OPEN))
+        assertEquals("a window chat opened isn't chat's", "local=null", runAsync(chat, OPEN))
+    }
+
+    /** The HTTP cache: the server counts how often it is asked for something a site may keep for an hour (T1.4). */
+    @Test
+    fun eachSiteHasItsOwnHttpCache() {
+        val counted = "window.__r = await (await fetch('/counted')).text();"
+        assertEquals("1", runAsync(mail, counted))
+        assertEquals("mail didn't cache it", "1", runAsync(mail, counted))
+        assertEquals("chat got mail's copy", "2", runAsync(chat, counted))
+    }
+
+    /** Ad blocking (T6.19) and the local network, for what a page asks for and what its service worker does (T1.4). */
+    @Test
+    fun eachSiteBlocksWhatItsOwnSettingsSay() {
+        fun fetched(key: String, url: String) = runAsync(key, "const r = await fetch('$url', { cache: 'no-store' }); window.__r = r.status + ' ' + r.statusText;")
+        fun fetchedByWorker(key: String, url: String) = runAsync(key, WORKER_FETCH.replace("URL", url))
+        awaitUntil("mail's filter") { fetched(mail, "/banner.js") == "403 Blocked" }
+        assertEquals("200 OK", fetched(mail, "/other.js"))
+        assertEquals("chat blocks nothing", "200 OK", fetched(chat, "/banner.js"))
+        assertEquals("403 Blocked", fetchedByWorker(mail, "/banner.js"))
+        assertEquals("chat's service worker blocks nothing", "200 OK", fetchedByWorker(chat, "/banner.js"))
+
+        // The same server under another name, which is a device at home to a page of localhost.
+        val home = pages.address.replace("localhost", "127.0.0.1")
+        val ask = "const r = await fetch('$home/x', { cache: 'no-store', mode: 'no-cors' }).then(r => r.type, () => 'failed'); window.__r = r;"
+        val answered = pages.askedFor("/x") { runAsync(mail, ask) }
+        assertEquals("mail may reach it", 1, answered)
+        assertEquals("chat reached a device it may not", 0, pages.askedFor("/x") { runAsync(chat, ask) })
+    }
+
+    /** T8.3: one window's sleep pauses its page alone, and a window that wakes gets its timers back. */
+    @Test
+    fun aSleepingWindowLeavesTheOthersTimersRunning() {
+        val tick = "await new Promise(done => setTimeout(done, 100)); window.__r = 'ticked';"
+        signal(mail, WakeEvent.SLEEP)
+        assertEquals("ticked", runAsync(chat, tick))
+        signal(chat, WakeEvent.SLEEP)
+        signal(mail, WakeEvent.WAKE)
+        assertEquals("ticked", runAsync(mail, tick))
+    }
+
+    /** T7.4: a page's notification is its site's own, also with a tag the other uses, and a tap brings back that site's window. */
+    @Test
+    fun aNotificationIsItsSitesAndItsTapOpensThatSite() {
+        for (key in listOf(mail, chat)) {
+            bringToFront(key)
+            onWebView(key) { it.loadDataWithBaseURL("https://example.com", "<title>notifying</title>", "text/html", "utf-8", null) }
+            awaitUntil("the page of $key that notifies") { js(key, "document.title + typeof window.AndroidNotify") == "notifyingobject" }
+            js(key, "new Notification('Hello', { tag: 'same' }); 0")
+        }
+        fun of(key: String): StatusBarNotification? = notifications.activeNotifications.firstOrNull { it.tag == key }
+        awaitUntil("both notifications") { of(mail) != null && of(chat) != null }
+        assertEquals("one took the other's place", of(mail)?.id, of(chat)?.id)
+        assertNotEquals(of(mail)?.notification?.channelId, of(chat)?.notification?.channelId)
+        assertEquals("Mail", notifications.getNotificationChannelGroup(notifications.getNotificationChannel(of(mail)?.notification?.channelId).group).name)
+
+        assertEquals("chat's window is in front", chat, inFront())
+        requireNotNull(of(mail)?.notification?.contentIntent).send()
+        awaitUntil("mail's window in front") { inFront() == mail }
+        assertEquals("the tap opened another window", 2, windows().size)
+    }
+
+    // ----- Driving two windows, which ActivityScenario can't -----
+
+    private fun windows(): List<TestSiteActivity> {
+        var found = emptyList<TestSiteActivity>()
+        val look = {
+            val monitor = ActivityLifecycleMonitorRegistry.getInstance()
+            found = Stage.entries.filter { it != Stage.DESTROYED }.flatMap(monitor::getActivitiesInStage).filterIsInstance<TestSiteActivity>().distinct()
+        }
+        if (Thread.currentThread() == context.mainLooper.thread) look() else instrumentation.runOnMainSync(look)
+        return found
+    }
+
+    private fun window(key: String): TestSiteActivity? = windows().firstOrNull { TestSiteActivity.key(it) == key }
+
+    private fun inFront(): String? {
+        var key: String? = null
+        instrumentation.runOnMainSync {
+            key = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).filterIsInstance<TestSiteActivity>().firstOrNull()?.let(TestSiteActivity::key)
+        }
+        return key
+    }
+
+    /** Opens the window of [key], or brings back the one there is: Android pauses the page of a window behind another. */
+    private fun bringToFront(key: String) {
+        if (inFront() == key) return
+        context.startActivity(TestSites.sessions.getValue(key).host.windowIntent(another = false))
+        awaitUntil("the window of $key in front") { inFront() == key }
+    }
+
+    private fun onWebView(key: String, use: (WebView) -> Unit) {
+        val window = checkNotNull(window(key)) { "$key has no window" }
+        instrumentation.runOnMainSync { use(checkNotNull(findWebView(window.window.decorView)) { "$key's window has no page" }) }
+    }
+
+    private fun findWebView(view: View): WebView? = when (view) {
+        is WebView -> view
+        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { findWebView(view.getChildAt(it)) }
+        else -> null
+    }
+
+    /** Tells the window of [key] that its workspace sleeps or wakes, through reflection, as only the device's state does it in the app. */
+    private fun signal(key: String, event: WakeEvent) {
+        val window = checkNotNull(window(key))
+        instrumentation.runOnMainSync {
+            SiteActivity::class.java.getDeclaredMethod("onWakeEvent", WakeEvent::class.java).apply { isAccessible = true }.invoke(window, event)
+        }
+    }
+
+    /** The value of [script] in the page of [key] as text, or null when WebView never answers. */
+    private fun js(key: String, script: String): String? {
+        val answered = CountDownLatch(1)
+        var raw: String? = null
+        onWebView(key) { view -> view.evaluateJavascript(script) { raw = it; answered.countDown() } }
+        if (!answered.await(5, TimeUnit.SECONDS)) return null
+        return JSONTokener(raw ?: "null").nextValue().takeIf { it != JSONObject.NULL }?.toString()
+    }
+
+    /** What the async [body] put in `window.__r` in the page of [key], or its error. */
+    private fun runAsync(key: String, body: String): String {
+        bringToFront(key)
+        js(key, "window.__r = undefined; (async () => { try { $body } catch (e) { window.__r = 'error:' + e.name + ':' + e.message; } })(); 0")
+        // Read without a timer of the page's: they are what one test stops.
+        awaitUntil("$key's script to finish: $body") { js(key, "window.__r !== undefined") == "true" }
+        return js(key, "window.__r").orEmpty()
+    }
+
+    private fun awaitUntil(what: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 30_000
+        while (!condition()) {
+            if (System.currentTimeMillis() > deadline) throw AssertionError("Timed out waiting for $what")
+            Thread.sleep(100)
+        }
+    }
+
+    private companion object {
+        const val SAVE = """
+document.cookie = 'saved=1; max-age=3600';
+localStorage.setItem('saved', '1');
+await new Promise((done, failed) => {
+  const open = indexedDB.open('saved', 1);
+  open.onsuccess = () => { open.result.close(); done(); };
+  open.onerror = failed;
+});
+await (await caches.open('saved')).put('/kept', new Response('kept'));
+await navigator.serviceWorker.register('/sw.js');
+await navigator.serviceWorker.ready;
+window.__r = 'saved';
+"""
+        const val FIND = """
+window.__r = 'cookie=' + (document.cookie.includes('saved=1') ? 1 : 0) + ' local=' + localStorage.length +
+  ' database=' + (await indexedDB.databases()).length + ' cache=' + (await caches.keys()).length +
+  ' worker=' + (await navigator.serviceWorker.getRegistrations()).length;
+"""
+
+        /** What a window the page opens at the same address finds, read from the opener, which only its own storage allows. */
+        const val OPEN = """
+const opened = window.open('/opened');
+while (opened.location.pathname !== '/opened' || opened.document.readyState !== 'complete') await new Promise(done => setTimeout(done, 50));
+window.__r = (opened.document.cookie.includes('saved=1') ? 'found=1 ' : '') + 'local=' + opened.localStorage.getItem('saved');
+opened.close();
+"""
+        const val WORKER_FETCH = """
+await navigator.serviceWorker.register('/sw.js');
+await navigator.serviceWorker.ready;
+if (!navigator.serviceWorker.controller) await new Promise(done => navigator.serviceWorker.addEventListener('controllerchange', done, { once: true }));
+const said = new Promise(done => navigator.serviceWorker.addEventListener('message', e => done(e.data), { once: true }));
+navigator.serviceWorker.controller.postMessage('URL');
+window.__r = await said;
+"""
+    }
+}

@@ -28,5 +28,6 @@ rootProject.name = "shrimpl"
 include(":core")
 include(":core-apk")
 include(":apk-builder")
+include(":webapp-runtime")
 include(":template")
 include(":shrimpl")

@@ -164,6 +164,8 @@ class ShrimplApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        // Android creates the application in each of the app's processes; Shrimpl's own work is the main one's alone (R4.7).
+        if (getProcessName() != packageName) return
         container.recoverWork()
         container.scheduleUpdateChecks()
         container.watchFilterLists()

@@ -7,6 +7,8 @@ import androidx.core.net.toUri
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.valghora.shrimpl.runtime.R
+import com.valghora.shrimpl.runtime.SiteActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,14 +35,14 @@ class LocalNetworkTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 if (asksForNotifications) assertTrue("Android didn't ask for notifications", answerPermissionPrompt("^allow$"))
                 assertTrue("Android didn't ask for the local network", answerPermissionPrompt("^don.t allow$", 20_000))
-                val off = context.getString(R.string.permission_off_local_network)
+                val off = context.getString(R.string.site_permission_off_local_network)
                 assertTrue("no message said the local network is off", awaitText(off))
                 val page = PageDriver(scenario)
                 page.awaitJs("$ERROR.includes('$BLOCKED')", "the page's own error to stay")
 
                 page.reload()
-                assertTrue("the app didn't explain first", awaitText(context.getString(R.string.permission_title_local_network)))
-                tapText(context.getString(R.string.action_continue))
+                assertTrue("the app didn't explain first", awaitText(context.getString(R.string.site_permission_title_local_network)))
+                tapText(context.getString(R.string.site_action_continue))
                 assertTrue("Android didn't ask again after Continue", answerPermissionPrompt("^allow$"))
                 page.awaitJs("$ERROR.includes('ERR_') && !$ERROR.includes('$BLOCKED')", "the page to load again and reach the device", 30_000)
 
@@ -50,7 +52,7 @@ class LocalNetworkTest {
                 // The same error again, though the network is allowed: the app loaded the page again once, and leaves it now.
                 page.js("window.stays = true")
                 scenario.onActivity { activity ->
-                    MainActivity::class.java.getDeclaredMethod("askForLocalNetwork", Uri::class.java).apply { isAccessible = true }
+                    SiteActivity::class.java.getDeclaredMethod("askForLocalNetwork", Uri::class.java).apply { isAccessible = true }
                         .invoke(activity, "https://10.0.2.2:5037/".toUri())
                 }
                 Thread.sleep(3_000)

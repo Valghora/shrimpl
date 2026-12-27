@@ -13,6 +13,8 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.runtime.R
+import com.valghora.shrimpl.runtime.SessionPrefs
 import java.util.regex.Pattern
 import org.junit.Assert.assertTrue
 
@@ -77,7 +79,7 @@ fun openAppOptions(scenario: ActivityScenario<MainActivity>) {
     val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
     instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COMMA, 0, meta))
     instrumentation.sendKeySync(KeyEvent(now, now + 50, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_COMMA, 0, meta))
-    assertTrue("Ctrl+, didn't open App options", UiDevice.getInstance(instrumentation).wait(Until.hasObject(optionRow(instrumentation.targetContext.getString(R.string.option_dark_mode))), 10_000) == true)
+    assertTrue("Ctrl+, didn't open App options", UiDevice.getInstance(instrumentation).wait(Until.hasObject(optionRow(instrumentation.targetContext.getString(R.string.site_option_dark_mode))), 10_000) == true)
 }
 
 /**

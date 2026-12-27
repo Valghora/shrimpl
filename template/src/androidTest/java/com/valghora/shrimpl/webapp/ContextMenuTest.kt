@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import com.valghora.shrimpl.runtime.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -32,11 +33,11 @@ class ContextMenuTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000)
             PageDriver(scenario).also { it.loadTestPage(page) }.longPress("#link")
-            assertTrue("the menu didn't open", awaitText(context.getString(R.string.menu_copy_link)))
-            assertTrue(device.hasObject(By.text(context.getString(R.string.menu_open_link))))
-            val options = device.findObject(By.text(context.getString(R.string.menu_settings)))
-            val copy = device.findObject(By.text(context.getString(R.string.menu_copy_link)))
-            val hide = device.findObject(By.text(context.getString(R.string.menu_hide_element)))
+            assertTrue("the menu didn't open", awaitText(context.getString(R.string.site_menu_copy_link)))
+            assertTrue(device.hasObject(By.text(context.getString(R.string.site_menu_open_link))))
+            val options = device.findObject(By.text(context.getString(R.string.site_menu_settings)))
+            val copy = device.findObject(By.text(context.getString(R.string.site_menu_copy_link)))
+            val hide = device.findObject(By.text(context.getString(R.string.site_menu_hide_element)))
             assertTrue("Hide element isn't below the link's actions", hide.visibleBounds.top > copy.visibleBounds.top)
             assertTrue("App options isn't last", options.visibleBounds.top > hide.visibleBounds.top)
             val row = (48 * context.resources.displayMetrics.density).toInt()
@@ -45,7 +46,7 @@ class ContextMenuTest {
             val maxWidth = (280 * context.resources.displayMetrics.density).toInt()
             assertTrue("the menu is ${options.visibleBounds.width()} px wide", options.visibleBounds.width() <= maxWidth)
             options.click()
-            val darkMode = optionRow(context.getString(R.string.option_dark_mode))
+            val darkMode = optionRow(context.getString(R.string.site_option_dark_mode))
             assertTrue("App options didn't open", device.wait(Until.hasObject(darkMode), 10_000))
             closeAppOptions(scenario)
         }
@@ -57,14 +58,14 @@ class ContextMenuTest {
             answerPermissionPrompt("^allow$", 5_000)
             PageDriver(scenario).also { it.loadTestPage(page) }.longPress("#text")
             assertTrue("Android's text menu didn't open", awaitText(context.getString(android.R.string.copy)))
-            assertFalse("the app's menu opened over it", awaitText(context.getString(R.string.menu_hide_element), timeoutMs = 2_000))
+            assertFalse("the app's menu opened over it", awaitText(context.getString(R.string.site_menu_hide_element), timeoutMs = 2_000))
             // The last item, behind the arrow when the others fill the bar.
-            val settings = By.text(context.getString(R.string.menu_settings))
+            val settings = By.text(context.getString(R.string.site_menu_settings))
             if (!device.hasObject(settings)) {
                 requireNotNull(device.findObject(By.desc("More options"))) { "no App options and no more items" }.click()
             }
             requireNotNull(device.wait(Until.findObject(settings), 5_000)) { "no App options in the text menu" }.click()
-            assertTrue("App options didn't open", device.wait(Until.hasObject(optionRow(context.getString(R.string.option_dark_mode))), 10_000))
+            assertTrue("App options didn't open", device.wait(Until.hasObject(optionRow(context.getString(R.string.site_option_dark_mode))), 10_000))
             closeAppOptions(scenario)
         }
     }
@@ -144,7 +145,7 @@ class ContextMenuTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000)
             val driver = PageDriver(scenario).also { it.loadTestPage(body) }
-            val settings = By.text(context.getString(R.string.menu_settings))
+            val settings = By.text(context.getString(R.string.site_menu_settings))
             listOf("#button", "#blocked", "#frame", "#mail").forEach { selector ->
                 driver.longPress(selector)
                 assertTrue("no menu on $selector", device.wait(Until.hasObject(settings), 5_000))
@@ -164,7 +165,7 @@ class ContextMenuTest {
             val driver = PageDriver(scenario).also { it.loadTestPage(body) }
             driver.longPress("#own")
             driver.awaitJs("document.getElementById('menu').style.display === 'block'", "the site's menu", 5_000)
-            assertFalse("the app's menu opened over the site's", awaitText(context.getString(R.string.menu_settings), timeoutMs = 3_000))
+            assertFalse("the app's menu opened over the site's", awaitText(context.getString(R.string.site_menu_settings), timeoutMs = 3_000))
         }
     }
 
@@ -173,11 +174,11 @@ class ContextMenuTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000)
             PageDriver(scenario).also { it.loadTestPage(page) }.longPress("#blank")
-            assertTrue("no menu on empty space", awaitText(context.getString(R.string.menu_settings)))
-            assertTrue("no Hide element on empty space", device.hasObject(By.text(context.getString(R.string.menu_hide_element))))
-            assertFalse("link actions on empty space", device.hasObject(By.text(context.getString(R.string.menu_copy_link))))
-            val hide = device.findObject(By.text(context.getString(R.string.menu_hide_element))).visibleBounds.centerY()
-            val options = device.findObject(By.text(context.getString(R.string.menu_settings))).visibleBounds.centerY()
+            assertTrue("no menu on empty space", awaitText(context.getString(R.string.site_menu_settings)))
+            assertTrue("no Hide element on empty space", device.hasObject(By.text(context.getString(R.string.site_menu_hide_element))))
+            assertFalse("link actions on empty space", device.hasObject(By.text(context.getString(R.string.site_menu_copy_link))))
+            val hide = device.findObject(By.text(context.getString(R.string.site_menu_hide_element))).visibleBounds.centerY()
+            val options = device.findObject(By.text(context.getString(R.string.site_menu_settings))).visibleBounds.centerY()
             val row = 48 * context.resources.displayMetrics.density
             assertTrue("a divider between the only two items", options - hide <= row + 2)
             device.pressBack()

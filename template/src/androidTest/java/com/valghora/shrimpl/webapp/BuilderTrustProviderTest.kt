@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.core.records.AppOptionsSync
 import com.valghora.shrimpl.core.records.BuilderIdentity
+import com.valghora.shrimpl.runtime.AppOptionsSender
 import java.security.MessageDigest
 import org.junit.After
 import org.junit.Assert.assertEquals

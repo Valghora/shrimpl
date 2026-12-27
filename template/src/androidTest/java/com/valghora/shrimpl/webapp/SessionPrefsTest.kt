@@ -9,6 +9,7 @@ import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.records.LiveChanges
+import com.valghora.shrimpl.runtime.SessionPrefs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

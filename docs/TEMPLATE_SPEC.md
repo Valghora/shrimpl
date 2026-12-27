@@ -1,11 +1,12 @@
 # Web app template: specification
 
-The behavior every web app has, implemented once in `:template` (package `com.valghora.shrimpl.webapp`) and
-`:core`'s `DesktopSessionController`. Shrimpl never changes this code per site; a web app differs
+The behavior every web app has, implemented once in `:webapp-runtime` (package `com.valghora.shrimpl.runtime`), which
+holds the window and all it does, `:template` (package `com.valghora.shrimpl.webapp`), the app around it, and `:core`'s
+`DesktopSessionController`. Shrimpl never changes this code per site; a web app differs
 only in its profile (`assets/shrimpl/profile.json`, fields from `core/.../profile/Profile.kt`), its
 patched manifest and its icon files (docs/SHRIMPL_SPEC.md R7, R8).
 
-Requirement IDs are T1 to T8; code comments in the template cite them. T3 to T6 are how every web app
+Requirement IDs are T1 to T8; code comments in both cite them. T3 to T6 are how every web app
 meets Google's adaptive and desktop app quality guidelines (multi-window, the header, keyboard,
 mouse and zoom, context menus, drag and drop, full screen, printing); departures are in
 docs/DEVIATIONS.md. MUST and SHOULD are used as in
@@ -13,11 +14,11 @@ docs/SHRIMPL_SPEC.md. Profile fields are written `profile.field`.
 
 ## T1 Build
 
-- T1.1 Kotlin with AndroidX Views. Runtime dependencies are exactly `:core`, androidx.core:core-ktx,
+- T1.1 Kotlin with AndroidX Views. Runtime dependencies are exactly `:webapp-runtime`, `:core`, androidx.core:core-ktx,
   androidx.appcompat, com.google.android.material, androidx.activity:activity-ktx, androidx.webkit
   and androidx.swiperefreshlayout (pure Java, for T5.12); tests use junit 4. No Compose (every web app is a copy of the template, and Compose
   would add megabytes to each), and no native code at all (docs/SHRIMPL_SPEC.md R0).
-  *Outside code:* `template/build.gradle.kts` (dependencies).
+  *Outside code:* `template/build.gradle.kts` and `webapp-runtime/build.gradle.kts` (dependencies).
 - T1.2 Release builds use R8 with code and resource optimization and the optimized default rules
   (`optimization { enable = true }`); keep rules only when code genuinely needs them, in
   `src/main/keepRules/*.keep` (there are none).
@@ -28,6 +29,22 @@ docs/SHRIMPL_SPEC.md. Profile fields are written `profile.field`.
   `if (WebViewFeature.isFeatureSupported(X))` (nested, never `a && b`: lint's RequiresFeature does not
   follow it).
   *Outside code:* lint's RequiresFeature check and AGENTS.md.
+- T1.4 `:webapp-runtime` can show several sites in one process, each in windows of its own. A web app is an app with one.
+  Nothing a site does or is told reaches another.
+  - `SiteActivity` is a window. Each asks its app for a `SiteSession`, which all windows of a site share: its settings, its
+    ad blocker, and the names of its files, notification channels and notifications. What only the app can decide, it
+    asks the site's `SiteHost`.
+  - A site in an app with several has a WebView profile of its own (`ProfileStorage`), which keeps its cookies, storage,
+    databases, service workers and HTTP cache apart. Every WebView of the site, popups too, takes it before anything
+    else is done with it. A WebView without `MULTI_PROFILE` can't keep sites apart, so the app opens none: it never falls
+    back to shared storage. In a web app the one site has the app's own storage, as in every earlier version.
+  - The app answers for each site whether it may use one of its permissions, as Android's answer counts for the whole app.
+    A site that may not reach the local network gets the empty 403 of a blocked request (T6.19) for a device there, except
+    on its own host. WebSockets and WebRTC don't pass through the app, so this doesn't cover them.
+  - Sites with the same block lists share one filter, the largest thing a site keeps in memory.
+  - Nothing in the library works on the whole process or on WebView's shared storage; the timers of all pages, which
+    WebView has only for the process, are the app's (T8.3).
+  *Outside code:* checked by `scripts/check_rules.sh` as well.
 
 ## T2 Core logic (`DesktopSessionController`, pure JVM)
 
@@ -66,13 +83,15 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 ## T3 Window, insets and header
 
 - T3.1 The UI is built in code: a root `FrameLayout` holding one `DesktopWebView` (MATCH_PARENT). No
-  action bar, toolbar or XML layout. The theme is `Theme.Wrapper` (Material3 DayNight NoActionBar)
+  action bar, toolbar or XML layout. The theme is `SiteTheme` (Material3 DayNight NoActionBar)
   with the user's dynamic colors (`DynamicColors`), so the template's menus, dialogs, messages and
   App options panel follow the user's Material theme, as Shrimpl does. The app's own theme always
   follows the device's light or dark theme, also when that changes while the app is open; Dark mode (T6.21)
   changes only the site.
 - T3.2 Edge to edge: system bar styles follow the header colors (dark or light icons as each color
   needs); the root pads for system bars, caption bar, display cutout and IME insets, and consumes them.
+  - An app can put content of its own in a desktop window's caption bar, between Android's parts of it
+    (`WindowInsets.getBoundingRects`), over the header color. A web app has none there.
 - T3.3 Header colors, from `profile.headerMode`, a live setting (T5.9): a change recolors the header at
   once, to Dynamic with the colors of the page showing:
   - **System:** the system surface container color for the current light or dark theme.
@@ -91,7 +110,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T3.4 Every user-visible string is a resource and every resource is used (zero UnusedResources).
   Labels that name the app (task description, notification channel, the site's shortcut group) use
   `profile.name`.
-  *Outside code:* the template's resources; lint's UnusedResources at 0.
+  The library's have the prefix `site_` (`Site` for styles), so that none takes the place of one of its app's.
+  *Outside code:* the resources of both; lint's UnusedResources and ResourceName at 0.
 - T3.5 Messages: a short text about what just happened shows as a card like Shrimpl's (docs/SHRIMPL_SPEC.md
   R1.7), with its shape, icons and colors, one at a time (`MessageHost`).
   - Over the page it is at the bottom of the window, 16 dp in from the edges and at most 600 dp wide, centred.
@@ -395,7 +415,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     protected media); Android's runtime permission is requested when missing, and only granted
     resources are passed on.
   - Location (with `profile.allowLocation`): internal origins only; Android's location permission
-    (precise or approximate) is asked for, and the page is answered with the result.
+    (precise or approximate, those of the two that the app declares) is asked for, and the page is answered with the result.
   - A missing permission is handled in three steps (`PermissionPlan` in `:core`):
     1. the first time, Android asks directly;
     2. after one "Don't allow", a dialog explains first ("Use your camera and microphone?", the
@@ -480,6 +500,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     sends the whole content in parts to a temporary file, then replaces the picked file (`wt`, else
     `w`), so a failed save leaves it as it was. A save larger than 1 GiB fails with
     QuotaExceededError, since its copy sits in the app's cache until then.
+  - What a save that never ended left in the cache goes when a window opens a day later or more, so that it never takes a
+    part that another window is still writing.
   - Permission queries answer "granted".
   - Handles don't survive a restart of the app: a handle the site kept elsewhere fails with
     NotFoundError, and the site asks again.
@@ -635,7 +657,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   `ServiceWorkerRegistration.showNotification`, and `navigator.permissions.query` for notifications.
 - T7.4 Channel named `profile.name`, high importance; small icon `ic_stat_notify`, accent
   `profile.iconBackground`, big text, auto-cancel, tapping brings the app to the front. Notification
-  ID from the tag, else a counter. Dropped silently without POST_NOTIFICATIONS.
+  ID from the tag, else a counter that the site's windows share. Dropped silently without POST_NOTIFICATIONS. In an app with
+  several sites (T1.4) each has its channels in a group called by its name, a notification never replaces another site's,
+  and tapping it brings its site's window to the front.
 - T7.5 POST_NOTIFICATIONS is requested on a fresh launch when not granted.
 - T7.6 No `addJavascriptInterface` or `@JavascriptInterface` anywhere.
   *Outside code:* a rule that no JavaScript interface exists.
@@ -649,11 +673,12 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T8.2 `DesktopWebView` reports the window's own visibility, so a hidden window's page knows it is
   hidden, and GONE while the workspace sleeps.
 - T8.3 SLEEP: flush cookies, pause the WebView and its timers. WAKE: resume both and dispatch
-  `online` and `focus` events to the page. With Stay connected and `profile.pauseWhenScreenOff` off
+  `online` and `focus` events to the page. WebView stops the timers of all pages in the process or none, so they stop once
+  every open window sleeps, and run again when one wakes or opens (`PageTimers` in `:core`). With Stay connected and `profile.pauseWhenScreenOff` off
   (Pause when the screen is off, a live setting, T5.9), the displays and interactive state don't
   count, so the page runs with every display off; battery saver still sleeps it when
   `profile.pauseOnPowerSave`. No WakeLocks.
-- T8.4 Lifecycle methods never call `pauseTimers()` / `resumeTimers()` (process-wide). Without
+- T8.4 Lifecycle methods never stop or resume the timers (process-wide). Without
   `profile.stayConnected`, onStop pauses the WebView; onStart resumes only what onStop paused. When a
   hidden window shows again, onStart dispatches the WAKE events (T8.3) to its page, since Android may
   have frozen the app while it was hidden.

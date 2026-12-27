@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An app that shows several sites, as only these tests have one (docs/TESTING.md). Their pages come from a server in
+     the test, without HTTPS. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:theme="@style/SiteTheme"
+        android:usesCleartextTraffic="true">
+        <activity
+            android:name="com.valghora.shrimpl.runtime.TestSiteActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|colorMode|touchscreen"
+            android:documentLaunchMode="intoExisting"
+            android:exported="false" />
+    </application>
+</manifest>

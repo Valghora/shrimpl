@@ -11,6 +11,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.valghora.shrimpl.core.AdBlocking
+import com.valghora.shrimpl.runtime.R
 import java.util.regex.Pattern
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -28,8 +29,8 @@ class AppOptionsTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val context = instrumentation.targetContext
 
-    private val desktop get() = context.getString(R.string.option_site_layout_desktop)
-    private val mobile get() = context.getString(R.string.option_site_layout_mobile)
+    private val desktop get() = context.getString(R.string.site_option_site_layout_desktop)
+    private val mobile get() = context.getString(R.string.site_option_site_layout_mobile)
 
     /** What the tile named [title] says, and what screen readers hear as its state. */
     private fun says(title: Int): List<String> {
@@ -55,16 +56,16 @@ class AppOptionsTest {
             answerPermissionPrompt("^allow$", 5_000) // The notification prompt of a fresh launch (T7.5), if it shows.
             PageDriver(scenario).loadTestPage()
             openAppOptions(scenario)
-            findOptionRow(R.string.option_site_layout)
-            val started = says(R.string.option_site_layout).first()
+            findOptionRow(R.string.site_option_site_layout)
+            val started = says(R.string.site_option_site_layout).first()
             val other = if (started == desktop) mobile else desktop
-            step(R.string.option_site_layout, other)
+            step(R.string.site_option_site_layout, other)
             closeAppOptions(scenario)
 
             openAppOptions(scenario)
-            findOptionRow(R.string.option_site_layout)
-            assertEquals("the choice wasn't kept", listOf(other, other), says(R.string.option_site_layout))
-            step(R.string.option_site_layout, started) // Back as it was, for the next test.
+            findOptionRow(R.string.site_option_site_layout)
+            assertEquals("the choice wasn't kept", listOf(other, other), says(R.string.site_option_site_layout))
+            step(R.string.site_option_site_layout, started) // Back as it was, for the next test.
             closeAppOptions(scenario)
         }
     }
@@ -76,8 +77,8 @@ class AppOptionsTest {
                 answerPermissionPrompt("^allow$", 5_000)
                 PageDriver(scenario).loadTestPage()
                 openAppOptions(scenario)
-                assertTrue("Dark mode is missing", device.wait(Until.hasObject(By.descStartsWith(context.getString(R.string.option_dark_mode))), 10_000))
-                assertTrue("Site layout shows without the toggle", !device.hasObject(By.descStartsWith(context.getString(R.string.option_site_layout))))
+                assertTrue("Dark mode is missing", device.wait(Until.hasObject(By.descStartsWith(context.getString(R.string.site_option_dark_mode))), 10_000))
+                assertTrue("Site layout shows without the toggle", !device.hasObject(By.descStartsWith(context.getString(R.string.site_option_site_layout))))
                 assertTrue("a context menu switch shows", !device.hasObject(By.desc(Pattern.compile("(?i).*context menu.*")).checkable(true)))
                 closeAppOptions(scenario)
             }
@@ -92,19 +93,19 @@ class AppOptionsTest {
                 answerPermissionPrompt("^allow$", 5_000)
                 PageDriver(scenario).loadTestPage()
                 openAppOptions(scenario)
-                val off = context.getString(R.string.option_off)
-                assertEquals(listOf(off, off), says(R.string.option_ad_blocking))
+                val off = context.getString(R.string.site_option_off)
+                assertEquals(listOf(off, off), says(R.string.site_option_ad_blocking))
                 // Off last, as it was, for the next test.
                 listOf(
-                    AdBlocking.ADS to R.string.option_ad_blocking_standard,
-                    AdBlocking.ADS_AND_TRACKERS to R.string.option_ad_blocking_strict,
-                    AdBlocking.OFF to R.string.option_off,
+                    AdBlocking.ADS to R.string.site_option_ad_blocking_standard,
+                    AdBlocking.ADS_AND_TRACKERS to R.string.site_option_ad_blocking_strict,
+                    AdBlocking.OFF to R.string.site_option_off,
                 ).forEach { (level, name) ->
-                    step(R.string.option_ad_blocking, context.getString(name))
+                    step(R.string.site_option_ad_blocking, context.getString(name))
                     assertEquals(level, WebApp.profile.adBlocking)
                 }
                 device.pressBack()
-                assertTrue("Back didn't close App options", device.wait(Until.gone(optionRow(context.getString(R.string.option_ad_blocking))), 10_000))
+                assertTrue("Back didn't close App options", device.wait(Until.gone(optionRow(context.getString(R.string.site_option_ad_blocking))), 10_000))
             }
         }
     }

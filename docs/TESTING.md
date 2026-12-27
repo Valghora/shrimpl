@@ -11,9 +11,9 @@ commit. Toolchain versions and platform findings are in [BUILD_NOTES.md](BUILD_N
 | `:core` and `:core-apk` unit tests (JUnit, JaCoCo, 95 % line coverage) | JVM, in CI and the cloud container | AGENTS.md, "When to run what" | Pure logic: profiles, the manifest patcher and web app builder (against the real template APK), discovery rules, icons, the page download, file access, share and camera-choice protocols |
 | Shrimpl Robolectric tests (`shrimpl/src/test`, and per flavor `testStandard`, `testPlay`) | JVM, in CI and the cloud container | AGENTS.md, "When to run what" | Compose layout at the nine window sizes, what a state shows, simple interactions, state surviving recreation |
 | `:apk-builder` Robolectric tests (`apk-builder/src/test`) | JVM, in CI and the cloud container | AGENTS.md, "When to run what" | The system installer's answers, late ones and none, and the copy of the bundled template. Whole builds run in Shrimpl's tests, which have a keystore (`FakeKeystore`) and the records |
-| Template unit tests (`template/src/test`) | JVM | AGENTS.md, "When to run what" | The profile asset, the check of the builder's certificate, and the spring of the page slide |
+| Unit tests of the template and the web apps' library (`template/src/test`, `webapp-runtime/src/test`) | JVM | AGENTS.md, "When to run what" | The profile asset, and the check of the builder's certificate |
 | Static checks | CI | AGENTS.md, "When to run what" | Lint (0 errors), no native code (R0), 16 KB page alignment, shellcheck on the scripts (`scripts/check_rules.sh`), and the comment and document checks (`scripts/check_comments.sh`, `scripts/check_docs.py`): references resolve and every requirement is traced |
-| **Emulator tests** (`src/androidTest` in `:template` and `:shrimpl`) | A real Android 37 system image (x86_64, KVM) in the Emulator workflow | by hand (AGENTS.md, "When to run what") | What only a real system does: the real WebView and its bridges, real installs, real accessibility checks, real window manager |
+| **Emulator tests** (`src/androidTest` in `:webapp-runtime`, `:template` and `:shrimpl`) | A real Android 37 system image (x86_64, KVM) in the Emulator workflow | by hand (AGENTS.md, "When to run what") | What only a real system does: the real WebView and its bridges, real installs, real accessibility checks, real window manager |
 | The owner's devices | A Dell XPS Googlebook and others | when the owner tries a build | Everything in the last section |
 
 Robolectric runs in the cloud container; the emulator can't (no KVM), so it runs on GitHub's runners
@@ -21,15 +21,16 @@ Robolectric runs in the cloud container; the emulator can't (no KVM), so it runs
 
 Every test runs on API 37 (Robolectric's `sdk=37`, the Android 37 emulator image), while Shrimpl and
 the template run from Android 16 (minSdk 36). The owner chose not to run the tests a second time on
-API 36: lint's NewApi check catches a call that Android 16 lacks, and how the apps behave on Android 16
+API 36, apart from those of several sites in one app (`:webapp-runtime`), whose separation is WebView's: lint's NewApi check catches a call that Android 16 lacks, and how the apps behave on Android 16
 is confirmed on the owner's devices.
 
 ## The Emulator workflow
 
 `.github/workflows/emulator.yml` runs by hand only (`workflow_dispatch`); when to run it and what a
-merge needs are in AGENTS.md ("When to run what"). A full run is divided over three emulators at once, each on a machine
-of its own: the web apps' tests in two halves (`numShards`), and Shrimpl's with what a full run adds. Each builds the APKs and test APKs, stops Gradle, boots the emulator
-(`scripts/start_emulator.sh`), runs `connectedDebugAndroidTest` for both modules
+merge needs are in AGENTS.md ("When to run what"). A full run is divided over five emulators at once, each on a machine
+of its own: the web apps' tests in two halves (`numShards`), Shrimpl's with what a full run adds, and the tests of several
+sites in one app on Android 16 and on 17, which `-f "inputs[tests]=sites"` runs alone. Each builds the APKs and test APKs, stops Gradle, boots the emulator
+(`scripts/start_emulator.sh`), runs `connectedDebugAndroidTest` for its modules
 (`scripts/run_instrumented_tests.sh`), then, in a full run, ends Shrimpl's process while Android asks about an install
 (`scripts/test_ended_builds.py`), installs and launches the minified standard
 and Play releases, signed with the debug key (`scripts/smoke_release.sh`), and uploads `instrumented-results-<part>`, kept for one day
@@ -45,6 +46,11 @@ Writing an emulator test:
   scripts and message listeners apply as they do for a real site, then runs JavaScript in it. Android's
   dialogs (share sheet, file pickers) are answered with Espresso-Intents stubs, so the test checks what
   the template asked for and what it did with the answer.
+- **Several sites in one app.** `TwoSitesTest` (`webapp-runtime` `androidTest`) has the only app that shows two until
+  Shrimpl does: `TestSiteActivity`, with a WebView profile for each site. Both sites are at the same address, so that
+  nothing but the profiles keeps them apart. Service workers and the HTTP cache need a real server, and `TestPages` is one
+  on the device, at `http://localhost`, which WebView trusts as it does HTTPS. Android pauses the page of a window behind
+  another, so a test brings a window to the front before it runs a script there.
 - **Shrimpl.** `createAndroidComposeRule<ShrimplActivity>()` for screens; `UiAutomator` for what is outside
   the app (the system installer's Install button). Call `Evidence.capture("name")` when a flow fails, so
   the run keeps a screenshot and the window hierarchy.

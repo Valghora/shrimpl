@@ -56,13 +56,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":core"))
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.appcompat)
-    implementation(libs.material)
-    implementation(libs.androidx.activity.ktx)
-    implementation(libs.androidx.webkit)
-    implementation(libs.androidx.swiperefreshlayout)
+    implementation(project(":webapp-runtime"))
     testImplementation(libs.junit)
     // The certificate tests serve their pages under a key made here; the template itself never has this module.
     androidTestImplementation(project(":core-apk"))

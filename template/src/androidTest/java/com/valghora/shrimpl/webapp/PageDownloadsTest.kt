@@ -11,6 +11,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.valghora.shrimpl.runtime.R
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -90,8 +91,8 @@ class PageDownloadsTest {
             """,
         )
         assertEquals("hello from a blob", String(read(awaitDownload(name))))
-        assertTrue("the window doesn't say so", awaitText(context.getString(R.string.download_saved, name)))
-        assertTrue("no Open", awaitText(context.getString(R.string.action_open)))
+        assertTrue("the window doesn't say so", awaitText(context.getString(R.string.site_download_saved, name)))
+        assertTrue("no Open", awaitText(context.getString(R.string.site_action_open)))
         assertTrue("a notification says it too", notifications.activeNotifications.none { it.title == name })
     }
 
@@ -115,7 +116,7 @@ class PageDownloadsTest {
         assertEquals("made while hidden", String(read(awaitDownload(name))))
         awaitUntil("its notification", 15_000) { notifications.activeNotifications.any { it.title == name } }
         val posted = notifications.activeNotifications.first { it.title == name }.notification
-        assertEquals(context.getString(R.string.notification_saved), posted.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+        assertEquals(context.getString(R.string.site_notification_saved), posted.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
     }
 
     /** Each file saved has its own notification, which opens it, also when the page gives two the same name. */
@@ -154,10 +155,10 @@ class PageDownloadsTest {
                 send("{ t: 'start', id: 902, name: '$quick', type: 'text/plain' }") + send("{ t: 'end', id: 902 }") + "0",
         )
         awaitDownload(quick)
-        assertTrue("nothing says that the slow one is on its way", awaitText(context.getString(R.string.download_started, slow)))
+        assertTrue("nothing says that the slow one is on its way", awaitText(context.getString(R.string.site_download_started, slow)))
         page.js(send("{ t: 'end', id: 901 }") + "0")
         awaitDownload(slow)
-        assertTrue("nothing says that it arrived", awaitText(context.getString(R.string.download_saved, slow)))
+        assertTrue("nothing says that it arrived", awaitText(context.getString(R.string.site_download_saved, slow)))
     }
 
     /** What a page was still sending never arrives once it is gone, and it can't say so itself. */
@@ -165,9 +166,9 @@ class PageDownloadsTest {
     fun aReloadEndsADownloadOnItsWay() = withPage { page ->
         val name = "shrimp-reloaded-${System.nanoTime()}.txt"
         page.js("AndroidDownload.postMessage(JSON.stringify({ t: 'start', id: 903, name: '$name', type: 'text/plain' })); 0")
-        assertTrue("nothing says that it is on its way", awaitText(context.getString(R.string.download_started, name)))
+        assertTrue("nothing says that it is on its way", awaitText(context.getString(R.string.site_download_started, name)))
         page.loadTestPage()
-        assertTrue("nothing says that it failed", awaitText(context.getString(R.string.download_failed, name)))
+        assertTrue("nothing says that it failed", awaitText(context.getString(R.string.site_download_failed, name)))
     }
 
     @Test

@@ -10,6 +10,11 @@ import android.webkit.WebView
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
 import com.valghora.shrimpl.core.PageTimers
+import com.valghora.shrimpl.runtime.AskedPermissions
+import com.valghora.shrimpl.runtime.BlockLists
+import com.valghora.shrimpl.runtime.sitePrefs
+import com.valghora.shrimpl.runtime.SiteHost
+import com.valghora.shrimpl.runtime.SiteStorage
 import java.io.File
 
 /**

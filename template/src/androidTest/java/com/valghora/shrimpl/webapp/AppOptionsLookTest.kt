@@ -17,6 +17,10 @@ import com.google.android.material.shape.MaterialShapeDrawable
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.records.LiveChanges
+import com.valghora.shrimpl.runtime.AppOptions
+import com.valghora.shrimpl.runtime.AppOptionsPanel
+import com.valghora.shrimpl.runtime.FadingScroll
+import com.valghora.shrimpl.runtime.R
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -83,7 +87,7 @@ class AppOptionsLookTest {
             lateinit var panel: AppOptionsPanel
             scenario.onActivity { panel = AppOptionsPanel(it, AppOptions(it, app)) { closed++ }.also { options -> options.show() } }
             try {
-                awaitText(R.string.app_options)
+                awaitText(R.string.site_app_options)
                 awaitStill()
                 block(scenario, panel)
             } finally {
@@ -181,7 +185,7 @@ class AppOptionsLookTest {
         awaitStill()
     }
 
-    private val siteLayoutTile get() = row(R.string.option_site_layout)
+    private val siteLayoutTile get() = row(R.string.site_option_site_layout)
 
     private fun canScroll() = scroll().run { canScrollVertically(1) || canScrollVertically(-1) }
 
@@ -190,17 +194,17 @@ class AppOptionsLookTest {
         awaitAtBottom(891)
         assertEquals("the sheet's width", 411, content().width)
         assertFalse("something is cut off", canScroll())
-        assertNull("Done shows", textView(R.string.action_done))
-        val dark = row(R.string.option_dark_mode)
-        val pull = row(R.string.option_pull_to_refresh)
+        assertNull("Done shows", textView(R.string.site_action_done))
+        val dark = row(R.string.site_option_dark_mode)
+        val pull = row(R.string.site_option_pull_to_refresh)
         assertEquals("half of what 16 dp each side and 8 dp between leave", (411 - 32 - 8) / 2, dark.width)
         assertEquals("Site layout and Pull to refresh aren't beside each other", top(siteLayoutTile), top(pull))
-        assertEquals("Dark mode and Ad blocking aren't beside each other", top(dark), top(row(R.string.option_ad_blocking)))
+        assertEquals("Dark mode and Ad blocking aren't beside each other", top(dark), top(row(R.string.site_option_ad_blocking)))
         assertTrue("Dark mode isn't under Site layout", top(dark) >= bottom(siteLayoutTile))
-        assertEquals("Hidden elements' width", 411 - 32, row(R.string.hidden_elements).width)
+        assertEquals("Hidden elements' width", 411 - 32, row(R.string.site_hidden_elements).width)
         assertEquals("the color of one that is off", color(dark, com.google.android.material.R.attr.colorSurfaceContainerHigh), fill(dark))
         assertEquals("the color of one that is on", color(pull, com.google.android.material.R.attr.colorPrimaryContainer), fill(pull))
-        assertNotNull("On isn't said in words", (pull as ViewGroup).descendants.firstOrNull { it is TextView && it.text.toString() == string(R.string.option_on) })
+        assertNotNull("On isn't said in words", (pull as ViewGroup).descendants.firstOrNull { it is TextView && it.text.toString() == string(R.string.site_option_on) })
     }
 
     /** With larger text a small phone has no room for them all. */
@@ -208,21 +212,21 @@ class AppOptionsLookTest {
     fun aSmallPhoneShowsEveryTileUntilLargerTextMakesThemScrollUnderTheTitle() = withOptions(320, 640) { scenario, panel ->
         awaitAtBottom(640)
         assertFalse("something is cut off", canScroll())
-        assertTrue("the last tile is cut off", bottom(row(R.string.hidden_elements)) <= 640 - 16)
+        assertTrue("the last tile is cut off", bottom(row(R.string.site_hidden_elements)) <= 640 - 16)
         enlargeText(scenario, panel)
         awaitUntil("more than fits", 10_000) { canScroll() }
-        val title = top(awaitText(R.string.app_options))
+        val title = top(awaitText(R.string.site_app_options))
         scrollToEnd()
         assertTrue("nothing scrolled", scroll().scrollY > 0)
-        assertEquals("the title moved", title, top(awaitText(R.string.app_options)))
-        assertTrue("the last tile is cut off", bottom(row(R.string.hidden_elements)) <= 640)
+        assertEquals("the title moved", title, top(awaitText(R.string.site_app_options)))
+        assertTrue("the last tile is cut off", bottom(row(R.string.site_hidden_elements)) <= 640)
     }
 
     @Test
     fun textTooLargeForTwoColumnsGetsOne() = withOptions(411, 891) { scenario, panel ->
         enlargeText(scenario, panel)
-        awaitUntil("one column", 10_000) { find { it.contentDescription?.toString() == string(R.string.option_dark_mode) }?.width == 411 - 32 }
-        assertTrue("Dark mode isn't under Pull to refresh", top(row(R.string.option_dark_mode)) >= bottom(row(R.string.option_pull_to_refresh)))
+        awaitUntil("one column", 10_000) { find { it.contentDescription?.toString() == string(R.string.site_option_dark_mode) }?.width == 411 - 32 }
+        assertTrue("Dark mode isn't under Pull to refresh", top(row(R.string.site_option_dark_mode)) >= bottom(row(R.string.site_option_pull_to_refresh)))
     }
 
     @Test
@@ -230,8 +234,8 @@ class AppOptionsLookTest {
         assertEquals("the dialog's width", 560, content().width)
         assertFalse("something is cut off", canScroll())
         assertEquals("not in the middle", 640f, start(content()) + content().width / 2f, 1f)
-        assertTrue("Done isn't under the tiles", top(awaitText(R.string.action_done)) >= bottom(row(R.string.hidden_elements)))
-        val item = row(R.string.option_dark_mode)
+        assertTrue("Done isn't under the tiles", top(awaitText(R.string.site_action_done)) >= bottom(row(R.string.site_hidden_elements)))
+        val item = row(R.string.site_option_dark_mode)
         assertEquals("the dialog's color", color(item, com.google.android.material.R.attr.colorSurfaceContainer), fill(container()))
     }
 
@@ -239,9 +243,9 @@ class AppOptionsLookTest {
     fun aPhoneOnItsSideHasTheWideTilesInOneRowAndTheHiddenElementsAsLarge() = withProfile(manyHidden) {
         withOptions(915, 412) { _, _ ->
             awaitAtBottom(412)
-            val hidden = row(R.string.hidden_elements)
+            val hidden = row(R.string.site_hidden_elements)
             assertTrue("Hidden elements isn't in the first row", bottom(hidden) <= top(siteLayoutTile))
-            assertEquals("Zoom has another row", top(hidden) + hidden.height / 2, awaitText(R.string.option_zoom).run { top(this) + height / 2 })
+            assertEquals("Zoom has another row", top(hidden) + hidden.height / 2, awaitText(R.string.site_option_zoom).run { top(this) + height / 2 })
             val (options, list) = sizes()
             assertEquals(options, list)
         }
@@ -271,13 +275,13 @@ class AppOptionsLookTest {
     /** The size of App options, then of the hidden elements in their place (T5.11). */
     private fun sizes(): List<Pair<Int, Int>> {
         val options = content().width to content().height
-        val title = top(awaitText(R.string.app_options))
-        click(row(R.string.hidden_elements))
-        awaitText(R.string.hidden_elements)
-        awaitUntil("the list", 10_000) { textView(R.string.app_options) == null }
+        val title = top(awaitText(R.string.site_app_options))
+        click(row(R.string.site_hidden_elements))
+        awaitText(R.string.site_hidden_elements)
+        awaitUntil("the list", 10_000) { textView(R.string.site_app_options) == null }
         instrumentation.waitForIdleSync()
         awaitStill()
-        assertEquals("the title moved", title, top(awaitText(R.string.hidden_elements)))
+        assertEquals("the title moved", title, top(awaitText(R.string.site_hidden_elements)))
         return listOf(options, content().width to content().height)
     }
 
@@ -309,8 +313,8 @@ class AppOptionsLookTest {
             dragTo(0)
             assertEquals("where it stops", bar + 24, top(content()))
             awaitAtBottom(891)
-            click(row(R.string.hidden_elements))
-            awaitUntil("the list", 10_000) { textView(R.string.app_options) == null }
+            click(row(R.string.site_hidden_elements))
+            awaitUntil("the list", 10_000) { textView(R.string.site_app_options) == null }
             awaitAtBottom(891)
             assertEquals("the list isn't as tall", bar + 24, top(content()))
             scrollToEnd()
@@ -341,19 +345,19 @@ class AppOptionsLookTest {
     @Test
     fun hiddenElementsOpenInTheirPlaceAndDoneCloses() = withProfile(WebApp.profile.copy(hiddenElements = listOf(HiddenElement("#banner", "Banner")))) {
         withOptions(881, 891) { _, _ ->
-            click(row(R.string.hidden_elements))
+            click(row(R.string.site_hidden_elements))
             awaitUntil("the hidden element", 10_000) { find { it is TextView && it.text.toString() == "Banner" } != null }
-            assertNull("App options still show", textView(R.string.app_options))
-            awaitText(R.string.hidden_elements)
+            assertNull("App options still show", textView(R.string.site_app_options))
+            awaitText(R.string.site_hidden_elements)
             assertEquals("App options say they closed", 0, closed)
-            click(awaitText(R.string.action_done))
+            click(awaitText(R.string.site_action_done))
             awaitUntil("Done to close them", 10_000) { closed == 1 }
         }
     }
 
     @Test
     fun allSettingsClosesThemAndOpensShrimpl() = withOptions(411, 891) { _, _ ->
-        click(row(R.string.option_all_settings))
+        click(row(R.string.site_option_all_settings))
         awaitUntil("them to close", 10_000) { closed == 1 }
         assertEquals("how often Shrimpl opened", 1, app.opened)
     }
@@ -362,12 +366,12 @@ class AppOptionsLookTest {
     fun withoutShrimplAllSettingsIsOffAndSaysWhy() {
         app.shrimplInstalled = false
         withOptions(411, 891) { scenario, panel ->
-            assertNotNull("nothing says why", textView(R.string.option_all_settings_needs))
-            assertFalse("it can be selected", row(R.string.option_all_settings, ", ${string(R.string.option_all_settings_needs)}").isEnabled)
+            assertNotNull("nothing says why", textView(R.string.site_option_all_settings_needs))
+            assertFalse("it can be selected", row(R.string.site_option_all_settings, ", ${string(R.string.site_option_all_settings_needs)}").isEnabled)
             app.shrimplInstalled = true
             scenario.onActivity { panel.refresh() }
-            assertTrue("it is still off with Shrimpl back", row(R.string.option_all_settings).isEnabled)
-            assertNull("it still says why", textView(R.string.option_all_settings_needs))
+            assertTrue("it is still off with Shrimpl back", row(R.string.site_option_all_settings).isEnabled)
+            assertNull("it still says why", textView(R.string.site_option_all_settings_needs))
         }
     }
 

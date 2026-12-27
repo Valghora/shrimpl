@@ -117,7 +117,8 @@ Shrimpl isn't affiliated with Google or with any of the sites people make apps f
 
 ### How it works
 
-- `template/`: the web app (Kotlin, AndroidX Views, WebView). It reads its site from `assets/shrimpl/profile.json` and declares every capability any site may need.
+- `webapp-runtime/`: the window of a web app (Kotlin, AndroidX Views, WebView) as an Android library, with all it does for the site: navigation, permissions, downloads, notifications, ad blocking and its settings.
+- `template/`: the web app around that window. It reads its site from `assets/shrimpl/profile.json` and declares every capability any site may need.
 - `core/`: pure-JVM logic, unit tested with a 95% line-coverage rule. For the web app: URL routing, zoom, keys, user agent, wake state, ad blocking (`adblock`), downloads, file access and sharing. For Shrimpl: the profile model and validator, discovery rules, icons, the app records and the changelog.
 - `core-apk/`: pure-JVM too, with the same coverage rule: the builder that patches the template's manifest (package, label, versions, permissions, window sizes), replaces the profile and icons, and signs with apksig.
 - `apk-builder/`: the APK builder as an Android library: it builds each app from the template it bundles (the `BundleTemplate` task), keeps the signing key in the Android Keystore and installs through Android's installer. It names nothing of Shrimpl's, whose pages reach it through one interface.

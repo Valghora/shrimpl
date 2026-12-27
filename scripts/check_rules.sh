@@ -32,17 +32,17 @@ fi
 fail=0
 problem() { echo "check_rules: $*"; fail=1; }
 
-# 1. Rule 3: no Kotlin @Suppress, and @SuppressLint only for SetJavaScriptEnabled on the template's
-# applyWebSettings.
+# 1. Rule 3: no Kotlin @Suppress, and @SuppressLint only for SetJavaScriptEnabled on the web apps'
+# applyWebSettings, in :webapp-runtime.
 git grep -nE '@(file:)?Suppress\(' -- '*.kt' '*.kts' | while read -r hit; do
   echo "check_rules: a Kotlin suppression (AGENTS.md rule 3): $hit"
 done | grep . && fail=1
-allowed_lint='template/src/main/java/com/valghora/shrimpl/webapp/MainActivity.kt:.*@SuppressLint\("SetJavaScriptEnabled"\)'
+allowed_lint='webapp-runtime/src/main/java/com/valghora/shrimpl/runtime/SiteActivity.kt:.*@SuppressLint\("SetJavaScriptEnabled"\)'
 git grep -nE '@SuppressLint\(' -- '*.kt' '*.java' | grep -vE "^$allowed_lint" | while read -r hit; do
-  echo "check_rules: @SuppressLint outside the template's applyWebSettings (AGENTS.md rule 3): $hit"
+  echo "check_rules: @SuppressLint outside the web apps' applyWebSettings (AGENTS.md rule 3): $hit"
 done | grep . && fail=1
 [ "$(git grep -cE '@SuppressLint\(' -- '*.kt' '*.java' | awk -F: '{n += $NF} END {print n + 0}')" -le 1 ] ||
-  problem "more than one @SuppressLint (AGENTS.md rule 3 allows only the template's SetJavaScriptEnabled)"
+  problem "more than one @SuppressLint (AGENTS.md rule 3 allows only the web apps' SetJavaScriptEnabled)"
 git grep -nE 'tools:ignore=|severity="ignore"' -- '*.xml' | while read -r hit; do
   echo "check_rules: a lint suppression in XML (AGENTS.md rule 3): $hit"
 done | grep . && fail=1
@@ -62,6 +62,17 @@ git grep -nE '^import (android|androidx|com\.google\.android)\.' -- 'core/src' '
 done | grep . && fail=1
 grep -nE '(androidx|com\.android|com\.google\.android)' core/build.gradle.kts core-apk/build.gradle.kts | while read -r hit; do
   echo "check_rules: an Android dependency in a pure-JVM module (AGENTS.md rule 4): $hit"
+done | grep . && fail=1
+
+# 3b. :webapp-runtime can show several sites in one process (docs/TEMPLATE_SPEC.md T1.4): what works on the whole process,
+# or on WebView's shared profile, belongs to the app's SiteHost. And it declares no activity, since the patcher changes
+# the first one of the template's manifest (docs/SHRIMPL_SPEC.md R7.1).
+git grep -nE '\b(CookieManager|ServiceWorkerController|GeolocationPermissions|WebStorage|WebViewDatabase)\.getInstance\(|\b(pauseTimers|resumeTimers|setDataDirectorySuffix|clearCache|clearClientCertPreferences)\b' \
+  -- 'webapp-runtime/src/main/*.kt' | grep -vE ':[0-9]+: *(//|\*|/\*)' | while read -r hit; do
+  echo "check_rules: a call for the whole process in the web apps' library (docs/TEMPLATE_SPEC.md T1.4): $hit"
+done | grep . && fail=1
+git grep -nE '<activity|<layout' -- 'webapp-runtime/src/main/AndroidManifest.xml' | while read -r hit; do
+  echo "check_rules: an activity in the web apps' library (docs/SHRIMPL_SPEC.md R4.1): $hit"
 done | grep . && fail=1
 
 # 4. The SDK levels have one place, gradle/libs.versions.toml (docs/SHRIMPL_SPEC.md R4.5), which every module reads.
@@ -128,7 +139,7 @@ next_version() {
 }
 if [ -n "$base" ]; then
   changed="$(git diff --name-only "$base" --)"
-  template_changed="$(grep -E '^template/(src/main/|build\.gradle\.kts$|proguard)' <<<"$changed" || true)"
+  template_changed="$(grep -E '^(template|webapp-runtime)/(src/main/|build\.gradle\.kts$|proguard)' <<<"$changed" || true)"
   for key in appVersion templateVersion; do
     old="$(version_at "$base" "$key")"
     new="$(version_here "$key")"
@@ -153,7 +164,7 @@ if [ "$lint" = true ]; then
   allowed="$(sed -n '/^### Allowed lint warnings/,/^#/p' docs/BUILD_NOTES.md |
     sed -nE 's/^\| `(:[a-z-]+)` \| `([A-Za-z0-9]+)` \|.*/\1 \2/p')"
   [ -n "$allowed" ] || problem "no \"Allowed lint warnings\" table in docs/BUILD_NOTES.md"
-  reports=(apk-builder/build/reports/lint-results-*.xml template/build/reports/lint-results-*.xml shrimpl/build/reports/lint-results-*.xml)
+  reports=(apk-builder/build/reports/lint-results-*.xml webapp-runtime/build/reports/lint-results-*.xml template/build/reports/lint-results-*.xml shrimpl/build/reports/lint-results-*.xml)
   found=0
   for report in "${reports[@]}"; do
     [ -f "$report" ] || continue

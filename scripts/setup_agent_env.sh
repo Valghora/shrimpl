@@ -57,6 +57,6 @@ command -v shellcheck >/dev/null || python3 -m pip install -q --user shellcheck-
 # Download the Gradle distribution, plugins and the template's dependencies, so they're cached
 # with the machine. Best-effort: a broken work-in-progress build script must not block a session.
 warm=(help)
-[ -f template/build.gradle.kts ] && warm+=(:template:dependencies)
+[ -f template/build.gradle.kts ] && warm+=(:template:dependencies :webapp-runtime:dependencies)
 ./gradlew "$gradle_flags" --console=plain -q "${warm[@]}" >/dev/null \
   || echo "setup_agent_env: Gradle warm-up failed (build script error?); continuing" >&2

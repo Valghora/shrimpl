@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="site_menu_copy_link">Copy link</string>
+    <string name="site_menu_open_link">Open in browser</string>
+    <string name="site_context_menu_title">Context menu</string>
+    <string name="site_menu_save_image">Save image</string>
+
+    <!-- Hide element (TEMPLATE_SPEC T5.10): the bar that outlines what will be hidden. -->
+    <string name="site_menu_hide_element">Hide element</string>
+    <string name="site_hide_bar_title">Hide this?</string>
+    <string name="site_hide_larger">Larger</string>
+    <string name="site_hide_smaller">Smaller</string>
+    <string name="site_hide_action">Hide</string>
+    <string name="site_hide_done">Hidden</string>
+    <string name="site_hide_nothing">Nothing here can be hidden</string>
+    <string name="site_hide_select">Select part of the page to hide it.</string>
+    <!-- What an element with no name of its own is called on the bar and in Hidden elements. -->
+    <string name="site_hide_kind_image">Image</string>
+    <string name="site_hide_kind_video">Video</string>
+    <string name="site_hide_kind_frame">Embedded content</string>
+    <string name="site_hide_kind_navigation">Navigation</string>
+    <string name="site_hide_kind_sidebar">Sidebar</string>
+    <string name="site_hide_kind_header">Header</string>
+    <string name="site_hide_kind_footer">Footer</string>
+    <string name="site_hide_kind_dialog">Dialog</string>
+    <string name="site_hide_kind_form">Form</string>
+    <string name="site_hide_kind_button">Button</string>
+    <string name="site_hide_kind_link">Link</string>
+    <string name="site_hide_kind_element">Page element</string>
+
+    <!-- Hidden elements (TEMPLATE_SPEC T5.11), opened from App options. -->
+    <string name="site_hidden_elements">Hidden elements</string>
+    <string name="site_hidden_empty">Nothing is hidden. To hide part of a page, right-click or long-press it. Then select Hide element.</string>
+    <string name="site_hidden_show_again">Show again</string>
+    <!-- Show again as a screen reader hears it; %1$s is the element's label. -->
+    <string name="site_hidden_show_again_named">Show again: %1$s</string>
+
+    <string name="site_shortcut_group_window">Window</string>
+    <string name="site_shortcut_reload">Reload</string>
+    <string name="site_shortcut_stop_loading">Stop loading</string>
+    <string name="site_shortcut_zoom_in">Zoom in</string>
+    <string name="site_shortcut_zoom_out">Zoom out</string>
+    <string name="site_shortcut_zoom_reset">Reset zoom</string>
+    <string name="site_shortcut_print">Print</string>
+    <string name="site_shortcut_new_window">New window</string>
+
+    <!-- App options (TEMPLATE_SPEC T5.8), which users see as Quick Settings. The words are those of Shrimpl's edit page. -->
+    <string name="site_app_options">Quick Settings</string>
+    <!-- What opens them in the context menus (TEMPLATE_SPEC T5.5). -->
+    <string name="site_menu_settings">Settings</string>
+    <!-- All settings opens the app's settings in Shrimpl. Without Shrimpl it is off, with the reason under it. -->
+    <string name="site_option_all_settings">All settings</string>
+    <string name="site_option_all_settings_needs">Shrimpl isn\'t installed</string>
+    <string name="site_option_all_settings_failed">Shrimpl can\'t open this app</string>
+    <string name="site_page_loading">Loading</string>
+    <string name="site_options_hint">Right-click or long-press for Settings</string>
+    <string name="site_option_site_layout">Site layout</string>
+    <string name="site_option_site_layout_desktop">Desktop</string>
+    <string name="site_option_site_layout_mobile">Mobile</string>
+    <!-- Zoom (TEMPLATE_SPEC T5.7): zoom out, the zoom, which resets it, and zoom in. -->
+    <!-- What Dark mode and Pull to refresh say, and Ad blocking when it is off. -->
+    <string name="site_option_on">On</string>
+    <string name="site_option_off">Off</string>
+    <string name="site_option_zoom">Zoom</string>
+    <string name="site_option_zoom_percent">%1$d%%</string>
+    <string name="site_option_zoom_reset">Reset to 100%</string>
+    <string name="site_option_ad_blocking">Ad blocking</string>
+    <string name="site_option_ad_blocking_standard">Standard</string>
+    <string name="site_option_ad_blocking_strict">Strict</string>
+    <string name="site_option_pull_to_refresh">Pull to refresh</string>
+    <string name="site_option_dark_mode">Dark mode</string>
+    <string name="site_action_done">Done</string>
+    <string name="site_action_dismiss">Dismiss</string>
+    <string name="site_action_open">Open</string>
+    <!-- What screen readers hear of an error message (TEMPLATE_SPEC T3.5), which only its icon marks as one; %1$s is its text. -->
+    <string name="site_message_error_spoken">Error: %1$s</string>
+    <string name="site_action_cancel">Cancel</string>
+    <string name="site_action_undo">Undo</string>
+
+    <!-- Downloads (TEMPLATE_SPEC T6.3, T6.15); %1$s is the file's name. -->
+    <string name="site_download_started">Downloading %1$s</string>
+    <string name="site_download_unsupported">This file can\'t be downloaded</string>
+    <string name="site_download_saved">%1$s saved to Downloads</string>
+    <string name="site_download_failed">%1$s couldn\'t be saved</string>
+    <string name="site_file_no_app">No app can open this file</string>
+    <!-- The same as a notification, titled with the file's name. -->
+    <string name="site_notification_saved">Saved to Downloads</string>
+    <string name="site_notification_not_saved">Couldn\'t be saved</string>
+    <string name="site_channel_downloads">Downloads</string>
+    <string name="site_link_no_app">No app can open this link</string>
+
+    <!-- A page asks for a permission Android holds back (TEMPLATE_SPEC T6.5). %1$s is the page's host,
+         %2$s (and %1$s in the "off" messages) the app's name. -->
+    <string name="site_permission_title_camera">Use your camera?</string>
+    <string name="site_permission_title_microphone">Use your microphone?</string>
+    <string name="site_permission_title_camera_microphone">Use your camera and microphone?</string>
+    <string name="site_permission_title_location">Use your location?</string>
+    <string name="site_permission_explain_one">%1$s wants it for this page. Android will ask whether %2$s may use it.</string>
+    <string name="site_permission_explain_many">%1$s wants them for this page. Android will ask whether %2$s may use them.</string>
+    <string name="site_permission_title_local_network">Use your local network?</string>
+    <string name="site_permission_explain_local_network">%1$s is on your local network. Android will ask whether %2$s may use nearby devices.</string>
+    <string name="site_permission_off_camera">Camera is off</string>
+    <string name="site_permission_off_microphone">Microphone is off</string>
+    <string name="site_permission_off_camera_microphone">Camera and microphone are off</string>
+    <string name="site_permission_off_location">Location is off</string>
+    <string name="site_permission_off_local_network">Local network access is off</string>
+    <string name="site_action_not_now">Not now</string>
+    <string name="site_action_continue">Continue</string>
+    <string name="site_action_settings">Settings</string>
+    <string name="site_action_try_again">Try again</string>
+
+    <!-- A site's certificate that Android can't confirm (TEMPLATE_SPEC T6.25). %1$s is the site's host. -->
+    <string name="site_certificate_title">Continue to %1$s?</string>
+    <string name="site_certificate_explain">Android can\'t confirm which device answers at this address. That\'s usual for routers and servers at home. Continue only on a network you trust.</string>
+    <string name="site_certificate_remembered">You won\'t be asked again unless the site\'s certificate changes.</string>
+    <string name="site_certificate_explain_changed">This site\'s certificate has changed since you last continued. That\'s usual after an update or reset of the device. Otherwise another device may have taken its place.</string>
+    <string name="site_certificate_trust">Continue only on a network you trust.</string>
+    <string name="site_certificate_declined">%1$s wasn\'t opened</string>
+    <string name="site_certificate_invalid">This site\'s certificate isn\'t valid</string>
+</resources>
