@@ -70,17 +70,13 @@ import kotlinx.coroutines.withContext
  * the current one spinning, then the app with Open and Done, or the failure with what can be done about it.
  * Update all and Fix all (R2.4) show one list of their apps from the first build to the end instead. A bottom
  * sheet, or a popup where the window shows two panes (R1.1). While it builds, only Cancel ends it.
- * [actions] is what the buttons do, except Open. [fromApp]: the rebuild page a web app opened (R11.11), which starts
- * with the Confirmation step, for [onConfirm], and says what becomes of the app.
+ * [actions] is what the buttons do; Open also starts the app.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BuildSheet(
     state: BuildState,
     actions: BuildActions,
-    onOpen: (String) -> Unit,
-    fromApp: Boolean = false,
-    onConfirm: () -> Unit = {},
 ) {
     HoldsBackEarlierBuilds()
     val running = state is BuildState.Running
@@ -88,7 +84,7 @@ fun BuildSheet(
     val dismiss = {
         when (state) {
             is BuildState.Running -> Unit
-            is BuildState.Confirming, BuildState.NeedsUnknownSources -> actions.cancel()
+            BuildState.NeedsUnknownSources -> actions.cancel()
             is BuildState.Done, is BuildState.BatchDone, is BuildState.Failed -> actions.dismiss()
         }
     }
@@ -96,7 +92,7 @@ fun BuildSheet(
     val waiting = state is BuildState.Running && state.waitingForUser && leftUnfinished()
     val openPermission = if (state is BuildState.NeedsUnknownSources) permissionRequest { actions.retry() } else null
     val buttons: @Composable RowScope.(popup: Boolean) -> Unit = { popup ->
-        BuildButtons(state, popup, waiting, openPermission, actions, onOpen, onConfirm)
+        BuildButtons(state, popup, waiting, openPermission, actions)
     }
     if (showsPopups()) {
         CenteredPopup(
@@ -107,7 +103,7 @@ fun BuildSheet(
             buttons = { buttons(true) },
         ) {
             // Only a change of state changes the height, and it eases there, as in the sheet.
-            Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { BuildDetail(state, waiting, fromApp) }
+            Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { BuildDetail(state, waiting) }
         }
     } else {
         FullSheet(onDismiss = dismiss, dismissible = !running) {
@@ -127,7 +123,7 @@ fun BuildSheet(
                 FadingColumn(
                     sheetColor(), Modifier.fillMaxWidth().weight(1f, fill = false),
                     padding = PaddingValues(start = side, end = side, bottom = BUTTON_MARGIN), verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) { BuildDetail(state, waiting, fromApp) }
+                ) { BuildDetail(state, waiting) }
                 ButtonRow(Modifier.padding(horizontal = 24.dp)) { buttons(false) }
             }
         }
@@ -182,7 +178,6 @@ private fun ResultIcon(tone: Tone) =
 
 @Composable
 private fun buildTitle(state: BuildState): String = when (state) {
-    is BuildState.Confirming -> stringResource(R.string.rebuild_title, state.name)
     is BuildState.Running -> if (state.batch != null) {
         stringResource(if (state.batch.fixing) R.string.batch_fixing else R.string.batch_updating)
     } else {
@@ -220,21 +215,11 @@ private fun buildTitle(state: BuildState): String = when (state) {
 
 /** What shows between the title and the buttons: the stages, the apps, or what came of the build. */
 @Composable
-private fun BuildDetail(state: BuildState, waiting: Boolean, fromApp: Boolean) {
+private fun BuildDetail(state: BuildState, waiting: Boolean) {
     when (state) {
-        is BuildState.Confirming -> {
-            RebuildText(state.name)
-            ConfirmationRow(done = false)
-            BuildStage.entries.forEach { StageRow(it, current = null) }
-        }
         is BuildState.Running -> if (state.batch != null) {
             BatchList(state.batch, building = state, waiting)
         } else {
-            // The rebuild page's text and first step stay, so it keeps its height as the build starts.
-            if (fromApp) {
-                RebuildText(state.name)
-                ConfirmationRow(done = true)
-            }
             // What the step that is Android's says in place of its name.
             val label = if (state.withSystem) systemStep(state, waiting) else null
             // Fix (R11.7) uninstalls the old copy first; the build's stages wait until it's gone.
@@ -255,16 +240,13 @@ private fun BuildDetail(state: BuildState, waiting: Boolean, fromApp: Boolean) {
         BuildState.NeedsUnknownSources -> Explanation(stringResource(R.string.build_permission_detail))
         is BuildState.Failed -> {
             // Android's own message names a code, not what to do; for another key the sheet says both.
-            // R11.11: the app keeps the changes itself, whatever happens to this page.
-            val kept = state.name.takeIf { fromApp && !state.uninstalled }
             val detail = when {
-                state.interrupted -> stringResource(if (kept != null) R.string.build_interrupted_kept else R.string.build_interrupted)
+                state.interrupted -> stringResource(R.string.build_interrupted)
                 !state.otherKey -> state.message
                 state.canFix -> stringResource(R.string.build_other_key_detail)
                 else -> stringResource(R.string.build_other_key_detail_no_fix)
             }
             detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            kept?.let { Explanation(stringResource(R.string.rebuild_page_failed, it)) }
             if (state.uninstalled) Explanation(stringResource(R.string.build_uninstalled))
             if (state.offerSystemInstaller) Explanation(stringResource(R.string.build_method_unavailable))
         }
@@ -359,17 +341,10 @@ private fun AppRow(
     )
 }
 
-/** What rebuilding does to the app [name], which is open while its Settings ask for it (R11.11). */
-@Composable
-private fun RebuildText(name: String) = Explanation(stringResource(R.string.rebuild_page_text, name))
-
 /** What a step means or what to do about it, under or beside what it is about. */
 @Composable
 private fun Explanation(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-@Composable
-private fun ConfirmationRow(done: Boolean) = StepLine(stringResource(R.string.stage_confirmation), if (done) StepState.DONE else StepState.CURRENT)
 
 /** The buttons of [state], one row at every step of a build, so the sheet or popup keeps its height (R6.5). */
 @Composable
@@ -379,14 +354,9 @@ private fun BuildButtons(
     waiting: Boolean,
     openPermission: (() -> Unit)?,
     actions: BuildActions,
-    onOpen: (String) -> Unit,
-    onConfirm: () -> Unit,
 ) {
+    val context = LocalContext.current
     when (state) {
-        is BuildState.Confirming -> {
-            TextButton(onClick = actions::cancel) { Text(stringResource(R.string.action_cancel)) }
-            MainButton(R.string.action_rebuild, popup, onConfirm)
-        }
         is BuildState.Running -> {
             // While the system is in charge, Cancel waits until the user has left its screen unfinished, if there is one.
             TextButton(onClick = actions::cancel, enabled = !state.withSystem || waiting || state.agreed && !state.cancelling) { Text(stringResource(R.string.action_cancel)) }
@@ -394,7 +364,8 @@ private fun BuildButtons(
         }
         is BuildState.Done -> {
             TextButton(onClick = actions::dismiss) { Text(stringResource(R.string.action_done)) }
-            MainButton(R.string.action_open, popup) { onOpen(state.record.packageName) }
+            // Whoever comes back from the app is done with the sheet. It stays only where nothing opened.
+            MainButton(R.string.action_open, popup) { if (InstalledApps.open(context, state.record.packageName)) actions.dismiss() }
         }
         is BuildState.BatchDone -> if (state.batch.apps.any { it.canTryAgain }) {
             TextButton(onClick = actions::dismiss) { Text(stringResource(R.string.action_done)) }
@@ -436,7 +407,7 @@ private fun MainButton(label: Int, popup: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * One build stage; [current] null: the build hasn't started (Fix is still uninstalling, or the rebuild page asks). [label]
+ * One build stage; [current] null: the build hasn't started (Fix is still uninstalling). [label]
  * replaces the stage's name, for Installing while the system waits for the user.
  */
 @Composable

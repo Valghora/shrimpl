@@ -13,7 +13,6 @@ import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.records.AppOptionsSync
-import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.ui.TestApps
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
@@ -48,13 +47,10 @@ class AppOptionsProviderTest {
         assertNull(provider.call(AppOptionsSync.METHOD_SETTINGS, null, null))
     }
 
-    /** R11.11: an app Shrimpl didn't build can't have Shrimpl ask to rebuild one, or open its page. */
+    /** R11.11: an app Shrimpl didn't build can't have Shrimpl open a page. */
     @Test
     fun aCallerThatIsntOneOfShrimplsAppsOpensNoPage() {
-        val changes = Bundle().apply { putString(AppOptionsSync.KEY_CHANGES, RebuildChanges(name = "Another").encode()) }
-        assertNull(provider.call(AppOptionsSync.METHOD_REBUILD, null, changes))
         assertNull(provider.call(AppOptionsSync.METHOD_EDIT, null, null))
-        assertNull(provider.call(AppOptionsSync.METHOD_BACKUP, null, changes))
     }
 
     /** Runs [block] as Example, installed and signed as its record says. */
@@ -81,49 +77,31 @@ class AppOptionsProviderTest {
         }
     }
 
-    private fun screenOf(answer: Bundle?): AppScreen? {
-        val screen = requireNotNull(answer?.getParcelable(AppOptionsSync.KEY_SCREEN, PendingIntent::class.java)) { "no page" }
-        return TestApps.app.container.appScreens.take(requireNotNull(shadowOf(screen).savedIntent.getStringExtra(ShrimplActivity.EXTRA_SCREEN)))
-    }
-
-    private fun rebuild(changes: RebuildChanges) =
-        provider.call(AppOptionsSync.METHOD_REBUILD, null, Bundle().apply { putString(AppOptionsSync.KEY_CHANGES, changes.encode()) })
-
-    @Test
-    fun anAppOpensItsOwnRebuildPageWithChangesThatMakeAValidApp() = asExample {
-        val changes = RebuildChanges(name = "Another", allowCamera = true)
-        assertEquals(AppScreen.Rebuild(TestApps.example.appId, changes), screenOf(rebuild(changes)))
-        assertNull("nothing to change", rebuild(RebuildChanges()))
-        assertNull("no name", rebuild(RebuildChanges(name = "")))
-        assertNull("no changes", provider.call(AppOptionsSync.METHOD_REBUILD, null, Bundle()))
-        assertEquals("asking changed the record", TestApps.example.profile, TestApps.app.container.store.get(TestApps.example.appId)?.profile)
-    }
-
     @Test
     fun anAppOpensItsOwnEditPage() = asExample {
-        assertEquals(AppScreen.Edit(TestApps.example.appId, headerColor = false), screenOf(provider.call(AppOptionsSync.METHOD_EDIT, null, null)))
-        val color = Bundle().apply { putBoolean(AppOptionsSync.KEY_HEADER_COLOR, true) }
-        assertEquals(AppScreen.Edit(TestApps.example.appId, headerColor = true), screenOf(provider.call(AppOptionsSync.METHOD_EDIT, null, color)))
+        val answer = requireNotNull(provider.call(AppOptionsSync.METHOD_EDIT, null, null))
+        val screen = requireNotNull(answer.getParcelable(AppOptionsSync.KEY_SCREEN, PendingIntent::class.java)) { "no page" }
+        val token = requireNotNull(shadowOf(screen).savedIntent.getStringExtra(ShrimplActivity.EXTRA_SCREEN))
+        assertEquals(TestApps.example.appId, TestApps.app.container.appScreens.take(token))
     }
 
     /** R11.9, R11.10: what the app changed is saved, and its settings then come back with it. */
     @Test
     fun anAppsLiveChangesAreSavedAndAnswered() = asExample {
         val changes = Bundle().apply {
+            putBoolean(AppOptionsSync.KEY_DESKTOP_SITE, true)
+            // An app built before the setting was Shrimpl's alone.
+            putBoolean(AppOptionsSync.KEY_APP_BANNERS, true)
+            // Shrimpl's alone.
             putString(AppOptionsSync.KEY_HEADER_MODE, HeaderMode.CUSTOM.name)
             putBoolean(AppOptionsSync.KEY_PAUSE_POWER_SAVE, true)
-            putBoolean(AppOptionsSync.KEY_PAUSE_SCREEN_OFF, false)
-            putBoolean(AppOptionsSync.KEY_DESKTOP_SITE, true)
             putString(AppOptionsSync.KEY_DARK_MODE, "no such mode")
         }
         assertEquals(true, provider.call(AppOptionsSync.METHOD, null, changes)?.getBoolean(AppOptionsSync.KEY_SAVED))
         val saved = requireNotNull(TestApps.app.container.store.get(TestApps.example.appId)).profile
-        assertEquals(
-            TestApps.example.profile.copy(headerMode = HeaderMode.CUSTOM, pauseOnPowerSave = true, pauseWhenScreenOff = false, userAgentMode = UaMode.DESKTOP),
-            saved,
-        )
+        assertEquals(TestApps.example.profile.copy(hideAppBanners = true, userAgentMode = UaMode.DESKTOP), saved)
         val answer = requireNotNull(provider.call(AppOptionsSync.METHOD_SETTINGS, null, null))
-        assertEquals(HeaderMode.CUSTOM.name, answer.getString(AppOptionsSync.KEY_HEADER_MODE))
+        assertEquals(saved.headerMode.name, answer.getString(AppOptionsSync.KEY_HEADER_MODE))
         assertEquals(saved.headerColor, answer.getString(AppOptionsSync.KEY_HEADER_COLOR))
         assertEquals("an app from when the menu was a setting would take no answer", true, answer.getBoolean(AppOptionsSync.KEY_LINK_MENU))
     }
@@ -135,58 +113,6 @@ class AppOptionsProviderTest {
         val change = Bundle().apply { putString(AppOptionsSync.KEY_DARK_MODE, DarkMode.DARK.name) }
         assertEquals(false, provider.call(AppOptionsSync.METHOD, null, change)?.getBoolean(AppOptionsSync.KEY_SAVED))
         assertEquals(TestApps.example.profile, record().profile)
-        val waiting = Bundle().apply { putString(AppOptionsSync.KEY_CHANGES, RebuildChanges(name = "Another").encode()) }
-        val answer = provider.call(AppOptionsSync.METHOD_SETTINGS, null, waiting)
-        assertEquals("the settings it has", TestApps.example.profile.darkMode.name, answer?.getString(AppOptionsSync.KEY_DARK_MODE))
-    }
-
-    /** R11.12: the page to back up or restore several apps on, which holds what waits in the app that opens it. */
-    @Test
-    fun anAppOpensTheBackupPageAndSaysWhatWaitsInIt() = asExample {
-        val changes = RebuildChanges(allowCamera = true)
-        val waiting = Bundle().apply { putString(AppOptionsSync.KEY_CHANGES, changes.encode()) }
-        assertEquals(AppScreen.Backup(TestApps.example.appId, restore = false), screenOf(provider.call(AppOptionsSync.METHOD_BACKUP, null, waiting)))
-        assertEquals(changes, record().waiting)
-        val restore = Bundle().apply { putBoolean(AppOptionsSync.KEY_RESTORE, true) }
-        assertEquals(AppScreen.Backup(TestApps.example.appId, restore = true), screenOf(provider.call(AppOptionsSync.METHOD_BACKUP, null, restore)))
-        val shrimpl = Bundle(restore).apply { putBoolean(AppOptionsSync.KEY_SHRIMPL, true) }
-        assertEquals(AppScreen.Backup(TestApps.example.appId, restore = true, shrimpl = true), screenOf(provider.call(AppOptionsSync.METHOD_BACKUP, null, shrimpl)))
-        assertEquals("an app that says nothing changed what waits", changes, record().waiting)
-    }
-
-    /** R11.12: what a restore in Shrimpl leaves waiting reaches the app, which it replaces until the app has taken it. */
-    @Test
-    fun aRestoreIsAnsweredUntilTheAppHasTakenIt() = asExample {
-        val changes = RebuildChanges(allowCamera = true)
-        runBlocking { TestApps.app.container.store.save(record().copy(waiting = changes, restored = 42), emptyMap()) }
-        // The app's own word is from before the restore.
-        val own = Bundle().apply { putString(AppOptionsSync.KEY_CHANGES, RebuildChanges(name = "Another").encode()) }
-        repeat(2) {
-            val answer = requireNotNull(provider.call(AppOptionsSync.METHOD_SETTINGS, null, own))
-            assertEquals(42L, answer.getLong(AppOptionsSync.KEY_RESTORED))
-            assertEquals(changes, RebuildChanges.decode(answer.getString(AppOptionsSync.KEY_CHANGES)))
-        }
-
-        val taken = Bundle().apply {
-            putString(AppOptionsSync.KEY_CHANGES, changes.encode())
-            putLong(AppOptionsSync.KEY_RESTORED, 42)
-        }
-        val answer = requireNotNull(provider.call(AppOptionsSync.METHOD_SETTINGS, null, taken))
-        assertEquals("the restore came again", false, answer.containsKey(AppOptionsSync.KEY_RESTORED))
-        assertEquals(changes, record().waiting)
-        assertNull(record().restored)
-        provider.call(AppOptionsSync.METHOD_SETTINGS, null, own)
-        assertEquals(RebuildChanges(name = "Another"), record().waiting)
-    }
-
-    /** R11.9: a restored header color is saved, and nothing that isn't a color. */
-    @Test
-    fun onlyAColorIsSavedAsTheHeaderColor() = asExample {
-        fun send(color: String) = provider.call(AppOptionsSync.METHOD, null, Bundle().apply { putString(AppOptionsSync.KEY_HEADER_COLOR, color) })
-        send("#123456")
-        assertEquals("#123456", record().profile.headerColor)
-        send("not a color")
-        assertEquals("#123456", record().profile.headerColor)
     }
 
     private fun record() = requireNotNull(TestApps.app.container.store.get(TestApps.example.appId))

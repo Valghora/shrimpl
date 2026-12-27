@@ -26,7 +26,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
-import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ActivityScenario
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplActivity
@@ -38,7 +37,6 @@ import com.valghora.shrimpl.core.records.SettingsBackup
 import com.valghora.shrimpl.core.records.ShrimplBackup
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.data.AppIcon
-import com.valghora.shrimpl.data.AppScreen
 import com.valghora.shrimpl.data.BadgeTheme
 import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.HomeLayout
@@ -47,7 +45,6 @@ import com.valghora.shrimpl.data.restoreShrimpl
 import com.valghora.shrimpl.data.shrimplBackup
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
-import com.valghora.shrimpl.ui.backup.BackupViewModel
 import com.valghora.shrimpl.ui.backup.LIST_POPUP_HEIGHT
 import com.valghora.shrimpl.ui.backup.LIST_SHEET_HEIGHT
 import com.valghora.shrimpl.ui.backup.STEP_POPUP_HEIGHT
@@ -55,11 +52,9 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -100,9 +95,12 @@ class BackupPageTest {
 
     // ----- Helpers -----
 
-    private fun open(restore: Boolean, shrimpl: Boolean = false) {
-        val screen = AppScreen.Backup(TestApps.example.appId, restore, shrimpl)
-        scenario = ActivityScenario.launch(shadowOf(app.container.appScreens.pendingIntent(app, screen)).savedIntent)
+    /** Goes on from Settings to back up or restore several apps. */
+    private fun open(restore: Boolean) {
+        openFromBar(edit = false)
+        click(string(if (restore) R.string.backup_restore_title else R.string.backup_title))
+        await(string(R.string.backup_apps))
+        click(string(R.string.backup_apps))
         compose.waitForIdle()
     }
 
@@ -204,8 +202,8 @@ class BackupPageTest {
     /** Selects Backup or restore on Settings, or on Example's edit page. */
     private fun openFromBar(edit: Boolean) {
         scenario = ActivityScenario.launch(ShrimplActivity::class.java)
-        compose.awaitHome()
         if (edit) {
+            compose.awaitHome()
             compose.onNode(hasContentDescription(string(R.string.action_app_options, "Example"))).performClick()
             click(string(R.string.action_edit))
             await(string(R.string.section_general))
@@ -360,7 +358,8 @@ class BackupPageTest {
     @Test
     fun eachKindOfFileIsTurnedDownForTheOther() {
         shadowOf(app.contentResolver).registerInputStream(file, ByteArrayInputStream(backup().toByteArray()))
-        open(restore = true, shrimpl = true)
+        openFromBar(edit = false)
+        chooseShrimpl(restore = true)
         val before = app.container.shrimplBackup()
         pick(Intent.ACTION_OPEN_DOCUMENT, file)
         await(string(R.string.backup_no_shrimpl))
@@ -382,7 +381,7 @@ class BackupPageTest {
         await(plural(R.plurals.backup_restore_count, 1))
 
         // The arrow goes back to the list, which keeps what is selected.
-        compose.onNode(hasContentDescription(string(R.string.action_back))).performClick()
+        back()
         await(string(R.string.backup_next, 1))
         click(string(R.string.backup_next, 1))
 
@@ -392,7 +391,6 @@ class BackupPageTest {
         assertEquals(DarkMode.DARK, example.profile.darkMode)
         assertFalse("it needs a rebuild", example.profile.allowCamera)
         assertEquals(RebuildChanges(allowCamera = true), example.waiting)
-        assertTrue("the app wouldn't take it", example.restored != null)
         assertEquals("an app that isn't installed changed", TestApps.squoosh, app.container.store.get(TestApps.squoosh.appId))
     }
 
@@ -466,31 +464,13 @@ class BackupPageTest {
     }
 
     @Test
-    fun pickingNoFileClosesThePage() {
+    fun pickingNoFileAsksAgain() {
         open(restore = true)
         pick(Intent.ACTION_OPEN_DOCUMENT, null)
-        assertFalse(exists(string(R.string.backup_select_all)))
+        await(string(R.string.backup_apps))
         scenario?.recreate()
-        compose.waitForIdle()
-        requireNotNull(scenario).onActivity { assertNull("it asked again", shadowOf(it).nextStartedActivityForResult) }
-    }
-
-    /** Cancel brings back the web app that opened the page. After one did, a page opened in Shrimpl stays in Shrimpl. */
-    @Test
-    fun onlyAPageAWebAppOpenedLeavesShrimplOnCancel() = runBlocking {
-        val model = BackupViewModel(app.container, app.contentResolver, SavedStateHandle())
-        model.open(restore = true, shrimpl = false)
-        model.cancel()
-        assertNotNull(withTimeoutOrNull(500) { model.left.first() })
-        // With no place picked for Shrimpl's settings, nothing is left to show.
-        model.open(restore = false, shrimpl = true)
-        model.save(null)
-        assertNotNull(withTimeoutOrNull(500) { model.left.first() })
-
-        model.start(appId = null)
-        model.choose(restore = false)
-        model.cancel()
-        assertNull(withTimeoutOrNull(500) { model.left.first() })
+        await(string(R.string.backup_apps))
+        requireNotNull(scenario).onActivity { assertNull("another picker opened", shadowOf(it).nextStartedActivityForResult) }
     }
 
     // ----- Turning steps (R1.1, R11.12) -----
@@ -675,7 +655,7 @@ class BackupPageTest {
     @Test
     fun everyStepOfASheetButTheListHasOneHeight() {
         val height = assertStepsHaveOneHeight()
-        assertEquals("the web apps' sheet is as tall", STEP_SHEET_HEIGHT, height, 1f)
+        assertEquals(STEP_SHEET_HEIGHT, height, 1f)
     }
 
     /** The two questions, one with two rows and one with three, are [height] tall with Cancel in one place. */
@@ -746,10 +726,10 @@ class BackupPageTest {
     }
 
     @Test
-    fun aLongListsSheetStopsAtItsMostAndAShortOnesIsShorter() {
+    fun aListsSheetIsAsTallAsTheOtherStepsAndGrowsToItsMost() {
         open(restore = false)
         await(string(R.string.backup_select_all))
-        assertTrue("one app's list is as tall as many", height(string(R.string.backup_select_all)) < 400f)
+        assertEquals("one app", STEP_SHEET_HEIGHT, height(string(R.string.backup_select_all)), 1f)
         scenario?.close()
         install(20)
         open(restore = false)
@@ -769,7 +749,7 @@ class BackupPageTest {
         assertEquals(LIST_POPUP_HEIGHT.value, height(string(R.string.backup_select_all)), 0.5f)
         scenario?.close()
         val height = assertStepsHaveOneHeight()
-        assertEquals("the web apps' popup is as tall", STEP_POPUP_HEIGHT.value, height, 0.5f)
+        assertEquals(STEP_POPUP_HEIGHT.value, height, 0.5f)
     }
 
     private companion object {

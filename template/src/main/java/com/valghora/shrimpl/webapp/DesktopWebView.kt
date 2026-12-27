@@ -161,7 +161,7 @@ class DesktopWebView @JvmOverloads constructor(
         /** Whether it added the item. */
         private fun addSettings(menu: Menu): Boolean {
             if (textMenuSettings == null || menu.findItem(R.id.text_menu_settings) != null) return false
-            menu.add(Menu.NONE, R.id.text_menu_settings, Menu.CATEGORY_SECONDARY, R.string.app_options)
+            menu.add(Menu.NONE, R.id.text_menu_settings, Menu.CATEGORY_SECONDARY, R.string.menu_settings)
             return true
         }
     }

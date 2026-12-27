@@ -98,7 +98,9 @@ jobs:
       # R11.13: the tests above run inside Shrimpl's process, so this one ends it from outside.
       - name: Builds that outlive Shrimpl
         if: ${{ !cancelled() && (inputs.tests == '' || inputs.tests == 'ended-builds') }}
-        run: scripts/test_ended_builds.py shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
+        run: >-
+          scripts/test_ended_builds.py shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
+          ${{ inputs.tests == 'ended-builds' && '5' || '1' }}
 
       # Runs after failed tests as well, so one run reports both.
       - name: Launch the release APKs

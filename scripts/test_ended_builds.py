@@ -12,8 +12,12 @@ Force stop would also stop its receivers and close its question.
   3. Shrimpl ends right after the user selected Install, and opens again at once: the build ends as installed, and
      nothing says that it failed. An emulator installs within a second, about as long as Shrimpl takes to open, so this
      rarely shows Shrimpl waiting for the install (InterruptedBuildTest does).
+  4. Shrimpl ends while Android asks to uninstall an app for Fix (R11.7), and the user agrees: the build says that the
+     app is uninstalled, and Try again installs it.
 
-  scripts/test_ended_builds.py <shrimpl debug apk>
+  scripts/test_ended_builds.py <shrimpl debug apk> [rounds]
+
+With [rounds] it does all of them that many times, each time with a new Shrimpl, as what they test depends on timing.
 """
 
 import os
@@ -193,30 +197,68 @@ def ended_after_install():
     assert installed("stew"), "the list has an app that isn't installed"
 
 
+def ended_while_fix_uninstalls():
+    create("broth")
+    tap_on("Install", INSTALLER)
+    wait_until("the app to be installed", lambda: installed("broth"))
+    tap_on("Done")
+    # A new Shrimpl has another key, and finds the app that the old one's key signed (R11.6).
+    clean(SHRIMPL)
+    install_shrimpl()
+    open_shrimpl()
+    tap_on("Fix Broth")
+    # It can't tell that a Shrimpl made the app, so it asks first.
+    tap_on("Rebuild")
+    x, y = wait_for("Android's question", lambda nodes: button("OK", INSTALLER)(nodes) or button("Uninstall", INSTALLER)(nodes))
+    end_process()
+    tap((x, y))
+    wait_until("the app to be uninstalled", lambda: not installed("broth"))
+    open_shrimpl()
+    wait_for("the app said to be uninstalled", shows("The app is uninstalled"))
+    tap_on("Try again")
+    tap_on("Install", INSTALLER)
+    wait_until("the app to be installed again", lambda: installed("broth"))
+    tap_on("Done")
+    wait_for("the app in the list", shows("Broth"))
+
+
+def install_shrimpl():
+    adb("install", sys.argv[1])
+    shell(f"appops set {SHRIMPL} REQUEST_INSTALL_PACKAGES allow")
+
+
 def clean(package):
     adb("uninstall", package, check=False)
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
     os.makedirs(OUT, exist_ok=True)
-    apps = [SHRIMPL, WEB_APP + "recipes", WEB_APP + "soup", WEB_APP + "stew"]
+    rounds = int(sys.argv[2]) if len(sys.argv) == 3 else 1
+    for number in range(1, rounds + 1):
+        print(f"[test_ended_builds] round {number} of {rounds}", flush=True)
+        if not passes():
+            sys.exit(1)
+
+
+def passes():
+    """Runs each test once, up to the first that fails."""
+    apps = [SHRIMPL, *(WEB_APP + name for name in ("recipes", "soup", "stew", "broth"))]
     for package in apps:
         clean(package)
-    adb("install", sys.argv[1])
+    install_shrimpl()
     # What crashed before this has nothing to do with it.
     shell("logcat -b crash -c", check=False)
     failed = False
     try:
-        shell(f"appops set {SHRIMPL} REQUEST_INSTALL_PACKAGES allow")
-        for test in (installed_after_the_end, interrupted_at_the_question, ended_after_install):
+        for test in (installed_after_the_end, interrupted_at_the_question, ended_after_install, ended_while_fix_uninstalls):
             open_shrimpl()
             started = time.monotonic()
             try:
                 test()
                 assert_no_crash()
-                print(f"[test_ended_builds] {test.__name__} passed in {time.monotonic() - started:.0f} s")
+                print(f"[test_ended_builds] {test.__name__} passed in {time.monotonic() - started:.0f} s", flush=True)
             except (AssertionError, subprocess.TimeoutExpired) as e:
                 failed = True
                 print(f"::error::{test.__name__}: {e}")
@@ -228,7 +270,7 @@ def main():
     finally:
         for package in apps:
             clean(package)
-    sys.exit(1 if failed else 0)
+    return not failed
 
 
 if __name__ == "__main__":

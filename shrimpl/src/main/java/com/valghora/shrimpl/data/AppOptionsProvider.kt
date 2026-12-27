@@ -2,7 +2,6 @@ package com.valghora.shrimpl.data
 
 import android.content.ContentProvider
 import android.content.ContentValues
-import android.content.Context
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
@@ -13,16 +12,12 @@ import android.util.Log
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
-import com.valghora.shrimpl.core.HexColor
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.FilterList
 import com.valghora.shrimpl.core.adblock.HiddenElements
-import com.valghora.shrimpl.core.profile.HeaderMode
-import com.valghora.shrimpl.core.profile.ProfileValidator
 import com.valghora.shrimpl.core.records.AppOptionsSync
 import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.core.records.LiveSettings
-import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.WebAppRecord
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -32,7 +27,7 @@ import kotlinx.coroutines.runBlocking
  * A web app's link to the Shrimpl that built it: it saves what the app's App options panel changed to
  * the app's record, so its edit page shows it (docs/SHRIMPL_SPEC.md R11.9), answers the app's live
  * settings, so a change saved on the edit page reaches it without a rebuild (R11.10), hands it the
- * ad blocking lists it uses (R15.3), and opens its rebuild, edit and backup pages (R11.11, R11.12). The provider is
+ * ad blocking lists it uses (R15.3), and opens its edit page (R11.11). The provider is
  * exported, so it answers only the caller itself, about itself: a package of one of Shrimpl's records,
  * signed with the key that record was built with (android-permissions-security skill). It holds no
  * data; [call] is its only entry point.
@@ -42,21 +37,15 @@ class AppOptionsProvider : ContentProvider() {
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? = when (method) {
         AppOptionsSync.METHOD -> extras?.let(::saveOptions)
-        AppOptionsSync.METHOD_SETTINGS -> liveSettings(extras)
-        AppOptionsSync.METHOD_REBUILD -> rebuildScreen(RebuildChanges.decode(extras?.getString(AppOptionsSync.KEY_CHANGES)))
-        AppOptionsSync.METHOD_EDIT -> editScreen(headerColor = extras?.getBoolean(AppOptionsSync.KEY_HEADER_COLOR) == true)
-        AppOptionsSync.METHOD_BACKUP -> backupScreen(extras)
+        AppOptionsSync.METHOD_SETTINGS -> liveSettings()
+        AppOptionsSync.METHOD_EDIT -> editScreen()
         else -> null
     }
 
-    /**
-     * The caller's live settings (R11.10), or nothing when Shrimpl didn't build it. What waits for a rebuild
-     * in the app comes in [extras], and a restore it hasn't taken yet goes back with the settings (R11.12).
-     */
-    private fun liveSettings(extras: Bundle?): Bundle? {
+    /** The caller's live settings (R11.10), or nothing when Shrimpl didn't build it. */
+    private fun liveSettings(): Bundle? {
         val context = context ?: return null
-        val caller = callerRecord(context.container.store.records.value) ?: return null
-        val record = update(caller) { it.heard(extras) } ?: caller
+        val record = callerRecord(context.container.store.records.value) ?: return null
         val settings = LiveSettings.of(record.profile)
         return Bundle().apply {
             putString(AppOptionsSync.KEY_USER_AGENT_MODE, settings.userAgentMode.name)
@@ -73,10 +62,6 @@ class AppOptionsProvider : ContentProvider() {
             putString(AppOptionsSync.KEY_HEADER_MODE, settings.headerMode.name)
             putString(AppOptionsSync.KEY_HEADER_COLOR, settings.headerColor)
             putString(AppOptionsSync.KEY_HIDDEN_ELEMENTS, HiddenElements.encode(settings.hiddenElements))
-            record.restored?.let {
-                putLong(AppOptionsSync.KEY_RESTORED, it)
-                putString(AppOptionsSync.KEY_CHANGES, (record.waiting ?: RebuildChanges()).encode())
-            }
             // R15.3: the version of each list the app's settings use; 0 until Shrimpl has a copy.
             FilterList.forSettings(settings.adBlocking, settings.hideAppBanners).forEach { list ->
                 putLong(AppOptionsSync.KEY_LIST_VERSION + list.id, context.container.filterLists.version(list))
@@ -105,21 +90,17 @@ class AppOptionsProvider : ContentProvider() {
         val caller = callerRecord(context.container.store.records.value) ?: return saved(false)
         val changes = LiveChanges(
             userAgentMode = extras.flag(AppOptionsSync.KEY_DESKTOP_SITE)?.let { if (it) UaMode.DESKTOP else UaMode.MOBILE },
-            headerMode = extras.choice<HeaderMode>(AppOptionsSync.KEY_HEADER_MODE),
-            headerColor = extras.getString(AppOptionsSync.KEY_HEADER_COLOR)?.takeIf(HexColor::isValid),
             darkMode = extras.choice<DarkMode>(AppOptionsSync.KEY_DARK_MODE),
             pullToRefresh = extras.flag(AppOptionsSync.KEY_PULL_TO_REFRESH),
             adBlocking = extras.choice<AdBlocking>(AppOptionsSync.KEY_AD_BLOCKING),
+            // Shrimpl's alone now, but an app from before still sends it.
             hideAppBanners = extras.flag(AppOptionsSync.KEY_APP_BANNERS),
-            pauseWhenScreenOff = extras.flag(AppOptionsSync.KEY_PAUSE_SCREEN_OFF),
-            pauseOnPowerSave = extras.flag(AppOptionsSync.KEY_PAUSE_POWER_SAVE),
             // T5.10: decode keeps only entries the app could have made, so a caller can't store anything else.
             hiddenElements = extras.getString(AppOptionsSync.KEY_HIDDEN_ELEMENTS)?.let(HiddenElements::decode),
         )
         val kept = update(caller) { record ->
-            val heard = record.heard(extras)
-            val profile = changes.applyTo(heard.profile)
-            if (profile == heard.profile) heard else heard.copy(profile = profile, updatedAt = System.currentTimeMillis())
+            val profile = changes.applyTo(record.profile)
+            if (profile == record.profile) record else record.copy(profile = profile, updatedAt = System.currentTimeMillis())
         }
         return saved(kept != null)
     }
@@ -139,39 +120,12 @@ class AppOptionsProvider : ContentProvider() {
         }
     }
 
-    /** This record with what the app says waits for a rebuild in it (R11.12); an app from before it says so says nothing. */
-    private fun WebAppRecord.heard(extras: Bundle?): WebAppRecord {
-        val changes = RebuildChanges.decode(extras?.getString(AppOptionsSync.KEY_CHANGES)) ?: return this
-        return appWaits(changes, taken = extras?.takeIf { it.containsKey(AppOptionsSync.KEY_RESTORED) }?.getLong(AppOptionsSync.KEY_RESTORED))
-    }
-
-    /** The page to back up or restore several apps or Shrimpl on (R11.12), which tells the caller nothing about the others. */
-    private fun backupScreen(extras: Bundle?): Bundle? {
-        val context = context ?: return null
-        val record = callerRecord(context.container.store.records.value) ?: return null
-        update(record) { it.heard(extras) }
-        fun asked(key: String) = extras?.getBoolean(key) == true
-        return screen(context, AppScreen.Backup(record.appId, asked(AppOptionsSync.KEY_RESTORE), asked(AppOptionsSync.KEY_SHRIMPL)))
-    }
-
-    /** The rebuild page for the caller with its [changes] (R11.11), or null when they change nothing or make no valid app. */
-    private fun rebuildScreen(changes: RebuildChanges?): Bundle? {
-        val context = context ?: return null
-        val record = callerRecord(context.container.store.records.value) ?: return null
-        if (changes == null || changes.options.isEmpty()) return null
-        if (ProfileValidator.validate(changes.applyTo(record.profile)).isNotEmpty()) return null
-        return screen(context, AppScreen.Rebuild(record.appId, changes))
-    }
-
     /** The caller's edit page (R11.11). */
-    private fun editScreen(headerColor: Boolean): Bundle? {
+    private fun editScreen(): Bundle? {
         val context = context ?: return null
         val record = callerRecord(context.container.store.records.value) ?: return null
-        return screen(context, AppScreen.Edit(record.appId, headerColor))
+        return Bundle().apply { putParcelable(AppOptionsSync.KEY_SCREEN, context.container.appScreens.pendingIntent(context, record.appId)) }
     }
-
-    private fun screen(context: Context, screen: AppScreen) =
-        Bundle().apply { putParcelable(AppOptionsSync.KEY_SCREEN, context.container.appScreens.pendingIntent(context, screen)) }
 
     /** The answer to [saveOptions]: whether this Shrimpl built the caller and saved the change. */
     private fun saved(value: Boolean) = Bundle().apply { putBoolean(AppOptionsSync.KEY_SAVED, value) }

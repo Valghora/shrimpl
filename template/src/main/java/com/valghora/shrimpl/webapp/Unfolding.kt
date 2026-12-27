@@ -26,7 +26,7 @@ internal fun View.takeFocusBack() {
 }
 
 /**
- * Holds what comes and goes over a page: a message (docs/TEMPLATE_SPEC.md T3.5), or Discard and Rebuild (T5.13). It
+ * Holds the message that comes and goes over a page (docs/TEMPLATE_SPEC.md T3.5). It
  * fades, and its height grows to that of what it holds or shrinks to nothing, so what is around it slides rather than
  * jumps. It does so at once in a window that isn't laid out yet and with the system's Remove animations, which
  * animators follow.
@@ -37,11 +37,10 @@ internal fun View.takeFocusBack() {
  */
 open class Unfolding(context: Context) : FrameLayout(context) {
     /** What it holds, at its full height. It fades rather than this view, as Android cuts a fading view off at its edges. */
-    val held = FrameLayout(context).apply { clipChildren = false }
+    private val held = FrameLayout(context).apply { clipChildren = false }
 
     /** How much of it is there, from 0 to 1. */
-    var presence = 0f
-        private set
+    private var presence = 0f
 
     private var open = false
     private var animator: ValueAnimator? = null
@@ -54,11 +53,7 @@ open class Unfolding(context: Context) : FrameLayout(context) {
     private var cameFrom: View? = null
 
     private val focusFollower = ViewTreeObserver.OnGlobalFocusChangeListener { old, new ->
-        if (old != null && new != null && around(new) === this) {
-            val other = around(old)
-            // From the message to the buttons under it, or back, it is still the same place on the page.
-            if (other !== this) cameFrom = if (other == null) old else other.cameFrom
-        }
+        if (old != null && new != null && holds(new) && !holds(old)) cameFrom = old
     }
 
     init {
@@ -78,15 +73,10 @@ open class Unfolding(context: Context) : FrameLayout(context) {
         super.onDetachedFromWindow()
     }
 
-    private fun around(view: View): Unfolding? = view.ancestors.filterIsInstance<Unfolding>().firstOrNull()
+    private fun holds(view: View) = view.ancestors.any { it === this }
 
     private fun giveFocusBack() {
         if (hasFocus()) cameFrom?.takeIf { it.isShown }?.takeFocusBack()
-    }
-
-    /** Comes, with what it holds. */
-    fun unfold() {
-        if (!open) change(opens = true)
     }
 
     /** Goes, and still holds what it did. */

@@ -106,7 +106,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private fun homeApps(records: List<WebAppRecord>, look: Look, key: SigningKeyCheck): HomeApps {
         val installed = shownInstalled(records, look.installed)
         val otherKey = otherKey(records, installed, key)
-        val states = records.associate { it.appId to AppState.of(it.appId in otherKey, it.packageName in installed, updateAvailable(it)) }
+        val states = records.associate { it.appId to AppState.of(it.appId in otherKey, it.packageName in installed, updateAvailable(it), waiting = it.waiting != null) }
         return HomeApps(
             records = records,
             installed = installed,

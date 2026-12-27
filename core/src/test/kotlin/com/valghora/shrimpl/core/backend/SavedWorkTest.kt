@@ -6,6 +6,7 @@ import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
+import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.SiteColors
 import com.valghora.shrimpl.core.records.WebAppRecord
 import org.junit.Assert.assertEquals
@@ -26,7 +27,7 @@ class SavedWorkTest {
 
     @Test
     fun itReadsWhatItWrote() {
-        val failed = app("other").copy(progress = SavedApp.Progress.FAILED, why = "no", otherKey = true, removeFirst = true, uninstalled = true, withWaiting = true)
+        val failed = app("other").copy(progress = SavedApp.Progress.FAILED, why = "no", otherKey = true, removeFirst = true, uninstalled = true)
         val work = SavedWork("id", startedAt = 5, alone = false, fixing = true, apps = listOf(app("example", update), app("new", new), failed), closedAt = 7)
         assertEquals(work, SavedWork.decode(SavedWork.encode(work)))
     }
@@ -77,6 +78,8 @@ class SavedWorkTest {
         val updated = update.installed(listed, now = 200)
         assertEquals("what the app changed meanwhile stays", profile.copy(allowCamera = true, darkMode = DarkMode.DARK), updated.profile)
         assertEquals(listOf(2, 3, "AA"), listOf(updated.buildNumber, updated.templateVersion, updated.signerFingerprint))
+        val restored = listed.copy(waiting = RebuildChanges(stayConnected = !profile.stayConnected))
+        assertEquals("a restore meanwhile waits for the next build", restored.waiting, update.installed(restored, now = 200).waiting)
         assertEquals("removed from the list meanwhile", profile.copy(allowCamera = true), update.installed(null, now = 200).profile)
         val made = new.installed(null, now = 200)
         assertEquals(WebAppRecord.create(profile, icons, 3, "AA", 200, SiteColors(header = "#112233")), made)

@@ -12,7 +12,6 @@ import com.valghora.shrimpl.backend.SigningKeyCheck
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.BuildOrder
-import com.valghora.shrimpl.build.request
 import com.valghora.shrimpl.core.records.AppBackup
 import com.valghora.shrimpl.core.records.SettingsBackup
 import com.valghora.shrimpl.core.records.ShrimplBackup
@@ -47,16 +46,13 @@ sealed interface BackupStep {
     data object Start : BackupStep
 
     /**
-     * What to back up, or with [restore] to restore. [fromApp]: the page was opened from an app's own, so that app is
-     * a choice.
+     * What to back up, or with [restore] to restore. [fromApp]: it was opened from an app's edit page, so that app is a
+     * choice.
      */
     data class Which(val restore: Boolean, val fromApp: Boolean) : BackupStep
 
-    /**
-     * The installed apps to back up, or with [restore] those the file has settings for, and which are [selected].
-     * [hasBack]: a step came before.
-     */
-    data class Apps(val restore: Boolean, val apps: List<App>, val selected: Set<String>, val hasBack: Boolean) : BackupStep
+    /** The installed apps to back up, or with [restore] those the file has settings for, and which are [selected]. */
+    data class Apps(val restore: Boolean, val apps: List<App>, val selected: Set<String>) : BackupStep
 
     /** What to do with the settings of the [count] apps selected, or of [app]: import them, or rebuild the apps too. */
     data class Restore(val count: Int, val app: String? = null) : BackupStep
@@ -79,9 +75,8 @@ enum class BackupOf { THIS_APP, APPS, SHRIMPL }
 
 /**
  * Backing up and restoring settings: of several apps at once, of one, or Shrimpl's own (docs/SHRIMPL_SPEC.md R11.12),
- * from Settings, an app's edit page or a web app's own Settings (docs/TEMPLATE_SPEC.md T5.14). Shrimpl's own apply at
- * once (R2.5). An app's go to its record, and the app takes them the next time it opens. The step and what is
- * selected are in [saved], with the file picked, so they outlive Shrimpl's process; [files] reads and writes the
+ * from Settings or an app's edit page. Shrimpl's own apply at once (R2.5). An app's go to its record: it takes the live
+ * settings the next time it comes to the front, and the rest with its next build. The step and what is selected are in [saved], with the file picked, so they outlive Shrimpl's process; [files] reads and writes the
  * files.
  */
 class BackupViewModel(private val container: AppContainer, private val files: ContentResolver, private val saved: SavedStateHandle) : ViewModel() {
@@ -120,18 +115,12 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
     private val of get() = saved.get<String>(KEY_OF)?.let(BackupOf::valueOf) ?: BackupOf.APPS
 
     /**
-     * Whether the page asked what to do ([start]), so the steps after go back to that; false when a web app opened it
-     * ([open]).
-     */
-    private val asked get() = saved.get<Boolean>(KEY_ASKED) == true
-
-    /**
      * The step the page shows, last, after those [back] returns to; empty while it is closed, or a file is being
      * picked or read.
      */
     val steps: StateFlow<List<BackupStep>> = combine(restoring, at, selected, apps) { restore, at, selected, apps ->
         val now = At.valueOf(at)
-        val questions = if (restore != null && asked) listOf(BackupStep.Start, BackupStep.Which(restore, fromApp = fromPage != null)) else emptyList()
+        val questions = if (restore != null) listOf(BackupStep.Start, BackupStep.Which(restore, fromApp = fromPage != null)) else emptyList()
         when {
             now == At.START -> listOf(BackupStep.Start)
             now == At.WHICH -> questions
@@ -140,7 +129,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
             else -> buildList {
                 addAll(questions)
                 val one = of == BackupOf.THIS_APP
-                if (!one) add(BackupStep.Apps(restore, apps, selected.toSet(), hasBack = asked))
+                if (!one) add(BackupStep.Apps(restore, apps, selected.toSet()))
                 if (now == At.RESTORE || now == At.REBUILD) add(BackupStep.Restore(selected.size, app = fromPage?.takeIf { one }?.let { container.store.get(it)?.profile?.name }))
                 if (now == At.REBUILD) {
                     val (fix, ready) = waiting()
@@ -160,11 +149,6 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
     /** The page needs a place for the backup. */
     val pickNewFile: Flow<Unit> = _pickNewFile.receiveAsFlow()
 
-    private val _left = Channel<Unit>(Channel.CONFLATED)
-
-    /** The page a web app opened closed with nothing done: the app comes back. */
-    val left: Flow<Unit> = _left.receiveAsFlow()
-
     private val _askForNotifications = Channel<Unit>(Channel.CONFLATED)
 
     /** A restore turned on the update checks, which tell of an update in a notification. */
@@ -180,31 +164,13 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
         }
     }
 
-    /**
-     * Opens the page to back up, or to [restore], apps or with [shrimpl] Shrimpl, for a web app that asked. One that
-     * is rebuilding apps stays.
-     */
-    fun open(restore: Boolean, shrimpl: Boolean) {
-        if (build.state.value is BuildState.Running) return
-        build.dismiss()
-        messages.clearError()
-        close()
-        saved[KEY_RESTORE] = restore
-        saved[KEY_OF] = (if (shrimpl) BackupOf.SHRIMPL else BackupOf.APPS).name
-        carryOn()
-    }
-
-    /**
-     * Opens the page from Shrimpl to ask whether to back up or to restore; [appId]'s when it is that app's edit page
-     * that does.
-     */
+    /** Opens the page to ask whether to back up or to restore, for [appId] when its edit page does. One that is rebuilding apps stays. */
     fun start(appId: String?) {
         if (build.state.value is BuildState.Running) return
         build.dismiss()
         messages.clearError()
         close()
         saved[KEY_APP] = appId
-        saved[KEY_ASKED] = true
         saved[KEY_AT] = At.START.name
     }
 
@@ -241,25 +207,20 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
     /** This device has no app that picks files. */
     fun noPicker() = fail(R.string.no_file_picker)
 
-    /** Back to whose settings, with nothing picked; false when the page didn't ask. */
-    private fun chooseAgain(): Boolean {
-        if (!asked) return false
+    /** Back to whose settings, with nothing picked. */
+    private fun chooseAgain() {
         reading?.cancel()
         saved[KEY_AT] = At.WHICH.name
         listOf(KEY_FILE, KEY_SELECTED_SET).forEach { saved.remove<Any>(it) }
         apps.value = null
         backup = null
-        return true
     }
 
     /** The user picked [file] to restore from, or none. */
     fun picked(file: Uri?) {
         picking = false
         if (restoring.value != true) return
-        if (file == null) {
-            if (!chooseAgain()) cancel()
-            return
-        }
+        if (file == null) return chooseAgain()
         saved[KEY_FILE] = file.toString()
         read(file)
     }
@@ -337,28 +298,28 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
         val before = when (At.valueOf(at.value)) {
             At.START -> return false
             At.WHICH -> At.START
-            At.APPS -> return chooseAgain()
-            At.RESTORE -> if (of == BackupOf.THIS_APP) return chooseAgain() else At.APPS
+            At.APPS -> At.WHICH
+            At.RESTORE -> if (of == BackupOf.THIS_APP) At.WHICH else At.APPS
             At.REBUILD -> At.RESTORE
         }
-        reading?.cancel()
-        saved[KEY_AT] = before.name
+        if (before == At.WHICH) {
+            chooseAgain()
+        } else {
+            reading?.cancel()
+            saved[KEY_AT] = before.name
+        }
         return true
     }
 
-    /** Closes the page with nothing done, and brings back the web app that opened it, if one did. */
-    fun cancel() {
-        val fromApp = !asked && restoring.value != null
-        close()
-        if (fromApp) _left.trySend(Unit)
-    }
+    /** Closes the page with nothing done. */
+    fun cancel() = close()
 
     private fun close() {
         reading?.cancel()
         picking = false
         listOf(KEY_FILE, KEY_SELECTED_SET).forEach { saved.remove<Any>(it) }
         saved[KEY_RESTORE] = null
-        listOf(KEY_APP, KEY_OF, KEY_ASKED).forEach { saved.remove<Any>(it) }
+        listOf(KEY_APP, KEY_OF).forEach { saved.remove<Any>(it) }
         saved[KEY_AT] = At.APPS.name
         saved[KEY_SELECTED] = arrayListOf<String>()
         apps.value = null
@@ -381,7 +342,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
         picking = false
         if (restoring.value != false) return
         if (file == null) {
-            if (of != BackupOf.APPS && !chooseAgain()) cancel()
+            if (of != BackupOf.APPS) chooseAgain()
             return
         }
         val shrimpl = if (of == BackupOf.SHRIMPL) container.shrimplBackup() else null
@@ -407,7 +368,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
      * have one.
      */
     private fun waiting(): Pair<Int, Int> {
-        val waiting = chosen().filter { container.store.get(it.appId)?.restored(it, id = 0)?.waiting != null }
+        val waiting = chosen().filter { container.store.get(it.appId)?.restored(it)?.waiting != null }
         val fix = waiting.count { it.appId in needFix }
         return fix to waiting.size - fix
     }
@@ -425,7 +386,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
      * out, as Update all leaves them out (R11.7): their build could only fail.
      */
     private fun apply(rebuild: Boolean) {
-        val now = System.currentTimeMillis()
+        val at = System.currentTimeMillis()
         val chosen = chosen()
         val otherKey = needFix
         close()
@@ -433,8 +394,9 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
             val records = mutableListOf<WebAppRecord>()
             try {
                 chosen.forEach { settings ->
-                    val record = container.store.update(settings.appId) { it.restored(settings, id = now)?.copy(updatedAt = now) ?: it }
-                    if (record?.restored == now) records += record
+                    var restored = false
+                    val record = container.store.update(settings.appId) { now -> now.restored(settings)?.copy(updatedAt = at)?.also { restored = true } ?: now }
+                    if (restored && record != null) records += record
                 }
             } catch (e: IOException) {
                 Log.w(TAG, "Can't save a restored app: ${e.message}")
@@ -443,7 +405,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
             }
             val (fix, ready) = records.filter { it.waiting != null }.partition { it.appId in otherKey }
             if (rebuild && ready.isNotEmpty()) {
-                build.startAll(ready.map(BuildOrder::withWaiting))
+                build.startAll(ready.map { BuildOrder.again(it) })
                 return@launch
             }
             // Fix is for the user to do, so the message that says so stays.
@@ -480,7 +442,6 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
         const val KEY_OF = "backup_of"
 
         /** Set when the page opened with [start]. */
-        const val KEY_ASKED = "backup_asked"
         const val KEY_FILE = "backup_file"
         const val KEY_AT = "backup_at"
         const val KEY_SELECTED = "backup_selected"

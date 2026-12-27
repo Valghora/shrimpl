@@ -24,15 +24,16 @@ class AppStateTest {
     private fun labels(state: AppState, installed: Boolean?, actions: AppActions) = appMenu(state, installed, actions).map { it.first }
 
     @Test
-    fun precedenceIsFixThenReinstallThenUpdate() {
+    fun precedenceIsFixThenReinstallThenUpdateThenRebuild() {
         for (installed in listOf(true, false)) {
             for (update in listOf(true, false)) {
-                assertSame(AppState.FIX, AppState.of(locked = true, installed = installed, updateAvailable = update))
+                assertSame(AppState.FIX, AppState.of(locked = true, installed = installed, updateAvailable = update, waiting = update))
             }
-            assertSame(AppState.REINSTALL, AppState.of(locked = false, installed = false, updateAvailable = true))
+            assertSame(AppState.REINSTALL, AppState.of(locked = false, installed = false, updateAvailable = true, waiting = true))
         }
-        assertSame(AppState.UPDATE, AppState.of(locked = false, installed = true, updateAvailable = true))
-        assertSame(AppState.NONE, AppState.of(locked = false, installed = true, updateAvailable = false))
+        assertSame(AppState.UPDATE, AppState.of(locked = false, installed = true, updateAvailable = true, waiting = true))
+        assertSame(AppState.REBUILD, AppState.of(locked = false, installed = true, updateAvailable = false, waiting = true))
+        assertSame(AppState.NONE, AppState.of(locked = false, installed = true, updateAvailable = false, waiting = false))
     }
 
     @Test
@@ -46,6 +47,9 @@ class AppStateTest {
         assertEquals(R.string.status_update_ready, AppState.UPDATE.status)
         assertSame(UpdateIcon, AppState.UPDATE.icon)
         assertEquals(Tone.SUCCESS, AppState.UPDATE.tone)
+        assertEquals(R.string.status_rebuild_ready, AppState.REBUILD.status)
+        assertSame(RebuildIcon, AppState.REBUILD.icon)
+        assertEquals(Tone.SUCCESS, AppState.REBUILD.tone)
         with(AppState.NONE) { listOf(status, icon, tone, buttonLabel, menuLabel).forEach(::assertNull) }
     }
 
@@ -54,7 +58,8 @@ class AppStateTest {
         home.pending(AppState.FIX)?.invoke()
         home.pending(AppState.REINSTALL)?.invoke()
         home.pending(AppState.UPDATE)?.invoke()
-        assertEquals(listOf("fix", "rebuild", "rebuild"), calls)
+        home.pending(AppState.REBUILD)?.invoke()
+        assertEquals(listOf("fix", "rebuild", "rebuild", "rebuild"), calls)
         assertNull(home.pending(AppState.NONE))
     }
 
@@ -65,6 +70,10 @@ class AppStateTest {
         assertEquals(
             listOf(R.string.action_update, R.string.action_open, R.string.action_edit, R.string.action_uninstall),
             labels(AppState.UPDATE, true, home),
+        )
+        assertEquals(
+            listOf(R.string.action_rebuild, R.string.action_open, R.string.action_edit, R.string.action_uninstall),
+            labels(AppState.REBUILD, true, home),
         )
         assertEquals(
             listOf(R.string.action_open, R.string.action_edit, R.string.action_rebuild, R.string.action_uninstall),

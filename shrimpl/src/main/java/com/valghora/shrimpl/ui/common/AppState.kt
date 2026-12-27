@@ -29,19 +29,24 @@ enum class AppState(
     /** Installed and built with an older template than the bundled one (R11.4): Update rebuilds it. */
     UPDATE(R.string.status_update_ready, UpdateIcon, Tone.SUCCESS, R.string.action_update_app, R.string.action_update),
 
+    /** Installed, with changes a restore left for its next build (R11.12), which Rebuild makes. */
+    REBUILD(R.string.status_rebuild_ready, RebuildIcon, Tone.SUCCESS, R.string.action_rebuild_app, R.string.action_rebuild),
+
     /** Installed and up to date. */
     NONE(null, null, null, null, null),
     ;
 
     companion object {
         /**
-         * The state of an app [installed] or not, [locked] (signed with another key, so installed) and
-         * with an [updateAvailable]. Precedence: Fix, then Reinstall, then Update.
+         * The state of an app [installed] or not, [locked] (signed with another key, so installed), with an
+         * [updateAvailable] and with changes that are [waiting]. Precedence: Fix, then Reinstall, then Update, then
+         * Rebuild, as each of them builds the changes too.
          */
-        fun of(locked: Boolean, installed: Boolean, updateAvailable: Boolean): AppState = when {
+        fun of(locked: Boolean, installed: Boolean, updateAvailable: Boolean, waiting: Boolean): AppState = when {
             locked -> FIX
             !installed -> REINSTALL
             updateAvailable -> UPDATE
+            waiting -> REBUILD
             else -> NONE
         }
     }
@@ -56,16 +61,16 @@ class AppActions(
     val fix: () -> Unit,
     val remove: () -> Unit,
 ) {
-    /** What [state]'s pending action does: Fix fixes; Reinstall and Update rebuild. Null for [AppState.NONE]. */
+    /** What [state]'s pending action does: Fix fixes; Reinstall, Update and Rebuild build again. Null for [AppState.NONE]. */
     fun pending(state: AppState): (() -> Unit)? = when (state) {
         AppState.FIX -> fix
-        AppState.REINSTALL, AppState.UPDATE -> rebuild
+        AppState.REINSTALL, AppState.UPDATE, AppState.REBUILD -> rebuild
         AppState.NONE -> null
     }
 }
 
 /**
- * An app's menu (R2.2, R2.3, R11.7): its pending action first (Fix, Reinstall or Update), then Open,
+ * An app's menu (R2.2, R2.3, R11.7): its pending action first (Fix, Reinstall, Update or Rebuild), then Open,
  * Edit, Rebuild and Uninstall or Remove, as they apply. An app signed with another key offers only Fix,
  * Edit and Remove. [installed] null (not checked yet, on the edit page) offers Rebuild and Remove.
  */

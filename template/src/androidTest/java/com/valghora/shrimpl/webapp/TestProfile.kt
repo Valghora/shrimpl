@@ -7,7 +7,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.valghora.shrimpl.core.profile.Profile
 import java.util.regex.Pattern
@@ -71,30 +73,27 @@ fun openAppOptions(scenario: ActivityScenario<MainActivity>) {
     val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
     instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COMMA, 0, meta))
     instrumentation.sendKeySync(KeyEvent(now, now + 50, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_COMMA, 0, meta))
-    assertTrue("Ctrl+, didn't open App options", UiDevice.getInstance(instrumentation).wait(Until.hasObject(optionRow(instrumentation.targetContext.getString(R.string.option_section_general))), 10_000) == true)
+    assertTrue("Ctrl+, didn't open App options", UiDevice.getInstance(instrumentation).wait(Until.hasObject(optionRow(instrumentation.targetContext.getString(R.string.option_dark_mode))), 10_000) == true)
 }
 
 /**
- * A row of App options titled [name], a category or a setting: screen readers hear the title, then, after a
- * comma, whatever else it says.
+ * A row of App options titled [name]: screen readers hear the title, then, after a comma, whatever else it says. The
+ * zoom's isn't one, as its buttons are heard on their own.
  */
 fun optionRow(name: String): BySelector = By.desc(Pattern.compile("${Pattern.quote(name)}(, .+)?", Pattern.DOTALL))
 
-/**
- * Opens the category of App options titled [title] (T5.8), whose settings show in the categories' place
- * or beside them. It waits for the screen to be still, or the tap lands where the row was a moment before,
- * and again once the page has slid in.
- */
-fun openAppOptionsCategory(@StringRes title: Int) {
+/** The row of App options titled [title], scrolled to if it is further down. */
+fun findOptionRow(@StringRes title: Int): UiObject2 {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val device = UiDevice.getInstance(instrumentation)
-    val name = instrumentation.targetContext.getString(title)
+    val row = optionRow(instrumentation.targetContext.getString(title))
     device.waitForIdle()
-    requireNotNull(device.wait(Until.findObject(optionRow(name).clickable(true)), 10_000)) { "the $name category isn't on screen" }.click()
+    val found = device.findObject(row) ?: device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(row))
     device.waitForIdle()
+    return requireNotNull(found) { "${instrumentation.targetContext.getString(title)} isn't on screen" }
 }
 
-/** Closes App options with Esc, whatever page it is on (T5.8). */
+/** Closes App options with Esc, as any page of theirs (T5.8). */
 fun closeAppOptions(scenario: ActivityScenario<MainActivity>) {
     UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressKeyCode(KeyEvent.KEYCODE_ESCAPE)
     awaitAppFocus(scenario)

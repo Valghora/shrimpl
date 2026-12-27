@@ -5,7 +5,6 @@ import android.content.pm.PackageInstaller
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Looper
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.apkbuilder.InstallResult
@@ -21,7 +20,6 @@ import com.valghora.shrimpl.core.backend.SavedWork
 import com.valghora.shrimpl.core.backend.WorkObserver
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
-import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.data.FakeKeystore
 import com.valghora.shrimpl.ui.TestApps
@@ -30,7 +28,6 @@ import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.BuildKind
 import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.ui.interrupted.InterruptedViewModel
-import com.valghora.shrimpl.ui.rebuild.RebuildViewModel
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -44,6 +41,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -112,7 +111,7 @@ class InterruptedBuildTest {
 
     /** What Shrimpl shows of the builds as a window opens, in its next process unless [container] says else; null when nothing is left to show. */
     private fun shown(container: AppContainer = started()): Pair<BuildController, BuildState?> {
-        val model = InterruptedViewModel(container, page = null)
+        val model = InterruptedViewModel(container)
         settle("the interrupted build to show") { model.build.state.value != null || model.showing.isCompleted }
         return model.build to model.build.state.value
     }
@@ -128,9 +127,11 @@ class InterruptedBuildTest {
 
     /** Whether a build waits for a window of [container]'s process to show it. */
     private fun waiting(container: AppContainer): Boolean {
-        var any = false
-        runBlocking { container.work.interrupted(Job()) { any = true; false } }
-        return any
+        val work = container.work
+        val followed = ReflectionHelpers.getField<Map<String, *>>(work, "followed")
+        val closed = ReflectionHelpers.getField<Set<String>>(work, "closed")
+        // Under the log's own lock, so not while a run changes hands.
+        return runBlocking { ReflectionHelpers.getField<Mutex>(work, "turns").withLock { files().any { !isOver(it) && it !in followed && it !in closed } } }
     }
 
     /** The builds that are written down. */
@@ -187,10 +188,6 @@ class InterruptedBuildTest {
         (container.backends.included as ApkBackend).builder.session.isUnderway(files().single())
     }
 
-    /** The page a web app opened for [appId] from its Settings, which outlived Shrimpl's process. */
-    private fun page(container: AppContainer, appId: String) =
-        RebuildViewModel(container, SavedStateHandle(mapOf("rebuild_app" to appId, "rebuild_changes" to RebuildChanges(allowCamera = true).encode())))
-
     private fun keystore(test: () -> Unit) = FakeKeystore.use {
         TestApps.save()
         TestApps.sign(TestApps.example, TestApps.squoosh)
@@ -208,7 +205,7 @@ class InterruptedBuildTest {
 
     private fun listed(record: WebAppRecord) = requireNotNull(app.container.store.get(record.appId))
 
-    private fun camera(record: WebAppRecord) = BuildOrder.again(listed(record)) { it.request(it.profile.copy(allowCamera = true)) }
+    private fun camera(record: WebAppRecord) = BuildOrder.again(listed(record)) { BuildRequest(it.profile.copy(allowCamera = true), it.iconOptions, emptyMap(), existing = it) }
 
     /** Every step up to the install: the app isn't installed, so its build failed, and nothing of it is lost. */
     @Test
@@ -378,48 +375,6 @@ class InterruptedBuildTest {
         assertEquals(42, number)
     }
 
-    /** R11.11: the rebuild page is still open after Shrimpl's process ended, and shows its own build's end. */
-    @Test
-    fun theRebuildPageShowsItsOwnBuild() = keystore {
-        ends(listOf(camera(TestApps.example))) { it.next(0) }
-        TestApps.installBuild(TestApps.example, 2)
-        val container = AppContainer(app)
-        val page = page(container, "example")
-        val others = InterruptedViewModel(container, page)
-        settle("the page to say that it is done") { page.state.value is BuildState.Done }
-        assertNull(others.build.state.value)
-        assertEquals(true, container.store.get("example")?.profile?.allowCamera)
-    }
-
-    /** R11.11: what became of a rebuild isn't known at once, and the page asks only when there was none. */
-    @Test
-    fun theRebuildPageDoesntAskBeforeItKnows() = keystore {
-        val container = AppContainer(app)
-        val page = page(container, "example")
-        shadowOf(Looper.getMainLooper()).idle()
-        assertNull(page.state.value)
-        InterruptedViewModel(container, page)
-        settle("the page to ask") { page.state.value is BuildState.Confirming }
-    }
-
-    /** R11.11: an app that asks anew is asked about, and its earlier build shows only once the page is closed. */
-    @Test
-    fun anEarlierBuildWaitsForTheRebuildPage() = keystore {
-        ends(listOf(camera(TestApps.example))) { it.next(0) }
-        val container = started()
-        val page = RebuildViewModel(container, SavedStateHandle())
-        page.open("example", RebuildChanges(allowMicrophone = true))
-        val others = InterruptedViewModel(container, page)
-        settle("the page to ask") { page.state.value is BuildState.Confirming }
-        repeat(20) {
-            shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.MILLISECONDS)
-            Thread.sleep(10)
-        }
-        assertNull(others.build.state.value)
-        page.actions.cancel()
-        settle("the earlier build to show") { others.build.state.value != null }
-    }
-
     /** The user hasn't closed what came of the build, so it shows again however often Shrimpl ends, also when it simply failed. */
     @Test
     fun aBuildsEndShowsUntilItIsClosed() = keystore {
@@ -433,7 +388,7 @@ class InterruptedBuildTest {
         val failing = controller(app.container)
         failing.start(BuildOrder.create(new), FakeInstaller { InstallResult.Failure("No space", methodUnavailable = true) })
         settle("the build to fail") { failing.state.value is BuildState.Failed }
-        settle("the failure to be written down") { files().size == 1 && "FAILED" in text() }
+        settle("the failure to be written down") { files().size == 1 && file().isFile && "FAILED" in text() }
         val (again, state) = shown()
         assertEquals(BuildState.Failed("No space", offerSystemInstaller = true, name = "New"), state)
         again.retry()
@@ -479,7 +434,7 @@ class InterruptedBuildTest {
         ends(listOf(BuildOrder.create(new))) { it.next(0) }
         ends(listOf(camera(TestApps.example))) { it.next(0) }
         val container = started()
-        val window = InterruptedViewModel(container, page = null)
+        val window = InterruptedViewModel(container)
         settle("the first build to show") { window.build.state.value != null }
         assertEquals("New", (window.build.state.value as BuildState.Failed).name)
         assertEquals("Example", (shown(container).second as BuildState.Failed).name)
@@ -628,7 +583,7 @@ class InterruptedBuildTest {
         TestApps.installBuild(newRecord, 1)
         val container = started()
         assertEquals("a new app is in the list", new.profile, container.store.get("newapp")?.profile)
-        val model = InterruptedViewModel(container, page = null)
+        val model = InterruptedViewModel(container)
         settle("nothing to be left to show") { model.showing.isCompleted }
         assertFalse(model.backupReminder.showing.value)
     }
@@ -638,7 +593,7 @@ class InterruptedBuildTest {
     fun theFirstAppAsksForABackupOfTheKey() = keystore {
         ends(listOf(BuildOrder.create(new))) { it.next(0) }
         TestApps.installBuild(newRecord, 1)
-        val model = InterruptedViewModel(started(), page = null)
+        val model = InterruptedViewModel(started())
         settle("the reminder") { model.backupReminder.showing.value }
         assertNull(model.build.state.value)
     }
@@ -659,7 +614,7 @@ class InterruptedBuildTest {
     fun anInstallThatGoesOnShowsUntilItEnds() = keystore {
         val session = endsInstalling(active = true)
         val container = started()
-        val model = InterruptedViewModel(container, page = null)
+        val model = InterruptedViewModel(container)
         settle("the build to show") { model.build.state.value != null }
         val installing = BuildState.Running(BuildStage.INSTALLING, "New", BuildKind.CREATE, agreed = true)
         pass(3_000) { assertEquals(installing, model.build.state.value) }
@@ -714,7 +669,7 @@ class InterruptedBuildTest {
         val asking = endsInstalling(active = true)
         val container = started()
         androidSays(asking, PackageInstaller.STATUS_PENDING_USER_ACTION)
-        val model = InterruptedViewModel(container, page = null)
+        val model = InterruptedViewModel(container)
         settle("the question to show") { (model.build.state.value as? BuildState.Running)?.waitingForUser == true }
         androidSays(asking, PackageInstaller.STATUS_FAILURE_STORAGE)
         settle("the build to fail") { model.build.state.value is BuildState.Failed }
@@ -756,7 +711,7 @@ class InterruptedBuildTest {
         try {
             val build = controller(app.container)
             build.start(BuildOrder.create(new))
-            settle("the session to be written down") { files().size == 1 && "\"session\":" in text() }
+            settle("the session to be written down") { files().size == 1 && file().isFile && "\"session\":" in text() }
             assertTrue(text(), "\"session\":${installer.mySessions.last().sessionId}" in text())
             // Robolectric answers every install with a failure, which would otherwise reach the next test's session.
             settle("the build to end") { build.state.value is BuildState.Failed }
@@ -858,56 +813,11 @@ class InterruptedBuildTest {
         assertEquals(BatchApp.Result.Failed(null), results().last())
     }
 
-    /**
-     * R11.11: an app opened the page anew while Shrimpl found out what became of an earlier build, which can take a
-     * moment. The page asks about what it was opened for, and the build shows once it is closed.
-     */
-    @Test
-    fun aPageOpenedAnewAsksWhateverIsFoundMeanwhile() = keystore {
-        for (opened in listOf("example", "squoosh")) {
-            ends(listOf(camera(TestApps.example))) { it.next(0) }
-            handedToAndroid(TestApps.example, active = false)
-            val container = started()
-            val page = page(container, "example")
-            val others = InterruptedViewModel(container, page)
-            settle("the build to be found") { !waiting(container) }
-            page.open(opened, RebuildChanges(allowMicrophone = true))
-            settle("the page to ask") { page.state.value is BuildState.Confirming }
-            val name = requireNotNull(container.store.get(opened)).profile.name
-            pass(3_000) {
-                assertEquals(BuildState.Confirming(name), page.state.value)
-                assertNull(others.build.state.value)
-            }
-            page.actions.cancel()
-            settle("the earlier build to show") { others.build.state.value != null }
-            assertEquals("Example", (others.build.state.value as BuildState.Failed).name)
-            close(others.build)
-        }
-    }
-
-    /** R11.11: Rebuild was selected already as the earlier build of another app was found, which isn't lost for that. */
-    @Test
-    fun aPageThatRebuildsKeepsTheEarlierBuildForLater() = keystore {
-        ends(listOf(camera(TestApps.example))) { it.next(0) }
-        handedToAndroid(TestApps.example, active = false)
-        val container = started()
-        val page = page(container, "example")
-        val others = InterruptedViewModel(container, page)
-        settle("the build to be found") { !waiting(container) }
-        page.open("squoosh", RebuildChanges(allowMicrophone = true))
-        page.confirm()
-        settle("the build to need the permission") { page.state.value == BuildState.NeedsUnknownSources }
-        pass(3_000) { assertNull(others.build.state.value) }
-        page.actions.cancel()
-        settle("the earlier build to show") { others.build.state.value != null }
-        assertEquals("Example", (others.build.state.value as BuildState.Failed).name)
-    }
-
     /** R11.13: an earlier build waits for the sheet of one that runs in the window, also while the window is made again. */
     @Test
     fun anEarlierBuildWaitsForTheWindowsSheet() = keystore {
         ends(listOf(BuildOrder.create(new))) { it.next(0) }
-        val model = InterruptedViewModel(started(), page = null)
+        val model = InterruptedViewModel(started())
         model.sheets.opened()
         pass(1_000) { assertNull(model.build.state.value) }
         model.sheets.closed()
@@ -923,7 +833,7 @@ class InterruptedBuildTest {
     fun anEarlierBuildGoesOnceItsAppIsBuiltAgain() = keystore {
         ends(listOf(camera(TestApps.example))) { it.next(0) }
         val container = started()
-        val model = InterruptedViewModel(container, page = null)
+        val model = InterruptedViewModel(container)
         model.sheets.opened()
         settle("what became of the earlier build to be written down") { "FAILED" in text() }
         val build = controller(container)
@@ -1039,7 +949,7 @@ class InterruptedBuildTest {
     fun anUninstallThatWasJustApprovedIsWaitedFor() = keystore {
         ends(listOf(BuildOrder.again(listed(TestApps.example))), fix = true) { it.next(0) }
         val container = started()
-        val model = InterruptedViewModel(container, page = null)
+        val model = InterruptedViewModel(container)
         settle("the build to be found") { !waiting(container) }
         pass(500) { assertNull(model.build.state.value) }
         packages.removePackage(TestApps.example.packageName)
@@ -1051,7 +961,7 @@ class InterruptedBuildTest {
     @Test
     fun theBackupQuestionStaysUntilItIsAnswered() = keystore {
         ends(listOf(BuildOrder.create(new))) { it.next(0) }
-        val model = InterruptedViewModel(started(), page = null)
+        val model = InterruptedViewModel(started())
         settle("the build to show") { model.build.state.value is BuildState.Failed }
         assertFalse(model.backupReminder.showing.value)
         // Robolectric fails every install through Android's own installer at once.
@@ -1061,7 +971,7 @@ class InterruptedBuildTest {
         assertTrue("after Try again", model.backupReminder.showing.value)
 
         fun asks(): Boolean {
-            val next = InterruptedViewModel(started(), page = null)
+            val next = InterruptedViewModel(started())
             settle("the start to be over") { next.showing.isCompleted || next.build.state.value != null }
             next.build.state.value?.let { close(next.build) }
             settle("the start to be over") { next.showing.isCompleted }
@@ -1077,11 +987,11 @@ class InterruptedBuildTest {
     fun anAppFoundLaterAsksForABackupOfTheKey() = keystore {
         ends(listOf(BuildOrder.create(new))) { it.next(0) }
         close(shown().first)
-        val before = InterruptedViewModel(started(), page = null)
+        val before = InterruptedViewModel(started())
         settle("the start to be over") { before.showing.isCompleted }
         assertFalse("there is no app yet", before.backupReminder.showing.value)
         TestApps.installBuild(newRecord, 1)
-        val model = InterruptedViewModel(started(), page = null)
+        val model = InterruptedViewModel(started())
         settle("the start to be over") { model.showing.isCompleted }
         assertTrue(model.backupReminder.showing.value)
     }

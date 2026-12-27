@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.ui.common
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -45,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -64,6 +67,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.DialogProperties
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.theme.AppShapes
@@ -189,7 +193,7 @@ private val LAST_SHAPE = itemShape(top = false, bottom = true)
  * One item: [title], an optional [summary] (and an error or hint below it), and [trailing] at the end.
  * Clickable when [onClick] is set; dimmed when not [enabled]. [summaryColor] colors the summary, for a
  * status (R14.3). [container]: the item's own color, one tone over what it sits on (the design
- * standard, color.md, "Surfaces").
+ * standard, color.md, "Surfaces"). Its height eases when it is greyed out or no longer is ([easesAsEnabled]).
  */
 @Composable
 fun SettingsItem(
@@ -223,6 +227,7 @@ fun SettingsItem(
             .then(if (LocalInGroup.current) Modifier else Modifier.clip(AppShapes.Item))
             .background(container)
             .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = role, onClick = onClick) else Modifier)
+            .easesAsEnabled(enabled)
             .heightIn(min = 72.dp)
             .padding(horizontal = 20.dp, vertical = 14.dp)
             .alpha(if (enabled) 1f else DISABLED_ALPHA),
@@ -270,6 +275,32 @@ fun SettingsItem(
             ) { it() }
         }
     }
+}
+
+/**
+ * Eases an item from the height it has to its new one as [enabled] turns (docs/SHRIMPL_SPEC.md R3.3), since a greyed-out
+ * item says what it needs in place of its value. Its height changes at once for everything else: text that wraps anew as
+ * the window is resized would lag behind it.
+ */
+@Composable
+private fun Modifier.easesAsEnabled(enabled: Boolean): Modifier {
+    val shown = remember { ShownHeight() }
+    val from = remember(enabled) { shown.px }
+    // Nothing to ease from the first time it shows.
+    val progress = remember(enabled) { Animatable(if (from == null) 1f else 0f) }
+    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    LaunchedEffect(progress) { progress.animateTo(1f, spec) }
+    return clipToBounds().layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val height = from?.let { lerp(it, placeable.height, progress.value) } ?: placeable.height
+        shown.px = height
+        layout(placeable.width, height) { placeable.place(0, 0) }
+    }
+}
+
+/** The height an item was last measured with, which nothing waits to hear of; null before the first time. */
+private class ShownHeight {
+    var px: Int? = null
 }
 
 /** The space between an item's leading icon, text and trailing element. */

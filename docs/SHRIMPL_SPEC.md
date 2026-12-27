@@ -28,7 +28,7 @@ This file says what the project must be now. Requirement IDs (R0.1, R2.6) are st
   signing it. User-facing text says "app", never "web app".
 - **Record**: what Shrimpl stores about a web app it made (R11.1).
 - **Build number**: a web app's version, starting at 1 and incremented on every rebuild.
-- **Pending action**: the one thing an app needs, if any: Fix, Update or Reinstall (R2.2).
+- **Pending action**: the one thing an app needs, if any: Fix, Reinstall, Update or Rebuild (R2.2).
 
 ## Reading this spec
 
@@ -150,8 +150,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     surfaceContainer, their cards and items on surfaceContainerHigh, and an open card on
     surfaceContainerHighest, in both themes (the design standard, color.md, "Surfaces").
   - Every bottom sheet opens at full height, with no half-open stop, and has a drag handle. Full height
-    stops at the status bar (or a desktop window's title bar), so a sheet never runs under it, and 56 dp
-    below it in a window at least 600 dp wide and 480 dp tall. A sheet slides away
+    stops 56 dp below the status bar (or a desktop window's title bar), 24 dp below it in a window narrower
+    than 600 dp, and right at it in one shorter than 480 dp, so a sheet never runs under it. A sheet slides away
     before it closes, whether by Done, a swipe, Back or Esc.
   - Action buttons are at the bottom end, in reach of a thumb, at every window size, and stay there
     while the contents scroll. The top bar has only the page's icon buttons.
@@ -295,6 +295,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     |---|---|---|---|---|---|---|
     | Fix required | installed, signed with another key (R11.7) | Fix: a wrench, red | red wrench | "Fix required" | nothing (with Selecting fixes first: Fix) | Fix, Edit, Remove |
     | Update ready | installed, built from an older template (R11.4) | Update: an up arrow, green, right of the name | green up arrow | "Update ready" | the Default select action (with Selecting fixes first: Update) | Update, Open, Edit, Uninstall |
+    | Rebuild ready | installed, with changes that wait for a rebuild (R11.12), and none of the above | Rebuild: Material's "refresh", green | green "refresh" | "Rebuild ready" | the Default select action (with Selecting fixes first: Rebuild) | Rebuild, Open, Edit, Uninstall |
     | Not installed | a record whose app isn't installed | Reinstall: Material's "replay", yellow | yellow "replay" | "Not installed" | nothing, and no tap is offered to accessibility services (with Selecting fixes first: Reinstall) | Reinstall, Edit, Remove |
     | Installed | none of the above | none | none | none | the Default select action (R2.5) | Open, Edit, Rebuild, Uninstall |
 
@@ -309,7 +310,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     unchecked, then Cancel or Uninstall. Once the app is uninstalled, it leaves the list
     unless the box was checked, which keeps it as Not installed. A turned-down or failed uninstall
     keeps it either way.
-  - Update rebuilds with the bundled template. Reinstall builds the app signed with the current key,
+  - Update rebuilds with the bundled template. Every build of an app, whichever button started it, has the changes that
+    wait for one (R11.12). Reinstall builds the app signed with the current key,
     whatever key it had (R11.7).
   - A not-installed app's icon and name are greyed out (65 % opacity, so the name keeps 4.5:1
     contrast in both themes); its row button keeps its colors.
@@ -317,15 +319,15 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     whose tooltip names the action and the app. Each is in its status's badge colors
     (the design standard, color.md, "Status": one fixed pair for light themes and one for dark, 7:1 contrast; or as
     the Badge theme sets, R2.5), matching the tile badges. The two line icons (replay, up arrow) are
-    weighted to match the solid wrench.
+    weighted to match the solid wrench, as is refresh.
 - R2.3 The edit page.
   - It offers every profile setting of R3.3 (the app ID is not shown) and the icon options (R10), on
-    two levels as in the app's own Settings (T5.8): the seven categories, under the app's name, each
+    two levels: the seven categories, under the app's name, each
     with its icon and no description; then the settings of one, under its title. They show one level
     at a time in every window, as the app list takes the place of a second pane where there is one,
     and slide as pages do (R1.1), inside the detail pane beside the list. Save, once it shows, and
     messages stay in place.
-  - Search is over the categories, as in the app's own Settings: the pill of R3.1's search
+  - Search is over the categories: the pill of R3.1's search
     and its round button, a magnifier that is off while the field is empty and an X, Clear, that empties
     it, 16 dp above the categories. Ctrl+F goes to the field, from a category back to the categories
     first. As the text changes it finds the settings with every
@@ -344,12 +346,14 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   - For an installed app signed with another key (R11.7) it offers Fix, then Remove; a Caution
     notice says that saving or fixing uninstalls the app (its settings are kept, not its site data);
     and Save fixes it with the changes.
+  - Changes that wait for a rebuild (R11.12) show as the app's settings, with nothing to save. Saving live settings leaves
+    them waiting; setting one back to what the installed app has and saving takes it off the wait, with nothing built.
   - Rebuild, Reinstall and Fix in the menu build the saved settings. Changes that aren't saved stay on the
     page, still to be saved.
   - Once something is changed, Discard and Save appear: they float at the bottom end, as Create does
     (R1.3), on the categories and on each category, with one pane and beside the list. Ctrl+S does what
     Save does while it shows, as its tooltip says. Discard is a
-    text button before Save, as in the app's own Settings (docs/TEMPLATE_SPEC.md T5.13). When a
+    text button before Save. When a
     setting needs fixing first, Save says so and opens its category. When only live settings changed
     (R11.10) in an installed app, Save saves them at once, with nothing built. Otherwise Save first
     asks `Rebuild <name>?` ("Some of these changes only take effect once <name> is rebuilt. Shrimpl
@@ -382,8 +386,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     goes to the log, and shows when that app is updated alone (R3.4). One whose installed copy is
     signed with another key says "Fix required", as in the list of apps (R2.2). The list and the buttons keep
     their place from the first app to the end, and a long list scrolls the app being built into sight.
-  - Each app is built with the settings it has when its turn comes, also when trying again, as it can
-    be rebuilt from its own Settings (R11.11) while the list is open. One that has left Shrimpl's list
+  - Each app is built with the settings it has when its turn comes, also when trying again, as its
+    own App options (R11.9) or another window can change them while the list is open. One that has left Shrimpl's list
     isn't built, and its row goes.
   - Screen readers hear what came of each app and when one waits for the user, not every stage (WCAG 4.1.3).
   - It ends on the same list, also when it is cancelled, here, in Android's installer or where it asks
@@ -536,7 +540,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     before the widest value, switch or chevron of any of its items, so no description runs into one
     and the section's text has one right edge. The line is measured, not fixed, so a longer value or
     a larger font moves it. The icon options are not items and are exempt.
-  - The sections, in order, are the categories of the app's own Settings (T5.8), with the same
+  - The sections, in order, are the categories of the edit page (R2.3), with the same
     names, icons and order, all on the configuration page and one at a time on the edit page (R2.3):
     - **General:** the name, Address (the start address) and Domains (the internal domains).
     - **Icon**, part of General with a title of its own: the icon options as preview tiles, then the selected
@@ -618,7 +622,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     one height until the build ends (R6.5); Cancel there is unavailable while the system's own screen is
     in charge. Only the change to the result changes the height, and it eases there.
   - On success: "App updated", or "App installed" for one that wasn't installed and "App fixed" after
-    Fix (R11.7), over the app's launcher icon and name with the Success icon, then Done and Open. No
+    Fix (R11.7), over the app's launcher icon and name with the Success icon, then Done and Open, which starts the app and closes the sheet. No
     build number (build numbers are internal, R11.3). A new app from the Create app page instead drops
     the user back on the app list, after the one-time backup prompt (R5.3). When the build fails or is
     cancelled, that page stays, with everything entered on it.
@@ -891,7 +895,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - the colors discovery found on the site when the app was created (its brand color and theme
     color), which the color dialog's reset button returns to (R3.3); a record saved before they were
     kept has none;
-  - the changes waiting for a rebuild in the app, and the number of a restore it hasn't taken yet (R11.12);
+  - the changes a restore left for the next rebuild (R11.12);
   - the backend that made it (R4.6).
 
   Older profiles and records are upgraded when read.
@@ -967,10 +971,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - Recovery (R11.6) reads a web app's template version from its versionName in any of its forms:
     `1.0.0.12` (template 1.0.0, build 12), `1.0.12` (a `major.minor` template) or `19.12`.
 - R11.9 App options changes (docs/TEMPLATE_SPEC.md T5.8) reach the app's record, so its edit page
-  shows them: Site layout sets the user agent to Desktop or Mobile, and Header color, Dark mode,
-  Pull to refresh, Ad blocking, Hide app banners, Pause when the screen is off and Pause in battery
-  saver set theirs. Custom header color, which only a restore changes in the app
-  (docs/TEMPLATE_SPEC.md T5.14), sets the record's when it is a color (R4.2). Hide element and the
+  shows them: Site layout sets the user agent to Desktop or Mobile, and Dark mode, Pull to refresh and Ad blocking set
+  theirs, as does Hide app banners from an app that still has it in App options. Hide element and the
   app's Hidden elements (T5.10, T5.11) send the whole list of hidden elements at once, which
   replaces the record's; only entries the app could have made are kept (the checks of T5.10). A web
   app sends them to Shrimpl's exported App options provider. It saves a change only for the caller
@@ -985,49 +987,26 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   the app follows the input connected (T5.12); Stay connected, which changes the manifest (R7.3),
   needs one. Older apps require some values in the answer: the old Run in background, sent as off
   (built before Stay connected, they pause when hidden), and the context menu setting, sent as on
-  (T5.5). Save stores them in the record (R2.3); the app asks the same provider for them whenever it
-  comes to the front (docs/TEMPLATE_SPEC.md T5.9), and the provider answers only the caller about
+  (T5.5). Save stores them in the record (R2.3); the app asks the same provider for them whenever its
+  window becomes the one in use (docs/TEMPLATE_SPEC.md T5.9), and the provider answers only the caller about
   itself, as in R11.9. Everything else (identity, icon, window, permissions, shortcuts) is in the
   APK and needs a rebuild.
-- R11.11 Pages a web app opens in Shrimpl from its own Settings (docs/TEMPLATE_SPEC.md T5.13), over
+- R11.11 All settings in a web app's App options (docs/TEMPLATE_SPEC.md T5.8) opens the app's edit page (R2.3), over
   the screen Shrimpl shows:
   - The app asks the App options provider, which answers only the caller about itself (R11.9), with
     a `PendingIntent` the app launches. Shrimpl's activity is reachable by any app (R2.7's launcher
-    entries), so the intent names its page by a random token that opens once and that Shrimpl keeps
+    entries), so the intent names the app by a random token that opens once and that Shrimpl keeps
     in memory (`AppScreens`); an intent made up by another app opens nothing.
-  - **Rebuild page:** the build sheet of R3.4 with a step before the others, Confirmation, where it
-    starts and waits. Titled `Rebuild <name>?`, then "Updating <name>…", it says "Save your work in
-    <name>. It closes for the rebuild and opens again when the rebuild is done." until the build
-    ends. Cancel and Rebuild, then Cancel alone, as in R3.4; it keeps one height from the question
-    to the last step. The provider turns down changes that make no valid app (R4.2) or change
-    nothing.
-  - An app removed from Shrimpl meanwhile, or changed so that the changes make no valid app any
-    more, isn't rebuilt: the page closes and a message says "This app is no longer in Shrimpl" or
-    "These changes no longer fit <name>'s settings".
-  - The changes join the app's record as it is by then, and are saved with the installed build, as
-    every update is (R11.3). Cancel closes the page, brings the web app back and changes nothing. A
-    failure also says "<name> keeps its earlier version, and your changes are still waiting in its
-    Settings", with Close and Try again; when Shrimpl's own end interrupted the build, under "Shrimpl closed before the
-    build was done."
-  - Once installed, Shrimpl opens the app again and the page closes; when Shrimpl isn't in front by then, the
-    page offers Open instead.
-  - The page asked for survives recreation and Shrimpl's process ending. A build doesn't, and the page then shows
-    how it ended (R11.13), or asks again when there was none. Until it knows, it shows nothing. A page the app opens
-    anew always asks, also when Shrimpl finds out only then how an earlier build ended.
-  - **Edit page:** for the icon, in General, and for the custom header color, in Page with its
-    dialog open. Unsaved edits on an edit page of the same app stay, and Back goes to the
-    categories.
-  - **Backup page:** R11.12.
+  - It opens at the categories. When the same app's edit page is open already, it goes back to the categories and keeps
+    what isn't saved.
 - R11.12 Backing up and restoring settings, of several apps at once, of one, or Shrimpl's own: from
-  Settings (R2.5), the edit page (R2.3), or "Multiple apps" and "Shrimpl" in a web app's own
-  Settings (docs/TEMPLATE_SPEC.md T5.14), which open the page as R11.11 does.
-  - **Backup or restore**, an icon button in the top bar of Settings and the edit page, asks which
-    first, with the cards and icons of T5.14, then whose settings: Apps or Shrimpl in Settings, and
+  Settings (R2.5) and the edit page (R2.3).
+  - **Backup or restore**, an icon button in the top bar of both, asks which
+    first, on two cards with an icon, 8 dp apart and with the same corners, then whose settings: Apps or Shrimpl in Settings, and
     This app, Multiple apps or Shrimpl on the edit page of an installed app, the only page with an
     app for This app to mean. This app skips the list: a backup goes straight to the file picker,
-    named as the app's own would be, and a restore goes on to "Restore <name>", or says "This app
-    isn't in this file". With no file picked it asks again. Multiple apps and Shrimpl in a web app
-    skip the questions.
+    named after the app, and a restore goes on to "Restore <name>", or says "This app
+    isn't in this file". With no file picked it asks again.
   - **Shrimpl** has no list either. A backup goes straight to the file picker, and "Shrimpl settings
     backed up" says so (R1.7). A restore applies as soon as the file is picked, as
     nothing needs a rebuild, and says "Shrimpl settings restored".
@@ -1039,7 +1018,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
       Root that isn't allowed yet shows its Request item.
     - A file of apps says "No Shrimpl settings in this file", and Shrimpl's own, picked for several
       apps, "No app settings in this file".
-  - **The file** is JSON (`SettingsBackup`), the same kind a web app writes for itself: a format
+  - **The file** is JSON (`SettingsBackup`): a format
     name, a version, and Shrimpl's settings, or for each app its ID and its settings, those that
     apply at once and those that need a rebuild. The changes waiting for a rebuild are in it as if
     they were made, unless they make no valid app (R4.2). The icon and the page zoom are not, nor is
@@ -1057,10 +1036,11 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     opens, and a message (R1.7) says how many apps were backed up.
   - **Restore** opens the file picker first, then lists the installed apps the file has valid settings for,
     with Cancel and Next. With none it says so, and has Close.
-    - "Restore 4 apps" has two rows: Import ("If needed, rebuild later in each app's Settings") and Rebuild
+    - "Restore 4 apps" has two rows: Import ("If needed, rebuild later in My Apps") and Rebuild
       ("Apps will automatically be rebuilt if needed").
-    - Import saves each app's live settings to its record and keeps the rest as changes waiting in
-      the app. An app built before it kept such changes shows them once it is updated.
+    - Import saves each app's live settings to its record, which the app takes the next time it asks (R11.10), and
+      keeps the rest there as changes that wait for a rebuild, in place of any that waited. My Apps then offers to rebuild
+      the app (R2.2), and its next build has them, whatever it is for. They wait no more once a build with them is installed.
     - Rebuild does the same, then rebuilds the apps that need it, as Update all does (R2.4). It asks
       first, "Rebuild 4 apps?": "Open apps close while they are rebuilt. Save your work in them
       first." and, with the System method (R6.2), "Android asks you to allow each update." When none
@@ -1071,16 +1051,11 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
       restored. 1 needs Fix first.", stays until Dismiss is selected.
     - When a record can't be saved, as with full storage, the restore stops there, nothing is
       rebuilt, and a message says how many apps were restored.
-  - An app takes a restore from Shrimpl's answer (R11.10) the next time it comes to the front, live settings
-    and waiting changes alike. Its record numbers the restore, and the answer has it until the app says it
-    took that number, so what the app sends from before can't undo it.
-  - An app sends the changes waiting in it with its live settings (R11.9, R11.10) and as it opens the backup
-    page, so a backup made here has them; one built before it did has none to send.
   - The page is one step at a time, in a popup or a bottom sheet (R1.1) of two heights: the list's,
-    and one for every other step, however many rows it has (docs/WINDOW_SIZES.md). Every step has
+    and one for every other step, however many rows it has (docs/WINDOW_SIZES.md). In a sheet the list is at least as tall as
+    the other steps and grows with its apps. Every step has
     Cancel at the bottom end. The back arrow and Back go one step back, to the first question where
     there was one. Esc or selecting outside closes the page from any step, as Cancel does.
-    Opened from a web app, Cancel brings the app back.
   - Steps slide as pages do (R1.1), inside the popup or the sheet: the title and what is under it
     move, and the sheet's handle and Cancel stay. A button that carries on fades in beside Cancel.
     The height eases to the list's and back on the same spring.
@@ -1103,7 +1078,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - When a window opens, Shrimpl first gives up the installs that nobody has answered, so that none can finish later
     unnoticed. Then the build sheet (R3.4) shows how each run ended, one after another, as it would have: an app that
     isn't installed wasn't built, "Shrimpl closed before the build was done. Your choices are saved until you close
-    this." (on a web app's own page as R11.11 says), one that Fix (R11.7) had uninstalled says that it is uninstalled,
+    this.", one that Fix (R11.7) had uninstalled says that it is uninstalled,
     and the apps whose turn hadn't come wait.
     Try again builds what is left, with the live settings changed since. Close forgets it. A run whose apps are all
     installed shows nothing.
@@ -1114,8 +1089,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     install of a list that goes on. Android can still ask something, which shows as in R6.5; left unanswered as Shrimpl
     ends again, it is given up. The build waits for its own install, also when Android has another of the same app.
   - A run waits for its turn until no other build sheet, and no reminder to back up the key (R5.3), is open in the
-    window. A rebuild asked for by a web app (R11.11) shows its end on its own page, and other runs wait until that page
-    is closed. With several windows, each run shows in one.
+    window. With several windows, each run shows in one.
   - A build cancelled during its install (R6.5) counts as cancelled at once, also when Shrimpl ends before the last word
     of Android, Shizuku or Root, and shows nothing more.
   - Storage that fails, as when it is full, never keeps Shrimpl from starting or from showing how a build ended. When

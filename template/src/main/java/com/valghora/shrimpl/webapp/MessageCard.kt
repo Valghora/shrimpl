@@ -45,26 +45,20 @@ class AppMessage(
 
     /** Its buttons' labels, the one that acts last: Dismiss comes before the [action] of one that stays. */
     val buttons: List<Int> = listOfNotNull(R.string.action_dismiss.takeIf { stays && this.action != it }, this.action)
-
-    companion object {
-        /** Some settings are wrong. App options highlights those, so this one goes by itself. */
-        fun fixFirst(context: Context) = AppMessage(context.getString(R.string.rebuild_fix_settings), MessageTone.ERROR, stays = false)
-    }
 }
 
 /**
  * Where messages show (docs/TEMPLATE_SPEC.md T3.5): [view] holds one at a time, in place of any before it, and takes
- * no room without one. A card is as wide as [view] may be, or at most [maxWidthDp], with the shape of Shrimpl's
- * notices (docs/SHRIMPL_SPEC.md R1.5). [onChange] gets the message [show]n as it comes, and null as it goes and as
- * the one that [stand]s comes or goes.
+ * no room without one. A card is as wide as [view] may be, or at most [MAX_WIDTH_DP], with the shape of Shrimpl's
+ * notices (docs/SHRIMPL_SPEC.md R1.5).
  */
-class MessageHost(private val context: Context, private val maxWidthDp: Int? = null, private val onChange: (AppMessage?) -> Unit = {}) {
+class MessageHost(private val context: Context) {
     /** The swipe of the card there last. */
     private var swipe: SwipeAway? = null
 
     val view: Unfolding = object : Unfolding(context) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val width = MeasureSpec.getSize(widthMeasureSpec).coerceAtMost(maxWidthDp?.let { OptionRows.dp(context, it) } ?: Int.MAX_VALUE)
+            val width = MeasureSpec.getSize(widthMeasureSpec).coerceAtMost(OptionRows.dp(context, MAX_WIDTH_DP))
             super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.getMode(widthMeasureSpec)), heightMeasureSpec)
         }
 
@@ -92,7 +86,6 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
         told = message
         put(message)
         if (!message.stays) view.postDelayed(leave, time(message))
-        onChange(message)
     }
 
     /**
@@ -104,19 +97,11 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
         standing = message
         if (told != null) return
         if (message == null) view.fold() else put(message)
-        onChange(null)
     }
 
-    /** What went wrong is tried again, so an error about it no longer holds. */
-    fun clearError() {
-        if (told?.tone == MessageTone.ERROR) dismiss()
-    }
-
-    /** Takes [message] away, for another host to show it, if it still shows here; whether it did. */
-    fun withdraw(message: AppMessage): Boolean {
-        if (message !== told) return false
-        dismiss()
-        return true
+    /** Takes [message] away if it still shows. */
+    fun withdraw(message: AppMessage) {
+        if (message === told) dismiss()
     }
 
     /** Gives the card there, if any, the colors of the theme as it is now. */
@@ -129,7 +114,6 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
         told = null
         val back = standing
         if (back == null) view.fold() else put(back, heard = true)
-        onChange(null)
     }
 
     /**
@@ -299,7 +283,7 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
         const val MARGIN_DP = 16
 
         /** The widest a message over the page is; a longer line is slow to read across. */
-        const val MAX_WIDTH_DP = 600
+        private const val MAX_WIDTH_DP = 600
         private const val TEXT_MS = 4_000
         private const val WITH_ACTION_MS = 10_000
         private val SUCCESS_LIGHT = Colors("#D4F5DC".toColorInt(), "#0F5223".toColorInt(), "#0F5223".toColorInt())

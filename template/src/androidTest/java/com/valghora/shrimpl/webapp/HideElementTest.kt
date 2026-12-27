@@ -232,8 +232,8 @@ class HideElementTest {
                 val driver = PageDriver(scenario).also { it.loadTestPage(page, atOrigin = true) }
                 assertTrue("the banner shows", hidden(driver, "banner"))
                 openAppOptions(scenario)
-                openAppOptionsCategory(R.string.option_section_blocking)
-                assertTrue("the category didn't open", awaitText("Banner"))
+                findOptionRow(R.string.hidden_elements).click()
+                assertTrue("Hidden elements didn't open", awaitText("Banner"))
                 assertTrue(awaitText("Gone"))
 
                 device.findObject(By.desc(context.getString(R.string.hidden_show_again_named, "Banner"))).click()

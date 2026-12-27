@@ -8,7 +8,7 @@ import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.WindowSize
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -154,34 +154,45 @@ class SettingsBackupTest {
     }
 
     @Test
-    fun aRestoreWaitsUntilTheAppHasTakenIt() {
-        val restored = requireNotNull(record.restored(AppBackup.of(changed), id = 7))
-        assertEquals(DarkMode.DARK, restored.profile.darkMode)
-        assertEquals("a rebuild is what changes the name", "Example", restored.profile.name)
+    fun aRestoreLeavesWhatNeedsABuildWaiting() {
+        val restored = requireNotNull(record.restored(AppBackup.of(changed)))
+        assertEquals("the app takes it without one", DarkMode.DARK, restored.profile.darkMode)
+        assertEquals("only a build changes the name", "Example", restored.profile.name)
         assertEquals("Example 2", restored.waiting?.name)
-        assertEquals("what waited before the restore doesn't come back", restored, restored.appWaits(RebuildChanges(allowCamera = true), taken = null))
-        assertEquals("nor does an earlier restore", restored, restored.appWaits(RebuildChanges(), taken = 6))
-
-        val taken = restored.appWaits(requireNotNull(restored.waiting), taken = 7)
-        assertNull(taken.restored)
-        assertEquals(restored.waiting, taken.waiting)
-        assertNull("the user discarded them in the app", taken.appWaits(RebuildChanges(), taken = null).waiting)
-        assertNull(record.restored(AppBackup("example", rebuild = RebuildChanges(name = "")), id = 8))
-        assertNull("nothing to rebuild", record.restored(AppBackup.of(built), id = 9)?.waiting)
+        assertEquals(changed, restored.wanted)
+        assertNull(record.restored(AppBackup("example", rebuild = RebuildChanges(name = ""))))
+        assertNull("nothing to build", record.restored(AppBackup.of(built))?.waiting)
         assertEquals("read back as written", restored, WebAppRecord.decode(WebAppRecord.encode(restored)))
     }
 
-    /** A rebuild leaves only what it didn't make, and the app still learns that its own changes were replaced. */
+    /** R2.3: the edit page shows what waits, so its build has all of it, as the user left it there. */
     @Test
-    fun aRebuildTakesTheRestoredChanges() {
-        val restored = requireNotNull(record.restored(AppBackup.of(changed), id = 7))
-        fun built(profile: Profile) = restored.installed(profile, restored.iconOptions, 2, 1, "AA", now = 1L)
-        val done = built(requireNotNull(restored.waiting).applyTo(restored.profile))
+    fun aBuildLeavesNothingWaitingButWhatWasRestoredMeanwhile() {
+        val restored = requireNotNull(record.restored(AppBackup.of(changed)))
+        fun WebAppRecord.built(profile: Profile) = installed(profile, iconOptions, 2, 1, "AA", now = 1L, before = restored)
+        val done = restored.built(restored.wanted)
         assertEquals(changed, done.profile)
         assertNull(done.waiting)
-        assertEquals(7L, done.restored)
-        val other = built(restored.profile)
-        assertNotNull(other.waiting)
-        assertTrue("made for another reason, it left them waiting", other.waiting == restored.waiting)
+        assertNull("set back on the edit page", restored.built(changed.copy(name = built.name)).waiting)
+        val again = restored.copy(waiting = RebuildChanges(name = "Example 3", allowCamera = changed.allowCamera))
+        assertEquals("the build has the camera", RebuildChanges(name = "Example 3"), again.built(changed).waiting)
+    }
+
+    /** R2.3, R11.10. */
+    @Test
+    fun whatWaitsNeedsNoBuildUntilItIsEdited() {
+        val restored = requireNotNull(record.restored(AppBackup.of(changed)))
+        val live = changed.copy(darkMode = DarkMode.LIGHT)
+        assertFalse("only a live setting differs", restored.needsBuild(live))
+        assertEquals(restored.copy(profile = restored.profile.copy(darkMode = DarkMode.LIGHT)), restored.saved(live))
+        val back = LiveSettings.of(changed).applyTo(built)
+        assertFalse("everything set back to the app as it is", restored.needsBuild(back))
+        assertNull(restored.saved(back).waiting)
+        // The app turned Pull to refresh on, and another restore came, while the page was open.
+        val since = restored.copy(profile = restored.profile.copy(pullToRefresh = true), waiting = RebuildChanges(allowLocation = true))
+        assertEquals(since.copy(profile = since.profile.copy(darkMode = DarkMode.LIGHT)), since.saved(live, shown = restored))
+        assertTrue(restored.needsBuild(changed.copy(name = "Example 3")))
+        assertTrue(record.needsBuild(built.copy(name = "Example 3")))
+        assertFalse(record.needsBuild(built.copy(darkMode = DarkMode.DARK)))
     }
 }

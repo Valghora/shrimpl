@@ -7,7 +7,6 @@ import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.UaStore
 import com.valghora.shrimpl.core.ZoomStore
 import com.valghora.shrimpl.core.records.LiveChanges
-import com.valghora.shrimpl.core.records.RebuildChanges
 import java.util.UUID
 
 /** ZoomStore, UaStore and OptionStore backed by one private SharedPreferences file (docs/TEMPLATE_SPEC.md T6.1). */
@@ -35,15 +34,6 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
     override var liveChoices: LiveChanges
         get() = LiveChanges.decode(prefs.getString(KEY_LIVE_CHOICES, null))
         set(value) = put(KEY_LIVE_CHOICES, value.takeIf { it != LiveChanges() }?.encode())
-
-    override var waiting: RebuildChanges
-        get() = RebuildChanges.decode(prefs.getString(KEY_WAITING, null)) ?: RebuildChanges()
-        set(value) = put(KEY_WAITING, value.takeIf { it != RebuildChanges() }?.encode())
-
-    /** The restore in Shrimpl that [waiting] was last taken from (T5.14); null before the first. */
-    var restored: Long?
-        get() = if (prefs.contains(KEY_RESTORED)) prefs.getLong(KEY_RESTORED, 0) else null
-        set(value) = prefs.edit { if (value == null) remove(KEY_RESTORED) else putLong(KEY_RESTORED, value) }
 
     /**
      * Writes [value], or removes it when null; nothing when that is what is kept, since the app sets these each time
@@ -95,8 +85,6 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
         const val KEY_ASKED = "asked_"
         const val KEY_TOGGLE_TOKEN = "toggle_token"
         const val KEY_LIVE_CHOICES = "live_choices"
-        const val KEY_WAITING = "waiting_changes"
-        const val KEY_RESTORED = "restored"
         const val KEY_OPTIONS_BUILD = "options_build"
         const val KEY_OPTIONS_HINT_SEEN = "options_hint_seen"
         /** The page zoom (T5.7). Older builds kept a text zoom here, which becomes the nearest zoom level. */

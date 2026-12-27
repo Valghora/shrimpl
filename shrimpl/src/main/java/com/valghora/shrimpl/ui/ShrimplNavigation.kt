@@ -40,7 +40,6 @@ import com.valghora.shrimpl.ui.common.paneBackground
 import com.valghora.shrimpl.ui.common.paneDirective
 import com.valghora.shrimpl.ui.common.windowWidth
 import com.valghora.shrimpl.ui.create.CreateScreen
-import com.valghora.shrimpl.ui.edit.EditRequest
 import com.valghora.shrimpl.ui.edit.EditScreen
 import com.valghora.shrimpl.ui.home.HomeScreen
 import com.valghora.shrimpl.ui.settings.SettingsScreen
@@ -57,9 +56,9 @@ data object HomeKey : NavKey
 
 // Edit, Create and Settings are detail panes: beside the list on wide windows, full screen otherwise.
 
-/** A web app's settings, their categories first, or where the app asked for them ([request], R11.11). */
+/** A web app's settings. [request]: a value of its own for each time the app itself asks for them (R11.11). */
 @Serializable
-data class EditKey(val appId: String, val request: EditRequest? = null) : NavKey
+data class EditKey(val appId: String, val request: String? = null) : NavKey
 
 /** The configuration page for a new web app. */
 @Serializable
@@ -150,7 +149,7 @@ fun ShrimplNavigation(pages: Flow<NavKey>, onBackup: (appId: String?) -> Unit) {
                     )
                 }
             }
-            // One entry for each app, so asking for its icon or header color keeps the page and its unsaved changes.
+            // One entry for each app, so asking for it in the app keeps the page and its unsaved changes.
             entry<EditKey>(clazzContentKey = { key -> "edit-${key.appId}" }, metadata = { detailPane }) { key ->
                 detailCard {
                     EditScreen(

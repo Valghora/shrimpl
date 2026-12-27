@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -93,9 +92,6 @@ internal class AppSettings(
     val result: ProfileForm.Result,
     /** Applies a change to the form: the same on each recomposition, so an item whose value is unchanged skips. */
     val update: FormUpdate,
-    /** Whether the custom header color's dialog opens, and what hears that it did (R11.11). */
-    val openColor: Boolean,
-    val onColorOpened: () -> Unit,
     /** Shows every hidden element again, with an Undo. */
     val onShowAll: () -> Unit,
 )
@@ -103,7 +99,7 @@ internal class AppSettings(
 /**
  * The settings of [draft], whose changes go to [onChange]. [storedImage] reads the images of the saved record
  * named by [storedVersion], so icon previews of another app or an earlier save aren't reused; null while
- * nothing is saved. [openColor] opens the custom header color's dialog, which [onColorOpened] then hears. [onShowAll]
+ * nothing is saved. [onShowAll]
  * shows every hidden element again; an app that isn't built yet hides none.
  */
 @Composable
@@ -113,8 +109,6 @@ internal fun rememberAppSettings(
     storedImage: ((String) -> ByteArray)?,
     storedVersion: Any? = null,
     hints: Map<String, String> = emptyMap(),
-    openColor: Boolean = false,
-    onColorOpened: () -> Unit = {},
     onShowAll: () -> Unit = {},
 ): AppSettings {
     val form = draft.form
@@ -126,7 +120,7 @@ internal fun rememberAppSettings(
     val update: FormUpdate = remember { { change -> latestOnChange(latestDraft.withForm(change(latestDraft.form))) } }
     // Images not yet saved are in the draft; the rest are read from the stored record.
     val loadImage: (String) -> ByteArray = { file -> draft.newImages[file] ?: requireNotNull(storedImage) { "no image $file" }(file) }
-    return AppSettings(draft, onChange, hints, loadImage, storedVersion, result, update, openColor, onColorOpened, onShowAll)
+    return AppSettings(draft, onChange, hints, loadImage, storedVersion, result, update, onShowAll)
 }
 
 /**
@@ -171,8 +165,6 @@ private fun Setting(option: AppOption, settings: AppSettings) {
             reset = settings.draft.siteColors.headerOrDefault,
             enabled = form.headerMode == HeaderMode.CUSTOM,
             disabledSummary = stringResource(R.string.field_custom_header_needs),
-            open = settings.openColor,
-            onOpened = settings.onColorOpened,
         )
         // T6.21: one switch, for the site alone and apart from the device's theme.
         AppOption.DARK_MODE -> SwitchItem(
@@ -232,7 +224,7 @@ private fun Setting(option: AppOption, settings: AppSettings) {
             { w, h -> update { it.copy(minWidth = w, minHeight = h) } }, error("minWindowDp"),
         )
         // The icon is a section (IconSection), and the zoom the app's own (T5.7).
-        AppOption.ICON, AppOption.ZOOM -> Unit
+        AppOption.ICON -> Unit
     }
 }
 
@@ -444,17 +436,8 @@ private fun ColorItem(
     enabled: Boolean = true,
     /** What a disabled item says in place of its value: what to change above to use it (R1.6). */
     disabledSummary: String? = null,
-    /** Opens the dialog, which [onOpened] then hears (R11.11). */
-    open: Boolean = false,
-    onOpened: () -> Unit = {},
 ) {
-    var editing by rememberSaveable { mutableStateOf(open) }
-    LaunchedEffect(open) {
-        if (open) {
-            editing = true
-            onOpened()
-        }
-    }
+    var editing by rememberSaveable { mutableStateOf(false) }
     SettingsItem(
         title = title,
         summary = when {

@@ -1,6 +1,5 @@
 package com.valghora.shrimpl.core
 
-import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.LiveChanges
 import java.net.URI
 import java.net.URISyntaxException
@@ -178,12 +177,6 @@ class DesktopSessionController(
 
     // ----- App options (T5.8) -----
 
-    /**
-     * The settings App options shows, in its order: all of them, Site layout only when the profile allows
-     * the desktop/mobile toggle ([uaToggle], T6.11).
-     */
-    fun appOptions(uaToggle: Boolean): List<AppOption> = AppOption.entries.filter { it != AppOption.SITE_LAYOUT || uaToggle }
-
     /** Pause in battery saver, changed while the app runs (T5.9); the next wake event uses it. */
     fun pauseOnPowerSave(on: Boolean) {
         config = config.copy(pauseOnPowerSave = on)
@@ -195,16 +188,14 @@ class DesktopSessionController(
     }
 
     /**
-     * Starts [build] of the app (T5.8), whose profile is [built]: live choices made in another build are
+     * Starts [build] of the app (T5.8): live choices made in another build are
      * forgotten. Shrimpl saved them to the app's edit page (docs/SHRIMPL_SPEC.md R11.9), so a rebuild
-     * already carries them, or carries what the user changed there since. Changes waiting for a rebuild
-     * (T5.13) stay until a build has them, so one made for another reason doesn't lose them.
+     * already carries them, or carries what the user changed there since.
      */
-    fun startBuild(build: Long, built: Profile) {
+    fun startBuild(build: Long) {
         if (optionStore.optionsBuild == build) return
         uaStore.userChoice = null
         optionStore.liveChoices = LiveChanges()
-        optionStore.waiting = optionStore.waiting.against(built)
         optionStore.optionsBuild = build
     }
 

@@ -70,17 +70,6 @@ class AppOptionsSyncTest {
         assertEquals(everyChange, everyChange + LiveChanges())
     }
 
-    /** docs/TEMPLATE_SPEC.md T5.14: Undo after an import. */
-    @Test
-    fun anUndoBringsBackWhatWasThereAndKeepsWhatChangedSince() {
-        val applied = LiveChanges(darkMode = DarkMode.LIGHT, headerMode = HeaderMode.CUSTOM, headerColor = "#445566").applyTo(profile)
-        fun undone(now: Profile) = LiveChanges.undoing(profile, applied, now).applyTo(now)
-        assertEquals("nothing changed since", profile, undone(applied))
-        assertEquals("a setting of the import", profile.copy(headerMode = HeaderMode.SYSTEM), undone(applied.copy(headerMode = HeaderMode.SYSTEM)))
-        assertEquals("another setting", profile.copy(hideAppBanners = true), undone(applied.copy(hideAppBanners = true)))
-        assertEquals("all of them", everyChange.applyTo(profile), undone(everyChange.applyTo(applied)))
-    }
-
     @Test
     fun changesAreReadBackAsWritten() {
         assertEquals(everyChange, LiveChanges.decode(everyChange.encode()))

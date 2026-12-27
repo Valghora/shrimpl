@@ -42,6 +42,7 @@ object Sizes {
 
     // Sheets, popups, dialogs and messages
     val sheetTopGap = 56.dp
+    val sheetTopGapSmall = 24.dp
     val sheetMax = 640.dp
     val popupWidth = 720.dp
     val smallPopupWidth = 480.dp

@@ -22,7 +22,7 @@ Sizes are in dp. "Web app" is an app Shrimpl builds. Its own screens are Android
 | Light and dark | Shrimpl: its Theme setting (System, Light, Dark). Web apps: the device's |
 | Rows or tiles | both, with a switch in the list's top bar |
 | Second task over the list | Update all, or Fix all when an app needs a fix |
-| Web apps' settings | "Settings over one full-window content", as a web app is one web page |
+| Web apps' settings | a few that change the page, in a sheet or dialog over it (the owner's); all the others are on the app's page in Shrimpl. The standard's "Settings over one full-window content" isn't used |
 
 ## Screens in Shrimpl
 
@@ -50,7 +50,6 @@ page, sheet, popup, dialog or menu that has no row here, and when a row names on
 | Custom icon | sheet | popup | 480 | Cancel | R10.1 | `CustomIconSheet` in `CustomIconSheet.kt` |
 | Build progress, one app | sheet | popup | 480 | Cancel. Then Done and Open, or Close and Try again or Fix | R3.4 | `BuildSheet` in `BuildSheet.kt` |
 | Build progress, Update all and Fix all | sheet | popup | 480 | Cancel. Then Done, and Try again while an app isn't updated | R2.4 | the same |
-| Rebuild, asked for by a web app | sheet | popup | 480 | Cancel, Rebuild | R11.11 | the same, from `RebuildPage.kt` |
 | A build whose end nobody has seen, over any page | sheet | popup | 480 | as the build's own end: Close and Try again | R11.13 | the same, from `InterruptedBuilds.kt` |
 | Backup or restore | sheet | popup | 480 | Cancel, then what the step does | R11.12 | `BackupWindow` in `backup/BackupPage.kt` |
 
@@ -81,24 +80,21 @@ Under 480 tall all of them are sheets.
 
 | What | S, or under 480 tall | 600 to 1199 | From 1200 | Spec | In the code |
 |---|---|---|---|---|---|
-| Settings | fills the window, its categories first | popup, 720 x 480 | popup, 1040 x 720, categories 328 beside one category | T5.8 | `AppOptionsPanel` in `AppOptionsPanel.kt` |
-| Its bottom end | Discard, Rebuild, while changes wait | the same | the same, at the end of the category's card | T5.13 | the same |
-| Backup or restore | sheet | popup, 480 x 393 | the same | T5.14 | `sheet` in `BackupWindow.kt`; `popup` in `BackupWindow.kt` |
-| A setting's dialog | 24 from the window's sides | 560 wide | the same | T5.8 | `dialog` in `OptionDialogs.kt` |
+| Quick Settings: tiles, with All settings at the end of the title | sheet, as tall as its tiles, and can be dragged taller. No Done | dialog, 560 wide, as tall as its tiles. Done | the same | T5.8 | `sheet` in `AppOptionsPanel.kt`; `dialog` in `AppOptionsPanel.kt` |
+| Hidden elements | the same, in the place of Quick Settings and as large; a longer list scrolls | the same | the same | T5.11 | the same |
 
 | What | Where, at every size | Spec | In the code |
 |---|---|---|---|
 | The site | the whole window. No bar of the app's own | T3.1 | not a window of its own |
-| Messages | bottom, 16 from the edges, at most 600. With Settings open, over the bottom of its page. An error there goes on over the site as Settings closes | T3.5 | the same |
+| Messages | bottom, 16 from the edges, at most 600. One that comes while Quick Settings is open shows once it closes | T3.5 | the same |
 | The hint on first start | a message that stays: Info, Dismiss. It comes back after another message took its place | T5.8 | the same |
-| "Shrimpl isn't installed" | the same, pinned under the settings that need Shrimpl | T5.13 | the same |
+| "Shrimpl isn't installed" | under the title Quick Settings, with All settings greyed out | T5.8 | not a window of its own |
 | Right-click menu | at the pointer or finger, Settings last, under a divider | T5.5 | `show` in `ContextMenuPopup.kt` |
 | "Hide this?" bar | bottom, 16 from the edges, at most 600. Smaller and Larger, under them Cancel and Hide | T5.10 | not a window of its own |
 | Questions of the site and permissions | dialogs with an icon before the title | T6.5, T6.24 | `askOverPage` in `MainActivity.kt` |
 | "Continue to 192.168.0.1?" | the same, its icon a shield with an exclamation mark (Material's `gpp_maybe`): Cancel, Continue | T6.25 | the same |
 | A site that didn't open for its certificate | a message: Info with Try again after Cancel, Error with Dismiss and Try again on the internet | T6.25 | not a window of its own |
 | A window the site opens | over the site, 90 % of its width and height | T6.6 | `show` in `MainActivity.kt` |
-| The values of a setting | a menu under the value | T5.8 | `menu` in `OptionRows.kt` |
 
 **The header** isn't a surface of the standard: the status bar, the title bar and the space behind the page take the site's color, a color
 the user picks, or the system's `surfaceContainer` (T3.3).
@@ -131,9 +127,8 @@ The standard's options (the skill's `references/components.md`, "Options"), and 
 | Where | Is | Selected |
 |---|---|---|
 | Color dialog: Hues, Grid, Slider | option buttons | yes |
-| Backup or restore, in Shrimpl and in web apps: every step with two or three rows | option cards that act at once | no, each opens the next step or starts |
-| A web app's Settings from 1200: its categories | separate cards | yes, one always is |
-| Categories that open a page: that Settings under 1200, an app's settings in Shrimpl | items of a group, joined | no |
+| Backup or restore: every step with two or three rows | option cards that act at once | no, each opens the next step or starts |
+| Categories that open a page: an app's settings | items of a group, joined | no |
 | Theme, Badge theme, Method, Site layout, Header color, Ad blocking and the like | a setting with a menu | a check in the menu |
 | App icon, a web app's icon | pictures with a ring | the ring |
 | Apps to back up or restore | a list to check off, joined | checkboxes |
@@ -148,25 +143,34 @@ The Badge theme setting (R2.5) changes badges and status buttons, never notices 
 | Harmony | the standard's, each hue turned up to 15 degrees toward `primary` (Material's harmonize). The tone stays, so 7:1 does too |
 | Mono | `primaryContainer` with `onPrimaryContainer` for every status. The symbols tell them apart |
 
-### Marks for a rebuild
+### Rebuild
 
-A setting that is part of a web app's APK has a mark of 10 after its title: a ring of 2, or a filled dot once a change waits (T5.13). A
-legend over the settings says what they mean. The Changelog uses the same mark for changes that need an app update.
+- **Rebuild ready** (R2.2) is the state of an app with changes a restore left for its next build (R11.12): Success, like Update ready,
+  as both build the app again. (Derived)
+- **Its symbol** is Material's "refresh", with the outline of Reinstall's "replay". Fix keeps the wrench: red and green alone wouldn't tell the
+  two apart. (Derived)
+- **The mark of an app update** in the Changelog is a ring of 10, its line 2 (R14.7).
+
+### Settings that are greyed out
+
+An item that turns on or off, such as Custom header color, eases to its new height when what it says takes more or fewer lines (the owner's),
+on Material's default spatial spring. Nothing else about it moves, and a resize or a new value applies at once, so text never
+lags behind the window (Derived).
 
 ### Shrimpl's own words
 
 All other text follows the skill's `references/wording.md`.
 
 - **"App"** on screen is an app Shrimpl builds (R1.6).
+- **"Quick Settings"** is a web app's own sheet, with both words capitalized: it is a name, as My Apps is. The item that opens it in the context menus is "Settings". "All settings" there and "Settings" in
+  Shrimpl are other places. Set by the owner.
 - **"Signing key", never "certificate":** the key that signs web apps. A certificate is a website's.
 - **The change log** follows the wording rules too, "select" and few commas included, as Shrimpl shows it after an
   update (R14.7).
 - **"Shrimpl closed before the build was done. Your choices are saved until you close this."** (the owner's): why a build
   failed that the end of Shrimpl's process or window interrupted, under "Something went wrong" (R11.13). It says what
   happened, not why: Shrimpl can't know whether Android or the user ended it. The sheet closes as every sheet does, also
-  with a tap outside, and that forgets the choices, so the text says how long they stay. On the page a web app opened
-  for a rebuild (R11.11), where the app keeps its changes itself, only the first sentence shows (the owner's), above "<name>
-  keeps its earlier version, and your changes are still waiting in its Settings".
+  with a tap outside, and that forgets the choices, so the text says how long they stay.
 - **The specs quote every setting's text exactly.** `scripts/check_docs.py` reports a quote that no string resource has.
 
 ### Other departures
@@ -174,9 +178,11 @@ All other text follows the skill's `references/wording.md`.
 | What | Shrimpl | The standard | Why |
 |---|---|---|---|
 | Right-click menu in web apps | `surfaceContainer`, icons before the items, shadow 3 | `surfaceContainerHigh`, no icons, shadow 8 | It takes the place of Android's own menu over the site (T5.5) |
-| Icon of Reinstall | Material's older "replay" | the drawing of its Material Symbol | with the outline that makes it as heavy as the wrench beside it, the arrow of the current one is hard to make out |
+| Icons of Reinstall and Rebuild | Material's older "replay" and "refresh" | the drawings of their Material Symbols | with the outline that makes them as heavy as the wrench beside them, the arrow of the current ones is hard to make out |
 | The "Hide this?" bar | `surfaceContainerHigh`, shadow 3 | a card has no shadow | not recorded. It floats over a site |
-| Zoom row in web apps' settings | its text wraps before its own three controls | one line for the group | docs/DEVIATIONS.md |
+| Quick Settings in web apps | tiles, two to a row, each with an icon; one that is on has `primaryContainer` | rows without icons, with the control at the end | The owner's choice: six settings in sight without scrolling, over as much of the page as can stay |
+| Site layout and Ad blocking in Quick Settings | a press takes the next value: the other of Desktop and Mobile, or the next of Off, Standard and Strict | one of a few is picked from a menu or options | The owner's choice: one press in place of two |
+| Done in Quick Settings and Hidden elements in web apps | only in the dialog | a sheet and what stands in for it have the same buttons | The owner's choice: the sheet has a handle to swipe, and stays shorter |
 | Pre-release builds | the description changes with the switch | it stays | docs/DEVIATIONS.md |
 | Tabs of the color dialog | shrink to 11 sp before they are cut off | text keeps its size | R3.3 |
 | Failed install or uninstall of one app | shows Android's reason. In the list of Update all and Fix all: only which apps failed | a fixed sentence | Shrimpl can't know it otherwise |
@@ -223,43 +229,44 @@ sees that the number is in a table, not that it is the right one in that place. 
 
 | Standard | Value | In the code |
 |---|---|---|
-| `mediumWidth` | 600 | `POPUP_MIN_WIDTH_DP` in `OptionsLayout.kt` |
-| `twoPaneSharingWidth` | 1200 | `SHARED_TWO_PANE_MIN_WIDTH` in `Adaptive.kt`; `TWO_PANE_MIN_WIDTH_DP` in `OptionsLayout.kt` |
+| `mediumWidth` | 600 | `DIALOG_MIN_WIDTH_DP` in `OptionsLayout.kt` |
+| `twoPaneSharingWidth` | 1200 | `SHARED_TWO_PANE_MIN_WIDTH` in `Adaptive.kt` |
 | `extraLargeWidth` | 1600 | `EXTRA_LARGE_WIDTH` in `ShrimplNavigation.kt` |
-| `popupMinHeight` | 480 | `POPUP_MIN_HEIGHT_DP` in `OptionsLayout.kt` |
+| `popupMinHeight` | 480 | `DIALOG_MIN_HEIGHT_DP` in `OptionsLayout.kt` |
 | `listPane` | 412 | `LIST_PANE_WIDTH` in `ShrimplNavigation.kt` |
 | `wideListPane` | 540 | `WIDE_LIST_PANE_WIDTH` in `ShrimplNavigation.kt` |
-| `paneGap` | 24 | `PANE_GAP` in `ShrimplNavigation.kt`; `PANE_GAP_DP` in `AppOptionsPanel.kt` |
-| `paneMargin` | 16 | `PANE_MARGIN` in `PaneCard.kt`; `PANE_BORDER_DP` in `AppOptionsPanel.kt` |
+| `paneGap` | 24 | `PANE_GAP` in `ShrimplNavigation.kt` |
+| `paneMargin` | 16 | `PANE_MARGIN` in `PaneCard.kt` |
 | `paneTopMargin` | 8 | `PANE_TOP_MARGIN` in `PaneCard.kt` |
 | `columnBesideList` | 720 | `MAX_COLUMN` in `FormColumn.kt` |
-| `columnOnePane` | 924 | `MAX_ONE_PANE_COLUMN` in `FormColumn.kt`; `PAGE_MAX_WIDTH_DP` in `AppOptionsPanel.kt` |
+| `columnOnePane` | 924 | `MAX_ONE_PANE_COLUMN` in `FormColumn.kt` |
 | `columnMin` | 360 | `MIN_COLUMN` in `FormColumn.kt` |
 | `columnSide` | 24 | `SIDE_MARGIN` in `FormColumn.kt` |
 | `pageMargin` | 16 | `FULL_WIDTH_MARGIN` in `FormColumn.kt` |
 | `topBar` | 64 | `BAR_HEIGHT` in `FormColumn.kt` |
-| `titleCollapse` | 56 | `COLLAPSE_DISTANCE` in `FormColumn.kt`; `COLLAPSE_DISTANCE_DP` in `AppOptionsPanel.kt` |
+| `titleCollapse` | 56 | `COLLAPSE_DISTANCE` in `FormColumn.kt` |
 | `titleInset` | 4 | `SECTION_LABEL_INSET` in `FormColumn.kt` |
 | `sheetTopGap` | 56 | `SHEET_TOP_GAP` in `Sheets.kt` |
+| `sheetTopGapSmall` | 24 | `SMALL_SHEET_TOP_GAP` in `Sheets.kt`; `SHEET_TOP_GAP_DP` in `AppOptionsPanel.kt` |
 | `popupWidth` | 720 | `POPUP_WIDTH` in `Sheets.kt` |
-| `smallPopupWidth` | 480 | `SMALL_POPUP_WIDTH` in `Sheets.kt`; `POPUP_WIDTH_DP` in `BackupWindow.kt` |
+| `smallPopupWidth` | 480 | `SMALL_POPUP_WIDTH` in `Sheets.kt` |
 | `popupMaxHeight` | 800 | `POPUP_MAX_HEIGHT` in `Sheets.kt` |
-| `popupMargin` | 56 | `POPUP_MARGIN` in `Sheets.kt`; `POPUP_MARGIN_DP` in `AppOptionsPanel.kt` |
-| `dialogWidth` | 560 | `DIALOG_WIDTH` in `SettingsItems.kt`; `WIDTH_DP` in `OptionDialogs.kt` |
-| `dialogMargin` | 24 | `DIALOG_MARGIN` in `SettingsItems.kt`; `MARGIN_DP` in `OptionDialogs.kt` |
+| `popupMargin` | 56 | `POPUP_MARGIN` in `Sheets.kt` |
+| `dialogWidth` | 560 | `DIALOG_WIDTH` in `SettingsItems.kt`; `DIALOG_WIDTH_DP` in `AppOptionsPanel.kt` |
+| `dialogMargin` | 24 | `DIALOG_MARGIN` in `SettingsItems.kt`; `DIALOG_MARGIN_DP` in `AppOptionsPanel.kt` |
 | `messageWidth` | 600 | `MESSAGE_WIDTH` in `common/MessageCard.kt`; `MAX_WIDTH_DP` in `webapp/MessageCard.kt`; `MAX_WIDTH_DP` in `ElementHider.kt` |
 | `messageMargin` | 16 | `MESSAGE_MARGIN` in `common/MessageCard.kt`; `MARGIN_DP` in `webapp/MessageCard.kt` |
 | `touchTarget` | 48 | `TOUCH` in `ColorDialog.kt`; `TOUCH_TARGET_DP` in `ElementHider.kt` |
 | `mainButton` | 56 | `NEW_APP_BUTTON_HEIGHT` in `NewWebAppButton.kt` |
-| `buttonFade` | 56 | `BUTTON_FADE` in `Sheets.kt`; `FADE_DP` in `AppOptionsPanel.kt` |
-| `floatsFrom` | 320 | `FLOATING_MIN_HEIGHT` in `PageScaffold.kt`; `FLOATS_FROM_DP` in `AppOptionsPanel.kt` |
-| `buttonMargin` | 16 | `BUTTON_MARGIN` in `Sheets.kt`; `FLOATING_BOTTOM_DP` in `AppOptionsPanel.kt` |
-| `field` | 56 | `FIELD_HEIGHT` in `AppTextField.kt`; `FIELD` in `ColorDialog.kt`; `HEIGHT_DP` in `OptionField.kt` |
+| `buttonFade` | 56 | `BUTTON_FADE` in `Sheets.kt`; `FADE_DP` in `FadingScroll.kt` |
+| `floatsFrom` | 320 | `FLOATING_MIN_HEIGHT` in `PageScaffold.kt` |
+| `buttonMargin` | 16 | `BUTTON_MARGIN` in `Sheets.kt`; `SHEET_BOTTOM_DP` in `AppOptionsPanel.kt` |
+| `field` | 56 | `FIELD_HEIGHT` in `AppTextField.kt`; `FIELD` in `ColorDialog.kt` |
 | `areaOutline` | 2 | `FOCUS_LINE` in `Sheets.kt` |
 | `areaOutlineSide` | 10 | `FOCUS_SIDE` in `Sheets.kt` |
 | `areaOutlineRoom` | 6 | `FOCUS_ROOM` in `Sheets.kt` |
 | `areaOutlineCorner` | 26 | `FOCUS_CORNER` in `Sheets.kt` |
-| `space8` | 8 | `OPTION_GAP` in `SettingsItems.kt`; `OPTION_GAP_DP` in `OptionRows.kt` |
+| `space8` | 8 | `OPTION_GAP` in `SettingsItems.kt`; `GAP_DP` in `OptionTiles.kt` |
 | `itemGap` | 3 | `ITEM_GAP` in `SettingsItems.kt`; `ITEM_GAP_DP` in `OptionRows.kt` |
 | `textToControl` | 24 | `TEXT_GAP` in `SettingsItems.kt`; `TEXT_GAP_DP` in `OptionRows.kt` |
 | `card` | 56 | `MIN_HEIGHT` in `ToneCard.kt`; `HEIGHT_DP` in `webapp/MessageCard.kt` |
@@ -288,10 +295,10 @@ sees that the number is in a table, not that it is the right one in that place. 
 | `spinnerLine` | 3 | `SPINNER_LINE` in `StepLine.kt` |
 | `smallSpinner` | 18 | `SPINNER_SIZE` in `SettingsItems.kt` |
 | `Pill` | fully round | `Search` in `theme/Shapes.kt`; `Control` in `theme/Shapes.kt`; `Row` in `theme/Shapes.kt`; `NoticeOneLine` in `theme/Shapes.kt`; `Round` in `theme/Shapes.kt` |
-| `Item` | 20 | `ItemRadius` in `theme/Shapes.kt`; `OUTER_RADIUS_DP` in `OptionRows.kt` |
+| `Item` | 20 | `ItemRadius` in `theme/Shapes.kt`; `OUTER_RADIUS_DP` in `OptionRows.kt`; `RADIUS_DP` in `OptionTiles.kt` |
 | `Card` | 28 | `Notice` in `theme/Shapes.kt`; `CORNER_DP` in `webapp/MessageCard.kt`; `CORNER_DP` in `ElementHider.kt` |
-| `Surface` | 28 | `Surface` in `theme/Shapes.kt`; `CARD_RADIUS_DP` in `AppOptionsPanel.kt`; `POPUP_RADIUS_DP` in `BackupWindow.kt` |
-| `Pane` | 16 | `Pane` in `theme/Shapes.kt`; `PANE_RADIUS_DP` in `AppOptionsPanel.kt` |
+| `Surface` | 28 | `Surface` in `theme/Shapes.kt` |
+| `Pane` | 16 | `Pane` in `theme/Shapes.kt` |
 | `Picker` | 16 | `Picker` in `theme/Shapes.kt` |
 | `Menu` | 16 | `Menu` in `theme/Shapes.kt`; `CORNER_DP` in `ContextMenuPopup.kt` |
 | `MenuItem` | 12 | `MenuItem` in `theme/Shapes.kt`; `ITEM_CORNER_DP` in `ContextMenuPopup.kt` |
@@ -303,12 +310,7 @@ Shrimpl's own values:
 | Corners where items meet | 4 | `ItemInnerRadius` in `theme/Shapes.kt`; `INNER_RADIUS_DP` in `OptionRows.kt` |
 | List of apps to back up or restore: sheet, at most | 600 | `LIST_SHEET_HEIGHT` in `BackupPage.kt` |
 | The same as a popup | 520 | `LIST_POPUP_HEIGHT` in `BackupPage.kt` |
-| Every other step of a backup, as a popup | 393 | `STEP_POPUP_HEIGHT` in `BackupPage.kt`; `POPUP_HEIGHT_DP` in `BackupWindow.kt` |
-| Web apps' settings, one page: width | 720 | `ONE_PAGE_WIDTH_DP` in `AppOptionsPanel.kt` |
-| Its height | 480 | `ONE_PAGE_HEIGHT_DP` in `AppOptionsPanel.kt` |
-| Web apps' settings, two panes: width | 1040 | `TWO_PANE_WIDTH_DP` in `AppOptionsPanel.kt` |
-| Its height, two panes | 720 | `TWO_PANE_HEIGHT_DP` in `AppOptionsPanel.kt` |
-| Its categories | 328 | `CATEGORIES_WIDTH_DP` in `AppOptionsPanel.kt` |
+| Every other step of a backup, as a popup | 393 | `STEP_POPUP_HEIGHT` in `BackupPage.kt` |
 | Columns of rows on My Apps, at least | 360 | `MIN_CELL_WIDTH` in `HomeScreen.kt` |
 | Between tiles | 8 | `GRID_GAP` in `HomeScreen.kt` |
 | Over the first app on My Apps | 8 | `LIST_TOP` in `HomeScreen.kt` |
@@ -322,7 +324,7 @@ Shrimpl's own values:
 | App icon in Settings | 40 | `APP_ICON_PREVIEW` in `SettingsScreen.kt` |
 | Handle of the color picker | 28 | `HANDLE` in `ColorDialog.kt` |
 | Least text of its tabs | 11 | `MIN_TAB_TEXT` in `ColorDialog.kt` |
-| Over and under the handle of a sheet in web apps, as Material has it in Shrimpl's | 22 | `HANDLE_ROOM_DP` in `BackupWindow.kt` |
+| Over and under the handle of a sheet in web apps, as Material has it in Shrimpl's | 22 | `HANDLE_ROOM_DP` in `AppOptionsPanel.kt` |
 | Swiping a message away in web apps: distance | 56 | `FAR_DP` in `webapp/SwipeAway.kt` |
 | Swiping a message away in web apps: speed a second | 125 | `FLING_DP` in `webapp/SwipeAway.kt` |
 | Over a message's text with its button under it, in web apps: `cardVertical` and `cardTextTop` | 15 | `TEXT_TOP_DP` in `webapp/MessageCard.kt` |
@@ -348,8 +350,6 @@ Colors of statuses, in the standard's order of shades:
 | Success card in a web app, dark | `#1A361E` `#D4F5DC` `#94D699` | `SUCCESS_DARK` in `webapp/MessageCard.kt` |
 | Error card in a web app, light: background, text, icon | `#FFDAD6` `#8C1D18` `#8C1D18` | `ERROR_LIGHT` in `webapp/MessageCard.kt` |
 | Error card in a web app, dark | `#4C2521` `#FFDAD6` `#FFB4AA` | `ERROR_DARK` in `webapp/MessageCard.kt` |
-| Error under a web app's setting, dark | `#FFDAD6` | `ERROR_PASTEL` in `OptionRows.kt` |
-| Error under a web app's setting, light | `#8C1D18` | `ERROR_DEEP` in `OptionRows.kt` |
 | Squares behind an icon without a background, darker | `#3C4043` | `CHECKER_DARK` in `AppIconPicker.kt` |
 | The same, lighter | `#5F6368` | `CHECKER_LIGHT` in `AppIconPicker.kt` |
 | Cover over a page until it is dark | `#181A1B` | without a name, in the page's script in `DarkTheme.kt` |

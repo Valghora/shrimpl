@@ -96,7 +96,7 @@ class PopupsAndSheetsTest {
 
     private fun changelog(): @Composable () -> Unit = { ChangelogSheet(releases, "2.0.0") { dismissed++ } }
     private fun building(): @Composable () -> Unit =
-        { BuildSheet(build, FakeBuildActions { dismissed++ }, onOpen = {}) }
+        { BuildSheet(build, FakeBuildActions { dismissed++ }) }
 
     private fun pane(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)
 
@@ -249,9 +249,9 @@ class PopupsAndSheetsTest {
         assertFalse("a popup in one pane", isPopup(changelogTitle))
     }
 
-    /** R1.3: a phone's sheet uses all the height below the status bar, and never runs under it. */
+    /** R1.3: a phone's sheet leaves some of the page in sight below the status bar, to select and close it. */
     @Test
-    fun aPhonesSheetStopsAtTheStatusBar() {
+    fun aPhonesSheetStops24DpBelowTheStatusBar() {
         show(411, 891, sharing = false, content = changelog())
         // Robolectric has no status bar: the sheet's window, the last opened, is told of one.
         val bar = (48 * density).toInt()
@@ -260,7 +260,7 @@ class PopupsAndSheetsTest {
                 .dispatchApplyWindowInsets(WindowInsets.Builder().setInsets(WindowInsets.Type.statusBars(), Insets.of(0, bar, 0, 0)).build())
         }
         compose.waitForIdle()
-        assertEquals(48f, sheetTop(changelogTitle), 1f)
+        assertEquals(48f + 24f, sheetTop(changelogTitle), 1f)
     }
 
     /** A phone on its side is wide enough for two panes and far too short for a popup. */

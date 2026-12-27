@@ -36,11 +36,11 @@ internal val AppOptionGroup.icon: Int
         AppOptionGroup.WINDOW -> R.drawable.ic_section_window
     }
 
-/** The category's settings in Shrimpl, in order: all but the zoom, which only the app has (T5.7). */
-internal val AppOptionGroup.settings: List<AppOption> get() = AppOption.entries.filter { it.group == this && it != AppOption.ZOOM }
+/** The category's settings, in order. */
+internal val AppOptionGroup.settings: List<AppOption> get() = AppOption.entries.filter { it.group == this }
 
 /**
- * The settings [query] finds (R2.3), by category, as the search of the app's own Settings does (T5.8): in their
+ * The settings [query] finds (R2.3), by category: in their
  * titles, descriptions, menu values and category's title. Every description a setting can have counts, so
  * changing one that was found keeps it found.
  */
@@ -62,7 +62,6 @@ private fun AppOption.words(): List<Int> = when (this) {
     AppOption.SITE_LAYOUT -> listOf(
         R.string.field_user_agent, R.string.ua_desktop, R.string.ua_mobile, R.string.ua_desktop_detail, R.string.ua_mobile_detail,
     )
-    AppOption.ZOOM -> emptyList()
     AppOption.HEADER_COLOR -> listOf(
         R.string.field_header_color, R.string.header_system, R.string.header_dynamic, R.string.header_custom,
         R.string.header_system_detail, R.string.header_dynamic_detail, R.string.header_custom_detail,

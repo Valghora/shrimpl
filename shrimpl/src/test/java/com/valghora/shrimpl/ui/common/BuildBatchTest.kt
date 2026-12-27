@@ -4,7 +4,6 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.FakeInstaller
-import com.valghora.shrimpl.build.request
 import com.valghora.shrimpl.build.start
 import com.valghora.shrimpl.build.startAll
 import com.valghora.shrimpl.build.startFix
@@ -45,8 +44,7 @@ import org.robolectric.annotation.GraphicsMode
 class BuildBatchTest {
     private val container get() = TestApps.app.container
 
-    /** Builds [record]'s app with Camera on. */
-    private fun order(record: WebAppRecord) = BuildOrder.again(record) { it.request(it.profile.copy(allowCamera = true)) }
+    private fun order(record: WebAppRecord) = BuildOrder.again(record)
 
     /** The app that failed keeps its earlier version, and the changes that wait for its rebuild. */
     @Test

@@ -57,11 +57,6 @@ class ZoomTest {
         }
     }
 
-    private fun openPage(scenario: ActivityScenario<MainActivity>) {
-        openAppOptions(scenario)
-        openAppOptionsCategory(R.string.option_section_page)
-    }
-
     private fun webViewIn(view: android.view.View): android.webkit.WebView? = when (view) {
         is android.webkit.WebView -> view
         is android.view.ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { webViewIn(view.getChildAt(it)) }
@@ -100,7 +95,7 @@ class ZoomTest {
                 answerPermissionPrompt("^allow$", 5_000)
                 val page = PageDriver(scenario).also { it.loadTestPage() }
                 full = page.width()
-                openPage(scenario)
+                openAppOptions(scenario)
                 assertTrue("the zoom doesn't start at 100%", awaitText(percent(100)))
                 tapZoomIn()
                 assertTrue(awaitText(percent(110)))
@@ -119,7 +114,7 @@ class ZoomTest {
                 // A pinch, like a reload, leaves the page at a scale of its own; zooming out must still shrink it.
                 scenario.onActivity { activity -> webViewIn(activity.window.decorView)?.zoomBy(1.5f) }
                 page.awaitJs("visualViewport.scale > 1.5", "the pinch to magnify the page")
-                openPage(scenario)
+                openAppOptions(scenario)
                 tapText(percent(125))
                 assertTrue("the percentage doesn't reset the zoom", awaitText(percent(100)))
                 closeAppOptions(scenario)

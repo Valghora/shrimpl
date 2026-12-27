@@ -52,10 +52,10 @@ object AppOptionsSync {
      */
     const val KEY_HIDDEN_ELEMENTS = "hidden_elements"
 
-    /** The Header color choice (T3.3), and [LiveSettings.headerMode], as the [HeaderMode] name. */
+    /** [LiveSettings.headerMode], as the [HeaderMode] name. */
     const val KEY_HEADER_MODE = "header_mode"
 
-    /** [LiveSettings.headerColor]; the app shows it, and Shrimpl's color dialog or a restored backup sets it. */
+    /** [LiveSettings.headerColor]. */
     const val KEY_HEADER_COLOR = "header_color"
 
     /** The path, under the provider's authority, of a list's file (R15.3), followed by the list's id. */
@@ -76,46 +76,13 @@ object AppOptionsSync {
      */
     const val KEY_KEEP_ALIVE = "keep_alive"
 
-    /**
-     * The Pause when the screen is off switch (T8.3), and [LiveSettings.pauseWhenScreenOff]; an older Shrimpl doesn't
-     * send it.
-     */
+    /** [LiveSettings.pauseWhenScreenOff]; an older Shrimpl doesn't send it. */
     const val KEY_PAUSE_SCREEN_OFF = "pause_screen_off"
 
-    /** The Pause in battery saver switch (T8.3), and [LiveSettings.pauseOnPowerSave]. */
+    /** [LiveSettings.pauseOnPowerSave]. */
     const val KEY_PAUSE_POWER_SAVE = "pause_power_save"
 
-    /**
-     * The provider call that asks for Shrimpl's rebuild page (docs/SHRIMPL_SPEC.md R11.11), with the
-     * changes waiting for a rebuild in [KEY_CHANGES]; the answer has the page in [KEY_SCREEN].
-     */
-    const val METHOD_REBUILD = "rebuild"
-
-    /**
-     * The changes waiting for a rebuild, as [RebuildChanges.encode] writes them. The app also sends them
-     * with [METHOD] and [METHOD_SETTINGS], so a backup made in Shrimpl has them (R11.12).
-     */
-    const val KEY_CHANGES = "changes"
-
-    /**
-     * Which restore in Shrimpl [KEY_CHANGES] is of (R11.12). The answer to [METHOD_SETTINGS] has both until
-     * the app has sent the same number back with [METHOD].
-     */
-    const val KEY_RESTORED = "restored"
-
-    /**
-     * The provider call that asks for Shrimpl's list of apps to back up, or with [KEY_RESTORE] true to
-     * restore (R11.12); the answer has the page in [KEY_SCREEN]. With [KEY_SHRIMPL] true it is for Shrimpl's own
-     * settings instead.
-     */
-    const val METHOD_BACKUP = "backup"
-    const val KEY_RESTORE = "restore"
-    const val KEY_SHRIMPL = "shrimpl"
-
-    /**
-     * The provider call that asks for the app's edit page in Shrimpl (R11.11), for what only Shrimpl can
-     * edit: the icon, and with [KEY_HEADER_COLOR] true the custom header color, whose dialog then opens.
-     */
+    /** The provider call that asks for the app's edit page in Shrimpl (R11.11), where all its settings are. */
     const val METHOD_EDIT = "edit"
 
     /** The answer's key: the `PendingIntent` that opens the page asked for. */
@@ -123,14 +90,14 @@ object AppOptionsSync {
 }
 
 /**
- * What App options changed of the live settings (docs/TEMPLATE_SPEC.md T5.8); a null is unchanged. The
- * app keeps them until Shrimpl answers, and sends them to it.
+ * Changes of the live settings (docs/SHRIMPL_SPEC.md R11.10); a null is unchanged. App options makes them
+ * (docs/TEMPLATE_SPEC.md T5.8), of the few it has: the app keeps them until Shrimpl answers, and sends them to it. A
+ * backup has them all (R11.12).
  */
 @Serializable
 data class LiveChanges(
     val userAgentMode: UaMode? = null,
     val headerMode: HeaderMode? = null,
-    /** Only a restored backup changes it here (R11.12); App options opens Shrimpl's color dialog for it. */
     val headerColor: String? = null,
     val darkMode: DarkMode? = null,
     val pullToRefresh: Boolean? = null,
@@ -205,12 +172,6 @@ data class LiveChanges(
                 )
             }
         }
-
-        /**
-         * What an Undo has to change in an app that has [now], to bring back [before] once [applied] took its place:
-         * a setting changed since keeps its newer value.
-         */
-        fun undoing(before: Profile, applied: Profile, now: Profile): LiveChanges = between(now, between(applied, now).applyTo(before))
 
         /** What [encode] wrote, or no changes when [text] is null or isn't that. */
         fun decode(text: String?): LiveChanges = decodeChanges(text, serializer()) ?: LiveChanges()

@@ -65,8 +65,6 @@ data class SavedApp(
     val packageName: String,
     /** It was in Shrimpl's list as the work began; false for a new app. */
     val listed: Boolean,
-    /** It is built with the changes that wait in it (R11.12). */
-    val withWaiting: Boolean = false,
     /** Fix still has to uninstall it (R11.7). */
     val removeFirst: Boolean = false,
     /** Fix has uninstalled it, and it isn't back. */
@@ -118,6 +116,6 @@ data class SavedBuild(
     fun installed(listed: WebAppRecord?, now: Long): WebAppRecord {
         val known = before ?: return WebAppRecord.create(profile, icons, templateVersion, signerFingerprint, now, siteColors, buildNumber, backend)
         // Removed from the list during the build, it is installed all the same, so it is listed again.
-        return (listed ?: known).installed(profile, icons, buildNumber, templateVersion, signerFingerprint, now, known.profile)
+        return (listed ?: known).installed(profile, icons, buildNumber, templateVersion, signerFingerprint, now, known)
     }
 }

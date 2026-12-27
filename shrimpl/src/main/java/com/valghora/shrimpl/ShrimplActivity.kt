@@ -23,11 +23,9 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavKey
-import com.valghora.shrimpl.data.AppScreen
 import com.valghora.shrimpl.data.ChangelogNotes
 import com.valghora.shrimpl.ui.CreateKey
 import com.valghora.shrimpl.ui.EditKey
-import com.valghora.shrimpl.ui.edit.EditRequest
 import com.valghora.shrimpl.ui.SettingsKey
 import com.valghora.shrimpl.ui.ShrimplNavigation
 import com.valghora.shrimpl.ui.common.ChangelogSheet
@@ -40,8 +38,6 @@ import com.valghora.shrimpl.ui.common.LocalPageShortcuts
 import com.valghora.shrimpl.ui.common.PageShortcuts
 import com.valghora.shrimpl.ui.interrupted.InterruptedBuilds
 import com.valghora.shrimpl.ui.interrupted.InterruptedViewModel
-import com.valghora.shrimpl.ui.rebuild.RebuildPage
-import com.valghora.shrimpl.ui.rebuild.RebuildViewModel
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
 import com.valghora.shrimpl.ui.theme.isDark
 import kotlinx.coroutines.channels.Channel
@@ -58,11 +54,6 @@ class ShrimplActivity : ComponentActivity() {
      */
     private val pages = Channel<NavKey>(capacity = Channel.BUFFERED)
 
-    /** The rebuild page a web app opened (R11.11), over whatever screen shows. */
-    private val rebuild: RebuildViewModel by viewModels {
-        viewModelFactory { initializer { RebuildViewModel(container, createSavedStateHandle()) } }
-    }
-
     /** Backing up and restoring apps (R11.12), over whatever screen shows. */
     private val backup: BackupViewModel by viewModels {
         viewModelFactory { initializer { BackupViewModel(container, application.contentResolver, createSavedStateHandle()) } }
@@ -70,8 +61,7 @@ class ShrimplActivity : ComponentActivity() {
 
     /** The builds whose end hasn't been seen (R11.13), over whatever screen shows. */
     private val interrupted: InterruptedViewModel by viewModels {
-        val page = rebuild
-        viewModelFactory { initializer { InterruptedViewModel(container, page) } }
+        viewModelFactory { initializer { InterruptedViewModel(container) } }
     }
 
     /** What Ctrl+F and Ctrl+S do on the page that is open (R1.1). */
@@ -104,8 +94,7 @@ class ShrimplActivity : ComponentActivity() {
                     LocalBuildSheets provides interrupted.sheets,
                 ) {
                     ShrimplNavigation(pages.receiveAsFlow(), onBackup = backup::start)
-                    RebuildPage(rebuild, onLeave = { moveTaskToBack(true) })
-                    BackupPage(backup, onLeave = { moveTaskToBack(true) })
+                    BackupPage(backup)
                     InterruptedBuilds(interrupted, onBackUpKey = { pages.trySend(SettingsKey) })
                     // R14.7: the Changelog after an update, once, over whatever screen opened first.
                     val unseen by container.changelogNotes.pending.collectAsStateWithLifecycle()
@@ -125,21 +114,16 @@ class ShrimplActivity : ComponentActivity() {
 
     /**
      * Opens the page an intent asks for: Settings from the update notification (docs/SHRIMPL_SPEC.md
-     * R14.5), whose Update action goes through UpdateActionActivity instead, or a page a web app was let
-     * open (R11.11, R11.12). Any app can send this activity an intent through the launcher entries, so none may
-     * start an update, and a web app's page opens only for the token of an [AppScreen] Shrimpl made.
+     * R14.5), whose Update action goes through UpdateActionActivity instead, or a web app's edit page that
+     * it was let open (R11.11). Any app can send this activity an intent through the launcher entries, so none may
+     * start an update, and an edit page opens only for a token Shrimpl made.
      */
     private fun handlePageIntent(intent: Intent) {
         when (intent.action) {
             ACTION_SHOW_UPDATES -> pages.trySend(SettingsKey)
             ACTION_OPEN_SCREEN -> {
                 val token = intent.getStringExtra(EXTRA_SCREEN) ?: return
-                when (val screen = container.appScreens.take(token)) {
-                    is AppScreen.Rebuild -> rebuild.open(screen.appId, screen.changes)
-                    is AppScreen.Edit -> pages.trySend(EditKey(screen.appId, EditRequest(token, screen.headerColor)))
-                    is AppScreen.Backup -> backup.open(screen.restore, screen.shrimpl)
-                    null -> Unit
-                }
+                container.appScreens.take(token)?.let { appId -> pages.trySend(EditKey(appId, request = token)) }
             }
         }
     }

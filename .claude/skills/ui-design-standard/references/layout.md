@@ -116,7 +116,7 @@ XL, 1920 x 1080: the same, with a list of 540. The page's column stays 720.
 |---|---|
 | Rows go into as many columns of at least 360 as fit. Tiles are at least 118 wide in place of 100 | Tiles stay near their phone width, and names aren't cut short |
 | A page's column stops growing at 924 and is centered | 924 is the widest window snapped to half a laptop screen, less its margins: such a window is filled, and a wider one doesn't stretch |
-| A bottom sheet stops 56 below the title or status bar, and is at most 640 wide | It stays clear of a desktop window's title bar. 640 is Material's limit |
+| A bottom sheet stops 56 below the title or status bar in place of 24, and is at most 640 wide | It stays clear of a desktop window's title bar. 640 is Material's limit |
 | Settings over one full-window content become a popup of 720 x 480 | The content stays in sight around them |
 
 | Stays | Why |
@@ -186,7 +186,7 @@ window's title bar. What scrolls goes on behind the bar at the bottom, and ends 
 | The page's buttons (Save, Create, Continue, Cancel) | float at the bottom end of the column, 16 from the bottom, over a fade | the same | the same | Fixed |
 | Notices | first on the page they are about, in the column | the same | the same | Fixed |
 | Messages | bottom, 16 from the edges, above the floating buttons | the same, at most 600 wide, centered | over the page they are about. One that belongs to no page shows on the list | Fixed |
-| Longer tasks over a page (progress, a picker, a changelog) | bottom sheet | bottom sheet that stops 56 below the title bar | popup, centered in the window | Fixed |
+| Longer tasks over a page (progress, a picker, a changelog) | bottom sheet that stops 24 below the status or title bar | bottom sheet that stops 56 below it | popup, centered in the window | Fixed |
 | Questions and single values | dialog, centered in the window | the same | the same, across both panes | Fixed |
 | Menus | at the button, or at the pointer for a right-click or long-press | the same | the same | Fixed |
 | Badges | on the top end corner of an icon | the same | the same | Fixed |

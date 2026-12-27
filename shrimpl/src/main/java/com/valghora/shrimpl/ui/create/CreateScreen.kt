@@ -38,7 +38,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
-import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.discovery.SiteDiscovery
 import com.valghora.shrimpl.ui.common.AppTextField
 import com.valghora.shrimpl.ui.common.BackupReminderDialog
@@ -170,7 +169,7 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
     }
     buildState?.takeIf { it !is BuildState.Done }?.let { state ->
         // Closed without an app made, the page and what was entered on it stay.
-        BuildSheet(state, model.build, onOpen = { InstalledApps.open(context, it) })
+        BuildSheet(state, model.build)
     }
     if (backupPrompt && buildState == null) {
         BackupReminderDialog(model.backupReminder, onBackUpKey, onNotNow = onClose)

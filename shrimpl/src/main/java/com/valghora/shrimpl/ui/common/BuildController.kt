@@ -50,9 +50,6 @@ import kotlinx.coroutines.withContext
 
 /** What the build sheet shows (docs/SHRIMPL_SPEC.md R3.4). */
 sealed interface BuildState {
-    /** The rebuild page's first step (R11.11): it asks whether to rebuild [name]. */
-    data class Confirming(val name: String) : BuildState
-
     /**
      * Building [name], as a new app, an update or a reinstall ([kind]). [batch]: the Update all or
      * Fix all it is part of; null for a single build. [uninstalling]: for Fix (R11.7), whether
@@ -516,7 +513,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
             val request = request(item)
             // R13.2: one that only plays back has nothing to lose.
             if (request?.let(::simulated) != null) return@mapNotNull null
-            val app = SavedApp(item.order.appId, item.app.name, item.app.packageName, listed = item.order.listed != null, item.order.withWaiting).with(item)
+            val app = SavedApp(item.order.appId, item.app.name, item.app.packageName, listed = item.order.listed != null).with(item)
             // An app of a list is built as its record is once its turn comes.
             if (!alone || request == null) return@mapNotNull app
             images[app.appId] = request.newImages
@@ -629,7 +626,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
             return withContext(Dispatchers.IO) {
                 val order = item(id).order
                 val number = WebAppRecord.nextBuildNumber(request.existing, container.installedBuild(WebAppApk.packageNameFor(profile.appId))?.versionCode)
-                val saved = SavedApp(order.appId, profile.name, WebAppApk.packageNameFor(order.appId), listed = order.listed != null, order.withWaiting)
+                val saved = SavedApp(order.appId, profile.name, WebAppApk.packageNameFor(order.appId), listed = order.listed != null)
                     .with(item(id)).copy(build = savedBuild(request, backend, number))
                 container.work.building(runId, saved, images)
                 val build = requireNotNull(saved.build).copy(signerFingerprint = backend.signerForBuild())
