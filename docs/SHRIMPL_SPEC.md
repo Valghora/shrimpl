@@ -150,8 +150,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     surfaceContainer, their cards and items on surfaceContainerHigh, and an open card on
     surfaceContainerHighest, in both themes (the design standard, color.md, "Surfaces").
   - Every bottom sheet opens at full height, with no half-open stop, and has a drag handle. Full height
-    stops at the status bar (or a desktop window's title bar), so a sheet never runs under it, and 56 dp
-    below it in a window at least 600 dp wide and 480 dp tall. A sheet slides away
+    stops 56 dp below the status bar (or a desktop window's title bar), 24 dp below it in a window narrower
+    than 600 dp, and right at it in one shorter than 480 dp, so a sheet never runs under it. A sheet slides away
     before it closes, whether by Done, a swipe, Back or Esc.
   - Action buttons are at the bottom end, in reach of a thumb, at every window size, and stay there
     while the contents scroll. The top bar has only the page's icon buttons.

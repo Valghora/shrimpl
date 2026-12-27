@@ -109,7 +109,7 @@ fun rememberFullSheetState(): SheetState =
 
 /**
  * Shrimpl's bottom sheet (docs/SHRIMPL_SPEC.md R1.3), at most as tall as the window below its status or
- * title bar, less [SHEET_TOP_GAP] where the window is large enough for the gap. A swipe, Back, Esc
+ * title bar, less [SHEET_TOP_GAP], or [SMALL_SHEET_TOP_GAP] in a narrow window; a short window has no gap. A swipe, Back, Esc
  * or a tap outside calls [onDismiss] once the sheet is gone, and does nothing unless [dismissible].
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -120,7 +120,11 @@ fun FullSheet(
     dismissible: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val gap = isMediumWidth() && isMediumHeight()
+    val gap = when {
+        !isMediumHeight() -> 0.dp
+        isMediumWidth() -> SHEET_TOP_GAP
+        else -> SMALL_SHEET_TOP_GAP
+    }
     val scope = rememberCoroutineScope()
     val latestOnDismiss by rememberUpdatedState(onDismiss)
     ModalBottomSheet(
@@ -139,7 +143,7 @@ fun FullSheet(
             scope.launch { sheetState.hide() }.invokeOnCompletion { if (!sheetState.isVisible) latestOnDismiss() }
         }
         val density = LocalDensity.current
-        val reserved = WindowInsets.safeDrawing.getTop(density) + if (gap) with(density) { SHEET_TOP_GAP.roundToPx() } else 0
+        val reserved = WindowInsets.safeDrawing.getTop(density) + with(density) { gap.roundToPx() }
         Column(Modifier.reserveHeight(reserved), content = content)
     }
 }
@@ -447,8 +451,9 @@ fun PopupWindow(
     }
 }
 
-/** How far below the title bar a bottom sheet stops. */
+/** How far below the status or title bar a bottom sheet stops, and in a window narrower than Material's Medium width class. */
 internal val SHEET_TOP_GAP = 56.dp
+internal val SMALL_SHEET_TOP_GAP = 24.dp
 
 /** How far above floating buttons the content starts to fade. */
 val BUTTON_FADE = 56.dp

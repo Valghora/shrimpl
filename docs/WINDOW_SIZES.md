@@ -13,7 +13,7 @@ title bar included.
 
 | Window | Shrimpl's panes | Shrimpl's Changelog, App icon, build progress and Custom icon | App options in a web app |
 |---|---|---|---|
-| Narrower than 600 | One | Bottom sheet, up to the status bar | Bottom sheet, as tall as its tiles; it can be dragged up to 24 below the status or title bar |
+| Narrower than 600 | One | Bottom sheet that stops 24 below the status or title bar | Bottom sheet, as tall as its tiles; it can be dragged up to 24 below the status or title bar |
 | 600 to 1199 (every Googlebook window snapped to half the screen) | One, its settings at most 924 wide | Bottom sheet that stops 56 below the title bar | Dialog, 560 wide, as tall as its tiles |
 | From 1200 | Two | Centered popup | The same dialog |
 | Exception: filling a tablet or foldable, 840 to 1199 | Two | Centered popup | The same dialog |
@@ -45,7 +45,7 @@ says which one was used.
 
 | Size | What changes there | Why this number | Constant |
 |---|---|---|---|
-| 600 wide | Bottom sheets keep a gap under the title bar; App options becomes a dialog | Material's Medium width class | `WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND`; `OptionsLayout.DIALOG_MIN_WIDTH_DP` |
+| 600 wide | Bottom sheets stop 56 below the title bar instead of 24; App options becomes a dialog | Material's Medium width class | `WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND`; `OptionsLayout.DIALOG_MIN_WIDTH_DP` |
 | 840 wide | Shrimpl shows two panes when it fills the screen | Material's Expanded width class | Material's `calculatePaneScaffoldDirective` |
 | 1200 wide | Shrimpl shows two panes when it shares the screen | Material's Large width class. The owner found it on the HP Googlebook: at 1000 the settings looked squashed, at about 1225 they had room (list 412, settings about 720) | `SHARED_TWO_PANE_MIN_WIDTH` |
 | 1600 wide | The list pane widens from 412 to 540, four tiles across | Material's Extra-large width class | `EXTRA_LARGE_WIDTH` |
@@ -75,7 +75,8 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | Space around a popup | at least 56 from the window's sides, its title bar and its bottom | the window stays recognizable behind it, with somewhere to select to close it | `POPUP_MARGIN` |
 | Bottom sheet | at most 640 wide | Material's limit | Material's `BottomSheetDefaults.SheetMaxWidth` |
 | Gap over a bottom sheet, from 600 wide and 480 tall | 56 below the title bar | the sheet stays clear of the title bar | `SHEET_TOP_GAP` |
-| Gap over a bottom sheet in a smaller window | none: it stops at the status bar | the sheet keeps the height it needs and never runs under the bar | `FullSheet` |
+| Gap over a bottom sheet, under 600 wide and from 480 tall | 24 below the status or title bar | the owner's choice: with the status bar about 48 of the page stays in sight, enough to select and close the sheet; 56 would take over a tenth of a phone's height | `SMALL_SHEET_TOP_GAP` |
+| Gap over a bottom sheet in a window shorter than 480 | none: it stops at the status bar | the sheet keeps the height it needs and never runs under the bar | `FullSheet` |
 | App icons in a row | as many of at least 80 as fit and leave no row short: 8 in the popup, 6 in a wide sheet, 4 on a phone | 24 icons in even rows | `CELL_MIN` |
 | Buttons floating at the bottom: New app, Fix all and Update all on My Apps; Discard and Save on a web app's settings and Cancel, Continue and Create on a new app's page, at the column's end; in a sheet the Changelog's Done and App icon's Cancel and Apply; the list of apps to back up or restore | 16 from the bottom, under a 56 fade | one fade under floating buttons everywhere; the clearance is measured, so large text keeps it | `BUTTON_FADE`, `BUTTON_MARGIN` |
 | Buttons under what is as tall as its contents: every other sheet, popup and dialog, in web apps too | 16 from the bottom of a sheet, Material's 24 in a popup and a dialog; what scrolls fades out over 56, or a quarter of its height where that is less, until its end | the same fade, without taking a short window's few lines; none where all of it fits | `FadingColumn`, `FADE_SHARE`; `FadingScroll` |
@@ -86,7 +87,7 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | What | Size | Why | Constant |
 |---|---|---|---|
 | Sheet | at most 640 wide, as tall as its tiles | the owner's choice: every setting in sight without scrolling; about half of a phone 891 tall | `AppOptionsPanel.fit` |
-| Sheet, dragged taller | up to 24 below the status bar or title bar; in a window shorter than 480 right below it | the owner's choice that it can be; the 24 is derived: with the status bar about 48 of the page stays in sight, enough to select and close the sheet, and 56 would take over a tenth of a phone's height | `SHEET_TOP_GAP_DP`, `TallSheet` |
+| Sheet, dragged taller | up to 24 below the status bar or title bar; in a window shorter than 480 right below it | the owner's choice; the same gap as over Shrimpl's own sheets | `SHEET_TOP_GAP_DP`, `TallSheet` |
 | Dialog | 560 wide, or 24 from the window's sides; as tall as its tiles, up to 24 from the window's top and bottom | Material's widest dialog; two tiles beside each other need no more | `DIALOG_WIDTH_DP`, `DIALOG_MARGIN_DP` |
 | Either in a window shorter than 480 | the two wide tiles in one row | one row less, so nothing has to scroll on a phone on its side | `Grid` in `OptionTiles.kt` |
 | Hidden elements | as large as App options in the same window, measured | the owner's choice: one size, so nothing moves as one takes the other's place; a longer list scrolls | `AppOptionsPanel.optionsHeight` |
@@ -102,7 +103,7 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
   Every threshold above is one of them; only what happens at 1200 differs from Material's list-detail,
   which splits at 840 (docs/DEVIATIONS.md).
 - **Material's dialogs** are at most 560 wide. Popups go past that on purpose (docs/DEVIATIONS.md).
-- **Material's bottom sheets** are at most 640 wide, which Shrimpl keeps. The 56 gap over them is
+- **Material's bottom sheets** are at most 640 wide, which Shrimpl keeps. The 56 and 24 over them are
   Shrimpl's own.
 - **Touch targets** are at least 48, and items of settings at least 72 tall, at every size. The domains in
   their dialog are 56, as the field over them, so that the dialog stays short.

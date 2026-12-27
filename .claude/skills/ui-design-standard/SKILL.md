@@ -42,7 +42,7 @@ A table or section with one label has it for all its rows.
 
 | Size | Window width | Panes | What covers a page |
 |---|---|---|---|
-| S | under 600 | one | bottom sheet |
+| S | under 600 | one | bottom sheet, 24 below the status or title bar |
 | M | 600 up to the two-pane threshold | one, its column at most 924 | bottom sheet, 56 below the title bar |
 | L | the threshold to 1599 | two: a list of 412 and a page with a column of at most 720 | popup |
 | XL | from 1600 | two: a list of 540, the same page | popup |

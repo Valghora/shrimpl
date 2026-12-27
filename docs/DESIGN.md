@@ -247,6 +247,7 @@ sees that the number is in a table, not that it is the right one in that place. 
 | `titleCollapse` | 56 | `COLLAPSE_DISTANCE` in `FormColumn.kt` |
 | `titleInset` | 4 | `SECTION_LABEL_INSET` in `FormColumn.kt` |
 | `sheetTopGap` | 56 | `SHEET_TOP_GAP` in `Sheets.kt` |
+| `sheetTopGapSmall` | 24 | `SMALL_SHEET_TOP_GAP` in `Sheets.kt`; `SHEET_TOP_GAP_DP` in `AppOptionsPanel.kt` |
 | `popupWidth` | 720 | `POPUP_WIDTH` in `Sheets.kt` |
 | `smallPopupWidth` | 480 | `SMALL_POPUP_WIDTH` in `Sheets.kt` |
 | `popupMaxHeight` | 800 | `POPUP_MAX_HEIGHT` in `Sheets.kt` |
@@ -323,7 +324,6 @@ Shrimpl's own values:
 | App icon in Settings | 40 | `APP_ICON_PREVIEW` in `SettingsScreen.kt` |
 | Handle of the color picker | 28 | `HANDLE` in `ColorDialog.kt` |
 | Least text of its tabs | 11 | `MIN_TAB_TEXT` in `ColorDialog.kt` |
-| Above a sheet in web apps dragged to its full height, below the status or title bar | 24 | `SHEET_TOP_GAP_DP` in `AppOptionsPanel.kt` |
 | Over and under the handle of a sheet in web apps, as Material has it in Shrimpl's | 22 | `HANDLE_ROOM_DP` in `AppOptionsPanel.kt` |
 | Swiping a message away in web apps: distance | 56 | `FAR_DP` in `webapp/SwipeAway.kt` |
 | Swiping a message away in web apps: speed a second | 125 | `FLING_DP` in `webapp/SwipeAway.kt` |

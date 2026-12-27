@@ -67,7 +67,7 @@
 - Two panes show once a window is wide enough for the settings to have room.
 - Settings use more of the window when Shrimpl is snapped to half the screen.
 - The Changelog, App icon, build progress and custom icon choices open in centered windows beside two panes.
-- Bottom sheets stop below the status bar, and short of the title bar in wide windows.
+- Bottom sheets stop a little below the status bar or title bar, so the page stays in sight.
 - Save is at the bottom of an app's edit page, which fades out under it.
 - The Changelog and the app icon choices fade out under their buttons in narrow windows.
 - The hint on how to open Quick Settings is at the bottom of the window. Update your apps to get this.

@@ -245,7 +245,7 @@ group has the corners of its place there, which cut into its color.
 |---|---|---|---|
 | Used | with one pane, or under 480 tall | with two panes | questions and single values, at every size |
 | Width | the window's, at most 640 | 720 for lists and settings, 480 for a few short lines | at most 560. One that edits a value is always 560, or 24 from the window's sides where that is less |
-| Height | as tall as its contents. One that fills (a long list, a changelog) goes up to the status bar, or to 56 below the title bar from 600 wide and 480 tall | as tall as its contents, at most 800, at least 56 from every side of the window | as tall as its contents |
+| Height | as tall as its contents. One that fills (a long list, a changelog) stops 24 below the status or title bar, 56 below it from 600 wide, and right at it under 480 tall | as tall as its contents, at most 800, at least 56 from every side of the window | as tall as its contents |
 | Color, corners | `surfaceContainer`, 28 | the same | `surfaceContainerHigh`, 28 |
 | Title | Title Large, 24 in, 12 under it | Headline Small, 24 in and 24 from the top, 16 under it | Material's: Headline Small, 24 in, 16 under it. One that edits has the setting's name, or the words of the menu item that opened it |
 | Contents | text 24 from the sides, cards and rows 16 | 24 from the sides | 24 from the sides |
@@ -256,7 +256,7 @@ group has the corners of its place there, which cut into its color.
 | Name | Value | Where |
 |---|---|---|
 | `sheetTopGap` | 56 | above a full sheet, from 600 wide and 480 tall |
-| `sheetTopGapSmall` | 24 | above a sheet dragged to its full height, under 600 wide. None under 480 tall. **Derived** |
+| `sheetTopGapSmall` | 24 | above a full sheet under 600 wide, from 480 tall. Under 480 tall there is no gap. **Fixed** |
 | `sheetMax` | 640 | a sheet's width |
 | `popupWidth` | 720 | a popup with lists or settings: the page column's own width |
 | `smallPopupWidth` | 480 | a popup with a few short lines, where 720 would be mostly empty |
@@ -267,8 +267,8 @@ group has the corners of its place there, which cut into its color.
 
 - **The same thing in both.** A sheet and the popup that stands in for it have the same title, contents, steps and buttons. **Fixed.**
 - **A sheet opens fully**, with a drag handle and no half-open stop. **Fixed.**
-- **A short sheet of settings that apply at once** opens as tall as they are and can be dragged taller, to below the status or
-  title bar. Its contents end at the window's end at both heights. **Fixed.**
+- **A short sheet of settings that apply at once** opens as tall as they are and can be dragged taller, up to the same
+  gap below the status or title bar as a full sheet. Its contents end at the window's end at both heights. **Fixed.**
 - **Whatever asks something has Cancel**, though a swipe closes it too. **Fixed.**
 - **While a task runs, only Cancel ends it.** A swipe, Back, Esc and selecting outside do nothing. **Fixed.**
 - **One height for all steps** of one task, so nothing jumps under the pointer. Only the end of the task may change it, and that
