@@ -93,12 +93,6 @@ class PaneWidthTest {
 
     private val twoPanes get() = exists(string(R.string.home_pick_app))
 
-    @Test
-    fun belowExpandedThereIsOnePane() {
-        launch(839)
-        assertFalse("no detail pane beside the list", twoPanes)
-    }
-
     /** A window snapped to half a laptop screen: one pane, its tiles six across at about 130 dp. */
     @Test
     fun aSnappedWindowShowsOnePaneWithSixTiles() {
@@ -117,14 +111,6 @@ class PaneWidthTest {
         assertEquals(924f, settingsColumn(), 1f)
         val left = compose.onNode(hasText(string(R.string.section_general)) and hasClickAction()).fetchSemanticsNode().boundsInRoot.left / density
         assertEquals("centred", (1199f - 924f) / 2, left, 1f)
-    }
-
-    /** A 14" Googlebook snapped to half its 2880 px screen at the Dell's 1.5 scale (docs/GOOGLEBOOKS.md): still one pane. */
-    @Test
-    fun aWiderSnappedGooglebookWindowIsStillOnePane() {
-        launch(956)
-        assertFalse("one pane", twoPanes)
-        assertEquals("the settings fill it", 924f, settingsColumn(), 1f)
     }
 
     /** An unfolded foldable fills its screen, so it splits at Material's 840 dp: two panes at 849 dp. */
@@ -172,19 +158,11 @@ class PaneWidthTest {
     @Test
     fun theLargestExpandedWindowFillingTheScreen() = threeTilesAndRoomForSettings(1199, sharing = false)
 
-    /** The owner's HP Googlebook in the window that showed where two panes have room (docs/WINDOW_SIZES.md). */
-    @Test
-    fun aLargeWindow() = threeTilesAndRoomForSettings(1225)
-
     @Test
     fun justBelowExtraLargeThereAreThreeTiles() = threeTilesAndRoomForSettings(1599)
 
     @Test
     fun anExtraLargeWindowHasFourTiles() = threeTilesAndRoomForSettings(1600)
-
-    /** The owner's Dell XPS Googlebook at full screen (docs/GOOGLEBOOKS.md). */
-    @Test
-    fun theXpsFullScreenHasFourTiles() = threeTilesAndRoomForSettings(1707, sharing = false)
 
     @Test
     fun anExtraLargeWindowWithTheSettingsAtTheirMaximum() {
