@@ -47,7 +47,7 @@ class ToneTest {
         Colors(Color(card), Color(text), Color(bright), BadgeColors(Color(bright), Color(darkest)), Color(text))
 
     @Test
-    fun everyStatusKeepsItsColorsOnEveryWallpaper() {
+    fun everyStatusKeepsItsHighContrastColorsOnEveryWallpaper() {
         val seen = mutableListOf<Triple<Boolean, Tone, Colors>>()
         compose.setContent {
             for (primary in listOf(Color(0xFF6750A4), Color(0xFF1B6EF3), Color(0xFF386A20), Color(0xFFB3261E))) {
@@ -60,22 +60,19 @@ class ToneTest {
         }
         compose.waitForIdle()
         assertTrue("not every theme was read", seen.size >= 32)
-        seen.forEach { (isDark, tone, colors) -> assertEquals("$tone, dark: $isDark", (if (isDark) dark else light).getValue(tone), colors) }
-    }
-
-    @Test
-    fun everyStatusShadeMeetsTheHighContrastTarget() {
-        fun contrast(a: Color, b: Color): Float {
-            val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
-            return (hi + 0.05f) / (lo + 0.05f)
-        }
-        for (theme in listOf(light, dark)) for ((tone, colors) in theme) {
+        seen.forEach { (isDark, tone, colors) ->
+            assertEquals("$tone, dark: $isDark", (if (isDark) dark else light).getValue(tone), colors)
             val pairs = mapOf(
                 "text" to contrast(colors.content, colors.card),
                 "icon and buttons" to contrast(colors.accent, colors.card),
                 "badge" to contrast(colors.badge.content, colors.badge.container),
             )
-            pairs.forEach { (what, ratio) -> assertTrue("$tone's $what on ${colors.card} is $ratio:1", ratio >= 7f) }
+            pairs.forEach { (what, ratio) -> assertTrue("$tone's $what is $ratio:1, dark: $isDark", ratio >= 7f) }
         }
+    }
+
+    private fun contrast(a: Color, b: Color): Float {
+        val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
+        return (hi + 0.05f) / (lo + 0.05f)
     }
 }
