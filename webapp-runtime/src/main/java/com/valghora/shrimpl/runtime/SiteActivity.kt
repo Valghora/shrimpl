@@ -128,6 +128,7 @@ import kotlin.math.roundToInt
 abstract class SiteActivity : AppCompatActivity() {
 
     /** The site this window shows. Asked for first in [onCreate], once Android has given the window its intent, and the same from then on. */
+    // Invariant: no field here is set from it, as Android makes the activity before the subclass can answer (TwoSitesTest).
     protected abstract val session: SiteSession
     private val profile get() = session.profile
 
@@ -291,6 +292,7 @@ abstract class SiteActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = SessionPrefs(this, session.name)
+        pageHost = profile.startUrl.toUri().host.orEmpty()
         // T5.7: page text starts at the system font size (accessibility skill), not a fixed 100 %.
         controller = DesktopSessionController(prefs, prefs, profile.sessionConfig(), fontScalePercent(), optionStore = prefs)
         // T5.8: a new build carries the settings Shrimpl has now, which include the panel's choices.
@@ -1907,7 +1909,7 @@ abstract class SiteActivity : AppCompatActivity() {
 
     /** The host of the main page, for ad blocking's `$domain=` rules (T6.19); read on WebView's network thread. */
     @Volatile
-    private var pageHost: String = profile.startUrl.toUri().host.orEmpty()
+    private var pageHost: String = ""
 
     /**
      * Puts service workers' requests through the same filter (T6.19); they have no page, so the start
