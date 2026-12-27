@@ -28,7 +28,7 @@ import org.junit.Assert.assertTrue
 fun <T> withProfile(profile: Profile, block: () -> T): T {
     val field = WebApp::class.java.getDeclaredField("session").apply { isAccessible = true }
     val shipped = WebApp.session
-    field.set(null, WebApp.sessionOf(shipped.context, profile, shipped.builder))
+    field.set(null, WebApp.sessionOf(shipped.appContext, profile, shipped.builder))
     try {
         return block()
     } finally {

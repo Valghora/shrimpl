@@ -131,16 +131,15 @@ Why the workflow and the scripts look as they do; each rule fixed a run that wen
   them takes about 70.
 - **Stub intents by action.** Espresso-Intents also intercepts the intent that launches the activity
   under test, so `intending(anyIntent())` stops `MainActivity` from ever starting and the test waits
-  until the job times out, after 60 minutes. Stub the actions the test expects instead.
+  until the job times out. Stub the actions the test expects instead.
 - **Readings on a busy emulator.** Reading the layout the instant the first tile appeared once saw 2 of
   4 across, so `WindowSizesTest` waits for every tile and two agreeing readings.
 - **Folders.** `TestTreeProvider` (debug build only) is a real `DocumentsProvider`, which insists on
   `MANAGE_DOCUMENTS`, exported and `grantUriPermissions`; calls from the app's own uid are allowed
   anyway.
-- **Run time.** 30 to 44 minutes (December 2026), and the job stops at 60. In a run of 40: 1.5 minutes
-  to free disk, 6 to build (4.5 of them the release APKs), 2.5 to download the system image and boot, 28
-  of tests, nearly all of them the template's (148 tests, against Shrimpl's 30). Not done: freeing disk
-  in the background (90 s) and a shorter settle.
+- **Run time.** 20 minutes (December 2026), as long as the longest of the parts that run at once: 15 and 19 for the two
+  halves of the web apps' tests, 20 for Shrimpl's with its release APKs. Each part stops at 45. On one emulator the same
+  tests took 30 to 44. In each part, about 1.5 minutes go to freeing the disk and 2.5 to the system image and the boot.
 - **Known flakes,** all in `FixFlowTest` and all passing on a rerun:
   - the system Uninstall dialog showed and was never tapped; if it recurs, look at `InstallRobot`'s
     selector for that dialog first;

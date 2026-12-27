@@ -78,8 +78,8 @@ interface SiteHost {
  * names of its files and notifications, which are its own among the sites of the app.
  */
 class SiteSession(
-    /** The application's, which outlives every window. */
-    val context: Context,
+    /** The application's context, which outlives every window. */
+    val appContext: Context,
     profile: Profile,
     /**
      * The Shrimpl that built this app (T5.9), the only one it takes live settings and filter lists
@@ -104,7 +104,7 @@ class SiteSession(
     }
 
     /** The site's own folder called [folder] in the app's cache, which may not exist yet. */
-    fun cacheFolder(folder: String): File = File(context.cacheDir, folder).let { all -> host.key?.let { File(all, it) } ?: all }
+    fun cacheFolder(folder: String): File = File(appContext.cacheDir, folder).let { all -> host.key?.let { File(all, it) } ?: all }
 
     // ----- Requests -----
 
@@ -125,7 +125,7 @@ class SiteSession(
 
     // ----- Notifications (T7.4) -----
 
-    private val notifications = NotificationManagerCompat.from(context)
+    private val notifications = NotificationManagerCompat.from(appContext)
     private val lastNotification = AtomicInteger(0)
 
     /** A number for a notification that replaces no other. */
@@ -134,7 +134,7 @@ class SiteSession(
     /** Creates the channel [id], called [label] in Android's settings, where a site's channels are under its name. Returns the ID it has in this app. */
     fun channel(id: String, label: String, importance: Int): String {
         val channel = NotificationChannel(host.key?.let { "$it.$id" } ?: id, label, importance)
-        val manager = context.getSystemService(NotificationManager::class.java)
+        val manager = appContext.getSystemService(NotificationManager::class.java)
         host.key?.let {
             manager.createNotificationChannelGroup(NotificationChannelGroup(it, profile.name))
             channel.group = it
@@ -144,7 +144,7 @@ class SiteSession(
     }
 
     /** A notification of the site's on [channel], which a tap takes away. */
-    fun notification(channel: String): NotificationCompat.Builder = NotificationCompat.Builder(context, channel)
+    fun notification(channel: String): NotificationCompat.Builder = NotificationCompat.Builder(appContext, channel)
         .setColor(profile.iconBackground.toColorInt())
         .setAutoCancel(true)
         .setGroup(host.key)
@@ -153,12 +153,12 @@ class SiteSession(
     /** Whether the site may notify now: Android lets the app, and the app the site. */
     val mayNotify: Boolean
         get() = host.mayUse(Manifest.permission.POST_NOTIFICATIONS) &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     /** Posts [notification], in place of the site's own with the same [id], unless the site may not notify. */
     fun post(id: Int, notification: NotificationCompat.Builder) {
         // Asked here as well, since Lint only knows the check that it sees.
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED && mayNotify) {
+        if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED && mayNotify) {
             notifications.notify(host.key, id, notification.build())
         }
     }

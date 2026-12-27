@@ -28,7 +28,7 @@ import java.util.concurrent.Executors
  * own records. Without Shrimpl the choice still holds in the app until its next build.
  */
 class AppOptionsSender(private val session: SiteSession) {
-    private val context = session.context
+    private val context = session.appContext
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 

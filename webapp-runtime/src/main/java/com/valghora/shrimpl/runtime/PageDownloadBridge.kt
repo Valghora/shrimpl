@@ -40,7 +40,7 @@ class PageDownloadBridge(
     private val tell: (AppMessage) -> Unit,
 ) {
 
-    private val appContext = session.context
+    private val appContext = session.appContext
     private val main = Handler(Looper.getMainLooper())
 
     /** Writes run here, in the order the page posts them, off the main thread. */

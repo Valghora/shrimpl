@@ -53,7 +53,7 @@ class NotificationBridge(private val session: SiteSession, private val controlle
     private fun post(title: String, body: String, tag: String) {
         if (!session.mayNotify) return
         val open = PendingIntent.getActivity(
-            session.context,
+            session.appContext,
             0,
             session.host.windowIntent(another = false),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
