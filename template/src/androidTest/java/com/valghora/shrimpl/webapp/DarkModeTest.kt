@@ -47,6 +47,7 @@ class DarkModeTest {
     fun darkModeOnTellsThePageAndDarkensALightSite() = withDarkMode(DarkMode.DARK) { page ->
         page.awaitJs("matchMedia('(prefers-color-scheme: dark)').matches", "the page to hear the dark theme")
         page.awaitJs("document.querySelector('style.darkreader') !== null", "Dark Reader to darken the page")
+        assertEquals("the page's scripts can reach Dark Reader", "true", page.js("typeof window.DarkReader === 'undefined'"))
     }
 
     @Test
@@ -127,9 +128,6 @@ class DarkModeTest {
         }
     }
 
-    /** The page's scripts can't reach Dark Reader: it runs inside the app's script, not as a global. */
-    @Test
-    fun darkReaderStaysOutOfThePagesGlobals() = withDarkMode(DarkMode.DARK) { page ->
         page.awaitJs("document.querySelector('style.darkreader') !== null", "Dark Reader to darken the page")
         assertEquals("true", page.js("typeof window.DarkReader === 'undefined'"))
     }
