@@ -253,7 +253,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 | Accessibility (touch targets, contrast, labels) on the real screens, with a control that must fail | `AccessibilityChecksTest`, `AccessibilityChecksAreLiveTest`, `BackupStepsTest` |
 | R1.1, R1.3: a real Esc closes a bottom sheet and leaves the page under it | `SheetKeysTest` |
 | R11.12: with a real installed app, a file picked for a restore reaches the app's record, and its changes wait | `BackupStepsTest` |
-| R11.13, R5.3: an install the user agrees to after Shrimpl's process ended is in the list, with the reminder to back up the key; a build whose question was open says that it was interrupted, also after another end, and Try again installs the app | `scripts/test_ended_builds.py` (Emulator workflow, full suite) |
+| R11.13, R5.3: an install the user agrees to after Shrimpl's process ended is in the list, with the reminder to back up the key; one that goes on because Shrimpl ended right after Install ends as installed, with no failure shown; a build whose question was open says that it was interrupted, also after another end, and Try again installs the app | `scripts/test_ended_builds.py` (Emulator workflow, full suite) |
 | R12.4: both minified releases install and start without a crash (R8 kept what reflection needs) | `scripts/smoke_release.sh` (Emulator workflow, full suite) |
 | 16 KB page alignment of every APK | `scripts/check_page_alignment.sh` (Android workflow) |
 | Only signatures in the release APK's signing block (R12.3) | `scripts/check_signing_blocks.sh` (Release workflow) |
@@ -269,6 +269,8 @@ These need hardware, a person, or a service an emulator doesn't have:
 - **TalkBack** itself (reading order, announcements), and how haptics, animation and scrolling *feel*.
 - **Android 16** (minSdk 36): every automated test runs on API 37, so Shrimpl and its apps on Android
   16, Shevery installs there included, are checked on a device.
+- **An install that takes long** (R11.13): Play Protect can check an app for a minute or ask about it, which the emulator
+  doesn't. Shrimpl ended or closed right after Install then shows the build at Installing until Android is done.
 - **Installing a real update** (R14.6): it needs a release published with the release key, and a
   release-signed Shrimpl to install over. `UpdatesCheckTest` covers the check, the checksum and the
   debug-build refusal against a fake GitHub.

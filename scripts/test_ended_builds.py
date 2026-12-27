@@ -9,6 +9,8 @@ Force stop would also stop its receivers and close its question.
      reminder to back up the key (R5.3).
   2. Shrimpl opens again while the question is open: the build shows as interrupted, also when Shrimpl ends once more
      before that is closed, and Try again installs the app.
+  3. Shrimpl ends right after the user selected Install, and opens again while Android installs: the build ends as
+     installed, and nothing says that it failed.
 
   scripts/test_ended_builds.py <shrimpl debug apk>
 """
@@ -155,6 +157,26 @@ def interrupted_at_the_question():
     wait_for("the app in the list", shows("Soup"))
 
 
+def ended_after_install():
+    create("stew")
+    x, y = wait_for("Android's question", button("Install", INSTALLER))
+    before = pid()
+    assert before, "Shrimpl isn't running"
+    # In one command: between two, Android would have finished.
+    shell(f"input tap {x} {y}; run-as {SHRIMPL} kill -9 {before}")
+    wait_until("Shrimpl's process to end", lambda: pid() != before, 20)
+    open_shrimpl()
+
+    def listed(nodes):
+        assert not shows("Something went wrong")(nodes), "an install that goes on is said to have failed"
+        done = button("Done")(nodes)
+        tap(done)
+        return not done and shows("Stew")(nodes) and button("New app")(nodes)
+
+    wait_for("the app in the list", listed)
+    assert installed("stew"), "the list has an app that isn't installed"
+
+
 def clean(package):
     adb("uninstall", package, check=False)
 
@@ -163,14 +185,14 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     os.makedirs(OUT, exist_ok=True)
-    apps = [SHRIMPL, WEB_APP + "recipes", WEB_APP + "soup"]
+    apps = [SHRIMPL, WEB_APP + "recipes", WEB_APP + "soup", WEB_APP + "stew"]
     for package in apps:
         clean(package)
     adb("install", sys.argv[1])
     failed = False
     try:
         shell(f"appops set {SHRIMPL} REQUEST_INSTALL_PACKAGES allow")
-        for test in (installed_after_the_end, interrupted_at_the_question):
+        for test in (installed_after_the_end, interrupted_at_the_question, ended_after_install):
             open_shrimpl()
             started = time.monotonic()
             try:
