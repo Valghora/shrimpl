@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.valghora.shrimpl.NoPacing
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
 import com.valghora.shrimpl.apkbuilder.ApkBuilder
@@ -73,10 +74,15 @@ internal object TestApps {
         runBlocking { records.forEach { record -> app.container.store.update(record.appId) { it.copy(signerFingerprint = key.fingerprint) } } }
     }
 
-    /** Runs [block] with Android's keystore, in which Shrimpl's signing key is there already: making one takes seconds. */
+    /** Runs [block], which builds for real, without waiting for the pace of builds or for a signing key: making one takes seconds. */
     fun <T> withKey(block: () -> T): T = FakeKeystore.use {
         builder.keys.replace(key)
-        block()
+        NoPacing.on = true
+        try {
+            block()
+        } finally {
+            NoPacing.on = false
+        }
     }
 
     /** All tests share it, as making one takes a moment. */
