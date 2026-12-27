@@ -66,6 +66,8 @@ class BuildAndInstallTest {
         container.builder.session.run { questions.value.forEach(::cancel) }
         device.executeShellCommand("pm uninstall $packageName")
         runBlocking { container.store.delete(profile.appId) }
+        // The reminder to back up the key (R5.3) stays until it is answered, and would open over the next tests' screens.
+        container.settings.setBackupAnswered()
     }
 
     private val robot = InstallRobot(device)
