@@ -758,7 +758,8 @@ class InterruptedBuildTest {
             build.start(BuildOrder.create(new))
             settle("the session to be written down") { files().size == 1 && "\"session\":" in text() }
             assertTrue(text(), "\"session\":${installer.mySessions.last().sessionId}" in text())
-            build.cancel()
+            // Robolectric answers every install with a failure, which would otherwise reach the next test's session.
+            settle("the build to end") { build.state.value is BuildState.Failed }
         } finally {
             packages.setCanRequestPackageInstalls(false)
         }
