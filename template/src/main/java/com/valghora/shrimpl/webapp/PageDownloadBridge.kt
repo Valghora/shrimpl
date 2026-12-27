@@ -1,12 +1,10 @@
 package com.valghora.shrimpl.webapp
 
 import android.Manifest
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -18,10 +16,7 @@ import android.util.Log
 import android.webkit.WebView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.toColorInt
 import androidx.webkit.WebViewCompat
 import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.UrlClass
@@ -42,13 +37,13 @@ import org.json.JSONObject
  * or without the permission for one, a message once the window is back, until when [tell] keeps it.
  */
 class PageDownloadBridge(
-    context: Context,
+    private val session: SiteSession,
     private val controller: DesktopSessionController,
     private val inSight: () -> Boolean,
     private val tell: (AppMessage) -> Unit,
 ) {
 
-    private val appContext = context.applicationContext
+    private val appContext = session.context
     private val main = Handler(Looper.getMainLooper())
 
     /** Writes run here, in the order the page posts them, off the main thread. */
@@ -67,7 +62,7 @@ class PageDownloadBridge(
      * without them, a page-made download only says it is unsupported.
      */
     fun install(webView: WebView) {
-        installBridge(webView, BRIDGE, SCRIPT, listener)
+        installBridge(session, webView, BRIDGE, SCRIPT, listener)
     }
 
     /** The page [webView] showed is gone: what it was still sending couldn't be saved. */
@@ -111,7 +106,7 @@ class PageDownloadBridge(
         try {
             appContext.contentResolver.delete(uri, null, null)
         } catch (e: RuntimeException) {
-            Log.w(WebApp.profile.appId, "An unfinished download stays: ${e.message}")
+            Log.w(session.profile.appId, "An unfinished download stays: ${e.message}")
         }
     }
 
@@ -129,9 +124,9 @@ class PageDownloadBridge(
             uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
             resolver.openOutputStream(uri)?.let { return DownloadSink(uri, it) }
         } catch (e: IOException) {
-            Log.w(WebApp.profile.appId, "A download can't be written: ${e.message}")
+            Log.w(session.profile.appId, "A download can't be written: ${e.message}")
         } catch (e: RuntimeException) {
-            Log.w(WebApp.profile.appId, "The media store takes no download: ${e.message}")
+            Log.w(session.profile.appId, "The media store takes no download: ${e.message}")
         }
         uri?.let(::discard)
         return null
@@ -175,18 +170,14 @@ class PageDownloadBridge(
     private fun onFailed(id: Int, name: String) {
         arrived(id)
         val failed = AppMessage(appContext.getString(R.string.download_failed, name), MessageTone.ERROR)
-        val app = Intent(appContext, MainActivity::class.java)
-            .setAction(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LAUNCHER)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (inSight() || !post(id, name, R.string.notification_not_saved, android.R.drawable.stat_notify_error, app)) tell(failed)
+        if (inSight() || !post(id, name, R.string.notification_not_saved, android.R.drawable.stat_notify_error, session.host.windowIntent(another = false))) tell(failed)
     }
 
     /** Starts [file], which opens the file saved, in an app that can. */
     private fun open(file: Intent) = try {
         appContext.startActivity(file)
     } catch (e: ActivityNotFoundException) {
-        Log.w(WebApp.profile.appId, "No app opens this file: ${e.message}")
+        Log.w(session.profile.appId, "No app opens this file: ${e.message}")
         tell(AppMessage(appContext.getString(R.string.file_no_app), MessageTone.ERROR))
     }
 
@@ -196,21 +187,19 @@ class PageDownloadBridge(
      * permission.
      */
     private fun post(id: Int, name: String, @StringRes text: Int, @DrawableRes icon: Int, open: Intent): Boolean {
-        if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
-        val manager = appContext.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, appContext.getString(R.string.channel_downloads), NotificationManager.IMPORTANCE_LOW),
-        )
+        if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ||
+            !session.host.mayUse(Manifest.permission.POST_NOTIFICATIONS)
+        ) {
+            return false
+        }
+        val channel = session.channel(CHANNEL, appContext.getString(R.string.channel_downloads), NotificationManager.IMPORTANCE_LOW)
         val contentIntent = PendingIntent.getActivity(appContext, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val notification = NotificationCompat.Builder(appContext, CHANNEL)
+        val notification = session.notification(channel)
             .setSmallIcon(icon)
-            .setColor(WebApp.profile.iconBackground.toColorInt())
             .setContentTitle(name)
             .setContentText(appContext.getString(text))
-            .setAutoCancel(true)
             .setContentIntent(contentIntent)
-            .build()
-        NotificationManagerCompat.from(appContext).notify(id, notification)
+        session.post(id, notification)
         return true
     }
 

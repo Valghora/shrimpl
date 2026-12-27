@@ -1,23 +1,17 @@
 package com.valghora.shrimpl.webapp
 
 import android.Manifest
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.util.Log
 import android.webkit.WebView
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.toColorInt
 import androidx.webkit.WebViewCompat
 import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.UrlClass
 import com.valghora.shrimpl.core.profile.notificationChannelId
-import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -25,10 +19,11 @@ import org.json.JSONObject
  * Web Notification API bridge (docs/TEMPLATE_SPEC.md T7): a document-start polyfill (T7.3) posts to a
  * `WebMessageListener` limited to the internal origins (T7.2), which shows a system notification (T7.4).
  */
-class NotificationBridge(context: Context, private val controller: DesktopSessionController) {
+class NotificationBridge(private val session: SiteSession, private val controller: DesktopSessionController) {
 
-    private val appContext = context.applicationContext
-    private val nextId = AtomicInteger(0)
+    private val channel: String by lazy {
+        session.channel(session.profile.notificationChannelId, session.profile.name, NotificationManager.IMPORTANCE_HIGH)
+    }
 
     private val listener = WebViewCompat.WebMessageListener { _, message, sourceOrigin, _, _ ->
         if (controller.classify(sourceOrigin.toString()) == UrlClass.INTERNAL) {
@@ -38,23 +33,14 @@ class NotificationBridge(context: Context, private val controller: DesktopSessio
 
     /** Installs the listener and polyfill before the first load, if the WebView supports both (T7.1); else logs once. */
     fun install(webView: WebView) {
-        if (installBridge(webView, "AndroidNotify", POLYFILL, listener)) {
-            createChannel()
+        if (installBridge(session, webView, "AndroidNotify", POLYFILL, listener)) {
+            channel // made before the first notification, so that its settings are there from the start
             return
         }
         if (!unsupportedLogged) {
             unsupportedLogged = true
-            Log.w(WebApp.profile.appId, "Notification bridge disabled: WebView lacks WEB_MESSAGE_LISTENER or DOCUMENT_START_SCRIPT")
+            Log.w(session.profile.appId, "Notification bridge disabled: WebView lacks WEB_MESSAGE_LISTENER or DOCUMENT_START_SCRIPT")
         }
-    }
-
-    private fun createChannel() {
-        val channel = NotificationChannel(
-            WebApp.profile.notificationChannelId,
-            WebApp.profile.name,
-            NotificationManager.IMPORTANCE_HIGH,
-        )
-        appContext.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
     private fun onMessage(data: String) {
@@ -66,34 +52,25 @@ class NotificationBridge(context: Context, private val controller: DesktopSessio
         post(json.optString("title").take(200), json.optString("body").take(1000), json.optString("tag"))
     }
 
-    /** Posts on the channel named after the app; the ID comes from [tag], else a counter (T7.4). */
+    /** Posts on the channel named after the site; the ID comes from [tag], else a counter (T7.4). */
     private fun post(title: String, body: String, tag: String) {
-        if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
+        if (ContextCompat.checkSelfPermission(session.context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ||
+            !session.host.mayUse(Manifest.permission.POST_NOTIFICATIONS)
         ) {
             return
         }
-        val launch = Intent(appContext, MainActivity::class.java)
-            .setAction(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LAUNCHER)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val contentIntent = PendingIntent.getActivity(
-            appContext,
+        val open = PendingIntent.getActivity(
+            session.context,
             0,
-            launch,
+            session.host.windowIntent(another = false),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val notification = NotificationCompat.Builder(appContext, WebApp.profile.notificationChannelId)
-            .setSmallIcon(R.drawable.ic_stat_notify)
-            .setColor(WebApp.profile.iconBackground.toColorInt())
+        val notification = session.notification(channel)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setAutoCancel(true)
-            .setContentIntent(contentIntent)
-            .build()
-        val id = if (tag.isNotEmpty()) tag.hashCode() else nextId.incrementAndGet()
-        NotificationManagerCompat.from(appContext).notify(id, notification)
+            .setContentIntent(open)
+        session.post(if (tag.isNotEmpty()) tag.hashCode() else session.nextNotificationId(), notification)
     }
 
     private companion object {

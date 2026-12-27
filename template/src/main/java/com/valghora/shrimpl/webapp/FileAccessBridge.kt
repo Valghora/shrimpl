@@ -40,7 +40,7 @@ import org.json.JSONObject
  * closes its stream, goes to a temporary file, and only then replaces the file, so a failed save leaves
  * it as it was. Folder work goes through Android's document API (`DocumentsContract`) on the IO thread.
  */
-class FileAccessBridge(private val activity: ComponentActivity, private val controller: DesktopSessionController) {
+class FileAccessBridge(private val activity: ComponentActivity, private val session: SiteSession, private val controller: DesktopSessionController) {
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -57,8 +57,8 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
     private val entries = ConcurrentHashMap<String, Entry>()
     private val keys = ConcurrentHashMap<String, String>()
 
-    /** Writes in progress, by id, and those that went wrong; IO thread only. */
-    private val writesDir = File(activity.cacheDir, WRITES_DIR)
+    /** Writes in progress, by id, of all of the site's windows, and those of this one that went wrong; IO thread only. */
+    private val writesDir = session.cacheFolder(WRITES_DIR)
     private val failedWrites = mutableSetOf<Int>()
 
     /** Writes that grew past [MAX_WRITE_BYTES]; their staged parts are already deleted. IO thread only. */
@@ -80,16 +80,17 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
     }
 
     init {
-        // Writes left by a session that ended mid-save.
+        // Writes left by a session that ended mid-save. Only old ones: another window may be saving now.
         io.execute {
-            writesDir.deleteRecursively()
             writesDir.mkdirs()
+            val stale = System.currentTimeMillis() - WRITE_LIFETIME_MS
+            writesDir.listFiles()?.forEach { if (it.lastModified() < stale) it.delete() }
         }
     }
 
     /** Adds the listener and script to [webView] before its first load, if WebView supports both (T6.17). */
     fun install(webView: WebView) {
-        installBridge(webView, BRIDGE, SCRIPT, listener)
+        installBridge(session, webView, BRIDGE, SCRIPT, listener)
     }
 
     /** Stops the pickers' result delivery and the IO thread; the activity is going away. */
@@ -463,6 +464,7 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
         const val KEY_SAVE = "file-access-save"
         const val KEY_FOLDER = "file-access-folder"
         const val WRITES_DIR = "file-writes"
+        const val WRITE_LIFETIME_MS = 24 * 60 * 60 * 1000L
         const val CHUNK = 512 * 1024
 
         /** Parts of a read that may wait for the main thread at once. */
@@ -484,7 +486,8 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
   // (docs/BUILD_NOTES.md, "WebView's own file pickers"), so these replace them whether or not they exist.
   if (window.__shrimplFiles || !window.AndroidFiles) return;
   window.__shrimplFiles = true;
-  var next = 0;
+  // Not from 0: the app tells the writes of all pages and windows apart by their numbers.
+  var next = crypto.getRandomValues(new Uint32Array(1))[0] >>> 2;
   var waiting = new Map();
   var CHUNK = 524288;
   function send(message) { AndroidFiles.postMessage(JSON.stringify(message)); }

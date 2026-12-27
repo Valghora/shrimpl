@@ -36,7 +36,7 @@ import org.json.JSONObject
  * Dark Reader runs in the page and reads the site's style sheets to rewrite them; those on other
  * domains it can't read there, so it asks the app ([listener]), which fetches them without cookies.
  */
-class DarkTheme(private val context: Context, private val controller: DesktopSessionController) {
+class DarkTheme(private val context: Context, private val session: SiteSession, private val controller: DesktopSessionController) {
     private var webView: WebView? = null
     private var script: ScriptHandler? = null
     private val io = Executors.newSingleThreadExecutor()
@@ -68,7 +68,7 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
         this.webView = webView
         // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            WebViewCompat.addWebMessageListener(webView, BRIDGE, WebApp.profile.allowedOriginRules, listener)
+            WebViewCompat.addWebMessageListener(webView, BRIDGE, session.profile.allowedOriginRules, listener)
         }
         apply(reload = false)
     }
@@ -80,7 +80,7 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
      */
     fun apply(reload: Boolean) {
         val view = webView ?: return
-        val on = WebApp.profile.darkMode.isOn()
+        val on = session.profile.darkMode.isOn()
         siteTheme(view.context.theme, on)
         // WebView reads its context's theme for `prefers-color-scheme` on a configuration change, not on a
         // reload: the change the theme just had is passed on to it as one.
@@ -91,7 +91,7 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             val source = "(function () {\nvar module = { exports: {} }, exports = module.exports;\n$library\n" +
                 BOOTSTRAP.replace("\$ON", on.toString()) + "\n})();"
-            script = WebViewCompat.addDocumentStartJavaScript(view, source, WebApp.profile.allowedOriginRules)
+            script = WebViewCompat.addDocumentStartJavaScript(view, source, session.profile.allowedOriginRules)
         }
         if (reload) view.reload() else view.evaluateJavascript("window.__shrimplDark && window.__shrimplDark.set($on);", null)
     }
@@ -121,7 +121,7 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
                 if (!public(target)) return null
                 target.openConnection() as HttpURLConnection
             } catch (e: IOException) {
-                Log.w(WebApp.profile.appId, "Dark mode couldn't open $location: ${e.message}")
+                Log.w(session.profile.appId, "Dark mode couldn't open $location: ${e.message}")
                 return null
             }
             try {
@@ -137,7 +137,7 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
                 if (code != HttpURLConnection.HTTP_OK) return null
                 return read(connection)
             } catch (e: IOException) {
-                Log.w(WebApp.profile.appId, "Dark mode couldn't fetch $location: ${e.message}")
+                Log.w(session.profile.appId, "Dark mode couldn't fetch $location: ${e.message}")
                 return null
             } finally {
                 connection.disconnect()
@@ -186,11 +186,11 @@ class DarkTheme(private val context: Context, private val controller: DesktopSes
 
         /**
          * The context to build the WebView with: [activity], whose theme follows the device, under a
-         * theme of the WebView's own that says light or dark as the profile's Dark mode does (T6.21).
+         * theme of the WebView's own that says light or [dark], as the site's Dark mode does (T6.21).
          * [apply] changes it with Dark mode.
          */
-        fun siteContext(activity: Context): Context =
-            ContextThemeWrapper(activity, R.style.Theme_Wrapper).also { siteTheme(it.theme, WebApp.profile.darkMode.isOn()) }
+        fun siteContext(activity: Context, dark: Boolean): Context =
+            ContextThemeWrapper(activity, R.style.Theme_Wrapper).also { siteTheme(it.theme, dark) }
 
         /** Sets [theme]'s `isLightTheme`, which WebView reports to the page as `prefers-color-scheme`. */
         private fun siteTheme(theme: Resources.Theme, dark: Boolean) =

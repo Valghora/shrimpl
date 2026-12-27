@@ -8,15 +8,15 @@ import com.valghora.shrimpl.core.profile.allowedOriginRules
 
 /**
  * Adds a page bridge to [webView] before its first load: [listener] under the page global [name] and
- * [script] at document start, both only for the app's own origins. False when WebView lacks either
+ * [script] at document start, both only for the origins of [session]'s site. False when WebView lacks either
  * feature; then neither is added.
  */
-internal fun installBridge(webView: WebView, name: String, script: String, listener: WebViewCompat.WebMessageListener): Boolean {
+internal fun installBridge(session: SiteSession, webView: WebView, name: String, script: String, listener: WebViewCompat.WebMessageListener): Boolean {
     // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
     if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addWebMessageListener(webView, name, WebApp.profile.allowedOriginRules, listener)
-            WebViewCompat.addDocumentStartJavaScript(webView, script, WebApp.profile.allowedOriginRules)
+            WebViewCompat.addWebMessageListener(webView, name, session.profile.allowedOriginRules, listener)
+            WebViewCompat.addDocumentStartJavaScript(webView, script, session.profile.allowedOriginRules)
             return true
         }
     }

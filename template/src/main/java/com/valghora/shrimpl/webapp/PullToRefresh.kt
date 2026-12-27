@@ -113,6 +113,7 @@ fun hasFinePointer(context: Context): Boolean {
  * answers every `touchstart`, before the drag passes the touch slop.
  */
 class PageScrollBridge(
+    private val session: SiteSession,
     private val controller: DesktopSessionController,
     private val layout: PullToRefreshLayout,
 ) {
@@ -126,7 +127,7 @@ class PageScrollBridge(
 
     /** Adds the listener and script to [webView] before its first load, if WebView supports both. */
     fun install(webView: WebView) {
-        installBridge(webView, BRIDGE, SCRIPT, listener)
+        installBridge(session, webView, BRIDGE, SCRIPT, listener)
     }
 
     private companion object {

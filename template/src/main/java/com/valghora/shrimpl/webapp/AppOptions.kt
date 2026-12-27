@@ -16,6 +16,9 @@ import com.valghora.shrimpl.core.records.LiveChanges
 class AppOptions(private val context: Context, private val app: App) {
     /** What App options reads from the window it is in and does to it. */
     interface App {
+        /** The site and its settings as they are now. */
+        val profile: Profile
+
         /** Whether this app lets the user pick the site's layout (T6.11). */
         val offersSiteLayout: Boolean
 
@@ -41,7 +44,7 @@ class AppOptions(private val context: Context, private val app: App) {
         fun openShrimpl()
     }
 
-    private val profile: Profile get() = WebApp.profile
+    private val profile: Profile get() = app.profile
 
     /** What the user hid (T5.10), oldest first. */
     val hiddenElements: List<HiddenElement> get() = profile.hiddenElements

@@ -9,10 +9,10 @@ import com.valghora.shrimpl.core.ZoomStore
 import com.valghora.shrimpl.core.records.LiveChanges
 import java.util.UUID
 
-/** ZoomStore, UaStore and OptionStore backed by one private SharedPreferences file (docs/TEMPLATE_SPEC.md T6.1). */
-class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
+/** ZoomStore, UaStore and OptionStore backed by one private SharedPreferences file for each [site] (docs/TEMPLATE_SPEC.md T6.1). */
+class SessionPrefs(context: Context, site: String) : ZoomStore, UaStore, OptionStore {
 
-    private val prefs = context.getSharedPreferences("${WebApp.profile.appId}_session", Context.MODE_PRIVATE)
+    private val prefs = context.sitePrefs(site)
 
     override fun load(): Int? = if (prefs.contains(KEY_ZOOM)) prefs.getInt(KEY_ZOOM, 0) else null
 
@@ -62,18 +62,6 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
             prefs.edit { putString(KEY_TOGGLE_TOKEN, token) }
         }
 
-    /**
-     * Whether the app asked Android for [permission] before (T6.5). Android can't tell "never asked"
-     * from "Don't allow" chosen twice; with this it can.
-     */
-    fun wasAsked(permission: String): Boolean = prefs.getBoolean(KEY_ASKED + permission, false)
-
-    /** Records that Android was asked for [permissions] (T6.5). */
-    fun markAsked(permissions: List<String>) = prefs.edit { permissions.forEach { putBoolean(KEY_ASKED + it, true) } }
-
-    /** A granted permission starts over: if it is revoked in Settings, Android asks again. */
-    fun clearAsked(permissions: List<String>) = prefs.edit { permissions.forEach { remove(KEY_ASKED + it) } }
-
     /** The SHA-256 of the certificate the user chose to continue with at [site], its host and port (T6.25). */
     fun acceptedCertificate(site: String): String? = prefs.getString(KEY_CERTIFICATE + site, null)
 
@@ -82,7 +70,6 @@ class SessionPrefs(context: Context) : ZoomStore, UaStore, OptionStore {
 
     private companion object {
         const val KEY_CERTIFICATE = "certificate_"
-        const val KEY_ASKED = "asked_"
         const val KEY_TOGGLE_TOKEN = "toggle_token"
         const val KEY_LIVE_CHOICES = "live_choices"
         const val KEY_OPTIONS_BUILD = "options_build"

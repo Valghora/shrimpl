@@ -17,7 +17,7 @@ import com.valghora.shrimpl.core.UrlClass
  * a document-start script samples them after loads, history navigation, resizing and theme changes
  * (the color scheme, or a theme class or attribute on the root or body), and posts them here; [onColors] gets them on the main thread whenever they change.
  */
-class PageColors(private val controller: DesktopSessionController, private val onColors: (top: Int, bottom: Int) -> Unit) {
+class PageColors(private val session: SiteSession, private val controller: DesktopSessionController, private val onColors: (top: Int, bottom: Int) -> Unit) {
     private val listener = WebViewCompat.WebMessageListener { _, message, sourceOrigin, isMainFrame, _ ->
         if (!isMainFrame || controller.classify(sourceOrigin.toString()) != UrlClass.INTERNAL) return@WebMessageListener
         val match = MESSAGE.matchEntire(message.data.orEmpty()) ?: return@WebMessageListener
@@ -26,8 +26,8 @@ class PageColors(private val controller: DesktopSessionController, private val o
 
     /** False when the WebView can't run the script; the header then keeps the system color. */
     fun install(webView: WebView): Boolean {
-        if (installBridge(webView, "AndroidPageColors", SCRIPT, listener)) return true
-        Log.w(WebApp.profile.appId, "Dynamic header disabled: WebView lacks WEB_MESSAGE_LISTENER or DOCUMENT_START_SCRIPT")
+        if (installBridge(session, webView, "AndroidPageColors", SCRIPT, listener)) return true
+        Log.w(session.profile.appId, "Dynamic header disabled: WebView lacks WEB_MESSAGE_LISTENER or DOCUMENT_START_SCRIPT")
         return false
     }
 

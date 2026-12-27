@@ -17,6 +17,7 @@ import org.json.JSONObject
  * only if something changed.
  */
 class PressMenuBridge(
+    private val session: SiteSession,
     private val controller: DesktopSessionController,
     /** Gets each press on the page, with its point in the WebView, in its own pixels. */
     private val onPress: (press: Press, x: Float, y: Float) -> Unit,
@@ -55,7 +56,7 @@ class PressMenuBridge(
     /** Adds the listener and script to [webView] before its first load, if WebView supports both (T5.5). */
     fun install(webView: WebView) {
         this.webView = webView
-        installBridge(webView, BRIDGE, SCRIPT, listener)
+        installBridge(session, webView, BRIDGE, SCRIPT, listener)
     }
 
     private companion object {

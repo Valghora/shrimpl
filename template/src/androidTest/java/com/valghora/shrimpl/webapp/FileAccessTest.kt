@@ -15,8 +15,10 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.rule.IntentsRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +65,16 @@ class FileAccessTest {
 
     private fun withPage(block: (PageDriver) -> Unit) = ActivityScenario.launch(MainActivity::class.java).use { scenario ->
         block(PageDriver(scenario).also { it.loadTestPage() })
+    }
+
+    /** T6.17: a window that opens clears what an ended app left of its saves, but not what another window is saving now. */
+    @Test
+    fun aNewWindowLeavesASaveOfAnotherAlone() {
+        val writes = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "file-writes").apply { mkdirs() }
+        val saving = File(writes, "1").apply { writeText("part of a file") }
+        val left = File(writes, "2").apply { writeText("part of a file"); setLastModified(System.currentTimeMillis() - 2 * 24 * 60 * 60 * 1000L) }
+        withPage { awaitUntil("the old part to go", 10_000) { !left.exists() } }
+        assertTrue("another window's part went too", saving.delete())
     }
 
     @Test

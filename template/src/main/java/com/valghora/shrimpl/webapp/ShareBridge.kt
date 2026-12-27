@@ -18,7 +18,7 @@ import org.json.JSONObject
  * posts each share to a `WebMessageListener`, which opens Android's share sheet and answers the page's
  * promise. Files aren't shared: `canShare` says so, and sites then offer a download instead (T6.15).
  */
-class ShareBridge(private val activity: Activity, private val controller: DesktopSessionController) {
+class ShareBridge(private val activity: Activity, private val session: SiteSession, private val controller: DesktopSessionController) {
 
     private val listener = WebViewCompat.WebMessageListener { _, message, sourceOrigin, _, reply ->
         if (controller.classify(sourceOrigin.toString()) == UrlClass.INTERNAL) {
@@ -28,7 +28,7 @@ class ShareBridge(private val activity: Activity, private val controller: Deskto
 
     /** Adds the listener and script to [webView] before its first load, if WebView supports both (T6.16). */
     fun install(webView: WebView) {
-        installBridge(webView, BRIDGE, SCRIPT, listener)
+        installBridge(session, webView, BRIDGE, SCRIPT, listener)
     }
 
     /**

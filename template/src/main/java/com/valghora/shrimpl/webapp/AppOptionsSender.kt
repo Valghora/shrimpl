@@ -1,7 +1,6 @@
 package com.valghora.shrimpl.webapp
 
 import android.app.PendingIntent
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -24,11 +23,12 @@ import java.util.concurrent.Executors
  * The app's link to the Shrimpl that built it: tells it what the App options panel changed
  * (docs/TEMPLATE_SPEC.md T5.8), so the app's edit page in Shrimpl shows it (docs/SHRIMPL_SPEC.md R11.9),
  * asks it for the live settings saved there (T5.9, R11.10), and opens its settings of this app (R11.11).
- * It talks only to the provider of the Shrimpl named in [WebApp.builder], checked by package and signing
+ * It talks only to the provider of the Shrimpl named in [SiteSession.builder], checked by package and signing
  * certificate, since any app can declare the same action; Shrimpl in turn checks the caller against its
  * own records. Without Shrimpl the choice still holds in the app until its next build.
  */
-class AppOptionsSender(private val context: Context) {
+class AppOptionsSender(private val session: SiteSession) {
+    private val context = session.context
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
@@ -43,7 +43,7 @@ class AppOptionsSender(private val context: Context) {
         }
         io.execute {
             val saved = builderAuthorities().any { call(it, AppOptionsSync.METHOD, extras)?.getBoolean(AppOptionsSync.KEY_SAVED) == true }
-            if (!saved) Log.i(WebApp.profile.appId, "No Shrimpl saved the App options change; it holds in this build")
+            if (!saved) Log.i(session.profile.appId, "No Shrimpl saved the App options change; it holds in this build")
         }
     }
 
@@ -66,10 +66,10 @@ class AppOptionsSender(private val context: Context) {
     private fun call(authority: String, method: String, extras: Bundle?): Bundle? = try {
         context.contentResolver.call(authority, method, null, extras)
     } catch (e: SecurityException) {
-        Log.w(WebApp.profile.appId, "Shrimpl at $authority refused $method: ${e.message}")
+        Log.w(session.profile.appId, "Shrimpl at $authority refused $method: ${e.message}")
         null
     } catch (e: IllegalArgumentException) {
-        Log.w(WebApp.profile.appId, "Shrimpl at $authority is gone: ${e.message}")
+        Log.w(session.profile.appId, "Shrimpl at $authority is gone: ${e.message}")
         null
     }
 
@@ -94,7 +94,7 @@ class AppOptionsSender(private val context: Context) {
      * The authorities of the App options providers that belong to [builder] and are still signed with
      * its certificate; none when the app names no builder.
      */
-    internal fun builderAuthorities(builder: BuilderIdentity? = WebApp.builder): List<String> {
+    fun builderAuthorities(builder: BuilderIdentity? = session.builder): List<String> {
         if (builder == null) return emptyList()
         val digest = builder.digest() ?: return emptyList()
         val pm = context.packageManager
@@ -112,7 +112,7 @@ class AppOptionsSender(private val context: Context) {
         return LiveSettings(
             userAgentMode = mode,
             // A Shrimpl from before Stay connected doesn't send it: the app keeps its own.
-            pauseWhenScreenOff = answer.getBoolean(AppOptionsSync.KEY_PAUSE_SCREEN_OFF, WebApp.profile.pauseWhenScreenOff),
+            pauseWhenScreenOff = answer.getBoolean(AppOptionsSync.KEY_PAUSE_SCREEN_OFF, session.profile.pauseWhenScreenOff),
             pauseOnPowerSave = answer.getBoolean(AppOptionsSync.KEY_PAUSE_POWER_SAVE),
             adBlocking = AdBlocking.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_AD_BLOCKING) } ?: AdBlocking.OFF,
             // A Shrimpl from before dark mode doesn't send it: the app follows the device.
@@ -120,11 +120,11 @@ class AppOptionsSender(private val context: Context) {
             // An older Shrimpl doesn't send it either: no app banners hidden.
             hideAppBanners = answer.getBoolean(AppOptionsSync.KEY_APP_BANNERS, false),
             // An older Shrimpl doesn't keep the hidden elements: the app's own stay.
-            hiddenElements = answer.getString(AppOptionsSync.KEY_HIDDEN_ELEMENTS)?.let(HiddenElements::decode) ?: WebApp.profile.hiddenElements,
+            hiddenElements = answer.getString(AppOptionsSync.KEY_HIDDEN_ELEMENTS)?.let(HiddenElements::decode) ?: session.profile.hiddenElements,
             // Left out while the edit page has no choice (or by an older Shrimpl): the app follows the device.
             pullToRefresh = if (answer.containsKey(AppOptionsSync.KEY_PULL_TO_REFRESH)) answer.getBoolean(AppOptionsSync.KEY_PULL_TO_REFRESH) else null,
-            headerMode = HeaderMode.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_HEADER_MODE) } ?: WebApp.profile.headerMode,
-            headerColor = answer.getString(AppOptionsSync.KEY_HEADER_COLOR) ?: WebApp.profile.headerColor,
+            headerMode = HeaderMode.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_HEADER_MODE) } ?: session.profile.headerMode,
+            headerColor = answer.getString(AppOptionsSync.KEY_HEADER_COLOR) ?: session.profile.headerColor,
         )
     }
 

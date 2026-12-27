@@ -29,7 +29,6 @@ import android.os.SystemClock
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.provider.MediaStore
-import android.provider.Settings
 import android.util.Log
 import android.view.DragEvent
 import android.view.Gravity
@@ -41,12 +40,10 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsetsController
-import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ServiceWorkerClient
-import android.webkit.ServiceWorkerController
 import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
@@ -73,7 +70,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.animation.addListener
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -129,6 +125,10 @@ import kotlin.math.roundToInt
  * [DesktopWebView], edge to edge (T3.2), with no action bar or XML layout.
  */
 class MainActivity : AppCompatActivity() {
+
+    /** The site this window shows. */
+    private val session = WebApp.session
+    private val profile get() = session.profile
 
     private lateinit var prefs: SessionPrefs
     private lateinit var controller: DesktopSessionController
@@ -268,41 +268,42 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefs = SessionPrefs(this)
+        prefs = SessionPrefs(this, session.name)
         // T5.7: page text starts at the system font size (accessibility skill), not a fixed 100 %.
-        controller = DesktopSessionController(prefs, prefs, WebApp.profile.sessionConfig(), fontScalePercent(), optionStore = prefs)
+        controller = DesktopSessionController(prefs, prefs, profile.sessionConfig(), fontScalePercent(), optionStore = prefs)
         // T5.8: a new build carries the settings Shrimpl has now, which include the panel's choices.
-        controller.startBuild(packageManager.getPackageInfo(packageName, 0).longVersionCode)
-        optionsSender = AppOptionsSender(applicationContext)
+        controller.startBuild(session.host.build)
+        optionsSender = AppOptionsSender(session)
         appOptions = AppOptions(this, OptionsHost())
         // T6.19, T6.21: what App options changed in this build holds until Shrimpl's answer replaces it.
-        WebApp.takeLiveSettings(LiveSettings.of(prefs.liveChoices.applyTo(WebApp.profile)))
-        controller.pauseOnPowerSave(WebApp.profile.pauseOnPowerSave)
-        controller.runWithScreenOff(WebApp.profile.sessionConfig().runWithScreenOff)
-        AdBlocker.start(this)
+        session.takeLiveSettings(LiveSettings.of(prefs.liveChoices.applyTo(profile)))
+        controller.pauseOnPowerSave(profile.pauseOnPowerSave)
+        controller.runWithScreenOff(profile.sessionConfig().runWithScreenOff)
+        session.adBlocker.start()
         watchServiceWorkers()
-        pageDownloads = PageDownloadBridge(this, controller, ::inSight, ::tell)
-        shareBridge = ShareBridge(this, controller)
-        fileAccess = FileAccessBridge(this, controller)
+        pageDownloads = PageDownloadBridge(session, controller, ::inSight, ::tell)
+        shareBridge = ShareBridge(this, session, controller)
+        fileAccess = FileAccessBridge(this, session, controller)
 
         isLargeOrPc = packageManager.hasSystemFeature(PackageManager.FEATURE_PC) ||
             resources.configuration.smallestScreenWidthDp >= 600
         val resolution = controller.resolveUa(
-            WebApp.profile.userAgentMode,
+            profile.userAgentMode,
             isLargeOrPc,
             prefs.userChoice,
             prefs.learnedDesktop,
-            WebApp.profile.userAgentOverride,
+            profile.userAgentOverride,
         )
         resolvedMode = resolution.mode
 
-        webView = DesktopWebView(DarkTheme.siteContext(this))
+        webView = DesktopWebView(DarkTheme.siteContext(this, profile.darkMode.isOn())).also(session.host.storage::claim)
+        session.host.timers.set(webView, awake = true)
         root = FrameLayout(this)
         pullLayout = PullToRefreshLayout(this).apply {
             addView(webView, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             // T5.12: read at each touch, so a live setting or the panel's switch applies to the next pull.
             canPull = {
-                WebApp.profile.pullToRefreshOn(hasFinePointer(this@MainActivity)) && fullscreenView == null &&
+                profile.pullToRefreshOn(hasFinePointer(this@MainActivity)) && fullscreenView == null &&
                     !(::elementHider.isInitialized && elementHider.isShowing)
             }
             setOnRefreshListener { reload() }
@@ -336,7 +337,7 @@ class MainActivity : AppCompatActivity() {
 
         configureMainWebView()
         Log.i(
-            WebApp.profile.appId,
+            profile.appId,
             "UA mode=${resolvedMode.name} reason=${resolution.reason.label} metadata=$uaMetadataState",
         )
 
@@ -346,9 +347,9 @@ class MainActivity : AppCompatActivity() {
 
         // T6.8: the start URL loads only when no history was restored.
         val restored = savedInstanceState?.getBundle(STATE_WEBVIEW)?.let { webView.restoreState(it) }
-        if (restored == null) webView.loadUrl(WebApp.profile.startUrl)
+        if (restored == null) webView.loadUrl(profile.startUrl)
         handleOptionsIntent(intent)
-        if (savedInstanceState == null && WebApp.profile.allowNotifications) requestNotificationPermissionIfNeeded()
+        if (savedInstanceState == null && profile.allowNotifications) requestNotificationPermissionIfNeeded()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -364,7 +365,7 @@ class MainActivity : AppCompatActivity() {
         if (pausedWhileHidden && webViewAlive) webView.onResume()
         pausedWhileHidden = false
         // T8.5: Android lets the app start its foreground service only while a window shows.
-        if (WebApp.profile.stayConnected) ConnectionService.hold(this, taskId)
+        if (profile.stayConnected) ConnectionService.hold(this, taskId)
         // T8.4: Android may have frozen the app while it was hidden, and a site that thinks it never left
         // would wait for its next heartbeat to find its connection gone.
         if (hiddenSinceStop && webViewAlive && controller.isAwake) webView.evaluateJavascript(WAKE_SCRIPT, null)
@@ -390,7 +391,7 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
         flushCookies()
         hiddenSinceStop = true
-        if (!WebApp.profile.stayConnected && webViewAlive) {
+        if (!profile.stayConnected && webViewAlive) {
             webView.onPause()
             pausedWhileHidden = true
         }
@@ -431,7 +432,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Every WebView is removed from its parent and destroyed (T6.9); pending page requests are turned down. */
     override fun onDestroy() {
-        AdBlocker.forget(hidingListener)
+        session.adBlocker.forget(hidingListener)
         contextPopup?.dismiss()
         workspaceMonitor.unregister()
         popups.toList().forEach { it.destroy() }
@@ -458,6 +459,7 @@ class MainActivity : AppCompatActivity() {
         webViewAlive = false
         pageDownloads.pageGone(webView)
         pullLayout.removeView(webView)
+        session.host.timers.closing(webView)
         webView.destroy()
     }
 
@@ -468,7 +470,7 @@ class MainActivity : AppCompatActivity() {
      * current light or dark theme (also for Dynamic, whose page colors only reach the system bars).
      */
     private fun currentHeaderColor(): Int = when {
-        WebApp.profile.headerMode == HeaderMode.CUSTOM -> WebApp.profile.headerColor.toColorInt()
+        profile.headerMode == HeaderMode.CUSTOM -> profile.headerColor.toColorInt()
         nightMode == Configuration.UI_MODE_NIGHT_YES -> getColor(android.R.color.system_surface_container_dark)
         else -> getColor(android.R.color.system_surface_container_light)
     }
@@ -482,7 +484,7 @@ class MainActivity : AppCompatActivity() {
         if (pageColors == top to bottom) return
         pageColors = top to bottom
         tintLoadingBar()
-        if (WebApp.profile.headerMode == HeaderMode.DYNAMIC && !hasCaptionBar) fadeBarsTo(top, bottom)
+        if (profile.headerMode == HeaderMode.DYNAMIC && !hasCaptionBar) fadeBarsTo(top, bottom)
     }
 
     private fun fadeBarsTo(top: Int, bottom: Int) {
@@ -516,7 +518,7 @@ class MainActivity : AppCompatActivity() {
      * own color once known, else white, or near black with Dark mode on. Elsewhere it is white or black.
      */
     private fun tintLoadingBar() {
-        val under = pageColors?.first ?: if (WebApp.profile.darkMode.isOn()) PAGE_DARK else PAGE_LIGHT
+        val under = pageColors?.first ?: if (profile.darkMode.isOn()) PAGE_DARK else PAGE_LIGHT
         loadingBar.tint(currentHeaderColor(), under)
     }
 
@@ -529,7 +531,7 @@ class MainActivity : AppCompatActivity() {
         val dark = isDark(color)
         // Dynamic, without a caption bar (phones, full-screen tablets): the status bar takes the page's
         // top color and the navigation bar its bottom color, each with readable icons.
-        val page = pageColors?.takeIf { WebApp.profile.headerMode == HeaderMode.DYNAMIC && !hasCaptionBar }
+        val page = pageColors?.takeIf { profile.headerMode == HeaderMode.DYNAMIC && !hasCaptionBar }
         val top = page?.first ?: color
         val bottom = page?.second ?: color
 
@@ -554,7 +556,7 @@ class MainActivity : AppCompatActivity() {
         // R7.2: the task's label is the profile's name.
         setTaskDescription(
             ActivityManager.TaskDescription.Builder()
-                .setLabel(WebApp.profile.name)
+                .setLabel(profile.name)
                 .setPrimaryColor(color)
                 .setBackgroundColor(color)
                 .build(),
@@ -591,19 +593,19 @@ class MainActivity : AppCompatActivity() {
             controller.scrollZoom(event.getAxisValue(MotionEvent.AXIS_VSCROLL))?.let { zoomChanged() }
             true
         }
-        if (WebApp.profile.allowNotifications) NotificationBridge(this, controller).install(webView)
+        if (profile.allowNotifications) NotificationBridge(session, controller).install(webView)
         pageDownloads.install(webView)
         shareBridge.install(webView)
         fileAccess.install(webView)
         // Also without a Dynamic header, which is a live setting: its colors are then known as it is chosen (T3.3).
-        PageColors(controller, ::onPageColors).install(webView)
-        AdBlocker.observe(hidingListener)
+        PageColors(session, controller, ::onPageColors).install(webView)
+        session.adBlocker.observe(hidingListener)
         installHiding()
-        PressMenuBridge(controller, ::onPagePress).install(webView)
-        PageScrollBridge(controller, pullLayout).install(webView)
-        elementHider = ElementHider(this, webView, root, controller, ::onElementHidden) { tell(AppMessage(getString(R.string.hide_nothing), MessageTone.INFO)) }
-        elementHider.installRules(WebApp.profile.hiddenElements)
-        darkTheme = DarkTheme(this, controller)
+        PressMenuBridge(session, controller, ::onPagePress).install(webView)
+        PageScrollBridge(session, controller, pullLayout).install(webView)
+        elementHider = ElementHider(this, webView, root, session, controller, ::onElementHidden) { tell(AppMessage(getString(R.string.hide_nothing), MessageTone.INFO)) }
+        elementHider.installRules(profile.hiddenElements)
+        darkTheme = DarkTheme(this, session, controller)
         darkTheme.install(webView)
     }
 
@@ -621,11 +623,11 @@ class MainActivity : AppCompatActivity() {
         if (!webViewAlive) return
         hidingScript?.remove()
         hidingScript = null
-        val on = FilterList.anyForSettings(WebApp.profile.adBlocking, WebApp.profile.hideAppBanners)
-        val script = AdBlocker.hidingScript?.takeIf { on } ?: return
+        val on = FilterList.anyForSettings(profile.adBlocking, profile.hideAppBanners)
+        val script = session.adBlocker.hidingScript?.takeIf { on } ?: return
         // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            hidingScript = WebViewCompat.addDocumentStartJavaScript(webView, script, WebApp.profile.allowedOriginRules)
+            hidingScript = WebViewCompat.addDocumentStartJavaScript(webView, script, profile.allowedOriginRules)
             webView.evaluateJavascript(script, null)
         }
     }
@@ -648,10 +650,10 @@ class MainActivity : AppCompatActivity() {
         settings.userAgentString = controller.buildUserAgent(
             WebSettings.getDefaultUserAgent(this),
             mode,
-            WebApp.profile.userAgentOverride,
+            profile.userAgentOverride,
         )
 
-        if (mode == UaMode.DESKTOP && WebApp.profile.userAgentOverride.isEmpty()) {
+        if (mode == UaMode.DESKTOP && profile.userAgentOverride.isEmpty()) {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
                 val current = WebSettingsCompat.getUserAgentMetadata(settings)
                 if (webView !in uaMetadataChanged) originalUaMetadata = originalUaMetadata ?: current
@@ -667,7 +669,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 if (!uaMetadataUnsupportedLogged) {
                     uaMetadataUnsupportedLogged = true
-                    Log.w(WebApp.profile.appId, "WebView lacks USER_AGENT_METADATA; desktop UA metadata not applied")
+                    Log.w(profile.appId, "WebView lacks USER_AGENT_METADATA; desktop UA metadata not applied")
                 }
                 uaMetadataState = "unsupported"
             }
@@ -705,7 +707,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun configureCookies(view: WebView) {
-        CookieManager.getInstance().apply {
+        session.host.storage.cookies.apply {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(view, true)
         }
@@ -731,7 +733,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyStoreRedirectFallback(url: String): Boolean {
-        if (!WebApp.profile.uaStoreRedirectFallback || !WebApp.profile.uaFeaturesActive) return false
+        if (!profile.uaStoreRedirectFallback || !profile.uaFeaturesActive) return false
         if (resolvedMode != UaMode.MOBILE || prefs.userChoice != null || prefs.learnedDesktop) return false
         val windowOpen = storeWindowOpenedAt != 0L &&
             SystemClock.elapsedRealtime() - storeWindowOpenedAt <= STORE_REDIRECT_WINDOW_MS
@@ -739,8 +741,8 @@ class MainActivity : AppCompatActivity() {
         prefs.learnedDesktop = true
         resolvedMode = UaMode.DESKTOP
         applyWebSettings(webView, UaMode.DESKTOP)
-        webView.loadUrl(WebApp.profile.startUrl)
-        Log.i(WebApp.profile.appId, "Store redirect on a mobile UA; switched to desktop UA")
+        webView.loadUrl(profile.startUrl)
+        Log.i(profile.appId, "Store redirect on a mobile UA; switched to desktop UA")
         return true
     }
 
@@ -803,11 +805,11 @@ class MainActivity : AppCompatActivity() {
 
         /**
          * Blocks ads (T6.19), on WebView's network thread: it touches only volatile state there
-         * ([WebApp.profile], [pageHost], [opening], AdBlocker's filter) and [DesktopSessionController.classify].
+         * ([SiteSession.profile], [pageHost], [opening], [AdBlocker]'s filter) and [DesktopSessionController.classify].
          */
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             if (request.isForMainFrame) opening = request.url.withoutFragment()
-            return AdBlocker.intercept(request, controller, pageHost)
+            return session.intercept(request, controller, pageHost)
         }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
@@ -850,7 +852,7 @@ class MainActivity : AppCompatActivity() {
 
         /** Removes and destroys the crashed WebView and recreates the activity (T6.7). */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-            Log.w(WebApp.profile.appId, "Renderer gone (crashed=${detail.didCrash()}); recreating")
+            Log.w(profile.appId, "Renderer gone (crashed=${detail.didCrash()}); recreating")
             destroyMainWebView()
             recreate()
             return true
@@ -860,7 +862,7 @@ class MainActivity : AppCompatActivity() {
     // ----- Popups (T6.6) -----
 
     private inner class Popup(private val isDialog: Boolean) {
-        val view = WebView(this@MainActivity)
+        val view = WebView(this@MainActivity).also(session.host.storage::claim)
         private var dialog: Dialog? = null
         private var decided = false
         private var destroyed = false
@@ -870,7 +872,7 @@ class MainActivity : AppCompatActivity() {
             if (destroyed) return true
             if (decided) return routePopupNavigation(url)
             if (url == "about:blank") return false
-            if (AdBlocker.blocksPopup(url, controller, pageHost)) {
+            if (session.adBlocker.blocksPopup(url, controller, pageHost)) {
                 // T6.20: an ad popup never shows, nor reaches the browser as an external page would.
                 decided = true
                 destroyLater()
@@ -909,7 +911,7 @@ class MainActivity : AppCompatActivity() {
             UrlClass.INTERNAL, UrlClass.OAUTH, UrlClass.PASSTHROUGH -> false
             UrlClass.EXTERNAL -> {
                 // T6.20: a popup that turns into an ad later (a redirect, a popunder) closes then.
-                if (AdBlocker.blocksPopup(url, controller, pageHost)) dismiss() else openExternal(url)
+                if (session.adBlocker.blocksPopup(url, controller, pageHost)) dismiss() else openExternal(url)
                 true
             }
             UrlClass.SPECIAL_SCHEME -> {
@@ -962,7 +964,7 @@ class MainActivity : AppCompatActivity() {
 
         /** Blocks a popup's requests as the main window's, judged against the main page's site (T6.19). */
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-            AdBlocker.intercept(request, controller, pageHost)
+            session.intercept(request, controller, pageHost)
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             pageDownloads.pageGone(view)
@@ -1023,9 +1025,9 @@ class MainActivity : AppCompatActivity() {
             }
             val allowed = request.resources.filter {
                 when (it) {
-                    PermissionRequest.RESOURCE_AUDIO_CAPTURE -> WebApp.profile.allowMicrophone
-                    PermissionRequest.RESOURCE_VIDEO_CAPTURE -> WebApp.profile.allowCamera
-                    PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID -> WebApp.profile.allowProtectedMedia
+                    PermissionRequest.RESOURCE_AUDIO_CAPTURE -> profile.allowMicrophone
+                    PermissionRequest.RESOURCE_VIDEO_CAPTURE -> profile.allowCamera
+                    PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID -> profile.allowProtectedMedia
                     else -> false
                 }
             }
@@ -1034,7 +1036,7 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             val needed = allowed.mapNotNull(::runtimePermissionFor).distinct()
-            prefs.clearAsked(needed.filter(::isGranted))
+            session.host.asked.clear(needed.filter(::isGranted))
             val missing = needed.filterNot(::isGranted)
             if (missing.isEmpty()) {
                 grantPermittedResources(request, allowed)
@@ -1064,18 +1066,18 @@ class MainActivity : AppCompatActivity() {
         }
 
         override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
-            if (!WebApp.profile.allowLocation || controller.classify(origin) != UrlClass.INTERNAL) {
+            if (!profile.allowLocation || controller.classify(origin) != UrlClass.INTERNAL) {
                 callback.invoke(origin, false, false)
                 return
             }
-            prefs.clearAsked(LOCATION_PERMISSIONS.filter(::isGranted))
+            session.host.asked.clear(locationPermissions.filter(::isGranted))
             if (hasLocationPermission()) {
                 callback.invoke(origin, true, false)
                 return
             }
             pendingGeolocation?.let { (previous, previousCallback) -> previousCallback.invoke(previous, false, false) }
             pendingGeolocation = origin to callback
-            requestForPage(origin.toUri().host ?: origin, LOCATION_PERMISSIONS, locationPermissionLauncher::launch) {
+            requestForPage(origin.toUri().host ?: origin, locationPermissions, locationPermissionLauncher::launch) {
                 if (pendingGeolocation?.second === callback) finishGeolocation()
             }
         }
@@ -1122,8 +1124,9 @@ class MainActivity : AppCompatActivity() {
     private fun hasLocationPermission(): Boolean =
         isGranted(Manifest.permission.ACCESS_FINE_LOCATION) || isGranted(Manifest.permission.ACCESS_COARSE_LOCATION)
 
+    /** Whether the site may use [permission]: Android gives it to the app, and the app to this site. */
     private fun isGranted(permission: String): Boolean =
-        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED && session.host.mayUse(permission)
 
     private fun grantPermittedResources(request: PermissionRequest, resources: List<String>) {
         val granted = resources.filter { resource -> runtimePermissionFor(resource)?.let(::isGranted) ?: true }
@@ -1134,18 +1137,18 @@ class MainActivity : AppCompatActivity() {
     private fun finishMediaRequest() {
         val request = pendingPermissionRequest ?: return
         pendingPermissionRequest = null
-        prefs.clearAsked(pendingPermissionResources.mapNotNull(::runtimePermissionFor).filter(::isGranted))
+        session.host.asked.clear(pendingPermissionResources.mapNotNull(::runtimePermissionFor).filter(::isGranted))
         grantPermittedResources(request, pendingPermissionResources)
         // T8.5: a call just allowed keeps the microphone or camera when hidden; Android adds the type
         // only while the window shows.
-        if (WebApp.profile.stayConnected) ConnectionService.hold(this, taskId)
+        if (profile.stayConnected) ConnectionService.hold(this, taskId)
     }
 
     /** Answers the waiting location request: precise or approximate, whichever the user allowed. */
     private fun finishGeolocation() {
         val (origin, callback) = pendingGeolocation ?: return
         pendingGeolocation = null
-        prefs.clearAsked(LOCATION_PERMISSIONS.filter(::isGranted))
+        session.host.asked.clear(locationPermissions.filter(::isGranted))
         callback.invoke(origin, hasLocationPermission(), false)
     }
 
@@ -1173,7 +1176,7 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN || !isGranted(Manifest.permission.ACCESS_LOCAL_NETWORK)) return
         val url = localNetworkUrl ?: return
         localNetworkUrl = null
-        prefs.clearAsked(listOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
+        session.host.asked.clear(listOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
         if (!webViewAlive || webView.url != url) return
         localNetworkReloaded = true
         webView.reload()
@@ -1275,14 +1278,14 @@ class MainActivity : AppCompatActivity() {
      * [finish] answers this request only, so a dialog replaced by another request's turns its own down.
      */
     private fun requestForPage(host: String, missing: List<String>, launch: (Array<String>) -> Unit, finish: () -> Unit) {
-        val plan = PermissionPlan.of(missing, prefs::wasAsked, ::shouldShowRequestPermissionRationale)
+        val plan = PermissionPlan.of(missing, session.host.asked::has, ::shouldShowRequestPermissionRationale)
         if (plan.blocked.isNotEmpty()) showPermissionOff(plan.blocked)
         if (plan.ask.isEmpty()) {
             finish()
             return
         }
         val ask = {
-            prefs.markAsked(plan.ask)
+            session.host.asked.mark(plan.ask)
             launch(plan.ask.toTypedArray())
         }
         if (!plan.explainFirst) {
@@ -1290,7 +1293,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val labels = PermissionLabels.of(plan.ask)
-        permissionQuestion = askOverPage(labels.icon, getString(labels.title), listOf(getString(labels.explanation, host, WebApp.profile.name)), R.string.action_not_now, finish, ask)
+        permissionQuestion = askOverPage(labels.icon, getString(labels.title), listOf(getString(labels.explanation, host, profile.name)), R.string.action_not_now, finish, ask)
     }
 
     /**
@@ -1336,7 +1339,7 @@ class MainActivity : AppCompatActivity() {
     private fun showPermissionOff(permissions: List<String>) {
         if (!offShown.addAll(permissions)) return
         tell(AppMessage(getString(PermissionLabels.of(permissions).off), MessageTone.INFO, R.string.action_settings) {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            startActivity(session.host.permissionSettings())
         })
     }
 
@@ -1411,17 +1414,24 @@ class MainActivity : AppCompatActivity() {
      * (the web app doesn't use the camera, R7.3) can start it freely, as the camera app takes the photo.
      */
     private fun cameraNeedsPermission(): Boolean {
-        val declared = packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
-            .requestedPermissions.orEmpty()
-        return Manifest.permission.CAMERA in declared && !isGranted(Manifest.permission.CAMERA)
+        return Manifest.permission.CAMERA in declaredPermissions && !isGranted(Manifest.permission.CAMERA)
     }
+
+    /** The permissions in the app's manifest, the only ones Android asks the user for. */
+    private val declaredPermissions: Set<String> by lazy {
+        packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
+            .requestedPermissions.orEmpty().toSet()
+    }
+
+    /** Precise and approximate location, or the one that the app declares. */
+    private val locationPermissions: List<String> by lazy { LOCATION_PERMISSIONS.filter { it in declaredPermissions } }
 
     /**
      * Camera intents that write a full-size photo or video to this app's cache, shared through its
      * FileProvider; files a day old are cleared first, since pages read theirs soon after picking.
      */
     private fun cameraIntents(choice: CaptureChoice): List<Intent> {
-        val dir = File(cacheDir, CAMERA_DIR).apply { mkdirs() }
+        val dir = session.cacheFolder(CAMERA_DIR).apply { mkdirs() }
         val stale = System.currentTimeMillis() - CAMERA_FILE_LIFETIME_MS
         dir.listFiles()?.forEach { if (it.lastModified() < stale) it.delete() }
         val stamp = System.currentTimeMillis()
@@ -1431,7 +1441,7 @@ class MainActivity : AppCompatActivity() {
         )
         cameraFiles = kinds.map { (_, name, _) ->
             val file = File(dir, name)
-            file to FileProvider.getUriForFile(this, "$packageName$FILE_PROVIDER_SUFFIX", file)
+            file to session.host.share(file)
         }
         return kinds.zip(cameraFiles).map { (kind, output) ->
             Intent(kind.first)
@@ -1487,7 +1497,7 @@ class MainActivity : AppCompatActivity() {
         val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
         try {
             val request = DownloadManager.Request(url.toUri()).apply {
-                CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+                session.host.storage.cookies.getCookie(url)?.let { addRequestHeader("Cookie", it) }
                 addRequestHeader("User-Agent", userAgent)
                 if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
                 setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
@@ -1737,10 +1747,7 @@ class MainActivity : AppCompatActivity() {
             KeyAction.ZOOM_OUT -> zoom(-1)
             KeyAction.ZOOM_RESET -> zoom(0)
             // T4.5: another window in its own task; the manifest's launch mode allows several.
-            KeyAction.NEW_WINDOW -> startActivity(
-                Intent(this, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
-            )
+            KeyAction.NEW_WINDOW -> startActivity(session.host.windowIntent(another = true))
             KeyAction.PRINT -> printPage()
             KeyAction.APP_OPTIONS -> showAppOptions()
             KeyAction.NONE -> Unit
@@ -1749,7 +1756,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Ctrl+P: the system print dialog for the page, which can also save it as a PDF (T6.14; desktop Printing_Support). */
     private fun printPage() {
-        val name = webView.title?.takeIf(String::isNotBlank) ?: WebApp.profile.name
+        val name = webView.title?.takeIf(String::isNotBlank) ?: profile.name
         getSystemService(PrintManager::class.java).print(name, webView.createPrintDocumentAdapter(name), PrintAttributes.Builder().build())
     }
 
@@ -1805,10 +1812,10 @@ class MainActivity : AppCompatActivity() {
     /** The Keyboard Shortcuts Helper's two groups: the site's shortcuts and Window (T5.4). */
     override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
         super.onProvideKeyboardShortcuts(data, menu, deviceId)
-        val appShortcuts = WebApp.profile.appShortcuts.map {
+        val appShortcuts = profile.appShortcuts.map {
             KeyboardShortcutInfo(it.label, KeyEvent.keyCodeFromString(it.keyName), metaStateOf(it.modifiers))
         }
-        data += KeyboardShortcutGroup(WebApp.profile.name, appShortcuts)
+        data += KeyboardShortcutGroup(profile.name, appShortcuts)
         data += KeyboardShortcutGroup(
             getString(R.string.shortcut_group_window),
             listOf(
@@ -1825,8 +1832,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun newWindowShortcutInfo(): List<KeyboardShortcutInfo> {
-        val shortcut = WebApp.profile.newWindowShortcutSpec ?: return emptyList()
-        if (!WebApp.profile.enableMultiWindow) return emptyList()
+        val shortcut = profile.newWindowShortcutSpec ?: return emptyList()
+        if (!profile.enableMultiWindow) return emptyList()
         return listOf(
             KeyboardShortcutInfo(
                 getString(R.string.shortcut_new_window),
@@ -1848,25 +1855,25 @@ class MainActivity : AppCompatActivity() {
     // ----- App options (T5.8) and the desktop/mobile toggle (T6.11) -----
 
     private val uaToggleEnabled: Boolean
-        get() = WebApp.profile.uaUserToggle && WebApp.profile.uaFeaturesActive
+        get() = profile.uaUserToggle && profile.uaFeaturesActive
 
     /** App options (T5.8) while it shows. */
     private var optionsPanel: AppOptionsPanel? = null
 
     /** The host of the main page, for ad blocking's `$domain=` rules (T6.19); read on WebView's network thread. */
     @Volatile
-    private var pageHost: String = WebApp.profile.startUrl.toUri().host.orEmpty()
+    private var pageHost: String = profile.startUrl.toUri().host.orEmpty()
 
     /**
      * Puts service workers' requests through the same filter (T6.19); they have no page, so the start
-     * address's host stands in for it. Process-wide, set by whichever window starts first.
+     * address's host stands in for it. The site has one filter for all of its windows, set by the one that opened last.
      */
     private fun watchServiceWorkers() {
         // The start URL is fixed for the build (live settings don't change it), so it is parsed once.
-        val startHost = WebApp.profile.startUrl.toUri().host.orEmpty()
-        ServiceWorkerController.getInstance().setServiceWorkerClient(object : ServiceWorkerClient() {
+        val startHost = profile.startUrl.toUri().host.orEmpty()
+        session.host.storage.serviceWorkers.setServiceWorkerClient(object : ServiceWorkerClient() {
             override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? =
-                AdBlocker.intercept(request, controller, startHost)
+                session.intercept(request, controller, startHost)
         })
     }
 
@@ -1900,10 +1907,11 @@ class MainActivity : AppCompatActivity() {
 
     /** What App options reads from this window and does to it. */
     private inner class OptionsHost : AppOptions.App {
+        override val profile: Profile get() = this@MainActivity.profile
         override val offersSiteLayout: Boolean get() = uaToggleEnabled
         override val siteLayout: UaMode get() = resolvedMode
         override val zoom: Int get() = controller.zoom
-        override val pullsToRefresh: Boolean get() = WebApp.profile.pullToRefreshOn(hasFinePointer(this@MainActivity))
+        override val pullsToRefresh: Boolean get() = profile.pullToRefreshOn(hasFinePointer(this@MainActivity))
         override val shrimplInstalled: Boolean get() = this@MainActivity.shrimplInstalled
 
         override fun zoomBy(direction: Int) {
@@ -1933,7 +1941,7 @@ class MainActivity : AppCompatActivity() {
             startIntentSender(screen.intentSender, null, 0, 0, 0, options.toBundle())
             true
         } catch (e: IntentSender.SendIntentException) {
-            Log.w(WebApp.profile.appId, "Shrimpl's page can't open: ${e.message}")
+            Log.w(profile.appId, "Shrimpl's page can't open: ${e.message}")
             false
         }
     }
@@ -1943,11 +1951,11 @@ class MainActivity : AppCompatActivity() {
      * Shrimpl answers.
      */
     private fun changeLiveSettings(changes: LiveChanges) {
-        val before = WebApp.profile
+        val before = profile
         prefs.liveChoices += changes
-        WebApp.takeLiveSettings(LiveSettings.of(changes.applyTo(before)))
-        val lists = WebApp.profile.adBlocking != before.adBlocking || WebApp.profile.hideAppBanners != before.hideAppBanners
-        if (lists) AdBlocker.start(this)
+        session.takeLiveSettings(LiveSettings.of(changes.applyTo(before)))
+        val lists = profile.adBlocking != before.adBlocking || profile.hideAppBanners != before.hideAppBanners
+        if (lists) session.adBlocker.start()
         applyLiveSettings(before)
         // Requests the page already made stay, as does a banner already showing; reloading shows the
         // page as the new lists load it.
@@ -1958,7 +1966,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Hide element hid [element] (T5.10): it stays hidden, and Undo shows it again. */
     private fun onElementHidden(element: HiddenElement) {
-        val before = WebApp.profile.hiddenElements
+        val before = profile.hiddenElements
         val after = HiddenElements.add(before, element)
         if (after == before) return
         changeHiddenElements(after)
@@ -2064,11 +2072,11 @@ class MainActivity : AppCompatActivity() {
      */
     private fun applyAnswer(answer: AppOptionsSender.Answer) {
         if (!webViewAlive) return
-        val before = WebApp.profile
-        WebApp.takeLiveSettings(LiveSettings.of(unsent.applyTo(answer.settings.applyTo(before))))
+        val before = profile
+        session.takeLiveSettings(LiveSettings.of(unsent.applyTo(answer.settings.applyTo(before))))
         prefs.liveChoices = unsent
         applyLiveSettings(before)
-        AdBlocker.update(this, answer.authority, answer.listVersions)
+        session.adBlocker.update(answer.authority, answer.listVersions)
         optionsPanel?.refresh()
     }
 
@@ -2077,7 +2085,7 @@ class MainActivity : AppCompatActivity() {
      * caller loads.
      */
     private fun applyLiveSettings(before: Profile) {
-        val now = WebApp.profile
+        val now = profile
         if (now.hiddenElements != before.hiddenElements) elementHider.installRules(now.hiddenElements)
         if (now.pauseOnPowerSave != before.pauseOnPowerSave || now.pauseWhenScreenOff != before.pauseWhenScreenOff) {
             controller.pauseOnPowerSave(now.pauseOnPowerSave)
@@ -2101,7 +2109,7 @@ class MainActivity : AppCompatActivity() {
         resolvedMode = mode
         applyWebSettings(webView, mode)
         storeWindowArmed = true
-        webView.loadUrl(WebApp.profile.startUrl)
+        webView.loadUrl(profile.startUrl)
     }
 
     /** The launcher shortcut that opens App options (T5.8), in the app icon's menu. */
@@ -2142,12 +2150,12 @@ class MainActivity : AppCompatActivity() {
                 flushCookies()
                 webView.setWorkspaceAwake(false)
                 webView.onPause()
-                webView.pauseTimers()
+                session.host.timers.set(webView, awake = false)
             }
             WakeEvent.WAKE -> {
                 webView.setWorkspaceAwake(true)
                 webView.onResume()
-                webView.resumeTimers()
+                session.host.timers.set(webView, awake = true)
                 webView.evaluateJavascript(WAKE_SCRIPT, null)
             }
             WakeEvent.NONE -> Unit
@@ -2159,7 +2167,7 @@ class MainActivity : AppCompatActivity() {
      * (anr-audit-and-fix skill).
      */
     private fun flushCookies() {
-        val cookies = CookieManager.getInstance()
+        val cookies = session.host.storage.cookies
         cookieWriter.execute { cookies.flush() }
     }
 
@@ -2178,11 +2186,6 @@ class MainActivity : AppCompatActivity() {
         const val CAMERA_DIR = "camera"
         const val CAMERA_FILE_LIFETIME_MS = 24 * 60 * 60 * 1000L
 
-        /**
-         * The FileProvider's authority after the package name. Invariant: it matches the manifest's
-         * `applicationId` + ".files", which Shrimpl's patcher renames with the package (R8.2).
-         */
-        const val FILE_PROVIDER_SUFFIX = ".files"
         const val MATCH_PARENT = ViewGroup.LayoutParams.MATCH_PARENT
         const val TRANSPARENT = android.graphics.Color.TRANSPARENT
         const val BAR_FADE_MS = 250L

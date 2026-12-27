@@ -39,6 +39,7 @@ class AppOptionsLookTest {
     private val device = UiDevice.getInstance(instrumentation)
 
     private val app = object : AppOptions.App {
+        override val profile get() = WebApp.profile
         var opened = 0
         override val offersSiteLayout = true
         override val siteLayout = UaMode.MOBILE

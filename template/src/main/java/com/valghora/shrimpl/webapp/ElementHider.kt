@@ -42,6 +42,7 @@ class ElementHider(
     private val webView: DesktopWebView,
     /** The window's content, which the bar floats over, at its bottom. */
     private val host: FrameLayout,
+    private val session: SiteSession,
     private val controller: DesktopSessionController,
     /** Hides the element: the activity saves it and says so. */
     private val onHide: (HiddenElement) -> Unit,
@@ -200,7 +201,7 @@ class ElementHider(
         val script = RULES_SCRIPT.replace("\$CSS", JSONObject.quote(HiddenElements.css(list)))
         // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
         if (list.isNotEmpty() && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            rulesScript = WebViewCompat.addDocumentStartJavaScript(webView, script, WebApp.profile.allowedOriginRules)
+            rulesScript = WebViewCompat.addDocumentStartJavaScript(webView, script, session.profile.allowedOriginRules)
         }
         if (controller.classify(webView.url.orEmpty()) == UrlClass.INTERNAL) webView.evaluateJavascript(script, null)
     }
