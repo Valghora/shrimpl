@@ -46,14 +46,14 @@
     <string name="shortcut_print">Print</string>
     <string name="shortcut_new_window">New window</string>
 
-    <!-- App options (TEMPLATE_SPEC T5.8), which users see as Settings. The words are those of Shrimpl's edit page. -->
-    <string name="app_options">Settings</string>
+    <!-- App options (TEMPLATE_SPEC T5.8), which users see as Quick Settings. The words are those of Shrimpl's edit page. -->
+    <string name="app_options">Quick Settings</string>
     <!-- All settings opens the app's settings in Shrimpl. Without Shrimpl it is off, with the reason under it. -->
     <string name="option_all_settings">All settings</string>
     <string name="option_all_settings_needs">Shrimpl isn\'t installed</string>
     <string name="option_all_settings_failed">Shrimpl can\'t open this app</string>
     <string name="page_loading">Loading</string>
-    <string name="options_hint">Right-click or long-press for app settings</string>
+    <string name="options_hint">Right-click or long-press for Quick Settings</string>
     <string name="option_site_layout">Site layout</string>
     <string name="option_site_layout_desktop">Desktop</string>
     <string name="option_site_layout_mobile">Mobile</string>

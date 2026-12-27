@@ -1,5 +1,9 @@
 package com.valghora.shrimpl.webapp
 
+import android.view.ViewGroup
+import android.view.inspector.WindowInspector
+import android.widget.TextView
+import androidx.core.view.descendants
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -7,6 +11,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import com.valghora.shrimpl.core.AdBlocking
 import java.util.regex.Pattern
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -83,28 +88,48 @@ class AppOptionsTest {
     private fun pickFromMenu(title: String, label: String) {
         // Read first: while the menu is open, UiAutomator sees nothing but it.
         val tileTop = menuRow(title).run { visibleBounds.top.also { click() } }
-        // Other tiles may say the same word, such as Off.
+        // Its tile says one of the words too.
         val menu = requireNotNull(device.wait(Until.findObject(By.clazz(android.widget.ListView::class.java)), 10_000)) { "$title opened no menu" }
         assertTrue("the menu isn't over its tile", menu.visibleBounds.bottom <= tileTop)
         requireNotNull(menu.findObject(By.text(label))) { "the menu has no $label" }.click()
         awaitUntil("$title to show $label", 10_000) { menuRow(title).contentDescription == "$title, $label" }
     }
 
-    /** T5.8: a level picked for Ad blocking is what its row says, and Back closes App options. */
+    /** What the Ad blocking tile says, and what screen readers hear as its state. */
+    private fun adBlockingSays(): List<String> {
+        val said = mutableListOf<String>()
+        instrumentation.runOnMainSync {
+            val tile = WindowInspector.getGlobalWindowViews().filterIsInstance<ViewGroup>().flatMap { it.descendants }
+                .firstOrNull { it.contentDescription?.toString() == context.getString(R.string.option_ad_blocking) } as? ViewGroup
+            tile?.descendants?.filterIsInstance<TextView>()?.last { it.isShown }?.let { said += it.text.toString() }
+            tile?.stateDescription?.let { said += it.toString() }
+        }
+        return said
+    }
+
+    /** T5.8: each press on Ad blocking takes its next level, without a menu, and Back closes App options. */
     @Test
-    fun adBlockingIsAMenuAndBackCloses() {
-        withProfile(WebApp.profile.copy(uaUserToggle = false, adBlocking = com.valghora.shrimpl.core.AdBlocking.OFF)) {
+    fun adBlockingStepsThroughItsLevelsAndBackCloses() {
+        withProfile(WebApp.profile.copy(uaUserToggle = false, adBlocking = AdBlocking.OFF)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 PageDriver(scenario).loadTestPage()
                 openAppOptions(scenario)
-                val adBlocking = context.getString(R.string.option_ad_blocking)
                 val off = context.getString(R.string.option_off)
-                assertEquals("$adBlocking, $off", findOptionRow(R.string.option_ad_blocking).contentDescription)
-                pickFromMenu(adBlocking, context.getString(R.string.option_ad_blocking_standard))
-                pickFromMenu(adBlocking, off) // Back as it was, for the next test.
+                assertEquals(listOf(off, off), adBlockingSays())
+                // Off last, as it was, for the next test.
+                listOf(
+                    AdBlocking.ADS to R.string.option_ad_blocking_standard,
+                    AdBlocking.ADS_AND_TRACKERS to R.string.option_ad_blocking_strict,
+                    AdBlocking.OFF to R.string.option_off,
+                ).forEach { (level, name) ->
+                    findOptionRow(R.string.option_ad_blocking).click()
+                    val says = context.getString(name)
+                    awaitUntil("Ad blocking to say $says", 10_000) { adBlockingSays() == listOf(says, says) }
+                    assertEquals(level, WebApp.profile.adBlocking)
+                }
                 device.pressBack()
-                assertTrue("Back didn't close App options", device.wait(Until.gone(By.descStartsWith("$adBlocking, ")), 10_000))
+                assertTrue("Back didn't close App options", device.wait(Until.gone(optionRow(context.getString(R.string.option_ad_blocking))), 10_000))
             }
         }
     }

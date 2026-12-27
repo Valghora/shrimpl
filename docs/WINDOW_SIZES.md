@@ -13,8 +13,8 @@ title bar included.
 
 | Window | Shrimpl's panes | Shrimpl's Changelog, App icon, build progress and Custom icon | App options in a web app |
 |---|---|---|---|
-| Narrower than 600 | One | Bottom sheet, up to the status bar | Bottom sheet, at most two thirds of the window tall |
-| 600 to 1199 (every Googlebook window snapped to half the screen) | One, its settings at most 924 wide | Bottom sheet that stops 56 below the title bar | Dialog, 560 wide, at most two thirds of the window tall |
+| Narrower than 600 | One | Bottom sheet, up to the status bar | Bottom sheet, as tall as its tiles |
+| 600 to 1199 (every Googlebook window snapped to half the screen) | One, its settings at most 924 wide | Bottom sheet that stops 56 below the title bar | Dialog, 560 wide, as tall as its tiles |
 | From 1200 | Two | Centered popup | The same dialog |
 | Exception: filling a tablet or foldable, 840 to 1199 | Two | Centered popup | The same dialog |
 | Exception: shorter than 480 (a phone on its side) | By width, as above | Bottom sheet, up to the status bar | Bottom sheet that may fill the window |
@@ -50,7 +50,7 @@ says which one was used.
 | 1200 wide | Shrimpl shows two panes when it shares the screen | Material's Large width class. The owner found it on the HP Googlebook: at 1000 the settings looked squashed, at about 1225 they had room (list 412, settings about 720) | `SHARED_TWO_PANE_MIN_WIDTH` |
 | 1600 wide | The list pane widens from 412 to 540, four tiles across | Material's Extra-large width class | `EXTRA_LARGE_WIDTH` |
 | 320 tall, the page | Below it Discard, Save and Create app's buttons come after the last setting instead of floating | Under a top bar of 64, the buttons (56, with 16 under them) and their fade (56) leave 128 at 320, one setting and a bit. A phone on its side with the on-screen keyboard has about 200 | `FLOATING_MIN_HEIGHT` |
-| 480 tall | Below it there are no popups, no gap over a sheet and no limit on the hidden elements in a web app | Material's Medium height class. A phone on its side is wide enough for a popup and about 400 tall, so a popup would show barely two settings | `WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND`; `OptionsLayout.DIALOG_MIN_HEIGHT_DP` |
+| 480 tall | Below it there are no popups and no gap over a sheet; App options is a sheet | Material's Medium height class. A phone on its side is wide enough for a popup and about 400 tall, so a popup would show barely two settings | `WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND`; `OptionsLayout.DIALOG_MIN_HEIGHT_DP` |
 
 A separating hinge splits Shrimpl's panes whatever the width, and popups go with two panes there too.
 
@@ -88,7 +88,7 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | Sheet | at most 640 wide, as tall as its tiles | the owner's choice: every setting in sight without scrolling; about half of a phone 891 tall | `AppOptionsPanel.fit` |
 | Dialog | 560 wide, or 24 from the window's sides; as tall as its tiles, up to 24 from the window's top and bottom | Material's widest dialog; two tiles beside each other need no more | `DIALOG_WIDTH_DP`, `DIALOG_MARGIN_DP` |
 | Either in a window shorter than 480 | the two wide tiles in one row | one row less, so nothing has to scroll on a phone on its side | `Grid` in `OptionTiles.kt` |
-| Hidden elements | at most two thirds of the window; under 480 tall it may fill it | the list can be any length, and the page stays in view | `OptionsLayout.maxListHeightDp` |
+| Hidden elements | as large as App options in the same window, measured | the owner's choice: one size, so nothing moves as one takes the other's place; a longer list scrolls | `AppOptionsPanel.optionsHeight` |
 | Tiles | two to a row, 8 apart, at least 72 tall; one to a row once text over 1.3 times its usual size no longer fits on a line | six settings in sight without scrolling on a phone; 72 is what every setting has | `GAP_DP`, `HEIGHT_DP`, `LARGE_TEXT` in `OptionTiles.kt` |
 | Its title, and Done in the dialog | always in sight: the tiles scroll and fade out at their end | the design standard's, for contents over buttons | `AppOptionsPanel.Content`, `FadingScroll` |
 

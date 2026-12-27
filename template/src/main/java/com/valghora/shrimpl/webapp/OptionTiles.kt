@@ -50,6 +50,9 @@ class OptionSwitch(override val title: String, override val icon: Int, val check
 /** A choice from a menu: [labels] name the values, and [onChange] gets the new index. */
 class OptionMenu(override val title: String, override val icon: Int, val labels: List<String>, val selected: Int, val onChange: (Int) -> Unit) : PanelOption
 
+/** A choice of [labels] that selecting the tile steps through, the first after the last; [onChange] gets the new index. */
+class OptionCycle(override val title: String, override val icon: Int, val labels: List<String>, val selected: Int, val onChange: (Int) -> Unit) : PanelOption
+
 /** The page zoom (T5.7), now [zoom] percent; [change] zooms out (-1), resets (0) or zooms in (1). */
 class OptionZoom(override val title: String, override val icon: Int, val zoom: Int, val change: (Int) -> Unit) : PanelOption
 
@@ -80,6 +83,7 @@ internal object OptionTiles {
             when (option) {
                 is OptionSwitch -> switchTile(context, option, onChanged)
                 is OptionMenu -> menuTile(context, option, onChanged)
+                is OptionCycle -> cycleTile(context, option, onChanged)
                 is OptionZoom -> zoomTile(context, option, onChanged)
                 is OptionLink -> linkTile(context, option)
             }
@@ -273,6 +277,27 @@ internal object OptionTiles {
             }
         })
         return Bound(tile) { show(it as OptionMenu) }
+    }
+
+    /**
+     * Selecting it goes to the next value at once. Accessibility services hear one button with the value as its state, and
+     * a new value as it changes.
+     */
+    private fun cycleTile(context: Context, first: OptionCycle, onChanged: () -> Unit): Bound {
+        var option = first
+        val tile = Tile(context)
+        val show = { now: OptionCycle ->
+            option = now
+            tile.show(now, now.labels[now.selected])
+            tile.contentDescription = now.title
+            tile.stateDescription = now.labels[now.selected]
+        }
+        show(first)
+        oneControl(tile, Button::class.java.name, {
+            option.onChange((option.selected + 1) % option.labels.size)
+            onChanged()
+        })
+        return Bound(tile) { show(it as OptionCycle) }
     }
 
     /** One button that opens another page, with a chevron at its end. */

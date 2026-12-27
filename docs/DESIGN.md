@@ -80,16 +80,16 @@ Under 480 tall all of them are sheets.
 
 | What | S, or under 480 tall | 600 to 1199 | From 1200 | Spec | In the code |
 |---|---|---|---|---|---|
-| Settings: tiles, with All settings at the end of the title | sheet, as tall as its tiles. No Done | dialog, 560 wide, as tall as its tiles. Done | the same | T5.8 | `sheet` in `AppOptionsPanel.kt`; `dialog` in `AppOptionsPanel.kt` |
-| Hidden elements | the same, in the place of Settings, at most two thirds of the window tall; under 480 tall it may fill it | the same, at most two thirds tall | the same | T5.11 | the same |
+| Quick Settings: tiles, with All settings at the end of the title | sheet, as tall as its tiles. No Done | dialog, 560 wide, as tall as its tiles. Done | the same | T5.8 | `sheet` in `AppOptionsPanel.kt`; `dialog` in `AppOptionsPanel.kt` |
+| Hidden elements | the same, in the place of Quick Settings and as large; a longer list scrolls | the same | the same | T5.11 | the same |
 
 | What | Where, at every size | Spec | In the code |
 |---|---|---|---|
 | The site | the whole window. No bar of the app's own | T3.1 | not a window of its own |
-| Messages | bottom, 16 from the edges, at most 600. One that comes while Settings is open shows once it closes | T3.5 | the same |
+| Messages | bottom, 16 from the edges, at most 600. One that comes while Quick Settings is open shows once it closes | T3.5 | the same |
 | The hint on first start | a message that stays: Info, Dismiss. It comes back after another message took its place | T5.8 | the same |
-| "Shrimpl isn't installed" | under the title Settings, with All settings greyed out | T5.8 | not a window of its own |
-| Right-click menu | at the pointer or finger, Settings last, under a divider | T5.5 | `show` in `ContextMenuPopup.kt` |
+| "Shrimpl isn't installed" | under the title Quick Settings, with All settings greyed out | T5.8 | not a window of its own |
+| Right-click menu | at the pointer or finger, Quick Settings last, under a divider | T5.5 | `show` in `ContextMenuPopup.kt` |
 | "Hide this?" bar | bottom, 16 from the edges, at most 600. Smaller and Larger, under them Cancel and Hide | T5.10 | not a window of its own |
 | Questions of the site and permissions | dialogs with an icon before the title | T6.5, T6.24 | `askOverPage` in `MainActivity.kt` |
 | "Continue to 192.168.0.1?" | the same, its icon a shield with an exclamation mark (Material's `gpp_maybe`): Cancel, Continue | T6.25 | the same |
@@ -163,6 +163,8 @@ lags behind the window (Derived).
 All other text follows the skill's `references/wording.md`.
 
 - **"App"** on screen is an app Shrimpl builds (R1.6).
+- **"Quick Settings"** is a web app's own sheet, with both words capitalized: it is a name, as My Apps is. "All settings" there and "Settings" in
+  Shrimpl are other places. Set by the owner.
 - **"Signing key", never "certificate":** the key that signs web apps. A certificate is a website's.
 - **The change log** follows the wording rules too, "select" and few commas included, as Shrimpl shows it after an
   update (R14.7).
@@ -179,8 +181,9 @@ All other text follows the skill's `references/wording.md`.
 | Right-click menu in web apps | `surfaceContainer`, icons before the items, shadow 3 | `surfaceContainerHigh`, no icons, shadow 8 | It takes the place of Android's own menu over the site (T5.5) |
 | Icons of Reinstall and Rebuild | Material's older "replay" and "refresh" | the drawings of their Material Symbols | with the outline that makes them as heavy as the wrench beside them, the arrow of the current ones is hard to make out |
 | The "Hide this?" bar | `surfaceContainerHigh`, shadow 3 | a card has no shadow | not recorded. It floats over a site |
-| A web app's Settings | tiles, two to a row, each with an icon; one that is on has `primaryContainer` | rows without icons, with the control at the end | The owner's choice: six settings in sight without scrolling, over as much of the page as can stay |
-| Done in a web app's Settings and Hidden elements | only in the dialog | a sheet and what stands in for it have the same buttons | The owner's choice: the sheet has a handle to swipe, and stays shorter |
+| Quick Settings in web apps | tiles, two to a row, each with an icon; one that is on has `primaryContainer` | rows without icons, with the control at the end | The owner's choice: six settings in sight without scrolling, over as much of the page as can stay |
+| Ad blocking in Quick Settings | a press takes the next of Off, Standard and Strict | one of a few is picked from a menu or options | The owner's choice: one press in place of two |
+| Done in Quick Settings and Hidden elements in web apps | only in the dialog | a sheet and what stands in for it have the same buttons | The owner's choice: the sheet has a handle to swipe, and stays shorter |
 | Pre-release builds | the description changes with the switch | it stays | docs/DEVIATIONS.md |
 | Tabs of the color dialog | shrink to 11 sp before they are cut off | text keeps its size | R3.3 |
 | Failed install or uninstall of one app | shows Android's reason. In the list of Update all and Fix all: only which apps failed | a fixed sentence | Shrimpl can't know it otherwise |

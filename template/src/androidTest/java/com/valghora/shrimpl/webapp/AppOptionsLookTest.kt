@@ -235,13 +235,42 @@ class AppOptionsLookTest {
         assertEquals("a new size closed it", 0, closed)
     }
 
-    /** The list can be any length, so the page stays in view over it (T5.11). */
+    private val manyHidden get() = WebApp.profile.copy(hiddenElements = List(20) { HiddenElement("#e$it", "Element $it") })
+
+    /** The size of App options, then of the hidden elements in their place (T5.11). */
+    private fun sizes(): List<Pair<Int, Int>> {
+        val options = content().width to content().height
+        val title = top(awaitText(R.string.app_options))
+        click(row(R.string.hidden_elements))
+        awaitText(R.string.hidden_elements)
+        awaitUntil("the list", 10_000) { textView(R.string.app_options) == null }
+        instrumentation.waitForIdleSync()
+        awaitUntil("the title to be where it was", 10_000) { top(awaitText(R.string.hidden_elements)) == title }
+        return listOf(options, content().width to content().height)
+    }
+
     @Test
-    fun aLongListOfHiddenElementsStopsAtTwoThirds() = withProfile(WebApp.profile.copy(hiddenElements = List(20) { HiddenElement("#e$it", "Element $it") })) {
+    fun aLongListOfHiddenElementsIsAsLargeAsAppOptions() = withProfile(manyHidden) {
         withOptions(411, 891) { _, _ ->
-            click(row(R.string.hidden_elements))
-            awaitText(R.string.hidden_elements)
-            awaitUntil("two thirds of 891", 10_000) { content().height == 594 }
+            val (options, list) = sizes()
+            assertEquals(options, list)
+            assertTrue("the list doesn't scroll", canScroll())
+        }
+    }
+
+    @Test
+    fun aDialogWithNothingHiddenIsAsLargeAsAppOptions() = withProfile(WebApp.profile.copy(hiddenElements = emptyList())) {
+        withOptions(1280, 800) { _, _ ->
+            val (options, list) = sizes()
+            assertEquals(options, list)
+        }
+    }
+
+    @Test
+    fun onItsSideTheHiddenElementsAreAsLargeAsAppOptions() = withProfile(manyHidden) {
+        withOptions(915, 412) { _, _ ->
+            val (options, list) = sizes()
+            assertEquals(options, list)
         }
     }
 

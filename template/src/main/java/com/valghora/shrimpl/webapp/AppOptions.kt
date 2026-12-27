@@ -1,8 +1,6 @@
 package com.valghora.shrimpl.webapp
 
 import android.content.Context
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
@@ -58,17 +56,16 @@ class AppOptions(private val context: Context, private val app: App) {
         OptionSwitch(context.getString(R.string.option_pull_to_refresh), R.drawable.ic_option_pull_to_refresh, app.pullsToRefresh) { app.change(LiveChanges(pullToRefresh = it)) },
         if (app.offersSiteLayout) {
             val icon = if (app.siteLayout == UaMode.DESKTOP) R.drawable.ic_option_desktop else R.drawable.ic_option_mobile
-            menu(
-                R.string.option_site_layout, icon, SITE_LAYOUTS, app.siteLayout,
-                listOf(R.string.option_site_layout_desktop, R.string.option_site_layout_mobile),
-            ) { LiveChanges(userAgentMode = it) }
+            val labels = listOf(R.string.option_site_layout_desktop, R.string.option_site_layout_mobile).map(context::getString)
+            OptionMenu(context.getString(R.string.option_site_layout), icon, labels, SITE_LAYOUTS.place(app.siteLayout)) { app.change(LiveChanges(userAgentMode = SITE_LAYOUTS[it])) }
         } else {
             null
         },
-        menu(
-            R.string.option_ad_blocking, R.drawable.ic_option_ad_blocking, AD_BLOCKING_LEVELS, profile.adBlocking,
-            listOf(R.string.option_off, R.string.option_ad_blocking_standard, R.string.option_ad_blocking_strict),
-        ) { LiveChanges(adBlocking = it) },
+        OptionCycle(
+            context.getString(R.string.option_ad_blocking), R.drawable.ic_option_ad_blocking,
+            listOf(R.string.option_off, R.string.option_ad_blocking_standard, R.string.option_ad_blocking_strict).map(context::getString),
+            AD_BLOCKING_LEVELS.place(profile.adBlocking),
+        ) { app.change(LiveChanges(adBlocking = AD_BLOCKING_LEVELS[it])) },
         OptionLink(context.getString(R.string.hidden_elements), R.drawable.ic_menu_hide_element, onHiddenElements),
     )
 
@@ -78,15 +75,11 @@ class AppOptions(private val context: Context, private val app: App) {
     /** Opens this app's settings in Shrimpl. */
     fun openShrimpl() = app.openShrimpl()
 
-    /** A choice of [values], now [value], each with its label. */
-    private fun <T> menu(@StringRes title: Int, @DrawableRes icon: Int, values: List<T>, value: T, labels: List<Int>, change: (T) -> LiveChanges): OptionMenu {
-        // A profile may hold a value the menu doesn't offer, such as a layout of Auto.
-        val selected = values.indexOf(value).coerceAtLeast(0)
-        return OptionMenu(context.getString(title), icon, labels.map(context::getString), selected) { app.change(change(values[it])) }
-    }
+    /** Where [value] is; a profile may hold one that isn't offered, such as a layout of Auto, which shows as the first. */
+    private fun <T> List<T>.place(value: T): Int = indexOf(value).coerceAtLeast(0)
 
     private companion object {
-        /** The Ad blocking menu's values, in order: Off, Standard, Strict. */
+        /** Ad blocking's values, in the order its tile steps through: Off, Standard, Strict. */
         val AD_BLOCKING_LEVELS = listOf(AdBlocking.OFF, AdBlocking.ADS, AdBlocking.ADS_AND_TRACKERS)
 
         /** Site layout's values, in the order Shrimpl's edit page lists them. */

@@ -65,9 +65,9 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     private fun open(page: Page, scrolled: Int = 0) {
         val before = shown
         val form = form()
-        val context = ContextThemeWrapper(activity, R.style.ThemeOverlay_Wrapper_Options)
+        val context = themed()
         val body = when (page) {
-            Page.OPTIONS -> OptionTiles.group(context, { options.all(onHiddenElements = { open(Page.HIDDEN_ELEMENTS) }) }, ::refresh)
+            Page.OPTIONS -> tiles(context)
             Page.HIDDEN_ELEMENTS -> OptionRows.hiddenElements(context, options::hiddenElements, options::showAgain)
         }
         val sheet = form.layout == OptionsLayout.SHEET
@@ -97,16 +97,35 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     }
 
     /**
-     * Limits the height of the list, and gives the dialog its width: left alone Android makes it a share of the window.
-     * App options are as tall as their tiles, so they scroll only where the window itself is too short.
+     * Gives the hidden elements the height App options have, so nothing moves as one takes the other's place, and the
+     * dialog its width: left alone Android makes it a share of the window. App options are as tall as their tiles, so they
+     * scroll only where the window itself is too short.
      */
     private fun fit(shown: Shown) {
         val window = activity.resources.configuration
-        shown.content.maxHeight = dp(activity, if (shown.page == Page.OPTIONS) window.screenHeightDp else OptionsLayout.maxListHeightDp(window.screenHeightDp))
-        if (shown.form.layout == OptionsLayout.SHEET) return
+        val sheet = shown.form.layout == OptionsLayout.SHEET
+        shown.content.maxHeight = dp(activity, window.screenHeightDp)
+        if (shown.page == Page.HIDDEN_ELEMENTS) {
+            val widest = if (sheet) SHEET_WIDTH_DP else DIALOG_WIDTH_DP
+            val room = if (sheet) window.screenWidthDp else window.screenWidthDp - 2 * DIALOG_MARGIN_DP
+            shown.content.fixedHeight = optionsHeight(sheet, dp(activity, minOf(widest, room)))
+        }
+        if (sheet) return
         // Material draws the dialog a margin in from each side of its window.
         shown.dialog.window?.setLayout(dp(activity, minOf(DIALOG_WIDTH_DP + 2 * DIALOG_MARGIN_DP, window.screenWidthDp)), ViewGroup.LayoutParams.WRAP_CONTENT)
     }
+
+    /** How tall App options are, [width] pixels wide, where nothing limits them. */
+    private fun optionsHeight(sheet: Boolean, width: Int): Int {
+        val context = themed()
+        val content = content(context, Page.OPTIONS.title, FadingScroll(context).apply { addView(tiles(context).view) }, sheet, AllSettings(context) {})
+        content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        return content.measuredHeight
+    }
+
+    private fun themed(): Context = ContextThemeWrapper(activity, R.style.ThemeOverlay_Wrapper_Options)
+
+    private fun tiles(context: Context) = OptionTiles.group(context, { options.all(onHiddenElements = { open(Page.HIDDEN_ELEMENTS) }) }, ::refresh)
 
     /** All settings at the end of the title, and the text under the title that says why it is off. */
     private inner class AllSettings(context: Context, onSelect: () -> Unit) {
@@ -126,9 +145,16 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         }
     }
 
-    /** The title, what scrolls and any Done, at most [maxHeight] pixels tall together: only the middle one gives way. */
+    /** The title, what scrolls and any Done, at most [maxHeight] pixels tall together, and exactly [fixedHeight] where that fits: only the middle one gives way. */
     private class Content(context: Context) : LinearLayout(context) {
         var maxHeight = Int.MAX_VALUE
+            set(value) {
+                if (field == value) return
+                field = value
+                requestLayout()
+            }
+
+        var fixedHeight: Int? = null
             set(value) {
                 if (field == value) return
                 field = value
@@ -141,7 +167,8 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val room = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) maxHeight else minOf(maxHeight, MeasureSpec.getSize(heightMeasureSpec))
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST))
+            val fixed = fixedHeight
+            super.onMeasure(widthMeasureSpec, if (fixed == null) MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST) else MeasureSpec.makeMeasureSpec(minOf(fixed, room), MeasureSpec.EXACTLY))
         }
     }
 
@@ -170,6 +197,8 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
 
     private fun titleRow(context: Context, title: String, sheet: Boolean, allSettings: AllSettings?) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
+        // As tall as with a button at its end, so the title stays where it is from one page to the other.
+        minimumHeight = dp(context, TITLE_HEIGHT_DP)
         setPaddingRelative(dp(context, TITLE_SIDE_DP), 0, dp(context, SIDE_DP), 0)
         val appearance = if (sheet) com.google.android.material.R.attr.textAppearanceTitleLarge else com.google.android.material.R.attr.textAppearanceHeadlineSmall
         addView(
@@ -216,10 +245,14 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         const val DIALOG_WIDTH_DP = 560
         const val DIALOG_MARGIN_DP = 24
 
+        /** Material's widest sheet, which its behavior keeps to. */
+        const val SHEET_WIDTH_DP = 640
+
         /** Beside the tiles, the rows and the buttons, and beside the title over them. */
         const val SIDE_DP = 16
         const val TITLE_SIDE_DP = 24
         const val TITLE_BOTTOM_DP = 12
+        const val TITLE_HEIGHT_DP = 48
 
         /** Over and under the sheet's handle. */
         const val HANDLE_ROOM_DP = 22

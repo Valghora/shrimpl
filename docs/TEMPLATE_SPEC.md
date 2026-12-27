@@ -161,7 +161,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   menu (Shift+F10) and New window when enabled).
 - T5.5 Context menu, always on: no setting turns it off, and a stored profile's old
   `nativeContextMenu` is dropped. Copy link, Open in browser and Save image, per T2d, then Hide
-  element (T5.10), then "Settings" (App options) under the menu's only divider, 1 dp in the outline
+  element (T5.10), then "Quick Settings" (App options) under the menu's only divider, 1 dp in the outline
   variant color. With only Hide element and Settings there is none. Image links copy the anchor's
   href (`requestFocusNodeHref`), not the image URL.
   - Every right-click and long-press opens a menu that has Settings. On anything but a link or an image the
@@ -207,16 +207,16 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     10 %) and its changes, on top of the zoom.
   - Pinch zoom on touch (built-in controls, no on-screen buttons) magnifies on top of the zoom, until
     the next page or zoom change.
-- T5.8 App options: the few settings worth changing beside the page, which users see as "Settings" wherever they open
+- T5.8 App options: the few settings worth changing beside the page, which users see as "Quick Settings" wherever they open
   them (App options is their name in the code and these documents). Everything else about the app is set on its edit page
   in Shrimpl (docs/SHRIMPL_SPEC.md R3.3), which All settings opens. They are opened by Ctrl+, (once per press, T2c), by
-  "Settings" in the app icon's launcher shortcuts, and last in the context menu (T5.5), whatever is pressed.
+  "Quick Settings" in the app icon's launcher shortcuts, and last in the context menu (T5.5), whatever is pressed.
   - The window's size picks the form, never the device type (`OptionsLayout`; the sizes and their reasons are in
     docs/WINDOW_SIZES.md): a bottom sheet in a window narrower than 600 dp or shorter than 480 dp, and elsewhere a dialog in the
     middle, 560 dp wide or as wide as the window has room for. Either is as tall as its
     tiles, which scroll only where the window itself is too short for them. Resizing changes the form in place and
     keeps what was scrolled to.
-  - The title "Settings" is over the tiles, with **All settings**, a text button, at its end. It closes App options and
+  - The title "Quick Settings" is over the tiles, with **All settings**, a text button, at its end. It closes App options and
     opens the app's edit page in Shrimpl (docs/SHRIMPL_SPEC.md R11.11), after any change made here is saved there. When
     Shrimpl gives no page, as an older one doesn't, or one that doesn't know the app, a message (T3.5) says "Shrimpl can't
     open this app". Without the Shrimpl that built the app the button is greyed out and "Shrimpl isn't installed" is under
@@ -227,13 +227,13 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     - Zoom (T5.7), which only the app has and Shrimpl never sees, in a row of its own.
     - Dark mode (T6.21) and Pull to refresh (T5.12), which selecting turns on or off.
     - Site layout, when the profile allows the toggle (T6.11), a menu of Desktop and Mobile, with a laptop or a phone as its icon;
-      Ad blocking, a menu of Off, Standard (EasyList) and Strict (EasyList and EasyPrivacy, T6.19).
+      Ad blocking, whose every press takes the next of Off, Standard (EasyList) and Strict (EasyList and EasyPrivacy, T6.19), then Off again.
     - Hidden elements, which opens their list (T5.11), in a row of its own.
   - Closing: Esc, Back, selecting outside, swiping the sheet down, or Done in the dialog.
   - It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is: on the surface container
     color, with its tiles on surface container high.
   - Tiles are two to a row, 8 dp apart, with 20 dp corners and at least 72 dp tall; one left over takes the whole row. Each has an
-    icon in the primary color, its title, and under that its value: On or Off, or the menu's. One that is on has the primary
+    icon in the primary color, its title, and under that its value. One that is on has the primary
     container color and a bold title, so neither color nor words alone say it.
     - In a window shorter than 480 dp Zoom and Hidden elements share the first row where both fit on one line.
     - With a font scale over 1.3, once a title or value no longer fits on one line, every tile takes a whole row.
@@ -243,13 +243,13 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     with a shadow.
   - Screen readers hear the title as it opens, and as a heading.
   - Each option applies at once and is remembered in `SessionPrefs`. A whole tile is one control: accessibility services
-    hear Dark mode and Pull to refresh as a switch with its state, Site layout and Ad blocking as a drop-down list with its
-    value, and Hidden elements as a button, which ends in a chevron. The Zoom tile has its title, then Zoom out, the zoom in percent
+    hear Dark mode and Pull to refresh as a switch with its state, Site layout as a drop-down list with its
+    value, Ad blocking as a button with its value as the state, which is heard as it changes, and Hidden elements as a button, which ends in a chevron. The Zoom tile has its title, then Zoom out, the zoom in percent
     ("125%", on one line) and Zoom in, the buttons round and tonal, each a 48 dp target with a
     tooltip; the percentage resets to 100 % ("Reset to 100%") and is a polite live region, and a
     button that can't zoom further is disabled.
   - A hint makes it known: once per app, after its first page loads, an Info message (T3.5) says
-    "Right-click or long-press for app settings".
+    "Right-click or long-press for Quick Settings".
     It stays until its Dismiss, App options opened any other way, or Hide element (T5.10) chosen from the
     menu it names; then it never shows again in that app (kept in `SessionPrefs`, which a new build
     keeps). Apps built before it show it once too.
@@ -328,8 +328,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     (docs/SHRIMPL_SPEC.md R11.9) and a rebuild keeps it. Live settings carry it back; an answer
     without it, from an older Shrimpl, leaves the app's own list and its choice in place.
 - T5.11 Hidden elements: what Hide element hid, oldest first, in a sheet or dialog of its own that takes the place of App
-  options (T5.8), in the same form, titled "Hidden elements". It is at most two thirds of the window tall, so the page stays in view however long the list is; in a
-  window shorter than 480 dp it may fill it. Closing it goes to the page, not to App options.
+  options (T5.8), in the same form, titled "Hidden elements". It is exactly as large as App options in the same window, however
+  many elements there are, so nothing moves as one takes the other's place; a longer list scrolls. Closing it goes to the page, not to App options.
   - Each row is an item as on Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3), with the element's label, on at most two lines, and an X, a 48 dp icon
     button with the tooltip "Show again", which shows the element again and which screen readers
     hear as "Show again:" and the label. Changes apply to the page showing at once, without a

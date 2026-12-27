@@ -388,7 +388,7 @@ class InterruptedBuildTest {
         val failing = controller(app.container)
         failing.start(BuildOrder.create(new), FakeInstaller { InstallResult.Failure("No space", methodUnavailable = true) })
         settle("the build to fail") { failing.state.value is BuildState.Failed }
-        settle("the failure to be written down") { files().size == 1 && "FAILED" in text() }
+        settle("the failure to be written down") { files().size == 1 && file().isFile && "FAILED" in text() }
         val (again, state) = shown()
         assertEquals(BuildState.Failed("No space", offerSystemInstaller = true, name = "New"), state)
         again.retry()
@@ -711,7 +711,7 @@ class InterruptedBuildTest {
         try {
             val build = controller(app.container)
             build.start(BuildOrder.create(new))
-            settle("the session to be written down") { files().size == 1 && "\"session\":" in text() }
+            settle("the session to be written down") { files().size == 1 && file().isFile && "\"session\":" in text() }
             assertTrue(text(), "\"session\":${installer.mySessions.last().sessionId}" in text())
             // Robolectric answers every install with a failure, which would otherwise reach the next test's session.
             settle("the build to end") { build.state.value is BuildState.Failed }

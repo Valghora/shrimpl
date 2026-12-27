@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.webapp
 
+import android.view.WindowInsets
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -122,6 +123,13 @@ class ContextMenuTest {
                 driver.longPress("#$id")
                 driver.awaitJs("window.__press.length > 0", "an answer for $id", 5_000)
                 assertEquals(id, "TEXT", driver.js("[...new Set(window.__press)].join()"))
+                // The press opens the keyboard, which makes the page shorter; WebView drops a press that this comes during.
+                awaitUntil("the keyboard", 10_000) {
+                    var shown = false
+                    scenario.onActivity { shown = it.window.decorView.rootWindowInsets.isVisible(WindowInsets.Type.ime()) }
+                    shown
+                }
+                Thread.sleep(1_000)
             }
         }
     }
