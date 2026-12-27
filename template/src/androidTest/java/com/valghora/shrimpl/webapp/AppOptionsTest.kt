@@ -81,10 +81,11 @@ class AppOptionsTest {
 
     /** Picks [label] from the menu of the row named [title], and waits for the row to say it. */
     private fun pickFromMenu(title: String, label: String) {
-        menuRow(title).click()
+        // Read first: while the menu is open, UiAutomator sees nothing but it.
+        val tileTop = menuRow(title).run { visibleBounds.top.also { click() } }
         // Other tiles may say the same word, such as Off.
         val menu = requireNotNull(device.wait(Until.findObject(By.clazz(android.widget.ListView::class.java)), 10_000)) { "$title opened no menu" }
-        assertTrue("the menu isn't over its tile", menu.visibleBounds.bottom <= menuRow(title).visibleBounds.top)
+        assertTrue("the menu isn't over its tile", menu.visibleBounds.bottom <= tileTop)
         requireNotNull(menu.findObject(By.text(label))) { "the menu has no $label" }.click()
         awaitUntil("$title to show $label", 10_000) { menuRow(title).contentDescription == "$title, $label" }
     }
