@@ -84,9 +84,14 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
 ## Tests
 
 - Shrimpl's Compose screens: Robolectric in `shrimpl/src/test` (layout at the testing-setup skill's
-  nine window sizes, what a state shows, simple interactions, state surviving recreation). With every
-  change, look for behavior worth a new test and add it where it makes sense; a layout or state bug
-  found on a device gets a test that would have caught it.
+  nine window sizes, what a state shows, simple interactions, state surviving recreation).
+- Add a test when a change could break in a way no test would notice; a bug, on a device or in a review, gets a test that
+  would have caught it. Before adding one, name the mistake it catches and look for a test that already catches it:
+  extend that one if the setup is the same.
+- A size, color or text that a script checks gets no test of its own. Sheet and popup, light and dark, and window widths
+  get a test each only where the code differs. A test that takes more than 3 seconds says why.
+- See a test fail on the broken app code when it guards a fixed bug or replaces another test; other tests don't need that.
+- A test that fails without a cause in the app is fixed or reported the first time, not only run again.
 - The template's WebView and bridges, and real installs: emulator tests. A change to them adds or
   updates one. What the emulator can't do (hinges, Shevery and Root, TalkBack, how it looks) is named
   in `docs/TESTING.md`; how a screen looks and feels, and what needs hardware, is confirmed on the
@@ -122,8 +127,20 @@ is one `docs/BUILD_NOTES.md` allows. `check_design_values.py` fails when a size 
 `docs/DESIGN.md` lists as not followed yet is. `check_docs.py` fails when a page, sheet, popup, dialog or menu has no row in
 `docs/DESIGN.md`. A new one gets its row, or its value, only after the skill's "When nothing here fits".
 There is no emulator in cloud agent containers (no KVM, and ARM images can't run on an x86 host).
-Instrumented tests run in CI, in the Emulator workflow, which takes 30 to 45 minutes and doesn't run on
-pushes; it is required only before a merge into `main`.
+Instrumented tests run in CI, in the Emulator workflow, which doesn't run on pushes.
+
+### When to run what
+
+| When | Run |
+|---|---|
+| Each commit | Only the tests of the code it changes (`--tests`), and the compile of what uses it |
+| A finished feature, or an APK for the owner | Verify once, and the emulator classes that cover the change (`docs/TESTING.md`) |
+| A merge into `develop` | The Android workflow; the F-Droid workflow if Gradle files, dependencies or its recipe changed |
+| The end of a phase of a plan | The whole Emulator suite once, and one outside review |
+| A release | Everything, as `docs/RELEASING.md` says |
+
+Carry on with the next work while a workflow runs, and stop only if it fails. Don't run a check again on files it has
+already passed on.
 
 ## Workflow
 

@@ -8,12 +8,12 @@ commit. Toolchain versions and platform findings are in [BUILD_NOTES.md](BUILD_N
 
 | Layer | Where it runs | When | What it is good at |
 |---|---|---|---|
-| `:core` and `:core-apk` unit tests (JUnit, JaCoCo, 95 % line coverage) | JVM, in CI and the cloud container | before a merge (by hand) | Pure logic: profiles, the manifest patcher and web app builder (against the real template APK), discovery rules, icons, the page download, file access, share and camera-choice protocols |
-| Shrimpl Robolectric tests (`shrimpl/src/test`, and per flavor `testStandard`, `testPlay`) | JVM, in CI and the cloud container | before a merge (by hand) | Compose layout at the nine window sizes, what a state shows, simple interactions, state surviving recreation |
-| `:apk-builder` Robolectric tests (`apk-builder/src/test`) | JVM, in CI and the cloud container | before a merge (by hand) | The system installer's answers, late ones and none, and the copy of the bundled template. Whole builds run in Shrimpl's tests, which have a keystore (`FakeKeystore`) and the records |
-| Template unit tests (`template/src/test`) | JVM | before a merge (by hand) | The profile asset, the check of the builder's certificate, and the spring of the page slide |
-| Static checks | CI | before a merge (by hand) | Lint (0 errors), no native code (R0), 16 KB page alignment, shellcheck on the scripts (`scripts/check_rules.sh`), and the comment and document checks (`scripts/check_comments.sh`, `scripts/check_docs.py`): references resolve and every requirement is traced |
-| **Emulator tests** (`src/androidTest` in `:template` and `:shrimpl`) | A real Android 37 system image (x86_64, KVM) in the Emulator workflow | by hand, on `develop` before a merge into `main` (R12.5) | What only a real system does: the real WebView and its bridges, real installs, real accessibility checks, real window manager |
+| `:core` and `:core-apk` unit tests (JUnit, JaCoCo, 95 % line coverage) | JVM, in CI and the cloud container | AGENTS.md, "When to run what" | Pure logic: profiles, the manifest patcher and web app builder (against the real template APK), discovery rules, icons, the page download, file access, share and camera-choice protocols |
+| Shrimpl Robolectric tests (`shrimpl/src/test`, and per flavor `testStandard`, `testPlay`) | JVM, in CI and the cloud container | AGENTS.md, "When to run what" | Compose layout at the nine window sizes, what a state shows, simple interactions, state surviving recreation |
+| `:apk-builder` Robolectric tests (`apk-builder/src/test`) | JVM, in CI and the cloud container | AGENTS.md, "When to run what" | The system installer's answers, late ones and none, and the copy of the bundled template. Whole builds run in Shrimpl's tests, which have a keystore (`FakeKeystore`) and the records |
+| Template unit tests (`template/src/test`) | JVM | AGENTS.md, "When to run what" | The profile asset, the check of the builder's certificate, and the spring of the page slide |
+| Static checks | CI | AGENTS.md, "When to run what" | Lint (0 errors), no native code (R0), 16 KB page alignment, shellcheck on the scripts (`scripts/check_rules.sh`), and the comment and document checks (`scripts/check_comments.sh`, `scripts/check_docs.py`): references resolve and every requirement is traced |
+| **Emulator tests** (`src/androidTest` in `:template` and `:shrimpl`) | A real Android 37 system image (x86_64, KVM) in the Emulator workflow | by hand (AGENTS.md, "When to run what") | What only a real system does: the real WebView and its bridges, real installs, real accessibility checks, real window manager |
 | The owner's devices | A Dell XPS Googlebook and others | when the owner tries a build | Everything in the last section |
 
 Robolectric runs in the cloud container; the emulator can't (no KVM), so it runs on GitHub's runners
@@ -27,11 +27,12 @@ is confirmed on the owner's devices.
 ## The Emulator workflow
 
 `.github/workflows/emulator.yml` runs by hand only (`workflow_dispatch`); when to run it and what a
-merge needs are in AGENTS.md. It builds the APKs and test APKs, stops Gradle, boots the emulator
+merge needs are in AGENTS.md ("When to run what"). A full run is divided over three emulators at once, each on a machine
+of its own: the web apps' tests in two halves (`numShards`), and Shrimpl's with what a full run adds. Each builds the APKs and test APKs, stops Gradle, boots the emulator
 (`scripts/start_emulator.sh`), runs `connectedDebugAndroidTest` for both modules
 (`scripts/run_instrumented_tests.sh`), then, in a full run, ends Shrimpl's process while Android asks about an install
 (`scripts/test_ended_builds.py`), installs and launches the minified standard
-and Play releases, signed with the debug key (`scripts/smoke_release.sh`), and uploads `instrumented-results`, kept for one day
+and Play releases, signed with the debug key (`scripts/smoke_release.sh`), and uploads `instrumented-results-<part>`, kept for one day
 (`scripts/collect_emulator_artifacts.sh`): the JUnit XML, `emulator-out/tests-logcat.txt` (the device's log
 as the tests ended: the only word on why a run died before its first test), `emulator-out/logcat.txt` (from the
 launch of the releases on, in a full run), a screenshot, the UI hierarchy, and what failed tests saved (`emulator-out/evidence/`, and in logcat under the tag
@@ -61,7 +62,7 @@ Writing an emulator test:
   leftover task, and a reused task keeps its windowing mode.
 - **Trying a new test.** Dispatch the Emulator workflow with `-f "inputs[tests]=module:class"` (for
   example `shrimpl:com.valghora.shrimpl.WindowSnappingTest`) to run only that class, in about half the
-  time, or `ended-builds` for the test below, five times over. A merge still needs a run of the whole suite.
+  time, or `ended-builds` for the test below, five times over. A merge into `main` still needs a run of the whole suite.
 - **Ending Shrimpl's process.** An instrumented test runs in the process it would end, so `scripts/test_ended_builds.py`
   drives the debug build from outside, with adb. It ends the process with `run-as <package> kill -9 <pid>`, as Android
   does when it needs memory. Force stop isn't the same: it also stops the app's receivers and closes its question. It fails
@@ -115,8 +116,8 @@ Why the workflow and the scripts look as they do; each rule fixed a run that wen
 - **Zero tests is not a pass.** Gradle reports success when the instrumentation dies at once
   (`tests="0"`), so `scripts/run_instrumented_tests.sh` reruns a module that reports no tests, alone,
   and fails the job if it still reports none.
-- **One Gradle run, not parallel.** Both modules run in one invocation (a second costs a minute of
-  startup), with `--no-parallel`: run side by side on the one emulator, they uninstall each other's app.
+- **One Gradle run, not parallel.** Where both modules run on one emulator, they run in one invocation (a second costs a
+  minute of startup), with `--no-parallel`: run side by side on the one emulator, they uninstall each other's app.
 - **One activity per test.** AndroidJUnitRunner finishes every open activity after each test, so a test
   class can't share one. The template's tests save the 10 to 20 s of waiting for the start page
   instead: `PageDriver` stops its load and puts the test page in at once.
