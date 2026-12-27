@@ -89,7 +89,7 @@ Under 480 tall all of them are sheets.
 | Messages | bottom, 16 from the edges, at most 600. One that comes while Quick Settings is open shows once it closes | T3.5 | the same |
 | The hint on first start | a message that stays: Info, Dismiss. It comes back after another message took its place | T5.8 | the same |
 | "Shrimpl isn't installed" | under the title Quick Settings, with All settings greyed out | T5.8 | not a window of its own |
-| Right-click menu | at the pointer or finger, Quick Settings last, under a divider | T5.5 | `show` in `ContextMenuPopup.kt` |
+| Right-click menu | at the pointer or finger, Settings last, under a divider | T5.5 | `show` in `ContextMenuPopup.kt` |
 | "Hide this?" bar | bottom, 16 from the edges, at most 600. Smaller and Larger, under them Cancel and Hide | T5.10 | not a window of its own |
 | Questions of the site and permissions | dialogs with an icon before the title | T6.5, T6.24 | `askOverPage` in `MainActivity.kt` |
 | "Continue to 192.168.0.1?" | the same, its icon a shield with an exclamation mark (Material's `gpp_maybe`): Cancel, Continue | T6.25 | the same |
@@ -162,7 +162,7 @@ lags behind the window (Derived).
 All other text follows the skill's `references/wording.md`.
 
 - **"App"** on screen is an app Shrimpl builds (R1.6).
-- **"Quick Settings"** is a web app's own sheet, with both words capitalized: it is a name, as My Apps is. "All settings" there and "Settings" in
+- **"Quick Settings"** is a web app's own sheet, with both words capitalized: it is a name, as My Apps is. The item that opens it in the context menus is "Settings". "All settings" there and "Settings" in
   Shrimpl are other places. Set by the owner.
 - **"Signing key", never "certificate":** the key that signs web apps. A certificate is a website's.
 - **The change log** follows the wording rules too, "select" and few commas included, as Shrimpl shows it after an

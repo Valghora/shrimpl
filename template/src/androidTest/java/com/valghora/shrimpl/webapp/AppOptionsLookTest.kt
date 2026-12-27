@@ -193,7 +193,9 @@ class AppOptionsLookTest {
         val dark = row(R.string.option_dark_mode)
         val pull = row(R.string.option_pull_to_refresh)
         assertEquals("half of what 16 dp each side and 8 dp between leave", (411 - 32 - 8) / 2, dark.width)
-        assertEquals("not beside each other", top(dark), top(pull))
+        assertEquals("Site layout and Pull to refresh aren't beside each other", top(siteLayoutTile), top(pull))
+        assertEquals("Dark mode and Ad blocking aren't beside each other", top(dark), top(row(R.string.option_ad_blocking)))
+        assertTrue("Dark mode isn't under Site layout", top(dark) >= bottom(siteLayoutTile))
         assertEquals("Hidden elements' width", 411 - 32, row(R.string.hidden_elements).width)
         assertEquals("the color of one that is off", color(dark, com.google.android.material.R.attr.colorSurfaceContainerHigh), fill(dark))
         assertEquals("the color of one that is on", color(pull, com.google.android.material.R.attr.colorPrimaryContainer), fill(pull))
@@ -223,7 +225,7 @@ class AppOptionsLookTest {
     fun textTooLargeForTwoColumnsGetsOne() = withOptions(411, 891) { scenario, panel ->
         enlargeText(scenario, panel)
         awaitUntil("one column", 10_000) { find { it.contentDescription?.toString() == string(R.string.option_dark_mode) }?.width == 411 - 32 }
-        assertTrue("Pull to refresh isn't under Dark mode", top(row(R.string.option_pull_to_refresh)) >= bottom(row(R.string.option_dark_mode)))
+        assertTrue("Dark mode isn't under Pull to refresh", top(row(R.string.option_dark_mode)) >= bottom(row(R.string.option_pull_to_refresh)))
     }
 
     @Test

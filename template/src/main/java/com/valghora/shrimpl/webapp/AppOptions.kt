@@ -52,8 +52,6 @@ class AppOptions(private val context: Context, private val app: App) {
     /** The settings, whose last one leaves for [onHiddenElements]. */
     fun all(onHiddenElements: () -> Unit): List<PanelOption> = listOfNotNull(
         OptionZoom(context.getString(R.string.option_zoom), R.drawable.ic_option_zoom, app.zoom, app::zoomBy),
-        OptionSwitch(context.getString(R.string.option_dark_mode), R.drawable.ic_option_dark_mode, profile.darkMode.isOn()) { app.change(LiveChanges(darkMode = DarkMode.of(it))) },
-        OptionSwitch(context.getString(R.string.option_pull_to_refresh), R.drawable.ic_option_pull_to_refresh, app.pullsToRefresh) { app.change(LiveChanges(pullToRefresh = it)) },
         if (app.offersSiteLayout) {
             val icon = if (app.siteLayout == UaMode.DESKTOP) R.drawable.ic_option_desktop else R.drawable.ic_option_mobile
             val labels = listOf(R.string.option_site_layout_desktop, R.string.option_site_layout_mobile).map(context::getString)
@@ -61,6 +59,8 @@ class AppOptions(private val context: Context, private val app: App) {
         } else {
             null
         },
+        OptionSwitch(context.getString(R.string.option_pull_to_refresh), R.drawable.ic_option_pull_to_refresh, app.pullsToRefresh) { app.change(LiveChanges(pullToRefresh = it)) },
+        OptionSwitch(context.getString(R.string.option_dark_mode), R.drawable.ic_option_dark_mode, profile.darkMode.isOn()) { app.change(LiveChanges(darkMode = DarkMode.of(it))) },
         OptionCycle(
             context.getString(R.string.option_ad_blocking), R.drawable.ic_option_ad_blocking,
             listOf(R.string.option_off, R.string.option_ad_blocking_standard, R.string.option_ad_blocking_strict).map(context::getString),

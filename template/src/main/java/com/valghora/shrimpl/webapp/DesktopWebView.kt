@@ -131,7 +131,7 @@ class DesktopWebView @JvmOverloads constructor(
 
     override fun startActionMode(callback: ActionMode.Callback, type: Int): ActionMode? = super.startActionMode(TextMenu(callback), type)
 
-    /** WebView's own text menu, [web], with Quick Settings after its items (T5.5). */
+    /** WebView's own text menu, [web], with Settings after its items (T5.5). */
     private inner class TextMenu(private val web: ActionMode.Callback) : ActionMode.Callback2() {
         override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean =
             web.onCreateActionMode(mode, menu).also {
@@ -161,7 +161,7 @@ class DesktopWebView @JvmOverloads constructor(
         /** Whether it added the item. */
         private fun addSettings(menu: Menu): Boolean {
             if (textMenuSettings == null || menu.findItem(R.id.text_menu_settings) != null) return false
-            menu.add(Menu.NONE, R.id.text_menu_settings, Menu.CATEGORY_SECONDARY, R.string.app_options)
+            menu.add(Menu.NONE, R.id.text_menu_settings, Menu.CATEGORY_SECONDARY, R.string.menu_settings)
             return true
         }
     }

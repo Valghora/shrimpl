@@ -1576,7 +1576,7 @@ class MainActivity : AppCompatActivity() {
         val divided = actions != controller.plainMenuActions()
         val items = actions.map { action ->
             val (icon, label) = when (action) {
-                MenuAction.APP_OPTIONS -> R.drawable.ic_menu_app_options to R.string.app_options
+                MenuAction.APP_OPTIONS -> R.drawable.ic_menu_app_options to R.string.menu_settings
                 MenuAction.COPY_LINK -> R.drawable.ic_menu_copy_link to R.string.menu_copy_link
                 MenuAction.OPEN_LINK -> R.drawable.ic_menu_open_link to R.string.menu_open_link
                 MenuAction.SAVE_IMAGE -> R.drawable.ic_menu_save_image to R.string.menu_save_image

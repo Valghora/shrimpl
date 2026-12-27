@@ -48,6 +48,8 @@
 
     <!-- App options (TEMPLATE_SPEC T5.8), which users see as Quick Settings. The words are those of Shrimpl's edit page. -->
     <string name="app_options">Quick Settings</string>
+    <!-- What opens them in the context menus (TEMPLATE_SPEC T5.5). -->
+    <string name="menu_settings">Settings</string>
     <!-- All settings opens the app's settings in Shrimpl. Without Shrimpl it is off, with the reason under it. -->
     <string name="option_all_settings">All settings</string>
     <string name="option_all_settings_needs">Shrimpl isn\'t installed</string>

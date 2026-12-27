@@ -161,7 +161,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   menu (Shift+F10) and New window when enabled).
 - T5.5 Context menu, always on: no setting turns it off, and a stored profile's old
   `nativeContextMenu` is dropped. Copy link, Open in browser and Save image, per T2d, then Hide
-  element (T5.10), then "Quick Settings" (App options) under the menu's only divider, 1 dp in the outline
+  element (T5.10), then "Settings" (App options) under the menu's only divider, 1 dp in the outline
   variant color. With only Hide element and Settings there is none. Image links copy the anchor's
   href (`requestFocusNodeHref`), not the image URL.
   - Every right-click and long-press opens a menu that has Settings. On anything but a link or an image the
@@ -207,10 +207,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     10 %) and its changes, on top of the zoom.
   - Pinch zoom on touch (built-in controls, no on-screen buttons) magnifies on top of the zoom, until
     the next page or zoom change.
-- T5.8 App options: the few settings worth changing beside the page, which users see as "Quick Settings" wherever they open
-  them (App options is their name in the code and these documents). Everything else about the app is set on its edit page
+- T5.8 App options: the few settings worth changing beside the page, which users see as "Quick Settings", but as
+  "Settings" in the context menus (App options is their name in the code and these documents). Everything else about the app is set on its edit page
   in Shrimpl (docs/SHRIMPL_SPEC.md R3.3), which All settings opens. They are opened by Ctrl+, (once per press, T2c), by
-  "Quick Settings" in the app icon's launcher shortcuts, and last in the context menu (T5.5), whatever is pressed.
+  "Quick Settings" in the app icon's launcher shortcuts, and by "Settings", last in the context menu (T5.5), whatever is pressed.
   - The window's size picks the form, never the device type (`OptionsLayout`; the sizes and their reasons are in
     docs/WINDOW_SIZES.md): a bottom sheet in a window narrower than 600 dp or shorter than 480 dp, and elsewhere a dialog in the
     middle, 560 dp wide or as wide as the window has room for. Either is as tall as its
@@ -229,9 +229,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     sight; only the tiles scroll, fading out at the end while there is more.
   - Its tiles, in order:
     - Zoom (T5.7), which only the app has and Shrimpl never sees, in a row of its own.
-    - Dark mode (T6.21) and Pull to refresh (T5.12), which selecting turns on or off.
     - Site layout, when the profile allows the toggle (T6.11), whose every press takes the other of Desktop and Mobile, with a laptop or a phone as its icon;
-      Ad blocking, whose every press takes the next of Off, Standard (EasyList) and Strict (EasyList and EasyPrivacy, T6.19), then Off again.
+      Pull to refresh (T5.12), which selecting turns on or off.
+    - Dark mode (T6.21), which selecting turns on or off; Ad blocking, whose every press takes the next of Off, Standard (EasyList) and Strict (EasyList and EasyPrivacy, T6.19), then Off again.
     - Hidden elements, which opens their list (T5.11), in a row of its own.
   - Closing: Esc, Back, selecting outside, swiping the sheet down, or Done in the dialog.
   - It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is: on the surface container
