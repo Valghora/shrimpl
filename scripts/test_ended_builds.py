@@ -11,7 +11,7 @@ Force stop would also stop its receivers and close its question.
      before that is closed, and Try again installs the app.
   3. Shrimpl ends right after the user selected Install, and opens again at once: the build ends as installed, and
      nothing says that it failed. An emulator installs within a second, about as long as Shrimpl takes to open, so this
-     rarely shows Shrimpl waiting for the install (InterruptedBuildTest does).
+     rarely shows Shrimpl waiting for the install (InterruptedInstallTest does).
   4. Shrimpl ends while Android asks to uninstall an app for Fix (R11.7), and the user agrees: the build says that the
      app is uninstalled, and Try again installs it.
 
