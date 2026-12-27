@@ -166,7 +166,10 @@ class AppOptionsLookTest {
     private fun container(): View = generateSequence(content()) { it.parent as? View }.first { shape(it) != null }
 
     /** Waits until the sheet has come up. */
-    private fun awaitAtBottom(height: Int) = awaitUntil("the sheet at the bottom", 10_000) { bottom(container()) == height }
+    private fun awaitAtBottom(height: Int) {
+        awaitStill()
+        assertEquals("the sheet's bottom", height, bottom(container()))
+    }
 
     private val mobileLayout get() = row(R.string.option_site_layout, ", ${string(R.string.option_site_layout_mobile)}")
 
