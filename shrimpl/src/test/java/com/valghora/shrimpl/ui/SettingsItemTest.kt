@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
+import com.valghora.shrimpl.BothStores
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.SettingsSection
@@ -25,6 +26,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -36,6 +38,7 @@ import org.robolectric.annotation.Config
  */
 @Config(qualifiers = "w1280dp-h800dp")
 @RunWith(RobolectricTestRunner::class)
+@Category(BothStores::class)
 class SettingsItemTest {
     @get:Rule
     val compose = createComposeRule()

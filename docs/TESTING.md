@@ -153,8 +153,11 @@ Why the workflow and the scripts look as they do; each rule fixed a run that wen
 
 Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test`).
 
-- Both store flavors (R12.8) run them: `testStandardDebugUnitTest` and `testPlayDebugUnitTest` each
-  run `shrimpl/src/test` with their own tests, in `shrimpl/src/testStandard` (Shevery, root and
+- The standard build runs all of them (`testStandardDebugUnitTest`). The Google Play build (R12.8) has the same code but for
+  what `StoreFeatures` adds, so `testPlayDebugUnitTest` runs only the shared tests marked `BothStores`. A test that reaches
+  what differs (install methods, Shrimpl's own updates, the settings of either) gets that mark. Before a release Play runs
+  all of them, with `-Pshrimpl.allPlayTests=true` (docs/RELEASING.md).
+- Each also runs its own tests, in `shrimpl/src/testStandard` (Shevery, root and
   self-update tests, and what the standard build must have) and `shrimpl/src/testPlay` (what the
   Google Play build must not contain: classes, manifest entries, Settings rows).
 

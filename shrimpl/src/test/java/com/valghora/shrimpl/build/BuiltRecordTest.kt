@@ -1,12 +1,13 @@
 package com.valghora.shrimpl.build
 
+import com.valghora.shrimpl.BothStores
+import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.core.DarkMode
-import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.IconOptions
+import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.data.FakeKeystore
-import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.BuildState
@@ -15,12 +16,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
@@ -31,6 +33,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Category(BothStores::class)
 class BuiltRecordTest {
     private val container get() = TestApps.app.container
     private val example get() = container.store.get(TestApps.example.appId)

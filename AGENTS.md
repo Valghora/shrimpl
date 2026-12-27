@@ -61,7 +61,8 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
      Shrimpl's own departures from Material are in `docs/DEVIATIONS.md`.
 3. **No suppressions.** No Kotlin `@Suppress`, no `@SuppressLint` (the single exception:
    `SetJavaScriptEnabled` on the template's `applyWebSettings`), no lint baselines, disabled checks,
-   lowered thresholds, or deleted or weakened tests. Lint reports 0 errors. After three failed fix
+   lowered thresholds. No deleted or weakened tests, except a duplicate the owner approved: the commit names the test
+   that still catches the mistake, and that test was seen failing on it. Lint reports 0 errors. After three failed fix
    attempts, stop and report the log.
 4. **`:core` and `:core-apk` are pure JVM.** No `android.*`, `androidx.*` or `com.google.android.*` imports; line
    coverage of each stays at or above 95 %.

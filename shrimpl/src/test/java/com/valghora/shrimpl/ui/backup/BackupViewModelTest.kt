@@ -6,6 +6,7 @@ import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
+import com.valghora.shrimpl.BothStores
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.records.AppBackup
@@ -14,6 +15,9 @@ import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.SettingsBackup
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.common.Tone
+import java.io.ByteArrayInputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -23,18 +27,17 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import java.io.ByteArrayInputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /**
  * The backup page's state without the page (docs/SHRIMPL_SPEC.md R11.12): writes that fail, answers that come late,
  * apps that need Fix, and Shrimpl's process ending.
  */
 @RunWith(RobolectricTestRunner::class)
+@Category(BothStores::class)
 class BackupViewModelTest {
     private val app get() = TestApps.app
     private val file = Uri.parse("content://documents/backup")

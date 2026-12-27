@@ -2,13 +2,14 @@ package com.valghora.shrimpl.ui.settings
 
 import android.net.Uri
 import android.os.Looper
+import com.valghora.shrimpl.AppContainer
+import com.valghora.shrimpl.BothStores
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.build.SigningKeys
 import com.valghora.shrimpl.data.FakeKeystore
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.Tone
-import com.valghora.shrimpl.AppContainer
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -20,12 +21,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 
 /** What Settings says of saving and restoring the signing key (docs/SHRIMPL_SPEC.md R5.2): a fixed sentence for each. */
 @RunWith(RobolectricTestRunner::class)
+@Category(BothStores::class)
 class SettingsViewModelTest {
     private val app get() = TestApps.app
     private val file = Uri.parse("content://documents/key")
