@@ -775,7 +775,7 @@ class InterruptedBuildTest {
         val container = started()
         val model = InterruptedViewModel(container, page = null)
         model.sheets.opened()
-        settle("the earlier build to be found") { !waiting(container) }
+        settle("what became of the earlier build to be written down") { "FAILED" in text() }
         val build = controller(container)
         build.start(BuildOrder.again(requireNotNull(container.store.get("example"))), backendWith(FakeInstaller { InstallResult.Success }))
         settle("the build to be done") { build.state.value is BuildState.Done }
@@ -876,7 +876,10 @@ class InterruptedBuildTest {
         val failed = files().single()
         fake.allowed = false
         // The build shows its end a moment before it is over, and until then Fix does nothing.
-        settle("Fix to need the permission") { build.fixFailed(); build.state.value == BuildState.NeedsUnknownSources }
+        settle("Fix to need the permission") {
+            if (build.state.value is BuildState.Failed) build.fixFailed()
+            build.state.value == BuildState.NeedsUnknownSources
+        }
         settle("the failed build to go") { files().none { it == failed && !isOver(it) } }
         assertTrue("\"fixing\":true" in text(files().single { it != failed }))
     }

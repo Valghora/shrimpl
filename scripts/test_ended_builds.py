@@ -108,7 +108,13 @@ def pid():
 
 
 def open_shrimpl():
-    shell(f"am start -W -n {SHRIMPL}/com.valghora.shrimpl.MainActivity")
+    """Opens Shrimpl. Android can take a second to notice that a process has ended, and hands a start in that time to the
+    dead one, which opens nothing."""
+    def runs():
+        shell(f"am start -W -n {SHRIMPL}/com.valghora.shrimpl.MainActivity")
+        return pid()
+
+    wait_until("Shrimpl to open", runs)
 
 
 def end_process():
