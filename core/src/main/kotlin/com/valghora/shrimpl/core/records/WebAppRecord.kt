@@ -132,7 +132,7 @@ data class WebAppRecord(
     val icon: IconRecord,
     /** Every icon option; null in records saved before options existed (see [iconOptions]). */
     val icons: IconOptions? = null,
-    /** The build installed last; the next build is [nextBuildNumber]. */
+    /** The build installed last; the next build's is [nextBuildNumber]. */
     val buildNumber: Int,
     /** The template version that build used (R11.4). */
     val templateVersion: Int,
@@ -157,7 +157,6 @@ data class WebAppRecord(
 ) {
     val appId: String get() = profile.appId
     val packageName: String get() = WebAppApk.packageNameFor(profile.appId)
-    val nextBuildNumber: Int get() = nextBuildNumber(this, installed = null)
 
     /** The icon options, upgraded from [icon] for older records. */
     val iconOptions: IconOptions get() = icons ?: IconOptions.legacy(icon, profile.name)

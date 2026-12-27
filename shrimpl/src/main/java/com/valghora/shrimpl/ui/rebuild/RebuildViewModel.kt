@@ -5,7 +5,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.core.backend.SavedWork
-import com.valghora.shrimpl.ui.interrupted.SavedImages
+import com.valghora.shrimpl.build.SavedImages
+import com.valghora.shrimpl.ui.interrupted.AskingPage
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.BuildOrder
@@ -20,9 +21,11 @@ import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.ui.common.Tone
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -32,16 +35,22 @@ import kotlinx.coroutines.launch
  * the app with the changes that waited there. They reach the app's record only once the rebuild is
  * installed, so turned down or failed, the app still holds them. The page asked for is in [saved], so it
  * outlives Shrimpl's process, and then shows how the build ended ([goesOn]), or asks again when there was none.
+ * Until that is known ([looked]) it shows nothing: a rebuild chosen meanwhile would show in two places.
  */
-class RebuildViewModel(private val container: AppContainer, private val saved: SavedStateHandle) : ViewModel() {
+class RebuildViewModel(private val container: AppContainer, private val saved: SavedStateHandle) : ViewModel(), AskingPage {
     val build = BuildController(container, viewModelScope)
 
     private val asked = saved.getStateFlow<String?>(KEY_APP, null)
 
+    /** The page outlived Shrimpl's process, and what became of its build isn't known yet. */
+    private val looking = MutableStateFlow(asked.value != null)
+
     /** What the page shows; null while it is closed. */
-    val state: StateFlow<BuildState?> = combine(asked, build.state) { appId, building ->
-        building ?: appId?.let(container.store::get)?.let { BuildState.Confirming(it.profile.name) }
+    val state: StateFlow<BuildState?> = combine(asked, build.state, looking) { appId, building, looking ->
+        building ?: if (looking) null else question(appId)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private fun question(appId: String?) = appId?.let(container.store::get)?.let { BuildState.Confirming(it.profile.name) }
 
     private val _left = Channel<Unit>(Channel.CONFLATED)
 
@@ -69,16 +78,23 @@ class RebuildViewModel(private val container: AppContainer, private val saved: S
     fun open(appId: String, changes: RebuildChanges) {
         if (build.state.value is BuildState.Running) return
         build.dismiss()
+        // The app asks anew: what became of an earlier build shows once the page is closed.
+        looking.value = false
         saved[KEY_CHANGES] = changes.encode()
         saved[KEY_APP] = appId
     }
 
-    /**
-     * Shows how [work], which Shrimpl's end interrupted (R11.13), ended, if it is the rebuild this page was opened for;
-     * whether it is. The page outlived that process ([saved]).
-     */
-    fun goesOn(work: SavedWork, images: SavedImages): Boolean =
-        work.alone && work.apps.single().appId == asked.value && build.restore(work, images)
+    override fun asked(work: SavedWork) = looking.value && work.alone && work.apps.single().appId == asked.value
+
+    override fun goesOn(work: SavedWork, images: SavedImages): Boolean = build.restore(work, images)
+
+    override fun looked() {
+        looking.value = false
+    }
+
+    override suspend fun closed() {
+        combine(asked, build.state) { appId, building -> building ?: question(appId) }.first { it == null }
+    }
 
     /** Rebuild was selected: builds the app with the changes. */
     fun confirm() {

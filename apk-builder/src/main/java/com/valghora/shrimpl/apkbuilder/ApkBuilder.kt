@@ -24,6 +24,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
@@ -64,7 +67,7 @@ class ApkBuilder(
     private suspend fun one(work: BackendWork, i: Int, installer: Installer, owner: BuilderIdentity?, observer: WorkObserver): AppResult? = try {
         val app = work.apps[i]
         observer.next(i)?.let { contents ->
-            val removed = if (app.removeFirst) remove(app.packageName, installer) else InstallResult.Success
+            val removed = if (app.removeFirst) remove(app.packageName, installer, work.id) else InstallResult.Success
             currentCoroutineContext().ensureActive()
             if (app.removeFirst && removed == InstallResult.Success) observer.removed(i)
             when {
@@ -72,7 +75,7 @@ class ApkBuilder(
                 removed == InstallResult.NeedsUnknownSources -> AppResult.NeedsPermission
                 // Turned down, the app stays as it was; cancelled too late to keep it, it is gone.
                 removed == InstallResult.Cancelled || work.id in stopping -> AppResult.Cancelled
-                else -> build(contents, installer, owner) { observer.building(i, it) }
+                else -> build(contents, installer, owner, work.id) { observer.building(i, it) }
             }
         }
     } catch (e: BuildCancelledException) {
@@ -94,10 +97,10 @@ class ApkBuilder(
      * The install's permission comes first: asked for only once the app is uninstalled, one that isn't given would
      * leave it so.
      */
-    private suspend fun remove(packageName: String, installer: Installer): InstallResult = when {
+    private suspend fun remove(packageName: String, installer: Installer, work: String): InstallResult = when {
         !withContext(Dispatchers.IO) { isInstalled(packageName) } -> InstallResult.Success
         installer.needsUnknownSources() -> InstallResult.NeedsUnknownSources
-        else -> installer.uninstall(packageName)
+        else -> installer.uninstall(packageName, work)
     }
 
     private fun isInstalled(packageName: String): Boolean = try {
@@ -108,7 +111,7 @@ class ApkBuilder(
     }
 
     /** Builds and installs one app, reporting each stage (R8.6); the built APK is deleted either way. */
-    private suspend fun build(contents: AppContents, installer: Installer, owner: BuilderIdentity?, onStage: (BuildStage) -> Unit): AppResult {
+    private suspend fun build(contents: AppContents, installer: Installer, owner: BuilderIdentity?, work: String, onStage: (BuildStage) -> Unit): AppResult {
         val stages = StagePacer(onStage)
         val output = File(context.cacheDir, "builds/${contents.profile.appId}-${contents.buildNumber}.apk")
         try {
@@ -138,7 +141,7 @@ class ApkBuilder(
             }
 
             stages.next(BuildStage.INSTALLING)
-            return when (val result = installer.install(built.apk)) {
+            return when (val result = installer.install(built.apk, work)) {
                 InstallResult.Success -> AppResult.Installed(template.version, built.signerFingerprint)
                 InstallResult.NeedsUnknownSources -> AppResult.NeedsPermission
                 InstallResult.Cancelled -> AppResult.Cancelled
@@ -149,14 +152,25 @@ class ApkBuilder(
         }
     }
 
+    /** The install or uninstall of the work [workId] that Android asks the user about, if any (R6.5). */
+    private fun question(workId: String): Question? = session.questions.value.firstOrNull { it.work == workId }
+
+    /** Whether Android asks the user about the work [workId] now. */
+    fun asking(workId: String): Flow<Boolean> = session.questions.map { questions -> questions.any { it.work == workId } }.distinctUntilChanged()
+
+    /** Brings back Android's question about the work [workId]. */
+    fun showQuestion(workId: String) {
+        question(workId)?.let(session::show)
+    }
+
     /**
-     * Cancels the install or uninstall of the work [workId] that Android asks the user about (R6.5): Android's answer
-     * still counts, and the work ends after it. False when Android asks nothing: cancelling [run]'s coroutine ends it.
+     * Cancels the install or uninstall of the work [workId] that Android asks the user about: Android's answer still
+     * counts, and the work ends after it. False when Android asks nothing: cancelling [run]'s coroutine ends it.
      */
     fun cancel(workId: String): Boolean {
-        if (session.confirmation.value == null) return false
+        val question = question(workId) ?: return false
         stopping += workId
-        session.cancelConfirmation()
+        session.cancel(question)
         return true
     }
 }

@@ -80,7 +80,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     // Shevery can be checked without a prompt, so a permission granted earlier shows as Success.
     private val access = installMethods.associateWith { method ->
-        MutableStateFlow(if (container.installers.of(method).grantedWithoutAsking()) Access.GRANTED else Access.NOT_REQUESTED)
+        MutableStateFlow(if (container.installers.isGranted(method)) Access.GRANTED else Access.NOT_REQUESTED)
     }
 
     /** Where [method]'s access request stands; only for a method in [installMethods]. */
@@ -157,7 +157,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         if (method == InstallMethod.SESSION) return
         viewModelScope.launch {
             state.value = Access.REQUESTING
-            state.value = if (container.installers.of(method).requestAccess()) Access.GRANTED else Access.FAILED
+            state.value = if (container.installers.requestAccess(method)) Access.GRANTED else Access.FAILED
         }
     }
 

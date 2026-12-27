@@ -1,8 +1,11 @@
 package com.valghora.shrimpl.build
 
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.backend.Backend
@@ -25,6 +28,7 @@ import com.valghora.shrimpl.ui.rebuild.RebuildViewModel
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +40,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,8 +62,10 @@ class InterruptedBuildTest {
     private val packages get() = shadowOf(app.packageManager)
 
     /** Shrimpl's backend, which does [steps] and then nothing any more. */
-    private class Ending(real: Backend, private val steps: suspend (WorkObserver) -> Unit) : Backend by real {
+    private class Ending(real: Backend, private val cancels: Boolean = false, private val steps: suspend (WorkObserver) -> Unit) : Backend by real {
         val ended = CompletableDeferred<Unit>()
+
+        override fun cancel(workId: String) = cancels
 
         override suspend fun run(work: BackendWork, observer: WorkObserver) {
             steps(observer)
@@ -74,7 +81,7 @@ class InterruptedBuildTest {
 
     /** Shrimpl's process ends once the builds of [orders] have come as far as [steps]. */
     private fun ends(orders: List<BuildOrder>, fix: Boolean = false, steps: suspend (WorkObserver) -> Unit) {
-        val backend = Ending(app.container.backends.included, steps)
+        val backend = Ending(app.container.backends.included, steps = steps)
         val build = controller(app.container)
         if (fix) build.startFix(orders, backend) else build.startAll(orders, backend)
         runBlocking { withTimeout(LIMIT_MS) { backend.ended.await() } }
@@ -93,15 +100,33 @@ class InterruptedBuildTest {
         }
     }
 
-    /** What Shrimpl's next process shows of the builds, with the controller that shows it; null once all are known to be done. */
+    /** What Shrimpl shows of the builds as a window opens, in its next process unless [container] says else; null when nothing is left to show. */
     private fun shown(container: AppContainer = started()): Pair<BuildController, BuildState?> {
-        val model = InterruptedViewModel(container) { _, _ -> false }
-        settle("the interrupted build to show") { model.build.state.value != null || files().isEmpty() }
+        val model = InterruptedViewModel(container, page = null)
+        settle("the interrupted build to show") { model.build.state.value != null || model.showing.isCompleted }
         return model.build to model.build.state.value
+    }
+
+    /** The user closes the end that [build] shows. A next process starts only once this one has written that down, as there is one at a time. */
+    private fun close(build: BuildController) {
+        build.dismiss()
+        settle("the end to be closed") { build.state.value == null && files().all(::isOver) }
+    }
+
+    /** Whether the user has closed the end of the run [id], which is also deleted for that, maybe right now. */
+    private fun isOver(id: String) = runCatching { "\"over\":true" in text(id) }.getOrDefault(true)
+
+    /** Whether a build waits for a window of [container]'s process to show it. */
+    private fun waiting(container: AppContainer): Boolean {
+        var any = false
+        runBlocking { container.work.interrupted(Job()) { any = true; false } }
+        return any
     }
 
     /** The builds that are written down. */
     private fun files() = File(app.noBackupFilesDir, "work").list().orEmpty().toList()
+
+    private fun text(id: String = files().single()) = File(app.noBackupFilesDir, "work/$id/work.json").readText()
 
     private fun keystore(test: () -> Unit) = FakeKeystore.use {
         TestApps.save()
@@ -134,8 +159,7 @@ class InterruptedBuildTest {
             val (build, state) = shown()
             assertEquals("step $i", BuildState.Failed(null, name = "New", interrupted = true), state)
             assertNull("step $i", app.container.store.get("newapp"))
-            build.dismiss()
-            settle("step $i to be forgotten") { build.state.value == null }
+            close(build)
         }
     }
 
@@ -143,8 +167,8 @@ class InterruptedBuildTest {
     fun tryAgainBuildsANewAppAsItWas() = keystore {
         ends(listOf(BuildOrder.create(new))) { it.next(0) }
         val container = started()
-        val work = runBlocking { container.work.interrupted() }.single()
-        val images = runBlocking { container.work.imagesOf(work.id, "newapp") }
+        val work = requireNotNull(runBlocking { container.work.interrupted(Job()) })
+        val images = runBlocking { container.work.imagesOf(work) }.getValue("newapp")
         assertArrayEquals(picture, images["icon-image"])
         val order = requireNotNull(BuildOrder.resume(work.apps.single(), images, listed = null))
         val request = order.from(null)
@@ -190,7 +214,7 @@ class InterruptedBuildTest {
         ends(listOf(camera(TestApps.example))) { it.next(0) }
         val container = started()
         runBlocking { container.store.update("example") { it.copy(profile = it.profile.copy(darkMode = DarkMode.DARK)) } }
-        val work = runBlocking { container.work.interrupted() }.single()
+        val work = requireNotNull(runBlocking { container.work.interrupted(Job()) })
         val now = requireNotNull(container.store.get("example"))
         val request = requireNotNull(BuildOrder.resume(work.apps.single(), emptyMap(), now)).from(now)
         assertEquals(now.profile.copy(allowCamera = true), request.profile)
@@ -203,7 +227,7 @@ class InterruptedBuildTest {
         ends(order, fix = true) { it.next(0) }
         shown().let { (build, state) ->
             assertEquals(BuildState.Failed(null, name = "Example", interrupted = true), state)
-            build.dismiss()
+            close(build)
         }
         ends(order, fix = true) {
             it.next(0)
@@ -211,7 +235,7 @@ class InterruptedBuildTest {
         }
         shown().let { (build, state) ->
             assertEquals("before it heard", BuildState.Failed(null, uninstalled = true, name = "Example", interrupted = true), state)
-            build.dismiss()
+            close(build)
         }
         ends(order, fix = true) {
             it.next(0)
@@ -258,6 +282,18 @@ class InterruptedBuildTest {
         assertNull(shown().second)
     }
 
+    /** R6.5: a process that ends before Android's last word on a cancelled install makes no failure of it. */
+    @Test
+    fun aBuildThatIsBeingCancelledDoesntComeBack() = keystore {
+        val ending = Ending(app.container.backends.included, cancels = true) { it.next(0) }
+        val build = controller(app.container)
+        build.start(BuildOrder.create(new), ending)
+        runBlocking { withTimeout(LIMIT_MS) { ending.ended.await() } }
+        build.cancel()
+        settle("the cancel to be written down") { "CANCELLED" in text() }
+        assertNull(shown().second)
+    }
+
     /** Two builds of an app can have one number, so what an earlier process left is worth nothing once it is built again. */
     @Test
     fun aLaterBuildReplacesWhatWasLeft() = keystore {
@@ -287,10 +323,225 @@ class InterruptedBuildTest {
         val container = AppContainer(app)
         val saved = SavedStateHandle(mapOf("rebuild_app" to "example", "rebuild_changes" to RebuildChanges(allowCamera = true).encode()))
         val page = RebuildViewModel(container, saved)
-        val others = InterruptedViewModel(container, page::goesOn)
+        val others = InterruptedViewModel(container, page)
         settle("the page to say that it is done") { page.state.value is BuildState.Done }
         assertNull(others.build.state.value)
         assertEquals(true, container.store.get("example")?.profile?.allowCamera)
+    }
+
+    /** R11.11: what became of a rebuild isn't known at once, and the page asks only when there was none. */
+    @Test
+    fun theRebuildPageDoesntAskBeforeItKnows() = keystore {
+        val container = AppContainer(app)
+        val page = RebuildViewModel(container, SavedStateHandle(mapOf("rebuild_app" to "example", "rebuild_changes" to RebuildChanges(allowCamera = true).encode())))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNull(page.state.value)
+        InterruptedViewModel(container, page)
+        settle("the page to ask") { page.state.value is BuildState.Confirming }
+    }
+
+    /** R11.11: an app that asks anew is asked about, and its earlier build shows only once the page is closed. */
+    @Test
+    fun anEarlierBuildWaitsForTheRebuildPage() = keystore {
+        ends(listOf(camera(TestApps.example))) { it.next(0) }
+        val container = started()
+        val page = RebuildViewModel(container, SavedStateHandle())
+        page.open("example", RebuildChanges(allowMicrophone = true))
+        val others = InterruptedViewModel(container, page)
+        settle("the page to ask") { page.state.value is BuildState.Confirming }
+        repeat(20) {
+            shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.MILLISECONDS)
+            Thread.sleep(10)
+        }
+        assertNull(others.build.state.value)
+        page.actions.cancel()
+        settle("the earlier build to show") { others.build.state.value != null }
+    }
+
+    /** The user hasn't closed what came of the build, so it shows again however often Shrimpl ends, also when it simply failed. */
+    @Test
+    fun aBuildsEndShowsUntilItIsClosed() = keystore {
+        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        val interrupted = BuildState.Failed(null, name = "New", interrupted = true)
+        repeat(3) { assertEquals("time ${it + 1}", interrupted, shown().second) }
+        val (build, _) = shown()
+        close(build)
+        assertNull(shown().second)
+
+        val failing = controller(app.container)
+        failing.start(BuildOrder.create(new), FakeInstaller { InstallResult.Failure("No space", methodUnavailable = true) })
+        settle("the build to fail") { failing.state.value is BuildState.Failed }
+        settle("the failure to be written down") { files().size == 1 && "FAILED" in text() }
+        val (again, state) = shown()
+        assertEquals(BuildState.Failed("No space", offerSystemInstaller = true, name = "New"), state)
+        again.retry()
+        settle("the build to go on") { again.state.value == BuildState.NeedsUnknownSources }
+    }
+
+    /** R2.4: a list whose end wasn't closed comes back as it was. */
+    @Test
+    fun aListsEndShowsUntilItIsClosed() = keystore {
+        val build = controller(app.container)
+        build.startAll(listOf(TestApps.example, TestApps.squoosh).map { BuildOrder.again(listed(it)) }, FakeInstaller { apk ->
+            if (apk.startsWith("example")) InstallResult.Failure("No space") else InstallResult.Success
+        })
+        settle("the builds to end") { build.state.value is BuildState.BatchDone }
+        val ended = build.state.value
+        settle("the end to be written down") { "FAILED" in text() && "DONE" in text() }
+        assertEquals(ended, shown().second)
+    }
+
+    /** The window was closed while Android asked: the next one says so, also in the same process, and whether Fix had uninstalled the app. */
+    @Test
+    fun aBuildWhoseWindowIsClosedShowsInTheNext() = keystore {
+        val order = listOf(BuildOrder.again(listed(TestApps.example)))
+        for (fix in listOf(false, true)) {
+            TestApps.install(listed(TestApps.example))
+            val window = CoroutineScope(Dispatchers.Default + Job())
+            val build = BuildController(app.container, window)
+            val installing = CompletableDeferred<Unit>()
+            val installer = FakeInstaller { installing.complete(Unit); awaitCancellation() }
+            if (fix) build.startFix(order, installer) else build.startAll(order, installer)
+            runBlocking { withTimeout(LIMIT_MS) { installing.await() } }
+            window.cancel()
+            settle("the build to be let go") { waiting(app.container) }
+            val (next, state) = shown(app.container)
+            assertEquals("fix $fix", BuildState.Failed(null, uninstalled = fix, name = "Example", interrupted = true), state)
+            close(next)
+        }
+    }
+
+    /** With several left, a second window shows the next one, and what a window showed as it was closed shows in another. */
+    @Test
+    fun eachWindowShowsAnotherBuild() = keystore {
+        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        ends(listOf(camera(TestApps.example))) { it.next(0) }
+        val container = started()
+        val window = InterruptedViewModel(container, page = null)
+        settle("the first build to show") { window.build.state.value != null }
+        assertEquals("New", (window.build.state.value as BuildState.Failed).name)
+        assertEquals("Example", (shown(container).second as BuildState.Failed).name)
+        assertFalse(waiting(container))
+        window.viewModelScope.cancel()
+        settle("the first build to be let go") { waiting(container) }
+        assertEquals("New", (shown(container).second as BuildState.Failed).name)
+    }
+
+    /** A window that is closed while Android still installs, before it could show anything, leaves the build to the next one. */
+    @Test
+    fun aWindowClosedBeforeItShowsABuildLeavesIt() = keystore {
+        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        val container = started()
+        val screen = Job()
+        requireNotNull(runBlocking { container.work.interrupted(screen) })
+        assertFalse(waiting(container))
+        screen.cancel()
+        settle("the build to be let go") { waiting(container) }
+    }
+
+    /** R11.13: the picture and the settings are there before the app's turn comes. */
+    @Test
+    fun aBuildIsWrittenDownBeforeItsTurn() = keystore {
+        ends(listOf(BuildOrder.create(new))) {}
+        val container = started()
+        val work = requireNotNull(runBlocking { container.work.interrupted(Job()) })
+        assertEquals(new.profile, work.apps.single().build?.profile)
+        assertArrayEquals(picture, runBlocking { container.work.imagesOf(work) }.getValue("newapp")["icon-image"])
+    }
+
+    /** What no build can be made of is deleted rather than kept for good. */
+    @Test
+    fun savedBuildsThatCantBeReadAreDeleted() = keystore {
+        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        val folder = File(app.noBackupFilesDir, "work/${files().single()}")
+        File(folder, "work.json").writeText(text().take(100))
+        File(app.noBackupFilesDir, "work/without").mkdirs()
+        started()
+        assertEquals(emptyList<String>(), files())
+    }
+
+    /** Full storage: Shrimpl still starts, shows what became of the build and builds what is left. */
+    @Test
+    fun fullStorageEndsNothing() = keystore {
+        val thrown = AtomicReference<Throwable>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> thrown.set(e) }
+        try {
+            ends(listOf(BuildOrder.create(new))) { it.next(0) }
+            val id = files().single()
+            // The name Android writes the new file under before it takes the old one's place.
+            File(app.noBackupFilesDir, "work/$id/work.json.new/full").mkdirs()
+            val container = started()
+            val (build, state) = shown(container)
+            assertEquals(BuildState.Failed(null, name = "New", interrupted = true), state)
+            build.dismiss()
+            container.work.release(id, job = null)
+            settle("the end to be closed") { build.state.value == null }
+            Thread.sleep(200)
+            assertNull(thrown.get()?.stackTraceToString(), thrown.get())
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+    }
+
+    /** An app that is installed and can't be saved to the list, as when storage is full, is saved to it later. */
+    @Test
+    fun anInstalledAppWaitsForItsRecord() = keystore {
+        val build = controller(app.container)
+        val installing = CompletableDeferred<Unit>()
+        build.start(BuildOrder.create(new), FakeInstaller { installing.complete(Unit); awaitCancellation() })
+        runBlocking { withTimeout(LIMIT_MS) { installing.await() } }
+        // A file in the place of the app's folder: nothing can be saved there.
+        val blocked = File(app.filesDir, "webapps/newapp").apply { writeText("") }
+        TestApps.installBuild(newRecord, 1)
+        build.cancel()
+        settle("the build to end") { build.state.value == null }
+        settle("the cancel to be written down") { "\"over\":true" in text() }
+        repeat(2) {
+            assertNull(shown().second)
+            assertNull(AppContainer(app).store.get("newapp"))
+        }
+        assertTrue(blocked.delete())
+        assertEquals(new.profile, started().store.get("newapp")?.profile)
+        assertEquals(emptyList<String>(), files())
+    }
+
+    /** R6.1: Shizuku can stop answering while Android goes on, so Android's word that an app is installed counts whenever it comes. */
+    @Test
+    fun anInstallThatFinishesAfterItsFailureIsListed() = keystore {
+        val build = controller(app.container)
+        build.start(BuildOrder.create(new), FakeInstaller { InstallResult.Failure("Shevery stopped", methodUnavailable = true) })
+        settle("the build to fail") { build.state.value is BuildState.Failed }
+        close(build)
+        TestApps.installBuild(newRecord, 1)
+        app.sendBroadcast(Intent(Intent.ACTION_PACKAGE_ADDED, Uri.fromParts("package", newRecord.packageName, null)))
+        settle("the app to be listed") { app.container.store.get("newapp") != null }
+        settle("nothing to be left") { files().isEmpty() }
+    }
+
+    /** R4.6: a backend may ask for an app before the one before it has ended, and neither takes the other's build. */
+    @Test
+    fun appsAskedForTogetherKeepTheirOwnBuilds() = keystore {
+        val signer = listed(TestApps.example).signerFingerprint
+        val orders = listOf(TestApps.example, TestApps.squoosh).map { BuildOrder.again(listed(it)) }
+        ends(orders) {
+            it.next(0)
+            it.next(1)
+            it.ended(0, AppResult.Installed(templateVersion = 1, signer))
+        }
+        assertEquals(2, listed(TestApps.example).buildNumber)
+        assertEquals("not installed", 1, listed(TestApps.squoosh).buildNumber)
+    }
+
+    /** R5.3: the first app Shrimpl made may be one whose build it never saw end. */
+    @Test
+    fun theFirstAppAsksForABackupOfTheKey() = keystore {
+        app.container.settings.backupPromptShown = false
+        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        TestApps.installBuild(newRecord, 1)
+        val model = InterruptedViewModel(started(), page = null)
+        settle("the reminder") { model.backupReminder.showing.value }
+        assertNull(model.build.state.value)
     }
 
     private companion object {

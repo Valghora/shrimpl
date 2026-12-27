@@ -25,11 +25,13 @@ data class SavedWork(
     val alone: Boolean,
     val fixing: Boolean,
     val apps: List<SavedApp>,
-    /** Its end was shown, and it is kept only for an install that was cancelled and can still finish. */
+    /** The user has closed its end, and it is kept only for an install that can still turn out to have finished. */
     val over: Boolean = false,
 ) {
-    /** The work with [change] made to [appId]'s app. */
-    fun with(appId: String, change: (SavedApp) -> SavedApp) = copy(apps = apps.map { if (it.appId == appId) change(it) else it })
+    /** The work with [app] in the place of the entry it has for the same app, or as a new one. */
+    fun with(app: SavedApp) = copy(apps = if (apps.any { it.appId == app.appId }) apps.map { if (it.appId == app.appId) app else it } else apps + app)
+
+    fun without(appId: String) = copy(apps = apps.filter { it.appId != appId })
 
     companion object {
         private val json = Json {
@@ -73,7 +75,11 @@ data class SavedApp(
     /** For [Progress.FAILED]: why, as [AppResult.Failed] says. */
     val why: String? = null,
     val otherKey: Boolean = false,
-    /** What is built, from its turn until the device confirmed how it ended. */
+    val methodUnavailable: Boolean = false,
+    /**
+     * What is built, until it is installed: also after a failure or a cancel, as trying again needs it, and Android can
+     * have installed the app all the same. An app of a list has none before its turn, as its record can change until then.
+     */
     val build: SavedBuild? = null,
 ) {
     @Serializable
@@ -94,11 +100,14 @@ data class SavedBuild(
     /** Empty until the key is there: making it can take seconds, and nothing is installed before. */
     val signerFingerprint: String = "",
 ) {
+    /** Whether it can be installed: nothing is before the key is there. */
+    val canBeInstalled: Boolean get() = signerFingerprint.isNotEmpty()
+
     /**
      * Whether the installed copy, with version code [version] and signed by [signer], is this build. The name and
      * the certificate aren't enough: before an update they match already.
      */
-    fun isInstalled(version: Long, signer: String) = signer.isNotEmpty() && version == buildNumber.toLong() && signer == signerFingerprint
+    fun isInstalled(version: Long, signer: String) = canBeInstalled && version == buildNumber.toLong() && signer == signerFingerprint
 
     /** Whether [listed], the app's record now, is from before this build, so it still has to be told of it. */
     fun isNews(listed: WebAppRecord?) = listed == null || listed.buildNumber < buildNumber

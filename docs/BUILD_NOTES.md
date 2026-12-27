@@ -96,7 +96,14 @@ verification metadata ("Dependency verification").
   without the permission.
 - **Android's install question stays after its session (2026-12-26).** Abandoning a session leaves its question open. The next
   one started with `FLAG_ACTIVITY_NEW_TASK` only brings that old one to the front, as the two intents differ in their extras
-  alone, and Install on it does nothing (Android 17 emulator). `FLAG_ACTIVITY_CLEAR_TASK` replaces it.
+  alone, and Install on it does nothing (Android 17 emulator). `FLAG_ACTIVITY_CLEAR_TASK` replaces it. Android's source has
+  the same task for every such question, whichever app asked, so that flag closes another app's open question too, without
+  an answer to it.
+- **An install session is active while Android works on it (2026-12-27, from the source of Android 16).** A committed session
+  becomes inactive when Android asks the user, and active again once the user has agreed, which is the only sign of it: the
+  app hears nothing until the install has ended. Abandoning a session in that time stops one that is still being verified,
+  so `SessionInstaller.giveUp` waits for an active one. Robolectric never changes `SessionInfo.active`:
+  its `setSessionActiveState` only tells listeners, so tests set the field.
 - **Certificates in WebView (2026-12-26).** Without `onReceivedSslError`, WebView cancels a load whose certificate it can't
   confirm, as many routers and NAS devices have one: the page stays blank, and `onReceivedError` isn't called. After
   `proceed()`, the login page of a Verizon Fios router loaded.

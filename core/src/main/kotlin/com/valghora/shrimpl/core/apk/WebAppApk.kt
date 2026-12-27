@@ -12,6 +12,9 @@ object WebAppApk {
     /** The installed package name for [appId] (R8.2). */
     fun packageNameFor(appId: String) = "$PACKAGE_PREFIX.$appId"
 
+    /** The app ID in a web app's [packageName], or null when it isn't a web app's. */
+    fun appIdOf(packageName: String): String? = packageName.substringAfter("$PACKAGE_PREFIX.", "").takeIf { it.isNotEmpty() && packageNameFor(it) == packageName }
+
     /** The folder with what only web apps have: the profile and the entries a builder adds beside it. */
     const val DIRECTORY = "assets/shrimpl/"
 

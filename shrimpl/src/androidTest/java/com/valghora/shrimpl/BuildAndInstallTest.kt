@@ -62,7 +62,7 @@ class BuildAndInstallTest {
     fun cleanUp() {
         robot.stopAll()
         // A confirmation nobody answered would otherwise block the next test's install.
-        container.builder.session.cancelConfirmation()
+        container.builder.session.run { questions.value.forEach(::cancel) }
         device.executeShellCommand("pm uninstall $packageName")
         runBlocking { container.store.delete(profile.appId) }
     }
@@ -125,7 +125,7 @@ class BuildAndInstallTest {
             updater.stop()
             assertTrue("the update ended with $second", second is BuildState.Done)
             assertTrue("the version code went from $before to ${versionCode()}", versionCode() > before)
-            assertEquals(installed.nextBuildNumber, (second as BuildState.Done).record.buildNumber)
+            assertEquals(installed.buildNumber + 1, (second as BuildState.Done).record.buildNumber)
         } catch (e: Throwable) {
             Evidence.capture("update-in-place")
             throw e
@@ -147,7 +147,7 @@ class BuildAndInstallTest {
             try {
                 val build = BuildController(container, scope)
                 build.start(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null)))
-                awaitUntil("Android to ask", 120_000) { container.builder.session.confirmation.value != null }
+                awaitUntil("Android to ask", 120_000) { container.builder.session.questions.value.isNotEmpty() }
                 assertEquals("the app's sessions", 1, left())
                 runBlocking { container.backends.included.giveUp(packageName) }
                 assertEquals("sessions left", 0, left())
@@ -156,7 +156,7 @@ class BuildAndInstallTest {
                 assertEquals(null, container.store.get(profile.appId))
 
                 build.start(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null)))
-                awaitUntil("Android to ask again", 120_000) { container.builder.session.confirmation.value != null }
+                awaitUntil("Android to ask again", 120_000) { container.builder.session.questions.value.isNotEmpty() }
                 // Answered only once the new question had time to open: a tap on the old one would close that first.
                 SystemClock.sleep(3_000)
                 val confirmer = acceptInstallDialog()

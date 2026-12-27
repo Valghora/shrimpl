@@ -26,8 +26,8 @@ import java.io.File
 class EditUninstallTest {
     private class FakeInstaller(private val uninstall: () -> InstallResult) : Installer {
         override suspend fun availability() = Availability.AVAILABLE
-        override suspend fun install(apk: File) = InstallResult.Success
-        override suspend fun uninstall(packageName: String): InstallResult = uninstall()
+        override suspend fun install(apk: File, work: String?) = InstallResult.Success
+        override suspend fun uninstall(packageName: String, work: String?): InstallResult = uninstall()
     }
 
     private fun settle(done: () -> Boolean) {

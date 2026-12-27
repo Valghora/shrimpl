@@ -24,7 +24,13 @@ class Installers(context: Context, private val settings: AppSettings) {
     }
 
     /** The installer for [method]; the system installer for a method this build doesn't offer. */
-    fun of(method: InstallMethod): Installer = byMethod[method] ?: session
+    private fun of(method: InstallMethod): Installer = byMethod[method] ?: session
+
+    /** Whether the user has let Shrimpl use [method] already, so Settings shows it without asking (R6.2). */
+    fun isGranted(method: InstallMethod): Boolean = of(method).grantedWithoutAsking()
+
+    /** Asks for [method]'s access (the root manager's prompt, Shizuku's dialog); whether it was granted. */
+    suspend fun requestAccess(method: InstallMethod): Boolean = of(method).requestAccess()
 
     /** The method chosen in Settings (the system installer by default). */
     fun preferred(): Installer = of(settings.installMethod.value)

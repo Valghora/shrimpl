@@ -28,9 +28,9 @@ class RootInstaller : Installer {
         }
     }
 
-    override suspend fun install(apk: File): InstallResult = su(PmShell.installCommand(apk.length()), apk)
+    override suspend fun install(apk: File, work: String?): InstallResult = su(PmShell.installCommand(apk.length()), apk)
 
-    override suspend fun uninstall(packageName: String): InstallResult = su(PmShell.uninstallCommand(packageName), null)
+    override suspend fun uninstall(packageName: String, work: String?): InstallResult = su(PmShell.uninstallCommand(packageName), null)
 
     private suspend fun su(command: List<String>, stdin: File?): InstallResult = withContext(Dispatchers.IO) {
         try {

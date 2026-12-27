@@ -49,8 +49,11 @@ class SavedWorkTest {
     @Test
     fun oneAppChangesAtATime() {
         val work = SavedWork("id", 5, alone = false, fixing = false, apps = listOf(app("one"), app("two")))
-        val changed = work.with("two") { it.copy(progress = SavedApp.Progress.DONE) }
-        assertEquals(listOf(SavedApp.Progress.WAITING, SavedApp.Progress.DONE), changed.apps.map { it.progress })
+        val done = app("two").copy(progress = SavedApp.Progress.DONE)
+        assertEquals(listOf(app("one"), done), work.with(done).apps)
+        assertEquals("one it didn't have", listOf(app("one"), app("two"), app("three")), work.with(app("three")).apps)
+        assertEquals(listOf(app("one")), work.without("two").apps)
+        assertEquals(work, work.without("three"))
     }
 
     @Test

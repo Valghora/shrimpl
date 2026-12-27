@@ -67,10 +67,10 @@ class ShrimplActivity : ComponentActivity() {
         viewModelFactory { initializer { BackupViewModel(container, application.contentResolver, createSavedStateHandle()) } }
     }
 
-    /** The builds Shrimpl's last process left unfinished (R11.13), over whatever screen shows. */
+    /** The builds whose end hasn't been seen (R11.13), over whatever screen shows. */
     private val interrupted: InterruptedViewModel by viewModels {
         val page = rebuild
-        viewModelFactory { initializer { InterruptedViewModel(container, page::goesOn) } }
+        viewModelFactory { initializer { InterruptedViewModel(container, page) } }
     }
 
     /** What Ctrl+F and Ctrl+S do on the page that is open (R1.1). */
@@ -104,7 +104,7 @@ class ShrimplActivity : ComponentActivity() {
                     ShrimplNavigation(pages.receiveAsFlow(), onBackup = backup::start)
                     RebuildPage(rebuild, onLeave = { moveTaskToBack(true) })
                     BackupPage(backup, onLeave = { moveTaskToBack(true) })
-                    InterruptedBuilds(interrupted)
+                    InterruptedBuilds(interrupted, onBackUpKey = { pages.trySend(SettingsKey) })
                     // R14.7: the Changelog after an update, once, over whatever screen opened first.
                     val unseen by container.changelogNotes.pending.collectAsStateWithLifecycle()
                     if (unseen) {

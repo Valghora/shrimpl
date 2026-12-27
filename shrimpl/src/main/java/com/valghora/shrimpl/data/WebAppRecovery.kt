@@ -1,7 +1,6 @@
 package com.valghora.shrimpl.data
 
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -42,13 +41,7 @@ class WebAppRecovery(
     private suspend fun recoverAll() {
         val key = currentKey()
         val pm = context.packageManager
-        val prefix = WebAppApk.PACKAGE_PREFIX + "."
-        // Web apps are found through their launcher entry, which Shrimpl's <queries> makes visible.
-        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        pm.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))
-            .map { it.activityInfo.packageName }
-            .filter { it.startsWith(prefix) }
-            .distinct()
+        InstalledApps.webApps(context)
             .mapNotNull { name ->
                 try {
                     pm.getPackageInfo(name, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))

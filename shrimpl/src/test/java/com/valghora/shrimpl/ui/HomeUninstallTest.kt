@@ -23,8 +23,8 @@ class HomeUninstallTest {
     private class FakeInstaller(private val result: InstallResult) : Installer {
         val uninstalled = mutableListOf<String>()
         override suspend fun availability() = Availability.AVAILABLE
-        override suspend fun install(apk: File) = InstallResult.Success
-        override suspend fun uninstall(packageName: String): InstallResult = result.also { uninstalled += packageName }
+        override suspend fun install(apk: File, work: String?) = InstallResult.Success
+        override suspend fun uninstall(packageName: String, work: String?): InstallResult = result.also { uninstalled += packageName }
     }
 
     private val both by lazy { listOf(TestApps.example.appId, TestApps.squoosh.appId) }

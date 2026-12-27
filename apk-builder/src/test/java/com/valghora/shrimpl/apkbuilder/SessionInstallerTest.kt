@@ -8,7 +8,9 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -20,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.util.ReflectionHelpers
 import java.io.File
 
 /**
@@ -60,14 +63,14 @@ class SessionInstallerTest {
             (InstallStatusReceiver.unanswered - before).single()
         }
         withTimeout(LIMIT_MS) {
-            while (session.confirmation.value == null) {
+            while (session.questions.value.isEmpty()) {
                 askUser(id)
                 delay(20)
             }
         }
         generateSequence { shadowOf(app).nextStartedActivity }.count()
-        session.cancelConfirmation()
-        assertNull(session.confirmation.value)
+        session.cancel(session.questions.value.single())
+        assertEquals(emptyList<Question>(), session.questions.value)
         after(id)
         withTimeout(LIMIT_MS) { result.await() }
     }
@@ -102,7 +105,7 @@ class SessionInstallerTest {
     fun androidsQuestionDoesntOpenAfterCancel() {
         cancelled(install) {
             askUser(it)
-            assertNull(session.confirmation.value)
+            assertEquals(emptyList<Question>(), session.questions.value)
             assertNull(shadowOf(app).nextStartedActivity)
             send(it, PackageInstaller.STATUS_FAILURE_ABORTED)
         }
@@ -129,16 +132,92 @@ class SessionInstallerTest {
         assertEquals(other, installer.getSessionInfo(other)?.sessionId)
     }
 
+    /**
+     * R11.13: the user selected Install as Shrimpl started again. Android calls the session active while it works on it,
+     * which it does only a moment later, and drops it once the app is installed.
+     */
+    @Test
+    fun givingUpLeavesAnInstallTheUserAgreedTo() {
+        val installer = app.packageManager.packageInstaller
+        val id = installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply { setAppPackageName(PACKAGE) })
+        fun state(committed: Boolean, active: Boolean) {
+            ReflectionHelpers.setField(requireNotNull(installer.getSessionInfo(id)), "isCommitted", committed)
+            setActive(id, active)
+        }
+        state(committed = true, active = false)
+        runBlocking {
+            val given = async(Dispatchers.Default) { session.giveUp(PACKAGE) }
+            delay(500)
+            state(committed = true, active = true)
+            delay(3_000)
+            assertEquals("the install goes on", id, installer.getSessionInfo(id)?.sessionId)
+            assertFalse("it is waited for", given.isCompleted)
+            state(committed = true, active = false)
+            withTimeout(LIMIT_MS) { given.await() }
+        }
+        assertNull("one nobody answers is given up", installer.getSessionInfo(id))
+    }
+
+    /** Robolectric's own setSessionActiveState tells only listeners. */
+    private fun setActive(sessionId: Int, active: Boolean) =
+        ReflectionHelpers.setField(requireNotNull(app.packageManager.packageInstaller.getSessionInfo(sessionId)), "active", active)
+
+    /** R11.13: the window can be closed while Android installs what the user agreed to; before that, the install is given up. */
+    @Test
+    fun anInstallTheUserAgreedToOutlivesItsWindow() {
+        for (agreed in listOf(false, true)) {
+            val before = InstallStatusReceiver.unanswered
+            runBlocking {
+                val install = async(Dispatchers.Default) { session.install(apk, WORK) }
+                val id = withTimeout(LIMIT_MS) {
+                    while (InstallStatusReceiver.unanswered == before) delay(20)
+                    (InstallStatusReceiver.unanswered - before).single()
+                }
+                val sessionId = id.substringAfterLast(' ').toInt()
+                send(id, PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                    putExtra(Intent.EXTRA_INTENT, Intent("confirm")).putExtra(PackageInstaller.EXTRA_SESSION_ID, sessionId)
+                }
+                setActive(sessionId, agreed)
+                install.cancelAndJoin()
+                assertEquals("agreed $agreed", agreed, app.packageManager.packageInstaller.getSessionInfo(sessionId) != null)
+                assertEquals(emptyList<Question>(), session.questions.value)
+            }
+        }
+    }
+
     /** R6.5: a new question takes the place of one an earlier install left open; Show installer brings the same one back. */
     @Test
     fun aNewQuestionReplacesOneLeftOpen() {
         val asked = InstallStatusReceiver.register("session 3")
         askUser(asked.id)
-        fun clears() = shadowOf(app).nextStartedActivity.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK != 0
-        assertTrue("the new question", clears())
-        session.showConfirmation()
-        assertFalse("the same question again", clears())
+        assertTrue("the new question", closesOthers())
+        session.show(session.questions.value.single())
+        assertFalse("the same question again", closesOthers())
         send(asked.id, PackageInstaller.STATUS_FAILURE_ABORTED)
+    }
+
+    private fun closesOthers() = shadowOf(app).nextStartedActivity.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK != 0
+
+    /** R6.5: with a build in each of two windows, each shows and cancels only its own question. */
+    @Test
+    fun eachWorkHasItsOwnQuestion() {
+        val builder = ApkBuilder(app, session = session)
+        fun asking(work: String) = runBlocking { builder.asking(work).first() }
+        val first = InstallStatusReceiver.register("session 4", "first")
+        val second = InstallStatusReceiver.register("session 5", "second")
+        askUser(first.id)
+        assertEquals(listOf(true, false), listOf(asking("first"), asking("second")))
+        assertFalse("nothing to cancel yet", builder.cancel("second"))
+        askUser(second.id)
+        assertEquals("the first still waits", listOf(true, true), listOf(asking("first"), asking("second")))
+        generateSequence { shadowOf(app).nextStartedActivity }.count()
+
+        builder.showQuestion("first")
+        assertTrue("in the place of the second one's", closesOthers())
+        assertTrue(builder.cancel("second"))
+        assertEquals(listOf(true, false), listOf(asking("first"), asking("second")))
+        assertEquals(listOf(false, true), listOf(first.cancelled.isCompleted, second.cancelled.isCompleted))
+        listOf(first, second).forEach { send(it.id, PackageInstaller.STATUS_FAILURE_ABORTED) }
     }
 
     /** Android's late answer to an earlier process's question names another ID, so it answers none of this one's. */
@@ -153,6 +232,7 @@ class SessionInstallerTest {
 
     private companion object {
         const val PACKAGE = "com.valghora.shrimpl.app.example"
+        const val WORK = "work"
 
         /** Longer than the installer waits for Android after a cancel. */
         const val LIMIT_MS = 20_000L

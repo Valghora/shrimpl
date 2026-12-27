@@ -23,11 +23,11 @@ interface Backend {
     /** The key it signs with, which the user can export and import (R5.2). */
     val key: BackendKey
 
-    /** Whether Android asks the user to confirm an install or uninstall now (R6.5). */
-    val asking: Flow<Boolean>
+    /** Whether Android asks the user to confirm an install or uninstall of the work [workId] now (R6.5). */
+    fun asking(workId: String): Flow<Boolean>
 
-    /** Brings Android's question back, for when the user left it unfinished (R6.5). */
-    fun showQuestion()
+    /** Brings Android's question about [workId] back, for when the user left it unfinished (R6.5). */
+    fun showQuestion(workId: String)
 
     /** The fingerprint of the certificate its next build is signed with; makes the key if there is none. Off the main thread. */
     fun signerForBuild(): String
@@ -47,7 +47,10 @@ interface Backend {
     /** Uninstalls [packageName] (R6.4). */
     suspend fun remove(packageName: String): RemoveResult
 
-    /** Ends what an earlier process left of [packageName]'s install, so that what is installed is final (R11.13). */
+    /**
+     * Ends what an earlier process left of [packageName]'s install (R11.13): one that still waits for the user is given up,
+     * and one the user has agreed to goes on, which this waits for.
+     */
     suspend fun giveUp(packageName: String)
 }
 

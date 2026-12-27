@@ -59,8 +59,9 @@ sealed interface RemoveResult {
 }
 
 /**
- * What a backend tells about its [BackendWork] while it does it, app by app; `app` is the app's place in the work's
- * list. [building] can be called from any thread, the rest from the work's own coroutine.
+ * What a backend tells about its [BackendWork] while it does it; `app` is the app's place in the work's list. For each
+ * app [next] comes first and [ended] last, once. An app may be asked for before the one before it has ended. [building]
+ * can be called from any thread, the rest from the work's own coroutine.
  */
 interface WorkObserver {
     /**

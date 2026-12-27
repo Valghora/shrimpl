@@ -65,7 +65,7 @@ class BuiltRecordTest {
         assertEquals(example, (outcome as BuildState.Done).record)
         assertEquals("the app's change", DarkMode.DARK, example?.profile?.darkMode)
         assertEquals("the rebuild's", true, example?.profile?.allowCamera)
-        assertEquals(TestApps.example.nextBuildNumber, example?.buildNumber)
+        assertEquals(TestApps.example.buildNumber + 1, example?.buildNumber)
     }
 
     @Test

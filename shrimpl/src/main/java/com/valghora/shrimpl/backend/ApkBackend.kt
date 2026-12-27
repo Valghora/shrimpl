@@ -15,7 +15,6 @@ import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.BuilderIdentity
 import com.valghora.shrimpl.data.InstalledApps
 import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.flow.map
 
 /**
  * The APK builder included in Shrimpl (docs/SHRIMPL_SPEC.md R4.6), installing with the [preferred] method, which is
@@ -29,9 +28,10 @@ class ApkBackend(private val context: Context, val builder: ApkBuilder, private 
     override val ref = BackendRef.APK_BUILDER
     override val templateVersion: Int get() = builder.template.version
     override val key: BackendKey = StoredKey(builder.keys)
-    override val asking = builder.session.confirmation.map { it != null }
 
-    override fun showQuestion() = builder.session.showConfirmation()
+    override fun asking(workId: String) = builder.asking(workId)
+
+    override fun showQuestion(workId: String) = builder.showQuestion(workId)
 
     override fun signerForBuild(): String = builder.keys.getOrCreate().fingerprint
 

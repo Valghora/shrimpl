@@ -42,11 +42,11 @@ interface Installer {
     /** Whether Android's "Install unknown apps" is missing for Shrimpl (R6.3), which only the system installer needs. */
     fun needsUnknownSources(): Boolean = false
 
-    /** Installs or updates [apk]; the system installer may wait for the user to confirm (R6.5). */
-    suspend fun install(apk: File): InstallResult
+    /** Installs or updates [apk]; the system installer may wait for the user to confirm (R6.5), a question of [work]'s. */
+    suspend fun install(apk: File, work: String? = null): InstallResult
 
-    /** Uninstalls [packageName] with this method; the system installer shows its own dialog (R6.4). */
-    suspend fun uninstall(packageName: String): InstallResult
+    /** Uninstalls [packageName] with this method; the system installer shows its own dialog (R6.4), a question of [work]'s. */
+    suspend fun uninstall(packageName: String, work: String? = null): InstallResult
 
     /** Whether this method's access is already granted, so Settings shows it without asking (R6.2). */
     fun grantedWithoutAsking(): Boolean = false

@@ -83,7 +83,6 @@ class RecordsAndFormTest {
     fun recordRoundTripAndBuildNumbers() {
         val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100)
         assertEquals(1, record.buildNumber)
-        assertEquals(2, record.nextBuildNumber)
         // The installed copy counts too: another Shrimpl can have built it since.
         assertEquals(listOf(1, 2, 8, 2), listOf(null to null, record to null, record to 7L, record to 1L).map { (known, installed) -> WebAppRecord.nextBuildNumber(known, installed) })
         assertEquals("com.valghora.shrimpl.app.example", record.packageName)

@@ -1,7 +1,10 @@
 package com.valghora.shrimpl
 
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import androidx.work.Configuration
 import androidx.work.WorkManager
@@ -10,6 +13,7 @@ import com.valghora.shrimpl.backend.Backends
 import com.valghora.shrimpl.backend.Installers
 import com.valghora.shrimpl.backend.KeyUnreadableException
 import com.valghora.shrimpl.build.WorkLog
+import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.update.UpdateFrequency
 import com.valghora.shrimpl.data.AppScreens
 import com.valghora.shrimpl.data.AppSettings
@@ -43,6 +47,9 @@ class AppContainer(context: Context) {
 
     /** Whether [packageName] is installed now; a binder call, so not on the main thread. */
     fun isInstalled(packageName: String) = InstalledApps.isInstalled(appContext, packageName)
+
+    /** The app IDs of the installed web apps, also of those that aren't in the list; off the main thread. */
+    fun installedIds(): Set<String> = InstalledApps.webApps(appContext).mapNotNullTo(mutableSetOf(), WebAppApk::appIdOf)
 
     /** The installed app [packageName], reusing [previous] while it is unchanged; off the main thread. */
     fun installedApp(packageName: String, previous: InstalledApp? = null) = InstalledApps.find(appContext, packageName, previous)
@@ -83,8 +90,18 @@ class AppContainer(context: Context) {
         get() = appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_PC) ||
             appContext.resources.configuration.smallestScreenWidthDp >= 600
 
-    /** Lists the apps whose install outlived Shrimpl's last process (R11.13). */
+    /**
+     * Lists the apps whose install outlived Shrimpl's last process, or its wait for Android's answer (R11.13): now, and
+     * whenever Android has installed a web app. It tells a process in the background once that is used again.
+     */
     fun recoverWork() {
+        val installed = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (WebAppApk.appIdOf(intent.data?.schemeSpecificPart.orEmpty()) != null) scope.launch { work.recover() }
+            }
+        }
+        val added = IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") }
+        appContext.registerReceiver(installed, added, Context.RECEIVER_NOT_EXPORTED)
         scope.launch { work.recover() }
     }
 

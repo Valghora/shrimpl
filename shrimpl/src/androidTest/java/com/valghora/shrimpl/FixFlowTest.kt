@@ -58,7 +58,7 @@ class FixFlowTest {
     @After
     fun cleanUp() {
         robot.stopAll()
-        container.builder.session.cancelConfirmation()
+        container.builder.session.run { questions.value.forEach(::cancel) }
         device.executeShellCommand("pm uninstall $packageName")
         runBlocking { container.store.delete(profile.appId) }
         // Other tests expect the key they started with.
