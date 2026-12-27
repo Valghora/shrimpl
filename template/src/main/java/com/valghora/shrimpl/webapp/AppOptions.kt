@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.webapp
 
 import android.content.Context
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
@@ -50,52 +51,38 @@ class AppOptions(private val context: Context, private val app: App) {
     /** Shows [element] again (T5.11). */
     fun showAgain(element: HiddenElement) = app.change(LiveChanges(hiddenElements = HiddenElements.remove(hiddenElements, element.selector)))
 
-    /** The settings, whose last two rows leave for [onHiddenElements] and [onAllSettings]. */
-    fun sections(onHiddenElements: () -> Unit, onAllSettings: () -> Unit): List<OptionSection> = listOf(
-        OptionSection(
-            OptionHeading(context.getString(R.string.option_section_page), R.drawable.ic_section_page),
-            listOfNotNull(
-                if (app.offersSiteLayout) {
-                    menu(
-                        R.string.option_site_layout, SITE_LAYOUTS, app.siteLayout,
-                        listOf(R.string.option_site_layout_desktop, R.string.option_site_layout_mobile),
-                    ) { LiveChanges(userAgentMode = it) }
-                } else {
-                    null
-                },
-                OptionZoom(label(R.string.option_zoom), app.zoom, app::zoomBy),
-                OptionSwitch(label(R.string.option_dark_mode), profile.darkMode.isOn()) { app.change(LiveChanges(darkMode = DarkMode.of(it))) },
-                OptionSwitch(label(R.string.option_pull_to_refresh), app.pullsToRefresh) { app.change(LiveChanges(pullToRefresh = it)) },
-            ),
-        ),
-        OptionSection(
-            OptionHeading(context.getString(R.string.option_section_blocking), R.drawable.ic_section_blocking),
-            listOf(
-                menu(
-                    R.string.option_ad_blocking, AD_BLOCKING_LEVELS, profile.adBlocking,
-                    listOf(R.string.option_ad_blocking_off, R.string.option_ad_blocking_standard, R.string.option_ad_blocking_strict),
-                ) { LiveChanges(adBlocking = it) },
-                OptionLink(label(R.string.hidden_elements), R.drawable.ic_chevron_right, onHiddenElements),
-            ),
-        ),
-        OptionSection(heading = null, listOf(OptionLink(allSettings(), R.drawable.ic_menu_open_link, onAllSettings))),
+    /** The settings, whose last one leaves for [onHiddenElements]. */
+    fun all(onHiddenElements: () -> Unit): List<PanelOption> = listOfNotNull(
+        OptionZoom(context.getString(R.string.option_zoom), R.drawable.ic_option_zoom, app.zoom, app::zoomBy),
+        OptionSwitch(context.getString(R.string.option_dark_mode), R.drawable.ic_option_dark_mode, profile.darkMode.isOn()) { app.change(LiveChanges(darkMode = DarkMode.of(it))) },
+        OptionSwitch(context.getString(R.string.option_pull_to_refresh), R.drawable.ic_option_pull_to_refresh, app.pullsToRefresh) { app.change(LiveChanges(pullToRefresh = it)) },
+        if (app.offersSiteLayout) {
+            val icon = if (app.siteLayout == UaMode.DESKTOP) R.drawable.ic_option_desktop else R.drawable.ic_option_mobile
+            menu(
+                R.string.option_site_layout, icon, SITE_LAYOUTS, app.siteLayout,
+                listOf(R.string.option_site_layout_desktop, R.string.option_site_layout_mobile),
+            ) { LiveChanges(userAgentMode = it) }
+        } else {
+            null
+        },
+        menu(
+            R.string.option_ad_blocking, R.drawable.ic_option_ad_blocking, AD_BLOCKING_LEVELS, profile.adBlocking,
+            listOf(R.string.option_off, R.string.option_ad_blocking_standard, R.string.option_ad_blocking_strict),
+        ) { LiveChanges(adBlocking = it) },
+        OptionLink(context.getString(R.string.hidden_elements), R.drawable.ic_menu_hide_element, onHiddenElements),
     )
+
+    /** Whether All settings can open Shrimpl. */
+    val shrimplInstalled: Boolean get() = app.shrimplInstalled
 
     /** Opens this app's settings in Shrimpl. */
     fun openShrimpl() = app.openShrimpl()
 
-    private fun allSettings(): OptionLabel {
-        val title = context.getString(R.string.option_all_settings)
-        return if (app.shrimplInstalled) OptionLabel(title) else OptionLabel(title, context.getString(R.string.option_all_settings_needs), enabled = false)
-    }
-
-    private fun label(@StringRes title: Int) = OptionLabel(context.getString(title))
-
     /** A choice of [values], now [value], each with its label. */
-    private fun <T> menu(@StringRes title: Int, values: List<T>, value: T, labels: List<Int>, change: (T) -> LiveChanges): OptionMenu {
+    private fun <T> menu(@StringRes title: Int, @DrawableRes icon: Int, values: List<T>, value: T, labels: List<Int>, change: (T) -> LiveChanges): OptionMenu {
         // A profile may hold a value the menu doesn't offer, such as a layout of Auto.
         val selected = values.indexOf(value).coerceAtLeast(0)
-        return OptionMenu(label(title), labels.map(context::getString), selected) { app.change(change(values[it])) }
+        return OptionMenu(context.getString(title), icon, labels.map(context::getString), selected) { app.change(change(values[it])) }
     }
 
     private companion object {

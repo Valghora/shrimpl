@@ -24,9 +24,9 @@ enum class OptionsLayout {
             if (widthDp < DIALOG_MIN_WIDTH_DP || heightDp < DIALOG_MIN_HEIGHT_DP) SHEET else DIALOG
 
         /**
-         * The tallest either gets in a window [heightDp] tall, so the page stays in view: two thirds of it. A window too
-         * short for a dialog has no room to spare, so there the sheet may fill it.
+         * The tallest the list of hidden elements gets in a window [heightDp] tall, as it can be any length and the page
+         * stays in view: two thirds of it. A window too short for a dialog has no room to spare, so there it may fill it.
          */
-        fun maxHeightDp(heightDp: Int): Int = if (heightDp < DIALOG_MIN_HEIGHT_DP) heightDp else heightDp * 2 / 3
+        fun maxListHeightDp(heightDp: Int): Int = if (heightDp < DIALOG_MIN_HEIGHT_DP) heightDp else heightDp * 2 / 3
     }
 }

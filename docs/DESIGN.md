@@ -80,22 +80,22 @@ Under 480 tall all of them are sheets.
 
 | What | S, or under 480 tall | 600 to 1199 | From 1200 | Spec | In the code |
 |---|---|---|---|---|---|
-| Settings: Page, Blocking, All settings | sheet, at most two thirds of the window tall; under 480 tall it may fill it | dialog, 560 wide, at most two thirds tall | the same | T5.8 | `sheet` in `AppOptionsPanel.kt`; `dialog` in `AppOptionsPanel.kt` |
-| Hidden elements | the same, in the place of Settings | the same | the same | T5.11 | the same |
+| Settings: tiles, with All settings at the end of the title | sheet, as tall as its tiles. No Done | dialog, 560 wide, as tall as its tiles. Done | the same | T5.8 | `sheet` in `AppOptionsPanel.kt`; `dialog` in `AppOptionsPanel.kt` |
+| Hidden elements | the same, in the place of Settings, at most two thirds of the window tall; under 480 tall it may fill it | the same, at most two thirds tall | the same | T5.11 | the same |
 
 | What | Where, at every size | Spec | In the code |
 |---|---|---|---|
 | The site | the whole window. No bar of the app's own | T3.1 | not a window of its own |
 | Messages | bottom, 16 from the edges, at most 600. One that comes while Settings is open shows once it closes | T3.5 | the same |
 | The hint on first start | a message that stays: Info, Dismiss. It comes back after another message took its place | T5.8 | the same |
-| "Shrimpl isn't installed" | under All settings, greyed out | T5.8 | not a window of its own |
+| "Shrimpl isn't installed" | under the title Settings, with All settings greyed out | T5.8 | not a window of its own |
 | Right-click menu | at the pointer or finger, Settings last, under a divider | T5.5 | `show` in `ContextMenuPopup.kt` |
 | "Hide this?" bar | bottom, 16 from the edges, at most 600. Smaller and Larger, under them Cancel and Hide | T5.10 | not a window of its own |
 | Questions of the site and permissions | dialogs with an icon before the title | T6.5, T6.24 | `askOverPage` in `MainActivity.kt` |
 | "Continue to 192.168.0.1?" | the same, its icon a shield with an exclamation mark (Material's `gpp_maybe`): Cancel, Continue | T6.25 | the same |
 | A site that didn't open for its certificate | a message: Info with Try again after Cancel, Error with Dismiss and Try again on the internet | T6.25 | not a window of its own |
 | A window the site opens | over the site, 90 % of its width and height | T6.6 | `show` in `MainActivity.kt` |
-| The values of a setting | a menu under the value | T5.8 | `menu` in `OptionRows.kt` |
+| The values of a setting | a menu over its tile, under it without the room | T5.8 | `menu` in `OptionRows.kt` |
 
 **The header** isn't a surface of the standard: the status bar, the title bar and the space behind the page take the site's color, a color
 the user picks, or the system's `surfaceContainer` (T3.3).
@@ -179,7 +179,8 @@ All other text follows the skill's `references/wording.md`.
 | Right-click menu in web apps | `surfaceContainer`, icons before the items, shadow 3 | `surfaceContainerHigh`, no icons, shadow 8 | It takes the place of Android's own menu over the site (T5.5) |
 | Icons of Reinstall and Rebuild | Material's older "replay" and "refresh" | the drawings of their Material Symbols | with the outline that makes them as heavy as the wrench beside them, the arrow of the current ones is hard to make out |
 | The "Hide this?" bar | `surfaceContainerHigh`, shadow 3 | a card has no shadow | not recorded. It floats over a site |
-| Zoom row in web apps' settings | its text wraps before its own three controls | one line for the group | docs/DEVIATIONS.md |
+| A web app's Settings | tiles, two to a row, each with an icon; one that is on has `primaryContainer` | rows without icons, with the control at the end | The owner's choice: six settings in sight without scrolling, over as much of the page as can stay |
+| Done in a web app's Settings and Hidden elements | only in the dialog | a sheet and what stands in for it have the same buttons | The owner's choice: the sheet has a handle to swipe, and stays shorter |
 | Pre-release builds | the description changes with the switch | it stays | docs/DEVIATIONS.md |
 | Tabs of the color dialog | shrink to 11 sp before they are cut off | text keeps its size | R3.3 |
 | Failed install or uninstall of one app | shows Android's reason. In the list of Update all and Fix all: only which apps failed | a fixed sentence | Shrimpl can't know it otherwise |
@@ -262,7 +263,7 @@ sees that the number is in a table, not that it is the right one in that place. 
 | `areaOutlineSide` | 10 | `FOCUS_SIDE` in `Sheets.kt` |
 | `areaOutlineRoom` | 6 | `FOCUS_ROOM` in `Sheets.kt` |
 | `areaOutlineCorner` | 26 | `FOCUS_CORNER` in `Sheets.kt` |
-| `space8` | 8 | `OPTION_GAP` in `SettingsItems.kt`; `SECTION_GAP_DP` in `OptionRows.kt` |
+| `space8` | 8 | `OPTION_GAP` in `SettingsItems.kt`; `GAP_DP` in `OptionTiles.kt` |
 | `itemGap` | 3 | `ITEM_GAP` in `SettingsItems.kt`; `ITEM_GAP_DP` in `OptionRows.kt` |
 | `textToControl` | 24 | `TEXT_GAP` in `SettingsItems.kt`; `TEXT_GAP_DP` in `OptionRows.kt` |
 | `card` | 56 | `MIN_HEIGHT` in `ToneCard.kt`; `HEIGHT_DP` in `webapp/MessageCard.kt` |
@@ -291,7 +292,7 @@ sees that the number is in a table, not that it is the right one in that place. 
 | `spinnerLine` | 3 | `SPINNER_LINE` in `StepLine.kt` |
 | `smallSpinner` | 18 | `SPINNER_SIZE` in `SettingsItems.kt` |
 | `Pill` | fully round | `Search` in `theme/Shapes.kt`; `Control` in `theme/Shapes.kt`; `Row` in `theme/Shapes.kt`; `NoticeOneLine` in `theme/Shapes.kt`; `Round` in `theme/Shapes.kt` |
-| `Item` | 20 | `ItemRadius` in `theme/Shapes.kt`; `OUTER_RADIUS_DP` in `OptionRows.kt` |
+| `Item` | 20 | `ItemRadius` in `theme/Shapes.kt`; `OUTER_RADIUS_DP` in `OptionRows.kt`; `RADIUS_DP` in `OptionTiles.kt` |
 | `Card` | 28 | `Notice` in `theme/Shapes.kt`; `CORNER_DP` in `webapp/MessageCard.kt`; `CORNER_DP` in `ElementHider.kt` |
 | `Surface` | 28 | `Surface` in `theme/Shapes.kt` |
 | `Pane` | 16 | `Pane` in `theme/Shapes.kt` |

@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import androidx.annotation.StringRes
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -22,9 +23,10 @@ import com.valghora.shrimpl.core.OptionsLayout
 import com.valghora.shrimpl.webapp.OptionRows.dp
 
 /**
- * App options (docs/TEMPLATE_SPEC.md T5.8) over the page, and the hidden elements (T5.11) in its place once their row is
- * selected: a bottom sheet, or a dialog in a wide window ([OptionsLayout]), with the title above and Done under what
- * scrolls. [onDismiss] runs once it closed, not as one takes the other's place.
+ * App options (docs/TEMPLATE_SPEC.md T5.8) over the page, and the hidden elements (T5.11) in its place once their tile is
+ * selected: a bottom sheet, or a dialog in a wide window ([OptionsLayout]), with the title above what scrolls. Only the
+ * dialog has Done: the sheet has a handle to swipe it down by. [onDismiss] runs once it closed, not as one takes the
+ * other's place.
  */
 class AppOptionsPanel(private val activity: Context, private val options: AppOptions, private val onDismiss: (AppOptionsPanel) -> Unit) {
     private enum class Page(@StringRes val title: Int) { OPTIONS(R.string.app_options), HIDDEN_ELEMENTS(R.string.hidden_elements) }
@@ -33,7 +35,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     private data class Form(val layout: OptionsLayout, val night: Int, val density: Int, val fontScale: Float)
 
     /** The dialog showing [page] in [form]. */
-    private class Shown(val page: Page, val form: Form, val dialog: Dialog, val content: Content, val scroll: FadingScroll, val rows: OptionRows.Group)
+    private class Shown(val page: Page, val form: Form, val dialog: Dialog, val content: Content, val scroll: FadingScroll, val body: OptionRows.Group, val allSettings: AllSettings?)
 
     private var shown: Shown? = null
 
@@ -45,7 +47,8 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
 
     /** Shows the settings as they are now. */
     fun refresh() {
-        shown?.rows?.refresh()
+        shown?.body?.refresh()
+        shown?.allSettings?.show(options.shrimplInstalled)
     }
 
     /** Fits the window's new size, or takes the form or the theme it needs now, keeping its place. */
@@ -63,14 +66,14 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         val before = shown
         val form = form()
         val context = ContextThemeWrapper(activity, R.style.ThemeOverlay_Wrapper_Options)
-        val rows = when (page) {
-            Page.OPTIONS -> OptionRows.sections(context, ::sections, ::refresh)
+        val body = when (page) {
+            Page.OPTIONS -> OptionTiles.group(context, { options.all(onHiddenElements = { open(Page.HIDDEN_ELEMENTS) }) }, ::refresh)
             Page.HIDDEN_ELEMENTS -> OptionRows.hiddenElements(context, options::hiddenElements, options::showAgain)
         }
         val sheet = form.layout == OptionsLayout.SHEET
-        val scroll = FadingScroll(context).apply { addView(rows.view) }
-        rows.view.updatePadding(bottom = dp(context, 16))
-        val content = content(context, page, scroll, sheet)
+        val scroll = FadingScroll(context).apply { addView(body.view) }
+        val allSettings = if (page == Page.OPTIONS) AllSettings(context, ::leaveForShrimpl) else null
+        val content = content(context, page.title, scroll, sheet, allSettings)
         val dialog = if (sheet) sheet(context, content) else dialog(context, content)
         dialog.setOnDismissListener {
             shown = null
@@ -82,27 +85,48 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
             setOnDismissListener(null)
             dismiss()
         }
-        shown = Shown(page, form, dialog, content, scroll, rows)
+        shown = Shown(page, form, dialog, content, scroll, body, allSettings)
         dialog.show()
         fit(checkNotNull(shown))
         scroll.post { scroll.scrollTo(0, scrolled) }
     }
 
-    private fun sections() = options.sections(onHiddenElements = { open(Page.HIDDEN_ELEMENTS) }, onAllSettings = {
+    private fun leaveForShrimpl() {
         dismiss()
         options.openShrimpl()
-    })
+    }
 
-    /** Limits the height, and gives the dialog its width: left alone Android makes it a share of the window. */
+    /**
+     * Limits the height of the list, and gives the dialog its width: left alone Android makes it a share of the window.
+     * App options are as tall as their tiles, so they scroll only where the window itself is too short.
+     */
     private fun fit(shown: Shown) {
         val window = activity.resources.configuration
-        shown.content.maxHeight = dp(activity, OptionsLayout.maxHeightDp(window.screenHeightDp))
+        shown.content.maxHeight = dp(activity, if (shown.page == Page.OPTIONS) window.screenHeightDp else OptionsLayout.maxListHeightDp(window.screenHeightDp))
         if (shown.form.layout == OptionsLayout.SHEET) return
         // Material draws the dialog a margin in from each side of its window.
         shown.dialog.window?.setLayout(dp(activity, minOf(DIALOG_WIDTH_DP + 2 * DIALOG_MARGIN_DP, window.screenWidthDp)), ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
-    /** The title, what [scroll]s and Done, at most [maxHeight] pixels tall together: only the middle one gives way. */
+    /** All settings at the end of the title, and the text under the title that says why it is off. */
+    private inner class AllSettings(context: Context, onSelect: () -> Unit) {
+        private val name = context.getString(R.string.option_all_settings)
+        private val needs = context.getString(R.string.option_all_settings_needs)
+        val button = textButton(context, name, onSelect)
+        val reason = OptionRows.text(context, needs, com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true)
+
+        init {
+            show(options.shrimplInstalled)
+        }
+
+        fun show(shrimplInstalled: Boolean) {
+            button.isEnabled = shrimplInstalled
+            button.contentDescription = if (shrimplInstalled) name else "$name, $needs"
+            reason.isVisible = !shrimplInstalled
+        }
+    }
+
+    /** The title, what scrolls and any Done, at most [maxHeight] pixels tall together: only the middle one gives way. */
     private class Content(context: Context) : LinearLayout(context) {
         var maxHeight = Int.MAX_VALUE
             set(value) {
@@ -121,35 +145,50 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         }
     }
 
-    private fun content(context: Context, page: Page, scroll: FadingScroll, sheet: Boolean) = Content(context).apply {
-        val title = context.getString(page.title)
+    private fun content(context: Context, @StringRes name: Int, scroll: FadingScroll, sheet: Boolean, allSettings: AllSettings?) = Content(context).apply {
+        val title = context.getString(name)
         ViewCompat.setAccessibilityPaneTitle(this, title)
         if (sheet) {
             addView(BottomSheetDragHandleView(context).apply { updatePadding(top = dp(context, HANDLE_ROOM_DP), bottom = dp(context, HANDLE_ROOM_DP)) }, wide())
         } else {
             updatePadding(top = dp(context, DIALOG_TOP_DP))
         }
-        val side = dp(context, SIDE_DP)
-        addView(
-            OptionRows.text(context, title, if (sheet) com.google.android.material.R.attr.textAppearanceTitleLarge else com.google.android.material.R.attr.textAppearanceHeadlineSmall).apply { ViewCompat.setAccessibilityHeading(this, true) },
-            wide().apply { setMargins(dp(context, TITLE_SIDE_DP), 0, dp(context, TITLE_SIDE_DP), 0) },
-        )
-        scroll.setPadding(side, 0, side, 0)
+        addView(titleRow(context, title, sheet, allSettings), wide().apply { bottomMargin = dp(context, TITLE_BOTTOM_DP) })
+        scroll.setPadding(dp(context, SIDE_DP), 0, dp(context, SIDE_DP), 0)
+        scroll.getChildAt(0).updatePadding(bottom = dp(context, SHEET_BOTTOM_DP))
         addView(scroll, wide(weight = 1f))
+        if (sheet) return@apply
         addView(
-            MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
-                setText(R.string.action_done)
-                // Material's least width would hold so short a word away from the edge.
-                minWidth = 0
-                minimumWidth = 0
-                setOnClickListener { dismiss() }
-            },
+            textButton(context, context.getString(R.string.action_done), ::dismiss),
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 gravity = Gravity.END
-                marginEnd = dp(context, if (sheet) SIDE_DP else TITLE_SIDE_DP)
-                bottomMargin = dp(context, if (sheet) SHEET_BOTTOM_DP else DIALOG_BOTTOM_DP)
+                marginEnd = dp(context, SIDE_DP)
+                bottomMargin = dp(context, DIALOG_BOTTOM_DP)
             },
         )
+    }
+
+    private fun titleRow(context: Context, title: String, sheet: Boolean, allSettings: AllSettings?) = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setPaddingRelative(dp(context, TITLE_SIDE_DP), 0, dp(context, SIDE_DP), 0)
+        val appearance = if (sheet) com.google.android.material.R.attr.textAppearanceTitleLarge else com.google.android.material.R.attr.textAppearanceHeadlineSmall
+        addView(
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(OptionRows.text(context, title, appearance).apply { ViewCompat.setAccessibilityHeading(this, true) })
+                allSettings?.let { addView(it.reason) }
+            },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        allSettings?.let { addView(it.button) }
+    }
+
+    private fun textButton(context: Context, label: String, onSelect: () -> Unit) = MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
+        text = label
+        // Material's least width would hold so short a word away from the edge.
+        minWidth = 0
+        minimumWidth = 0
+        setOnClickListener { onSelect() }
     }
 
     private fun wide(weight: Float = 0f) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, weight)
@@ -163,20 +202,24 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     }
 
     private fun dialog(context: Context, content: View): Dialog = MaterialAlertDialogBuilder(context).setView(content).apply {
-        // Material's dialogs have the color of the items, which wouldn't show on it.
+        // Material's dialogs have the color of the tiles, which wouldn't show on it.
         (background as? MaterialShapeDrawable)?.fillColor = container(context)
+        // Material's own 80 would make the tiles scroll in a short window that has room for them.
+        setBackgroundInsetTop(dp(context, DIALOG_MARGIN_DP))
+        setBackgroundInsetBottom(dp(context, DIALOG_MARGIN_DP))
     }.create()
 
     private fun container(context: Context) = ColorStateList.valueOf(OptionRows.color(context, com.google.android.material.R.attr.colorSurfaceContainer))
 
     private companion object {
-        /** Material's widest dialog, and the space at its sides in a narrower window. */
+        /** Material's widest dialog, and the least space around it in a smaller window. */
         const val DIALOG_WIDTH_DP = 560
         const val DIALOG_MARGIN_DP = 24
 
-        /** Beside the items, and beside the title over them. */
+        /** Beside the tiles, the rows and the buttons, and beside the title over them. */
         const val SIDE_DP = 16
         const val TITLE_SIDE_DP = 24
+        const val TITLE_BOTTOM_DP = 12
 
         /** Over and under the sheet's handle. */
         const val HANDLE_ROOM_DP = 22

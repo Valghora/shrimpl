@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.webapp
 
+import android.graphics.drawable.InsetDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -9,7 +10,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.valghora.shrimpl.core.UaMode
@@ -26,8 +26,8 @@ import org.junit.runner.RunWith
 
 /**
  * How App options (docs/TEMPLATE_SPEC.md T5.8) show in windows of several sizes: as a sheet or a dialog, how tall
- * (docs/WINDOW_SIZES.md), what stays while the rest scrolls, their colors, and where All settings and Hidden elements
- * lead. The display takes each size at 160 dpi, so its pixels are dp. The test stands in for the app around them, as no
+ * (docs/WINDOW_SIZES.md), how the tiles sit, what stays while they scroll, their colors, and where All settings and Hidden
+ * elements lead. The display takes each size at 160 dpi, so its pixels are dp. The test stands in for the app around them, as no
  * Shrimpl built this one.
  */
 @RunWith(AndroidJUnit4::class)
@@ -57,6 +57,7 @@ class AppOptionsLookTest {
     fun restoreTheDisplay() {
         device.executeShellCommand("wm size reset")
         device.executeShellCommand("wm density reset")
+        device.executeShellCommand("settings put system font_scale 1.0")
     }
 
     /** Resizes the display, and with it the app's window, to [width] by [height] dp. */
@@ -110,7 +111,7 @@ class AppOptionsLookTest {
 
     private fun scroll() = requireNotNull(find { it is FadingScroll }) { "nothing scrolls" } as FadingScroll
 
-    /** The title, what scrolls and Done: all of the sheet or the dialog. */
+    /** The title, what scrolls and any Done: all of the sheet or the dialog. */
     private fun content() = scroll().parent as View
 
     private fun top(view: View) = IntArray(2).also(view::getLocationOnScreen)[1]
@@ -120,73 +121,128 @@ class AppOptionsLookTest {
     private fun bottom(view: View) = top(view) + view.height
 
     private fun scrollToEnd() {
-        instrumentation.runOnMainSync { scroll().run { scrollTo(0, getChildAt(0).height) } }
+        val scroll = scroll()
+        instrumentation.runOnMainSync { scroll.scrollTo(0, scroll.getChildAt(0).height) }
         instrumentation.waitForIdleSync()
+    }
+
+    /** Doubles the device's text size. */
+    private fun enlargeText(scenario: ActivityScenario<MainActivity>, panel: AppOptionsPanel) {
+        device.executeShellCommand("settings put system font_scale 2.0")
+        awaitUntil("the larger text", 10_000) {
+            var scale = 1f
+            scenario.onActivity { scale = it.resources.configuration.fontScale }
+            scale == 2f
+        }
+        scenario.onActivity { panel.onConfigurationChanged() }
     }
 
     private fun click(view: View) = instrumentation.runOnMainSync { view.performClick() }
 
-    private fun fill(view: View) = requireNotNull((view.background as MaterialShapeDrawable).fillColor).defaultColor
+    /** The shape [view] is drawn on, which Material insets in a dialog's window. */
+    private fun shape(view: View) = view.background.let { if (it is InsetDrawable) it.drawable else it } as? MaterialShapeDrawable
+
+    private fun fill(view: View) = requireNotNull(shape(view)?.fillColor).defaultColor
 
     private fun color(view: View, attribute: Int) = MaterialColors.getColor(view.context, attribute, 0)
 
     /** The sheet's or the dialog's own background, behind its contents. */
-    private fun container(): View = generateSequence(content()) { it.parent as? View }.first { it.background is MaterialShapeDrawable }
+    private fun container(): View = generateSequence(content()) { it.parent as? View }.first { shape(it) != null }
 
     /** Waits until the sheet has come up. */
     private fun awaitAtBottom(height: Int) = awaitUntil("the sheet at the bottom", 10_000) { bottom(container()) == height }
 
+    private val mobileLayout get() = row(R.string.option_site_layout, ", ${string(R.string.option_site_layout_mobile)}")
+
+    private fun canScroll() = scroll().run { canScrollVertically(1) || canScrollVertically(-1) }
+
     @Test
-    fun aPhoneHasASheetOfTwoThirdsOfItsHeightWhoseTitleAndDoneStay() = withOptions(411, 891) { _, _ ->
+    fun aPhoneHasASheetAsTallAsItsTilesWithoutDone() = withOptions(411, 891) { _, _ ->
         awaitAtBottom(891)
         assertEquals("the sheet's width", 411, content().width)
-        assertEquals("two thirds of 891", 594, content().height)
-        val site = row(R.string.option_site_layout, ", ${string(R.string.option_site_layout_mobile)}")
-        assertEquals("16 dp each side", 411 - 32, site.width)
-        val title = awaitText(R.string.app_options)
-        val done = awaitText(R.string.action_done) as MaterialButton
-        val places = top(title) to top(done)
-        scrollToEnd()
-        assertEquals("the title and Done moved", places, top(title) to top(done))
-        val all = row(R.string.option_all_settings)
-        assertTrue("All settings ends at ${bottom(all)}, over Done at ${top(done)}", bottom(all) <= top(done))
-        assertTrue("All settings isn't the last", bottom(all) > bottom(row(R.string.hidden_elements)))
+        assertFalse("something is cut off", canScroll())
+        assertNull("Done shows", textView(R.string.action_done))
+        val dark = row(R.string.option_dark_mode)
+        val pull = row(R.string.option_pull_to_refresh)
+        assertEquals("half of what 16 dp each side and 8 dp between leave", (411 - 32 - 8) / 2, dark.width)
+        assertEquals("not beside each other", top(dark), top(pull))
+        assertEquals("Hidden elements' width", 411 - 32, row(R.string.hidden_elements).width)
+        assertEquals("the color of one that is off", color(dark, com.google.android.material.R.attr.colorSurfaceContainerHigh), fill(dark))
+        assertEquals("the color of one that is on", color(pull, com.google.android.material.R.attr.colorPrimaryContainer), fill(pull))
+        assertNotNull("On isn't said in words", (pull as ViewGroup).descendants.firstOrNull { it is TextView && it.text.toString() == string(R.string.option_on) })
     }
 
     @Test
-    fun aWideWindowHasADialogInItsMiddle() = withOptions(1280, 1000) { _, _ ->
-        assertEquals("the dialog's size", 560 to 666, content().width to content().height)
+    fun aSmallPhoneShowsEveryTileWithoutScrolling() = withOptions(320, 640) { _, _ ->
+        awaitAtBottom(640)
+        assertFalse("something is cut off", canScroll())
+        assertTrue("the last tile is cut off", bottom(row(R.string.hidden_elements)) <= 640 - 16)
+    }
+
+    /** With larger text a small phone has no room for them all. */
+    @Test
+    fun whereTheWindowIsTooShortTheTilesScrollAndTheTitleStays() = withOptions(320, 640) { scenario, panel ->
+        enlargeText(scenario, panel)
+        awaitUntil("more than fits", 10_000) { canScroll() }
+        val title = top(awaitText(R.string.app_options))
+        scrollToEnd()
+        assertTrue("nothing scrolled", scroll().scrollY > 0)
+        assertEquals("the title moved", title, top(awaitText(R.string.app_options)))
+        assertTrue("the last tile is cut off", bottom(row(R.string.hidden_elements)) <= 640)
+    }
+
+    @Test
+    fun textTooLargeForTwoColumnsGetsOne() = withOptions(411, 891) { scenario, panel ->
+        enlargeText(scenario, panel)
+        awaitUntil("one column", 10_000) { find { it.contentDescription?.toString() == string(R.string.option_dark_mode) }?.width == 411 - 32 }
+        assertTrue("Pull to refresh isn't under Dark mode", top(row(R.string.option_pull_to_refresh)) >= bottom(row(R.string.option_dark_mode)))
+    }
+
+    @Test
+    fun aWideWindowHasADialogInItsMiddleWithDone() = withOptions(1280, 1000) { _, _ ->
+        assertEquals("the dialog's width", 560, content().width)
+        assertFalse("something is cut off", canScroll())
         assertEquals("not in the middle", 640f, start(content()) + content().width / 2f, 1f)
+        assertTrue("Done isn't under the tiles", top(awaitText(R.string.action_done)) >= bottom(row(R.string.hidden_elements)))
         val item = row(R.string.option_dark_mode)
-        assertEquals("the rows' color", color(item, com.google.android.material.R.attr.colorSurfaceContainerHigh), fill(item))
         assertEquals("the dialog's color", color(item, com.google.android.material.R.attr.colorSurfaceContainer), fill(container()))
     }
 
-    /** There, two thirds would leave less than two rows. */
     @Test
-    fun aPhoneOnItsSideHasASheetThatMayFillIt() = withOptions(915, 412) { _, _ ->
+    fun aPhoneOnItsSideHasTheWideTilesInOneRow() = withOptions(915, 412) { _, _ ->
         awaitAtBottom(412)
-        assertTrue("the sheet is only ${content().height} dp tall", content().height > 412 * 2 / 3)
-        assertNotNull("Done is gone", textView(R.string.action_done))
+        val hidden = row(R.string.hidden_elements)
+        assertTrue("Hidden elements isn't in the first row", bottom(hidden) <= top(mobileLayout))
+        assertEquals("Zoom has another row", top(hidden) + hidden.height / 2, awaitText(R.string.option_zoom).run { top(this) + height / 2 })
     }
 
     @Test
-    fun aResizeTakesTheOtherFormAndKeepsThePlace() = withOptions(411, 891) { scenario, panel ->
+    fun aResizeTakesTheOtherFormAndKeepsThePlace() = withOptions(320, 640) { scenario, panel ->
+        enlargeText(scenario, panel)
+        awaitUntil("more than fits", 10_000) { canScroll() }
         scrollToEnd()
-        val scrolled = scroll().scrollY
-        assertTrue("nothing to scroll", scrolled > 0)
-        resize(scenario, 881, 700)
+        resize(scenario, 881, 500)
         // The app tells its own App options of a new size; these are the test's.
         scenario.onActivity { panel.onConfigurationChanged() }
         awaitUntil("a dialog", 10_000) { content().width == 560 }
         awaitUntil("the place it was scrolled to", 5_000) { scroll().scrollY > 0 }
         resize(scenario, 881, 1000)
         scenario.onActivity { panel.onConfigurationChanged() }
-        awaitUntil("the dialog to grow with the window", 5_000) { content().height == 666 }
+        awaitUntil("the dialog to grow with the window", 5_000) { !canScroll() }
         resize(scenario, 411, 891)
         scenario.onActivity { panel.onConfigurationChanged() }
         awaitUntil("the sheet again", 10_000) { content().width == 411 }
         assertEquals("a new size closed it", 0, closed)
+    }
+
+    /** The list can be any length, so the page stays in view over it (T5.11). */
+    @Test
+    fun aLongListOfHiddenElementsStopsAtTwoThirds() = withProfile(WebApp.profile.copy(hiddenElements = List(20) { HiddenElement("#e$it", "Element $it") })) {
+        withOptions(411, 891) { _, _ ->
+            click(row(R.string.hidden_elements))
+            awaitText(R.string.hidden_elements)
+            awaitUntil("two thirds of 891", 10_000) { content().height == 594 }
+        }
     }
 
     /** T3.1: App options opened before the device turns dark are dark then. */
@@ -205,7 +261,7 @@ class AppOptionsLookTest {
 
     @Test
     fun hiddenElementsOpenInTheirPlaceAndDoneCloses() = withProfile(WebApp.profile.copy(hiddenElements = listOf(HiddenElement("#banner", "Banner")))) {
-        withOptions(411, 891) { _, _ ->
+        withOptions(881, 891) { _, _ ->
             click(row(R.string.hidden_elements))
             awaitUntil("the hidden element", 10_000) { find { it is TextView && it.text.toString() == "Banner" } != null }
             assertNull("App options still show", textView(R.string.app_options))
@@ -227,10 +283,12 @@ class AppOptionsLookTest {
     fun withoutShrimplAllSettingsIsOffAndSaysWhy() {
         app.shrimplInstalled = false
         withOptions(411, 891) { scenario, panel ->
+            assertNotNull("nothing says why", textView(R.string.option_all_settings_needs))
             assertFalse("it can be selected", row(R.string.option_all_settings, ", ${string(R.string.option_all_settings_needs)}").isEnabled)
             app.shrimplInstalled = true
             scenario.onActivity { panel.refresh() }
             assertTrue("it is still off with Shrimpl back", row(R.string.option_all_settings).isEnabled)
+            assertNull("it still says why", textView(R.string.option_all_settings_needs))
         }
     }
 }

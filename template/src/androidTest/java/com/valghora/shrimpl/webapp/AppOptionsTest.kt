@@ -14,8 +14,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * App options (docs/TEMPLATE_SPEC.md T5.8): Ctrl+, opens them, the Site layout menu (T6.11) comes first
- * and keeps what was chosen, Back closes them, and they have no context menu switch (T5.5: the menu is always on). Saving the choice to Shrimpl's edit page (docs/SHRIMPL_SPEC.md R11.9) needs Shrimpl's own build of the app, so
+ * App options (docs/TEMPLATE_SPEC.md T5.8): Ctrl+, opens them, the Site layout menu (T6.11) keeps
+ * what was chosen, Back closes them, and they have no context menu switch (T5.5: the menu is always on). Saving the choice to Shrimpl's edit page (docs/SHRIMPL_SPEC.md R11.9) needs Shrimpl's own build of the app, so
  * it isn't tested here.
  */
 @RunWith(AndroidJUnit4::class)
@@ -43,13 +43,11 @@ class AppOptionsTest {
     private fun pickSiteLayout(layout: String) = pickFromMenu(context.getString(R.string.option_site_layout), layout)
 
     @Test
-    fun ctrlCommaOpensSiteLayoutFirstAndItsChoiceIsKept() {
+    fun ctrlCommaOpensThemAndTheSiteLayoutChosenIsKept() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000) // The notification prompt of a fresh launch (T7.5), if it shows.
             PageDriver(scenario).loadTestPage()
             openAppOptions(scenario)
-            val zoom = requireNotNull(device.wait(Until.findObject(By.text(context.getString(R.string.option_zoom))), 10_000)) { "Zoom isn't on screen" }
-            assertTrue("Site layout isn't above Zoom", siteLayoutRow().visibleBounds.top < zoom.visibleBounds.top)
             val started = siteLayout()
             val other = if (started == desktop) mobile else desktop
             pickSiteLayout(other)
@@ -69,7 +67,7 @@ class AppOptionsTest {
                 answerPermissionPrompt("^allow$", 5_000)
                 PageDriver(scenario).loadTestPage()
                 openAppOptions(scenario)
-                    assertTrue("Dark mode is missing", device.wait(Until.hasObject(By.descStartsWith(context.getString(R.string.option_dark_mode))), 10_000))
+                assertTrue("Dark mode is missing", device.wait(Until.hasObject(By.descStartsWith(context.getString(R.string.option_dark_mode))), 10_000))
                 assertTrue("Site layout shows without the toggle", !device.hasObject(By.descStartsWith(context.getString(R.string.option_site_layout))))
                 assertTrue("a context menu switch shows", !device.hasObject(By.desc(Pattern.compile("(?i).*context menu.*")).checkable(true)))
                 closeAppOptions(scenario)
@@ -84,8 +82,10 @@ class AppOptionsTest {
     /** Picks [label] from the menu of the row named [title], and waits for the row to say it. */
     private fun pickFromMenu(title: String, label: String) {
         menuRow(title).click()
-        requireNotNull(device.wait(Until.findObject(By.text(label).clazz(android.widget.TextView::class.java)), 10_000)) { "the menu has no $label" }
-        device.findObjects(By.text(label)).last().click()
+        // Other tiles may say the same word, such as Off.
+        val menu = requireNotNull(device.wait(Until.findObject(By.clazz(android.widget.ListView::class.java)), 10_000)) { "$title opened no menu" }
+        assertTrue("the menu isn't over its tile", menu.visibleBounds.bottom <= menuRow(title).visibleBounds.top)
+        requireNotNull(menu.findObject(By.text(label))) { "the menu has no $label" }.click()
         awaitUntil("$title to show $label", 10_000) { menuRow(title).contentDescription == "$title, $label" }
     }
 
@@ -98,7 +98,7 @@ class AppOptionsTest {
                 PageDriver(scenario).loadTestPage()
                 openAppOptions(scenario)
                 val adBlocking = context.getString(R.string.option_ad_blocking)
-                val off = context.getString(R.string.option_ad_blocking_off)
+                val off = context.getString(R.string.option_off)
                 assertEquals("$adBlocking, $off", findOptionRow(R.string.option_ad_blocking).contentDescription)
                 pickFromMenu(adBlocking, context.getString(R.string.option_ad_blocking_standard))
                 pickFromMenu(adBlocking, off) // Back as it was, for the next test.

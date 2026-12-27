@@ -48,8 +48,6 @@
 
     <!-- App options (TEMPLATE_SPEC T5.8), which users see as Settings. The words are those of Shrimpl's edit page. -->
     <string name="app_options">Settings</string>
-    <string name="option_section_page">Page</string>
-    <string name="option_section_blocking">Blocking</string>
     <!-- All settings opens the app's settings in Shrimpl. Without Shrimpl it is off, with the reason under it. -->
     <string name="option_all_settings">All settings</string>
     <string name="option_all_settings_needs">Shrimpl isn\'t installed</string>
@@ -60,11 +58,13 @@
     <string name="option_site_layout_desktop">Desktop</string>
     <string name="option_site_layout_mobile">Mobile</string>
     <!-- Zoom (TEMPLATE_SPEC T5.7): zoom out, the zoom, which resets it, and zoom in. -->
+    <!-- What Dark mode and Pull to refresh say, and Ad blocking when it is off. -->
+    <string name="option_on">On</string>
+    <string name="option_off">Off</string>
     <string name="option_zoom">Zoom</string>
     <string name="option_zoom_percent">%1$d%%</string>
     <string name="option_zoom_reset">Reset to 100%</string>
     <string name="option_ad_blocking">Ad blocking</string>
-    <string name="option_ad_blocking_off">Off</string>
     <string name="option_ad_blocking_standard">Standard</string>
     <string name="option_ad_blocking_strict">Strict</string>
     <string name="option_pull_to_refresh">Pull to refresh</string>

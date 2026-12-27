@@ -2025,14 +2025,20 @@ class MainActivity : AppCompatActivity() {
             untold = message
             return
         }
+        show(message)
+    }
+
+    private fun show(message: AppMessage) {
         messages.show(message)
         messageLayer.bringToFront()
     }
 
+    /** Shows what waited, once the page is in sight. [inSight] can't be asked: it is still false while the window starts. */
     private fun tellUntold() {
         val message = untold ?: return
+        if (optionsPanel != null) return
         untold = null
-        tell(message)
+        show(message)
     }
 
     /** Takes [message] back wherever it is: over the page, or waiting for it to be in sight. */

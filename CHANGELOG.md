@@ -49,7 +49,8 @@
 - Header color changes reach an app without a rebuild. Update your apps to get this.
 - Right-click or long-press anywhere in an app to get a menu with Settings. Update your apps to get this.
 - App options in your apps is now called Settings and is at the bottom of the context menu. Update your apps to get this.
-- An app's Settings leave at least a third of the window for the page. Update your apps to get this.
+- An app's Settings are tiles that show each setting at a glance. Update your apps to get this.
+- An app's Settings are only as tall as they need to be, so the page stays in view. Update your apps to get this.
 - Hide app banners is now only in Shrimpl, on the app's edit page. Update your apps to get this.
 - Beside the app list, pages have no X, and a back arrow shows only when there is a page to go back to.
 - My Apps fades out under New app.
@@ -67,7 +68,6 @@
 - Bottom sheets stop below the status bar, and short of the title bar in wide windows.
 - Save is at the bottom of an app's edit page, which fades out under it.
 - The Changelog and the app icon choices fade out under their buttons in narrow windows.
-- An app's Settings fade out over Done when there is more to scroll to. Update your apps to get this.
 - The hint on how to open an app's Settings is at the bottom of the window. Update your apps to get this.
 - The Changelog lists the last three versions.
 - Shrimpl opens in a window wide enough for two panes.

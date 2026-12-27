@@ -21,8 +21,8 @@ class OptionsLayoutTest {
 
     @Test
     fun itLeavesAThirdOfTheWindowUnlessThatIsShort() {
-        assertEquals(594, OptionsLayout.maxHeightDp(891))
-        assertEquals(320, OptionsLayout.maxHeightDp(480))
-        assertEquals("a phone on its side", 412, OptionsLayout.maxHeightDp(412))
+        assertEquals(594, OptionsLayout.maxListHeightDp(891))
+        assertEquals(320, OptionsLayout.maxListHeightDp(480))
+        assertEquals("a phone on its side", 412, OptionsLayout.maxListHeightDp(412))
     }
 }
