@@ -181,6 +181,12 @@ jobs:
           ./gradlew --console=plain :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest
           -x :template:lintVitalRelease
 
+      # They run only in the Emulator workflow, which a merge into develop doesn't need, so a change that breaks one shows here.
+      - name: Emulator tests compile
+        run: >-
+          ./gradlew --console=plain :template:compileDebugAndroidTestKotlin :shrimpl:compileStandardDebugAndroidTestKotlin
+          -x :template:lintVitalRelease
+
       # Release lint covers all of Shrimpl's code: it has no debug-only sources (test tags switch off
       # at run time, R13).
       - name: Shrimpl lint

@@ -98,6 +98,7 @@ git fetch -q origin develop
 ./gradlew $GRADLE_FLAGS --console=plain :core:check :core-apk:check :apk-builder:testDebugUnitTest \
   :apk-builder:lintRelease :template:testDebugUnitTest :template:lintRelease \
   :template:assembleRelease :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest \
+  :template:compileDebugAndroidTestKotlin :shrimpl:compileStandardDebugAndroidTestKotlin \
   :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug
 scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk
 scripts/check_native_code.sh --both-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
