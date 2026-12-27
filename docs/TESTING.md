@@ -61,7 +61,7 @@ Writing an emulator test:
   leftover task, and a reused task keeps its windowing mode.
 - **Trying a new test.** Dispatch the Emulator workflow with `-f "inputs[tests]=module:class"` (for
   example `shrimpl:com.valghora.shrimpl.WindowSnappingTest`) to run only that class, in about half the
-  time, or `ended-builds` for the test below. A merge still needs a run of the whole suite.
+  time, or `ended-builds` for the test below, five times over. A merge still needs a run of the whole suite.
 - **Ending Shrimpl's process.** An instrumented test runs in the process it would end, so `scripts/test_ended_builds.py`
   drives the debug build from outside, with adb. It ends the process with `run-as <package> kill -9 <pid>`, as Android
   does when it needs memory. Force stop isn't the same: it also stops the app's receivers and closes its question. It fails
@@ -252,7 +252,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 | Accessibility (touch targets, contrast, labels) on the real screens, with a control that must fail | `AccessibilityChecksTest`, `AccessibilityChecksAreLiveTest`, `BackupStepsTest` |
 | R1.1, R1.3: a real Esc closes a bottom sheet and leaves the page under it | `SheetKeysTest` |
 | R11.12: with a real installed app, a file picked for a restore reaches the app's record, and its changes wait | `BackupStepsTest` |
-| R11.13, R5.3: an install the user agrees to after Shrimpl's process ended is in the list, with the reminder to back up the key; one that goes on because Shrimpl ended right after Install ends as installed, with no failure shown; a build whose question was open says that it was interrupted, also after another end, and Try again installs the app | `scripts/test_ended_builds.py` (Emulator workflow, full suite) |
+| R11.13, R5.3: an install the user agrees to after Shrimpl's process ended is in the list, with the reminder to back up the key; one that goes on because Shrimpl ended right after Install ends as installed, with no failure shown; a build whose question was open says that it was interrupted, also after another end, and Try again installs the app; one whose app Fix had Android uninstall says that it is uninstalled, and Try again installs it | `scripts/test_ended_builds.py` (Emulator workflow, full suite) |
 | R12.4: both minified releases install and start without a crash (R8 kept what reflection needs) | `scripts/smoke_release.sh` (Emulator workflow, full suite) |
 | 16 KB page alignment of every APK | `scripts/check_page_alignment.sh` (Android workflow) |
 | Only signatures in the release APK's signing block (R12.3) | `scripts/check_signing_blocks.sh` (Release workflow) |
