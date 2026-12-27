@@ -270,7 +270,8 @@ These need hardware, a person, or a service an emulator doesn't have:
 - **Android 16** (minSdk 36): every automated test runs on API 37, so Shrimpl and its apps on Android
   16, Shevery installs there included, are checked on a device.
 - **An install that takes long** (R11.13): Play Protect can check an app for a minute or ask about it, which the emulator
-  doesn't. Shrimpl ended or closed right after Install then shows the build at Installing until Android is done.
+  doesn't: there the install is over by the time Shrimpl has opened again. Shrimpl ended or closed right after Install
+  shows the build at Installing until Android is done.
 - **Installing a real update** (R14.6): it needs a release published with the release key, and a
   release-signed Shrimpl to install over. `UpdatesCheckTest` covers the check, the checksum and the
   debug-build refusal against a fake GitHub.

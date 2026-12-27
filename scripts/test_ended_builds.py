@@ -9,8 +9,9 @@ Force stop would also stop its receivers and close its question.
      reminder to back up the key (R5.3).
   2. Shrimpl opens again while the question is open: the build shows as interrupted, also when Shrimpl ends once more
      before that is closed, and Try again installs the app.
-  3. Shrimpl ends right after the user selected Install, and opens again while Android installs: the build ends as
-     installed, and nothing says that it failed.
+  3. Shrimpl ends right after the user selected Install, and opens again at once: the build ends as installed, and
+     nothing says that it failed. An emulator installs within a second, about as long as Shrimpl takes to open, so this
+     rarely shows Shrimpl waiting for the install (InterruptedBuildTest does).
 
   scripts/test_ended_builds.py <shrimpl debug apk>
 """
