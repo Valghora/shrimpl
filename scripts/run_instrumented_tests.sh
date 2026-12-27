@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Runs the debug instrumented tests of both modules on the booted emulator (docs/SHRIMPL_SPEC.md R12.4), in
-# one Gradle invocation: a second one costs a minute of startup and configuration. --continue lets the second
-# module run when the first fails, so a run shows every failure at once.
+# Runs the debug instrumented tests on the booted emulator (docs/SHRIMPL_SPEC.md R12.4): both modules', or the part of
+# them that PART names (web-apps-1, web-apps-2 or shrimpl), as the Emulator workflow divides them. Both modules run in one
+# Gradle invocation, since a second one costs a minute of startup and configuration. --continue lets the second module run
+# when the first fails, so a run shows every failure at once.
 # A module that reports zero tests is run again alone, and fails the job if it still reports none: Gradle
 # counts a run in which the instrumentation died at once as a pass, and a green job with no tests is worse
 # than a red one.
@@ -10,10 +11,18 @@ set -uo pipefail
 modules=(template shrimpl)
 # ONLY_TESTS=module:class runs that one module, filtered to that class (or class#method), for trying a test.
 filter=()
+runner_arg() { filter+=("-Pandroid.testInstrumentationRunnerArguments.$1=$2"); }
+case "${PART:-}" in
+  # AndroidJUnitRunner divides the tests itself, by each test's name, so a new test always lands in one of the halves.
+  web-apps-[12]) modules=(template); runner_arg numShards 2; runner_arg shardIndex $((${PART##*-} - 1)) ;;
+  shrimpl) modules=(shrimpl) ;;
+  "" | chosen) ;;
+  *) echo "::error::unknown part $PART"; exit 64 ;;
+esac
 if [[ -n "${ONLY_TESTS:-}" ]]; then
   modules=("${ONLY_TESTS%%:*}")
-  filter=("-Pandroid.testInstrumentationRunnerArguments.class=${ONLY_TESTS#*:}")
-  echo "::warning::running only ${ONLY_TESTS}; a merge needs the whole suite"
+  runner_arg class "${ONLY_TESTS#*:}"
+  echo "::warning::running only ${ONLY_TESTS}; a merge into main needs the whole suite"
 fi
 # Shrimpl's instrumented tests run on its standard build (R12.8), which has every install method.
 task_of() { if [[ $1 == shrimpl ]]; then echo ":shrimpl:connectedStandardDebugAndroidTest"; else echo ":$1:connectedDebugAndroidTest"; fi; }

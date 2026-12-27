@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import com.valghora.shrimpl.BothStores
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
@@ -29,6 +30,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -36,6 +38,7 @@ import org.robolectric.annotation.Config
 /** The app list (docs/SHRIMPL_SPEC.md R2.2, R11.7), with [TestApps]: Example installed, Squoosh not. */
 @Config(qualifiers = "w420dp-h900dp")
 @RunWith(RobolectricTestRunner::class)
+@Category(BothStores::class)
 class HomeListTest {
     @get:Rule
     val compose = createComposeRule()

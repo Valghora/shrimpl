@@ -205,3 +205,11 @@ tasks.withType<Test>().configureEach {
         excludes = listOf("jdk.internal.*")
     }
 }
+
+// The Play build runs only the shared tests that reach what differs with the store, and its own (docs/TESTING.md,
+// "Robolectric"). -Pshrimpl.allPlayTests=true runs all of them, as before a release (docs/RELEASING.md).
+if (providers.gradleProperty("shrimpl.allPlayTests").orNull != "true") {
+    tasks.withType<Test>().matching { it.name.startsWith("testPlay") }.configureEach {
+        useJUnit { includeCategories("com.valghora.shrimpl.BothStores") }
+    }
+}

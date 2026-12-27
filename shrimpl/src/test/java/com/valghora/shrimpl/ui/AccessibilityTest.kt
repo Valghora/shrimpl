@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performTextInput
+import com.valghora.shrimpl.BothStores
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.ui.TestApps.awaitHome
@@ -27,6 +28,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -37,6 +39,7 @@ import org.robolectric.annotation.Config
  */
 @Config(qualifiers = "w420dp-h900dp")
 @RunWith(RobolectricTestRunner::class)
+@Category(BothStores::class)
 class AccessibilityTest {
     @get:Rule
     val compose = createComposeRule()

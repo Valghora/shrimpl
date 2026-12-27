@@ -3,6 +3,7 @@ package com.valghora.shrimpl
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
@@ -11,6 +12,7 @@ import org.robolectric.RobolectricTestRunner
  * name, so it installs beside a release instead of failing to update it.
  */
 @RunWith(RobolectricTestRunner::class)
+@Category(BothStores::class)
 class DebugIdentityTest {
     @Test
     fun theDebugBuildInstallsBesideARelease() {

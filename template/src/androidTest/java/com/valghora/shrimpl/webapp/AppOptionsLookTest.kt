@@ -202,16 +202,12 @@ class AppOptionsLookTest {
         assertNotNull("On isn't said in words", (pull as ViewGroup).descendants.firstOrNull { it is TextView && it.text.toString() == string(R.string.option_on) })
     }
 
+    /** With larger text a small phone has no room for them all. */
     @Test
-    fun aSmallPhoneShowsEveryTileWithoutScrolling() = withOptions(320, 640) { _, _ ->
+    fun aSmallPhoneShowsEveryTileUntilLargerTextMakesThemScrollUnderTheTitle() = withOptions(320, 640) { scenario, panel ->
         awaitAtBottom(640)
         assertFalse("something is cut off", canScroll())
         assertTrue("the last tile is cut off", bottom(row(R.string.hidden_elements)) <= 640 - 16)
-    }
-
-    /** With larger text a small phone has no room for them all. */
-    @Test
-    fun whereTheWindowIsTooShortTheTilesScrollAndTheTitleStays() = withOptions(320, 640) { scenario, panel ->
         enlargeText(scenario, panel)
         awaitUntil("more than fits", 10_000) { canScroll() }
         val title = top(awaitText(R.string.app_options))
@@ -239,11 +235,15 @@ class AppOptionsLookTest {
     }
 
     @Test
-    fun aPhoneOnItsSideHasTheWideTilesInOneRow() = withOptions(915, 412) { _, _ ->
-        awaitAtBottom(412)
-        val hidden = row(R.string.hidden_elements)
-        assertTrue("Hidden elements isn't in the first row", bottom(hidden) <= top(siteLayoutTile))
-        assertEquals("Zoom has another row", top(hidden) + hidden.height / 2, awaitText(R.string.option_zoom).run { top(this) + height / 2 })
+    fun aPhoneOnItsSideHasTheWideTilesInOneRowAndTheHiddenElementsAsLarge() = withProfile(manyHidden) {
+        withOptions(915, 412) { _, _ ->
+            awaitAtBottom(412)
+            val hidden = row(R.string.hidden_elements)
+            assertTrue("Hidden elements isn't in the first row", bottom(hidden) <= top(siteLayoutTile))
+            assertEquals("Zoom has another row", top(hidden) + hidden.height / 2, awaitText(R.string.option_zoom).run { top(this) + height / 2 })
+            val (options, list) = sizes()
+            assertEquals(options, list)
+        }
     }
 
     @Test
@@ -292,14 +292,6 @@ class AppOptionsLookTest {
     @Test
     fun aDialogWithNothingHiddenIsAsLargeAsAppOptions() = withProfile(WebApp.profile.copy(hiddenElements = emptyList())) {
         withOptions(1280, 800) { _, _ ->
-            val (options, list) = sizes()
-            assertEquals(options, list)
-        }
-    }
-
-    @Test
-    fun onItsSideTheHiddenElementsAreAsLargeAsAppOptions() = withProfile(manyHidden) {
-        withOptions(915, 412) { _, _ ->
             val (options, list) = sizes()
             assertEquals(options, list)
         }

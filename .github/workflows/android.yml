@@ -175,7 +175,7 @@ jobs:
           ./gradlew --console=plain :template:testDebugUnitTest :template:lintRelease :template:assembleRelease
           -x :template:lintVitalRelease
 
-      # R12.8: both store builds, so each runs the shared tests plus what it alone must (or must not) have.
+      # R12.8: both store builds. Standard runs every shared test, Play those that reach what differs (docs/TESTING.md).
       - name: Shrimpl tests
         run: >-
           ./gradlew --console=plain :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest

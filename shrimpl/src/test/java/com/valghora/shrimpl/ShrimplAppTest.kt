@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertSame
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
@@ -13,6 +14,7 @@ import org.robolectric.RobolectricTestRunner
  * and a web app's call can reach it in between.
  */
 @RunWith(RobolectricTestRunner::class)
+@Category(BothStores::class)
 class ShrimplAppTest {
     @Test
     fun containerIsReadyBeforeOnCreate() {

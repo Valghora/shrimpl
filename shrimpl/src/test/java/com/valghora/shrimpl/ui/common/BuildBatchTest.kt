@@ -9,7 +9,6 @@ import com.valghora.shrimpl.build.startAll
 import com.valghora.shrimpl.build.startFix
 import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.WebAppRecord
-import com.valghora.shrimpl.data.FakeKeystore
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.apkbuilder.InstallStatusReceiver
@@ -52,7 +51,7 @@ class BuildBatchTest {
         val waiting = RebuildChanges(allowCamera = true)
         val records = listOf(TestApps.example, TestApps.squoosh).map { it.copy(waiting = waiting) }
         val scope = CoroutineScope(Dispatchers.Default + Job())
-        val done = FakeKeystore.use {
+        val done = TestApps.withKey {
             runBlocking {
                 records.forEach { container.store.save(it, emptyMap()) }
                 val build = BuildController(container, scope)
@@ -73,7 +72,7 @@ class BuildBatchTest {
     fun aBuildThatFailsAfterCancelLeavesNothingBehind() {
         val failed = mutableListOf<Throwable>()
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob() + CoroutineExceptionHandler { _, e -> failed += e })
-        FakeKeystore.use {
+        TestApps.withKey {
             runBlocking {
                 container.store.save(TestApps.example, emptyMap())
                 val installing = CompletableDeferred<Unit>()
@@ -97,7 +96,7 @@ class BuildBatchTest {
     /** Runs [test] with Example and Squoosh saved and installed and a controller, whose builds are real. */
     private fun withApps(test: suspend CoroutineScope.(BuildController) -> Unit) {
         val scope = CoroutineScope(Dispatchers.Default + Job())
-        FakeKeystore.use {
+        TestApps.withKey {
             runBlocking {
                 apps.forEach {
                     container.store.save(it, emptyMap())

@@ -31,7 +31,7 @@ for apk in "$@"; do
   "$ADB" logcat -d -v threadtime > "$OUT/$name-logcat.txt" 2>&1
   "$ADB" exec-out screencap -p > "$OUT/$name.png" 2>/dev/null
   if ! "$ADB" shell pidof "$PACKAGE" >/dev/null || grep -q "Process: $PACKAGE" <<<"$("$ADB" logcat -d -b crash)"; then
-    echo "::error::$name crashed or stopped after launch; see $name-logcat.txt in instrumented-results"
+    echo "::error::$name crashed or stopped after launch; see $name-logcat.txt in instrumented-results-shrimpl"
     "$ADB" logcat -d -b crash | tail -40
     fail=1
   else

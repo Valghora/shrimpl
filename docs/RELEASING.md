@@ -27,6 +27,8 @@ can't push them; docs/BUILD_NOTES.md, "CI decisions").
    ```
 
    `docs/TESTING.md` says how to read a failure.
+   Also run every shared test on the Google Play build, which these workflows and the Verify list don't do
+   (docs/TESTING.md, "Robolectric"): `./gradlew :shrimpl:testPlayDebugUnitTest -Pshrimpl.allPlayTests=true`.
 4. Merge `develop` into `main` only with the Android, the Emulator and the F-Droid workflow green on
    develop's last commit, the Emulator one with `tests` left empty (the whole suite). Main takes
    changes only through a pull request with the Build check passing, so open one from `develop` once

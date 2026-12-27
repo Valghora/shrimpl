@@ -53,8 +53,8 @@ Constructed with a `ZoomStore`, a `UaStore` and a `SessionConfig` built from the
 - f. User agent: `resolveUa` (user choice > learned desktop > `profile.userAgentMode`; AUTO is
   desktop on large screens or PCs, else mobile; reason "override" when `profile.userAgentOverride` is
   set), `buildUserAgent` (the override; desktop = Linux Chrome with the WebView's Chrome version;
-  mobile = the WebView agent without `; wv` and `Version/x.y`), `isStoreRedirect` (market:, Play
-  Store intent: and https URLs) and `toggleTarget`.
+  mobile = the WebView agent without `; wv` and `Version/x.y`) and `isStoreRedirect` (market:, Play
+  Store intent: and https URLs).
 - g. `validateShortcuts()`: key names `KEYCODE_[A-Z0-9_]+`, non-blank labels, and no site shortcut
   or New Window shortcut that collides with a built-in from c.
 - h. Colors are `HexColor`'s, which Shrimpl's profile form shares: `isDark` (WCAG contrast against
