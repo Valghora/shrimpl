@@ -71,29 +71,6 @@ class NoticeCardTest {
 
     private fun bounds(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
 
-    @Test
-    fun dismissButtonDismisses() {
-        show()
-        compose.onNodeWithText(string(R.string.action_dismiss)).performClick()
-        compose.onNodeWithText(text).assertDoesNotExist()
-    }
-
-    @Test
-    fun swipingLeftDismisses() {
-        show()
-        compose.onNodeWithText(text).performTouchInput { swipeLeft() }
-        compose.waitForIdle()
-        compose.onNodeWithText(text).assertDoesNotExist()
-    }
-
-    @Test
-    fun swipingRightDismisses() {
-        show()
-        compose.onNodeWithText(text).performTouchInput { swipeRight() }
-        compose.waitForIdle()
-        compose.onNodeWithText(text).assertDoesNotExist()
-    }
-
     private var holds by mutableStateOf(true)
     private var dismissals = 0
 

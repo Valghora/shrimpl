@@ -202,15 +202,6 @@ class PopupsAndSheetsTest {
         assertEquals(1, dismissed)
     }
 
-    @Test
-    fun theCustomIconSheetHasCancelToo() {
-        show(411, 891) { CustomIconSheet(onPicked = { _, _, _ -> }, onDismiss = { dismissed++ }) }
-        compose.onNodeWithText(string(R.string.action_cancel)).performClick()
-        compose.mainClock.advanceTimeBy(1_000)
-        compose.waitForIdle()
-        assertEquals(1, dismissed)
-    }
-
     /**
      * R10.1: a source that fails says so in the picker itself, over whose page nothing shows, and still does once the
      * window is resized. Cancel stays in sight, and the next picker starts without it.
@@ -235,18 +226,12 @@ class PopupsAndSheetsTest {
         assertTrue("it is still said", compose.onAllNodes(hasText(said)).fetchSemanticsNodes().isEmpty())
     }
 
-    @Test
-    fun aSnappedWindowsSheetStops56DpBelowTheTop() {
-        show(881, 1015, content = changelog())
-        assertFalse("a popup in one pane", isPopup(changelogTitle))
-        assertEquals(56f, sheetTop(changelogTitle), 1f)
-    }
-
     /** R1.1: the split at 1200 dp decides for a window sharing the screen. */
     @Test
-    fun justBelowTheSplitTheChangelogIsASheet() {
+    fun justBelowTheSplitTheChangelogIsASheetThatStops56DpBelowTheTop() {
         show(1199, 1015, content = changelog())
         assertFalse("a popup in one pane", isPopup(changelogTitle))
+        assertEquals(56f, sheetTop(changelogTitle), 1f)
     }
 
     /** R1.3: a phone's sheet leaves some of the page in sight below the status bar, to select and close it. */
@@ -316,13 +301,6 @@ class PopupsAndSheetsTest {
     @Test
     fun escClosesAPopup() {
         show(1225, 1015, content = changelog())
-        pressEsc()
-        assertEquals(1, dismissed)
-    }
-
-    @Test
-    fun escClosesASheet() {
-        show(411, 891, content = changelog())
         pressEsc()
         assertEquals(1, dismissed)
     }

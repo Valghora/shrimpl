@@ -384,17 +384,14 @@ class EditChangesTest {
     @Test
     fun escOnASettingFoundKeepsFocusInTheSearch() = assertTheSearchKeepsFocus(settingFound) { press(KeyEvent.KEYCODE_ESCAPE) }
 
+    /** The app list, which the focus could go to instead, is beside the search here. */
     @Test
     @Config(qualifiers = "w1280dp-h800dp")
-    fun besideTheListEscKeepsFocusInTheSearch() = assertTheSearchKeepsFocus(settingFound) { press(KeyEvent.KEYCODE_ESCAPE) }
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp")
-    fun besideTheListBackKeepsFocusInTheSearch() = assertTheSearchKeepsFocus(settingFound, ::back)
-
-    @Test
-    @Config(qualifiers = "w1280dp-h800dp")
-    fun clearKeepsFocusInTheSearch() = assertTheSearchKeepsFocus(hasContentDescription(string(R.string.action_clear))) { press(KeyEvent.KEYCODE_ENTER) }
+    fun besideTheListWhatEndsTheSearchKeepsItsFocus() {
+        assertTheSearchKeepsFocus(settingFound) { press(KeyEvent.KEYCODE_ESCAPE) }
+        assertTheSearchKeepsFocus(settingFound, ::back)
+        assertTheSearchKeepsFocus(hasContentDescription(string(R.string.action_clear))) { press(KeyEvent.KEYCODE_ENTER) }
+    }
 
     /** R2.3: keyboard focus never changes panes, so Back leaves it in the app list. */
     @Test
@@ -485,33 +482,6 @@ class EditChangesTest {
         assertTrue("the change waits for Save", saveShown)
     }
 
-    /** R3.3, T6.22: Hide app banners is a switch in Blocking, off by default, and turning it on waits for Save. */
-    @Test
-    fun hideAppBannersStartsOff() {
-        openSquoosh(R.string.section_blocking)
-        val banners = compose.onNode(hasText(string(R.string.field_app_banners)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
-        banners.performScrollTo().assertIsOff()
-        assertTrue(exists(string(R.string.field_app_banners_detail)))
-        banners.performClick()
-        banners.assertIsOn()
-        assertTrue("the change waits for Save", saveShown)
-    }
-
-    /**
-     * R3.3, T5.12: Pull to refresh is a switch in Page. Squoosh has no choice stored, so with touch
-     * alone it shows on, with nothing to save; turning it off waits for Save.
-     */
-    @Test
-    fun pullToRefreshIsOnWithTouchAlone() {
-        openSquoosh(R.string.section_page)
-        pullToRefresh().performScrollTo().assertIsOn()
-        assertTrue(exists(string(R.string.field_pull_to_refresh_detail)))
-        assertFalse("showing the device's default made a change", saveShown)
-        pullToRefresh().performClick()
-        pullToRefresh().assertIsOff()
-        assertTrue("the change waits for Save", saveShown)
-    }
-
     /**
      * R3.3, T5.12: with a mouse connected an app with no choice stored shows Pull to refresh off, with
      * nothing to save. The mouse goes in through Android's own hidden builder, as Robolectric's input
@@ -532,7 +502,7 @@ class EditChangesTest {
         shadowOf(input).addInputDevice(device)
         try {
             openSquoosh(R.string.section_page)
-            pullToRefresh().performScrollTo().assertIsOff()
+            switch(R.string.field_pull_to_refresh).performScrollTo().assertIsOff()
             assertFalse("showing the default made a change", saveShown)
         } finally {
             shadowOf(input).removeInputDevice(MOUSE_ID)
@@ -546,9 +516,11 @@ class EditChangesTest {
     @Test
     fun pauseWhenTheScreenIsOffWaitsForStayConnected() {
         openSquoosh(R.string.section_power)
-        val toggle = { label: Int -> compose.onNode(hasText(string(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)) }
-        val stay = toggle(R.string.field_stay_connected)
-        val pause = toggle(R.string.field_pause_screen_off)
+        val stay = switch(R.string.field_stay_connected)
+        val pause = switch(R.string.field_pause_screen_off)
+        val tops = listOf(R.string.field_stay_connected, R.string.field_pause_screen_off, R.string.field_pause_power_save)
+            .map { label -> compose.onNode(hasText(string(label))).getUnclippedBoundsInRoot().top }
+        assertEquals("the order of Power's switches", tops.sorted(), tops)
         stay.performScrollTo().assertIsOff()
         assertTrue(exists(string(R.string.field_stay_connected_detail)))
         pause.performScrollTo().assertIsOn().assertIsNotEnabled()
@@ -561,39 +533,53 @@ class EditChangesTest {
         assertTrue("the change waits for Save", saveShown)
     }
 
-    /** R3.3: Power holds Stay connected, Pause when the screen is off and Pause in battery saver, in that order. */
-    @Test
-    fun powerHasItsThreeSwitches() {
-        openSquoosh(R.string.section_power)
-        val tops = listOf(R.string.field_stay_connected, R.string.field_pause_screen_off, R.string.field_pause_power_save)
-            .map { label -> compose.onNode(hasText(string(label))).getUnclippedBoundsInRoot().top }
-        assertEquals(tops.sorted(), tops)
-    }
-
     /** R1.6: Custom header color is greyed out unless Header color is Custom, and says what to set. */
     @Test
     fun customHeaderColorSaysWhatToSetAbove() {
         openSquoosh(R.string.section_page)
         compose.onNode(hasText(string(R.string.field_custom_header))).performScrollTo()
         assertTrue(exists(string(R.string.field_custom_header_needs)))
+        val tops = listOf(R.string.field_custom_header, R.string.field_dark_mode).map { compose.onNode(hasText(string(it))).getUnclippedBoundsInRoot().top }
+        assertTrue("Dark mode isn't after it", tops[1] > tops[0])
     }
 
     /**
-     * R3.3, T6.21: Dark mode, in Page between Custom header color and Pull to refresh, is off for an
-     * app that never set it, and turning it on waits for Save.
+     * R2.3, R3.3: the switches of an app that never set them, in the order of their page. Each shows its default with
+     * nothing to save, a change waits for Save, and undoing it by hand takes Save away again: nothing differs from the
+     * saved app. Pull to refresh is on with touch alone (T5.12).
      */
     @Test
-    fun darkModeStartsOff() {
-        openSquoosh(R.string.section_page)
-        darkMode().performScrollTo().assertIsOff()
-        val top = { text: String -> compose.onNode(hasText(text)).getUnclippedBoundsInRoot().top }
-        val item = top(string(R.string.field_dark_mode))
-        assertTrue("not after Custom header color", item > top(string(R.string.field_custom_header)))
-        assertTrue("not before Pull to refresh", item < top(string(R.string.field_pull_to_refresh)))
-        assertTrue(exists(string(R.string.field_dark_mode_detail)))
-        darkMode().performClick()
-        darkMode().assertIsOn()
-        assertTrue("the change waits for Save", saveShown)
+    fun eachSwitchShowsItsDefaultAndAChangeWaitsForSave() {
+        openSquoosh()
+        fun check(category: Int, vararg switches: Triple<Int, Int, Boolean>) {
+            compose.openCategory(category)
+            for ((label, detail, on) in switches) {
+                val item = switch(label)
+                fun assertOn(on: Boolean) = if (on) item.assertIsOn() else item.assertIsOff()
+                item.performScrollTo()
+                assertOn(on)
+                assertTrue(string(detail), exists(string(detail)))
+                assertFalse("showing ${string(label)} made a change", saveShown)
+                item.performClick()
+                assertOn(!on)
+                assertTrue("${string(label)} doesn't wait for Save", saveShown)
+                item.performClick()
+                assertOn(on)
+                // Pull to refresh was the device's default before, and is a choice of its own now.
+                if (label == R.string.field_pull_to_refresh) compose.onNode(button(R.string.action_discard)).performClick()
+                compose.waitUntil(LOAD_TIMEOUT_MS) { !saveShown }
+            }
+            val tops = switches.map { (label) -> switch(label).getUnclippedBoundsInRoot().top }
+            assertEquals("their order", tops.sorted(), tops)
+            back()
+        }
+        check(
+            R.string.section_page,
+            Triple(R.string.field_dark_mode, R.string.field_dark_mode_detail, false),
+            Triple(R.string.field_pull_to_refresh, R.string.field_pull_to_refresh_detail, true),
+        )
+        check(R.string.section_blocking, Triple(R.string.field_app_banners, R.string.field_app_banners_detail, false))
+        check(R.string.section_permissions, Triple(R.string.field_camera, R.string.field_camera_detail, false))
     }
 
     /**
@@ -702,25 +688,10 @@ class EditChangesTest {
         assertTrue("the last setting at $last is under the fade over Save at $save", save.top - last.bottom >= 56.dp)
     }
 
-    /** R2.3: undoing a change by hand takes Save away again: nothing differs from the saved app. */
-    @Test
-    fun undoingAChangeHidesSave() {
-        openSquoosh(R.string.section_permissions)
-        camera().performScrollTo().performClick()
-        compose.waitUntil(LOAD_TIMEOUT_MS) { saveShown }
-        camera().performClick()
-        compose.waitUntil(LOAD_TIMEOUT_MS) { !saveShown }
-        camera().assertIsOff()
-    }
+    /** The switch item [label]. */
+    private fun switch(label: Int) = compose.onNode(hasText(string(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
 
-    /** The Dark mode switch item. */
-    private fun darkMode() = compose.onNode(hasText(string(R.string.field_dark_mode)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
-
-    /** The Pull to refresh switch item. */
-    private fun pullToRefresh() = compose.onNode(hasText(string(R.string.field_pull_to_refresh)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
-
-    /** The Camera permission switch item. */
-    private fun camera() = compose.onNode(hasText(string(R.string.field_camera)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
+    private fun camera() = switch(R.string.field_camera)
 
     private companion object {
         const val LOAD_TIMEOUT_MS = 5_000L
