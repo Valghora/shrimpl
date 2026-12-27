@@ -18,7 +18,8 @@ import kotlin.concurrent.thread
  * - everything else with "here".
  */
 class TestPages : Closeable {
-    private val socket = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+    // By number, as Android's own loopback address is ::1 alone, and a test also asks for 127.0.0.1.
+    private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     private val counted = AtomicInteger()
     private val asked = ConcurrentLinkedQueue<String>()
 
@@ -37,7 +38,8 @@ class TestPages : Closeable {
     private fun answer(client: Socket) = client.use {
         val lines = it.getInputStream().bufferedReader()
         val path = lines.readLine()?.split(' ')?.getOrNull(1) ?: return@use
-        while (!lines.readLine().isNullOrEmpty()) Unit
+        // The headers end with an empty line; none of them matters here.
+        lines.lineSequence().takeWhile(String::isNotEmpty).forEach { _ -> }
         asked += path
         val (type, body) = when (path) {
             "/" -> "text/html" to "<!doctype html><title>test</title><p>test page</p>"

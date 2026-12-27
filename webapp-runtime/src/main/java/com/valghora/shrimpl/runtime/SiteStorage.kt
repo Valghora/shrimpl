@@ -34,8 +34,9 @@ class ProfileStorage(private val name: String) : SiteStorage {
     override val serviceWorkers: ServiceWorkerController
         get() = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) profile.serviceWorkerController else unsupported()
 
+    // By the profile's own name, so that it is there by then: WebView takes only one that is.
     override fun claim(webView: WebView) =
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) WebViewCompat.setProfile(webView, name) else unsupported()
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) WebViewCompat.setProfile(webView, profile.name) else unsupported()
 
     private fun unsupported(): Nothing = error("This WebView can't keep the data of sites apart")
 
