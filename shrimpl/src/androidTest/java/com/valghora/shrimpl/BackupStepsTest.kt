@@ -85,6 +85,8 @@ class BackupStepsTest {
         file.delete()
         runBlocking { container.store.get(profile.appId)?.let { device.executeShellCommand("pm uninstall ${it.packageName}") } }
         runBlocking { container.store.delete(profile.appId) }
+        // The reminder to back up the key (R5.3) stays until it is answered, and would open over the next tests' screens.
+        container.settings.setBackupAnswered()
     }
 
     /** Waits for the step that shows [text] and checks its window. */
