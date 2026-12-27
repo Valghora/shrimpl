@@ -1090,8 +1090,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   question is open, and can finish an install without it. The window can be closed during a build too.
   - Shrimpl writes each run down before it starts, and each app before its build: what is built, with the new
     images, its number, its signing certificate and Android's install session, in no-backup storage. A run stays until
-    the user has closed its end, also one that failed, so it shows again however often Shrimpl ends before that. A newer build of an app takes
-    the place of what is left of an earlier one.
+    the user has closed its end, also one that failed, so it shows again however often Shrimpl ends before that. A newer
+    build of an app takes the place of what is left of an earlier one.
   - Shrimpl compares what is left with the device at every start of its process, and whenever Android says that a web
     app was installed. An app whose installed copy has the build's package, signing certificate and version code is
     saved to the list as if Shrimpl had seen the install end. The package and the certificate alone don't tell: before
