@@ -13,7 +13,8 @@ on:
       tests:
         description: >-
           Only these tests, as module:class (shrimpl:com.valghora.shrimpl.WindowSizesTest), for trying new
-          tests quickly. Leave empty before a merge: a merge needs the whole suite.
+          tests quickly, or "ended-builds" for scripts/test_ended_builds.py. Leave empty before a merge: a merge
+          needs the whole suite.
         required: false
         default: ""
 
@@ -89,9 +90,15 @@ jobs:
       # One Gradle run for both modules, which continues past a failure so a run shows every failure at once;
       # a module that reports no tests at all is retried alone and then fails the job.
       - name: Instrumented tests
+        if: inputs.tests != 'ended-builds'
         env:
           ONLY_TESTS: ${{ inputs.tests }}
         run: scripts/run_instrumented_tests.sh
+
+      # R11.13: the tests above run inside Shrimpl's process, so this one ends it from outside.
+      - name: Builds that outlive Shrimpl
+        if: ${{ !cancelled() && (inputs.tests == '' || inputs.tests == 'ended-builds') }}
+        run: scripts/test_ended_builds.py shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
 
       # Runs after failed tests as well, so one run reports both.
       - name: Launch the release APKs
