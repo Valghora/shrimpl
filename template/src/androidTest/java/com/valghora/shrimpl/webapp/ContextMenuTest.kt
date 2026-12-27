@@ -120,16 +120,19 @@ class ContextMenuTest {
             )
             for (id in listOf("direct", "nested")) {
                 driver.js("window.__press = []; window.__fields.$id.focus(); 0")
+                if (id == "nested") {
+                    // After a press on the page, a script's focus opens the keyboard, and WebView drops a press during which
+                    // that makes the page shorter.
+                    awaitUntil("the keyboard", 10_000) {
+                        var shown = false
+                        scenario.onActivity { shown = it.window.decorView.rootWindowInsets.isVisible(WindowInsets.Type.ime()) }
+                        shown
+                    }
+                    Thread.sleep(1_000)
+                }
                 driver.longPress("#$id")
                 driver.awaitJs("window.__press.length > 0", "an answer for $id", 5_000)
                 assertEquals(id, "TEXT", driver.js("[...new Set(window.__press)].join()"))
-                // The press opens the keyboard, which makes the page shorter; WebView drops a press that this comes during.
-                awaitUntil("the keyboard", 10_000) {
-                    var shown = false
-                    scenario.onActivity { shown = it.window.decorView.rootWindowInsets.isVisible(WindowInsets.Type.ime()) }
-                    shown
-                }
-                Thread.sleep(1_000)
             }
         }
     }

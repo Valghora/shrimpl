@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.webapp
 
 import android.graphics.drawable.InsetDrawable
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -81,6 +82,7 @@ class AppOptionsLookTest {
             scenario.onActivity { panel = AppOptionsPanel(it, AppOptions(it, app)) { closed++ }.also { options -> options.show() } }
             try {
                 awaitText(R.string.app_options)
+                awaitStill()
                 block(scenario, panel)
             } finally {
                 scenario.onActivity { panel.dismiss() }
@@ -119,6 +121,20 @@ class AppOptionsLookTest {
     private fun start(view: View) = IntArray(2).also(view::getLocationOnScreen)[0]
 
     private fun bottom(view: View) = top(view) + view.height
+
+    /** Waits until they are where they stay: a sheet slides up, and a resized display's bars change their size for a while. */
+    private fun awaitStill() {
+        var place = Int.MIN_VALUE to 0
+        var since = SystemClock.uptimeMillis()
+        awaitUntil("them to stay in one place", 15_000) {
+            val now = content().let { top(it) to it.height }
+            if (now != place) {
+                place = now
+                since = SystemClock.uptimeMillis()
+            }
+            SystemClock.uptimeMillis() - since > 1_000
+        }
+    }
 
     private fun scrollToEnd() {
         val scroll = scroll()
@@ -245,7 +261,8 @@ class AppOptionsLookTest {
         awaitText(R.string.hidden_elements)
         awaitUntil("the list", 10_000) { textView(R.string.app_options) == null }
         instrumentation.waitForIdleSync()
-        awaitUntil("the title to be where it was", 10_000) { top(awaitText(R.string.hidden_elements)) == title }
+        awaitStill()
+        assertEquals("the title moved", title, top(awaitText(R.string.hidden_elements)))
         return listOf(options, content().width to content().height)
     }
 
