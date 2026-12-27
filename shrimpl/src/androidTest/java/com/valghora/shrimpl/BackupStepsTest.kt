@@ -20,8 +20,9 @@ import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
-import com.valghora.shrimpl.build.BuildOutcome
+import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
+import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.AppBackup
@@ -33,7 +34,6 @@ import com.valghora.shrimpl.core.records.SettingsBackup
 import com.valghora.shrimpl.data.AppScreen
 import java.io.File
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -77,9 +77,9 @@ class BackupStepsTest {
         robot.allowInstalls(context.packageName)
         val confirmer = robot.acceptSystemDialogs()
         val request = BuildRequest(profile, IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('C')), emptyMap(), existing = null)
-        val outcome = runBlocking { withTimeout(150_000) { container.factory.build(request, container.installers.preferred()) {} } }
+        val outcome = container.build(BuildOrder.create(request))
         confirmer.stop()
-        assertTrue("the build ended with $outcome", outcome is BuildOutcome.Installed)
+        assertTrue("the build ended with $outcome", outcome is BuildState.Done)
         file.writeText(SettingsBackup.write(listOf(AppBackup(profile.appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(allowCamera = true)))))
         instrumentation.addMonitor(picker)
         compose.enableAccessibilityChecks()

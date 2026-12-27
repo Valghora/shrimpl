@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.install
 
+import com.valghora.shrimpl.apkbuilder.InstallResult
 import java.io.ByteArrayInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

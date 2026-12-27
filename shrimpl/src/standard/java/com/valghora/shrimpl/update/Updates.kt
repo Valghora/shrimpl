@@ -1,13 +1,12 @@
 package com.valghora.shrimpl.update
 
+import com.valghora.shrimpl.apkbuilder.InstallResult
 import android.content.Context
 import androidx.core.content.edit
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.update.Release
-import com.valghora.shrimpl.core.update.Releases
 import com.valghora.shrimpl.core.update.UpdateFrequency
-import com.valghora.shrimpl.install.InstallResult
-import com.valghora.shrimpl.install.Installers
+import com.valghora.shrimpl.backend.Installers
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -46,6 +45,15 @@ class Updates(
     private val _status = MutableStateFlow(load())
 
     override val status: StateFlow<UpdateStatus> = _status.asStateFlow()
+
+    init {
+        scope.launch {
+            installers.session.questions.collect { questions ->
+                val asking = questions.any { it.work == INSTALL }
+                _status.update { it.copy(asking = asking) }
+            }
+        }
+    }
 
     /** The version code the background check last notified about, so each release notifies once (R14.5). */
     var notifiedCode: Int
@@ -95,8 +103,11 @@ class Updates(
     /**
      * Downloads [release], checks it against its published SHA-256, and installs it with the chosen
      * method (R14.6). Shrimpl is replaced when the install succeeds; a failure is kept in [UpdateStatus.installError].
+     * While Android asks about it, its question comes back instead: another one of Shrimpl's can have closed it, or
+     * the user, which Android tells nobody (R6.5).
      */
     override fun install(release: Release) {
+        installers.session.questions.value.firstOrNull { it.work == INSTALL }?.let { return installers.session.show(it) }
         val before = _status.getAndUpdate { if (it.work == null) it.copy(work = UpdateWork.DOWNLOADING, installError = null) else it }
         if (before.work != null) return
         UpdateNotification.withdraw(appContext)
@@ -125,7 +136,7 @@ class Updates(
     // This scope has no exception handler, so an installer's exception would end the process: it
     // becomes the failure shown under the release instead (R14.6).
     private suspend fun installSafely(apk: java.io.File): InstallResult = try {
-        installers.preferred().install(apk)
+        installers.preferred().install(apk, INSTALL)
     } catch (e: kotlin.coroutines.cancellation.CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -235,6 +246,9 @@ class Updates(
     }
 
     companion object {
+        /** What Android's question about an update is known by, among those of the builds (R6.5). */
+        internal const val INSTALL = "shrimpl-update"
+
         /** GitHub's API asks clients to name themselves; a generic name, as no user detail is sent. */
         private const val USER_AGENT = "Shrimpl"
         private const val TIMEOUT_MS = 15_000

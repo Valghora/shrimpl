@@ -41,17 +41,24 @@ verification metadata ("Dependency verification").
   installs and checks the cmdline-tools zip's SHA-256: a new platform or build-tools changes that file,
   and with it the CI cache keys. It also installs build-tools 36.0.0, which AGP 9.5 builds with when
   no `buildToolsVersion` is set and would otherwise download during the build. API 37 platforms have minor versions (android-37.0,
-  37.1, ...); `compileSdk = 37` alone builds against 37.0, so the modules name the minor version
-  (`compileSdk { version = release(37) { minorApiLevel = 2 } }`). Compose 1.13 (BOM 2026.12.00)
+  37.1, ...); `compileSdk = 37` alone builds against 37.0, so the version catalog names the minor version too
+  (R4.5; `compileSdk { version = release(…) { minorApiLevel = … } }`). Compose 1.13 (BOM 2026.12.00)
   needs 37.1 or later: AGP's `checkDebugAarMetadata` fails on 37.0.
 - **JDK.** Only JDK 21 is installed in the cloud container; every module uses `jvmToolchain(21)`
   and Java 17 bytecode so `:core` is consumable by the Android modules.
-- **AGP 9 built-in Kotlin.** Apply only `com.android.application`, never `kotlin-android`.
+- **AGP 9 built-in Kotlin.** Apply only `com.android.application` or `com.android.library`, never `kotlin-android`.
+- **`:apk-builder` from another project (2026-12-26).** With Shrimpl as a Git submodule and `includeBuild("shrimpl")`, a
+  throwaway app built with the library and got the template APK, with no change to Shrimpl's build files: its modules still
+  find their own root project, which holds the version codes. The outer project reads `gradle/libs.versions.toml` as its
+  catalog and names the library in a `dependencySubstitution`. It also has to name the catalog's Kotlin plugin
+  (`apply false`), or AGP brings an older Kotlin that can't read the library.
+- **Memory.** Two Gradle builds at once ran the 15 GB cloud container out of memory, and one ended with "Gradle build
+  daemon disappeared unexpectedly". Run one at a time, and `./gradlew --stop` before building another project.
 - **Maven Central rate limits.** Parallel downloads through the session proxy got HTTP 429;
   `settings.gradle.kts` lists Google's Central mirror first.
 - **Configuration cache.** Gradle can't serialize a `doFirst` that reads a build-script value; copy
   it into a local `val` first.
-- **`.gitignore` and `build/`.** `core/.../build/` is a source package; `!**/src/**/build/` keeps it
+- **`.gitignore` and `build/`.** `core-apk/.../build/` and `shrimpl/.../build/` are source packages; `!**/src/**/build/` keeps it
   tracked.
 - **KDoc gotcha.** `https://*.d` inside `/** */` opens a nested comment in Kotlin.
 - **Git remote.** The cloud session's git remote uses the repository's former URL; GitHub redirects
@@ -74,7 +81,7 @@ verification metadata ("Dependency verification").
   X.509 v3 certificate itself (30 years, GeneralizedTime after 2049); identical on Android.
 - **aapt2 37 badging.** The min SDK line is `minSdkVersion:'36'`; the release build's shortened paths
   show in badging too (`icon='res/E4.xml'`), so a test compares the icon with the file the resource
-  table names for `mipmap/ic_launcher`. Core's aapt2 checks run only with `ANDROID_HOME` set, and skip
+  table names for `mipmap/ic_launcher`. `:core-apk`'s aapt2 checks run only with `ANDROID_HOME` set, and skip
   without it (as in a shell the setup script didn't prepare); CI sets it.
 - **WebView features.** webkit 1.18.0 has `USER_AGENT_METADATA`, `WEB_MESSAGE_LISTENER` and
   `DOCUMENT_START_SCRIPT`. Lint's RequiresFeature doesn't follow `a && b`, or early returns; nest
@@ -87,6 +94,23 @@ verification metadata ("Dependency verification").
   address. A Pixel at 192.168.0.180 got the same error for its router at 192.168.0.1, and connected 10 ms after the
   permission was given. While its connections left from 172.18.11.218, probably a VPN's address, it reached the router
   without the permission.
+- **Android's install question stays after its session (2026-12-26).** Abandoning a session leaves its question open. The next
+  one started with `FLAG_ACTIVITY_NEW_TASK` only brings that old one to the front, as the two intents differ in their extras
+  alone, and Install on it does nothing (Android 17 emulator). `FLAG_ACTIVITY_CLEAR_TASK` replaces it. Android's source has
+  the same task for every such question, whichever app asked, so that flag closes another app's open question too, without
+  an answer to it.
+- **An install session is active while Android works on it (2026-12-27, from the source of Android 16).** A committed session
+  becomes inactive when Android asks the user, and active again once the user has agreed, which is the only sign of it: the
+  app hears nothing until the install has ended. Abandoning a session in that time stops one that is still being verified,
+  so `SessionInstaller.giveUp` leaves an active one alone. Closing the question's screen after that aborts the install too,
+  so Shrimpl drops a question once its session, inactive since it was asked, is active again. A question can also come while
+  the session is active (Android 17's check of an app's developer), so an active session alone doesn't mean that it was
+  answered. A session given up and one the user turned down end with the same status, `STATUS_FAILURE_ABORTED`. Android can
+  start the process only to deliver a status, which is why the receiver keeps what nobody waits for yet. `getMySessions`
+  promises no order, so a build remembers its own session's number. Android's answers go to a receiver of the
+  manifest, with that number, so a new process of Shrimpl that registers for that number still hears how the install ends
+  (`SessionInstaller.goOn`). Robolectric never changes `SessionInfo.active` or `isCommitted`: its `setSessionActiveState`
+  only tells listeners, so tests set the fields. Its `commit` answers with a failure at once.
 - **Certificates in WebView (2026-12-26).** Without `onReceivedSslError`, WebView cancels a load whose certificate it can't
   confirm, as many routers and NAS devices have one: the page stays blank, and `onReceivedError` isn't called. After
   `proceed()`, the login page of a Verizon Fios router loaded.

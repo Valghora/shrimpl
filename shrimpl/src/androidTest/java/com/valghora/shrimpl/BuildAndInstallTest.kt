@@ -2,25 +2,31 @@ package com.valghora.shrimpl
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
-import com.valghora.shrimpl.build.BuildOutcome
+import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
-import com.valghora.shrimpl.core.build.WebAppBuilder
+import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
-import com.valghora.shrimpl.install.SessionInstaller
+import com.valghora.shrimpl.ui.common.BuildController
+import com.valghora.shrimpl.ui.common.BuildState
 import java.security.MessageDigest
 import java.util.regex.Pattern
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -51,15 +57,17 @@ class BuildAndInstallTest {
         internalDomains = listOf("example.com"),
         iconBackground = "#3367D6",
     )
-    private val packageName = WebAppBuilder.packageNameFor(profile.appId)
+    private val packageName = WebAppApk.packageNameFor(profile.appId)
 
     @After
     fun cleanUp() {
         robot.stopAll()
         // A confirmation nobody answered would otherwise block the next test's install.
-        (container.installers.preferred() as? SessionInstaller)?.cancelConfirmation()
+        container.builder.session.run { questions.value.forEach(::cancel) }
         device.executeShellCommand("pm uninstall $packageName")
         runBlocking { container.store.delete(profile.appId) }
+        // The reminder to back up the key (R5.3) stays until it is answered, and would open over the next tests' screens.
+        container.settings.setBackupAnswered()
     }
 
     private val robot = InstallRobot(device)
@@ -108,21 +116,64 @@ class BuildAndInstallTest {
             robot.allowInstalls(context.packageName)
             val icons = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('C'))
             val confirmer = acceptInstallDialog()
-            val first = runBlocking { withTimeout(150_000) { container.factory.build(BuildRequest(profile, icons, emptyMap(), existing = null), container.installers.preferred()) {} } }
+            val first = container.build(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null)))
             confirmer.stop()
-            assertTrue("the first install ended with $first", first is BuildOutcome.Installed)
-            val installed = (first as BuildOutcome.Installed).record
+            assertTrue("the first install ended with $first", first is BuildState.Done)
+            val installed = (first as BuildState.Done).record
             fun versionCode() = context.packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0)).longVersionCode
 
             val before = versionCode()
             val updater = acceptInstallDialog()
-            val second = runBlocking { withTimeout(120_000) { container.factory.build(BuildRequest(profile, icons, emptyMap(), existing = installed), container.installers.preferred()) {} } }
+            val second = container.build(BuildOrder.again(installed))
             updater.stop()
-            assertTrue("the update ended with $second", second is BuildOutcome.Installed)
+            assertTrue("the update ended with $second", second is BuildState.Done)
             assertTrue("the version code went from $before to ${versionCode()}", versionCode() > before)
-            assertEquals(installed.nextBuildNumber, (second as BuildOutcome.Installed).record.buildNumber)
+            assertEquals(installed.buildNumber + 1, (second as BuildState.Done).record.buildNumber)
         } catch (e: Throwable) {
             Evidence.capture("update-in-place")
+            throw e
+        }
+    }
+
+    /**
+     * R11.13: an install whose window was closed while Android asked is given up, and doesn't happen after that. Its
+     * question stays open, and trying again shows a new one in its place (R6.5).
+     */
+    @Test
+    fun anInstallLeftWaitingIsGivenUp() {
+        try {
+            robot.allowInstalls(context.packageName)
+            val icons = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('C'))
+            val closed = CoroutineScope(Dispatchers.Default + Job())
+            val scope = CoroutineScope(Dispatchers.Default + Job())
+            val installer = context.packageManager.packageInstaller
+            fun left() = installer.mySessions.count { it.appPackageName == packageName }
+            try {
+                BuildController(container, closed).start(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null)))
+                awaitUntil("Android to ask", 120_000) { container.builder.session.questions.value.isNotEmpty() }
+                assertEquals("the app's sessions", 1, left())
+                closed.cancel()
+                awaitUntil("the build to end", 30_000) { container.builder.session.questions.value.isEmpty() }
+                assertEquals("nobody has agreed to it", emptySet<Int>(), runBlocking { container.builder.session.giveUp(packageName) })
+                assertEquals("sessions left", 0, left())
+                assertEquals(null, container.installedBuild(packageName))
+                assertEquals(null, container.store.get(profile.appId))
+
+                val build = BuildController(container, scope)
+                build.start(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null)))
+                awaitUntil("Android to ask again", 120_000) { container.builder.session.questions.value.isNotEmpty() }
+                // Answered only once the new question had time to open: a tap on the old one would close that first.
+                SystemClock.sleep(3_000)
+                val confirmer = acceptInstallDialog()
+                awaitUntil("the second try to end", 60_000) { build.state.value !is BuildState.Running }
+                confirmer.stop()
+                assertTrue("the second try ended with ${build.state.value}", build.state.value is BuildState.Done)
+            } finally {
+                closed.cancel()
+                scope.cancel()
+            }
+        } catch (e: Throwable) {
+            Evidence.capture("given-up")
             throw e
         }
     }
@@ -135,18 +186,18 @@ class BuildAndInstallTest {
             robot.allowInstalls(context.packageName)
             val request = BuildRequest(profile, IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('C')), emptyMap(), existing = null)
             val confirmer = acceptInstallDialog()
-            val outcome = runBlocking { withTimeout(150_000) { container.factory.build(request, container.installers.preferred()) {} } }
+            val outcome = container.build(BuildOrder.create(request))
             confirmer.stop()
 
-            assertTrue("the build ended with $outcome", outcome is BuildOutcome.Installed)
-            val record = (outcome as BuildOutcome.Installed).record
+            assertTrue("the build ended with $outcome", outcome is BuildState.Done)
+            val record = (outcome as BuildState.Done).record
             assertEquals(packageName, record.packageName)
             assertNotNull("the record was saved", container.store.get(profile.appId))
 
             // Installed, and signed with Shrimpl's key (R5): the signer is the one the record names.
             val info = context.packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
             val signer = fingerprintOf(requireNotNull(info.signingInfo).apkContentsSigners.single().toByteArray())
-            assertEquals(requireNotNull(container.keys.current()).fingerprint, signer)
+            assertEquals(requireNotNull(container.builder.keys.current()).fingerprint, signer)
             assertEquals(signer, record.signerFingerprint)
 
             // It launches and loads its site (R7, T3): the page's heading is on screen.

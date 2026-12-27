@@ -1,10 +1,10 @@
 package com.valghora.shrimpl.ui
 
 import android.os.Looper
-import com.valghora.shrimpl.data.InstallMethod
-import com.valghora.shrimpl.install.Availability
-import com.valghora.shrimpl.install.InstallResult
-import com.valghora.shrimpl.install.Installer
+import com.valghora.shrimpl.apkbuilder.Availability
+import com.valghora.shrimpl.apkbuilder.InstallResult
+import com.valghora.shrimpl.apkbuilder.Installer
+import com.valghora.shrimpl.build.backendWith
 import com.valghora.shrimpl.ui.edit.EditViewModel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -25,10 +25,9 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 class EditUninstallTest {
     private class FakeInstaller(private val uninstall: () -> InstallResult) : Installer {
-        override val method = InstallMethod.SESSION
         override suspend fun availability() = Availability.AVAILABLE
-        override suspend fun install(apk: File) = InstallResult.Success
-        override suspend fun uninstall(packageName: String): InstallResult = uninstall()
+        override suspend fun install(apk: File, work: String?, onSession: suspend (Int) -> Unit) = InstallResult.Success
+        override suspend fun uninstall(packageName: String, work: String?): InstallResult = uninstall()
     }
 
     private fun settle(done: () -> Boolean) {
@@ -45,7 +44,7 @@ class EditUninstallTest {
         TestApps.save()
         val model = EditViewModel(TestApps.app.container, TestApps.example.appId)
         var removed = false
-        model.uninstall(keep = false, onRemoved = { removed = true }, installer = FakeInstaller { error("installer gone") })
+        model.uninstall(keep = false, onRemoved = { removed = true }, backend = backendWith(FakeInstaller { error("installer gone") }))
         settle { model.messages.current != null }
         assertEquals("installer gone", model.messages.current?.text?.invoke(TestApps.app.resources))
         assertFalse(removed)
@@ -57,7 +56,7 @@ class EditUninstallTest {
         TestApps.save()
         val model = EditViewModel(TestApps.app.container, TestApps.example.appId)
         var removed = false
-        model.uninstall(keep = true, onRemoved = { removed = true }, installer = FakeInstaller { InstallResult.Success })
+        model.uninstall(keep = true, onRemoved = { removed = true }, backend = backendWith(FakeInstaller { InstallResult.Success }))
         settle { model.installed.value == false }
         assertEquals(false, model.installed.value)
         assertFalse(model.otherKey.value)

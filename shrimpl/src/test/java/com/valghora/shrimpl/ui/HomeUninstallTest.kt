@@ -1,10 +1,10 @@
 package com.valghora.shrimpl.ui
 
 import android.os.Looper
-import com.valghora.shrimpl.data.InstallMethod
-import com.valghora.shrimpl.install.Availability
-import com.valghora.shrimpl.install.InstallResult
-import com.valghora.shrimpl.install.Installer
+import com.valghora.shrimpl.apkbuilder.Availability
+import com.valghora.shrimpl.apkbuilder.InstallResult
+import com.valghora.shrimpl.apkbuilder.Installer
+import com.valghora.shrimpl.build.backendWith
 import com.valghora.shrimpl.ui.home.HomeViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -22,10 +22,9 @@ class HomeUninstallTest {
     /** An install method whose uninstall ends with [result]. */
     private class FakeInstaller(private val result: InstallResult) : Installer {
         val uninstalled = mutableListOf<String>()
-        override val method = InstallMethod.SESSION
         override suspend fun availability() = Availability.AVAILABLE
-        override suspend fun install(apk: File) = InstallResult.Success
-        override suspend fun uninstall(packageName: String): InstallResult = result.also { uninstalled += packageName }
+        override suspend fun install(apk: File, work: String?, onSession: suspend (Int) -> Unit) = InstallResult.Success
+        override suspend fun uninstall(packageName: String, work: String?): InstallResult = result.also { uninstalled += packageName }
     }
 
     private val both by lazy { listOf(TestApps.example.appId, TestApps.squoosh.appId) }
@@ -35,7 +34,7 @@ class HomeUninstallTest {
         TestApps.save()
         val model = HomeViewModel(TestApps.app.container)
         val installer = FakeInstaller(result)
-        model.uninstall(TestApps.example, keep, installer)
+        model.uninstall(TestApps.example, keep, backendWith(installer))
         val removing = result == InstallResult.Success && !keep
         // The view model and the store work off the main looper; run it until the outcome settles.
         val deadline = System.currentTimeMillis() + 5_000

@@ -13,6 +13,7 @@
 - Back up and restore Shrimpl's own settings with the same button.
 - Discard unsaved changes on an app's edit page with a button beside Save, or bring them back with Undo, also after leaving the page.
 - Try again after Update all or Fix all builds only the apps that are left.
+- Try again after Shrimpl closed during a build, with nothing you chose lost.
 - Turn on Pre-release builds in Settings to have update checks include them.
 - Press Ctrl+F to search an app's settings on its edit page and Ctrl+S to save them.
 - Press Ctrl+F in an app's Settings to search them. Update your apps to get this.
@@ -84,12 +85,15 @@
 
 ### Fixed
 
+- Shrimpl no longer says "Waiting for you" while Android installs an app you agreed to.
+- Cancel works while Android is still installing an app.
 - An app whose site is on your local network works on Android 17 once you allow nearby devices for it. Update your apps to get this.
 - Shrimpl can search for a website on your local network on Android 17 once you allow nearby devices for it.
 - Searching for a website with Enter no longer opens the tooltip of a button in the app list.
 - Tooltips of the buttons at the top open below them, clear of the window's title bar.
 - The address and search steps of a new app line up with its title.
 - Done stays in reach when many apps fail to update.
+- Building again after you left Android's install question open shows the new question instead of the old one, which did nothing.
 - The text of an empty My Apps scrolls when it doesn't fit, instead of being cut off.
 - The buttons shown when an app can't be built are no longer squeezed together.
 - Buttons on colored messages show a background when you point at or press them.
@@ -126,6 +130,8 @@
 - Esc closes the sheets that open from the bottom in small windows.
 - Screen readers say the hint on how to open an app's Settings. Update your apps to get this.
 - A site whose certificate isn't valid says so instead of staying empty. Update your apps to get this.
+- Updating Shrimpl no longer hangs at Installing when Android's question was closed without an answer.
+- The reminder to back up your signing key comes back if Shrimpl closed before you answered it.
 
 ## 1.7.0
 

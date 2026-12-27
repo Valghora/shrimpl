@@ -18,15 +18,19 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * An Android Keystore for tests, as far as [SigningKeyStore] uses one: Robolectric has none, so without this
+ * An Android Keystore for tests, as far as [com.valghora.shrimpl.apkbuilder.SigningKeyStore] uses one: Robolectric has none, so without this
  * Shrimpl can't make its signing key (docs/SHRIMPL_SPEC.md R5.1).
  */
 internal object FakeKeystore {
     private const val NAME = "AndroidKeyStore"
     private val keys = mutableMapOf<String, SecretKey>()
 
-    /** Runs [block] with the keystore there, empty at first. */
+    private var used = false
+
+    /** Runs [block] with the keystore there, empty at first; inside another [use], with that one's. */
     fun <T> use(block: () -> T): T {
+        if (used) return block()
+        used = true
         keys.clear()
         // Replaces any left from another Robolectric sandbox, whose classes aren't these.
         Security.removeProvider(NAME)
@@ -35,6 +39,7 @@ internal object FakeKeystore {
             return block()
         } finally {
             Security.removeProvider(NAME)
+            used = false
         }
     }
 

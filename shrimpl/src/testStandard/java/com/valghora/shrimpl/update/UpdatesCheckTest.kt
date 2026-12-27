@@ -1,12 +1,16 @@
 package com.valghora.shrimpl.update
 
+import android.content.Intent
+import android.content.pm.PackageInstaller
 import androidx.test.core.app.ApplicationProvider
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
-import com.valghora.shrimpl.core.update.Releases
+import com.valghora.shrimpl.apkbuilder.InstallStatusReceiver
+import com.valghora.shrimpl.backend.Installers
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -17,6 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowLooper
 
 /**
@@ -26,6 +31,7 @@ import org.robolectric.shadows.ShadowLooper
 @RunWith(RobolectricTestRunner::class)
 class UpdatesCheckTest {
     private val app = ApplicationProvider.getApplicationContext<ShrimplApp>()
+    private val installers = Installers(app, app.container.settings)
 
     private fun answer(tag: String) = """
         {"tag_name": "$tag", "html_url": "https://github.com/Valghora/shrimpl/releases/tag/$tag", "assets": [
@@ -43,7 +49,7 @@ class UpdatesCheckTest {
     }
 
     private fun updates(fetch: (String) -> Fetched) =
-        Updates(app, app.container.installers, installedCode = 102, debug = false, fetch = fake(fetch))
+        Updates(app, installers, installedCode = 102, debug = false, fetch = fake(fetch))
 
     private fun check(fetch: (String) -> Fetched) = runBlocking { updates(fetch).check() }
 
@@ -65,7 +71,7 @@ class UpdatesCheckTest {
     @Test
     fun aPreReleaseIsFoundOnlyWhenTheyCount() {
         var counted = false
-        val updates = Updates(app, app.container.installers, installedCode = 102, debug = false, preReleases = { counted }, fetch = fake { url ->
+        val updates = Updates(app, installers, installedCode = 102, debug = false, preReleases = { counted }, fetch = fake { url ->
             ok(if (url == Releases.RECENT) "[${answer("v1.0.3")}, ${answer("v1.0.2")}]" else answer("v1.0.2"))
         })
         assertEquals(UpdateResult.UpToDate, runBlocking { updates.check() })
@@ -79,7 +85,7 @@ class UpdatesCheckTest {
     @Test
     fun aCheckTheSettingChangedUnderLooksAgain() {
         var counted = true
-        val updates = Updates(app, app.container.installers, installedCode = 102, debug = false, preReleases = { counted }, fetch = fake { url ->
+        val updates = Updates(app, installers, installedCode = 102, debug = false, preReleases = { counted }, fetch = fake { url ->
             counted = false
             ok(if (url == Releases.RECENT) "[${answer("v1.0.3")}]" else answer("v1.0.2"))
         })
@@ -117,7 +123,7 @@ class UpdatesCheckTest {
 
     @Test
     fun aDebugBuildDoesNotInstallARelease() {
-        val updates = Updates(app, app.container.installers, installedCode = 102, debug = true, fetch = fake { ok(answer("v1.0.3")) })
+        val updates = Updates(app, installers, installedCode = 102, debug = true, fetch = fake { ok(answer("v1.0.3")) })
         runBlocking { updates.check() }
         updates.install((updates.status.value.result as UpdateResult.Available).release)
         ShadowLooper.idleMainLooper()
@@ -143,6 +149,56 @@ class UpdatesCheckTest {
         }
         assertEquals(app.getString(R.string.update_error_checksum), updates.status.value.installError)
     }
+
+    /** R14.6: Android's question about the update is the update's own, and Update brings it back rather than download again. */
+    @Test
+    fun updateBringsAndroidsQuestionBack() {
+        val apk = "an APK".toByteArray()
+        val sum = MessageDigest.getInstance("SHA-256").digest(apk).joinToString("") { "%02x".format(it) }
+        val downloads = AtomicInteger()
+        val updates = updates { url ->
+            when {
+                url.endsWith(".sha256") -> ok("$sum  shrimpl-1.0.3.apk")
+                url.endsWith(".apk") -> Fetched(200, apk).also { downloads.incrementAndGet() }
+                else -> ok(answer("v1.0.3"))
+            }
+        }
+        runBlocking { updates.check() }
+        val release = (updates.status.value.result as UpdateResult.Available).release
+        shadowOf(app.packageManager).setCanRequestPackageInstalls(true)
+        try {
+            updates.install(release)
+            await("the install") { ShadowLooper.idleMainLooper(); updates.status.value.work == UpdateWork.INSTALLING }
+            // The main thread rests from here on: Robolectric's installer has a failure for it.
+            await("Android to ask") {
+                app.packageManager.packageInstaller.mySessions.forEach { asks("session ${it.sessionId}") }
+                installers.session.questions.value.isNotEmpty()
+            }
+            assertEquals(Updates.INSTALL, installers.session.questions.value.single().work)
+            while (shadowOf(app).nextStartedActivity != null) Unit
+            updates.install(release)
+            assertEquals("confirm", shadowOf(app).nextStartedActivity?.action)
+            assertEquals(1, downloads.get())
+            await("the end") { ShadowLooper.idleMainLooper(); updates.status.value.work == null }
+        } finally {
+            shadowOf(app.packageManager).setCanRequestPackageInstalls(false)
+        }
+    }
+
+    private fun await(what: String, done: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 20_000
+        while (!done()) {
+            assertTrue("waited for $what", System.currentTimeMillis() < deadline)
+            Thread.sleep(20)
+        }
+    }
+
+    /** Android asks the user about the install [id]. */
+    private fun asks(id: String) = InstallStatusReceiver().onReceive(
+        app,
+        Intent().putExtra(InstallStatusReceiver.EXTRA_ID, id)
+            .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_PENDING_USER_ACTION).putExtra(Intent.EXTRA_INTENT, Intent("confirm")),
+    )
 
     @Test
     fun aCheckWhileAnotherRunsDoesNotLookUpAgain() {
@@ -171,7 +227,7 @@ class UpdatesCheckTest {
 
             override fun read(b: ByteArray, off: Int, len: Int): Int = len
         }
-        val updates = Updates(app, app.container.installers, installedCode = 102, debug = false, fetch = { url, read ->
+        val updates = Updates(app, installers, installedCode = 102, debug = false, fetch = { url, read ->
             when {
                 url.endsWith(".sha256") -> read(sums.byteInputStream())
                 url.endsWith(".apk") -> read(endless)

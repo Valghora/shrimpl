@@ -9,9 +9,9 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.core.graphics.PathParser
 import androidx.core.graphics.createBitmap
-import com.valghora.shrimpl.core.build.IconSet
 import com.valghora.shrimpl.core.icons.IconException
 import com.valghora.shrimpl.core.icons.IconLayout
+import com.valghora.shrimpl.core.icons.IconSet
 import com.valghora.shrimpl.core.icons.IconSource
 import java.io.ByteArrayOutputStream
 

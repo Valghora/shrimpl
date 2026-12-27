@@ -28,7 +28,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import com.valghora.shrimpl.R
-import com.valghora.shrimpl.build.WebAppFactory
+import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.core.update.Changelog
 import com.valghora.shrimpl.data.AppIcon
 import com.valghora.shrimpl.data.ThemeSetting
@@ -71,7 +71,7 @@ class PopupsAndSheetsTest {
 
     private lateinit var scenario: ActivityScenario<ComponentActivity>
     private var dismissed = 0
-    private var build by mutableStateOf<BuildState>(BuildState.Running(WebAppFactory.Stage.BUILDING, "Example", BuildKind.CREATE))
+    private var build by mutableStateOf<BuildState>(BuildState.Running(BuildStage.BUILDING, "Example", BuildKind.CREATE))
 
     @After
     fun tearDown() = scenario.close()
@@ -156,7 +156,7 @@ class PopupsAndSheetsTest {
         val title = string(R.string.build_title_creating, "Example")
         assertPopup(title, 480, null)
         val height = compose.onNode(pane(title)).fetchSemanticsNode().boundsInRoot.height
-        build = BuildState.Running(WebAppFactory.Stage.INSTALLING, "Example", BuildKind.CREATE)
+        build = BuildState.Running(BuildStage.INSTALLING, "Example", BuildKind.CREATE)
         compose.mainClock.advanceTimeBy(5_000)
         compose.waitForIdle()
         assertEquals("a later stage changed the height", height, compose.onNode(pane(title)).fetchSemanticsNode().boundsInRoot.height, 0.5f)

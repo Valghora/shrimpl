@@ -22,7 +22,8 @@ enum class UpdateWork { CHECKING, DOWNLOADING, INSTALLING }
 /**
  * The update status (R14.3): the latest check's [result] and when it ran ([lastChecked], epoch ms), a
  * check or update in progress ([work]), why the last update didn't install ([installError]), and the
- * version whose Home notice was dismissed.
+ * version whose Home notice was dismissed. [asking]: Android asks the user about the update's install, which Update
+ * brings back (R14.6).
  */
 data class UpdateStatus(
     val lastChecked: Long? = null,
@@ -30,6 +31,7 @@ data class UpdateStatus(
     val work: UpdateWork? = null,
     val installError: String? = null,
     val dismissedCode: Int = 0,
+    val asking: Boolean = false,
 ) {
     /** The release the Home notice offers: one found and not dismissed (R14.4). */
     val notice: Release? get() = (result as? UpdateResult.Available)?.release?.takeIf { it.code > dismissedCode }
@@ -56,7 +58,7 @@ interface SelfUpdates {
     /** Dismiss on the Home notice: hidden until a newer release (R14.4). */
     fun dismiss(release: Release)
 
-    /** Update (R14.6): downloads, checks and installs [release]. */
+    /** Update (R14.6): downloads, checks and installs [release], or brings back Android's question about it. */
     fun install(release: Release)
 
     /** Schedules, or cancels, the background check for [frequency] (R14.2). */

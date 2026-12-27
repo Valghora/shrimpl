@@ -9,6 +9,7 @@ import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.discovery.Discovered
 import com.valghora.shrimpl.discovery.SearchFailure
 import com.valghora.shrimpl.discovery.SiteDiscovery
+import com.valghora.shrimpl.ui.common.BackupReminder
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Notice
@@ -73,18 +74,20 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
     /** What went wrong, shown over the page (R1.7). */
     val messages = MessageState()
 
-    /** After the first web app (R5.3), ask once to back up the signing key. */
-    private val _showBackupPrompt = MutableStateFlow(false)
-    val showBackupPrompt: StateFlow<Boolean> = _showBackupPrompt.asStateFlow()
+    val backupReminder = BackupReminder(container.settings)
 
-    val build = BuildController(container, viewModelScope).apply {
-        onInstalled = {
-            if (!container.settings.keyBackedUp.value && !container.settings.backupPromptShown) {
-                container.settings.backupPromptShown = true
-                _showBackupPrompt.value = true
-            }
-        }
+    val build = BuildController(container, viewModelScope).apply { onInstalled = { backupReminder.created() } }
+
+    /** The app IDs besides the list's that are taken (R11.2); read as the search ends, and again as the app is created. */
+    private var otherIds = emptySet<String>()
+
+    private suspend fun readOtherIds() {
+        otherIds = container.otherIds()
     }
+
+    private fun takenIds() = container.store.takenIds() + otherIds
+
+    private fun newId(name: String) = AppIds.unique(name, takenIds())
 
     private var discovery: Job? = null
 
@@ -122,6 +125,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
                     pacer.shown()
                     _step.value = Step.Discovering(it)
                 }
+                readOtherIds()
                 delay(pacer.remaining())
                 apply(found)
             } catch (e: SearchFailure) {
@@ -174,9 +178,10 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         _step.value = Step.Continuing
         discovery = viewModelScope.launch {
             val brand = container.discovery.simpleIcon(name)
+            readOtherIds()
             val profile = Profile(
                 name = brand?.title ?: name,
-                appId = AppIds.unique(brand?.title ?: name, container.store.takenIds()),
+                appId = newId(brand?.title ?: name),
                 startUrl = url,
                 internalDomains = listOf(host),
                 iconBackground = brand?.color ?: Discovery.DEFAULT_BRAND,
@@ -195,7 +200,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun apply(discovered: Discovered) {
         val found = discovered.draft
-        val profile = found.toProfile().copy(appId = AppIds.unique(found.name.value, container.store.takenIds()))
+        val profile = found.toProfile().copy(appId = newId(found.name.value))
         hints = found.hints()
         notes = found.notes.map(Notice::of)
         unsearched = false
@@ -215,7 +220,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         val current = _draft.value ?: return
         val form = draft.form
         // The app id follows the name until the web app is created (R3.3).
-        val appId = if (form.name != current.form.name) AppIds.unique(form.name, container.store.takenIds()) else form.appId
+        val appId = if (form.name != current.form.name) newId(form.name) else form.appId
         _draft.value = draft.copy(form = form.copy(appId = appId))
     }
 
@@ -223,13 +228,13 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
     fun create(): Boolean {
         val draft = _draft.value ?: return false
         val profile = draft.form.result().profile ?: return false
-        build.start(BuildOrder.create(BuildRequest(profile, draft.icons, draft.newImages, existing = null, siteColors = draft.siteColors)))
+        viewModelScope.launch {
+            // Another window can have made an app of this name since the form opened.
+            readOtherIds()
+            val appId = if (profile.appId in takenIds()) newId(profile.name) else profile.appId
+            build.start(BuildOrder.create(BuildRequest(profile.copy(appId = appId), draft.icons, draft.newImages, existing = null, siteColors = draft.siteColors)))
+        }
         return true
-    }
-
-    /** The backup prompt was answered or dismissed (R5.3). */
-    fun backupPromptHandled() {
-        _showBackupPrompt.value = false
     }
 
     private companion object {

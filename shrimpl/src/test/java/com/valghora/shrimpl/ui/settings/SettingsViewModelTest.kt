@@ -8,11 +8,14 @@ import com.valghora.shrimpl.data.FakeKeystore
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.Tone
+import com.valghora.shrimpl.AppContainer
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.KeyStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -53,12 +56,25 @@ class SettingsViewModelTest {
         return written.toByteArray()
     }
 
+    /**
+     * R5.1: every app is signed with this key, so it stays in the files, and its password under the keystore entry,
+     * where every version of Shrimpl looks for them.
+     */
+    @Test
+    fun theKeyStaysWhereEarlierVersionsKeepIt() = FakeKeystore.use {
+        val fingerprint = app.container.backends.included.signerForBuild()
+        val dir = File(app.noBackupFilesDir, "signing")
+        assertEquals(setOf("shrimpl.p12", "shrimpl.p12.password"), dir.list().orEmpty().toSet())
+        assertEquals(listOf("shrimpl-signing-key-password"), KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.aliases().toList())
+        assertEquals("read again", fingerprint, AppContainer(app).currentKeyFingerprint())
+    }
+
     @Test
     fun aBackupIsSavedKnownAndRestored() = FakeKeystore.use {
         val backup = backup()
         reads(backup)
         assertEquals(Tone.INFO to string(R.string.signing_same), said { restore(app.contentResolver, file, password()) })
-        app.container.keys.replace(SigningKeys.generate())
+        TestApps.builder.keys.replace(SigningKeys.generate())
         assertEquals(Tone.SUCCESS to string(R.string.signing_restored), said { restore(app.contentResolver, file, password()) })
     }
 

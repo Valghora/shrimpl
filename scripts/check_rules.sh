@@ -2,8 +2,10 @@
 # Checks the AGENTS.md non-negotiables a script can see, so they don't rest on an agent's memory.
 #
 #   scripts/check_rules.sh                 fail on suppressions (rule 3), lint baselines and disabled
-#                                          checks (rule 3), Android dependencies in :core (rule 4),
-#                                          workflows that aren't valid YAML and shellcheck warnings
+#                                          checks (rule 3), Android in :core or :core-apk (rule 4),
+#                                          SDK levels a module names itself, the APK builder's classes
+#                                          in Shrimpl's pages, workflows that aren't
+#                                          valid YAML and shellcheck warnings
 #   scripts/check_rules.sh --diff <base>   also fail when a template change since <base> doesn't raise
 #                                          both versions, or a version rises by more than one step (rule 6)
 #   scripts/check_rules.sh --lint          also fail on a lint warning that docs/BUILD_NOTES.md doesn't
@@ -19,7 +21,7 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --diff) base="${2:?usage: $0 [--diff <base>] [--lint]}"; shift 2 ;;
     --lint) lint=true; shift ;;
-    *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 64 ;;
+    *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 64 ;;
   esac
 done
 if [ -n "$base" ]; then
@@ -54,12 +56,35 @@ git ls-files | grep -E '(^|/)lint(-baseline)?[^/]*\.xml$' | while read -r f; do
   echo "check_rules: a lint configuration or baseline file (AGENTS.md rule 3): $f"
 done | grep . && fail=1
 
-# 3. Rule 4: :core is pure JVM.
-git grep -nE '^import (android|androidx|com\.google\.android)\.' -- 'core/src' | while read -r hit; do
-  echo "check_rules: an Android import in :core (AGENTS.md rule 4): $hit"
+# 3. Rule 4: :core and :core-apk are pure JVM.
+git grep -nE '^import (android|androidx|com\.google\.android)\.' -- 'core/src' 'core-apk/src' | while read -r hit; do
+  echo "check_rules: an Android import in a pure-JVM module (AGENTS.md rule 4): $hit"
 done | grep . && fail=1
-grep -nE '(androidx|com\.android|com\.google\.android)' core/build.gradle.kts | while read -r hit; do
-  echo "check_rules: an Android dependency in core/build.gradle.kts (AGENTS.md rule 4): $hit"
+grep -nE '(androidx|com\.android|com\.google\.android)' core/build.gradle.kts core-apk/build.gradle.kts | while read -r hit; do
+  echo "check_rules: an Android dependency in a pure-JVM module (AGENTS.md rule 4): $hit"
+done | grep . && fail=1
+
+# 4. The SDK levels have one place, gradle/libs.versions.toml (docs/SHRIMPL_SPEC.md R4.5), which every module reads.
+git grep -nE '\b(minSdk|targetSdk|compileSdk|minorApiLevel) *(=|\()? *[0-9]|\brelease\([0-9]' -- '*.gradle.kts' | while read -r hit; do
+  echo "check_rules: an SDK level outside gradle/libs.versions.toml (docs/SHRIMPL_SPEC.md R4.5): $hit"
+done | grep . && fail=1
+catalog() { sed -n "s/^$1 = \"\(.*\)\"$/\1/p" gradle/libs.versions.toml; }
+platform="android-$(catalog sdkCompile).$(catalog sdkCompileMinor)"
+grep -qx "PLATFORM=\"$platform\"" scripts/setup_android_sdk.sh ||
+  problem "scripts/setup_android_sdk.sh doesn't install $platform, the platform gradle/libs.versions.toml compiles for"
+
+# 5. Shrimpl's pages and records reach the APK builder only through the Backend interface (docs/SHRIMPL_SPEC.md R4.6).
+# The container, which makes both, is the only other place that knows the classes that lead to it: Backend and
+# InstallMethods, which pages get, don't. The members that lead to it need no import, so they are named too. A comment
+# may speak of any of them.
+names='\bcom\.valghora\.shrimpl\.((apkbuilder|core\.build)\.|backend\.(ApkBackend|Installers|\*))'
+members='\.installers\b|\bprivilegedInstallers\b'
+comment='^[^:]*:[0-9]+: *(\*|/\*|//)'
+git grep -nE "$names|$members" -- 'shrimpl/src/main' 'shrimpl/src/play' 'shrimpl/src/standard' \
+  ':!shrimpl/src/*/assets/*' ':!shrimpl/src/*/java/com/valghora/shrimpl/backend/*' ':!shrimpl/src/*/java/com/valghora/shrimpl/store/*' \
+  ':!shrimpl/src/main/java/com/valghora/shrimpl/ShrimplApp.kt' \
+  ':!shrimpl/src/standard/java/com/valghora/shrimpl/install/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/update/*' | grep -vE "$comment" | while read -r hit; do
+  echo "check_rules: the APK builder outside backend/, store/, install/ and update/ (docs/SHRIMPL_SPEC.md R4.6): $hit"
 done | grep . && fail=1
 
 # A check whose tool is missing is skipped with a note on a developer's machine, but fails in CI, whose
@@ -68,7 +93,7 @@ missing_tool() {
   if [ -n "${CI:-}" ]; then problem "$1 isn't installed, so $2 can't be checked"; else echo "check_rules: note: $1 isn't installed, so $2 wasn't checked"; fi
 }
 
-# 4. Every workflow parses as YAML: GitHub can't read one that doesn't, records a failed run with no
+# 6. Every workflow parses as YAML: GitHub can't read one that doesn't, records a failed run with no
 # jobs on every push, and refuses to dispatch it.
 if python3 -I -c 'import yaml' 2>/dev/null; then
   for workflow in .github/workflows/*.yml; do
@@ -79,7 +104,7 @@ else
   missing_tool PyYAML "the workflows' YAML"
 fi
 
-# 5. The shell scripts pass shellcheck at warning level: the scripts gate merges and releases, and a
+# 7. The shell scripts pass shellcheck at warning level: the scripts gate merges and releases, and a
 # quoting slip or a pipe that hides a failure makes a check pass that should fail.
 if command -v shellcheck >/dev/null; then
   mapfile -t shell_scripts < <(git ls-files 'scripts/*.sh' '.githooks/*' '.claude/hooks/*.sh')
@@ -89,7 +114,7 @@ else
   missing_tool shellcheck "the shell scripts"
 fi
 
-# 6. Rule 6, with --diff: a template change raises both versions; a raised version rises by one step.
+# 8. Rule 6, with --diff: a template change raises both versions; a raised version rises by one step.
 version_at() { git show "$1:gradle.properties" | sed -n "s/^shrimpl\.$2=//p"; }
 version_here() { sed -n "s/^shrimpl\.$1=//p" gradle.properties; }
 # The next version: the last part up by one, carrying at 9 (1.1.9, then 1.2.0).
@@ -114,21 +139,21 @@ if [ -n "$base" ]; then
       problem "the template changed ($(head -1 <<<"$template_changed")...) but shrimpl.$key is still $old (AGENTS.md rules 5 and 6)"
     fi
   done
-  app_changed="$(grep -E '^(shrimpl/src/(main|standard|play)/|shrimpl/build\.gradle\.kts$|core/src/main/)' <<<"$changed" || true)"
+  app_changed="$(grep -E '^(shrimpl/src/(main|standard|play)/|shrimpl/build\.gradle\.kts$|(core|core-apk|apk-builder)/src/main/)' <<<"$changed" || true)"
   if [ -n "$app_changed" ] && [ "$(version_at "$base" appVersion)" = "$(version_here appVersion)" ]; then
     echo "check_rules: warning: Shrimpl's code changed ($(head -1 <<<"$app_changed")...) but shrimpl.appVersion" \
       "is unchanged; raise it if the APK changes (AGENTS.md rule 6)"
   fi
 fi
 
-# 7. With --lint: every lint warning is on the allow-list in docs/BUILD_NOTES.md ("Allowed lint
+# 9. With --lint: every lint warning is on the allow-list in docs/BUILD_NOTES.md ("Allowed lint
 # warnings": rows of module and issue ID), so a new one can't land unnoticed. Not a lint baseline:
 # lint still reports every warning, and the list is reviewed like any document.
 if [ "$lint" = true ]; then
   allowed="$(sed -n '/^### Allowed lint warnings/,/^#/p' docs/BUILD_NOTES.md |
-    sed -nE 's/^\| `(:[a-z]+)` \| `([A-Za-z0-9]+)` \|.*/\1 \2/p')"
+    sed -nE 's/^\| `(:[a-z-]+)` \| `([A-Za-z0-9]+)` \|.*/\1 \2/p')"
   [ -n "$allowed" ] || problem "no \"Allowed lint warnings\" table in docs/BUILD_NOTES.md"
-  reports=(core/build/reports/lint-results-*.xml template/build/reports/lint-results-*.xml shrimpl/build/reports/lint-results-*.xml)
+  reports=(apk-builder/build/reports/lint-results-*.xml template/build/reports/lint-results-*.xml shrimpl/build/reports/lint-results-*.xml)
   found=0
   for report in "${reports[@]}"; do
     [ -f "$report" ] || continue
@@ -143,6 +168,6 @@ print("\n".join(sorted({i.get("id") for i in ET.parse(sys.argv[1]).getroot().ite
   [ "$found" = 1 ] || problem "no lint XML reports under */build/reports; run the lint tasks first"
 fi
 
-[ "$fail" = 0 ] && echo "check_rules: suppressions, lint settings, :core dependencies, workflows and scripts are in order" \
+[ "$fail" = 0 ] && echo "check_rules: suppressions, lint settings, the modules' dependencies, SDK levels, workflows and scripts are in order" \
   "${base:+(versions checked against $base)}"
 exit "$fail"

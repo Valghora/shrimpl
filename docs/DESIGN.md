@@ -51,6 +51,7 @@ page, sheet, popup, dialog or menu that has no row here, and when a row names on
 | Build progress, one app | sheet | popup | 480 | Cancel. Then Done and Open, or Close and Try again or Fix | R3.4 | `BuildSheet` in `BuildSheet.kt` |
 | Build progress, Update all and Fix all | sheet | popup | 480 | Cancel. Then Done, and Try again while an app isn't updated | R2.4 | the same |
 | Rebuild, asked for by a web app | sheet | popup | 480 | Cancel, Rebuild | R11.11 | the same, from `RebuildPage.kt` |
+| A build whose end nobody has seen, over any page | sheet | popup | 480 | as the build's own end: Close and Try again | R11.13 | the same, from `InterruptedBuilds.kt` |
 | Backup or restore | sheet | popup | 480 | Cancel, then what the step does | R11.12 | `BackupWindow` in `backup/BackupPage.kt` |
 
 Under 480 tall all of them are sheets.
@@ -65,7 +66,7 @@ Under 480 tall all of them are sheets.
 | Rebuild of apps found after a reinstall | asks | Cancel, Rebuild | R11.6 | `RecoveredAppsConfirmation` in `RecoveredAppsConfirmation.kt` |
 | Password of a signing key backup | asks for a value, before a longer step | Cancel, Continue | R5 | `PasswordDialog` in `SettingsScreen.kt` |
 | Replace the signing key? | asks | Cancel, Replace key | R5 | `SettingsScreen` in `SettingsScreen.kt` |
-| Back up your signing key, after the first app | offers | Not now, Back up now | R5 | `CreateScreen` in `CreateScreen.kt` |
+| Back up your signing key, after the first app | offers | Not now, Back up now | R5 | `BackupReminderDialog` in `BackupReminder.kt` |
 | A text value, domains, window size | edits, 560 wide | Cancel, Okay | R3.3 | `TextDialog` in `SettingsItems.kt`; `DomainsDialog` in `DomainsDialog.kt`; `SizeDialog` in `ProfileFormFields.kt` |
 | Color | edits: Hues, Grid and Slider as option buttons | Cancel, Okay | R10.1 | `ColorDialog` in `ColorDialog.kt` |
 | Hidden elements | a list | Show all again, Done | R3.3 | `HiddenElementsDialog` in `HiddenElementsItem.kt` |
@@ -160,6 +161,12 @@ All other text follows the skill's `references/wording.md`.
 - **"Signing key", never "certificate":** the key that signs web apps. A certificate is a website's.
 - **The change log** follows the wording rules too, "select" and few commas included, as Shrimpl shows it after an
   update (R14.7).
+- **"Shrimpl closed before the build was done. Your choices are saved until you close this."** (the owner's): why a build
+  failed that the end of Shrimpl's process or window interrupted, under "Something went wrong" (R11.13). It says what
+  happened, not why: Shrimpl can't know whether Android or the user ended it. The sheet closes as every sheet does, also
+  with a tap outside, and that forgets the choices, so the text says how long they stay. On the page a web app opened
+  for a rebuild (R11.11), where the app keeps its changes itself, only the first sentence shows (the owner's), above "<name>
+  keeps its earlier version, and your changes are still waiting in its Settings".
 - **The specs quote every setting's text exactly.** `scripts/check_docs.py` reports a quote that no string resource has.
 
 ### Other departures

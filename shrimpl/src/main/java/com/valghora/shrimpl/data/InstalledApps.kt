@@ -6,6 +6,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import androidx.core.graphics.drawable.toBitmap
+import com.valghora.shrimpl.core.apk.WebAppApk
 import java.security.MessageDigest
 
 /**
@@ -14,6 +15,9 @@ import java.security.MessageDigest
  * it while composing.
  */
 data class InstalledApp(val packageName: String, val versionCode: Long, val lastUpdated: Long, val icon: Bitmap)
+
+/** A build that is installed: its [versionCode], and its [signer]'s certificate as [InstalledApps.signerFingerprint] gives it. */
+data class InstalledBuild(val versionCode: Long, val signer: String)
 
 /** Installed web apps, as the package manager reports them. */
 object InstalledApps {
@@ -58,6 +62,26 @@ object InstalledApps {
         true
     } catch (_: PackageManager.NameNotFoundException) {
         false
+    }
+
+    /**
+     * The packages of the installed web apps, whether Shrimpl lists them or not: found through their launcher entries,
+     * which Shrimpl's <queries> makes visible. A binder call, so off the main thread.
+     */
+    fun webApps(context: Context): List<String> {
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return context.packageManager.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))
+            .map { it.activityInfo.packageName }
+            .filter { WebAppApk.appIdOf(it) != null }
+            .distinct()
+    }
+
+    /** Which build of [packageName] is installed, or null when none is; a binder call, so off the main thread. */
+    fun build(context: Context, packageName: String): InstalledBuild? = try {
+        val info = context.packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
+        InstalledBuild(info.longVersionCode, signerFingerprint(info))
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
     }
 
     /**

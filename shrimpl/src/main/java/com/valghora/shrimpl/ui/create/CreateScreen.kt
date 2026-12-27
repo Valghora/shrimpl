@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -42,9 +41,9 @@ import com.valghora.shrimpl.container
 import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.discovery.SiteDiscovery
 import com.valghora.shrimpl.ui.common.AppTextField
+import com.valghora.shrimpl.ui.common.BackupReminderDialog
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.BuildState
-import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
 import com.valghora.shrimpl.ui.common.FormColumnLayout
 import com.valghora.shrimpl.ui.common.MainActionButton
@@ -77,7 +76,7 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
     val model = viewModel { CreateViewModel(context.container) }
     val draft by model.draft.collectAsStateWithLifecycle()
     val buildState by model.build.state.collectAsStateWithLifecycle()
-    val backupPrompt by model.showBackupPrompt.collectAsStateWithLifecycle()
+    val backupPrompt by model.backupReminder.showing.collectAsStateWithLifecycle()
     // Every step takes controls of the last one away: a search turns the address field off, and Cancel and
     // Continue go with their steps. The page takes the focus before they do (R1.1).
     val focus = remember { PageFocus() }
@@ -174,26 +173,7 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
         BuildSheet(state, model.build, onOpen = { InstalledApps.open(context, it) })
     }
     if (backupPrompt && buildState == null) {
-        AlertDialog(
-            onDismissRequest = {
-                model.backupPromptHandled()
-                onClose()
-            },
-            title = { Text(stringResource(R.string.backup_prompt_title)) },
-            text = { DialogBody { Text(stringResource(R.string.backup_prompt_text)) } },
-            confirmButton = {
-                TextButton(onClick = {
-                    model.backupPromptHandled()
-                    onBackUpKey()
-                }) { Text(stringResource(R.string.action_back_up_now)) }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    model.backupPromptHandled()
-                    onClose()
-                }) { Text(stringResource(R.string.action_not_now)) }
-            },
-        )
+        BackupReminderDialog(model.backupReminder, onBackUpKey, onNotNow = onClose)
     }
 }
 

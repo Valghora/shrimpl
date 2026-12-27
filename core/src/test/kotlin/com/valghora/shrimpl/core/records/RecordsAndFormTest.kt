@@ -68,11 +68,23 @@ class RecordsAndFormTest {
         assertEquals(editing, editing.withChanges(saved, saved))
     }
 
+    /** R4.6: a record from before there were other backends names none, and its app is the included APK builder's. */
+    @Test
+    fun aRecordWithoutABackendIsTheApkBuilders() {
+        val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100)
+        val saved = WebAppRecord.encode(record)
+        val older = saved.replace(Regex(""",\s*"backend":\s*\{[^}]*}"""), "")
+        assertTrue("the record names its backend", older.length < saved.length)
+        assertEquals(BackendRef.APK_BUILDER, WebAppRecord.decode(older).backend)
+        assertEquals(record, WebAppRecord.decode(older))
+    }
+
     @Test
     fun recordRoundTripAndBuildNumbers() {
         val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100)
         assertEquals(1, record.buildNumber)
-        assertEquals(2, record.nextBuildNumber)
+        // The installed copy counts too: another Shrimpl can have built it since.
+        assertEquals(listOf(1, 2, 8, 2), listOf(null to null, record to null, record to 7L, record to 1L).map { (known, installed) -> WebAppRecord.nextBuildNumber(known, installed) })
         assertEquals("com.valghora.shrimpl.app.example", record.packageName)
         assertEquals(record, WebAppRecord.decode(WebAppRecord.encode(record)))
         val updated = record.installed(profile.copy(name = "Ex"), IconOptions.of(null, IconRecord.letter('x')), built = 2, templateVersion = 2, signerFingerprint = "AA", now = 200)

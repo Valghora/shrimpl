@@ -4,9 +4,10 @@ import android.os.Looper
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.FakeInstaller
+import com.valghora.shrimpl.build.startFix
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.data.FakeKeystore
-import com.valghora.shrimpl.install.InstallResult
+import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.ui.common.Tone

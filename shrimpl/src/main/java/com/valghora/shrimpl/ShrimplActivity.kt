@@ -34,9 +34,12 @@ import com.valghora.shrimpl.ui.common.ChangelogSheet
 import com.valghora.shrimpl.ui.common.LocalSharingScreen
 import com.valghora.shrimpl.ui.backup.BackupPage
 import com.valghora.shrimpl.ui.backup.BackupViewModel
+import com.valghora.shrimpl.ui.common.LocalBuildSheets
 import com.valghora.shrimpl.ui.common.LocalMessages
 import com.valghora.shrimpl.ui.common.LocalPageShortcuts
 import com.valghora.shrimpl.ui.common.PageShortcuts
+import com.valghora.shrimpl.ui.interrupted.InterruptedBuilds
+import com.valghora.shrimpl.ui.interrupted.InterruptedViewModel
 import com.valghora.shrimpl.ui.rebuild.RebuildPage
 import com.valghora.shrimpl.ui.rebuild.RebuildViewModel
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
@@ -63,6 +66,12 @@ class ShrimplActivity : ComponentActivity() {
     /** Backing up and restoring apps (R11.12), over whatever screen shows. */
     private val backup: BackupViewModel by viewModels {
         viewModelFactory { initializer { BackupViewModel(container, application.contentResolver, createSavedStateHandle()) } }
+    }
+
+    /** The builds whose end hasn't been seen (R11.13), over whatever screen shows. */
+    private val interrupted: InterruptedViewModel by viewModels {
+        val page = rebuild
+        viewModelFactory { initializer { InterruptedViewModel(container, page) } }
     }
 
     /** What Ctrl+F and Ctrl+S do on the page that is open (R1.1). */
@@ -92,10 +101,12 @@ class ShrimplActivity : ComponentActivity() {
                     LocalSharingScreen provides sharingScreen.value,
                     LocalMessages provides backup.messages,
                     LocalPageShortcuts provides shortcuts,
+                    LocalBuildSheets provides interrupted.sheets,
                 ) {
                     ShrimplNavigation(pages.receiveAsFlow(), onBackup = backup::start)
                     RebuildPage(rebuild, onLeave = { moveTaskToBack(true) })
                     BackupPage(backup, onLeave = { moveTaskToBack(true) })
+                    InterruptedBuilds(interrupted, onBackUpKey = { pages.trySend(SettingsKey) })
                     // R14.7: the Changelog after an update, once, over whatever screen opened first.
                     val unseen by container.changelogNotes.pending.collectAsStateWithLifecycle()
                     if (unseen) {

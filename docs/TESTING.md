@@ -8,8 +8,9 @@ commit. Toolchain versions and platform findings are in [BUILD_NOTES.md](BUILD_N
 
 | Layer | Where it runs | When | What it is good at |
 |---|---|---|---|
-| `:core` unit tests (JUnit, JaCoCo, 95 % line coverage) | JVM, in CI and the cloud container | before a merge (by hand) | Pure logic: profiles, the manifest patcher and web app builder (against the real template APK), discovery rules, icons, the page download, file access, share and camera-choice protocols |
+| `:core` and `:core-apk` unit tests (JUnit, JaCoCo, 95 % line coverage) | JVM, in CI and the cloud container | before a merge (by hand) | Pure logic: profiles, the manifest patcher and web app builder (against the real template APK), discovery rules, icons, the page download, file access, share and camera-choice protocols |
 | Shrimpl Robolectric tests (`shrimpl/src/test`, and per flavor `testStandard`, `testPlay`) | JVM, in CI and the cloud container | before a merge (by hand) | Compose layout at the nine window sizes, what a state shows, simple interactions, state surviving recreation |
+| `:apk-builder` Robolectric tests (`apk-builder/src/test`) | JVM, in CI and the cloud container | before a merge (by hand) | The system installer's answers, late ones and none, and the copy of the bundled template. Whole builds run in Shrimpl's tests, which have a keystore (`FakeKeystore`) and the records |
 | Template unit tests (`template/src/test`) | JVM | before a merge (by hand) | The profile asset, the check of the builder's certificate, and the spring of the page slide |
 | Static checks | CI | before a merge (by hand) | Lint (0 errors), no native code (R0), 16 KB page alignment, shellcheck on the scripts (`scripts/check_rules.sh`), and the comment and document checks (`scripts/check_comments.sh`, `scripts/check_docs.py`): references resolve and every requirement is traced |
 | **Emulator tests** (`src/androidTest` in `:template` and `:shrimpl`) | A real Android 37 system image (x86_64, KVM) in the Emulator workflow | by hand, on `develop` before a merge into `main` (R12.5) | What only a real system does: the real WebView and its bridges, real installs, real accessibility checks, real window manager |
@@ -28,7 +29,8 @@ is confirmed on the owner's devices.
 `.github/workflows/emulator.yml` runs by hand only (`workflow_dispatch`); when to run it and what a
 merge needs are in AGENTS.md. It builds the APKs and test APKs, stops Gradle, boots the emulator
 (`scripts/start_emulator.sh`), runs `connectedDebugAndroidTest` for both modules
-(`scripts/run_instrumented_tests.sh`), then, in a full run, installs and launches the minified standard
+(`scripts/run_instrumented_tests.sh`), then, in a full run, ends Shrimpl's process while Android asks about an install
+(`scripts/test_ended_builds.py`), installs and launches the minified standard
 and Play releases, signed with the debug key (`scripts/smoke_release.sh`), and uploads `instrumented-results`, kept for one day
 (`scripts/collect_emulator_artifacts.sh`): the JUnit XML, `emulator-out/tests-logcat.txt` (the device's log
 as the tests ended: the only word on why a run died before its first test), `emulator-out/logcat.txt` (from the
@@ -59,7 +61,11 @@ Writing an emulator test:
   leftover task, and a reused task keeps its windowing mode.
 - **Trying a new test.** Dispatch the Emulator workflow with `-f "inputs[tests]=module:class"` (for
   example `shrimpl:com.valghora.shrimpl.WindowSnappingTest`) to run only that class, in about half the
-  time. A merge still needs a run of the whole suite.
+  time, or `ended-builds` for the test below. A merge still needs a run of the whole suite.
+- **Ending Shrimpl's process.** An instrumented test runs in the process it would end, so `scripts/test_ended_builds.py`
+  drives the debug build from outside, with adb. It ends the process with `run-as <package> kill -9 <pid>`, as Android
+  does when it needs memory. Force stop isn't the same: it also stops the app's receivers and closes its question. It fails
+  on a crash of Shrimpl's after any start, which a second start would otherwise hide.
 - **Display sizes.** `WindowSizesTest` resizes the display with `wm size` and `wm density` and always
   resets them, so other tests see the emulator's own screen.
 - **System dialogs.** `InstallRobot` answers the installer's Install, Update and Uninstall screens.
@@ -158,7 +164,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
   build already uses.
 - Robolectric's own downloader fetches that runtime at test time from Maven Central, which answered
   429 (rate limited) here. Gradle fetches it instead (the `robolectricRuntime` configuration and
-  `prepareRobolectricRuntime` task in `shrimpl/build.gradle.kts`), and the tests run Robolectric
+  `prepareRobolectricRuntime` task in `gradle/robolectric.gradle.kts`), and the tests run Robolectric
   offline against it: cached, retried, and the same repositories as every other dependency.
 - On Java 17 and later the test JVM needs `--add-exports=java.base/jdk.internal.access=ALL-UNNAMED`
   (and `--add-opens=java.base/java.io=ALL-UNNAMED`): Robolectric emulates Android's file descriptors
@@ -191,7 +197,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
   `./gradlew :shrimpl:createStandardDebugUnitTestCoverageReport` writes a JaCoCo report of the unit and
   Robolectric tests to `shrimpl/build/reports/coverage/test/standard/debug/` (and likewise for `play`). JaCoCo has to include classes
   without a source location (Robolectric loads the app's classes itself) and leave out `jdk.internal`.
-  There is no threshold for Shrimpl; the 95 % rule is for `:core`.
+  There is no threshold for Shrimpl; the 95 % rule is for `:core` and `:core-apk`.
 - Google's Accessibility Test Framework checks for Compose (`enableAccessibilityChecks()` from
   `androidx.compose.ui:ui-test-junit4-accessibility` from the Compose BOM; 1.12.1 and ATF 4.1.1 when
   last checked) don't work under Robolectric: with them enabled, an unlabelled, clickable 10 dp box with near-invisible text passes, whether the
@@ -248,6 +254,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 | Accessibility (touch targets, contrast, labels) on the real screens, with a control that must fail | `AccessibilityChecksTest`, `AccessibilityChecksAreLiveTest`, `BackupStepsTest` |
 | R1.1, R1.3: a real Esc closes a bottom sheet and leaves the page under it | `SheetKeysTest` |
 | R11.12: with a real installed app, a file picked for a restore reaches the app's record, and its changes wait | `BackupStepsTest` |
+| R11.13, R5.3: an install the user agrees to after Shrimpl's process ended is in the list, with the reminder to back up the key; one that goes on because Shrimpl ended right after Install ends as installed, with no failure shown; a build whose question was open says that it was interrupted, also after another end, and Try again installs the app | `scripts/test_ended_builds.py` (Emulator workflow, full suite) |
 | R12.4: both minified releases install and start without a crash (R8 kept what reflection needs) | `scripts/smoke_release.sh` (Emulator workflow, full suite) |
 | 16 KB page alignment of every APK | `scripts/check_page_alignment.sh` (Android workflow) |
 | Only signatures in the release APK's signing block (R12.3) | `scripts/check_signing_blocks.sh` (Release workflow) |
@@ -263,6 +270,9 @@ These need hardware, a person, or a service an emulator doesn't have:
 - **TalkBack** itself (reading order, announcements), and how haptics, animation and scrolling *feel*.
 - **Android 16** (minSdk 36): every automated test runs on API 37, so Shrimpl and its apps on Android
   16, Shevery installs there included, are checked on a device.
+- **An install that takes long** (R11.13): Play Protect can check an app for a minute or ask about it, which the emulator
+  doesn't: there the install is over by the time Shrimpl has opened again. Shrimpl ended or closed right after Install
+  shows the build at Installing until Android is done, and "Waiting for you" doesn't show once Install is selected.
 - **Installing a real update** (R14.6): it needs a release published with the release key, and a
   release-signed Shrimpl to install over. `UpdatesCheckTest` covers the check, the checksum and the
   debug-build refusal against a fake GitHub.

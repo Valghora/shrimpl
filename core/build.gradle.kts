@@ -22,19 +22,16 @@ kotlin {
 
 dependencies {
     api(libs.kotlinx.serialization.json)
-    implementation(libs.apksig)
     testImplementation(libs.junit)
 }
 
-// The builder tests patch the real template APK (docs/SHRIMPL_SPEC.md R8.5), so it is built first.
+// The tests read the real template APK's resource table (docs/SHRIMPL_SPEC.md R7.4), so it is built first.
 val templateApk = rootProject.layout.projectDirectory.file("template/build/outputs/apk/release/template-release-unsigned.apk")
 
 tasks.test {
     dependsOn(":template:assembleRelease")
     inputs.file(templateApk).withPropertyName("templateApk")
     systemProperty("templateApk", templateApk.asFile.path)
-    // The version the template APK must carry, so a template version bump needs no test edits.
-    systemProperty("templateVersion", rootProject.extra["templateVersionCode"] as Int)
 }
 
 tasks.jacocoTestReport {
