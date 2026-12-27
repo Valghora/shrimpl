@@ -6,6 +6,7 @@ import android.app.Instrumentation.ActivityResult
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -109,8 +110,11 @@ class BackupStepsTest {
             click(context.getString(R.string.backup_next, 1))
             check(context.getString(R.string.backup_import))
             click(context.getString(R.string.action_rebuild))
-            check(context.resources.getQuantityString(R.plurals.backup_rebuild_count, 1, 1))
-            compose.onNode(hasContentDescription(context.getString(R.string.action_back)) and hasClickAction()).performClick()
+            val rebuilds = context.resources.getQuantityString(R.plurals.backup_rebuild_count, 1, 1)
+            check(rebuilds)
+            // The sheet's, not that of Settings under it.
+            val inSheet = hasAnyAncestor(isRoot() and hasAnyDescendant(hasText(rebuilds)))
+            compose.onNode(hasContentDescription(context.getString(R.string.action_back)) and hasClickAction() and inSheet).performClick()
             click(context.getString(R.string.backup_import))
             check(context.resources.getQuantityString(R.plurals.backup_restored, 1, 1))
             val record = requireNotNull(container.store.get(profile.appId))

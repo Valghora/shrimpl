@@ -66,22 +66,27 @@ class ColorDialogFlowTest {
 
     @Test
     fun typingThenResettingThenOkay() {
-        compose.waitUntil(20_000) { shown(name) }
-        compose.onNodeWithContentDescription(context.getString(R.string.action_app_options, name)).performClick()
-        compose.onNodeWithText(context.getString(R.string.action_edit)).performClick()
-        compose.waitUntil(10_000) { shown(context.getString(R.string.section_page)) }
-        compose.onNodeWithText(context.getString(R.string.section_page)).performClick()
-        compose.waitUntil(10_000) { shown(context.getString(R.string.field_custom_header)) }
-        compose.onNodeWithText(context.getString(R.string.field_custom_header)).performScrollTo().performClick()
-        compose.waitUntil(10_000) { fieldShows("#123456") }
+        try {
+            compose.waitUntil(20_000) { shown(name) }
+            compose.onNodeWithContentDescription(context.getString(R.string.action_app_options, name)).performClick()
+            compose.onNodeWithText(context.getString(R.string.action_edit)).performClick()
+            compose.waitUntil(10_000) { shown(context.getString(R.string.section_page)) }
+            compose.onNodeWithText(context.getString(R.string.section_page)).performClick()
+            compose.waitUntil(10_000) { shown(context.getString(R.string.field_custom_header)) }
+            compose.onNodeWithText(context.getString(R.string.field_custom_header)).performScrollTo().performClick()
+            compose.waitUntil(10_000) { fieldShows("#123456") }
 
-        compose.onNode(hasSetTextAction() and hasText("#123456"), useUnmergedTree = true).performTextReplacement("#CC5500")
-        compose.waitUntil(10_000) { fieldShows("#CC5500") }
-        compose.onNodeWithContentDescription(context.getString(R.string.action_reset_color)).performClick()
-        compose.waitUntil(10_000) { fieldShows(siteHeader) }
+            compose.onNode(hasSetTextAction() and hasText("#123456"), useUnmergedTree = true).performTextReplacement("#CC5500")
+            compose.waitUntil(10_000) { fieldShows("#CC5500") }
+            compose.onNodeWithContentDescription(context.getString(R.string.action_reset_color)).performClick()
+            compose.waitUntil(10_000) { fieldShows(siteHeader) }
 
-        compose.onNodeWithText(context.getString(R.string.action_ok)).performClick()
-        compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
-        compose.waitUntil(10_000) { shown(siteHeader) }
+            compose.onNodeWithText(context.getString(R.string.action_ok)).performClick()
+            compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+            compose.waitUntil(10_000) { shown(siteHeader) }
+        } catch (e: Throwable) {
+            Evidence.capture("color-dialog")
+            throw e
+        }
     }
 }
