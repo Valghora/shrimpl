@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,6 +86,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     init {
         // R11.6: after a reinstall, list the web apps the previous install built; a build that makes none has none to list.
         if (container.backends.builder != null) viewModelScope.launch { container.recovery.runOnce() }
+        // Beside the list, Settings can import a key while the list stays on screen: Fix must not uninstall an app that has it (R11.7).
+        viewModelScope.launch { container.keyReplaced.drop(1).collect { refresh() } }
     }
 
     /** The refresh running now; a new one replaces it, so an older one can't publish after it. */

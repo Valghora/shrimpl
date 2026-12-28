@@ -38,8 +38,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -92,6 +95,13 @@ class AppContainer(context: Context) {
      * the first time: call off the main thread.
      */
     fun keyFingerprint(of: BackendRef): String? = (backends.of(of).key?.check() as? SigningKeyCheck.Read)?.fingerprint
+
+    private val _keyReplaced = MutableStateFlow(0)
+
+    /** Changes when a backend's key was replaced (R5.2), as every app is signed with the current key or another by that. */
+    val keyReplaced: StateFlow<Int> = _keyReplaced.asStateFlow()
+
+    fun keyWasReplaced() = _keyReplaced.update { it + 1 }
 
     /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8). */
     val updates: SelfUpdates? = parts.updates

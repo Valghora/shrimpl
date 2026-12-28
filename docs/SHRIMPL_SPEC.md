@@ -1007,6 +1007,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     Fix, keeping the settings but not the site data), with Dismiss (or a swipe) and Open settings
     (R3.3). Dismiss hides it for the apps it covered; another such app shows it again.
   - Only installed apps count for the notice and Fix all.
+  - Importing a key in Settings beside the list shows at once which apps it signed, so Fix never uninstalls one that can be updated.
 - R11.8 Versions. Shrimpl (`shrimpl.appVersion`) and the template (`shrimpl.templateVersion`) each
   have a version `major.minor.patch`, in `gradle.properties`, minor and patch each 0 to 9.
   - Each change merged to `develop` (R12.5) raises the version of the APK it changes by one in its last part,

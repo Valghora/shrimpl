@@ -10,7 +10,9 @@ import com.valghora.shrimpl.data.FakeKeystore
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.builder
+import com.valghora.shrimpl.ui.common.AppState
 import com.valghora.shrimpl.ui.common.Tone
+import com.valghora.shrimpl.ui.home.HomeViewModel
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -18,6 +20,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.KeyStore
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -69,6 +72,30 @@ class SigningKeyViewModelTest {
         assertEquals(setOf("shrimpl.p12", "shrimpl.p12.password"), dir.list().orEmpty().toSet())
         assertEquals(listOf("shrimpl-signing-key-password"), KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.aliases().toList())
         assertEquals("read again", fingerprint, AppContainer(app).keyFingerprint(BackendRef.APK_BUILDER))
+    }
+
+    /** R11.7: beside the list, Settings can import the key that the apps have, and Fix would uninstall them for nothing. */
+    @Test
+    fun theListKnowsARestoredKeyAtOnce() = FakeKeystore.use {
+        reads(backup())
+        val ofTheApps = requireNotNull(app.container.keyFingerprint(BackendRef.APK_BUILDER))
+        TestApps.install(TestApps.example)
+        runBlocking { app.container.store.save(TestApps.example.copy(signerFingerprint = ofTheApps), emptyMap()) }
+        TestApps.builder.keys.replace(SigningKeys.generate())
+        val home = HomeViewModel(app.container).also { it.refresh() }
+        fun await(what: String, done: () -> Boolean) {
+            val deadline = System.currentTimeMillis() + 10_000
+            while (!done()) {
+                check(System.currentTimeMillis() < deadline) { "$what: ${home.apps.value.states}" }
+                shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(10)
+            }
+        }
+        await("another key") { home.apps.value.states["example"] == AppState.FIX }
+        model.restore(app.contentResolver, file, password())
+        await("the question") { model.pendingRestore.value != null }
+        said { confirmRestore() }
+        await("its own key") { home.apps.value.states["example"] == AppState.UPDATE }
     }
 
     @Test

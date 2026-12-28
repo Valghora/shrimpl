@@ -208,7 +208,7 @@ fun HomeScreen(
     val takeShortcuts by model.takeShortcuts.collectAsStateWithLifecycle()
     var confirmRemove by rememberSaveable { mutableStateOf<String?>(null) }
     // The apps to migrate, by ID.
-    var confirmMigrate by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    var confirmMigrate by rememberSaveable { mutableStateOf<List<String>?>(null) }
     var confirmUninstall by rememberSaveable { mutableStateOf<String?>(null) }
     val inPane = LocalInPane.current
     // R2.1: with one pane the large title shrinks to the usual bar size as the list scrolls, as on the
