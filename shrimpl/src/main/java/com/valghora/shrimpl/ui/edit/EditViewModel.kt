@@ -3,6 +3,7 @@ package com.valghora.shrimpl.ui.edit
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.backend.RemoveResult
 import com.valghora.shrimpl.backend.BuildingBackend
 import com.valghora.shrimpl.backend.DirectBackend
@@ -19,6 +20,7 @@ import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.core.records.DiscardedChanges
 import com.valghora.shrimpl.core.records.SiteColors
 import com.valghora.shrimpl.core.records.WebAppDraft
+import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.ui.common.canHaveApp
@@ -227,6 +229,23 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
             draft.icons == record.iconOptions && draft.newImages.isEmpty() &&
             !record.needsBuild(profile)
         return if (live) SaveKind.LIVE else SaveKind.REBUILD
+    }
+
+    /** The settings the user made use of that stop working with the change that [saveKind] calls TO_WINDOW (R2.3). */
+    fun lost(): List<AppOption> {
+        val record = _record.value ?: return emptyList()
+        val draft = _draft.value ?: return emptyList()
+        val profile = draft.form.result().profile ?: record.profile
+        val used = listOf(
+            AppOption.CAMERA to profile.allowCamera,
+            AppOption.MICROPHONE to profile.allowMicrophone,
+            AppOption.LOCATION to profile.allowLocation,
+            AppOption.STAY_CONNECTED to profile.stayConnected,
+            AppOption.MIN_WINDOW to (profile.minWindowDp != Profile.DEFAULT_MIN_WINDOW),
+        )
+        val from = container.backends.of(record)
+        val to = container.backends.of(draft.backend)
+        return used.filter { (option, isUsed) -> isUsed && from.supports(option) && !to.supports(option) }.map { it.first }
     }
 
     /**

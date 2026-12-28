@@ -312,7 +312,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     unless the box was checked, which keeps it as Not installed. A turned-down or failed uninstall
     keeps it either way.
   - Remove, for an app in a window of Shrimpl's, asks once: "Remove <name>?", "The app and its data will be completely removed from
-    your device. Its shortcut will stop working.", then Cancel or Remove (R16.6). For an app that isn't installed it doesn't ask.
+    your device. Its window closes, and its shortcut will stop working.", then Cancel or Remove (R16.6). For an app that isn't installed it doesn't ask.
   - Update rebuilds with the bundled template. Every build of an app, whichever button started it, has the changes that
     wait for one (R11.12). Reinstall builds the app signed with the current key,
     whatever key it had (R11.7).
@@ -350,12 +350,14 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   - General starts with the cards of R3.3 that pick how the app opens. Once another is saved, Save asks first, and an app opens
     one way at a time:
     - An installed app: "Change <name> to a web app?", "You'll need to sign in again, because the native app's data will be
-      deleted. Its name, icon and settings stay. Android will ask you to uninstall the native app.", then Cancel or Change.
+      deleted. Its name, icon and settings stay."; with settings in use that a window can't have (R16.5), "These settings won't
+      work in a web app: Camera, Microphone and Stay connected."; and "Android will ask you to uninstall the native app.", a
+      paragraph each, then Cancel or Change.
       Android then asks to uninstall it. Once it is gone, its record is that of a window, and Android asks about a shortcut
       (R16.8). Turned down or failed, it stays installed, and the page is back at that card. One that isn't installed
       has nothing to uninstall.
     - An app in a window: "Change <name> to a native app?", "You'll need to sign in again, because the web app's data will be
-      deleted once the native app is installed. Its name, icon and settings stay.", then Cancel or Change, which builds and
+      deleted once the native app is installed. Its window closes then. Its name, icon and settings stay.", then Cancel or Change, which builds and
       installs it. The window goes with its data only once that has worked, and its shortcut then says
       "<name> is a native app now. Open it from your apps."; until then it stays as it was.
   - Saving the settings of an app in a window builds nothing: the window takes them when it next comes to the front.

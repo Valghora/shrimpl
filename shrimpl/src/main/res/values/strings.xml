@@ -92,13 +92,16 @@
     <string name="rebuild_title">Rebuild %1$s?</string>
     <string name="rebuild_text">Some of these changes only take effect once %1$s is rebuilt. Shrimpl builds it again and updates it; the app\'s data stays.</string>
     <string name="change_to_web_title">Change %1$s to a web app?</string>
-    <string name="change_to_web_text">You\'ll need to sign in again, because the native app\'s data will be deleted. Its name, icon and settings stay. Android will ask you to uninstall the native app.</string>
+    <string name="change_to_web_text">You\'ll need to sign in again, because the native app\'s data will be deleted. Its name, icon and settings stay.</string>
+    <!-- %1$s is a list of settings, such as "Camera and Stay connected". -->
+    <string name="change_to_web_lost">These settings won\'t work in a web app: %1$s.</string>
+    <string name="change_to_web_asks">Android will ask you to uninstall the native app.</string>
     <string name="change_to_native_title">Change %1$s to a native app?</string>
-    <string name="change_to_native_text">You\'ll need to sign in again, because the web app\'s data will be deleted once the native app is installed. Its name, icon and settings stay.</string>
+    <string name="change_to_native_text">You\'ll need to sign in again, because the web app\'s data will be deleted once the native app is installed. Its window closes then. Its name, icon and settings stay.</string>
     <string name="action_change">Change</string>
     <string name="action_add_shortcut">Add shortcut</string>
     <string name="remove_title">Remove %1$s?</string>
-    <string name="remove_text">The app and its data will be completely removed from your device. Its shortcut will stop working.</string>
+    <string name="remove_text">The app and its data will be completely removed from your device. Its window closes, and its shortcut will stop working.</string>
     <string name="removed_data_later">The data of %1$s will be deleted once your other web apps are closed</string>
     <!-- Web apps whose windows closed without the user closing them (R16.9). %1$s is their names. -->
     <string name="closed_channel">Closed web apps</string>
