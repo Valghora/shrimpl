@@ -12,6 +12,7 @@ import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
+import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.BuildState
@@ -273,8 +274,12 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     /** Saves [draft], made of [record], as an app that nothing is built for. What changed in the app since stays. */
     private suspend fun saveDirect(draft: WebAppDraft, record: WebAppRecord): WebAppRecord? {
         val backend = container.backends.of(draft.backend) as? DirectBackend ?: return null
+        return container.directApps.save(backend, appId, draft.newImages, change(draft, record))
+    }
+
+    private fun change(draft: WebAppDraft, record: WebAppRecord): (WebAppRecord) -> Pair<Profile, IconOptions>? {
         val changes = DiscardedChanges(draft, draftOf(record))
-        return container.directApps.save(backend, appId, draft.newImages) { now -> (if (now == record) draft else changes.over(draftOf(now))).toSave() }
+        return { now -> (if (now == record) draft else changes.over(draftOf(now))).toSave() }
     }
 
     /** Shows what [save] saved; when it can't, as with full storage, the edits stay on the page. */
@@ -300,16 +305,20 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         messages.clearError()
         viewModelScope.launch {
             if (!container.canHaveApp(draft.backend, messages, draft.form.startUrl)) return@launch
-            val removed = when {
-                !container.backends.of(record).installsApps || !withContext(Dispatchers.IO) { container.isInstalled(record.packageName) } -> RemoveResult.Removed
-                else -> (backend ?: container.backends.builder(record.backend)).remove(record.packageName)
+            val installed = container.backends.of(record).installsApps && withContext(Dispatchers.IO) { container.isInstalled(record.packageName) }
+            val to = container.backends.of(draft.backend) as? DirectBackend
+            if (!installed || to == null) {
+                keep { saveDirect(draft, record) }
+            } else {
+                var end: RemoveResult = RemoveResult.Removed
+                keep {
+                    container.directApps.replace(to, appId, draft.newImages, change(draft, record)) {
+                        (backend ?: container.backends.builder(record.backend)).remove(record.packageName).also { end = it }
+                    }
+                }
+                if (end != RemoveResult.Removed) _draft.update { it?.copy(backend = record.backend) }
+                (end as? RemoveResult.Failed)?.let { messages.show(AppMessage.error(it.message)) }
             }
-            if (removed != RemoveResult.Removed) {
-                _draft.update { it?.copy(backend = record.backend) }
-                if (removed is RemoveResult.Failed) messages.show(AppMessage.error(removed.message))
-                return@launch
-            }
-            keep { saveDirect(draft, record) }
             refresh()
         }
     }

@@ -1,13 +1,19 @@
 package com.valghora.shrimpl.ui
 
 import android.os.Looper
+import com.valghora.shrimpl.AppContainer
+import com.valghora.shrimpl.R
 import com.valghora.shrimpl.apkbuilder.Availability
 import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.apkbuilder.Installer
 import com.valghora.shrimpl.build.backendWith
 import com.valghora.shrimpl.core.records.BackendRef
+import com.valghora.shrimpl.core.records.IconOptions
+import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.ui.edit.EditViewModel
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -25,7 +31,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 class EditUninstallTest {
-    private class FakeInstaller(private val uninstall: () -> InstallResult) : Installer {
+    private class FakeInstaller(private val uninstall: suspend () -> InstallResult) : Installer {
         override suspend fun availability() = Availability.AVAILABLE
         override suspend fun install(apk: File, work: String?, onSession: suspend (Int) -> Unit) = InstallResult.Success
         override suspend fun uninstall(packageName: String, work: String?): InstallResult = uninstall()
@@ -65,6 +71,49 @@ class EditUninstallTest {
         assertTrue(asked)
         assertEquals("the page goes back to a native app", BackendRef.APK_BUILDER, model.draft.value?.backend)
         assertEquals(TestApps.example, TestApps.app.container.store.get(TestApps.example.appId))
+    }
+
+    /** The page of Example, changed to a web app that is called Changed and has an icon of the user's. */
+    private fun changedToAWebApp(): EditViewModel {
+        TestApps.save()
+        TestApps.app.container.siteWindowBackend.keepsSitesApart = { true }
+        return EditViewModel(TestApps.app.container, TestApps.example.appId).apply {
+            val draft = requireNotNull(draft.value)
+            val icons = draft.icons.copy(selected = IconOptions.Option.CUSTOM, custom = IconRecord.image(maskable = false, origin = "Photo", file = IconOptions.CUSTOM_IMAGE))
+            update(draft.copy(form = draft.form.copy(name = "Changed"), icons = icons, newImages = mapOf(IconOptions.CUSTOM_IMAGE to byteArrayOf(1)), backend = BackendRef.SITE_WINDOW))
+        }
+    }
+
+    /** What a Shrimpl that starts now has in its list. */
+    private fun afterAStart() = AppContainer(TestApps.app).also { runBlocking { it.directApps.finishReplacing() } }.store
+
+    /** R2.3: Android's question can outlive Shrimpl, so what the app becomes is saved before it. Until the app is gone, it stays what it is. */
+    @Test
+    fun anAppUninstalledAfterShrimplEndedBecomesAWebAppAllTheSame() {
+        val model = changedToAWebApp()
+        var asked = false
+        model.changeToWindow(backendWith(FakeInstaller { asked = true; awaitCancellation() }))
+        settle { asked }
+        assertEquals("while Android asks", TestApps.example, afterAStart().get("example"))
+        shadowOf(TestApps.app.packageManager).deletePackage(TestApps.example.packageName)
+        val store = afterAStart()
+        val record = requireNotNull(store.get("example"))
+        assertEquals(BackendRef.SITE_WINDOW to "Changed", record.backend to record.profile.name)
+        assertNotNull("no key for its data", record.windowKey)
+        assertArrayEquals(byteArrayOf(1), store.image("example", IconOptions.CUSTOM_IMAGE))
+    }
+
+    /** With full storage, the app isn't uninstalled only to be lost. */
+    @Test
+    fun nothingIsUninstalledWhenTheChangeCantBeWrittenDown() {
+        val model = changedToAWebApp()
+        check(File(TestApps.app.filesDir, "becoming").createNewFile())
+        var asked = false
+        model.changeToWindow(backendWith(FakeInstaller { InstallResult.Success.also { asked = true } }))
+        settle { model.messages.current != null }
+        assertEquals(TestApps.string(R.string.edit_not_saved), model.messages.current?.text?.invoke(TestApps.app.resources))
+        assertFalse("Android asked to uninstall it", asked)
+        assertEquals(TestApps.example, TestApps.app.container.store.get("example"))
     }
 
     @Test

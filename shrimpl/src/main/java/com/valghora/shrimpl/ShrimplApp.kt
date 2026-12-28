@@ -82,7 +82,7 @@ class AppContainer(context: Context) {
     val windowsWatch = WindowsWatch(context, store, siteWindows, scope)
     val siteWindowBackend = SiteWindowBackend(context, siteWindows, Store.sitePermissions, scope)
     val backends = Backends(listOfNotNull(parts.builder, siteWindowBackend), { it.getString(R.string.app_unknown) }) { appContext.getString(R.string.backend_missing) }
-    val directApps = DirectApps(store, backends, scope)
+    val directApps = DirectApps(store, backends, scope, WebAppStore(context, "becoming"), ::isInstalled)
     val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup)
     val discovery = SiteDiscovery(context, Store.brands, Store.searchesLocalNetwork)
     val recovery = WebAppRecovery(context, store, settings, work::newIds) { keyFingerprint(BackendRef.APK_BUILDER) }
@@ -112,17 +112,23 @@ class AppContainer(context: Context) {
 
     /**
      * Lists the apps whose install outlived Shrimpl's last process, or its wait for Android's answer (R11.13): now, and
-     * whenever Android has installed a web app. It tells a process in the background once that is used again.
+     * whenever Android has installed a web app. It tells a process in the background once that is used again. An app that was uninstalled to
+     * become a web app in a window becomes one in the same way (R2.3).
      */
     fun recoverWork() {
         val installed = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (WebAppApk.appIdOf(intent.data?.schemeSpecificPart.orEmpty()) != null) scope.launch { work.recover() }
+                if (WebAppApk.appIdOf(intent.data?.schemeSpecificPart.orEmpty()) == null) return
+                scope.launch { if (intent.action == Intent.ACTION_PACKAGE_ADDED) work.recover() else directApps.finishReplacing() }
             }
         }
-        val added = IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") }
+        val added = IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply {
+            addAction(Intent.ACTION_PACKAGE_FULLY_REMOVED)
+            addDataScheme("package")
+        }
         appContext.registerReceiver(installed, added, Context.RECEIVER_NOT_EXPORTED)
         scope.launch { work.recover() }
+        scope.launch { directApps.finishReplacing() }
     }
 
     /**

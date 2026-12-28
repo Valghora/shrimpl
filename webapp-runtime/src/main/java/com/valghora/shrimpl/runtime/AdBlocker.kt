@@ -101,7 +101,7 @@ class AdBlocker(private val session: SiteSession) {
         }
         val edition = lists.edition(used)
         if (edition.files.isEmpty() || (engine != null && builtFrom == edition)) return
-        val filters = lists.read(edition)
+        val filters = lists.read(edition) ?: return
         engine = filters.engine
         builtFrom = edition
         publish(hidingScript(filters.hiding))

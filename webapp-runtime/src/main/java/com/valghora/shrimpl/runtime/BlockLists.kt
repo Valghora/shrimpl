@@ -1,9 +1,11 @@
 package com.valghora.shrimpl.runtime
 
+import android.util.Log
 import com.valghora.shrimpl.core.adblock.FilterEngine
 import com.valghora.shrimpl.core.adblock.FilterList
 import com.valghora.shrimpl.core.adblock.ParsedFilters
 import java.io.File
+import java.io.IOException
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 
@@ -31,9 +33,15 @@ class BlockLists(private val folder: File) {
         lists.mapNotNull { list -> file(list).takeIf(File::exists)?.let { Copy(list, it.lastModified(), it.length()) } },
     )
 
-    /** The rules of [edition]; its filter is the one other sites use already, if one does. */
-    fun read(edition: Edition): Filters {
-        val parsed = ParsedFilters.parse(*edition.files.map { file(it.list).readText() }.toTypedArray())
+    /** The rules of [edition]; its filter is the one other sites use already, if one does. Null when a file can't be read, as while a newer copy replaces it. */
+    fun read(edition: Edition): Filters? {
+        val texts = try {
+            edition.files.map { file(it.list).readText() }
+        } catch (e: IOException) {
+            Log.w("BlockLists", "Can't read the block lists: ${e.message}")
+            return null
+        }
+        val parsed = ParsedFilters.parse(*texts.toTypedArray())
         shared.values.removeIf { it.get() == null }
         val engine = shared[edition]?.get() ?: parsed.network.also { shared[edition] = WeakReference(it) }
         return Filters(engine, parsed.hiding)

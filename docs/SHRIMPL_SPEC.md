@@ -355,7 +355,9 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
       work in a web app: Camera, Microphone and Stay connected."; and "Android will ask you to uninstall the native app.", a
       paragraph each, then Cancel or Change.
       Android then asks to uninstall it. Once it is gone, its record is that of a window, and Android asks about a shortcut
-      (R16.8). Turned down or failed, it stays installed, and the page is back at that card. One that isn't installed
+      (R16.8). What it becomes is saved before Android asks: when Shrimpl ends meanwhile, or can't save the app after, it becomes a web app
+      as soon as Shrimpl runs and finds it uninstalled, with no question about a shortcut. An answer within an hour counts. Turned down or failed,
+      it stays installed, and the page is back at that card. One that isn't installed
       has nothing to uninstall.
     - An app in a window: "Change <name> to a native app?", "You'll need to sign in again, because the web app's data will be
       deleted once the native app is installed. Its window closes then. Its name, icon and settings stay.", then Cancel or Change, which builds and
@@ -1476,7 +1478,8 @@ app" and an installed one a "native app".
   has its own WebView folder, and reads the records and block lists itself; Shrimpl's main process alone writes them, and
   takes what a window changes (docs/TEMPLATE_SPEC.md T5.9) only from Shrimpl.
 - R16.4 A window is that of an installed web app (docs/TEMPLATE_SPEC.md T1.4), for Shrimpl and its shortcuts to open. Opening an app
-  whose window is there brings that window back. On a desktop a new one has the app's default window size, no larger than the screen.
+  whose window is there brings that window back. On a desktop a new one has the app's default window size, no larger than the screen, and
+  opens in the middle; each further one opens a title bar's height down and to the right of the last, so none hides another's title bar.
   - A desktop window's title bar shows the site's icon and name after Android's own icon and arrow, and Recents shows them too.
     The name is softer while the window isn't in front. On a color the user chose it is black or white. The window's title is
     the name as well, by which a screen reader tells windows apart.

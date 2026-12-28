@@ -11,6 +11,8 @@ import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
+import com.valghora.shrimpl.backend.SiteWindowBackend
+import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.data.WebAppStore
@@ -106,13 +108,15 @@ class WindowHost(private val context: Context, private val address: SiteAddress,
 }
 
 /**
- * This profile without what no site window can have (docs/SHRIMPL_SPEC.md R16.5), and without the camera, microphone and
- * location where this build of Shrimpl doesn't have them ([permissions]). The record keeps them, for an app that is
- * installed later.
+ * This profile without what a site window can't have ([SiteWindowBackend.supports], docs/SHRIMPL_SPEC.md R16.5), with this Shrimpl's
+ * [permissions]. The record keeps it all, for an app that is installed later.
  */
-fun Profile.inWindow(permissions: Boolean): Profile = copy(
-    stayConnected = false,
-    allowCamera = allowCamera && permissions,
-    allowMicrophone = allowMicrophone && permissions,
-    allowLocation = allowLocation && permissions,
-)
+fun Profile.inWindow(permissions: Boolean): Profile {
+    fun has(option: AppOption) = SiteWindowBackend.supports(option, permissions)
+    return copy(
+        stayConnected = stayConnected && has(AppOption.STAY_CONNECTED),
+        allowCamera = allowCamera && has(AppOption.CAMERA),
+        allowMicrophone = allowMicrophone && has(AppOption.MICROPHONE),
+        allowLocation = allowLocation && has(AppOption.LOCATION),
+    )
+}

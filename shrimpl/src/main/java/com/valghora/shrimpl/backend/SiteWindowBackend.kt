@@ -39,12 +39,7 @@ class SiteWindowBackend(
     override suspend fun problem(): Wording? =
         if (withContext(Dispatchers.IO) { keepsSitesApart() }) null else { it -> it.getString(R.string.web_apps_unsupported) }
 
-    override fun supports(option: AppOption): Boolean = when (option) {
-        AppOption.MICROPHONE, AppOption.CAMERA, AppOption.LOCATION -> permissions
-        // Both are in the manifest, where all windows share them.
-        AppOption.STAY_CONNECTED, AppOption.MIN_WINDOW -> false
-        else -> true
-    }
+    override fun supports(option: AppOption): Boolean = supports(option, permissions)
 
     override fun open(context: Context, record: WebAppRecord): Boolean = windows.open(context, record)
 
@@ -79,5 +74,15 @@ class SiteWindowBackend(
 
     override fun askForShortcut(record: WebAppRecord) {
         scope.launch { shortcuts.request(record) }
+    }
+
+    companion object {
+        /** Whether a window can have [option] (R16.5), where Shrimpl itself may ask for the camera, microphone and location or not ([permissions]). */
+        fun supports(option: AppOption, permissions: Boolean): Boolean = when (option) {
+            AppOption.MICROPHONE, AppOption.CAMERA, AppOption.LOCATION -> permissions
+            // Both are in the manifest, where all windows share them.
+            AppOption.STAY_CONNECTED, AppOption.MIN_WINDOW -> false
+            else -> true
+        }
     }
 }
