@@ -133,13 +133,8 @@ class BackupPageTest {
         pick(Intent.ACTION_OPEN_DOCUMENT, file)
     }
 
-    /** A backup in which Example is dark and may use the camera, and Squoosh, not installed, is as it is. */
-    private fun backup() = SettingsBackup.write(
-        listOf(
-            AppBackup(TestApps.example.appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(allowCamera = true)),
-            TestApps.squoosh.backup { null },
-        ),
-    )
+    /** A backup in which Example is dark and may use the camera. */
+    private fun backup() = SettingsBackup.write(listOf(AppBackup(TestApps.example.appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(allowCamera = true))))
 
     private fun exists(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
@@ -280,14 +275,17 @@ class BackupPageTest {
 
     @Test
     fun anAppsPageRestoresThatAppAlone() {
+        val moved = AppBackup(TestApps.example.appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(startUrl = "https://moved.example/", internalDomains = listOf("moved.example")))
         openFromBar(edit = true)
-        shadowOf(app.contentResolver).registerInputStream(file, ByteArrayInputStream(backup().toByteArray()))
+        shadowOf(app.contentResolver).registerInputStream(file, ByteArrayInputStream(SettingsBackup.write(listOf(moved)).toByteArray()))
         click(string(R.string.backup_restore_title))
         await(string(R.string.backup_this_app))
         click(string(R.string.backup_this_app))
         pick(Intent.ACTION_OPEN_DOCUMENT, file)
         await(string(R.string.backup_restore_named, "Example"))
         await(string(R.string.backup_import_detail_one))
+        assertEquals("the sentence about the address changed the height", STEP_SHEET_HEIGHT, height(string(R.string.backup_import)), 1f)
+        await(string(R.string.backup_moves, "Example", "moved.example", "example.example"))
         click(string(R.string.backup_import))
         await(plural(R.plurals.backup_restored, 1))
         assertEquals(DarkMode.DARK, example.profile.darkMode)
@@ -393,7 +391,6 @@ class BackupPageTest {
         assertEquals(DarkMode.DARK, example.profile.darkMode)
         assertFalse("it needs a rebuild", example.profile.allowCamera)
         assertEquals(RebuildChanges(allowCamera = true), example.waiting)
-        assertEquals("an app that isn't installed changed", TestApps.squoosh, app.container.store.get(TestApps.squoosh.appId))
     }
 
     @Test
@@ -448,12 +445,32 @@ class BackupPageTest {
         assertNull(example.waiting)
     }
 
+    /** The list says which apps are new here and which would open another site; unchecking a new one leaves it out. */
+    @Test
+    fun theListTellsNewAppsAndNewAddressesFromTheRest() {
+        val moved = RebuildChanges(startUrl = "https://moved.example/", internalDomains = listOf("moved.example"))
+        restoreFrom(SettingsBackup.write(listOf(AppBackup(TestApps.example.appId, rebuild = moved), TestApps.squoosh.backup { null })))
+        await(string(R.string.backup_next, 2))
+        val top = { text: String -> compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y }
+        val rows = listOf("Example", "Squoosh").map { compose.onNode(hasText(it) and isToggleable()).fetchSemanticsNode() }
+        val inOrder = listOf(top(string(R.string.backup_here)), rows[0].positionInRoot.y, top(string(R.string.backup_new)), top(string(R.string.backup_new_detail)), rows[1].positionInRoot.y)
+        assertEquals(inOrder.sorted(), inOrder)
+        compose.onNode(hasText("Example") and hasText(string(R.string.backup_new_address, "moved.example"))).assertIsDisplayed()
+        assertEquals(listOf(72f, 56f), rows.map { it.size.height / it.layoutInfo.density.density })
+        compose.onNode(hasText("Squoosh") and isToggleable()).performClick()
+        click(string(R.string.backup_next, 1))
+        await(string(R.string.backup_import))
+        click(string(R.string.backup_import))
+        await(plural(R.plurals.backup_restored, 1))
+        assertEquals(TestApps.squoosh, app.container.store.get(TestApps.squoosh.appId))
+    }
+
     @Test
     fun aFileThatCantBeRestoredChangesNothingAndSaysWhy() {
         val files = mapOf(
             "{}" to R.string.backup_not_a_backup,
             backup().replaceFirst(Regex("\"version\": \\d+"), "\"version\": 999") to R.string.backup_too_new,
-            SettingsBackup.write(listOf(TestApps.squoosh.backup { null })) to R.string.backup_none_in_file,
+            SettingsBackup.write(listOf(AppBackup("nowhere"))) to R.string.backup_none_in_file,
         )
         for ((text, why) in files) {
             restoreFrom(text)

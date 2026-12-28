@@ -9,6 +9,8 @@
 - Reopen web apps that a crash or an update closed.
 - Open all of an app's settings in Shrimpl with All settings in the app. Update your apps to get this.
 - Back up and restore the settings of one app or several with the button at the top of Shrimpl's Settings and of an app's edit page.
+- Restoring a backup also adds the apps this device doesn't have, with their icons.
+- Restoring a backup shows which apps would open another address than before.
 - Back up and restore Shrimpl's own settings with the same button.
 - Restored settings that need a rebuild wait until you select Rebuild on the app in My Apps.
 - Discard unsaved changes on an app's edit page with a button beside Save, or bring them back with Undo, also after leaving the page.

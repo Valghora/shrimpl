@@ -52,7 +52,11 @@ class SiteWindowBackend(
     override fun prepared(record: WebAppRecord) = if (record.windowKey != null) record else record.copy(windowKey = UUID.randomUUID().toString())
 
     /** Asks about the shortcut of a new app, and has that of another follow its name and icon (R16.8). A window that is open takes the settings when it next comes to the front. */
-    override suspend fun saved(record: WebAppRecord, isNew: Boolean) = if (isNew) shortcuts.request(record) else shortcuts.update(record)
+    override suspend fun saved(record: WebAppRecord, how: SavedAs) = when (how) {
+        SavedAs.NEW -> shortcuts.request(record)
+        SavedAs.RESTORED -> Unit
+        SavedAs.CHANGED -> shortcuts.update(record)
+    }
 
     /** Its data is written down as to go first, and goes with the window and the shortcut once an installed app has taken its place (R16.6). */
     override fun leaving(record: WebAppRecord): () -> Unit {

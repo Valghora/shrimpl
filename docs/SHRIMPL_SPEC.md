@@ -757,7 +757,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   updated). A message (R1.7) says what came of either in a fixed sentence, whatever Android's
   reason, which goes to the log.
 - R5.3 After the first app is created without a backup, a prompt explains why to back up, with "Back up now" and
-  "Not now". So it does after one that Android installed without Shrimpl (R11.13). It comes once: a window that
+  "Not now". So it does after one that Android installed without Shrimpl (R11.13), or that was in the list but never built, as a
+  restore leaves it (R11.12). It comes once: a window that
   opens shows it again only as long as nobody has answered or closed it, as when Shrimpl ended before that.
 - R5.4 Settings shows the signing key's SHA-256 fingerprint (its certificate's), with a copy button. On screen
   the key and its certificate are both "signing key".
@@ -1072,7 +1073,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     apply at once and those that need a rebuild. The changes waiting for a rebuild are in it as if
     they were made, unless they make no valid app (R4.2). So are the app's icon options with their colors and pictures
     (`IconBackup`), and what made it (R4.6), by kind and ID and for a plugin also its package and certificate: they are for adding the app where it is missing,
-    which no restore does yet, and an app on the device keeps its own. There is room for a text from each plugin, which the record keeps and
+    and an app on the device keeps its own. There is room for a text from each plugin, which the record keeps and
     the next backup has again: Shrimpl never reads it. A large picture is compressed, and where a file would get longer than
     8 MB, the websites' pictures are left out, then the user's. The page zoom isn't in it, nor is
     anything of the site's, such as sign-ins. It is called "App settings", or "Shrimpl settings" for
@@ -1082,29 +1083,42 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     settings backup", a later format "Update Shrimpl to use this file", and each app's
     settings are checked as the edit page checks them. A setting the file doesn't have stays as it
     is, as does one with a choice this version doesn't know. An app whose settings can't be read, as those of a later version, is left
-    out and counted in the message, "Settings of 3 apps restored. 1 app in this file couldn't be read", and one whose icon
+    out and counted in the message, "3 apps restored. 1 app in this file couldn't be read", and one whose icon
     can't comes back without it.
   - One file picker opens at a time. With no app to pick files with, a message says "No app can
     pick files".
   - **Backup** lists the installed apps and those in a window of Shrimpl's, with their icons, under Select all; all are selected at first.
     Cancel and Backup with the number selected, off at none, float under the list. Then the file picker
     opens, and a message (R1.7) says how many apps were backed up.
-  - **Restore** opens the file picker first, then lists those of the same apps the file has valid settings for,
-    with Cancel and Next. With none it says so, and has Close.
-    - "Restore 4 apps" has two rows: Import ("If needed, rebuild later in My Apps") and Rebuild
-      ("Apps will automatically be rebuilt if needed").
+  - **Restore** opens the file picker first, then lists the apps the file has valid settings for,
+    with Cancel and Next. With none it says "No app in this file can be restored", and has Close.
+    - Those that aren't on this device come last, by name, under "New on this device": "You'll need to sign in to these again". The
+      others are then under "On this device". They are added: an app that is in My Apps but not installed is changed as any other, and one that isn't gets
+      a record with the file's settings, icon (a letter where that can't be used) and plugins' texts.
+    - What made the app makes it here too. Where this Shrimpl doesn't have that, as the Google Play build has no APK builder, the app opens
+      in a window of Shrimpl's (R16). No shortcut is asked for (R16.8), as there may be many; the app's menu has Add shortcut.
+    - An installed app that isn't in My Apps, as after Shrimpl's data was cleared, is read from its APK first (R11.6) and is on this device like any
+      other. An app that is being made right now (R11.2) is left out, as are web apps where none opens (R16.4), which the message says.
+    - An app that would open another site than now, by host and port, says which in a second line: "New address: figma.example.com". On its
+      own page, with no list, the next step says "Figma will open figma.example.com instead of www.figma.com."
+    - "Restore 4 apps" has two rows: Import ("Rebuild or install apps later in My Apps") and Rebuild
+      ("Rebuilds and installs apps if needed"). For the one app of an edit page they say "If needed, rebuild later in My Apps" and "App will
+      automatically be rebuilt if needed".
+    - The Google Play build has nothing to rebuild (R12.8), so the list has Restore in place of Next, which restores the apps at once, and one app
+      from its own page is restored as soon as the file is picked, unless its address changes: then the step with that sentence has Cancel and Restore.
     - Import saves each app's live settings to its record, which the app takes the next time it asks (R11.10), and
       keeps the rest there as changes that wait for a rebuild, in place of any that waited. My Apps then offers to rebuild
       the app (R2.2), and its next build has them, whatever it is for. They wait no more once a build with them is installed.
+      A new app is not installed in My Apps, where Reinstall builds it.
     - An app in a window of Shrimpl's (R16) has all of them at once, as it has no build to wait for. The list leaves it out
-      when its new address is on the local network (R16.7).
-    - Rebuild does the same, then rebuilds the apps that need it, as Update all does (R2.4). It asks
-      first, "Rebuild 4 apps?": "Open apps close while they are rebuilt. Save your work in them
-      first." and, with the System method (R6.2), "Android asks you to allow each update." When none
-      needs it, it is an Import.
+      when its new address is on the local network (R16.7), also when it is a new app.
+    - Rebuild does the same, then builds the apps that need it and those that aren't installed, as Update all does (R2.4). It asks
+      first, "Rebuild 4 apps?", "Install 4 apps?" or "Rebuild 2 apps and install 2?": "Open apps close while they are rebuilt. Save your work in them
+      first." where there is one to rebuild and, with the System method (R6.2), "Android asks you to allow each update." (or "each install", or
+      "each update and install"). The button is Rebuild, or Install when all are new. When none needs a build, it is an Import.
     - An app signed with another key (R11.7) can't be updated, only fixed, which removes its site
       data, so a Rebuild leaves it out: its settings are restored, its changes wait, and the
-      question says "1 app needs Fix first, so its changes wait." The message, "Settings of 4 apps
+      question says "1 app needs Fix first, so its changes wait." The message, "4 apps
       restored. 1 needs Fix first.", stays until Dismiss is selected.
     - When a record can't be saved, as with full storage, the restore stops there, nothing is
       rebuilt, and a message says how many apps were restored.

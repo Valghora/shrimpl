@@ -45,8 +45,8 @@ class BackendsTest {
 
         override fun open(context: Context, record: WebAppRecord) = heard.add("open ${record.profile.name}")
 
-        override suspend fun saved(record: WebAppRecord, isNew: Boolean) {
-            heard += "${if (isNew) "new" else "changed"} ${record.profile.name}"
+        override suspend fun saved(record: WebAppRecord, how: SavedAs) {
+            heard += "${how.name.lowercase()} ${record.profile.name}"
         }
 
         override suspend fun remove(record: WebAppRecord, forget: suspend () -> Unit): Boolean {

@@ -236,6 +236,7 @@
     <string name="build_uninstalled">The app is uninstalled. Try again to install it.</string>
     <string name="stage_uninstalling">Uninstalling</string>
     <string name="action_fix">Fix</string>
+    <string name="action_install">Install</string>
     <string name="action_fix_all">Fix all</string>
     <string name="action_show_installer">Show installer</string>
     <string name="stage_rendering_icon">Drawing</string>
@@ -258,19 +259,38 @@
     <!-- %1$d is how many apps are selected. -->
     <string name="backup_save_count">Backup (%1$d)</string>
     <string name="backup_next">Next (%1$d)</string>
+    <string name="backup_restore_selected">Restore (%1$d)</string>
+    <!-- Over the apps of a backup that this device has, and those it doesn't. -->
+    <string name="backup_here">On this device</string>
+    <string name="backup_new">New on this device</string>
+    <string name="backup_new_detail">You\'ll need to sign in to these again</string>
+    <string name="backup_new_windows">These open in their own windows. You\'ll need to sign in to them again.</string>
+    <!-- %1$s is the site an app opens once it is restored, such as example.com. -->
+    <string name="backup_new_address">New address: %1$s</string>
+    <!-- %1$s is the app, %2$s the site it opens once it is restored, and %3$s the one it opens now. -->
+    <string name="backup_moves">%1$s will open %2$s instead of %3$s.</string>
     <string name="backup_restore_named">Restore %1$s</string>
     <plurals name="backup_restore_count">
         <item quantity="one">Restore %1$d app</item>
         <item quantity="other">Restore %1$d apps</item>
     </plurals>
     <string name="backup_import">Import</string>
-    <string name="backup_import_detail">If needed, rebuild later in My Apps</string>
-    <string name="backup_rebuild_detail">Apps will automatically be rebuilt if needed</string>
+    <string name="backup_import_detail">Rebuild or install apps later in My Apps</string>
+    <string name="backup_rebuild_detail">Rebuilds and installs apps if needed</string>
     <string name="backup_import_detail_one">If needed, rebuild later in My Apps</string>
     <string name="backup_rebuild_detail_one">App will automatically be rebuilt if needed</string>
     <plurals name="backup_rebuild_count">
         <item quantity="one">Rebuild %1$d app?</item>
         <item quantity="other">Rebuild %1$d apps?</item>
+    </plurals>
+    <plurals name="backup_install_count">
+        <item quantity="one">Install %1$d app?</item>
+        <item quantity="other">Install %1$d apps?</item>
+    </plurals>
+    <!-- %2$d is how many more are installed. -->
+    <plurals name="backup_rebuild_install_count">
+        <item quantity="one">Rebuild %1$d app and install %2$d?</item>
+        <item quantity="other">Rebuild %1$d apps and install %2$d?</item>
     </plurals>
     <plurals name="backup_rebuild_text">
         <item quantity="one">The app closes while it is rebuilt. Save your work in it first.</item>
@@ -280,19 +300,24 @@
         <item quantity="one">Android asks you to allow the update.</item>
         <item quantity="other">Android asks you to allow each update.</item>
     </plurals>
+    <plurals name="backup_install_asks">
+        <item quantity="one">Android asks you to allow the install.</item>
+        <item quantity="other">Android asks you to allow each install.</item>
+    </plurals>
+    <string name="backup_rebuild_install_asks">Android asks you to allow each update and install.</string>
     <plurals name="backup_needs_fix">
         <item quantity="one">%1$d app needs Fix first, so its changes wait.</item>
         <item quantity="other">%1$d apps need Fix first, so their changes wait.</item>
     </plurals>
-    <string name="backup_none_in_file">No app in this file is installed</string>
+    <string name="backup_none_in_file">No app in this file can be restored</string>
     <string name="backup_none_installed">None of your apps are installed</string>
     <plurals name="backup_saved">
         <item quantity="one">Settings of %1$d app backed up</item>
         <item quantity="other">Settings of %1$d apps backed up</item>
     </plurals>
     <plurals name="backup_restored">
-        <item quantity="one">Settings of %1$d app restored</item>
-        <item quantity="other">Settings of %1$d apps restored</item>
+        <item quantity="one">%1$d app restored</item>
+        <item quantity="other">%1$d apps restored</item>
     </plurals>
     <!-- After backup_restored, whose apps these are of. -->
     <plurals name="backup_restored_fix">

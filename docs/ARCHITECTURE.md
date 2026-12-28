@@ -141,6 +141,6 @@ The Play version isn't published. Its web apps open in windows of Shrimpl's own.
 
 ## What the plugin plan changes
 
-- **3b, under way:** web apps in Shrimpl's own windows, in both versions. What is missing: a restore that adds apps, and taking over apps that another Shrimpl built.
+- **3b, under way:** web apps in Shrimpl's own windows, in both versions. What is missing: taking over apps that another Shrimpl built.
 - **4a:** a plugin is a separate app that Shrimpl talks to through the same kind of interface. The first is the APK builder for the Play version. No plugin code runs inside Shrimpl.
 - **Later:** plugins that work alongside one site, and possibly one that shows sites with Firefox's engine.

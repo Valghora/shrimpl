@@ -28,7 +28,7 @@ class DirectApps(private val store: WebAppStore, private val backends: Backends,
             WebAppRecord.create(profile, icons, templateVersion = 0, signerFingerprint = "", now = now, siteColors = siteColors, backend = backend.ref),
         )
         store.save(record, images)
-        backend.saved(record, isNew = true)
+        backend.saved(record, SavedAs.NEW)
         record
     }.await()
 
@@ -52,13 +52,13 @@ class DirectApps(private val store: WebAppStore, private val backends: Backends,
         }
         val from = before ?: return@async null
         left()
-        saved?.also { backend.saved(it, isNew = from.backend != backend.ref) }
+        saved?.also { backend.saved(it, if (from.backend != backend.ref) SavedAs.NEW else SavedAs.CHANGED) }
     }.await()
 
-    /** Tells its backend that [record], whose settings a restore changed, was saved (R11.12). */
-    fun changed(record: WebAppRecord) {
+    /** Tells its backend that a restore saved [record], to add an app that [isNew] or to change one (R11.12). */
+    fun restored(record: WebAppRecord, isNew: Boolean) {
         val backend = backends.of(record) as? DirectBackend ?: return
-        scope.launch { backend.saved(record, isNew = false) }
+        scope.launch { backend.saved(record, if (isNew) SavedAs.RESTORED else SavedAs.CHANGED) }
     }
 
     /** Removes [record]'s app, as [DirectBackend.remove] says. */

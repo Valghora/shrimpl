@@ -63,8 +63,8 @@ interface DirectBackend : Backend {
     /** [record], about to be saved for an app of this backend's, with what else it has to keep. */
     fun prepared(record: WebAppRecord): WebAppRecord = record
 
-    /** [record] was saved. [isNew]: the app is new, or was another backend's until now. */
-    suspend fun saved(record: WebAppRecord, isNew: Boolean)
+    /** [record] was saved. */
+    suspend fun saved(record: WebAppRecord, how: SavedAs)
 
     /**
      * What to do as the app of [record] becomes another backend's (R2.3): this comes before the new record is saved, and can still
@@ -215,6 +215,18 @@ class Backends(included: List<Backend>, private val unknown: Wording, private va
     fun keys(): Map<BackendRef, SigningKeyCheck> = all.mapNotNull { backend -> backend.key?.let { backend.ref to it.check() } }.toMap()
 }
 
+/** Why a [DirectBackend] is told that a record was saved. */
+enum class SavedAs {
+    /** The user made the app, or it was another backend's until now. */
+    NEW,
+
+    /** A restore added it, maybe among many: nothing may ask the user anything now (docs/SHRIMPL_SPEC.md R11.12). */
+    RESTORED,
+
+    /** An app of the backend's changed. */
+    CHANGED,
+}
+
 /** Stands in for a backend this Shrimpl doesn't have, such as a plugin that was uninstalled, for the apps it had. */
 private data class MissingBackend(override val ref: BackendRef, private val why: Wording) : DirectBackend {
     override val installsApps = false
@@ -224,7 +236,7 @@ private data class MissingBackend(override val ref: BackendRef, private val why:
 
     override fun open(context: Context, record: WebAppRecord) = false
 
-    override suspend fun saved(record: WebAppRecord, isNew: Boolean) = Unit
+    override suspend fun saved(record: WebAppRecord, how: SavedAs) = Unit
 
     override suspend fun remove(record: WebAppRecord, forget: suspend () -> Unit): Boolean {
         forget()

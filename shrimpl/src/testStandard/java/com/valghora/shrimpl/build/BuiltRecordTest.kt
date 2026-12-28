@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -87,6 +88,15 @@ class BuiltRecordTest {
     fun anAppRemovedFromTheListWhileItIsRebuiltIsListedAgain() {
         rebuild { container.store.delete(TestApps.example.appId) }
         assertEquals(true, example?.profile?.allowCamera)
+    }
+
+    /** R5.3: the first build of an app a restore added is as much a reason to back up the key as a new app's. */
+    @Test
+    fun theFirstBuildOfAnAppAsksForABackupOfTheKey() {
+        rebuild { }
+        assertFalse("an app built before", container.settings.backupDue.value)
+        rebuild(TestApps.example.copy(signerFingerprint = "", buildNumber = 0)) { }
+        assertTrue(container.settings.backupDue.value)
     }
 
     @Test

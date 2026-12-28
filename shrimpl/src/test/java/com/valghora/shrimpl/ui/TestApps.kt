@@ -17,11 +17,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
+import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.profile.ProfileCodec
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.runBlocking
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -75,6 +79,20 @@ internal object TestApps {
         shadowOf(app.packageManager).installPackage(installed)
         // Robolectric needs an icon registered for an installed package; Shrimpl reads it for the row.
         shadowOf(app.packageManager).setApplicationIcon(record.packageName, ColorDrawable(Color.BLUE))
+    }
+
+    /** Fakes the install of build [number] of an app with [profile], whose APK says what a recovery reads (R11.6). */
+    fun installApk(profile: Profile, number: Int) {
+        val record = record(profile.name).copy(profile = profile)
+        install(record, number)
+        val apk = File(app.cacheDir, "${profile.appId}.apk")
+        ZipOutputStream(apk.outputStream()).use {
+            it.putNextEntry(ZipEntry(WebAppApk.Paths.PROFILE))
+            it.write(ProfileCodec.encode(profile).toByteArray())
+        }
+        val installed = shadowOf(app.packageManager).getInternalMutablePackageInfo(record.packageName)
+        installed.versionName = "1.3.4.$number"
+        requireNotNull(installed.applicationInfo).sourceDir = apk.path
     }
 
     /** Makes every later save of [record] fail as with full storage: a folder is where its file is written first. */

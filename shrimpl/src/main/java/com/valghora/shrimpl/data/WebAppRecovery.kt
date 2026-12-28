@@ -39,35 +39,43 @@ class WebAppRecovery(
     }
 
     private suspend fun recoverAll() {
-        val key = currentKey()
-        val pm = context.packageManager
-        InstalledApps.webApps(context)
-            .mapNotNull { name ->
-                try {
-                    pm.getPackageInfo(name, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
-                } catch (_: PackageManager.NameNotFoundException) {
-                    null
-                }
+        InstalledApps.webApps(context).mapNotNull(WebAppApk::appIdOf).forEach { appId ->
+            val recovered = recover(appId) ?: return@forEach
+            try {
+                if (store.get(appId) == null) store.save(recovered.record, recovered.images)
+            } catch (e: IOException) {
+                Log.w(TAG, "Can't save $appId: ${e.message}")
             }
-            .forEach { info ->
-                try {
-                    val recovered = ZipFile(requireNotNull(info.applicationInfo).sourceDir).use { apk ->
-                        EmbeddedRecord.recover(apk, installed(info), ::drawnIcon)
-                    }
-                    val record = recovered.record.let { it.copy(unverified = it.signerFingerprint != key) }
-                    if (store.get(record.appId) == null) store.save(record, recovered.images)
-                } catch (e: IOException) {
-                    Log.w(TAG, "Skipping ${info.packageName}: ${e.message}")
-                } catch (e: EmbeddedRecord.RecoveryException) {
-                    Log.w(TAG, "Skipping ${info.packageName}: ${e.message}")
-                } catch (e: RuntimeException) {
-                    // Recovery runs at every start until it finishes, so one unreadable APK must not
-                    // crash Shrimpl each time it opens.
-                    Log.w(TAG, "Skipping ${info.packageName}", e)
-                } catch (e: OutOfMemoryError) {
-                    Log.w(TAG, "Skipping ${info.packageName}: out of memory", e)
-                }
+        }
+    }
+
+    /** What the installed web app [appId] says of itself, for the list; null when it isn't installed or can't be read. Off the main thread. */
+    fun recover(appId: String): EmbeddedRecord.Recovered? {
+        val name = WebAppApk.packageNameFor(appId)
+        return try {
+            val info = context.packageManager.getPackageInfo(name, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
+            val recovered = ZipFile(requireNotNull(info.applicationInfo).sourceDir).use { apk ->
+                EmbeddedRecord.recover(apk, installed(info), ::drawnIcon)
             }
+            recovered.copy(record = recovered.record.let { it.copy(unverified = it.signerFingerprint != currentKey()) })
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        } catch (e: IOException) {
+            skipped(name, e)
+        } catch (e: EmbeddedRecord.RecoveryException) {
+            skipped(name, e)
+        } catch (e: RuntimeException) {
+            // Recovery runs at every start until it finishes, so one unreadable APK must not
+            // crash Shrimpl each time it opens.
+            skipped(name, e)
+        } catch (e: OutOfMemoryError) {
+            skipped(name, e)
+        }
+    }
+
+    private fun skipped(packageName: String, why: Throwable): EmbeddedRecord.Recovered? {
+        Log.w(TAG, "Skipping $packageName: $why")
+        return null
     }
 
     private fun installed(info: PackageInfo) = EmbeddedRecord.Installed(

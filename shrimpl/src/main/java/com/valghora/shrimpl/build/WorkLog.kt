@@ -114,10 +114,10 @@ class WorkLog(
             build.installed(it, now)
         }
         replaced()
-        return saved ?: build.installed(null, now).also {
-            store.save(it, images)
-            if (build.before == null) onNewApp()
-        }
+        val record = saved ?: build.installed(null, now).also { store.save(it, images) }
+        // One that was listed without ever being built, as a restore leaves it (R11.12), is as new as one just made.
+        if (build.before?.signerFingerprint.isNullOrEmpty()) onNewApp()
+        return record
     }
 
     /** Writes down [change] of the run [id]. */
