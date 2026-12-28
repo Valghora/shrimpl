@@ -45,7 +45,7 @@ class HomeTilesTest {
         TestApps.save()
         TestApps.app.container.settings.setHomeLayout(HomeLayout.TILES)
         compose.setContent {
-            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onEdit = {}) }
+            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onKey = {}, onEdit = {}) }
         }
         compose.awaitInstalledState()
     }

@@ -6,7 +6,6 @@ import androidx.annotation.DrawableRes
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.backend.AppResult
 import com.valghora.shrimpl.core.backend.BackendWork
-import com.valghora.shrimpl.core.backend.MIN_KEY_PASSWORD
 import com.valghora.shrimpl.core.backend.RemoveResult
 import com.valghora.shrimpl.core.backend.SavedApp
 import com.valghora.shrimpl.core.backend.WorkObserver
@@ -160,24 +159,7 @@ interface BackendKey {
     }
 }
 
-/** A key that Shrimpl itself keeps, so that its own pages export and import it (R5.2); a plugin does that with its settings (R17.6). */
-interface OwnKey : BackendKey {
-    /** A backup protected by [password], of at least [MIN_KEY_PASSWORD] characters. */
-    fun export(password: CharArray): ByteArray
-
-    /** Reads a backup without using it, so that the user can be asked first; throws [KeyUnreadableException]. */
-    fun read(backup: ByteArray, password: CharArray): KeyBackup
-
-    /** Signs with [backup]'s key from now on. */
-    fun replace(backup: KeyBackup)
-}
-
-/** A key read from a backup, for [OwnKey.replace]. */
-interface KeyBackup {
-    val fingerprint: String
-}
-
-/** A signing key, or a backup of one, can't be read. */
+/** A signing key can't be read. */
 class KeyUnreadableException(cause: Exception) : Exception(cause.message, cause)
 
 /** A signing key as a screen knows it: not read, or not readable, or read ([fingerprint] null when there is none yet). */

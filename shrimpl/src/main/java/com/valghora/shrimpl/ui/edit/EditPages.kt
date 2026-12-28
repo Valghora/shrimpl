@@ -2,20 +2,15 @@ package com.valghora.shrimpl.ui.edit
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,18 +45,16 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.AppOptionGroup
 import com.valghora.shrimpl.ui.common.AppTextField
 import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
-import com.valghora.shrimpl.ui.common.FormColumnLayout
+import com.valghora.shrimpl.ui.common.FormPage
 import com.valghora.shrimpl.ui.common.LocalInPane
 import com.valghora.shrimpl.ui.common.NavigationItem
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.PageScaffold
-import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.SECTION_LABEL_INSET
 import com.valghora.shrimpl.ui.common.SettingsGroup
 import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.WithTooltip
-import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.form.AppSettings
 import com.valghora.shrimpl.ui.form.CategorySettings
 import com.valghora.shrimpl.ui.form.Notes
@@ -123,7 +116,7 @@ internal fun CategoriesPage(
         clears
     }
     val page = Modifier.onFocusChanged { hasFocus = it.hasFocus }.then(escEndsSearch)
-    EditPage(title, if (searching && !LocalInPane.current) endSearch else onBack, onClose, actions, page) {
+    FormPage(title, if (searching && !LocalInPane.current) endSearch else onBack, onClose, page, actions = actions) {
         // With the 8 dp the search brings itself, 12 dp under a note.
         Notes(notes, messages, under = 4.dp)
         SearchField(query, field, onChange = { query = it }, onClear = clear)
@@ -148,27 +141,10 @@ internal fun CategoryPage(
     onBack: () -> Unit,
     onClose: () -> Unit,
 ) {
-    EditPage(stringResource(group.title), onBack, onClose, actions = {}) {
+    FormPage(stringResource(group.title), onBack, onClose) {
         if (group == AppOptionGroup.GENERAL) settings.OpensAsCards(Modifier.padding(top = 8.dp, bottom = 16.dp))
         CategorySettings(group, settings, titled = false)
         if (group.settings.isEmpty()) Line(R.string.section_empty)
-    }
-}
-
-/** A page of the settings column under its [title]. Save and the messages float over it from the edit page's own [PageScaffold]. */
-@Composable
-private fun EditPage(
-    title: String,
-    onBack: (() -> Unit)?,
-    onClose: () -> Unit,
-    actions: @Composable RowScope.() -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) = BoxWithConstraints(Modifier.fillMaxSize()) {
-    val paneWidth = maxWidth
-    val scroll = rememberScrollState()
-    Scaffold(topBar = { PageTopBar(title, paneWidth, onBack, onClose, scroll = scroll, actions = actions) }) { padding ->
-        FormColumnLayout(Modifier.padding(padding.withoutBottom()).then(modifier), scroll, content = content)
     }
 }
 

@@ -48,7 +48,7 @@ class AccessibilityTest {
     private fun home(selected: String? = null) {
         TestApps.save()
         compose.setContent {
-            MaterialTheme { HomeScreen(selected = selected, showCreateButton = true, onCreate = {}, onSettings = {}, onEdit = {}) }
+            MaterialTheme { HomeScreen(selected = selected, showCreateButton = true, onCreate = {}, onSettings = {}, onKey = {}, onEdit = {}) }
         }
         compose.awaitHome()
     }

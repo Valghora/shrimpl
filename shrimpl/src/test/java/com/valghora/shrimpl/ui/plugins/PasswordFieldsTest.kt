@@ -1,4 +1,4 @@
-package com.valghora.shrimpl.ui
+package com.valghora.shrimpl.ui.plugins
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.input.TextFieldState
@@ -13,8 +13,6 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.requestFocus
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.TestApps.string
-import com.valghora.shrimpl.ui.settings.PasswordFields
-import com.valghora.shrimpl.ui.settings.SigningKeyViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -43,7 +41,7 @@ class PasswordFieldsTest {
     fun enterGoesFromThePasswordToItsRepeatAndThenOn() {
         val password = TextFieldState("password")
         val repeat = TextFieldState("password")
-        compose.setContent { MaterialTheme { Column { PasswordFields(password, repeat) { okays++ } } } }
+        compose.setContent { MaterialTheme { Column { PasswordFields(password, repeat, atLeast = 8) { okays++ } } } }
         val again = compose.onNode(hasSetTextAction() and hasText(string(R.string.field_password_repeat)))
         val first = compose.onNode(hasSetTextAction() and hasText(string(R.string.field_password)))
         first.requestFocus().performKeyInput { keyDown(Key.Enter); keyUp(Key.Enter) }
@@ -55,17 +53,17 @@ class PasswordFieldsTest {
 
     @Test
     fun enterInTheOnlyPasswordGoesOn() {
-        compose.setContent { MaterialTheme { Column { PasswordFields(TextFieldState("password"), repeat = null) { okays++ } } } }
+        compose.setContent { MaterialTheme { Column { PasswordFields(TextFieldState("password"), repeat = null, atLeast = 1) { okays++ } } } }
         field.requestFocus().performKeyInput { keyDown(Key.Enter); keyUp(Key.Enter) }
         assertEquals(1, okays)
     }
 
     @Test
     fun aNewPasswordIsLongEnoughAndTypedTwice() {
-        assertTrue(SigningKeyViewModel.usable("password", "password"))
-        assertFalse("too short", SigningKeyViewModel.usable("short", "short"))
-        assertFalse("not the same", SigningKeyViewModel.usable("password", "passwort"))
-        assertTrue("one of an older backup", SigningKeyViewModel.usable("short", null))
-        assertFalse("nothing typed", SigningKeyViewModel.usable("", null))
+        assertTrue(isUsable("password", "password", 8))
+        assertFalse("too short", isUsable("short", "short", 8))
+        assertFalse("not the same", isUsable("password", "passwort", 8))
+        assertTrue("one of an older backup", isUsable("short", null, 8))
+        assertFalse("nothing typed", isUsable("", null, 1))
     }
 }

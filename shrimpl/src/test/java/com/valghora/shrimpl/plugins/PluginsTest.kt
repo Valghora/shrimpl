@@ -149,12 +149,41 @@ class PluginsTest {
         assertEquals("CC", backends.plugins.single().key?.fingerprint())
     }
 
+    /** The user's answer about something new is about all of it, so until then nothing of it is used. */
     @Test
-    fun askingForMoreDoesntEndWhatIsAllowed() {
+    fun askingForMoreWaitsForTheUser() {
         val allowed = AllowedPlugin("org.example", "aa".repeat(32), "Example", "1", emptySet())
         assertEquals(PluginState.ASKS_FOR_MORE, PluginState.of(first, allowed) { true })
         assertEquals("what Shrimpl doesn't know isn't asked for", PluginState.ALLOWED, PluginState.of(first.copy(abilities = listOf(sites, more)), allowed.copy(abilities = setOf("open-sites"))) { true })
         assertEquals("the key comes first", PluginState.OTHER_KEY, PluginState.of(first.copy(api = 2), allowed) { false })
+        assertEquals(listOf(PluginState.ALLOWED), PluginState.entries.filter { it.isUsed })
+    }
+
+    /** What the user has answered doesn't ask for attention again: a plugin they stopped stays quiet until it was uninstalled. */
+    @Test
+    fun aStoppedPluginStaysQuiet() {
+        refresh()
+        fun its() = plugins.installed.value.single().let { it.state to it.stopped }
+        assertEquals(PluginState.NEW to false, its())
+        runBlocking { plugins.allow(first) }
+        runBlocking { plugins.disallow("org.example") }
+        assertEquals(PluginState.NEW to true, its())
+        device = emptyList()
+        refresh()
+        device = listOf(first)
+        refresh()
+        assertEquals(PluginState.NEW to false, its())
+    }
+
+    /** One that doesn't answer is said to, until it does; what it could do still counts. */
+    @Test
+    fun aSilentPluginIsKnown() {
+        runBlocking { plugins.allow(first) }
+        fun check() = runBlocking { plugins.check() }.let { plugins.installed.value.single().silent to backends.plugins.size }
+        answers = false
+        assertEquals(true to 1, check())
+        answers = true
+        assertEquals(false to 1, check())
     }
 
     /** A site has the same name each time until the user takes the plugin's permission back, and another for each plugin. */

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The APK builder's page under Plugins: its signing key and the backup of it (docs/SHRIMPL_SPEC.md R5.2, R5.4) -->
+    <string name="settings_signing">Signing</string>
+    <string name="signing_key">Signing key</string>
+    <string name="signing_none">Add a site to generate your signing key, or import an existing one.</string>
+    <string name="signing_no_copy">The signing key has no copy. If APK builder is uninstalled, you\'ll need to sign in to all its apps again.</string>
+    <string name="action_copy_fingerprint">Copy fingerprint</string>
+    <string name="action_export">Export</string>
+    <string name="action_export_key">Export…</string>
+    <string name="action_restore_key">Import…</string>
+    <string name="action_replace_key">Replace key</string>
+    <string name="export_title">Signing key password</string>
+    <string name="export_text">Protect your signing key with a password. You\'ll need this password if you want to restore the key later.</string>
+    <string name="restore_title">Import signing key</string>
+    <string name="restore_text">Enter the signing key\'s password</string>
+    <string name="restore_replace_title">Replace the signing key?</string>
+    <string name="restore_replace_text">Your apps were signed with the current key. After replacing it they can\'t be updated until they are uninstalled and created again.</string>
+    <string name="signing_saved">Signing key saved</string>
+    <string name="signing_restored">Signing key restored</string>
+    <string name="signing_replaced">Signing key restored. Select Fix for apps signed with the old one.</string>
+    <string name="signing_same">This backup holds the signing key already in use</string>
+    <string name="signing_not_saved">The signing key couldn\'t be saved</string>
+    <string name="signing_file_unreadable">This file can\'t be read</string>
+    <string name="signing_unreadable">The signing key can\'t be read</string>
+    <string name="signing_not_opened">The password is wrong or this file isn\'t a signing key backup</string>
+</resources>

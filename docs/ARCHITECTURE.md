@@ -32,7 +32,7 @@ flowchart LR
     direction TB
     AB["<b>APK builder</b> (:apk-builder, :core-apk)<br/>standard version only<br/>template, signing key, installers"]
     SW["<b>Shrimpl's own windows</b> (:sites process)<br/>nothing is installed"]
-    PL["<b>Planned, phase 4a</b><br/>plugin apps"]
+    PL["<b>Plugin apps</b> (:plugin-api)<br/>separate apps the user installs and allows"]
     AB ~~~ SW ~~~ PL
   end
   subgraph W["Each installed web app"]
@@ -45,15 +45,13 @@ flowchart LR
   BC --> BI
   BI --> AB
   BI --> SW
-  BI -.-> PL
+  BI --> PL
   AB ==>|"builds, signs, installs"| T
   PROV <-->|"changed settings, block lists"| R
   SW ==>|"opens a site with"| R
-  classDef planned stroke-dasharray:5 5
-  class PL planned
 ```
 
-Thin arrows mean "uses". The thick one is what makes a web app. Dashed parts aren't built. Two things are left out to keep it readable: the pages also read the data directly, and all parts use the shared rules in `:core`.
+Thin arrows mean "uses". The thick one is what makes a web app. Two things are left out to keep it readable: the pages also read the data directly, and all parts use the shared rules in `:core`.
 
 ## The Backend interface
 
@@ -75,9 +73,9 @@ An app whose backend is gone, as of a plugin that was uninstalled, stays in the 
 |---|---|---|
 | `:core` | The rules, as plain Kotlin that knows nothing of Android: the settings of a web app, records, backups, discovery, ad blocking, icons, zoom and layout. At least 95 % of its lines are tested. | nothing of ours |
 | `:core-apk` | Makes an APK from the template: rewrites the manifest, swaps settings and icons, signs, verifies. Plain Kotlin too, with the same test coverage. | `:core` |
-| `:apk-builder` | The APK builder as an Android library. It holds the template and the signing key, and installs and uninstalls through Android. It knows nothing of Shrimpl, so the planned plugin app can use the same code. | `:core`, `:core-apk` |
+| `:apk-builder` | The APK builder as an Android library. It holds the template and the signing key, and installs and uninstalls through Android. It knows nothing of Shrimpl, so the plugin app can use the same code. Its settings are those of a plugin (`KeySettings`), so both have the same page. | `:core`, `:core-apk`, `:plugin-api` |
 | `:webapp-runtime` | The window of a web app: the WebView, messages, Quick Settings, downloads, files and permissions. It can show several sites in one app and keeps them apart. | `:core` |
-| `:plugin-api` | What a plugin app and Shrimpl share: the types, the connection and its rules (docs/SHRIMPL_SPEC.md R17). A plugin's author needs only this. In Shrimpl, the package `plugins` finds them (`Plugins`) and builds through one (`PluginBuilder`). | nothing of ours |
+| `:plugin-api` | What a plugin app and Shrimpl share: the types, the connection and its rules (docs/SHRIMPL_SPEC.md R17). A plugin's author needs only this. In Shrimpl, the package `plugins` finds them (`Plugins`), builds through one (`PluginBuilder`) and reads its settings (`PluginRows`), which `ui/plugins` draws. | nothing of ours |
 | `:template` | The empty web app: a thin shell around `:webapp-runtime`. It has no native code and names no site. | `:core`, `:webapp-runtime` |
 | `:shrimpl` | The manager the user sees, in two versions. | `:core`, `:webapp-runtime`, and `:apk-builder` in the standard version |
 

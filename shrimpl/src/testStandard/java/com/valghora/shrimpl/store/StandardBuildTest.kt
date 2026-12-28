@@ -3,13 +3,21 @@ package com.valghora.shrimpl.store
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.plugins.PluginPageViewModel
 import com.valghora.shrimpl.ui.settings.SettingsScreen
 import com.valghora.shrimpl.update.Updates
 import org.junit.Assert.assertEquals
@@ -52,6 +60,40 @@ class StandardBuildTest {
         compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
         compose.onNodeWithText(string(R.string.install_method)).performScrollTo().assertExists()
         compose.onNodeWithText(string(R.string.update_check)).performScrollTo().assertExists()
+    }
+
+    /**
+     * R17.9: the APK builder can't be removed, and its key is on its page. What asks for the page opens it over the Plugins page, so
+     * Back goes the way the user would have come.
+     */
+    @Test
+    fun theBuilderIsAPluginWithItsKey() {
+        compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}, plugin = "apk-builder", request = "1") } }
+        val export = string(com.valghora.shrimpl.apkbuilder.R.string.action_export_key)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(export).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(string(R.string.plugin_included_about)).assertExists()
+        compose.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        compose.onNodeWithText(string(R.string.plugin_included)).assertExists()
+        compose.onNodeWithText(string(R.string.plugins_text_included)).assertExists()
+        compose.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        compose.onNodeWithText(string(R.string.install_method)).assertExists()
+        compose.onNodeWithText(export).assertDoesNotExist()
+    }
+
+    /** R17.9, R1.7: what comes of work that began before the window was recreated is still said, and the page is still open. */
+    @Test
+    fun aPagesMessagesSurviveRecreation() {
+        val restoration = StateRestorationTester(compose)
+        var owner: ViewModelStoreOwner? = null
+        restoration.setContent {
+            owner = LocalViewModelStoreOwner.current
+            MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}, plugin = "apk-builder", request = "1") }
+        }
+        compose.onNodeWithText(string(R.string.plugin_included_about)).assertExists()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText(string(R.string.plugin_included_about)).assertExists()
+        ViewModelProvider(owner!!)["plugin-apk-builder", PluginPageViewModel::class.java].noPicker()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(string(R.string.no_file_picker)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private companion object {

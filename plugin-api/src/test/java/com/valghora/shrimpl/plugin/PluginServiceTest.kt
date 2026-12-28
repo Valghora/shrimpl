@@ -51,20 +51,25 @@ class PluginServiceTest {
             override suspend fun open(id: String): PendingIntent? = if (id == "here") question(this@TestPlugin) else null
         }
         override val settings = object : PluginSettings {
+            private val section = Section("Group", SectionIcon.KEY)
+
             override suspend fun list() = listOf(
-                PluginSetting.Switch("s", "Switch", on = true, detail = "Line\none", group = "Group"),
-                PluginSetting.Choice("c", "Choice", "b", listOf("a" to "A", "b" to "B")),
-                PluginSetting.Note("n", "Note", copy = "whole"),
-                PluginSetting.Button("b", "Button", question = "Sure?"),
-                PluginSetting.SaveFile("w", "Export", "key.p12", password = 8),
-                PluginSetting.OpenFile("r", "Import", password = true, question = "Replace?"),
-                PluginSetting.Page("p", "Page", question(this@TestPlugin)),
+                PluginSetting("s", "Switch", SettingKind.Switch(on = true), detail = "Line\none", section = section),
+                PluginSetting("c", "Choice", SettingKind.Choice("b", listOf("a" to "A", "b" to "B")), section = section, enabled = false),
+                PluginSetting("n", "Note", SettingKind.Note(copy = "whole", copyLabel = "Copy all")),
+                PluginSetting("b", "Button", SettingKind.Button("Clear", Question("Clear it?", "It goes", "Clear"))),
+                PluginSetting("w", "Export", SettingKind.SaveFile("key.p12", "application/x-pkcs12", Password("Password", "Type it", 8))),
+                PluginSetting("r", "Import", SettingKind.OpenFile(listOf("text/plain"), Password("Password", "Type it"))),
+                PluginSetting("i", "No copy", SettingKind.Card("Export", "w")),
+                PluginSetting("p", "Page", SettingKind.Page(question(this@TestPlugin))),
             )
 
-            override suspend fun set(key: String, value: String) = if (value == "bad") "No" else null.also { saved = key to value }
-            override suspend fun press(key: String): String? = error("broken")
-            override suspend fun save(key: String, file: OutputStream, password: CharArray?) = null.also { file.write("$key ${password?.concatToString()}".toByteArray()) }
-            override suspend fun open(key: String, file: InputStream, password: CharArray?) = file.readBytes().decodeToString() + password?.concatToString()
+            override suspend fun set(key: String, value: String) = if (value == "bad") SettingResult.Failed("No") else SettingResult.Done().also { saved = key to value }
+            override suspend fun press(key: String) = if (key == "yes") SettingResult.Nothing("Nothing to do") else error("broken")
+            override suspend fun save(key: String, file: OutputStream, password: CharArray?) =
+                SettingResult.Done("Saved", toDo = true).also { file.write("$key ${password?.concatToString()}".toByteArray()) }
+            override suspend fun open(key: String, file: InputStream, password: CharArray?) =
+                SettingResult.Ask(Question("Replace it?", file.readBytes().decodeToString() + password?.concatToString(), "Replace"), "yes")
         }
     }
 
@@ -187,17 +192,21 @@ class PluginServiceTest {
             override fun queryLocalInterface(descriptor: String): IInterface? = null
         }
         val list = PluginClient(apart).settings()
-        assertEquals(PluginSetting.Switch("s", "Switch", on = true, detail = "Line one", group = "Group"), list[0])
+        assertEquals(PluginSetting("s", "Switch", SettingKind.Switch(on = true), "Line one", Section("Group", SectionIcon.KEY)), list[0])
         assertEquals(service.settings.list().drop(1).dropLast(1), list.drop(1).dropLast(1))
-        assertEquals("p", (list.last() as PluginSetting.Page).key)
-        assertNull(shrimpl.set("c", "a"))
+        assertTrue(list.last().kind is SettingKind.Page)
+        assertEquals(SettingResult.Done(), shrimpl.set("c", "a"))
         assertEquals("c" to "a", saved)
-        assertEquals("No", shrimpl.set("c", "bad"))
+        assertEquals(SettingResult.Failed("No"), shrimpl.set("c", "bad"))
+        assertEquals(SettingResult.Nothing("Nothing to do"), shrimpl.press("yes"))
         fails(PluginError.FAILED) { shrimpl.press("b") }
         val file = File(app.cacheDir, "file")
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_WRITE_ONLY).use { shrimpl.save("w", it, "secret12".toCharArray()) }
+        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_WRITE_ONLY).use {
+            assertEquals(SettingResult.Done("Saved", toDo = true), shrimpl.save("w", it, "secret12".toCharArray()))
+        }
         assertEquals("w secret12", file.readText())
-        assertEquals("w secret12abc", ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { shrimpl.read("r", it, "abc".toCharArray()) })
+        val asks = SettingResult.Ask(Question("Replace it?", "w secret12abc", "Replace"), "yes")
+        assertEquals(asks, ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { shrimpl.read("r", it, "abc".toCharArray()) })
     }
 
     /** R17.5: only a Shrimpl the plugin knows, by its package and its certificate, and never by what it says. */
@@ -250,7 +259,7 @@ class PluginServiceTest {
     fun whatANewerPluginSaysIsReadAsFarAsItGoes() {
         assertEquals(SiteProgress("a", SiteStep.WORKING, SiteResult.Interrupted), siteProgress(JSONObject("""{"id":"a","step":"polishing","result":"parked","extra":[1]}""")))
         val rows = Message(JSONObject("""{"settings":[{"kind":"slider","key":"x","title":"X"},{"kind":"note","key":"n","title":"N","new":1}]}"""))
-        assertEquals(listOf(PluginSetting.Note("n", "N")), settings(rows))
+        assertEquals(listOf(PluginSetting("n", "N", SettingKind.Note())), settings(rows))
         assertEquals(PluginError.FAILED, PluginError.of("something new"))
         assertEquals(PluginError.BAD_REQUEST, assertThrows(PluginException::class.java) { settings(Message(JSONObject("""{"settings":[{"kind":"switch","key":1}]}"""))) }.error)
     }

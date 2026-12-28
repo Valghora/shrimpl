@@ -160,7 +160,7 @@ import com.valghora.shrimpl.ui.theme.AppShapes
 /**
  * "My Apps" (docs/SHRIMPL_SPEC.md R2), the list pane of the list-detail layout. The list flows
  * into columns on wide windows (adaptive skill step 5), and each web app has a context menu on
- * right-click or long press (Tier 2 Context_Menus).
+ * right-click or long press (Tier 2 Context_Menus). [onKey] opens the settings where the signing key is imported (R5.2).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -169,6 +169,7 @@ fun HomeScreen(
     showCreateButton: Boolean,
     onCreate: () -> Unit,
     onSettings: () -> Unit,
+    onKey: () -> Unit,
     onEdit: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -344,7 +345,7 @@ fun HomeScreen(
                                     keyNotice,
                                     onDismiss = { model.dismissKeyNotice(otherKey) },
                                     modifier = Modifier.padding(spacing).padding(top = over, bottom = NOTICE_MARGIN),
-                                    action = stringResource(R.string.action_open_settings) to onSettings,
+                                    action = stringResource(R.string.action_open_settings) to onKey,
                                 )
                             }
                         }

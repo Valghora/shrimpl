@@ -19,6 +19,7 @@
 - Try again after Update all or Fix all builds only the apps that are left. <!-- standard -->
 - Try again after Shrimpl closed during a build, with nothing you chose lost. <!-- standard -->
 - Turn on Pre-release builds in Settings to have update checks include them. <!-- standard -->
+- Allow plugins, separate apps that do something for Shrimpl, with the new Plugins button at the top of Settings.
 - Press Ctrl+F to search an app's settings on its edit page and Ctrl+S to save them.
 - Press Enter in a dialog to select Okay.
 - Press the Menu key or Shift+F10 on an app in My Apps to open its menu.
@@ -26,6 +27,7 @@
 
 ### Changed
 
+- The signing key is on the page of the APK builder, under Plugins at the top of Settings. <!-- standard -->
 - Short messages have a new look with a color and an icon that show whether something worked.
 - Short messages in your apps match Shrimpl's. Update your apps to get this. <!-- standard -->
 - A message that says something failed stays until you select Dismiss.

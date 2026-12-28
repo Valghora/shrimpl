@@ -19,18 +19,33 @@ import com.valghora.shrimpl.plugin.PluginManifest
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** A plugin on the device ([manifest]) and whether Shrimpl uses it. */
-data class InstalledPlugin(val manifest: PluginManifest, val state: PluginState)
+/**
+ * A plugin on the device ([manifest]) and whether Shrimpl uses it. [silent]: it didn't answer when it was last asked. [stopped]: the user took
+ * back what they had allowed, so nothing calls attention to it. [more]: the abilities the user
+ * hasn't allowed it. [installedFrom]: the app that installed it, by its name, as far as Android tells.
+ */
+data class InstalledPlugin(
+    val manifest: PluginManifest,
+    val state: PluginState,
+    val silent: Boolean = false,
+    val stopped: Boolean = false,
+    val more: Set<String> = emptySet(),
+    val installedFrom: String? = null,
+) {
+    val packageName: String get() = manifest.packageName
+}
 
 /**
  * The plugins on the device (docs/SHRIMPL_SPEC.md R17.7). None is called before the user has allowed it; the allowed ones become [backends].
@@ -51,6 +66,9 @@ class Plugins(
     private val allowed by lazy { AllowedPlugins(this.context) }
     private val lock = Mutex()
     private val links = mutableMapOf<String, PluginLink>()
+
+    /** The allowed ones that didn't answer when they were last asked. */
+    private val silent = mutableSetOf<String>()
 
     /** Those that make apps, as given to [backends]. */
     private var builders = emptyList<PluginBuilder>()
@@ -89,16 +107,25 @@ class Plugins(
     /** Looks at what is installed, and at what each allowed plugin says about itself once it was updated. */
     suspend fun refresh() = withContext(Dispatchers.IO) {
         lock.withLock { look() }
-        installed.value.filter { it.state.isUsed && allowed.of(it.manifest.packageName)?.versionName != it.manifest.versionName }.forEach { ask(it.manifest) }
+        installed.value.filter { it.state.isUsed && allowed.of(it.packageName)?.versionName != it.manifest.versionName }.forEach { ask(it.manifest) }
     }
 
-    /** The user allows [plugin] what it asks for. Throws [PluginException] when it doesn't answer, or an IOException, and allows nothing then. */
-    suspend fun allow(plugin: PluginManifest) = withContext(Dispatchers.IO) {
+    /** Asks the allowed plugins, or only [packageName], how they are, so that [installed] tells which of them don't answer. */
+    suspend fun check(packageName: String? = null) = withContext(Dispatchers.IO) {
+        installed.value.filter { it.state.isUsed && (packageName == null || it.packageName == packageName) }.map { launch { ask(it.manifest) } }.joinAll()
+    }
+
+    /** The settings of the plugin [packageName], for its page. */
+    fun settings(packageName: String): PluginRows = PluginAppRows(context, link(packageName))
+
+    /** The user allows [plugin] what it asks for. Throws [PluginException] when it doesn't answer, or an IOException, and allows nothing then. Leaving the page doesn't stop it. */
+    suspend fun allow(plugin: PluginManifest) = withContext(Dispatchers.IO + NonCancellable) {
         // What the user saw has to be what is there: it can have been replaced while the question was open.
         val now = find(context).firstOrNull { it.packageName == plugin.packageName }
         if (now == null || now.certificates != plugin.certificates || now.abilities != plugin.abilities) throw IOException("${plugin.packageName} has changed")
+        var before: AllowedPlugin? = null
         lock.withLock {
-            val before = allowed.of(plugin.packageName)
+            before = allowed.of(plugin.packageName)
             val certificate = plugin.certificates.first()
             val sites = before?.takeIf { it.certificate == certificate }?.siteNames.orEmpty()
             allowed.save(AllowedPlugin(plugin.packageName, certificate, plugin.name, plugin.versionName, plugin.known(), before?.opener, sites))
@@ -106,7 +133,7 @@ class Plugins(
         try {
             says(plugin)
         } catch (e: PluginException) {
-            lock.withLock { allowed.remove(plugin.packageName) }
+            lock.withLock { before?.let(allowed::save) ?: allowed.remove(plugin.packageName) }
             throw e
         } finally {
             lock.withLock { look() }
@@ -114,20 +141,27 @@ class Plugins(
     }
 
     /** The user takes back that [packageName] may work for Shrimpl: its work ends, and the names of its sites with it. */
-    suspend fun disallow(packageName: String) = withContext(Dispatchers.IO) {
+    suspend fun disallow(packageName: String) = withContext(Dispatchers.IO + NonCancellable) {
         lock.withLock {
             builders.firstOrNull { it.ref.id == packageName }?.end()
-            allowed.remove(packageName)
+            allowed.stop(packageName)
             look()
         }
     }
 
     /** Asks an allowed [plugin] what it can do now; without an answer the last one counts. */
-    private suspend fun ask(plugin: PluginManifest) = try {
-        says(plugin)
-        lock.withLock { look() }
-    } catch (e: PluginException) {
-        Log.w(TAG, "${plugin.packageName}: ${e.message}")
+    private suspend fun ask(plugin: PluginManifest) {
+        val answers = try {
+            says(plugin)
+            true
+        } catch (e: PluginException) {
+            Log.w(TAG, "${plugin.packageName}: ${e.message}")
+            false
+        }
+        lock.withLock {
+            if (answers) silent -= plugin.packageName else silent += plugin.packageName
+            look()
+        }
     }
 
     private suspend fun says(plugin: PluginManifest) {
@@ -145,14 +179,33 @@ class Plugins(
 
     private fun look() {
         val found = find(context).map { plugin ->
-            InstalledPlugin(plugin, PluginState.of(plugin, allowed.of(plugin.packageName)) { hasCertificate(context, plugin, it) })
+            val its = allowed.of(plugin.packageName)
+            val state = PluginState.of(plugin, its) { hasCertificate(context, plugin, it) }
+            InstalledPlugin(
+                plugin, state, silent = state.isUsed && plugin.packageName in silent, stopped = allowed.isStopped(plugin.packageName),
+                more = if (state == PluginState.OTHER_KEY) plugin.known() else plugin.known() - its?.abilities.orEmpty(), installedFrom = installerOf(plugin.packageName),
+            )
         }
+        allowed.forgetStopped(found.mapTo(mutableSetOf()) { it.packageName })
         _installed.value = found
-        val next = found.filter { it.state.isUsed }.mapNotNull { allowed.of(it.manifest.packageName) }.filter { it.opener?.makesApps == true }
+        val next = found.filter { it.state.isUsed }.mapNotNull { allowed.of(it.packageName) }.filter { it.opener?.makesApps == true }
             .map { its -> builders.firstOrNull { it.ref == its.ref } ?: builder(its) }
         if (next != builders) backends.plugins = next
         builders = next
         looked = true
+    }
+
+    /** The name of the app that installed [packageName], or its package name where this Shrimpl can't see that app. */
+    private fun installerOf(packageName: String): String? = try {
+        val source = context.packageManager.getInstallSourceInfo(packageName)
+        val installer = source.installingPackageName ?: source.initiatingPackageName
+        try {
+            installer?.let { context.packageManager.run { getApplicationLabel(getApplicationInfo(it, 0)).toString() } }
+        } catch (_: PackageManager.NameNotFoundException) {
+            installer
+        }
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
     }
 
     private fun builder(its: AllowedPlugin): PluginBuilder {

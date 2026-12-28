@@ -75,12 +75,12 @@ abstract class PluginService : Service() {
 
     private fun jobs() = Jobs.of(this)
 
-    private fun change(work: suspend (PluginSettings) -> String?): Message {
+    private fun change(work: suspend (PluginSettings) -> SettingResult): Message {
         val settings = settings ?: throw PluginException(PluginError.UNKNOWN_CALL, "This plugin has no settings.")
-        return Message(json("problem" to runBlocking { work(settings) }))
+        return Message(runBlocking { work(settings) }.json())
     }
 
-    private fun file(message: Message, work: suspend (PluginSettings, String, ParcelFileDescriptor) -> String?): Message = try {
+    private fun file(message: Message, work: suspend (PluginSettings, String, ParcelFileDescriptor) -> SettingResult): Message = try {
         val file = message.file ?: throw PluginException(PluginError.BAD_REQUEST, "No file was sent.")
         change { work(it, message.json.getString("key"), file) }
     } finally {

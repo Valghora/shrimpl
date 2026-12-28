@@ -82,20 +82,18 @@ class PluginClient private constructor(private val plugin: IShrimplPlugin, priva
 
     suspend fun settings(): List<PluginSetting> = settings(call(SETTINGS))
 
-    /** Changes the setting [key]; returns what the plugin says when it didn't work. */
-    suspend fun set(key: String, value: String): String? = problem(call(SET, Message(json("key" to key, "value" to value))))
+    /** Changes the setting [key]. */
+    suspend fun set(key: String, value: String): SettingResult = settingResult(call(SET, Message(json("key" to key, "value" to value)), FILE_LIMIT))
 
-    suspend fun press(key: String): String? = problem(call(PRESS, Message(json("key" to key)), FILE_LIMIT))
+    suspend fun press(key: String): SettingResult = settingResult(call(PRESS, Message(json("key" to key)), FILE_LIMIT))
 
     /** Has the plugin write the file of [key] to [file], which stays open. */
-    suspend fun save(key: String, file: ParcelFileDescriptor, password: CharArray?): String? =
-        problem(call(SAVE, Message(json("key" to key), file, password), FILE_LIMIT))
+    suspend fun save(key: String, file: ParcelFileDescriptor, password: CharArray?): SettingResult =
+        settingResult(call(SAVE, Message(json("key" to key), file, password), FILE_LIMIT))
 
     /** Has the plugin read the file of [key] from [file], which stays open. */
-    suspend fun read(key: String, file: ParcelFileDescriptor, password: CharArray?): String? =
-        problem(call(READ, Message(json("key" to key), file, password), FILE_LIMIT))
-
-    private fun problem(answer: Message) = answer.json.text("problem")?.let(::shown)
+    suspend fun read(key: String, file: ParcelFileDescriptor, password: CharArray?): SettingResult =
+        settingResult(call(READ, Message(json("key" to key), file, password), FILE_LIMIT))
 
     private fun id(id: String) = Message(json("id" to id))
 

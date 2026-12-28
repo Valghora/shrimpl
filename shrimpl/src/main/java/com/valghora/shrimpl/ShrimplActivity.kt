@@ -95,7 +95,7 @@ class ShrimplActivity : ComponentActivity() {
                 ) {
                     ShrimplNavigation(pages.receiveAsFlow(), onBackup = backup::start)
                     BackupPage(backup)
-                    InterruptedBuilds(interrupted, onBackUpKey = { pages.trySend(SettingsKey) })
+                    InterruptedBuilds(interrupted, onBackUpKey = { pages.trySend(SettingsKey.ofBuilder(container.backends)) })
                     // R14.7: the Changelog after an update, once, over whatever screen opened first.
                     val unseen by container.changelogNotes.pending.collectAsStateWithLifecycle()
                     if (unseen) {
@@ -120,7 +120,7 @@ class ShrimplActivity : ComponentActivity() {
      */
     private fun handlePageIntent(intent: Intent) {
         when (intent.action) {
-            ACTION_SHOW_UPDATES -> pages.trySend(SettingsKey)
+            ACTION_SHOW_UPDATES -> pages.trySend(SettingsKey())
             // R16.9: the notification's Reopen. Another app can ask for it too, which opens only what the user had open.
             ACTION_REOPEN -> container.windowsWatch.reopen(this)
             ACTION_OPEN_SCREEN -> {
@@ -140,7 +140,7 @@ class ShrimplActivity : ComponentActivity() {
         if (event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed && event.repeatCount == 0) {
             val done = when (keyCode) {
                 KeyEvent.KEYCODE_N -> pages.trySend(CreateKey).isSuccess
-                KeyEvent.KEYCODE_COMMA -> pages.trySend(SettingsKey).isSuccess
+                KeyEvent.KEYCODE_COMMA -> pages.trySend(SettingsKey()).isSuccess
                 KeyEvent.KEYCODE_F -> shortcuts.search()
                 KeyEvent.KEYCODE_S -> shortcuts.save()
                 else -> false

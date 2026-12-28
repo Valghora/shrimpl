@@ -7,6 +7,7 @@ import com.valghora.shrimpl.backend.BuildingBackend
 import com.valghora.shrimpl.backend.InstallMethods
 import com.valghora.shrimpl.core.discovery.SimpleIcons
 import com.valghora.shrimpl.data.AppSettings
+import com.valghora.shrimpl.plugins.IncludedPlugin
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.update.SelfUpdates
 
@@ -33,8 +34,11 @@ interface StoreFeatures {
     /** What the build sheet says about Shrimpl's own installs, or null in a build that installs nothing itself. */
     val installHelp: InstallHelp?
 
-    /** Makes the parts of the container that only some builds have, once. */
-    fun parts(context: Context, settings: AppSettings): StoreParts
+    /**
+     * Makes the parts of the container that only some builds have, once. [hasApps]: whether the included APK builder has made apps, and
+     * [onNewKey] is called when they are signed with another key from now on.
+     */
+    fun parts(context: Context, settings: AppSettings, hasApps: () -> Boolean, onNewKey: () -> Unit): StoreParts
 
     /** What to do before moving to another Shrimpl, which the backup page says first (R11.12); null in a build whose apps need no key to move. */
     @get:StringRes
@@ -43,10 +47,6 @@ interface StoreFeatures {
     /** Settings' Installation section (R6.2), whose [messages] the page shows. */
     @Composable
     fun InstallSettings(messages: MessageState)
-
-    /** Settings' Signing section (R5.2), whose [messages] the page shows. */
-    @Composable
-    fun SigningSettings(messages: MessageState)
 
     /** The items of Settings' About section (R14.3); selecting the version is [onChangelog] (R14.7). */
     @Composable
@@ -82,5 +82,10 @@ interface InstallHelp {
     fun openSettings(context: Context)
 }
 
-/** What [StoreFeatures.parts] makes: the APK builder ([builder], R4.6), its [installMethods], and Shrimpl's own [updates] (R14). */
-class StoreParts(val builder: BuildingBackend? = null, val installMethods: InstallMethods = InstallMethods.None, val updates: SelfUpdates? = null)
+/** What [StoreFeatures.parts] makes: the APK builder ([builder], R4.6) as a plugin that is [included] (R17.9), its [installMethods], and Shrimpl's own [updates] (R14). */
+class StoreParts(
+    val builder: BuildingBackend? = null,
+    val included: List<IncludedPlugin> = emptyList(),
+    val installMethods: InstallMethods = InstallMethods.None,
+    val updates: SelfUpdates? = null,
+)

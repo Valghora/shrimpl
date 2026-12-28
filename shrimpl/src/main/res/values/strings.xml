@@ -403,6 +403,57 @@
     <string name="backup_not_a_backup">This file isn\'t a settings backup</string>
     <string name="backup_too_new">Update Shrimpl to use this file</string>
 
+    <!-- Plugins: the icon in Settings, the list, a plugin's page and its questions (docs/SHRIMPL_SPEC.md R17.7, R17.9) -->
+    <string name="plugins_title">Plugins</string>
+    <plurals name="plugins_waiting">
+        <item quantity="one">Plugins, %1$d needs your permission</item>
+        <item quantity="other">Plugins, %1$d need your permission</item>
+    </plurals>
+    <string name="plugins_text">Plugins are separate apps that you install. Shrimpl doesn\'t check them, so allow only those you trust.</string>
+    <string name="plugins_text_included">You can also install plugins as separate apps. Shrimpl doesn\'t check them, so allow only those you trust.</string>
+    <string name="plugins_none">No plugins</string>
+    <string name="plugins_none_text">Plugins are separate apps that you install. Shrimpl doesn\'t check them, so allow only those you trust. They show here once they\'re installed.</string>
+    <string name="plugin_included">Included with Shrimpl</string>
+    <string name="plugin_included_about">Included with Shrimpl and updated with it</string>
+    <string name="plugin_new">Needs your permission</string>
+    <string name="plugin_allowed">Allowed</string>
+    <string name="plugin_other_key">Signed with a different key than before</string>
+    <string name="plugin_asks_for_more">Asks for more than you allowed</string>
+    <string name="plugin_too_new">Needs a newer Shrimpl</string>
+    <string name="plugin_silent">Doesn\'t answer</string>
+    <string name="action_allow">Allow</string>
+    <string name="action_review">Review</string>
+    <string name="action_stop">Stop</string>
+    <string name="plugin_allow_title">Allow %1$s?</string>
+    <string name="plugin_allow_sites">It makes the apps you sign in to, so it can read and change everything in them, passwords included. It gets the name, address, icon and settings of each app you make with it.\n\nIf you uninstall it without a copy of its signing key, you\'ll need to sign in to your apps again.</string>
+    <string name="plugin_unchecked">Shrimpl doesn\'t check plugins. Allow only those you trust.</string>
+    <string name="plugin_more_title">Allow %1$s to do more?</string>
+    <string name="plugin_until_allowed">Until you allow it, Shrimpl doesn\'t use this plugin.</string>
+    <string name="plugin_other_key_title">Allow the new %1$s?</string>
+    <string name="plugin_other_key_text">It\'s signed with a different key than the one you allowed, so it may come from someone else.</string>
+    <string name="plugin_package">Package</string>
+    <string name="plugin_signed_with">Signed with</string>
+    <string name="plugin_installed_from">Installed from</string>
+    <string name="plugin_source_unknown">Not known</string>
+    <string name="plugin_changed">%1$s has changed. Try again.</string>
+    <string name="plugin_stop_title">Stop using %1$s?</string>
+    <string name="plugin_stop_sites">Shrimpl can\'t update or change its apps any more. They stay installed and still open.</string>
+    <string name="plugin_access">Access</string>
+    <string name="plugin_makes_apps">Makes your apps</string>
+    <string name="plugin_version">%1$s %2$s</string>
+    <string name="plugin_app_info">App info</string>
+    <string name="plugin_app_info_detail">Opens Android\'s settings to uninstall the plugin</string>
+    <string name="plugin_opens_page">Opens a page of %1$s</string>
+    <string name="plugin_file_failed">The file can\'t be opened</string>
+    <string name="action_copy">Copy</string>
+    <string name="field_password">Password</string>
+    <string name="field_password_repeat">Repeat password</string>
+    <string name="password_mismatch">The passwords don\'t match</string>
+    <plurals name="password_min">
+        <item quantity="one">At least %1$d character</item>
+        <item quantity="other">At least %1$d characters</item>
+    </plurals>
+
     <!-- Backup prompt -->
     <string name="backup_prompt_title">Back up your signing key</string>
     <string name="backup_prompt_text">Apps can only be updated with the key that signed them. If Shrimpl is uninstalled or this device is reset without a backup, your apps must be uninstalled to be updated.</string>

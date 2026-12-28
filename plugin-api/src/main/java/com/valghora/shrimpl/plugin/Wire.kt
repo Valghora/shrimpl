@@ -228,16 +228,20 @@ internal fun openerInfo(json: JSONObject) = OpenerInfo(
 internal fun settingsMessage(list: List<PluginSetting>): Message {
     val intents = mutableMapOf<String, PendingIntent>()
     val rows = list.map { setting ->
-        json("key" to setting.key, "title" to setting.title, "detail" to setting.detail, "group" to setting.group).apply {
-            when (setting) {
-                is PluginSetting.Switch -> put("kind", "switch").put("on", setting.on)
-                is PluginSetting.Choice -> put("kind", "choice").put("value", setting.value)
-                    .put("options", JSONArray(setting.options.map { (value, name) -> json("value" to value, "name" to name) }))
-                is PluginSetting.Note -> put("kind", "note").putOpt("copy", setting.copy)
-                is PluginSetting.Button -> put("kind", "button").putOpt("question", setting.question)
-                is PluginSetting.SaveFile -> put("kind", "save-file").put("fileName", setting.fileName).putOpt("password", setting.password)
-                is PluginSetting.OpenFile -> put("kind", "open-file").put("password", setting.password).putOpt("question", setting.question)
-                is PluginSetting.Page -> put("kind", "page").also { intents[setting.key] = setting.opens }
+        json(
+            "key" to setting.key, "title" to setting.title, "detail" to setting.detail, "enabled" to setting.enabled,
+            "section" to setting.section?.let { json("title" to it.title, "icon" to it.icon.key) },
+        ).apply {
+            when (val kind = setting.kind) {
+                is SettingKind.Switch -> put("kind", "switch").put("on", kind.on)
+                is SettingKind.Choice -> put("kind", "choice").put("value", kind.value)
+                    .put("options", JSONArray(kind.options.map { (value, name) -> json("value" to value, "name" to name) }))
+                is SettingKind.Note -> put("kind", "note").putOpt("copy", kind.copy).putOpt("copyLabel", kind.copyLabel)
+                is SettingKind.Button -> put("kind", "button").put("label", kind.label).putOpt("question", kind.question?.json())
+                is SettingKind.SaveFile -> put("kind", "save-file").put("fileName", kind.fileName).put("type", kind.type).putOpt("password", kind.password?.json())
+                is SettingKind.OpenFile -> put("kind", "open-file").put("types", JSONArray(kind.types)).putOpt("password", kind.password?.json())
+                is SettingKind.Page -> put("kind", "page").also { intents[setting.key] = kind.opens }
+                is SettingKind.Card -> put("kind", "card").putOpt("label", kind.label).putOpt("selects", kind.selects)
             }
         }
     }
@@ -247,24 +251,52 @@ internal fun settingsMessage(list: List<PluginSetting>): Message {
 internal fun settings(message: Message): List<PluginSetting> = reading {
     message.json.getJSONArray("settings").objects().take(MAX_SETTINGS).mapNotNull { row ->
         val key = row.getString("key")
-        val title = shown(row.getString("title"))
-        val detail = row.text("detail")?.let(::shown)
-        val group = row.text("group")?.let(::shown)
-        val question = row.text("question")?.let(::shown)
-        when (row.text("kind")) {
-            "switch" -> PluginSetting.Switch(key, title, row.getBoolean("on"), detail, group)
-            "choice" -> PluginSetting.Choice(
-                key, title, row.getString("value"), row.getJSONArray("options").objects().map { it.getString("value") to shown(it.getString("name")) }, detail, group,
-            )
-            "note" -> PluginSetting.Note(key, title, row.text("copy"), detail, group)
-            "button" -> PluginSetting.Button(key, title, question, detail, group)
-            "save-file" -> PluginSetting.SaveFile(key, title, shown(row.getString("fileName")), (row.opt("password") as? Number)?.toInt(), detail, group)
-            "open-file" -> PluginSetting.OpenFile(key, title, row.optBoolean("password"), question, detail, group)
-            "page" -> message.intents[key]?.let { PluginSetting.Page(key, title, it, detail, group) }
+        val kind = when (row.text("kind")) {
+            "switch" -> SettingKind.Switch(row.getBoolean("on"))
+            "choice" -> SettingKind.Choice(row.getString("value"), row.getJSONArray("options").objects().map { it.getString("value") to shown(it.getString("name")) })
+            "note" -> SettingKind.Note(row.text("copy"), row.text("copyLabel")?.let(::shown))
+            "button" -> SettingKind.Button(shown(row.getString("label")), row.optJSONObject("question")?.let(::question))
+            "save-file" -> SettingKind.SaveFile(shown(row.getString("fileName")), row.text("type") ?: SettingKind.ANY_FILE, row.optJSONObject("password")?.let(::password))
+            "open-file" -> SettingKind.OpenFile(row.getJSONArray("types").texts(), row.optJSONObject("password")?.let(::password))
+            "page" -> message.intents[key]?.let(SettingKind::Page)
+            "card" -> SettingKind.Card(row.text("label")?.let(::shown), row.text("selects"))
             else -> null
+        } ?: return@mapNotNull null
+        val section = row.optJSONObject("section")?.let { its ->
+            Section(shown(its.getString("title")), SectionIcon.entries.firstOrNull { it.key == its.text("icon") } ?: SectionIcon.GENERAL)
         }
+        PluginSetting(key, shown(row.getString("title")), kind, row.text("detail")?.let(::shown), section, row.optBoolean("enabled", true))
+    }.distinctBy { it.key }
+}
+
+private fun Question.json() = json("title" to title, "text" to text, "action" to action)
+
+private fun question(json: JSONObject) = Question(shown(json.getString("title")), shown(json.getString("text")), shown(json.getString("action")))
+
+private fun Password.json() = json("title" to title, "text" to text, "atLeast" to atLeast)
+
+private fun password(json: JSONObject) = Password(shown(json.getString("title")), shown(json.getString("text")), json.optInt("atLeast", 1).coerceIn(1, MAX_PASSWORD))
+
+internal fun SettingResult.json() = when (this) {
+    is SettingResult.Done -> json("result" to "done", "message" to message, "toDo" to toDo)
+    is SettingResult.Nothing -> json("result" to "nothing", "message" to message)
+    is SettingResult.Failed -> json("result" to "failed", "message" to message)
+    is SettingResult.Ask -> json("result" to "ask", "question" to question.json(), "key" to key)
+}
+
+internal fun settingResult(message: Message): SettingResult = reading {
+    val json = message.json
+    when (json.text("result")) {
+        "done" -> SettingResult.Done(json.text("message")?.let(::shown), json.optBoolean("toDo"))
+        "nothing" -> SettingResult.Nothing(shown(json.getString("message")))
+        "failed" -> SettingResult.Failed(shown(json.getString("message")))
+        "ask" -> SettingResult.Ask(question(json.getJSONObject("question")), json.getString("key"))
+        else -> throw PluginException(PluginError.TOO_NEW, "It answered with a result this side doesn't know.")
     }
 }
 
 /** More rows than a page could have; what comes after isn't read. */
 private const val MAX_SETTINGS = 200
+
+/** The most characters a plugin can ask a new password to have at least. */
+private const val MAX_PASSWORD = 64

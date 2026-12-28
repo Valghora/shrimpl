@@ -90,6 +90,18 @@ class AccessibilityChecksTest {
         compose.onRoot().tryPerformAccessibilityChecks()
     }
 
+    /** R17.9: the Plugins page, and the APK builder's with the key. */
+    @Test
+    fun pluginPages() {
+        waitForApps()
+        compose.onNodeWithContentDescription(context.getString(R.string.settings_title)).performClick()
+        await(context.getString(R.string.settings_appearance))
+        compose.onNodeWithContentDescription(context.getString(R.string.plugins_title)).performClick()
+        checkWindowWith(context.getString(R.string.plugin_included))
+        compose.onNodeWithText(context.getString(R.string.plugin_included)).performClick()
+        checkWindowWith(context.getString(R.string.plugin_included_about))
+    }
+
     @Test
     fun newAppPage() {
         waitForApps()

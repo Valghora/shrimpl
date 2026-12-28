@@ -1,6 +1,5 @@
 package com.valghora.shrimpl.plugins
 
-import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.content.Context
 import android.util.Log
@@ -17,12 +16,12 @@ import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.core.backend.RemoveResult
 import com.valghora.shrimpl.core.backend.SavedApp
 import com.valghora.shrimpl.core.backend.WorkObserver
+import com.valghora.shrimpl.core.backend.fingerprintOf
 import com.valghora.shrimpl.core.icons.IconException
 import com.valghora.shrimpl.core.profile.SiteSettingsJson
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.BuilderIdentity
 import com.valghora.shrimpl.data.InstalledApps
-import com.valghora.shrimpl.plugin.PluginError
 import com.valghora.shrimpl.plugin.PluginException
 import com.valghora.shrimpl.plugin.Site
 import com.valghora.shrimpl.plugin.SiteAction
@@ -87,7 +86,7 @@ internal class PluginBuilder(
     override val templateVersion: Int get() = opener.version
     override val opensLocalNetwork: Boolean get() = opener.localNetwork
     override val key = object : BackendKey {
-        override fun fingerprint(): String? = opener.signer?.let(::fingerprint)
+        override fun fingerprint(): String? = opener.signer?.let(::fingerprintOf)
     }
 
     override fun supports(option: AppOption): Boolean = opener.settings.containsAll(SiteSettingsJson.names(option))
@@ -108,7 +107,7 @@ internal class PluginBuilder(
             throw IOException(why(e), e)
         }
         heard(said)
-        said.signer?.let(::fingerprint) ?: throw IOException(context.getString(R.string.plugin_failed, name))
+        said.signer?.let(::fingerprintOf) ?: throw IOException(context.getString(R.string.plugin_failed, name))
     }
 
     override suspend fun run(work: BackendWork, observer: WorkObserver) = try {
@@ -187,7 +186,7 @@ internal class PluginBuilder(
                 link.call { it.acknowledge(job) }
                 return result
             }
-            val question = progress.questions[site.id]?.takeIf(::isItsOwn)
+            val question = progress.questions[site.id]?.takeIf { it.isActivityOf(packageName) }
             val installing = site.step == SiteStep.INSTALLING
             val next = Underway(job, question, agreed = installing && question == null && (before.question != null || before.agreed), installing = installing)
             underway.update { it + (workId to next) }
@@ -288,19 +287,9 @@ internal class PluginBuilder(
 
     private suspend fun isInstalled(packageName: String) = withContext(Dispatchers.IO) { InstalledApps.isInstalled(context, packageName) }
 
-    /** R17.4: a question is an activity of the plugin's own, or Shrimpl would open whatever the plugin names in its place. */
-    private fun isItsOwn(question: PendingIntent) = question.isActivity && question.creatorPackage == packageName
+    private fun show(question: PendingIntent) = question.openFrom(context)
 
-    private fun show(question: PendingIntent) = try {
-        val visible = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE)
-        question.send(context, 0, null, null, null, null, visible.toBundle())
-    } catch (e: PendingIntent.CanceledException) {
-        Log.w(TAG, "${packageName} took its question back: ${e.message}")
-    }
-
-    /** What to tell the user of [e]; the log has the rest. */
-    private fun why(e: PluginException) =
-        context.getString(if (e.error == PluginError.NO_ANSWER) R.string.plugin_no_answer else if (e.error == PluginError.GONE) R.string.plugin_gone else R.string.plugin_failed, name)
+    private fun why(e: PluginException) = e.sentence(name)(context.resources)
 
     private companion object {
         const val TAG = "PluginBuilder"
@@ -317,8 +306,5 @@ internal class PluginBuilder(
             SiteStep.CHECKING -> BuildStage.VERIFYING
             SiteStep.INSTALLING -> BuildStage.INSTALLING
         }
-
-        /** A certificate's digest as records have it. */
-        fun fingerprint(certificate: String) = certificate.chunked(2).joinToString(":") { it.uppercase() }
     }
 }

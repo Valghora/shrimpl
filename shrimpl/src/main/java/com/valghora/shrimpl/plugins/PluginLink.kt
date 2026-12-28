@@ -39,6 +39,9 @@ internal class PluginLink(private val connect: suspend () -> PluginClient) {
         }
     }
 
+    /** One call that is never made twice; throws [PluginException]. */
+    suspend fun <T> once(work: suspend (PluginClient) -> T): T = use { work(connected()) }
+
     private suspend fun connected() = lock.withLock { client ?: connect().also { client = it } }
 
     private fun close() {

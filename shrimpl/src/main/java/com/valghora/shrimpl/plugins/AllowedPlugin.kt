@@ -19,7 +19,8 @@ import kotlinx.serialization.json.Json
 
 /**
  * What the user has allowed (docs/SHRIMPL_SPEC.md R17.7): the plugin [packageName] with the certificate it had then, for the [abilities] it
- * asked for then. [opener] is what it last said about itself, so that Shrimpl's pages needn't wait for it. [siteNames] by app ID.
+ * asked for then. [opener] is what it last said about itself, so that Shrimpl's pages needn't wait for it. [siteNames] by app ID. One that is
+ * [stopped] was taken back, and is only remembered so that nothing asks the user for it again.
  */
 @Serializable
 data class AllowedPlugin(
@@ -30,6 +31,7 @@ data class AllowedPlugin(
     val abilities: Set<String>,
     val opener: Opener? = null,
     val siteNames: Map<String, String> = emptyMap(),
+    val stopped: Boolean = false,
 ) {
     val ref get() = BackendRef(KIND, packageName, packageName, certificate)
 
@@ -60,7 +62,7 @@ enum class PluginState {
     NEW,
     ALLOWED,
 
-    /** It is allowed, and now wants to do more; until the user allows that too, it does what it could before. */
+    /** It was allowed, and now wants to do more; until the user allows that too, it does nothing. */
     ASKS_FOR_MORE,
 
     /** What is installed now isn't what the user allowed: another app has its name. */
@@ -71,7 +73,10 @@ enum class PluginState {
     ;
 
     /** Whether Shrimpl calls it. */
-    val isUsed: Boolean get() = this == ALLOWED || this == ASKS_FOR_MORE
+    val isUsed: Boolean get() = this == ALLOWED
+
+    /** Whether it waits for the user's answer. */
+    val asks: Boolean get() = this == NEW || this == ASKS_FOR_MORE || this == OTHER_KEY
 
     companion object {
         /** That of the installed [plugin], given what the user [allowed] of its name; [isSigned] as Android checks an update, with a key that was replaced properly. */
@@ -96,9 +101,13 @@ internal class AllowedPlugins(context: Context) {
     private var plugins: List<AllowedPlugin>? = null
 
     @Synchronized
-    fun all(): List<AllowedPlugin> = plugins ?: read().also { plugins = it }
+    private fun all(): List<AllowedPlugin> = plugins ?: read().also { plugins = it }
 
-    fun of(packageName: String) = all().firstOrNull { it.packageName == packageName }
+    /** What the user allowed of [packageName], or null. */
+    fun of(packageName: String) = all().firstOrNull { it.packageName == packageName && !it.stopped }
+
+    /** Whether the user took back what they had allowed [packageName]. */
+    fun isStopped(packageName: String) = all().any { it.packageName == packageName && it.stopped }
 
     /** Puts [plugin] in the place of the one with its name. Throws an IOException, with nothing changed. */
     @Synchronized
@@ -115,6 +124,20 @@ internal class AllowedPlugins(context: Context) {
     /** With the names its sites had, so that what it kept says nothing any more (R17.3). */
     @Synchronized
     fun remove(packageName: String) = write(all().filter { it.packageName != packageName })
+
+    /** Takes back what the user allowed [packageName], as [remove] does, and remembers that. */
+    @Synchronized
+    fun stop(packageName: String) {
+        val plugin = of(packageName) ?: return
+        save(AllowedPlugin(packageName, plugin.certificate, plugin.name, plugin.versionName, abilities = emptySet(), stopped = true))
+    }
+
+    /** Forgets which plugins were stopped, but for those that are still [there]. */
+    @Synchronized
+    fun forgetStopped(there: Set<String>) {
+        val next = all().filter { !it.stopped || it.packageName in there }
+        if (next.size != all().size) write(next)
+    }
 
     /** The name of the site [appId] for the plugin [packageName], a new one the first time. */
     @Synchronized

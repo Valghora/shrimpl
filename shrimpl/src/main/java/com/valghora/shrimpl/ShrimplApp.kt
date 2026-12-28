@@ -29,6 +29,7 @@ import com.valghora.shrimpl.data.WebAppRecovery
 import com.valghora.shrimpl.data.WebAppStore
 import com.valghora.shrimpl.data.ChangelogNotes
 import com.valghora.shrimpl.discovery.SiteDiscovery
+import com.valghora.shrimpl.plugins.IncludedPlugin
 import com.valghora.shrimpl.plugins.Plugins
 import com.valghora.shrimpl.sites.SiteWindows
 import com.valghora.shrimpl.sites.SitesProcess
@@ -81,13 +82,16 @@ class AppContainer(context: Context) {
     val settings = AppSettings(context)
     val launcherIcons = LauncherIcons(context)
     val store = WebAppStore(context)
-    private val parts = Store.parts(context, settings)
+    private val parts = Store.parts(context, settings, hasApps = { store.records.value.any { it.backend == BackendRef.APK_BUILDER } }, onNewKey = ::keyWasReplaced)
     val installMethods: InstallMethods = parts.installMethods
     private val siteWindows = SiteWindows(context)
     val windowsWatch = WindowsWatch(context, store, siteWindows, scope)
     val siteWindowBackend = SiteWindowBackend(context, siteWindows, Store.sitePermissions, scope)
     val backends = Backends(listOfNotNull(parts.builder, siteWindowBackend), { it.getString(R.string.app_unknown) }) { appContext.getString(R.string.backend_missing) }
     val plugins = Plugins(appContext, backends, scope, onNewKey = ::keyWasReplaced)
+
+    /** The plugins that are part of this Shrimpl (R17.9). */
+    val includedPlugins: List<IncludedPlugin> = parts.included
     val directApps = DirectApps(store, backends, scope, WebAppStore(context, "becoming"), ::isInstalled)
     val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup)
     val discovery = SiteDiscovery(context, Store.brands, Store.searchesLocalNetwork)

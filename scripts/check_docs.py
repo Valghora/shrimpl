@@ -41,7 +41,7 @@ DOTTED = re.compile(r"\b([RT]\d+(?:\.\d+)+)\b")
 PLATFORM_TEXT = {"Install unknown apps", "Don't allow"}
 STRING_RESOURCES = ["shrimpl/src/main/res/values/strings.xml", "shrimpl/src/standard/res/values/strings.xml",
                     "shrimpl/src/play/res/values/strings.xml", "template/src/main/res/values/strings.xml",
-                    "webapp-runtime/src/main/res/values/strings.xml"]
+                    "webapp-runtime/src/main/res/values/strings.xml", "apk-builder/src/main/res/values/strings.xml"]
 # Dates belong in these documents (when a finding was made, a decision taken, a figure researched).
 DATED_DOCS = {"docs/BUILD_NOTES.md", "docs/TODO.md", "docs/GOOGLEBOOKS.md"}
 NARRATION = re.compile(
@@ -50,9 +50,9 @@ NARRATION = re.compile(
     r"instead of the old|as requested)\b", re.I)
 DESIGN = "docs/DESIGN.md"
 # What opens a page, sheet, popup, dialog or menu in Shrimpl and in the template: Compose's, Android's and our own.
-WINDOW = re.compile(r"(?<![\w.])(entry<(?P<key>\w+)>|(?P<dialog>AlertDialog|AlertDialog\.Builder|BasicAlertDialog|WideDialog|SettingDialog|MaterialAlertDialogBuilder|TimePickerDialog|DatePickerDialog)"
+WINDOW = re.compile(r"(?<![\w.])(entry<(?P<key>\w+)>(?=\s*[({])|(?:(?P<dialog>AlertDialog|AlertDialog\.Builder|BasicAlertDialog|WideDialog|SettingDialog|MaterialAlertDialogBuilder|TimePickerDialog|DatePickerDialog)"
                     r"|Dialog|Popup|PopupWindow|CenteredPopup|ModalBottomSheet|FullSheet|BottomSheetDialog|ComponentDialog|ListPopupWindow"
-                    r"|PopupMenu|DropdownMenu|DropdownMenuPopup|ExposedDropdownMenu|AppMenu)\(")
+                    r"|PopupMenu|DropdownMenu|DropdownMenuPopup|ExposedDropdownMenu|AppMenu)(?=\())")
 # Our own that only pass on what their caller shows, and the class behind a site's windows, which opens them in `show`.
 WINDOW_HELPERS = {"FullSheet", "CenteredPopup", "PopupWindow", "WideDialog", "SettingDialog", "AppMenu"}
 NOT_A_WINDOW = {("webapp-runtime/src/main/java/com/valghora/shrimpl/runtime/SiteActivity.kt", "Popup")}

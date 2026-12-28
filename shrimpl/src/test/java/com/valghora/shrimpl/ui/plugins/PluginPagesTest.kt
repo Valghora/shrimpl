@@ -1,0 +1,192 @@
+package com.valghora.shrimpl.ui.plugins
+
+import android.content.ComponentName
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.valghora.shrimpl.AppContainer
+import com.valghora.shrimpl.BothStores
+import com.valghora.shrimpl.R
+import com.valghora.shrimpl.plugin.Offered
+import com.valghora.shrimpl.plugin.OpenerInfo
+import com.valghora.shrimpl.plugin.PluginClient
+import com.valghora.shrimpl.plugin.PluginError
+import com.valghora.shrimpl.plugin.PluginException
+import com.valghora.shrimpl.plugin.PluginManifest
+import com.valghora.shrimpl.plugin.PluginService
+import com.valghora.shrimpl.plugin.PluginSetting
+import com.valghora.shrimpl.plugin.PluginSettings
+import com.valghora.shrimpl.plugin.Question
+import com.valghora.shrimpl.plugin.Section
+import com.valghora.shrimpl.plugin.SettingKind
+import com.valghora.shrimpl.plugin.SettingResult
+import com.valghora.shrimpl.plugin.SiteJob
+import com.valghora.shrimpl.plugin.SiteOpener
+import com.valghora.shrimpl.plugins.IncludedPlugin
+import com.valghora.shrimpl.plugins.Plugins
+import com.valghora.shrimpl.ui.TestApps
+import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.common.MessageState
+import com.valghora.shrimpl.ui.common.PageScaffold
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.experimental.categories.Category
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The Plugins page and the pages of plugins (docs/SHRIMPL_SPEC.md R17.6, R17.7, R17.9). */
+@Config(qualifiers = "w411dp-h1400dp")
+@RunWith(RobolectricTestRunner::class)
+@Category(BothStores::class)
+class PluginPagesTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    /** Settings of every kind that a test can use without another app. */
+    class TestSettings : PluginSettings {
+        val calls = mutableListOf<String>()
+        private var on = false
+
+        override suspend fun list(): List<PluginSetting> {
+            val section = Section("Things")
+            return listOf(
+                PluginSetting("card", "Clean up soon", SettingKind.Card("Clean", selects = "clean")),
+                PluginSetting("on", "Shiny", SettingKind.Switch(on), detail = if (on) "Shines" else "Dull", section = section),
+                PluginSetting("size", "Size", SettingKind.Choice("s", listOf("s" to "Small", "l" to "Large")), section = section, enabled = false),
+                PluginSetting("clean", "Old things", SettingKind.Button("Clean up", Question("Clean up?", "They go.", "Yes, clean")), section = section),
+            )
+        }
+
+        override suspend fun set(key: String, value: String): SettingResult {
+            on = value.toBoolean()
+            return SettingResult.Done()
+        }
+
+        override suspend fun press(key: String): SettingResult = SettingResult.Nothing("Nothing is old").also { calls += key }
+    }
+
+    class TestPlugin : PluginService() {
+        override val settings = TestSettings()
+        override val siteOpener = object : SiteOpener {
+            override suspend fun info() = OpenerInfo(makesApps = true, settings = emptySet(), signer = "aa")
+            override suspend fun work(job: SiteJob) = Unit
+        }
+    }
+
+    private val service = Robolectric.setupService(TestPlugin::class.java)
+    private val plugin = PluginManifest(
+        ComponentName("org.example", "Service"), "Example", "1.2", setOf("7c419e02b65d18f3" + "00".repeat(22) + "a920"), api = 1,
+        abilities = listOf(Offered("open-sites", 1, needed = true)), uid = 1,
+    )
+    private var device = listOf(plugin)
+    private var answers = true
+    private val plugins = Plugins(
+        TestApps.app, AppContainer(TestApps.app).backends, CoroutineScope(Dispatchers.Default), {},
+        { _, _ -> if (answers) PluginClient(service.connection()) else throw PluginException(PluginError.NO_ANSWER) },
+        { device }, { _, its, certificate -> certificate in its.certificates },
+    )
+    private val messages = MessageState()
+
+    private fun await(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun button(text: String) = compose.onNode(hasText(text) and hasClickAction())
+
+    private fun show(page: @androidx.compose.runtime.Composable () -> Unit) = compose.setContent { MaterialTheme { PageScaffold(messages, topBar = {}) { page() } } }
+
+    /** R17.6: Shrimpl draws the rows, asks their questions, and says what came of them. */
+    @Test
+    fun aPluginsRowsAreShrimplsOwn() {
+        val settings = TestSettings()
+        show { IncludedPluginPage(IncludedPlugin("example", { "Example" }, settings), messages, onBack = {}, onClose = {}) }
+        await("Dull")
+        compose.onNodeWithText("Things").assertExists()
+        compose.onNodeWithText("Size").assertIsNotEnabled()
+        button("Shiny").performClick()
+        await("Shines")
+        // The card does what the row it names does, with that row's question.
+        button("Clean").performClick()
+        assertEquals(emptyList<String>(), settings.calls)
+        button("Yes, clean").performClick()
+        await("Nothing is old")
+        assertEquals(listOf("clean"), settings.calls)
+    }
+
+    /** R17.7: nothing works before the user has read what it can do and who made it, and all of it ends when they stop it. */
+    @Test
+    fun allowedOnThePageAndStoppedOnItsOwn() {
+        runBlocking { plugins.refresh() }
+        val list = PluginsViewModel(emptyList(), plugins)
+        val open = mutableStateOf(false)
+        show {
+            if (open.value) {
+                PluginAppPage(remember { plugins.installed }.value.single(), list, onBack = {}, onClose = {})
+            } else {
+                PluginsPage(list, onOpen = { open.value = true }, onBack = {}, onClose = {})
+            }
+        }
+        compose.onNodeWithText(string(R.string.plugin_new)).assertExists()
+        button(string(R.string.action_allow)).performClick()
+        compose.onNodeWithText(string(R.string.plugin_allow_title, "Example")).assertExists()
+        compose.onNodeWithText("7C:41:9E:02:B6:5D:18:F3 … A9:20").performScrollTo().assertExists()
+        compose.onNode(hasText(string(R.string.action_allow)) and hasAnyAncestor(isDialog())).performClick()
+        await(string(R.string.plugin_allowed))
+        compose.onNodeWithText("Example").performClick()
+        await("Dull")
+        compose.onNodeWithText(string(R.string.plugin_makes_apps)).performScrollTo().performClick()
+        button(string(R.string.action_stop)).performClick()
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            plugins.installed.value.single().stopped
+        }
+    }
+
+    /** R17.7: each state says what the user can do, in words. */
+    @Test
+    fun whatStandsInTheWayIsSaid() {
+        runBlocking { plugins.allow(plugin) }
+        answers = false
+        show { PluginsPage(PluginsViewModel(emptyList(), plugins), onOpen = {}, onBack = {}, onClose = {}) }
+        await(string(R.string.plugin_silent))
+        answers = true
+        button(string(R.string.action_try_again)).performClick()
+        await(string(R.string.plugin_allowed))
+        device = listOf(plugin.copy(certificates = setOf("bb".repeat(32))))
+        runBlocking { plugins.refresh() }
+        await(string(R.string.plugin_other_key))
+        button(string(R.string.action_review)).performClick()
+        compose.onNodeWithText(string(R.string.plugin_other_key_text)).assertExists()
+        button(string(R.string.action_cancel)).performClick()
+        device = listOf(plugin.copy(api = 2))
+        runBlocking { plugins.refresh() }
+        await(string(R.string.plugin_too_new))
+        device = emptyList()
+        runBlocking { plugins.refresh() }
+        await(string(R.string.plugins_none))
+    }
+
+    /** R17.9: the dot is told in words. */
+    @Test
+    fun theIconSaysHowManyWait() {
+        val waiting = mutableStateOf(0)
+        compose.setContent { MaterialTheme { PluginsButton(waiting.value) {} } }
+        compose.onNodeWithContentDescription(string(R.string.plugins_title)).assertExists()
+        waiting.value = 2
+        compose.onNodeWithContentDescription("Plugins, 2 need your permission").assertExists()
+    }
+}

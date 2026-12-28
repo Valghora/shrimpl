@@ -5,7 +5,9 @@ import android.content.pm.PackageManager
 import android.os.Looper
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.valghora.shrimpl.BothStores
 import com.valghora.shrimpl.BuildConfig
@@ -192,6 +194,14 @@ class PlayBuildTest {
         compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
         compose.onNodeWithText(string(R.string.update_current, BuildConfig.VERSION_NAME)).performScrollTo().assertExists()
         compose.onNodeWithText(string(R.string.about_select_for_changelog)).assertExists()
+    }
+
+    /** R17.9: this build comes with no plugin, and says where they come from. */
+    @Test
+    fun thePluginsPageIsEmpty() {
+        compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
+        compose.onNodeWithContentDescription(string(R.string.plugins_title)).performClick()
+        compose.onNodeWithText(string(R.string.plugins_none_text)).assertExists()
     }
 
     private fun await(condition: () -> Boolean) {

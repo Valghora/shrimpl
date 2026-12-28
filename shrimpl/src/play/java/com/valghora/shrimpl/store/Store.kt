@@ -18,13 +18,10 @@ object Store : StoreFeatures {
     override val installHelp: InstallHelp? = null
     override val beforeMoving: Int? = null
 
-    override fun parts(context: Context, settings: AppSettings) = StoreParts()
+    override fun parts(context: Context, settings: AppSettings, hasApps: () -> Boolean, onNewKey: () -> Unit) = StoreParts()
 
     @Composable
     override fun InstallSettings(messages: MessageState) = Unit
-
-    @Composable
-    override fun SigningSettings(messages: MessageState) = Unit
 
     @Composable
     override fun AboutItems(onChangelog: () -> Unit) = VersionOnly(onChangelog)
