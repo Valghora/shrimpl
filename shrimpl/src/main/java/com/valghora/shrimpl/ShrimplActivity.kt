@@ -121,6 +121,8 @@ class ShrimplActivity : ComponentActivity() {
     private fun handlePageIntent(intent: Intent) {
         when (intent.action) {
             ACTION_SHOW_UPDATES -> pages.trySend(SettingsKey)
+            // R16.9: the notification's Reopen. Another app can ask for it too, which opens only what the user had open.
+            ACTION_REOPEN -> container.windowsWatch.reopen(this)
             ACTION_OPEN_SCREEN -> {
                 val token = intent.getStringExtra(EXTRA_SCREEN) ?: return
                 container.appScreens.take(token)?.let { appId -> pages.trySend(EditKey(appId, request = token)) }
@@ -167,6 +169,9 @@ class ShrimplActivity : ComponentActivity() {
     companion object {
         /** The update notification opens Settings (R14.5). */
         const val ACTION_SHOW_UPDATES = "com.valghora.shrimpl.action.SHOW_UPDATES"
+
+        /** Reopens the web apps that closed (R16.9). */
+        const val ACTION_REOPEN = "com.valghora.shrimpl.action.REOPEN"
 
         /** A web app opens the page that [EXTRA_SCREEN]'s token stands for (R11.11). */
         const val ACTION_OPEN_SCREEN = "com.valghora.shrimpl.action.OPEN_SCREEN"

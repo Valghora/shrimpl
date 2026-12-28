@@ -34,6 +34,10 @@ class SiteWindow : SiteActivity() {
 
     override fun site(): SiteSession? = (application as ShrimplApp).sites.session(intent)
 
+    override fun addressChanged(address: String) = (application as ShrimplApp).sites.moved(this, address)
+
+    override fun addressToOpen(): String? = intent.getStringExtra(SiteAddress.EXTRA_PAGE)
+
     override fun createTitleBar(): View = SiteTitleBar(this).also {
         titleBar = it
         it.name = session.profile.name

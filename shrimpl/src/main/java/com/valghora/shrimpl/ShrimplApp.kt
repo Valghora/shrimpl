@@ -31,6 +31,7 @@ import com.valghora.shrimpl.sites.SiteShortcuts
 import com.valghora.shrimpl.sites.SiteWindows
 import com.valghora.shrimpl.sites.SitesProcess
 import com.valghora.shrimpl.sites.WindowApps
+import com.valghora.shrimpl.sites.WindowsWatch
 import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.update.SelfUpdates
 import kotlinx.coroutines.CoroutineScope
@@ -70,6 +71,7 @@ class AppContainer(context: Context) {
     val installMethods: InstallMethods = parts.installMethods
     private val siteWindows = SiteWindows(context)
     val windowApps = WindowApps(context, store, siteWindows, SiteShortcuts(context), scope)
+    val windowsWatch = WindowsWatch(context, store, siteWindows, scope)
     val backends = Backends(parts.builder, SiteWindowBackend(siteWindows, Store.sitePermissions)) { appContext.getString(R.string.backend_missing) }
     val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup, onReplaced = windowApps::replaced)
     val discovery = SiteDiscovery(context, Store.brands, Store.searchesLocalNetwork)
@@ -165,6 +167,7 @@ class ShrimplApp : Application(), Configuration.Provider {
         if (getProcessName() == packageName + SitesProcess.NAME) sites.start()
         if (getProcessName() != packageName) return
         container.recoverWork()
+        container.windowsWatch.start(this)
         container.scheduleUpdateChecks()
         container.watchFilterLists()
     }

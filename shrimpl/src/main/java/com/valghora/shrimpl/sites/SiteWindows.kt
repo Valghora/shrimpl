@@ -19,10 +19,14 @@ class SiteWindows(context: Context) {
     private val context = context.applicationContext
     private val removed = RemovedSites(this.context)
 
-    /** Brings [record]'s window back, or opens one at the size the user chose; false for an app that has no window. */
-    fun open(from: Context, record: WebAppRecord): Boolean {
+    /**
+     * Brings [record]'s window back, or opens one at the size the user chose, at [page] if given; [another] opens one more.
+     * False for an app that has no window.
+     */
+    fun open(from: Context, record: WebAppRecord, page: String? = null, another: Boolean = false): Boolean {
         val address = record.siteAddress ?: return false
-        from.startActivity(address.intent(from), if (tasks(address).isEmpty()) options(from, record.profile.defaultWindowDp) else null)
+        val new = another || tasks(address).isEmpty()
+        from.startActivity(address.intent(from, another, page), if (new) options(from, record.profile.defaultWindowDp) else null)
         return true
     }
 

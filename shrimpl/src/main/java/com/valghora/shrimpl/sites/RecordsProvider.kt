@@ -28,6 +28,10 @@ class RecordsProvider : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         if (Binder.getCallingUid() != Process.myUid()) throw SecurityException("Shrimpl's own")
         val context = context ?: return null
+        if (method == METHOD_SHOWING) {
+            extras?.getBinder(KEY_PROCESS)?.let(context.container.windowsWatch::watch)
+            return null
+        }
         val record = context.container.store.records.value.firstOrNull { it.windowKey != null && it.windowKey == arg } ?: return null
         when (method) {
             METHOD_CHANGE -> {
@@ -77,6 +81,10 @@ class RecordsProvider : ContentProvider() {
         /** Answers with what opens the site's edit page, in [KEY_SCREEN]. */
         const val METHOD_EDIT = "edit"
         const val KEY_SCREEN = "screen"
+
+        /** Says that the process [KEY_PROCESS] is from has windows on the screen (R16.9); it needs no site. */
+        const val METHOD_SHOWING = "showing"
+        const val KEY_PROCESS = "process"
 
         fun authority(context: Context) = "${context.packageName}.records"
     }

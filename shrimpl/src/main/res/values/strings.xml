@@ -99,6 +99,16 @@
     <string name="remove_title">Remove %1$s?</string>
     <string name="remove_text">The app and its data will be completely removed from your device. Its shortcut will stop working.</string>
     <string name="removed_data_later">The data of %1$s will be deleted once your other web apps are closed</string>
+    <!-- Web apps whose windows closed without the user closing them (R16.9). %1$s is their names. -->
+    <string name="closed_channel">Closed web apps</string>
+    <string name="closed_title">Web apps closed unexpectedly</string>
+    <string name="closed_update_title">Web apps closed for an update</string>
+    <string name="closed_unexpectedly">%1$s closed unexpectedly</string>
+    <string name="closed_again">%1$s closed unexpectedly again. Open them one at a time to find the one that causes this.</string>
+    <string name="closed_again_one">%1$s closed unexpectedly again</string>
+    <string name="closed_for_update">%1$s closed for an update</string>
+    <string name="closed_more">%1$d more</string>
+    <string name="action_reopen">Reopen</string>
     <!-- What a shortcut says when it is selected and what it opened is gone (R16.8). -->
     <string name="shortcut_removed">%1$s was removed from Shrimpl</string>
     <string name="shortcut_replaced">%1$s is a native app now. Open it from your apps.</string>

@@ -17,6 +17,7 @@ import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.HomeLayout
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.InstalledApp
+import com.valghora.shrimpl.sites.ClosedApps
 import com.valghora.shrimpl.testing.TestMode
 import com.valghora.shrimpl.ui.common.AppState
 import com.valghora.shrimpl.ui.common.AppMessage
@@ -185,6 +186,13 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             else container.removeWindowApp(record) { messages.show(dataLater(it)) }
         }
     }
+
+    /** Web apps that closed without the user closing them, until that was answered (R16.9). */
+    val closed: StateFlow<ClosedApps?> = container.windowsWatch.offer
+
+    fun reopen(from: Context) = container.windowsWatch.reopen(from)
+
+    fun dismissClosed() = container.windowsWatch.dismiss()
 
     /** Opens [record]'s app from the screen [from]. */
     fun open(from: Context, record: WebAppRecord) {

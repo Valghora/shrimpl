@@ -6,6 +6,7 @@
 
 - Create web apps that open in their own window without installing an app.
 - Change an app between a native app and a web app at the top of its General settings. <!-- standard -->
+- Reopen web apps that a crash or an update closed.
 - Open all of an app's settings in Shrimpl with All settings in the app. Update your apps to get this.
 - Back up and restore the settings of one app or several with the button at the top of Shrimpl's Settings and of an app's edit page.
 - Back up and restore Shrimpl's own settings with the same button.

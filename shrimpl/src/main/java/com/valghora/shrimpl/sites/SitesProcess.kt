@@ -3,11 +3,14 @@ package com.valghora.shrimpl.sites
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
+import android.os.Binder
 import android.os.Bundle
+import android.os.Process
 import android.util.Log
 import android.webkit.WebView
 import com.google.android.material.color.DynamicColors
 import com.valghora.shrimpl.core.PageTimers
+import com.valghora.shrimpl.core.windows.OpenWindow
 import com.valghora.shrimpl.data.FilterListStore
 import com.valghora.shrimpl.data.WebAppStore
 import com.valghora.shrimpl.runtime.AskedPermissions
@@ -17,6 +20,7 @@ import com.valghora.shrimpl.runtime.SharedBySites
 import com.valghora.shrimpl.runtime.SiteData
 import com.valghora.shrimpl.runtime.SiteSession
 import com.valghora.shrimpl.runtime.sitePrefs
+import java.util.concurrent.Executors
 
 /**
  * The process that all site windows run in (docs/SHRIMPL_SPEC.md R16.3), apart from Shrimpl's own, so that a site which
@@ -37,6 +41,15 @@ class SitesProcess(private val app: Application) {
 
     /** Windows that Android has made and not destroyed. */
     private var windows = 0
+
+    /** The windows on the screen, and what page each window is at (R16.9). */
+    private val shown = mutableSetOf<Activity>()
+    private val pages = mutableMapOf<Activity, String>()
+
+    /** Stands for this process at Shrimpl's main one, which learns through it that this one ended. */
+    private val token = Binder()
+    private val log = OpenWindowsLog(app)
+    private val writing = Executors.newSingleThreadExecutor()
 
     /** The first thing the process does. */
     fun start() {
@@ -76,6 +89,24 @@ class SitesProcess(private val app: Application) {
         return SiteData.remove(app, key)
     }
 
+    /** The page of [window] is at [address] now. */
+    fun moved(window: Activity, address: String) {
+        pages[window] = address
+        if (window in shown) writeDown()
+    }
+
+    /** Writes down what is on the screen, off the main thread and in order. */
+    private fun writeDown() {
+        val now = shown.mapNotNull { window -> SiteAddress.of(window.intent)?.let { OpenWindow(it.appId, it.key, pages[window]) } }
+        writing.execute { log.write(now) }
+    }
+
+    /** Ends the process, which has no window left, once that is written down: it isn't a crash. */
+    fun end() {
+        writing.submit {}.get()
+        Process.killProcess(Process.myPid())
+    }
+
     /** Whether no window is left, so that the process can end without anyone noticing. */
     val idle: Boolean get() = windows == 0
 
@@ -86,12 +117,22 @@ class SitesProcess(private val app: Application) {
 
         override fun onActivityDestroyed(activity: Activity) {
             windows--
+            pages -= activity
         }
 
-        override fun onActivityStarted(activity: Activity) = Unit
+        override fun onActivityStarted(activity: Activity) {
+            if (shown.isEmpty()) writing.execute { RecordLink.showing(app, token) }
+            shown += activity
+            writeDown()
+        }
+
+        override fun onActivityStopped(activity: Activity) {
+            shown -= activity
+            writeDown()
+        }
+
         override fun onActivityResumed(activity: Activity) = Unit
         override fun onActivityPaused(activity: Activity) = Unit
-        override fun onActivityStopped(activity: Activity) = Unit
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
     }
 

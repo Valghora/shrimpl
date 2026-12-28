@@ -2,6 +2,7 @@ package com.valghora.shrimpl.sites
 
 import android.app.ActivityManager
 import android.content.Context
+import android.os.Process
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -15,6 +16,7 @@ import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
+import com.valghora.shrimpl.core.windows.ClosedWindows
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -108,6 +110,33 @@ class SitesProcessTest {
 
         assertTrue(remove(other))
         assertEquals(emptyList<String>(), RemovedSites(context).keys())
+    }
+
+    /** R16.9: the main process learns of the end of the other one by itself, and Reopen brings the window back. */
+    @Test
+    fun aWindowWhoseProcessEndedIsOfferedAndReopened() {
+        val app = webApp("Crash")
+        open(app)
+        answer("Crash", "Don't allow")
+        val watch = container.windowsWatch
+        watch.dismiss()
+        killWindows()
+        await("the offer") { watch.offer.value?.apps?.map { it.appId } == listOf(app.appId) }
+        assertEquals(ClosedWindows.Why.UNEXPECTED, watch.offer.value?.why)
+
+        ActivityScenario.launch(ShrimplActivity::class.java).onActivity { watch.reopen(it) }
+        await("the window to come back") { processRuns() && hasWindow(app) && OpenWindowsLog(context).processes().isNotEmpty() }
+        assertEquals(null, watch.offer.value)
+        killWindows()
+        await("the second offer") { watch.offer.value?.why == ClosedWindows.Why.AGAIN }
+        watch.dismiss()
+    }
+
+    /** As a crash does: Android only sees a signal. */
+    private fun killWindows() {
+        await("the window to be written down") { OpenWindowsLog(context).processes().isNotEmpty() }
+        context.getSystemService(ActivityManager::class.java).runningAppProcesses
+            .filter { it.processName == context.packageName + SitesProcess.NAME }.forEach { Process.killProcess(it.pid) }
     }
 
     private fun await(what: String, condition: () -> Boolean) {

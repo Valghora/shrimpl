@@ -1439,6 +1439,17 @@ app" and an installed one a "native app".
 - R16.8 An app has a shortcut where the launcher takes them, with its icon and name, which follow the record. Android asks the user, and
   Shrimpl never hears of a no: at the end of creating the app (R3.4), once it was changed to open in a window (R2.3), and with
   Add shortcut in its menu. Android lets no app take a shortcut away, so that of a removed app stays and says so.
+- R16.9 All windows run in one process, so a crash of it, or an update of WebView, closes them at once. Shrimpl then offers to
+  reopen those that were on the screen, each where its page was; others are still in Recents. It never does so by itself, as
+  the site that caused a crash could do it again.
+  - The process writes down its windows on the screen (`OpenWindowsLog`). Shrimpl's main process learns at once that it ended, or
+    when it next starts, and Android says why. Force stop, or anything else the user did, offers nothing, nor does what was
+    open before the device started anew.
+  - The offer is a notice, first in My Apps: "<names> closed unexpectedly", or "<names> closed for an update", with Dismiss and Reopen.
+    It names three apps and how many more there are. While no window of Shrimpl's shows, a notification says the same, "Web apps closed
+    unexpectedly" or "Web apps closed for an update" over the names, with Reopen, if Shrimpl may notify; it doesn't ask for that.
+  - When they close within two minutes of being reopened, a Caution notice says "<names> closed unexpectedly again. Open them one
+    at a time to find the one that causes this.", with only Dismiss. The advice is left out for one app alone.
 
 ## Known limitations
 

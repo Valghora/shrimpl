@@ -36,7 +36,7 @@ class SiteDataProvider : ContentProvider() {
         } else {
             val end = System.currentTimeMillis() + CLOSING_MS
             while (System.currentTimeMillis() < end) {
-                if (onMain { it.idle }) Process.killProcess(Process.myPid())
+                onMain { if (it.idle) it.end() }
                 Thread.sleep(LOOK_AGAIN_MS)
             }
         }

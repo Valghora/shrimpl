@@ -106,10 +106,13 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.profile.resolvedIconForeground
 import com.valghora.shrimpl.core.records.WebAppRecord
+import com.valghora.shrimpl.core.windows.ClosedWindows
 import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.HomeLayout
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.InstalledApp
+import com.valghora.shrimpl.sites.ClosedApps
+import com.valghora.shrimpl.sites.ClosedWindowsNotification
 import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
 import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.LocalPageRoom
@@ -193,6 +196,8 @@ fun HomeScreen(
     val keyNotice = rememberNoticePresence(otherKey.takeIf { !keyNoticeDismissed.containsAll(it) })
     // R14.4: a newer Shrimpl release, until dismissed.
     val updateNotice = rememberNoticePresence(updates.notice)
+    val closed by model.closed.collectAsStateWithLifecycle()
+    val closedNotice = rememberNoticePresence(closed)
     val toFix = apps.toFix
     var confirmUpdateAll by rememberSaveable { mutableStateOf(false) }
     val takesShortcuts by model.takesShortcuts.collectAsStateWithLifecycle()
@@ -272,6 +277,18 @@ fun HomeScreen(
                     )
                 }
             }
+            // R16.9: web apps that closed come before all else.
+            val closedCard: @Composable (Modifier) -> Unit = { modifier ->
+                closedNotice.shown?.let { shown ->
+                    NoticeCard(
+                        Notice(if (shown.why == ClosedWindows.Why.AGAIN) Notice.Kind.CAUTION else Notice.Kind.INFO, closedText(shown)),
+                        closedNotice,
+                        onDismiss = model::dismissClosed,
+                        modifier = modifier,
+                        action = if (shown.why == ClosedWindows.Why.AGAIN) null else stringResource(R.string.action_reopen) to { model.reopen(context) },
+                    )
+                }
+            }
             if (records.isEmpty()) {
                 HomeEmptyState(inPane, padding) { updateCard(Modifier.padding(horizontal = 16.dp, vertical = NOTICE_MARGIN)) }
             } else if (apps.ready) {
@@ -286,18 +303,24 @@ fun HomeScreen(
                     tiles = tiles,
                     present = present,
                     absent = absent,
-                    notice = if (updateNotice.shown != null) UPDATE_NOTICE else OTHER_KEY_NOTICE.takeIf { keyNotice.shown != null },
+                    notice = if (closedNotice.shown != null) CLOSED_NOTICE else if (updateNotice.shown != null) UPDATE_NOTICE else OTHER_KEY_NOTICE.takeIf { keyNotice.shown != null },
                     notices = { spacing ->
+                        if (closedNotice.shown != null) {
+                            item(key = CLOSED_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = CLOSED_NOTICE) {
+                                closedCard(Modifier.padding(spacing).padding(top = NOTICE_MARGIN - LIST_TOP, bottom = NOTICE_MARGIN))
+                            }
+                        }
                         if (updateNotice.shown != null) {
                             item(key = UPDATE_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = UPDATE_NOTICE) {
-                                updateCard(Modifier.padding(spacing).padding(top = NOTICE_MARGIN - LIST_TOP, bottom = NOTICE_MARGIN))
+                                // The space under the other notice is over this one too, until that one leaves.
+                                val over by animateDpAsState(if (closedNotice.holds) 0.dp else NOTICE_MARGIN - LIST_TOP)
+                                updateCard(Modifier.padding(spacing).padding(top = over, bottom = NOTICE_MARGIN))
                             }
                         }
                         // R11.6, R11.7: apps from a previous install, signed with a key Shrimpl no longer has.
                         if (keyNotice.shown != null) {
                             item(key = OTHER_KEY_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = OTHER_KEY_NOTICE) {
-                                // The space under the other notice is over this one too, until that one leaves.
-                                val over by animateDpAsState(if (updateNotice.holds) 0.dp else NOTICE_MARGIN - LIST_TOP)
+                                val over by animateDpAsState(if (closedNotice.holds || updateNotice.holds) 0.dp else NOTICE_MARGIN - LIST_TOP)
                                 NoticeCard(
                                     Notice(Notice.Kind.CAUTION, stringResource(R.string.other_key_notice)),
                                     keyNotice,
@@ -839,6 +862,18 @@ private val LIST_TOP = 8.dp
 /** The space over and under a notice. */
 private val NOTICE_MARGIN = 12.dp
 
+/** What the notice of [closed] web apps says (R16.9). */
+@Composable
+private fun closedText(closed: ClosedApps): String {
+    val text = when (closed.why) {
+        ClosedWindows.Why.UNEXPECTED -> R.string.closed_unexpectedly
+        ClosedWindows.Why.AGAIN -> if (closed.apps.size > 1) R.string.closed_again else R.string.closed_again_one
+        ClosedWindows.Why.UPDATE -> R.string.closed_for_update
+    }
+    return stringResource(text, ClosedWindowsNotification.namesOf(LocalContext.current, closed.apps))
+}
+
+private const val CLOSED_NOTICE = "closed-notice"
 private const val OTHER_KEY_NOTICE = "other-key-notice"
 private const val UPDATE_NOTICE = "update-notice"
 private const val NOT_INSTALLED_LABEL = "not-installed-label"

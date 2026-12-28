@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.os.Bundle
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
 import android.os.RemoteException
 import android.util.Log
@@ -49,12 +50,17 @@ class RecordLink(private val context: Context, private val address: SiteAddress,
             call(context, RecordsProvider.METHOD_REFUSE, address, Bundle().apply { putStringArray(RecordsProvider.KEY_PERMISSIONS, permissions.toTypedArray()) })
         }
 
+        /** Tells Shrimpl's main process that this one, for which [token] stands, has windows on the screen (R16.9). */
+        fun showing(context: Context, token: IBinder) {
+            call(context, RecordsProvider.METHOD_SHOWING, null, Bundle().apply { putBinder(RecordsProvider.KEY_PROCESS, token) })
+        }
+
         private val answers = Executors.newSingleThreadExecutor()
 
         // Invariant: an unstable client, as Android ends this process and all of its windows with Shrimpl's main one while it
         // holds a stable one there (R16.3).
-        private fun call(context: Context, method: String, address: SiteAddress, extras: Bundle? = null): Bundle? = try {
-            context.contentResolver.acquireUnstableContentProviderClient(RecordsProvider.authority(context))?.use { it.call(method, address.key, extras) }
+        private fun call(context: Context, method: String, address: SiteAddress?, extras: Bundle? = null): Bundle? = try {
+            context.contentResolver.acquireUnstableContentProviderClient(RecordsProvider.authority(context))?.use { it.call(method, address?.key, extras) }
         } catch (e: RemoteException) {
             Log.w("Shrimpl", "Shrimpl ended during $method: ${e.message}")
             null
