@@ -18,7 +18,8 @@ import java.io.IOException
 class WebApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        session = sessionOf(this, loadProfile(this), loadBuilder(this))
+        builder = loadBuilder(this)
+        session = sessionOf(this, loadProfile(this), builder)
         // Without this, menus, dialogs and the App options panel use Material's baseline purple, not the
         // wallpaper colors Shrimpl and the header already use.
         DynamicColors.applyToActivitiesIfAvailable(this)
@@ -32,12 +33,19 @@ class WebApp : Application() {
         lateinit var session: SiteSession
             private set
 
+        /**
+         * The Shrimpl that built this app (T5.9), the only one it takes live settings and filter lists from; null when the
+         * APK doesn't name one, and then it takes them from none.
+         */
+        internal var builder: BuilderIdentity? = null
+            private set
+
         /** The site and its settings as they are now. */
         val profile: Profile get() = session.profile
 
         /** The app as the site of [profile]. */
         internal fun sessionOf(app: Context, profile: Profile, builder: BuilderIdentity?) =
-            SiteSession(app, profile, builder, InstalledApp(app, profile.appId))
+            SiteSession(app, profile, InstalledApp(app, profile.appId, builder))
 
         private fun loadBuilder(context: Context): BuilderIdentity? = try {
             context.assets.open(BUILDER_ASSET).bufferedReader().use { BuilderIdentity.decode(it.readText()) }

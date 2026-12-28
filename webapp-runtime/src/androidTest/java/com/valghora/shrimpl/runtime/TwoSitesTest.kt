@@ -9,9 +9,11 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.valghora.shrimpl.core.PageTimers
@@ -57,10 +59,9 @@ class TwoSitesTest {
         assertTrue("this WebView can't keep sites apart", ProfileStorage.supported)
         notifications.cancelAll()
         lists.mkdirs()
-        File(lists, "easylist.txt").writeText("! Title: test\n/banner.js\n")
-        File(lists, "easylist.version").writeText("1")
+        File(lists, "easylist.txt").writeText("! Title: test\n/banner.js\n/adwindow${"$"}popup\n")
         val asked = AskedPermissions(context.getSharedPreferences("asked", Context.MODE_PRIVATE))
-        val shared = SharedBySites(BlockLists(context), PageTimers(WebView::pauseTimers, WebView::resumeTimers), asked)
+        val shared = SharedBySites(BlockLists(lists), PageTimers(WebView::pauseTimers, WebView::resumeTimers), asked)
         // One site blocks ads, and the app keeps the local network from the other.
         TestSites.add(context, mail, profile("Mail", AdBlocking.ADS), shared)
         TestSites.add(context, chat, profile("Chat", AdBlocking.OFF), shared, refused = setOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
@@ -122,6 +123,14 @@ class TwoSitesTest {
         assertEquals("chat's service worker blocks nothing", "200 OK", fetchedByWorker(chat, "/banner.js"))
     }
 
+    /** T6.20: a window a page opens is an ad by its own site's settings, not the other's. */
+    @Test
+    fun anAdWindowOpensOnlyWhereTheSiteAllowsIt() {
+        val open = "const opened = window.open('/adwindow'); await new Promise(done => setTimeout(done, 1500)); window.__r = String(!opened || opened.closed);"
+        awaitUntil("mail to close it") { runAsync(mail, open) == "true" }
+        assertEquals("chat's window was closed", "false", runAsync(chat, open))
+    }
+
     /** The home network (T1.4): what the app keeps chat from, and mail not. */
     @Test
     fun aSiteKeptFromTheHomeNetworkAsksNothingThere() {
@@ -145,6 +154,79 @@ class TwoSitesTest {
         }
         assertEquals("mail's form may go there", 1, send(mail))
         assertEquals("chat's form went there", 0, send(chat))
+        awaitUntil("chat to be back at the page it had") { js(chat, "document.title") == "test" }
+        assertTrue("nothing says why", awaitText(context.getString(R.string.site_local_network_refused)))
+    }
+
+    /** T1.4: a link to the home network leaves the page where it is, and says that it can't open. */
+    @Test
+    fun aLinkToTheHomeNetworkSaysThatItCantOpen() {
+        bringToFront(chat)
+        js(chat, "window.__old = 1; const a = document.createElement('a'); a.href = '${pages.home}/x'; document.body.append(a); a.click(); 0")
+        assertTrue("nothing says why", awaitText(context.getString(R.string.site_local_network_refused)))
+        assertEquals("the page is gone", "1", js(chat, "window.__old"))
+    }
+
+    /** Files written for other apps (T6.4, T6.17) are in a folder of the site's own, which goes with everything else it left. */
+    @Test
+    fun whatARemovedSiteLeftIsGoneAndTheOthersStays() {
+        for (key in listOf(mail, chat)) {
+            File(TestSites.sessions.getValue(key).cacheFolder("camera").apply { mkdirs() }, "photo.jpg").writeText("photo")
+            TestSites.sessions.getValue(key).channel("site", "Site", NotificationManager.IMPORTANCE_DEFAULT)
+        }
+        assertNotEquals(TestSites.sessions.getValue(mail).cacheFolder("camera"), TestSites.sessions.getValue(chat).cacheFolder("camera"))
+        var removed = true
+        instrumentation.runOnMainSync { removed = SiteData.remove(context, mail) }
+        // WebView lets go of a profile only as its process ends; SitesProcessTest in Shrimpl sees it go then.
+        assertEquals("a profile in use was deleted", false, removed)
+        assertEquals("mail's files stay", false, TestSites.sessions.getValue(mail).cacheFolder("camera").exists())
+        assertEquals("mail's channels stay", null, notifications.getNotificationChannelGroup(mail))
+        assertTrue("chat's file is gone", File(TestSites.sessions.getValue(chat).cacheFolder("camera"), "photo.jpg").exists())
+        assertNotEquals("chat's channels are gone", null, notifications.getNotificationChannelGroup(chat))
+        instrumentation.runOnMainSync { removed = SiteData.remove(context, "never$run") }
+        assertTrue("a site that never opened has nothing to wait for", removed)
+    }
+
+    /** A window whose site is gone, such as one Android brings back, closes without a word (T1.4). */
+    @Test
+    fun aWindowOfASiteThatIsGoneCloses() {
+        val intent = TestSites.sessions.getValue(chat).host.windowIntent(another = true)
+        TestSites.sessions.remove(chat)
+        val before = windows().size
+        instrumentation.runOnMainSync { windows().first { TestSiteActivity.key(it) == chat }.finishAndRemoveTask() }
+        awaitUntil("the window to close") { windows().size == before - 1 }
+        val opened = CountDownLatch(1)
+        val monitor = ActivityLifecycleCallback { activity, stage -> if (stage == Stage.DESTROYED && activity is TestSiteActivity) opened.countDown() }
+        instrumentation.runOnMainSync { ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(monitor) }
+        context.startActivity(intent)
+        assertTrue("it stays open", opened.await(20, TimeUnit.SECONDS))
+        instrumentation.runOnMainSync { ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(monitor) }
+        assertEquals(before - 1, windows().size)
+    }
+
+    /** T1.4: another name or address, which no open window can take, opens the site's window again; the other's stays. */
+    @Test
+    fun aSiteWithAnotherAddressOpensAgainThere() {
+        js(chat, "window.__old = 1; 0")
+        val session = TestSites.sessions.getValue(mail)
+        (session.host as TestSite).changed = session.profile.copy(name = "Post", startUrl = "${pages.address}/other")
+        bringToFront(chat)
+        bringToFront(mail)
+        awaitUntil("mail at its new address") { js(mail, "location.pathname") == "/other" }
+        assertEquals("Post", session.profile.name)
+        assertEquals("chat's page is another", "1", js(chat, "window.__old"))
+    }
+
+    /** T6.7: a window whose page's process ends shows its page again, and the site beside it still works. */
+    @Test
+    fun aWindowThatLostItsPagesProcessComesBack() {
+        bringToFront(mail)
+        js(mail, "window.__old = 1; 0")
+        onWebView(mail) { it.loadUrl("chrome://crash") }
+        awaitUntil("mail's page again") { js(mail, "window.__old === undefined && document.title === 'test'") == "true" }
+        bringToFront(chat)
+        awaitUntil("chat's page") { js(chat, "document.title") == "test" }
+        assertEquals("a window is missing", 2, windows().size)
     }
 
     /** What the user sets in one site's window (T6.1) stays that site's, also in its next window. */
@@ -278,6 +360,18 @@ class TwoSitesTest {
         // Read without a timer of the page's: they are what one test stops.
         awaitUntil("$key's script to finish: $body") { js(key, "window.__r !== undefined") == "true" }
         return js(key, "window.__r").orEmpty()
+    }
+
+    /** Waits for [text] in the window in front. */
+    private fun awaitText(text: String): Boolean {
+        fun View.shows(): Boolean = this is TextView && isShown && this.text.toString() == text ||
+            this is ViewGroup && (0 until childCount).any { getChildAt(it).shows() }
+        awaitUntil("\"$text\"") {
+            var found = false
+            instrumentation.runOnMainSync { found = windows().any { it.window.decorView.shows() } }
+            found
+        }
+        return true
     }
 
     private fun awaitUntil(what: String, condition: () -> Boolean) {

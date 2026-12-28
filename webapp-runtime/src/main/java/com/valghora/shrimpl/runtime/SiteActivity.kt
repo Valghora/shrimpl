@@ -131,10 +131,20 @@ import kotlin.math.roundToInt
  */
 abstract class SiteActivity : AppCompatActivity() {
 
-    /** The site this window shows. Asked for first in [onCreate], once Android has given the window its intent, and the same from then on. */
-    // Invariant: no field here is set from it, as Android makes the activity before the subclass can answer (TwoSitesTest).
-    protected abstract val session: SiteSession
+    /** The site this window shows, from the intent Android gave it; null when the site is gone, and the window closes. */
+    protected abstract fun site(): SiteSession?
+
+    /** What [site] answered as the window opened. */
+    // Invariant: nothing uses it before onCreate, or where [closed] says there is none.
+    protected lateinit var session: SiteSession
+        private set
     private val profile get() = session.profile
+
+    /** There was no site to show, so the window never had anything in it. */
+    protected val closed: Boolean get() = !::session.isInitialized
+
+    /** The site as this window shows it, apart from the live settings, which it takes at once. */
+    private lateinit var shownAs: Profile
 
     // ----- What the app adds to its windows -----
 
@@ -149,6 +159,13 @@ abstract class SiteActivity : AppCompatActivity() {
      * (T3.2). The window calls it once, as it opens, and keeps the view as high as the bar.
      */
     protected open fun createTitleBar(): View? = null
+
+    /** The header has [color], which is [dark] or not, from now on: what [createTitleBar] made has to be readable on it. */
+    protected open fun headerChanged(color: Int, dark: Boolean) = Unit
+
+    /** How Recents shows the window, whose header has [color]: by the site's name (R7.2). */
+    protected open fun taskDescription(color: Int): ActivityManager.TaskDescription =
+        ActivityManager.TaskDescription.Builder().setLabel(profile.name).setPrimaryColor(color).setBackgroundColor(color).build()
 
     /** The page is now at [address], also when it moved there without a load. */
     protected open fun addressChanged(address: String) = Unit
@@ -295,16 +312,18 @@ abstract class SiteActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        session = site() ?: return finishAndRemoveTask()
+        shownAs = profile
         prefs = SessionPrefs(this, session.name)
         pageHost = session.startHost
         // T5.7: page text starts at the system font size (accessibility skill), not a fixed 100 %.
         controller = DesktopSessionController(prefs, prefs, profile.sessionConfig(), fontScalePercent(), optionStore = prefs)
         // T5.8: a new build carries the settings Shrimpl has now, which include the panel's choices.
         controller.startBuild(session.host.build)
-        optionsSender = AppOptionsSender(session)
+        settingsLink = session.host.settingsLink(session)
         appOptions = AppOptions(this, OptionsHost())
         // T6.19, T6.21: what App options changed in this build holds until Shrimpl's answer replaces it.
-        session.takeLiveSettings(LiveSettings.of(prefs.liveChoices.applyTo(profile)))
+        session.takeSettings(LiveSettings.of(prefs.liveChoices.applyTo(profile)))
         controller.pauseOnPowerSave(profile.pauseOnPowerSave)
         controller.runWithScreenOff(profile.sessionConfig().runWithScreenOff)
         session.adBlocker.start()
@@ -404,9 +423,9 @@ abstract class SiteActivity : AppCompatActivity() {
     /** The user came to this window, maybe from this app's settings in Shrimpl, whose window can be beside it (T5.9). */
     override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
         super.onTopResumedActivityChanged(isTopResumedActivity)
-        if (!isTopResumedActivity) return
-        optionsSender.fetch(::applyAnswer)
-        optionsSender.findShrimpl { installed ->
+        if (!isTopResumedActivity || closed) return
+        settingsLink.fetch(::applyAnswer)
+        settingsLink.findShrimpl { installed ->
             if (installed == shrimplInstalled) return@findShrimpl
             shrimplInstalled = installed
             optionsPanel?.refresh()
@@ -425,7 +444,8 @@ abstract class SiteActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        if (webViewAlive) {
+        // With another start address the window opens there.
+        if (webViewAlive && profile.startUrl == shownAs.startUrl) {
             val state = Bundle()
             webView.saveState(state)
             outState.putBundle(STATE_WEBVIEW, state)
@@ -458,6 +478,7 @@ abstract class SiteActivity : AppCompatActivity() {
 
     /** Every WebView is removed from its parent and destroyed (T6.9); pending page requests are turned down. */
     override fun onDestroy() {
+        if (closed) return super.onDestroy()
         session.adBlocker.forget(hidingListener)
         contextPopup?.dismiss()
         workspaceMonitor.unregister()
@@ -466,7 +487,7 @@ abstract class SiteActivity : AppCompatActivity() {
         // The panel's dismiss listener runs after this, once the sender has stopped, so its changes go now.
         sendOptionChanges()
         optionsPanel?.dismiss()
-        optionsSender.shutdown() // a change already sent still reaches Shrimpl
+        settingsLink.shutdown() // a change already sent still reaches Shrimpl
         pendingPermissionRequest?.deny()
         pendingPermissionRequest = null
         fileChooserCallback?.onReceiveValue(null)
@@ -598,14 +619,8 @@ abstract class SiteActivity : AppCompatActivity() {
             isAppearanceLightNavigationBars = !isDark(bottom)
         }
 
-        // R7.2: the task's label is the profile's name.
-        setTaskDescription(
-            ActivityManager.TaskDescription.Builder()
-                .setLabel(profile.name)
-                .setPrimaryColor(color)
-                .setBackgroundColor(color)
-                .build(),
-        )
+        setTaskDescription(taskDescription(color))
+        headerChanged(color, dark)
     }
 
     // ----- WebView setup (T5, T6) -----
@@ -764,7 +779,7 @@ abstract class SiteActivity : AppCompatActivity() {
     private fun routeMainFrame(url: String): Boolean {
         if (applyStoreRedirectFallback(url)) return true
         return when (controller.classify(url)) {
-            UrlClass.INTERNAL, UrlClass.OAUTH, UrlClass.PASSTHROUGH -> false
+            UrlClass.INTERNAL, UrlClass.OAUTH, UrlClass.PASSTHROUGH -> refuses(url)
             UrlClass.EXTERNAL -> {
                 openExternal(url)
                 true
@@ -775,6 +790,31 @@ abstract class SiteActivity : AppCompatActivity() {
             }
             UrlClass.BLOCKED -> true
         }
+    }
+
+    /** Whether the page at [url] is on a local network the app keeps from this site (T1.4), which a message says then. */
+    private fun refuses(url: String): Boolean {
+        if (session.mayReach(url.toUri())) return false
+        tellRefused(url)
+        return true
+    }
+
+    private fun tellRefused(url: String) =
+        tell(AppMessage(getString(R.string.site_local_network_refused), MessageTone.ERROR, R.string.site_menu_open_link) { openExternal(url) })
+
+    /** When the window last went back from a refused page by itself. */
+    private var leftRefusedAt = 0L
+
+    /**
+     * Goes back from the page at [url], which was refused only once it had taken the place of the one before: WebView asks
+     * nobody before it opens a page with a form's POST, and learns by itself that a public name leads to the local network.
+     * Not twice in a row, or a page that opens it as it loads would never come to rest.
+     */
+    private fun leaveRefused(url: String) {
+        tellRefused(url)
+        val now = SystemClock.elapsedRealtime()
+        if (webView.canGoBack() && now - leftRefusedAt > REFUSED_AGAIN_MS) webView.goBack()
+        leftRefusedAt = now
     }
 
     private fun applyStoreRedirectFallback(url: String): Boolean {
@@ -884,12 +924,15 @@ abstract class SiteActivity : AppCompatActivity() {
         override fun onPageFinished(view: WebView, url: String?) {
             loadingBar.finished()
             pullLayout.isRefreshing = false
+            // The empty answer in place of a page that may not open.
+            if (url != null && !session.mayReach(url.toUri())) leaveRefused(url)
             offerOptionsHint()
         }
 
         /** The site is on the local network, which Android 17 keeps from an app without its permission (T6.24). */
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame && LOCAL_NETWORK_ERROR in error.description) askForLocalNetwork(request.url)
+            if (!request.isForMainFrame || LOCAL_NETWORK_ERROR !in error.description) return
+            if (session.mayUseLocalNetwork) askForLocalNetwork(request.url) else view.post { if (webViewAlive) leaveRefused(request.url.toString()) }
         }
 
         /** The page the window is opening may ask about its certificate (T6.25); what a page loads may not. */
@@ -926,6 +969,10 @@ abstract class SiteActivity : AppCompatActivity() {
             }
             decided = true
             val urlClass = controller.classify(url)
+            if ((urlClass == UrlClass.INTERNAL || urlClass == UrlClass.OAUTH) && refuses(url)) {
+                destroyLater()
+                return true
+            }
             return when {
                 urlClass == UrlClass.EXTERNAL -> {
                     openExternal(url)
@@ -954,7 +1001,7 @@ abstract class SiteActivity : AppCompatActivity() {
         }
 
         private fun routePopupNavigation(url: String): Boolean = when (controller.classify(url)) {
-            UrlClass.INTERNAL, UrlClass.OAUTH, UrlClass.PASSTHROUGH -> false
+            UrlClass.INTERNAL, UrlClass.OAUTH, UrlClass.PASSTHROUGH -> refuses(url)
             UrlClass.EXTERNAL -> {
                 // T6.20: a popup that turns into an ad later (a redirect, a popunder) closes then.
                 if (session.adBlocker.blocksPopup(url, controller, pageHost)) dismiss() else openExternal(url)
@@ -1931,7 +1978,7 @@ abstract class SiteActivity : AppCompatActivity() {
 
     /** The window was hidden since the last onStart, so the page gets the wake events when it shows (T8.4). */
     private var hiddenSinceStop = false
-    private lateinit var optionsSender: AppOptionsSender
+    private lateinit var settingsLink: SettingsLink
 
     /** What App options changed, sent to Shrimpl once it closes (T5.8) or opens a page there. */
     private var unsent = LiveChanges()
@@ -1975,7 +2022,7 @@ abstract class SiteActivity : AppCompatActivity() {
         override fun openShrimpl() {
             // What Shrimpl shows has the settings as they are here.
             sendOptionChanges()
-            optionsSender.editScreen { screen ->
+            settingsLink.editScreen { screen ->
                 if (!isDestroyed && !openScreen(screen)) tell(AppMessage(getString(R.string.site_option_all_settings_failed), MessageTone.ERROR))
             }
         }
@@ -2002,7 +2049,7 @@ abstract class SiteActivity : AppCompatActivity() {
     private fun changeLiveSettings(changes: LiveChanges) {
         val before = profile
         prefs.liveChoices += changes
-        session.takeLiveSettings(LiveSettings.of(changes.applyTo(before)))
+        session.takeSettings(LiveSettings.of(changes.applyTo(before)))
         val lists = profile.adBlocking != before.adBlocking || profile.hideAppBanners != before.hideAppBanners
         if (lists) session.adBlocker.start()
         applyLiveSettings(before)
@@ -2029,7 +2076,7 @@ abstract class SiteActivity : AppCompatActivity() {
     private fun changeHiddenElements(list: List<HiddenElement>) {
         val changes = LiveChanges(hiddenElements = list)
         changeLiveSettings(changes)
-        optionsSender.send(changes)
+        settingsLink.send(changes)
         optionsPanel?.refresh()
     }
 
@@ -2111,21 +2158,25 @@ abstract class SiteActivity : AppCompatActivity() {
      */
     private fun sendOptionChanges() {
         if (unsent == LiveChanges()) return
-        optionsSender.send(unsent)
+        settingsLink.send(unsent)
         unsent = LiveChanges()
     }
 
     /**
      * Takes the live settings Shrimpl has now (T5.9). They already hold what App options chose
-     * (docs/SHRIMPL_SPEC.md R11.9), so its own choices give way to them, except any not sent yet.
+     * (docs/SHRIMPL_SPEC.md R11.9), so its own choices give way to them, except any not sent yet. What a window can't
+     * change while it is open, such as the site's name or address, it opens again for.
      */
-    private fun applyAnswer(answer: AppOptionsSender.Answer) {
+    private fun applyAnswer(answer: SettingsLink.Answer) {
         if (!webViewAlive) return
         val before = profile
-        session.takeLiveSettings(LiveSettings.of(unsent.applyTo(answer.settings.applyTo(before))))
+        val site = answer.site ?: before
+        session.takeSettings(LiveSettings.of(unsent.applyTo(answer.settings.applyTo(site))), site)
         prefs.liveChoices = unsent
+        // Another window of the site may have taken them first, so not compared with what the site was just now.
+        if (LiveSettings.of(profile).applyTo(shownAs) != profile) return recreate()
         applyLiveSettings(before)
-        session.adBlocker.update(answer.authority, answer.listVersions)
+        session.adBlocker.update(answer.copyLists)
         optionsPanel?.refresh()
     }
 
@@ -2202,6 +2253,7 @@ abstract class SiteActivity : AppCompatActivity() {
         /** How WebView names a load Android stopped for want of the local network permission (docs/BUILD_NOTES.md). */
         const val LOCAL_NETWORK_ERROR = "ERR_LOCAL_NETWORK_PERMISSION_MISSING"
         const val HTTPS_PORT = 443
+        const val REFUSED_AGAIN_MS = 5_000L
 
         /** Where camera photos and videos for file inputs go, in the cache (res/xml/shared_files.xml). */
         const val CAMERA_DIR = "camera"

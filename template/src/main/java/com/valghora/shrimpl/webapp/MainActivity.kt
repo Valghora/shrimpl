@@ -13,7 +13,7 @@ import com.valghora.shrimpl.runtime.SiteSession
  * connected (T8.5), and opened at App options by the launcher shortcut (T5.8).
  */
 class MainActivity : SiteActivity() {
-    override val session: SiteSession = WebApp.session
+    override fun site(): SiteSession = WebApp.session
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

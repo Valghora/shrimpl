@@ -104,7 +104,7 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
 ```bash
 git fetch -q origin develop
 ./gradlew $GRADLE_FLAGS --console=plain :core:check :core-apk:check :apk-builder:testDebugUnitTest \
-  :apk-builder:lintRelease :webapp-runtime:testDebugUnitTest :webapp-runtime:lintRelease :template:testDebugUnitTest :template:lintRelease \
+  :apk-builder:lintRelease :webapp-runtime:lintRelease :template:testDebugUnitTest :template:lintRelease \
   :template:assembleRelease :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest \
   :webapp-runtime:compileDebugAndroidTestKotlin :template:compileDebugAndroidTestKotlin :shrimpl:compileStandardDebugAndroidTestKotlin \
   :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug \

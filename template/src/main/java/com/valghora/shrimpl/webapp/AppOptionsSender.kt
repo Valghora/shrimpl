@@ -1,4 +1,4 @@
-package com.valghora.shrimpl.runtime
+package com.valghora.shrimpl.webapp
 
 import android.app.PendingIntent
 import android.content.Intent
@@ -17,23 +17,26 @@ import com.valghora.shrimpl.core.records.AppOptionsSync
 import com.valghora.shrimpl.core.records.BuilderIdentity
 import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.core.records.LiveSettings
+import com.valghora.shrimpl.runtime.SettingsLink
+import com.valghora.shrimpl.runtime.SiteSession
 import java.util.concurrent.Executors
 
 /**
  * The app's link to the Shrimpl that built it: tells it what the App options panel changed
  * (docs/TEMPLATE_SPEC.md T5.8), so the app's edit page in Shrimpl shows it (docs/SHRIMPL_SPEC.md R11.9),
  * asks it for the live settings saved there (T5.9, R11.10), and opens its settings of this app (R11.11).
- * It talks only to the provider of the Shrimpl named in [SiteSession.builder], checked by package and signing
+ * It talks only to the provider of [builder], the Shrimpl named in the APK, checked by package and signing
  * certificate, since any app can declare the same action; Shrimpl in turn checks the caller against its
- * own records. Without Shrimpl the choice still holds in the app until its next build.
+ * own records. Without Shrimpl the choice still holds in the app until its next build; so it does in an APK that names no
+ * builder, which talks to none.
  */
-class AppOptionsSender(private val session: SiteSession) {
+class AppOptionsSender(private val session: SiteSession, private val builder: BuilderIdentity?, private val lists: CopiedLists) : SettingsLink {
     private val context = session.appContext
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
     /** Sends what the user changed in the app. Off the main thread, never failing. */
-    fun send(changes: LiveChanges) {
+    override fun send(changes: LiveChanges) {
         val extras = Bundle().apply {
             changes.userAgentMode?.let { putBoolean(AppOptionsSync.KEY_DESKTOP_SITE, it == UaMode.DESKTOP) }
             changes.darkMode?.let { putString(AppOptionsSync.KEY_DARK_MODE, it.name) }
@@ -51,13 +54,13 @@ class AppOptionsSender(private val session: SiteSession) {
      * Asks Shrimpl for this app's settings page (docs/SHRIMPL_SPEC.md R11.11), after any change sent before,
      * and hands it to [onScreen] on the main thread; null when Shrimpl has none for this app.
      */
-    fun editScreen(onScreen: (PendingIntent?) -> Unit) = io.execute {
+    override fun editScreen(onScreen: (PendingIntent?) -> Unit) = io.execute {
         val screen = builderAuthorities().firstNotNullOfOrNull { call(it, AppOptionsSync.METHOD_EDIT, null)?.getParcelable(AppOptionsSync.KEY_SCREEN, PendingIntent::class.java) }
         main.post { onScreen(screen) }
     }
 
     /** Whether the Shrimpl that built this app is installed, handed to [onAnswer] on the main thread. */
-    fun findShrimpl(onAnswer: (Boolean) -> Unit) = io.execute {
+    override fun findShrimpl(onAnswer: (Boolean) -> Unit) = io.execute {
         val installed = builderAuthorities().isNotEmpty()
         main.post { onAnswer(installed) }
     }
@@ -73,18 +76,18 @@ class AppOptionsSender(private val session: SiteSession) {
         null
     }
 
-    /** Shrimpl's answer to [fetch]: the live settings, who answered, and the versions of its lists (R15.3). */
-    class Answer(val settings: LiveSettings, val authority: String, val listVersions: Map<FilterList, Long>)
-
     /**
      * Asks the Shrimpl that built this app for its live settings (T5.9) and hands them to [onAnswer]
      * on the main thread; without an answer nothing happens. One thread for both directions, so a
      * change sent when the panel closed is saved before the settings are read back.
      */
-    fun fetch(onAnswer: (Answer) -> Unit) {
+    override fun fetch(onAnswer: (SettingsLink.Answer) -> Unit) {
         io.execute {
             val answer = builderAuthorities().firstNotNullOfOrNull { authority ->
-                call(authority, AppOptionsSync.METHOD_SETTINGS, null)?.let { bundle -> liveSettings(bundle)?.let { Answer(it, authority, listVersions(bundle)) } }
+                call(authority, AppOptionsSync.METHOD_SETTINGS, null)?.let { bundle ->
+                    val versions = listVersions(bundle)
+                    liveSettings(bundle)?.let { settings -> SettingsLink.Answer(settings, copyLists = { lists.copyNewer(it, authority, versions) }) }
+                }
             }
             if (answer != null) main.post { onAnswer(answer) }
         }
@@ -94,7 +97,7 @@ class AppOptionsSender(private val session: SiteSession) {
      * The authorities of the App options providers that belong to [builder] and are still signed with
      * its certificate; none when the app names no builder.
      */
-    fun builderAuthorities(builder: BuilderIdentity? = session.builder): List<String> {
+    fun builderAuthorities(builder: BuilderIdentity? = this.builder): List<String> {
         if (builder == null) return emptyList()
         val digest = builder.digest() ?: return emptyList()
         val pm = context.packageManager
@@ -133,7 +136,7 @@ class AppOptionsSender(private val session: SiteSession) {
         FilterList.entries.associateWith { answer.getLong(AppOptionsSync.KEY_LIST_VERSION + it.id, 0L) }
 
     /** Stops the sender's thread once the activity is gone. */
-    fun shutdown() = io.shutdown()
+    override fun shutdown() = io.shutdown()
 }
 
 /**

@@ -20,7 +20,6 @@ import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.PageTimers
 import com.valghora.shrimpl.core.PublicAddress
 import com.valghora.shrimpl.core.profile.Profile
-import com.valghora.shrimpl.core.records.BuilderIdentity
 import com.valghora.shrimpl.core.records.LiveSettings
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -58,6 +57,9 @@ interface SiteHost {
     /** What this site shares with the app's others. */
     val shared: SharedBySites
 
+    /** A window's link to the settings of [session], the site's own session (T5.9). */
+    fun settingsLink(session: SiteSession): SettingsLink
+
     /**
      * Brings the site's window back, or opens [another]. Android tells the intents of two sites apart
      * ([Intent.filterEquals]), so that a notification never opens another site's window.
@@ -89,11 +91,6 @@ class SiteSession(
     /** The application's context, which outlives every window. */
     val appContext: Context,
     profile: Profile,
-    /**
-     * The Shrimpl that built this app (T5.9), the only one it takes live settings and filter lists
-     * from; null when the APK doesn't name one, and then it takes them from none.
-     */
-    val builder: BuilderIdentity?,
     val host: SiteHost,
 ) {
     /** The site and its settings. Replaced on the main thread (T5.9) and read on WebView's network thread and the ad blocker's, so it is volatile. */
@@ -106,16 +103,16 @@ class SiteSession(
     /** What names the site's files in this app. */
     val name: String = host.key ?: profile.appId
 
-    /** The host of the site's start page, which no live setting changes. */
-    val startHost: String = profile.startUrl.toUri().host.orEmpty()
+    /** The host of the site's start page. */
+    val startHost: String get() = profile.startUrl.toUri().host.orEmpty()
 
-    /** Takes the live settings Shrimpl has now (T5.9); everything else stays as it is. */
-    fun takeLiveSettings(settings: LiveSettings) {
-        profile = settings.applyTo(profile)
+    /** Takes the live settings Shrimpl has now (T5.9), and with [site] everything else about it too. */
+    fun takeSettings(settings: LiveSettings, site: Profile = profile) {
+        profile = settings.applyTo(site)
     }
 
     /** The site's own folder called [folder] in the app's cache, which may not exist yet. */
-    fun cacheFolder(folder: String): File = File(appContext.cacheDir, folder).let { all -> host.key?.let { File(all, it) } ?: all }
+    fun cacheFolder(folder: String): File = host.key?.let { siteFolder(appContext, folder, it) } ?: File(appContext.cacheDir, folder)
 
     // ----- Requests -----
 
@@ -129,13 +126,16 @@ class SiteSession(
         return if (!request.isForMainFrame && adBlocker.blocks(request.url, controller, pageHost)) refusal() else null
     }
 
+    /** Whether the app lets the site reach a home network. */
+    val mayUseLocalNetwork: Boolean get() = host.mayUse(Manifest.permission.ACCESS_LOCAL_NETWORK)
+
     /**
      * Whether the site may ask [url] for something: not when its host is on a home network that the app keeps from the
      * site, unless the site itself is there. This stops ordinary requests, not a site that means to get around it: a
      * redirect, a public name that leads to a private address, a WebSocket and WebRTC all pass (T1.4).
      */
     fun mayReach(url: Uri): Boolean {
-        if (host.mayUse(Manifest.permission.ACCESS_LOCAL_NETWORK)) return true
+        if (mayUseLocalNetwork) return true
         val to = url.host.orEmpty()
         return to == startHost || !PublicAddress.isPrivateHost(to)
     }

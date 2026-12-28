@@ -88,6 +88,8 @@
     <string name="site_notification_not_saved">Couldn\'t be saved</string>
     <string name="site_channel_downloads">Downloads</string>
     <string name="site_link_no_app">No app can open this link</string>
+    <!-- Only in an app that shows several sites (TEMPLATE_SPEC T1.4); Shrimpl calls a site in a window of its own a web app. -->
+    <string name="site_local_network_refused">Web apps can\'t open pages on your local network</string>
 
     <!-- A page asks for a permission Android holds back (TEMPLATE_SPEC T6.5). %1$s is the page's host,
          %2$s (and %1$s in the "off" messages) the app's name. -->

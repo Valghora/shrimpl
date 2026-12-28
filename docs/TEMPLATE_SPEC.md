@@ -33,7 +33,11 @@ docs/SHRIMPL_SPEC.md. Profile fields are written `profile.field`.
   Nothing a site does or is told reaches another.
   - `SiteActivity` is a window. Each asks its app for a `SiteSession`, which all windows of a site share: its settings, its
     ad blocker, and the names of its files, notification channels and notifications. What only the app can decide, it
-    asks the site's `SiteHost`.
+    asks the site's `SiteHost`, which also gives each window its link to the site's settings (`SettingsLink`, T5.9).
+  - A window whose site the app no longer has closes at once, without a word. `SiteData.remove` takes away everything a site
+    left in the app; WebView lets go of its profile only once the process that used it has ended.
+  - An app whose sites can change without a new build answers T5.9 with the whole site: a window that can't take a change as
+    it is, such as another name, address or permission, opens again with it.
   - A site in an app with several has a WebView profile of its own (`ProfileStorage`), which keeps its cookies, storage,
     databases, service workers and HTTP cache apart. Every WebView of the site, popups too, takes it before anything
     else is done with it. A WebView without `MULTI_PROFILE` can't keep sites apart, so the app opens none: it never falls
@@ -42,7 +46,8 @@ docs/SHRIMPL_SPEC.md. Profile fields are written `profile.field`.
     One the site may not use is never asked for, nor called off: the page is turned down.
   - A site that may not reach the local network gets the empty 403 of a blocked request (T6.19) for a private host
     (`PublicAddress.isPrivateHost`) other than its start page's: for what its pages and service workers request, and for a
-    page there, also one that a form opens. Downloads from there fail as unsupported ones do (T6.3).
+    page there, also one that a form opens. The window stays at the page it had, or goes back to it, with the error
+    "Web apps can't open pages on your local network" and Open in browser. Downloads from there fail as unsupported ones do (T6.3).
     This is a barrier against ordinary requests, no guarantee. What still gets there: a redirect, since WebView shows the
     app only the first address; a public name that leads to a private address; WebSockets and WebRTC, which don't pass
     through the app.
