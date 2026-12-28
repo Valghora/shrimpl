@@ -1,7 +1,7 @@
 # Shrimpl
 
 Shrimpl (`:shrimpl`, Compose) builds, signs and installs web apps on the device from a bundled
-template (`:template`, AndroidX Views + WebView), using pure-JVM logic in `:core` and `:core-apk` (which makes the APKs). `:apk-builder` is the APK builder as a library,
+template (`:template`, whose window is the library `:webapp-runtime`, AndroidX Views + WebView), using pure-JVM logic in `:core` and `:core-apk` (which makes the APKs). `:apk-builder` is the APK builder as a library,
 which Shrimpl's pages reach only through its `Backend` interface (R4.6). It works on every
 form factor; its primary users are on Googlebooks (Android laptops, not Chromebooks).
 
@@ -60,15 +60,16 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
      segmented buttons); use its successor, or what the design standard has in its place (its "Options").
      Shrimpl's own departures from Material are in `docs/DEVIATIONS.md`.
 3. **No suppressions.** No Kotlin `@Suppress`, no `@SuppressLint` (the single exception:
-   `SetJavaScriptEnabled` on the template's `applyWebSettings`), no lint baselines, disabled checks,
+   `SetJavaScriptEnabled` on `applyWebSettings` in `:webapp-runtime`), no lint baselines, disabled checks,
    lowered thresholds. No deleted or weakened tests, except a duplicate the owner approved: the commit names the test
    that still catches the mistake, and that test was seen failing on it. Lint reports 0 errors. After three failed fix
    attempts, stop and report the log.
 4. **`:core` and `:core-apk` are pure JVM.** No `android.*`, `androidx.*` or `com.google.android.*` imports; line
    coverage of each stays at or above 95 %.
-5. **The template stays small.** AndroidX Views only (T1.1), no site values in its code or resources.
-   Raise `shrimpl.templateVersion` in `gradle.properties` whenever template code or resources change
-   (R11.4).
+5. **The template stays small.** AndroidX Views only (T1.1), no site values in its code or resources. `:webapp-runtime`
+   is part of it: raise `shrimpl.templateVersion` in `gradle.properties` whenever code or resources of either change
+   (R11.4). The library can show several sites in one process (T1.4), so it makes no WebView call that counts for the whole
+   process or for WebView's shared storage.
 6. **Versions (R11.8).** A branch raises the version of each APK it changes once, by one step in its
    last part (1.1.9, then 1.2.0), however many commits it takes; a template change raises
    `shrimpl.templateVersion` and `shrimpl.appVersion`; `shrimpl.appVersionCode` follows
@@ -102,9 +103,9 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
 ```bash
 git fetch -q origin develop
 ./gradlew $GRADLE_FLAGS --console=plain :core:check :core-apk:check :apk-builder:testDebugUnitTest \
-  :apk-builder:lintRelease :template:testDebugUnitTest :template:lintRelease \
+  :apk-builder:lintRelease :webapp-runtime:testDebugUnitTest :webapp-runtime:lintRelease :template:testDebugUnitTest :template:lintRelease \
   :template:assembleRelease :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest \
-  :template:compileDebugAndroidTestKotlin :shrimpl:compileStandardDebugAndroidTestKotlin \
+  :webapp-runtime:compileDebugAndroidTestKotlin :template:compileDebugAndroidTestKotlin :shrimpl:compileStandardDebugAndroidTestKotlin \
   :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug
 scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk
 scripts/check_native_code.sh --both-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
@@ -114,14 +115,14 @@ scripts/check_page_alignment.sh template/build/outputs/apk/release/template-rele
 scripts/check_comments.sh --diff origin/develop
 scripts/check_docs.py --diff origin/develop
 .claude/skills/ui-design-standard/scripts/check_design_values.py docs/DESIGN.md \
-  --code shrimpl/src/main shrimpl/src/play shrimpl/src/standard template/src/main
+  --code shrimpl/src/main shrimpl/src/play shrimpl/src/standard template/src/main webapp-runtime/src/main
 scripts/check_rules.sh --diff origin/develop --lint
 scripts/check_prerelease_deps.sh
 ```
 
 `$GRADLE_FLAGS` comes from `scripts/setup_agent_env.sh`; without it the commands work as well. The
 `--diff` checks stop with exit 2 when `origin/develop` is missing, which the fetch on the first line
-prevents. `check_rules.sh` checks what rules 3, 4 and 6 and R4.6 make mechanical, and that every lint warning
+prevents. `check_rules.sh` checks what rules 3, 4, 5 and 6 and R4.6 make mechanical, and that every lint warning
 is one `docs/BUILD_NOTES.md` allows. `check_design_values.py` fails when a size or color differs between
 `docs/DESIGN.md`, the design skill and the code, when the code has one that neither lists, and when a value
 `docs/DESIGN.md` lists as not followed yet is. `check_docs.py` fails when a page, sheet, popup, dialog or menu has no row in

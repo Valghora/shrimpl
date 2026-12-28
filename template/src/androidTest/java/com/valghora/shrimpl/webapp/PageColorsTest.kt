@@ -7,6 +7,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.records.LiveSettings
+import com.valghora.shrimpl.runtime.AppOptionsSender
+import com.valghora.shrimpl.runtime.SiteActivity
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,7 +62,7 @@ class PageColorsTest {
             val saved = AppOptionsSender.Answer(LiveSettings.of(WebApp.profile.copy(headerMode = HeaderMode.DYNAMIC)), authority = "", listVersions = emptyMap())
             // Through reflection, as no Shrimpl built this app to answer it.
             scenario.onActivity { activity ->
-                MainActivity::class.java.getDeclaredMethod("applyAnswer", AppOptionsSender.Answer::class.java).apply { isAccessible = true }.invoke(activity, saved)
+                SiteActivity::class.java.getDeclaredMethod("applyAnswer", AppOptionsSender.Answer::class.java).apply { isAccessible = true }.invoke(activity, saved)
             }
             awaitUntil("the status bar to take the page's color", 10_000) { near(statusBarColor(), Color.rgb(0x7A, 0x10, 0x20)) }
         }

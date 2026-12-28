@@ -12,6 +12,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import com.valghora.shrimpl.runtime.R
+import com.valghora.shrimpl.runtime.SiteActivity
 import java.security.MessageDigest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -48,21 +50,21 @@ class CertificateTest {
     fun aRouterAsksOnceThenAgainWhenItsCertificateChanges() {
         open("https://192.168.7.7/") { page ->
             assertTrue("no question", awaitText(question("192.168.7.7"), 30_000))
-            assertTrue("it doesn't say why", shows(R.string.certificate_explain))
+            assertTrue("it doesn't say why", shows(R.string.site_certificate_explain))
             keepPicture("question")
-            tapText(context.getString(R.string.action_continue))
+            tapText(context.getString(R.string.site_action_continue))
             page.awaitJs(SITE_SHOWS, "the site after Continue", 30_000)
         }
         open("https://192.168.7.7/") { page ->
             page.awaitJs(SITE_SHOWS, "the site without a question", 30_000)
-            assertFalse("it asked again", shows(R.string.action_continue))
+            assertFalse("it asked again", shows(R.string.site_action_continue))
         }
         sites.newCertificate()
         open("https://192.168.7.7/") { page ->
             assertTrue("no question about the new certificate", awaitText(question("192.168.7.7"), 30_000))
-            assertTrue("it doesn't say that the certificate changed", shows(R.string.certificate_explain_changed))
+            assertTrue("it doesn't say that the certificate changed", shows(R.string.site_certificate_explain_changed))
             keepPicture("changed")
-            tapText(context.getString(R.string.action_continue))
+            tapText(context.getString(R.string.site_action_continue))
             page.awaitJs(SITE_SHOWS, "the site with its new certificate", 30_000)
         }
     }
@@ -71,27 +73,27 @@ class CertificateTest {
     fun cancelLeavesTheSiteClosedAndTryAgainAsksAgain() = withDeviceTheme(dark = true) {
         // Long enough to need more than one line, all of which shows.
         val host = "diskstation-in-the-basement.with-a-long-name.home.arpa"
-        val declined = context.getString(R.string.certificate_declined, host)
+        val declined = context.getString(R.string.site_certificate_declined, host)
         open("https://$host/") { page ->
             assertTrue("no question", awaitText(question(host), 30_000))
             keepPicture("long-name-dark")
-            tapText(context.getString(R.string.action_cancel))
+            tapText(context.getString(R.string.site_action_cancel))
             assertTrue("no message", awaitText(declined))
             keepPicture("declined-dark")
             assertTrue("the empty page is light under a dark theme", luminanceBehindThePage() < 0.2f)
             assertFalse("the site opened", page.jsOrNull(SITE_SHOWS, 3_000) == "true")
 
-            tapText(context.getString(R.string.action_try_again))
+            tapText(context.getString(R.string.site_action_try_again))
             assertTrue("Try again didn't ask", awaitText(question(host), 30_000))
-            tapText(context.getString(R.string.action_cancel))
+            tapText(context.getString(R.string.site_action_cancel))
             assertTrue("no message the second time", awaitText(declined))
 
             // Reloading, as F5 does, opens it too, as there is no page to load again.
             scenario.onActivity { activity ->
-                MainActivity::class.java.getDeclaredMethod("reload").apply { isAccessible = true }.invoke(activity)
+                SiteActivity::class.java.getDeclaredMethod("reload").apply { isAccessible = true }.invoke(activity)
             }
             assertTrue("reloading didn't ask", awaitText(question(host), 30_000))
-            tapText(context.getString(R.string.action_continue))
+            tapText(context.getString(R.string.site_action_continue))
             page.awaitJs(SITE_SHOWS, "the site after Continue", 30_000)
             assertTrue("the message about it stayed", device.wait(Until.gone(By.text(declined)), 5_000))
         }
@@ -99,18 +101,18 @@ class CertificateTest {
 
     @Test
     fun aSiteOnTheInternetStaysBlockedAndSaysWhy() {
-        val invalid = context.getString(R.string.certificate_invalid)
+        val invalid = context.getString(R.string.site_certificate_invalid)
         // A name no other test opens: a page the app has in its cache shows without asking the site.
         open("https://certificate.example.com/") { page ->
             assertTrue("no message", awaitText(invalid, 30_000))
-            assertFalse("it asked", shows(R.string.action_continue))
-            assertTrue("no Try again", shows(R.string.action_try_again))
+            assertFalse("it asked", shows(R.string.site_action_continue))
+            assertTrue("no Try again", shows(R.string.site_action_try_again))
             keepPicture("blocked")
             // Longer than a message with a button that goes by itself.
             Thread.sleep(12_000)
-            assertTrue("the error went by itself", shows(R.string.certificate_invalid))
+            assertTrue("the error went by itself", shows(R.string.site_certificate_invalid))
             assertFalse("the site opened", page.jsOrNull(SITE_SHOWS, 3_000) == "true")
-            tapText(context.getString(R.string.action_dismiss))
+            tapText(context.getString(R.string.site_action_dismiss))
             assertTrue("Dismiss left the message", device.wait(Until.gone(By.text(invalid)), 5_000))
         }
     }
@@ -156,7 +158,7 @@ class CertificateTest {
 
     private fun continueTo(page: PageDriver) {
         assertTrue("no question", awaitText(question("192.168.7.7"), 30_000))
-        tapText(context.getString(R.string.action_continue))
+        tapText(context.getString(R.string.site_action_continue))
         page.awaitJs(SITE_SHOWS, "the site after Continue", 30_000)
     }
 
@@ -170,7 +172,7 @@ class CertificateTest {
     /** Neither a question nor a message shows, also not after a moment. */
     private fun assertNothingSaid() {
         Thread.sleep(3_000)
-        for (text in listOf(R.string.action_continue, R.string.action_try_again)) assertFalse(context.getString(text), shows(text))
+        for (text in listOf(R.string.site_action_continue, R.string.site_action_try_again)) assertFalse(context.getString(text), shows(text))
     }
 
     /** How light the window is at its middle, from 0 to 1. */
@@ -188,7 +190,7 @@ class CertificateTest {
         }
     }
 
-    private fun question(host: String) = context.getString(R.string.certificate_title, host)
+    private fun question(host: String) = context.getString(R.string.site_certificate_title, host)
 
     private fun shows(@StringRes text: Int) = device.hasObject(By.text(context.getString(text)))
 

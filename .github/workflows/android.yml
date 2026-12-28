@@ -115,7 +115,7 @@ jobs:
       - name: Design values
         run: >-
           .claude/skills/ui-design-standard/scripts/check_design_values.py docs/DESIGN.md
-          --code shrimpl/src/main shrimpl/src/play shrimpl/src/standard template/src/main
+          --code shrimpl/src/main shrimpl/src/play shrimpl/src/standard template/src/main webapp-runtime/src/main
 
       # AGENTS.md rules 3, 4 and 6: no suppressions or lint baselines, a pure-JVM :core and :core-apk, and a
       # template change raises both versions by one step.
@@ -172,7 +172,8 @@ jobs:
 
       - name: Template
         run: >-
-          ./gradlew --console=plain :template:testDebugUnitTest :template:lintRelease :template:assembleRelease
+          ./gradlew --console=plain :webapp-runtime:testDebugUnitTest :webapp-runtime:lintRelease
+          :template:testDebugUnitTest :template:lintRelease :template:assembleRelease
           -x :template:lintVitalRelease
 
       # R12.8: both store builds. Standard runs every shared test, Play those that reach what differs (docs/TESTING.md).
@@ -184,7 +185,8 @@ jobs:
       # They run only in the Emulator workflow, which a merge into develop doesn't need, so a change that breaks one shows here.
       - name: Emulator tests compile
         run: >-
-          ./gradlew --console=plain :template:compileDebugAndroidTestKotlin :shrimpl:compileStandardDebugAndroidTestKotlin
+          ./gradlew --console=plain :webapp-runtime:compileDebugAndroidTestKotlin
+          :template:compileDebugAndroidTestKotlin :shrimpl:compileStandardDebugAndroidTestKotlin
           -x :template:lintVitalRelease
 
       # Release lint covers all of Shrimpl's code: it has no debug-only sources (test tags switch off
@@ -233,6 +235,8 @@ jobs:
             core-apk/build/test-results/
             apk-builder/build/reports/
             apk-builder/build/test-results/
+            webapp-runtime/build/reports/
+            webapp-runtime/build/test-results/
             template/build/reports/
             template/build/test-results/
             shrimpl/build/reports/

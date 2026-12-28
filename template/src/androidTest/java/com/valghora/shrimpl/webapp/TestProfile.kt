@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.webapp
 
+import android.content.Context
 import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.annotation.StringRes
@@ -12,26 +13,31 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.runtime.R
+import com.valghora.shrimpl.runtime.SessionPrefs
 import java.util.regex.Pattern
 import org.junit.Assert.assertTrue
 
 /**
  * Runs [block] with the template using [profile] instead of the neutral one it ships with, then puts the
  * neutral one back. The template reads its profile once, at application start (R7.1), into
- * [WebApp.profile], and everything else reads it from there, so swapping it before an activity starts
- * gives that activity, its bridges and its permission checks the test's profile. Production code is left
- * as it is: the swap goes through reflection on the property's backing field.
+ * [WebApp.session], and every window takes it from there, so swapping it before an activity starts
+ * gives that activity, its bridges and its permission checks the test's profile, with a filter of its own. Production
+ * code is left as it is: the swap goes through reflection on the property's backing field.
  */
 fun <T> withProfile(profile: Profile, block: () -> T): T {
-    val field = WebApp::class.java.getDeclaredField("profile").apply { isAccessible = true }
-    val shipped = field.get(null)
-    field.set(null, profile)
+    val field = WebApp::class.java.getDeclaredField("session").apply { isAccessible = true }
+    val shipped = WebApp.session
+    field.set(null, WebApp.sessionOf(shipped.appContext, profile, shipped.builder))
     try {
         return block()
     } finally {
         field.set(null, shipped)
     }
 }
+
+/** The app's own settings of its site (T6.1), as the next window reads them. */
+fun SessionPrefs(context: Context) = SessionPrefs(context, WebApp.session.name)
 
 /** The neutral profile with every capability a page can ask for allowed (T6.5, T7). */
 fun profileAllowingEverything(): Profile = WebApp.profile.copy(
@@ -73,7 +79,7 @@ fun openAppOptions(scenario: ActivityScenario<MainActivity>) {
     val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
     instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COMMA, 0, meta))
     instrumentation.sendKeySync(KeyEvent(now, now + 50, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_COMMA, 0, meta))
-    assertTrue("Ctrl+, didn't open App options", UiDevice.getInstance(instrumentation).wait(Until.hasObject(optionRow(instrumentation.targetContext.getString(R.string.option_dark_mode))), 10_000) == true)
+    assertTrue("Ctrl+, didn't open App options", UiDevice.getInstance(instrumentation).wait(Until.hasObject(optionRow(instrumentation.targetContext.getString(R.string.site_option_dark_mode))), 10_000) == true)
 }
 
 /**

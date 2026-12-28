@@ -124,7 +124,7 @@ verification metadata ("Dependency verification").
   `REPOSITION_SELF_WINDOWS`, which only the system and apps with certain roles hold. A default width in dp counts only while
   it is less than the screen's height in dp, else the window is three quarters of the screen wide: 1280
   by 800 dp opens 1280 dp wide on a 1707 dp screen and 1440 dp on a 1920 dp one. The height is as asked.
-- **Dark Reader (T6.21).** `template/src/main/assets/darkreader/darkreader.js` is the npm package's
+- **Dark Reader (T6.21).** `webapp-runtime/src/main/assets/darkreader/darkreader.js` is the npm package's
   own `darkreader.js` 4.9.135, unchanged (tarball sha1 `2dbcb11b6eb0eae383af28a9b214eb1caa24064c`,
   as the registry lists it), with its `LICENSE`. It is plain JavaScript, so R0 holds; 362 KB, about
   70 KB compressed in the APK. Its UMD wrapper takes the `exports` and `module` the app's script
@@ -132,6 +132,12 @@ verification metadata ("Dependency verification").
   hence the app's fetch bridge. WebView reports `prefers-color-scheme` from the theme's
   `isLightTheme`, so AppCompat's local night mode sets it; to update it later, update the copy with
   its license and `shrimpl.templateVersion`.
+- **Several sites in one process (2026-12-27).** androidx.webkit 1.18.0 gives each `Profile` its own cookies, storage,
+  service workers and location answers, but no pause of its own for the timers: `WebView.pauseTimers` stops those of every
+  page in the process. `WebView.onPause` is each WebView's own, and slows down its timers without stopping them. A WebView
+  can take a profile only before it is used for anything else, so also before its settings are set.
+- **Resource names in a library.** `resourcePrefix = "site_"` has Lint check them (ResourceName): it also takes styles that
+  start with the prefix in capitals and without the underscore, such as `SiteTheme`.
 - **`prefers-color-scheme` after a theme change (2026-12-17).** WebView 149 reads its context's
   `isLightTheme` again on a configuration change, not on a reload: changing the theme and reloading
   left the page on the old scheme until the app restarted (DarkModeTest found it). `DarkTheme.apply`
@@ -140,7 +146,7 @@ verification metadata ("Dependency verification").
   the styles its theme resolved as it opened, so what it shows later is still light on a dark device
   (OptionsHintTest found it). `Theme.rebase()` isn't enough: `DynamicColors` applied the light overlay by its
   own ID, which a rebase applies again. The app applies its theme and then the dynamic colors anew
-  (`MainActivity.renewTheme`).
+  (`SiteActivity.renewTheme`).
 - **Package visibility.** `<queries>` (launcher apps, icon packs, Shevery) instead of
   `QUERY_ALL_PACKAGES` (R6.1): narrower, and enough, since every web app has a launcher entry.
 - **Network state.** `ACCESS_NETWORK_STATE` (a normal permission) lets discovery tell "No internet

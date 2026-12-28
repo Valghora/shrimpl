@@ -16,7 +16,7 @@ can't push them; docs/BUILD_NOTES.md, "CI decisions").
      change or drop it, and write down what they decide. Without any, say so. They are in
      `git diff origin/main -- .claude/skills/ui-design-standard docs/DESIGN.md | grep -i '^+.*derived'`.
    - Run the skill's review checklist on every screen the release changes
-     (`git diff --stat origin/main -- shrimpl/src/main/java/com/valghora/shrimpl/ui template/src/main`). What doesn't follow
+     (`git diff --stat origin/main -- shrimpl/src/main/java/com/valghora/shrimpl/ui template/src/main webapp-runtime/src/main`). What doesn't follow
      is fixed, or gets a row under "Where the code doesn't follow yet" in `docs/DESIGN.md`.
 3. Dispatch the Android, the Emulator and the F-Droid workflow on `develop` (pushes never run CI):
 

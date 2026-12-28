@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Runs the debug instrumented tests on the booted emulator (docs/SHRIMPL_SPEC.md R12.4): both modules', or the part of
-# them that PART names (web-apps-1, web-apps-2 or shrimpl), as the Emulator workflow divides them. Both modules run in one
-# Gradle invocation, since a second one costs a minute of startup and configuration. --continue lets the second module run
-# when the first fails, so a run shows every failure at once.
+# Runs the debug instrumented tests on the booted emulator (docs/SHRIMPL_SPEC.md R12.4): all modules', or the part of
+# them that PART names (web-apps-1, web-apps-2, shrimpl or sites-*), as the Emulator workflow divides them. The modules run
+# in one Gradle invocation, since another one costs a minute of startup and configuration. --continue lets the next module
+# run when one fails, so a run shows every failure at once.
 # A module that reports zero tests is run again alone, and fails the job if it still reports none: Gradle
 # counts a run in which the instrumentation died at once as a pass, and a green job with no tests is worse
 # than a red one.
 set -uo pipefail
 
-modules=(template shrimpl)
+modules=(webapp-runtime template shrimpl)
 # ONLY_TESTS=module:class runs that one module, filtered to that class (or class#method), for trying a test.
 filter=()
 runner_arg() { filter+=("-Pandroid.testInstrumentationRunnerArguments.$1=$2"); }
@@ -16,6 +16,7 @@ case "${PART:-}" in
   # AndroidJUnitRunner divides the tests itself, by each test's name, so a new test always lands in one of the halves.
   web-apps-[12]) modules=(template); runner_arg numShards 2; runner_arg shardIndex $((${PART##*-} - 1)) ;;
   shrimpl) modules=(shrimpl) ;;
+  sites-*) modules=(webapp-runtime) ;;
   "" | chosen) ;;
   *) echo "::error::unknown part $PART"; exit 64 ;;
 esac
@@ -42,7 +43,7 @@ summarize() {
   echo "$tests $failures $errors"
 }
 
-# --no-parallel: both tasks drive the one emulator, and run side by side they uninstall each other's app.
+# --no-parallel: the tasks drive the one emulator, and run side by side they uninstall each other's app.
 ./gradlew --console=plain --no-daemon --no-parallel --continue \
   "${tasks[@]}" "${filter[@]}" -x :template:lintVitalRelease
 first_rc=$?

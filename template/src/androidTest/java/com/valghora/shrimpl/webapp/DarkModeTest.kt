@@ -12,6 +12,8 @@ import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.records.LiveChanges
+import com.valghora.shrimpl.runtime.R
+import com.valghora.shrimpl.runtime.SessionPrefs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -77,7 +79,7 @@ class DarkModeTest {
         val config = Configuration(context.resources.configuration).apply {
             uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
         }
-        val themed = ContextThemeWrapper(context.createConfigurationContext(config), R.style.Theme_Wrapper)
+        val themed = ContextThemeWrapper(context.createConfigurationContext(config), R.style.SiteTheme)
         return MaterialColors.getColor(DynamicColors.wrapContextIfAvailable(themed), attr, 0)
     }
 
@@ -115,7 +117,7 @@ class DarkModeTest {
                 val page = PageDriver(scenario).also { it.loadTestPage() }
                 assertEquals("false", page.js("matchMedia('(prefers-color-scheme: dark)').matches"))
                 openAppOptions(scenario)
-                val row = By.desc(context.getString(R.string.option_dark_mode)).checkable(true)
+                val row = By.desc(context.getString(R.string.site_option_dark_mode)).checkable(true)
                 requireNotNull(device.wait(Until.findObject(row), 10_000)) { "the Dark mode switch isn't on screen" }.click()
                 try {
                     page.awaitJs("matchMedia('(prefers-color-scheme: dark)').matches", "the page to hear the dark theme")

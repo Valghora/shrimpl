@@ -23,6 +23,11 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.shape.MaterialShapeDrawable
+import com.valghora.shrimpl.runtime.OptionRows
+import com.valghora.shrimpl.runtime.AppMessage
+import com.valghora.shrimpl.runtime.MessageHost
+import com.valghora.shrimpl.runtime.MessageTone
+import com.valghora.shrimpl.runtime.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -36,7 +41,7 @@ class MessageCardTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val device = UiDevice.getInstance(instrumentation)
-    private val dismiss get() = context.getString(R.string.action_dismiss)
+    private val dismiss get() = context.getString(R.string.site_action_dismiss)
 
     /** Allowed before a window opens: Android's question (T7.5) would take the keys. */
     @Before
@@ -56,7 +61,7 @@ class MessageCardTest {
     @Test
     fun anErrorStaysAndSaysItIsOneUntilItIsTakenBack() = withHost { scenario, host ->
         val error = AppMessage("It failed", MessageTone.ERROR)
-        awaitSaid(context.getString(R.string.message_error_spoken, "It failed")) {
+        awaitSaid(context.getString(R.string.site_message_error_spoken, "It failed")) {
             scenario.onActivity { host.show(error) }
         }
         Thread.sleep(12_000)
@@ -91,12 +96,12 @@ class MessageCardTest {
     @Test
     fun anErrorThatCanBeTriedAgainHasDismissBeforeIt() = withHost { scenario, host ->
         var tried = 0
-        val error = AppMessage("It failed", MessageTone.ERROR, R.string.action_try_again) { tried++ }
+        val error = AppMessage("It failed", MessageTone.ERROR, R.string.site_action_try_again) { tried++ }
         scenario.onActivity { host.show(error) }
         assertTrue("it doesn't show", awaitText("It failed"))
         val words = device.findObject(By.text("It failed")).visibleBounds
         val first = device.findObject(By.text(dismiss)).visibleBounds
-        val last = device.findObject(By.text(context.getString(R.string.action_try_again))).visibleBounds
+        val last = device.findObject(By.text(context.getString(R.string.site_action_try_again))).visibleBounds
         assertEquals("the buttons aren't in one row", first.centerY(), last.centerY())
         assertEquals("the gap between them", 16f, (last.left - first.right) / context.resources.displayMetrics.density, 1f)
         assertTrue("they aren't under the text", first.centerY() > words.bottom)
@@ -104,7 +109,7 @@ class MessageCardTest {
         assertTrue("Dismiss didn't end it", device.wait(Until.gone(By.text("It failed")), 5_000))
         assertEquals("Dismiss tried again", 0, tried)
         scenario.onActivity { host.show(error) }
-        tapText(context.getString(R.string.action_try_again))
+        tapText(context.getString(R.string.site_action_try_again))
         assertTrue("it stayed when tried again", device.wait(Until.gone(By.text("It failed")), 5_000))
         assertEquals(1, tried)
     }
@@ -119,7 +124,7 @@ class MessageCardTest {
     @Test
     fun aSwipeTakesAMessageAwayWithoutItsButton() = withHost { scenario, host ->
         var undone = 0
-        val undo = AppMessage("It can be undone", MessageTone.SUCCESS, R.string.action_undo) { undone++ }
+        val undo = AppMessage("It can be undone", MessageTone.SUCCESS, R.string.site_action_undo) { undone++ }
         for ((message, dp) in listOf(undo to 150, undo to -150, AppMessage("It failed", MessageTone.ERROR) to 150)) {
             scenario.onActivity { host.show(message) }
             drag(message.text, dp, steps = 20)
@@ -160,7 +165,7 @@ class MessageCardTest {
     /** One without Dismiss goes by itself, but screen readers and Switch Access can dismiss it sooner. */
     @Test
     fun accessibilityServicesCanDismissAnyMessage() = withHost { scenario, host ->
-        scenario.onActivity { host.show(AppMessage("It can be undone", MessageTone.SUCCESS, R.string.action_undo)) }
+        scenario.onActivity { host.show(AppMessage("It can be undone", MessageTone.SUCCESS, R.string.site_action_undo)) }
         assertTrue("it doesn't show", awaitText("It can be undone"))
         val text = instrumentation.uiAutomation.rootInActiveWindow.findAccessibilityNodeInfosByText("It can be undone").single()
         assertTrue("it offers no Dismiss", text.performAction(AccessibilityNodeInfo.ACTION_DISMISS))
@@ -189,7 +194,7 @@ class MessageCardTest {
                 }
                 awaitUntil("the window to leave touch mode", 10_000) { !last.isInTouchMode }
                 val another = AppMessage("It came after", MessageTone.INFO)
-                for (message in listOf(AppMessage("It failed", MessageTone.ERROR), AppMessage("It goes on", MessageTone.INFO, R.string.action_open) { host.show(another) })) {
+                for (message in listOf(AppMessage("It failed", MessageTone.ERROR), AppMessage("It goes on", MessageTone.INFO, R.string.site_action_open) { host.show(another) })) {
                     scenario.onActivity { host.show(message) }
                     assertTrue("it doesn't show", awaitText(message.text))
                     instrumentation.runOnMainSync {
@@ -294,7 +299,7 @@ class MessageCardTest {
 
     @Test
     fun everyButtonsLabelEndsAsFarFromTheCardsEnd() = withHost { scenario, host ->
-        for (action in listOf(R.string.action_undo, R.string.action_open, R.string.action_dismiss, R.string.action_settings)) {
+        for (action in listOf(R.string.site_action_undo, R.string.site_action_open, R.string.site_action_dismiss, R.string.site_action_settings)) {
             val label = context.getString(action)
             scenario.onActivity { host.show(AppMessage("Any message", MessageTone.INFO, action, stays = true)) }
             instrumentation.waitForIdleSync()

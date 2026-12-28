@@ -95,7 +95,7 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | Its title, and Done in the dialog | always in sight: the tiles scroll and fade out at their end | the design standard's, for contents over buttons | `AppOptionsPanel.Content`, `FadingScroll` |
 
 `OptionsLayout` in `:core` picks the form from the window's width and height; the other sizes are in
-`template/src/main/java/com/valghora/shrimpl/webapp/AppOptionsPanel.kt`.
+`webapp-runtime/src/main/java/com/valghora/shrimpl/runtime/AppOptionsPanel.kt`.
 
 ## Standards behind the sizes
 

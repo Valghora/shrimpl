@@ -91,10 +91,10 @@ Under 480 tall all of them are sheets.
 | "Shrimpl isn't installed" | under the title Quick Settings, with All settings greyed out | T5.8 | not a window of its own |
 | Right-click menu | at the pointer or finger, Settings last, under a divider | T5.5 | `show` in `ContextMenuPopup.kt` |
 | "Hide this?" bar | bottom, 16 from the edges, at most 600. Smaller and Larger, under them Cancel and Hide | T5.10 | not a window of its own |
-| Questions of the site and permissions | dialogs with an icon before the title | T6.5, T6.24 | `askOverPage` in `MainActivity.kt` |
+| Questions of the site and permissions | dialogs with an icon before the title | T6.5, T6.24 | `askOverPage` in `SiteActivity.kt` |
 | "Continue to 192.168.0.1?" | the same, its icon a shield with an exclamation mark (Material's `gpp_maybe`): Cancel, Continue | T6.25 | the same |
 | A site that didn't open for its certificate | a message: Info with Try again after Cancel, Error with Dismiss and Try again on the internet | T6.25 | not a window of its own |
-| A window the site opens | over the site, 90 % of its width and height | T6.6 | `show` in `MainActivity.kt` |
+| A window the site opens | over the site, 90 % of its width and height | T6.6 | `show` in `SiteActivity.kt` |
 
 **The header** isn't a surface of the standard: the status bar, the title bar and the space behind the page take the site's color, a color
 the user picks, or the system's `surfaceContainer` (T3.3).
@@ -254,8 +254,8 @@ sees that the number is in a table, not that it is the right one in that place. 
 | `popupMargin` | 56 | `POPUP_MARGIN` in `Sheets.kt` |
 | `dialogWidth` | 560 | `DIALOG_WIDTH` in `SettingsItems.kt`; `DIALOG_WIDTH_DP` in `AppOptionsPanel.kt` |
 | `dialogMargin` | 24 | `DIALOG_MARGIN` in `SettingsItems.kt`; `DIALOG_MARGIN_DP` in `AppOptionsPanel.kt` |
-| `messageWidth` | 600 | `MESSAGE_WIDTH` in `common/MessageCard.kt`; `MAX_WIDTH_DP` in `webapp/MessageCard.kt`; `MAX_WIDTH_DP` in `ElementHider.kt` |
-| `messageMargin` | 16 | `MESSAGE_MARGIN` in `common/MessageCard.kt`; `MARGIN_DP` in `webapp/MessageCard.kt` |
+| `messageWidth` | 600 | `MESSAGE_WIDTH` in `common/MessageCard.kt`; `MAX_WIDTH_DP` in `runtime/MessageCard.kt`; `MAX_WIDTH_DP` in `ElementHider.kt` |
+| `messageMargin` | 16 | `MESSAGE_MARGIN` in `common/MessageCard.kt`; `MARGIN_DP` in `runtime/MessageCard.kt` |
 | `touchTarget` | 48 | `TOUCH` in `ColorDialog.kt`; `TOUCH_TARGET_DP` in `ElementHider.kt` |
 | `mainButton` | 56 | `NEW_APP_BUTTON_HEIGHT` in `NewWebAppButton.kt` |
 | `buttonFade` | 56 | `BUTTON_FADE` in `Sheets.kt`; `FADE_DP` in `FadingScroll.kt` |
@@ -269,13 +269,13 @@ sees that the number is in a table, not that it is the right one in that place. 
 | `space8` | 8 | `OPTION_GAP` in `SettingsItems.kt`; `GAP_DP` in `OptionTiles.kt` |
 | `itemGap` | 3 | `ITEM_GAP` in `SettingsItems.kt`; `ITEM_GAP_DP` in `OptionRows.kt` |
 | `textToControl` | 24 | `TEXT_GAP` in `SettingsItems.kt`; `TEXT_GAP_DP` in `OptionRows.kt` |
-| `card` | 56 | `MIN_HEIGHT` in `ToneCard.kt`; `HEIGHT_DP` in `webapp/MessageCard.kt` |
-| `cardSide` | 16 | `SIDE` in `ToneCard.kt`; `SIDE_DP` in `webapp/MessageCard.kt` |
-| `cardGap` | 12 | `GAP` in `ToneCard.kt`; `GAP_DP` in `webapp/MessageCard.kt` |
-| `cardVertical` | 12 | `VERTICAL` in `ToneCard.kt`; `VERTICAL_DP` in `webapp/MessageCard.kt` |
+| `card` | 56 | `MIN_HEIGHT` in `ToneCard.kt`; `HEIGHT_DP` in `runtime/MessageCard.kt` |
+| `cardSide` | 16 | `SIDE` in `ToneCard.kt`; `SIDE_DP` in `runtime/MessageCard.kt` |
+| `cardGap` | 12 | `GAP` in `ToneCard.kt`; `GAP_DP` in `runtime/MessageCard.kt` |
+| `cardVertical` | 12 | `VERTICAL` in `ToneCard.kt`; `VERTICAL_DP` in `runtime/MessageCard.kt` |
 | `cardTextTop` | 3 | `TEXT_TOP` in `ToneCard.kt` |
-| `cardIconDrop` | 1 | `ICON_DROP` in `ToneCard.kt`; `ICON_DROP_DP` in `webapp/MessageCard.kt` |
-| `cardButtonsEnd` | 16 | `BUTTONS_END` in `ToneCard.kt`; `BUTTON_END_DP` in `webapp/MessageCard.kt` |
+| `cardIconDrop` | 1 | `ICON_DROP` in `ToneCard.kt`; `ICON_DROP_DP` in `runtime/MessageCard.kt` |
+| `cardButtonsEnd` | 16 | `BUTTONS_END` in `ToneCard.kt`; `BUTTON_END_DP` in `runtime/MessageCard.kt` |
 | `cardButtonGap` | 16 | `BUTTON_GAP` in `ToneCard.kt` |
 | `cardButtonGapTwoPanes` | 24 | `TWO_PANE_BUTTON_GAP` in `ToneCard.kt` |
 | `rowIcon` | 48 | `ROW_ICON_SIZE` in `HomeScreen.kt` |
@@ -283,7 +283,7 @@ sees that the number is in a table, not that it is the right one in that place. 
 | `tileMin` | 100 | `MIN_TILE_WIDTH` in `HomeScreen.kt` |
 | `tileMinMedium` | 118 | `WIDE_MIN_TILE_WIDTH` in `HomeScreen.kt` |
 | `tileInset` | 12 | `TILE_INSET` in `HomeScreen.kt` |
-| `icon` | 24 | `ICON_SIZE` in `ToneCard.kt`; `ICON_DP` in `webapp/MessageCard.kt` |
+| `icon` | 24 | `ICON_SIZE` in `ToneCard.kt`; `ICON_DP` in `runtime/MessageCard.kt` |
 | `badge` | 28 | `BADGE_SIZE` in `HomeScreen.kt` |
 | `badgeRing` | 2 | `BADGE_RING` in `HomeScreen.kt` |
 | `badgeSymbol` | 16 | `BADGE_SYMBOL` in `HomeScreen.kt` |
@@ -296,7 +296,7 @@ sees that the number is in a table, not that it is the right one in that place. 
 | `smallSpinner` | 18 | `SPINNER_SIZE` in `SettingsItems.kt` |
 | `Pill` | fully round | `Search` in `theme/Shapes.kt`; `Control` in `theme/Shapes.kt`; `Row` in `theme/Shapes.kt`; `NoticeOneLine` in `theme/Shapes.kt`; `Round` in `theme/Shapes.kt` |
 | `Item` | 20 | `ItemRadius` in `theme/Shapes.kt`; `OUTER_RADIUS_DP` in `OptionRows.kt`; `RADIUS_DP` in `OptionTiles.kt` |
-| `Card` | 28 | `Notice` in `theme/Shapes.kt`; `CORNER_DP` in `webapp/MessageCard.kt`; `CORNER_DP` in `ElementHider.kt` |
+| `Card` | 28 | `Notice` in `theme/Shapes.kt`; `CORNER_DP` in `runtime/MessageCard.kt`; `CORNER_DP` in `ElementHider.kt` |
 | `Surface` | 28 | `Surface` in `theme/Shapes.kt` |
 | `Pane` | 16 | `Pane` in `theme/Shapes.kt` |
 | `Picker` | 16 | `Picker` in `theme/Shapes.kt` |
@@ -325,9 +325,9 @@ Shrimpl's own values:
 | Handle of the color picker | 28 | `HANDLE` in `ColorDialog.kt` |
 | Least text of its tabs | 11 | `MIN_TAB_TEXT` in `ColorDialog.kt` |
 | Over and under the handle of a sheet in web apps, as Material has it in Shrimpl's | 22 | `HANDLE_ROOM_DP` in `AppOptionsPanel.kt` |
-| Swiping a message away in web apps: distance | 56 | `FAR_DP` in `webapp/SwipeAway.kt` |
-| Swiping a message away in web apps: speed a second | 125 | `FLING_DP` in `webapp/SwipeAway.kt` |
-| Over a message's text with its button under it, in web apps: `cardVertical` and `cardTextTop` | 15 | `TEXT_TOP_DP` in `webapp/MessageCard.kt` |
+| Swiping a message away in web apps: distance | 56 | `FAR_DP` in `runtime/SwipeAway.kt` |
+| Swiping a message away in web apps: speed a second | 125 | `FLING_DP` in `runtime/SwipeAway.kt` |
+| Over a message's text with its button under it, in web apps: `cardVertical` and `cardTextTop` | 15 | `TEXT_TOP_DP` in `runtime/MessageCard.kt` |
 | Under the last app while the list has no buttons over it | 168 | `NO_BUTTONS_END` in `HomeScreen.kt` |
 | From the middle of the backup icon to the end of its circle, which lines up with the column | 9 | `BACKUP_ICON_HALF_WIDTH` in `FormColumn.kt` |
 | Gaps in the dashed ring around "Custom", with dashes of 6 | 5 | without a name, in `IconTiles.kt` |
@@ -346,10 +346,10 @@ Colors of statuses, in the standard's order of shades:
 
 | Shrimpl only | Value | In the code |
 |---|---|---|
-| Success card in a web app, light: background, text, icon | `#D4F5DC` `#0F5223` `#0F5223` | `SUCCESS_LIGHT` in `webapp/MessageCard.kt` |
-| Success card in a web app, dark | `#1A361E` `#D4F5DC` `#94D699` | `SUCCESS_DARK` in `webapp/MessageCard.kt` |
-| Error card in a web app, light: background, text, icon | `#FFDAD6` `#8C1D18` `#8C1D18` | `ERROR_LIGHT` in `webapp/MessageCard.kt` |
-| Error card in a web app, dark | `#4C2521` `#FFDAD6` `#FFB4AA` | `ERROR_DARK` in `webapp/MessageCard.kt` |
+| Success card in a web app, light: background, text, icon | `#D4F5DC` `#0F5223` `#0F5223` | `SUCCESS_LIGHT` in `runtime/MessageCard.kt` |
+| Success card in a web app, dark | `#1A361E` `#D4F5DC` `#94D699` | `SUCCESS_DARK` in `runtime/MessageCard.kt` |
+| Error card in a web app, light: background, text, icon | `#FFDAD6` `#8C1D18` `#8C1D18` | `ERROR_LIGHT` in `runtime/MessageCard.kt` |
+| Error card in a web app, dark | `#4C2521` `#FFDAD6` `#FFB4AA` | `ERROR_DARK` in `runtime/MessageCard.kt` |
 | Squares behind an icon without a background, darker | `#3C4043` | `CHECKER_DARK` in `AppIconPicker.kt` |
 | The same, lighter | `#5F6368` | `CHECKER_LIGHT` in `AppIconPicker.kt` |
 | Cover over a page until it is dark | `#181A1B` | without a name, in the page's script in `DarkTheme.kt` |

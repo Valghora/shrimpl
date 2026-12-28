@@ -13,10 +13,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.core.AdBlocking
 import java.io.File
 import org.junit.After
-import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,18 +36,11 @@ class AdBlockingTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val dir = File(context.noBackupFilesDir, "adblock")
 
-    /**
-     * The ad blocker is one per process and builds its filter once, so each test starts it afresh: the
-     * fields are cleared through reflection, as withProfile swaps the profile, leaving production code as
-     * it is.
-     */
+    /** The filter needs nothing: [withProfile] starts it afresh. */
     @Before
     @After
-    fun forgetTheListAndTheFilter() {
+    fun forgetTheList() {
         dir.deleteRecursively()
-        for (name in listOf("engine", "hidingScript")) {
-            AdBlocker::class.java.getDeclaredField(name).apply { isAccessible = true }.set(null, null)
-        }
     }
 
     @Test

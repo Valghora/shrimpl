@@ -54,7 +54,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
 - R0.1 The template, and so every web app, contains **no native code**: zero `.so` files, no NDK,
   no JNI, no `abiFilters`, no ABI splits. Only dependencies without native code may be added to it.
   One small template then serves both architectures.
-  *Outside code:* `template/build.gradle.kts` and its dependencies; checked by `scripts/check_native_code.sh` in CI.
+  *Outside code:* `template/build.gradle.kts`, `webapp-runtime/build.gradle.kts` and their dependencies; checked by `scripts/check_native_code.sh` in CI.
 - R0.2 Shrimpl adds no native code of its own. A third-party library that ships native code is
   allowed only if it ships it for both ABIs. Today that is one library, `libandroidx.graphics.path.so`
   from Compose's androidx.graphics:graphics-path, which is loaded unconditionally on Android and can't
@@ -659,8 +659,9 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
 ## R4 Modules
 
 - R4.1 The Gradle modules: `:core` and `:core-apk` (Kotlin JVM), `:apk-builder` (Android library, the APK
-  builder), `:template` (Android app, the web app) and `:shrimpl` (Android app, the manager). Both apps
-  depend on `:core`. `:apk-builder` depends on `:core-apk`, which makes the APKs, and bundles the
+  builder), `:webapp-runtime` (Android library, the window of a web app, docs/TEMPLATE_SPEC.md T1.4), `:template`
+  (Android app, the web app around it) and `:shrimpl` (Android app, the manager). Both apps
+  depend on `:core`. `:webapp-runtime` names neither app and declares no activity. `:apk-builder` depends on `:core-apk`, which makes the APKs, and bundles the
   template's release APK (R8.1); neither depends on `:shrimpl`, and `:core` on none of them, so that a
   Shrimpl without the APK builder has none of it, and another app can hold it.
   *Outside code:* `settings.gradle.kts` and each module's build file.
@@ -680,7 +681,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   *Outside code:* `core/build.gradle.kts` and `core-apk/build.gradle.kts` (JaCoCo verification in `check`).
 - R4.4 Dependencies are those in `gradle/libs.versions.toml`: for `:core` only kotlinx-serialization-json,
   for `:core-apk` only `:core` and apksig, for `:apk-builder` only those two modules and
-  kotlinx-coroutines, for `:template` exactly T1.1's. A new runtime dependency MUST satisfy R0 and is recorded
+  kotlinx-coroutines, for `:template` and `:webapp-runtime` exactly T1.1's. A new runtime dependency MUST satisfy R0 and is recorded
   in docs/BUILD_NOTES.md.
   *Outside code:* `gradle/libs.versions.toml` and the modules' build files.
 - R4.5 The minimum, target and compile SDK are named in one place, `gradle/libs.versions.toml`, which every
@@ -700,6 +701,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     there were backends belongs to the included APK builder.
   - `:apk-builder` names nothing of Shrimpl's: the installers of R6 that need a store's permission (Shizuku,
     Root) are passed to it, and so is who may answer the apps it builds (R11.9).
+- R4.7 Shrimpl's own work, such as following installs, scheduling checks and keeping the block lists, starts in its main
+  process alone. Android creates the application in each process an app has.
 
 ## R5 Signing key
 
@@ -789,8 +792,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
 - R7.5 `<layout>` sizes, the launch mode and the multi-instance property are manifest values the
   patcher rewrites.
 - R7.6 The template's package is the placeholder `com.valghora.shrimpl.template`; its namespace is
-  fixed at `com.valghora.shrimpl.webapp`, so classes keep their names in every web app.
-  *Outside code:* `template/build.gradle.kts` (applicationId and namespace).
+  fixed at `com.valghora.shrimpl.webapp`, and the library's at `com.valghora.shrimpl.runtime`, so classes keep their
+  names in every web app.
+  *Outside code:* `template/build.gradle.kts` (applicationId and namespace), `webapp-runtime/build.gradle.kts` (namespace).
 
 ## R8 Building a web app (on the device)
 
@@ -1110,7 +1114,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   comment and document checks (new lines measured against the branch it comes from, R12.5), then a
   Build job (skipped for a commit whose files already passed Build, as develop's after a merge of a
   branch that passed, and for a change to documentation only, docs/ and Markdown) that tests
-  `:core` and `:core-apk` with coverage, the APK builder, the template and both of Shrimpl's store builds (R12.8), lints the APK builder's and both apps'
+  `:core` and `:core-apk` with coverage, the APK builder, the web apps' library, the template and both of Shrimpl's store builds (R12.8), lints both libraries' and both apps'
   release variants (each of Shrimpl's) to 0 errors, builds the template's release APK and Shrimpl's
   two debug APKs, and checks them all for R0 and 16 KB page alignment (`scripts/check_page_alignment.sh`).
   Shrimpl's release APK is built by the Release workflow (R12.6), not here. Test and
@@ -1132,8 +1136,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   APK as it is and rejects extra blocks (`scripts/check_signing_blocks.sh`).
   *Outside code:* `shrimpl/build.gradle.kts` (the signing configs and build types), `build.gradle.kts`
   (the R8 version), `shrimpl/src/debug/res/values/strings.xml`, `shrimpl/debug.keystore`.
-- R12.4 The Emulator workflow runs the instrumented tests of `:template` and `:shrimpl` (its standard
-  build, R12.8) on an x86_64 Android 37 emulator, by hand; a full run divides them over three emulators. It also installs and launches both
+- R12.4 The Emulator workflow runs the instrumented tests of `:webapp-runtime`, `:template` and `:shrimpl` (its standard
+  build, R12.8) on an x86_64 Android 37 emulator, by hand; those of `:webapp-runtime` on Android 16 as well. A full run
+  divides them over five emulators. It also installs and launches both
   minified Shrimpl releases (standard and Play), so a missing keep rule shows before a release. It is required on `develop` before a merge into `main` (R12.5): main
   only receives a commit it passed on, or one that changes only documentation after such a commit. How
   it runs and what it covers: docs/TESTING.md.

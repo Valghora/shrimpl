@@ -81,6 +81,8 @@
 ### Fixed
 
 - Selecting Open after an app is installed or updated closes the message, so it no longer waits for you in Shrimpl.
+- A file one of your apps is saving stays whole when you open another window of that app. Update your apps to get this.
+- An app you closed while the screen was off no longer opens with its page partly frozen. Update your apps to get this.
 - Shrimpl no longer says "Waiting for you" while Android installs an app you agreed to.
 - Cancel works while Android is still installing an app.
 - An app whose site is on your local network works on Android 17 once you allow nearby devices for it. Update your apps to get this.
