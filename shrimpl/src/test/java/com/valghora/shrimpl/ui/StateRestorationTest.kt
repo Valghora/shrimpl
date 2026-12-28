@@ -38,7 +38,7 @@ class StateRestorationTest {
     fun anOpenMenuStaysOpen() {
         TestApps.save()
         tester.setContent {
-            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onKey = {}, onEdit = {}) }
+            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onPlugin = {}, onEdit = {}) }
         }
         compose.awaitHome()
         compose.onNodeWithContentDescription(string(R.string.action_app_options, "Squoosh")).performClick()

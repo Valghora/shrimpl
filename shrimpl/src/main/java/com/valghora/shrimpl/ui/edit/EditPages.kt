@@ -133,16 +133,21 @@ internal fun CategoriesPage(
     }
 }
 
-/** One category's settings, under its title. */
+/** One category's settings, under its title; General has [notes] about how the app opens over them. [messages] are the page's. */
 @Composable
 internal fun CategoryPage(
     group: AppOptionGroup,
     settings: AppSettings,
+    notes: List<Notice>,
+    messages: MessageState,
     onBack: () -> Unit,
     onClose: () -> Unit,
 ) {
     FormPage(stringResource(group.title), onBack, onClose) {
-        if (group == AppOptionGroup.GENERAL) settings.OpensAsCards(Modifier.padding(top = 8.dp, bottom = 16.dp))
+        if (group == AppOptionGroup.GENERAL) {
+            Notes(notes, messages, under = 4.dp)
+            settings.OpensAsCards(Modifier.padding(top = 8.dp, bottom = 16.dp))
+        }
         CategorySettings(group, settings, titled = false)
         if (group.settings.isEmpty()) Line(R.string.section_empty)
     }

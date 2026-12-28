@@ -23,8 +23,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.AppOptionGroup
@@ -109,6 +111,7 @@ internal class AppSettings(
  * named by [storedVersion], so icon previews of another app or an earlier save aren't reused; null while
  * nothing is saved. [onShowAll]
  * shows every hidden element again; an app that isn't built yet hides none. [atHome]: the site is on the local network.
+ * [own] is as in [OpensAs].
  */
 @Composable
 internal fun rememberAppSettings(
@@ -119,8 +122,12 @@ internal fun rememberAppSettings(
     hints: Map<String, String> = emptyMap(),
     onShowAll: () -> Unit = {},
     atHome: Boolean = false,
+    own: BackendRef = draft.backend,
 ): AppSettings {
     val backends = LocalContext.current.container.backends
+    // Again whenever a plugin comes or goes. Invariant: no key() around it, which would take the page's saved state with it (EditChangesTest).
+    val change by backends.changes.collectAsStateWithLifecycle(null)
+    val opensAs = remember(change, draft.backend, atHome, own) { OpensAs(backends, draft.backend, atHome, own) }
     val form = draft.form
     // Validating parses every field: once per change to the form, not on every recomposition.
     val result = remember(form) { form.result() }
@@ -130,7 +137,7 @@ internal fun rememberAppSettings(
     val update: FormUpdate = remember { { change -> latestOnChange(latestDraft.withForm(change(latestDraft.form))) } }
     // Images not yet saved are in the draft; the rest are read from the stored record.
     val loadImage: (String) -> ByteArray = { file -> draft.newImages[file] ?: requireNotNull(storedImage) { "no image $file" }(file) }
-    return AppSettings(draft, onChange, hints, loadImage, storedVersion, result, update, onShowAll, OpensAs(backends, draft.backend, atHome))
+    return AppSettings(draft, onChange, hints, loadImage, storedVersion, result, update, onShowAll, opensAs)
 }
 
 /**

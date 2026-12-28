@@ -4,6 +4,7 @@ import android.content.ComponentName
 import androidx.activity.ComponentActivity
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.BothStores
+import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.core.backend.AppContents
 import com.valghora.shrimpl.core.backend.AppResult
 import com.valghora.shrimpl.core.backend.BackendWork
@@ -96,7 +97,7 @@ class PluginsTest {
         assertEquals(listOf(PluginState.ALLOWED) to listOf("org.example"), state())
         // Another process of Shrimpl knows it still, without asking the plugin.
         calls = 0
-        backends.plugins = emptyList()
+        backends.plug(emptyList())
         val next = plugins()
         runBlocking { next.refresh() }
         assertEquals(listOf(PluginState.ALLOWED), next.installed.value.map { it.state })
@@ -133,6 +134,32 @@ class PluginsTest {
         device = listOf(first)
         refresh()
         assertEquals("it is back", listOf(PluginState.ALLOWED) to listOf("org.example"), state())
+    }
+
+    /** R17.10: why its apps have no builder, which nobody asks about a plugin that was never allowed. */
+    @Test
+    fun whatIsMissingIsKnown() {
+        fun away() = backends.away.mapValues { it.value.why to it.value.name }
+        refresh()
+        assertEquals(emptyMap<String, Any>(), away())
+        runBlocking { plugins.allow(first) }
+        assertEquals(emptyMap<String, Any>(), away())
+        device = listOf(first.copy(certificates = setOf("bb".repeat(32))))
+        refresh()
+        assertEquals(mapOf("org.example" to (Away.Why.NOT_ALLOWED to "Example")), away())
+        device = listOf(first.copy(api = 99))
+        refresh()
+        assertEquals(mapOf("org.example" to (Away.Why.TOO_NEW to "Example")), away())
+        device = listOf(first)
+        refresh()
+        runBlocking { plugins.disallow("org.example") }
+        assertEquals(mapOf("org.example" to (Away.Why.STOPPED to "Example")), away())
+        device = emptyList()
+        refresh()
+        assertEquals("its name stays", mapOf("org.example" to (Away.Why.GONE to "Example")), away())
+        device = listOf(first)
+        refresh()
+        assertEquals("it can ask again", mapOf("org.example" to (Away.Why.NOT_ALLOWED to "Example")), away())
     }
 
     /** After an update it is asked what it can do now, and a new key makes Shrimpl look at the apps again. */

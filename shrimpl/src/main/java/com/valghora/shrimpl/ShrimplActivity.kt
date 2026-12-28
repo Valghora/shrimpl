@@ -95,7 +95,7 @@ class ShrimplActivity : ComponentActivity() {
                 ) {
                     ShrimplNavigation(pages.receiveAsFlow(), onBackup = backup::start)
                     BackupPage(backup)
-                    InterruptedBuilds(interrupted, onBackUpKey = { pages.trySend(SettingsKey.ofBuilder(container.backends)) })
+                    InterruptedBuilds(interrupted, onBackUpKey = { pages.trySend(SettingsKey.toBackUp(container.backends)) })
                     // R14.7: the Changelog after an update, once, over whatever screen opened first.
                     val unseen by container.changelogNotes.pending.collectAsStateWithLifecycle()
                     if (unseen) {

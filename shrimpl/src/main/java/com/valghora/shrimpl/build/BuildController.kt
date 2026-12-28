@@ -257,7 +257,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
         fun show(item: BatchItem) {
             val uninstalling = if (fixing) false else null
             _state.value = BuildState.Running(
-                BuildStage.INSTALLING, item.app.name, item.kind(), if (alone) null else batch(), uninstalling, cancelling = stopping,
+                BuildStage.INSTALLING, item.app.name, item.kind(), if (alone) null else batch(), uninstalling, cancelling = stopping, note = backend(item).note,
             )
         }
         show(apps.first())
@@ -349,7 +349,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
             result(next.id, BatchApp.Result.Building)
             val fix = next.uninstallFirst
             _state.value = BuildState.Running(
-                BuildStage.RENDERING_ICON, next.app.name, if (fix) BuildKind.REINSTALL else BuildKind.UPDATE, batch(), uninstalling = true.takeIf { fix },
+                BuildStage.RENDERING_ICON, next.app.name, if (fix) BuildKind.REINSTALL else BuildKind.UPDATE, batch(), uninstalling = true.takeIf { fix }, note = backend(next).note,
             )
         }
         job = scope.launch {
@@ -506,7 +506,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
         }
 
         fun show(id: Int, stage: BuildStage, uninstalling: Boolean? = known.getValue(id).fixing) = with(known.getValue(id)) {
-            _state.update { if (job.isActive) BuildState.Running(stage, name, kind, batch, uninstalling) else it }
+            _state.update { if (job.isActive) BuildState.Running(stage, name, kind, batch, uninstalling, note = backend(item(id)).note) else it }
         }
 
         /** The turn of the app [id] has come, with [request]. */

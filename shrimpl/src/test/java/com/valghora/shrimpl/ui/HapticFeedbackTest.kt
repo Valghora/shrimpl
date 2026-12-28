@@ -55,7 +55,7 @@ class HapticFeedbackTest {
         }
         compose.setContent {
             CompositionLocalProvider(LocalHapticFeedback provides recorder) {
-                MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onKey = {}, onEdit = {}) }
+                MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onPlugin = {}, onEdit = {}) }
             }
         }
         compose.awaitHome()

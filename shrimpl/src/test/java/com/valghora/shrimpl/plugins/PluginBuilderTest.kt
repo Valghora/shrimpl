@@ -10,6 +10,7 @@ import android.os.IBinder
 import android.os.Looper
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.BothStores
+import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.BuildController
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
@@ -165,7 +166,7 @@ class PluginBuilderTest {
     @Test
     fun aNewAppIsBuiltAndListed() {
         val container = AppContainer(app)
-        container.backends.plugins = listOf(plugin)
+        container.backends.plug(listOf(plugin))
         val got = CompletableDeferred<SiteJob>()
         work = { job ->
             got.complete(job)
@@ -190,6 +191,14 @@ class PluginBuilderTest {
         val device = MessageDigest.getInstance("SHA-256").digest(certificate).joinToString(":") { "%02X".format(it) }
         assertEquals(listOf(plugin.ref, 8, device), listOf(listed.backend, listed.templateVersion, listed.signerFingerprint))
         assertEquals("ab".repeat(32), said.last().signer)
+    }
+
+    /** What the user chose waits in the build sheet, which a plugin that can't be reached is a reason to say. */
+    @Test
+    fun aBuildWithoutItsPluginSaysWhatIsKept() {
+        gone.set(Int.MAX_VALUE)
+        val why = app.getString(R.string.plugin_gone, "Builder")
+        assertEquals(AppResult.Failed(app.getString(R.string.build_choices_saved, why)), run().end)
     }
 
     /** Android's question opens once, is the plugin's own activity, and Cancel goes to the plugin. */

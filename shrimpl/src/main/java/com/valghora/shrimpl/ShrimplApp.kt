@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -87,13 +88,15 @@ class AppContainer(context: Context) {
     private val siteWindows = SiteWindows(context)
     val windowsWatch = WindowsWatch(context, store, siteWindows, scope)
     val siteWindowBackend = SiteWindowBackend(context, siteWindows, Store.sitePermissions, scope)
-    val backends = Backends(listOfNotNull(parts.builder, siteWindowBackend), { it.getString(R.string.app_unknown) }) { appContext.getString(R.string.backend_missing) }
+    val backends = Backends(listOfNotNull(parts.builder, siteWindowBackend), { it.getString(R.string.app_unknown) }) { why ->
+        why?.invoke(appContext.resources) ?: appContext.getString(R.string.backend_missing)
+    }
     val plugins = Plugins(appContext, backends, scope, onNewKey = ::keyWasReplaced)
 
     /** The plugins that are part of this Shrimpl (R17.9). */
     val includedPlugins: List<IncludedPlugin> = parts.included
     val directApps = DirectApps(store, backends, scope, WebAppStore(context, "becoming"), ::isInstalled)
-    val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup)
+    val work = WorkLog(appContext, store, backends, scope, onNewApp = { if (backends.of(it).key?.isCopied == false) settings.askForBackup() })
     val discovery = SiteDiscovery(context, Store.brands, Store.searchesLocalNetwork)
     val recovery = WebAppRecovery(context, store, settings, work::newIds, backends)
 
@@ -153,6 +156,8 @@ class AppContainer(context: Context) {
             plugins.ready()
             launch { work.recover() }
             directApps.finishReplacing()
+            // A plugin that comes, or a key that is imported, can be the one that some apps in the list wait for.
+            merge(backends.changes, keyReplaced).collect { recovery.adopt() }
         }
     }
 

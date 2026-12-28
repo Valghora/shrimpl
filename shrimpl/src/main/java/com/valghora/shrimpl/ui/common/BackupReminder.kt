@@ -6,9 +6,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.container
 import com.valghora.shrimpl.data.AppSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,12 +42,13 @@ class BackupReminder(private val settings: AppSettings) {
 }
 
 /**
- * The question of [reminder]: [onBackUp] opens Settings, where the key is backed up. [onNotNow]: it was turned down, or
+ * The question of [reminder]: [onBackUp] opens the page where the key is backed up. [onNotNow]: it was turned down, or
  * answered in another window.
  */
 @Composable
 fun BackupReminderDialog(reminder: BackupReminder, onBackUp: () -> Unit, onNotNow: () -> Unit) {
     HoldsBackEarlierBuilds()
+    val keptBy = LocalContext.current.container.backends.toBackUp?.key?.keptBy?.invoke(LocalResources.current) ?: stringResource(R.string.app_name)
     val due by reminder.due.collectAsStateWithLifecycle()
     val notNow = {
         reminder.answered()
@@ -54,7 +58,7 @@ fun BackupReminderDialog(reminder: BackupReminder, onBackUp: () -> Unit, onNotNo
     AlertDialog(
         onDismissRequest = notNow,
         title = { Text(stringResource(R.string.backup_prompt_title)) },
-        text = { DialogBody { Text(stringResource(R.string.backup_prompt_text)) } },
+        text = { DialogBody { Text(stringResource(R.string.backup_prompt_text, keptBy)) } },
         confirmButton = {
             TextButton(
                 onClick = {

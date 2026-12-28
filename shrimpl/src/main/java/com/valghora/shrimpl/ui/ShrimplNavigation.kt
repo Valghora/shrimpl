@@ -70,8 +70,11 @@ data object CreateKey : NavKey
 @Serializable
 data class SettingsKey(val plugin: String? = null, val request: String? = null) : NavKey {
     companion object {
-        /** The page of the plugin that signs the apps, where its key is exported and imported (R5.2); the settings themselves if there is none. */
-        fun ofBuilder(backends: Backends): SettingsKey = backends.builder?.let { SettingsKey(it.ref.id, UUID.randomUUID().toString()) } ?: SettingsKey()
+        /** The page of [plugin]. */
+        fun of(plugin: String) = SettingsKey(plugin, UUID.randomUUID().toString())
+
+        /** The page of the plugin whose signing key has no copy, where it is exported (R5.3); the settings themselves if there is none. */
+        fun toBackUp(backends: Backends): SettingsKey = backends.toBackUp?.let { of(it.ref.id) } ?: SettingsKey()
     }
 }
 
@@ -152,7 +155,7 @@ fun ShrimplNavigation(pages: Flow<NavKey>, onBackup: (appId: String?) -> Unit) {
                         showCreateButton = !twoPane || detail is EditKey || detail is SettingsKey,
                         onCreate = { show(CreateKey) },
                         onSettings = { show(SettingsKey()) },
-                        onKey = { show(SettingsKey.ofBuilder(container.backends)) },
+                        onPlugin = { show(SettingsKey.of(it)) },
                         onEdit = { appId -> show(EditKey(appId)) },
                     )
                 }
@@ -176,7 +179,7 @@ fun ShrimplNavigation(pages: Flow<NavKey>, onBackup: (appId: String?) -> Unit) {
                         onClose = close,
                         onBackUpKey = {
                             backStack.remove(CreateKey)
-                            show(SettingsKey.ofBuilder(container.backends))
+                            show(SettingsKey.toBackUp(container.backends))
                         },
                     )
                 }

@@ -46,6 +46,7 @@ import com.valghora.shrimpl.ui.common.NavigationItem
 import com.valghora.shrimpl.ui.common.SettingsGroup
 import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.SettingsSection
+import com.valghora.shrimpl.ui.common.showAppInfo
 import com.valghora.shrimpl.ui.common.StatusButton
 import com.valghora.shrimpl.ui.common.SwitchItem
 import com.valghora.shrimpl.ui.common.Symbols
@@ -323,9 +324,3 @@ private object CreateFile : ActivityResultContract<Pair<String, String>, Uri?>()
 
 /** Copies [text]; Android confirms the copy itself. */
 private fun Context.copy(label: String, text: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, text))
-
-private fun Context.showAppInfo(packageName: String) = try {
-    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-} catch (_: ActivityNotFoundException) {
-    // A device without that page has no other way to it.
-}

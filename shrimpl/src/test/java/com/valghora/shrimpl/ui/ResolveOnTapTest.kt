@@ -49,7 +49,7 @@ class ResolveOnTapTest {
         settings.setResolveOnTap(resolveOnTap)
         settings.setHomeLayout(layout)
         compose.setContent {
-            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onKey = {}, onEdit = {}) }
+            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onPlugin = {}, onEdit = {}) }
         }
     }
 
@@ -83,7 +83,7 @@ class ResolveOnTapTest {
         settings.setResolveOnTap(true)
         settings.setHomeLayout(HomeLayout.LIST)
         compose.setContent {
-            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onKey = {}, onEdit = {}) }
+            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onPlugin = {}, onEdit = {}) }
         }
         val button = hasContentDescription(string(R.string.action_rebuild_app, "Example"))
         compose.waitUntil(LOAD_TIMEOUT_MS) { compose.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }

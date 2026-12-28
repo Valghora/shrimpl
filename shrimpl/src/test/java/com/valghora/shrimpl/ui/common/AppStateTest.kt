@@ -25,8 +25,9 @@ class AppStateTest {
     private fun labels(state: AppState, installed: Boolean?, actions: AppActions) = appMenu(state, installed, actions).map { it.first }
 
     @Test
-    fun precedenceIsMigrateThenFixThenReinstallThenUpdateThenRebuild() {
-        assertSame(AppState.MIGRATE, AppState.of(locked = true, installed = true, updateAvailable = true, waiting = true, elsewhere = true))
+    fun precedenceIsMigrateThenPluginThenFixThenReinstallThenUpdateThenRebuild() {
+        assertSame(AppState.MIGRATE, AppState.of(locked = true, installed = true, updateAvailable = true, waiting = true, elsewhere = true, away = true))
+        assertSame(AppState.PLUGIN, AppState.of(locked = true, installed = false, updateAvailable = true, waiting = true, away = true))
         for (installed in listOf(true, false)) {
             for (update in listOf(true, false)) {
                 assertSame(AppState.FIX, AppState.of(locked = true, installed = installed, updateAvailable = update, waiting = update))

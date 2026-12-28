@@ -20,7 +20,8 @@ import kotlinx.serialization.json.Json
 /**
  * What the user has allowed (docs/SHRIMPL_SPEC.md R17.7): the plugin [packageName] with the certificate it had then, for the [abilities] it
  * asked for then. [opener] is what it last said about itself, so that Shrimpl's pages needn't wait for it. [siteNames] by app ID. One that is
- * [stopped] was taken back, and is only remembered so that nothing asks the user for it again.
+ * [stopped] was taken back, and is only remembered so that nothing asks the user for it again. One that was uninstalled after that ([left]) is remembered
+ * for its name, which its apps show.
  */
 @Serializable
 data class AllowedPlugin(
@@ -32,6 +33,7 @@ data class AllowedPlugin(
     val opener: Opener? = null,
     val siteNames: Map<String, String> = emptyMap(),
     val stopped: Boolean = false,
+    val left: Boolean = false,
 ) {
     val ref get() = BackendRef(KIND, packageName, packageName, certificate)
 
@@ -104,7 +106,10 @@ internal class AllowedPlugins(context: Context) {
     private fun all(): List<AllowedPlugin> = plugins ?: read().also { plugins = it }
 
     /** What the user allowed of [packageName], or null. */
-    fun of(packageName: String) = all().firstOrNull { it.packageName == packageName && !it.stopped }
+    fun of(packageName: String) = all().firstOrNull { it.packageName == packageName && !it.stopped && !it.left }
+
+    /** All that were ever allowed, those [AllowedPlugin.stopped] and [AllowedPlugin.left] too. */
+    fun known(): List<AllowedPlugin> = all()
 
     /** Whether the user took back what they had allowed [packageName]. */
     fun isStopped(packageName: String) = all().any { it.packageName == packageName && it.stopped }
@@ -132,11 +137,11 @@ internal class AllowedPlugins(context: Context) {
         save(AllowedPlugin(packageName, plugin.certificate, plugin.name, plugin.versionName, abilities = emptySet(), stopped = true))
     }
 
-    /** Forgets which plugins were stopped, but for those that are still [there]. */
+    /** The plugins that were stopped and aren't [there] any more can ask the user again once they are. */
     @Synchronized
     fun forgetStopped(there: Set<String>) {
-        val next = all().filter { !it.stopped || it.packageName in there }
-        if (next.size != all().size) write(next)
+        if (all().none { it.stopped && it.packageName !in there }) return
+        write(all().map { if (it.stopped && it.packageName !in there) it.copy(stopped = false, left = true) else it })
     }
 
     /** The name of the site [appId] for the plugin [packageName], a new one the first time. */

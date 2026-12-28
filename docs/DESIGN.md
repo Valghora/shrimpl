@@ -119,6 +119,7 @@ One at a time. The first that applies wins.
 | State | Symbol | Status | What fixes it |
 |---|---|---|---|
 | Built by a different Shrimpl version | arrows to both sides ("swap_horiz") | Info | Migrate |
+| Plugin missing (R17.10) | puzzle piece | Caution | allow, update or install the plugin |
 | Fix required | wrench | Error | Fix |
 | Not installed | arrow circling to the start ("replay") | Caution. Icon and name at 65 %, last in the list | Reinstall |
 | Update ready | arrow up | Success | Update |
@@ -170,6 +171,12 @@ The Badge theme setting (R2.5) changes badges and status buttons, never notices 
 - **A plugin's settings look like Shrimpl's.** The plugin gives the texts and picks from Shrimpl's kinds of rows and section icons. It can't
   choose a color, a size or a component (Derived).
 - **What needs the user is a status button** in the Info colors on the plugin's row: Allow, Review or Try again. Set by the owner.
+- **An app whose plugin can't be used** (R17.10) has the puzzle piece of Plugins, filled, as its row button and tile badge, of the size, shape and colors of
+  every other one (the owner's). It is Caution and not Error, as the app still opens (the owner's). The button opens the plugin's page, or an Info message
+  when the plugin isn't on the device (Derived).
+- **Where cards pick how an app opens, those that install it come first,** whichever is selected (the owner's, from the pictures of Create). A missing
+  plugin's card stays for its own apps alone, and can be selected again (Derived).
+- **What a plugin does is said in the build sheet** in one gray line under the title, not in a notice: nothing is wrong (the owner's).
 - **A plugin the user has stopped gives the icon no dot,** as they have answered already (Derived).
 - **A row that opens the plugin's own page, or Android's App info, ends in "open in new"** instead of a chevron, as it leaves Shrimpl. The row
   says whose page it is, unless the plugin describes it (the icon at App info is the owner's, the rest Derived).

@@ -28,7 +28,7 @@ object Store : StoreFeatures {
 
     override fun parts(context: Context, settings: AppSettings, hasApps: () -> Boolean, onNewKey: () -> Unit): StoreParts {
         val installers = Installers(context, settings)
-        val builder = ApkBackend(context, installers)
+        val builder = ApkBackend(context, installers, settings.keyBackedUp::value)
         // No card for a key without a copy: Shrimpl asks once by itself (R5.3).
         val key = KeySettings(context, builder.builder.keys, hasApps, hasCopy = null, onCopied = { settings.setKeyBackedUp(true) }, onNewKey)
         return StoreParts(

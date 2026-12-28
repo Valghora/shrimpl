@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.backend.RemoveResult
+import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.backend.SigningKeyCheck
 import com.valghora.shrimpl.backend.BuildingBackend
 import com.valghora.shrimpl.backend.DirectBackend
@@ -94,6 +95,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             container.backends.changes.collectIndexed { i, _ ->
                 // R11.6: after a reinstall, list the web apps the previous install built; a build that makes none has none to list.
                 if (container.backends.builder != null) container.recovery.runOnce()
+                // One that is back is no longer dismissed, in case it goes again (R17.10).
+                container.settings.setPluginNoticeDismissed(container.settings.pluginNoticeDismissed.value - container.backends.plugins.mapNotNull { it.ref.packageName }.toSet())
                 if (i > 0) refresh()
             }
         }
@@ -139,9 +142,10 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         val others = otherShrimpls(records - windows, installed, look.shrimpls, keys)
         val elsewhere = others.mapTo(mutableSetOf()) { it.record.appId }
         val otherKey = otherKey(records - windows - elsewhere, installed, keys)
+        val away = records.mapNotNull { record -> container.backends.of(record).away?.let { record to it } }.toMap()
         val states = records.associate {
             it.appId to AppState.of(
-                it.appId in otherKey, it.appId in windows || it.packageName in installed, updateAvailable(it), waiting = it.waiting != null, elsewhere = it.appId in elsewhere,
+                it.appId in otherKey, it.appId in windows || it.packageName in installed, updateAvailable(it), waiting = it.waits, elsewhere = it.appId in elsewhere, away = it in away,
             )
         }
         return HomeApps(
@@ -150,6 +154,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             otherKey = otherKey,
             otherShrimpls = others,
             states = states,
+            away = away.mapKeys { it.key.appId },
+            awayNotices = away.filterKeys { it.packageName in installed }.values.filter { it.why != Away.Why.STOPPED }.groupingBy { it }.eachCount().map { (away, apps) -> AwayApps(away, apps) },
             outdated = records.filter { states[it.appId] == AppState.UPDATE },
             looked = look.packages,
             windows = windows,
@@ -238,6 +244,16 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /** The plugins whose notice was dismissed (R17.10). */
+    val pluginNoticeDismissed: StateFlow<Set<String>> = container.settings.pluginNoticeDismissed
+
+    /** Hides the notice of the plugin of [away] until it was back (R17.10). */
+    fun dismissPluginNotice(away: Away) = container.settings.setPluginNoticeDismissed(pluginNoticeDismissed.value + away.packageName)
+
+    /** What the button of [record], an app of the plugin of [away], says when that isn't on the device. */
+    fun sayAway(record: WebAppRecord, away: Away) =
+        messages.show(AppMessage(Tone.INFO) { it.getString(R.string.plugin_gone_app, away.name, record.profile.name) })
+
     /** The apps the notice of another Shrimpl's apps was dismissed for (R11.14). */
     val migrateNoticeDismissed: StateFlow<Set<String>> = container.settings.migrateNoticeDismissed
 
@@ -313,7 +329,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 /**
  * Home's apps and what each needs (R2.2, R11.7). [installed] holds the installed apps by package name,
  * as the list shows them; [otherKey] the ids of installed apps signed with another key; [otherShrimpls] the installed apps another Shrimpl built (R11.14); [states] each
- * app's [AppState] by id; [outdated] the installed apps a newer bundled template can update (R11.4). Whether
+ * app's [AppState] by id; [away] why the plugin of an app can't be used, by the app's id, and [awayNotices] the ones to tell of (R17.10); [outdated] the installed apps a newer bundled template can update (R11.4). Whether
  * an app is installed is known only for the package names in [looked]. [windows] are the ids of the apps with nothing to
  * install (R16). Nothing shows before Android was asked for the first time ([ready]).
  */
@@ -323,6 +339,8 @@ data class HomeApps(
     val otherKey: Set<String> = emptySet(),
     val otherShrimpls: List<OtherShrimplsApp> = emptyList(),
     val states: Map<String, AppState> = emptyMap(),
+    val away: Map<String, Away> = emptyMap(),
+    val awayNotices: List<AwayApps> = emptyList(),
     val outdated: List<WebAppRecord> = emptyList(),
     val looked: Set<String> = emptySet(),
     val windows: Set<String> = emptySet(),
@@ -342,6 +360,9 @@ data class HomeApps(
     val byInstalled: Pair<List<WebAppRecord>, List<WebAppRecord>> =
         records.filter { it.appId in windows || it.packageName in looked }.partition(::isThere)
 }
+
+/** A plugin that can't be used, and how many of its [apps] are installed. */
+data class AwayApps(val away: Away, val apps: Int)
 
 /** The [packages] Android was asked about, the [installed] ones among them by package name, and the other [shrimpls] on the device that built any. */
 private data class Look(

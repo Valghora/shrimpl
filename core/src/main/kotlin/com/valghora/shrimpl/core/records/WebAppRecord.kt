@@ -128,7 +128,7 @@ data class IconOptions(
 data class WebAppRecord(
     val schemaVersion: Int = SCHEMA_VERSION,
     val profile: Profile,
-    /** The icon the last build used. */
+    /** The icon the last build used, unless another [iconWaits]. */
     val icon: IconRecord,
     /** Every icon option; null in records saved before options existed (see [iconOptions]). */
     val icons: IconOptions? = null,
@@ -150,6 +150,8 @@ data class WebAppRecord(
     val siteColors: SiteColors? = null,
     /** What a restore changed that the app gets with its next build (R11.12); null when nothing waits. */
     val waiting: RebuildChanges? = null,
+    /** The icon was changed while nothing could build the app (R17.10): it gets it with its next build. */
+    val iconWaits: Boolean = false,
     /** What made the app and builds it again (R4.6); records from before there was a choice name none. */
     val backend: BackendRef = BackendRef.APK_BUILDER,
     /**
@@ -172,6 +174,9 @@ data class WebAppRecord(
      * after the certificate backup was imported (R5.2).
      */
     fun trusted(currentKey: String?): Boolean = !unverified || signerFingerprint == currentKey
+
+    /** Something waits for the app's next build. */
+    val waits: Boolean get() = waiting != null || iconWaits
 
     /** The app's settings with the changes that wait (R11.12), which its next build has, unless they make no valid app. */
     val wanted: Profile get() = waiting?.applyTo(profile)?.takeIf { ProfileValidator.validate(it).isEmpty() } ?: profile
@@ -204,12 +209,15 @@ data class WebAppRecord(
         waiting = if (waiting == shown.waiting) RebuildChanges.between(shown.profile, edited).orNull() else waiting,
     )
 
+    /** The record with [icons], which the app gets with its next build. */
+    fun withIcons(icons: IconOptions) = if (icons == iconOptions) this else copy(icon = icons.icon, icons = icons, iconWaits = true)
+
     /**
      * The record with [profile] and [icons] for an app of [by], which builds nothing, whether it was one before or not: nothing waits
      * for a build, and what it was signed with no longer counts.
      */
     fun unbuilt(profile: Profile, icons: IconOptions, by: BackendRef, now: Long) = copy(
-        profile = profile, icon = icons.icon, icons = icons, signerFingerprint = "", unverified = false, waiting = null,
+        profile = profile, icon = icons.icon, icons = icons, signerFingerprint = "", unverified = false, waiting = null, iconWaits = false,
         updatedAt = now, backend = by, windowKey = windowKey.takeIf { backend == by },
     )
 
@@ -242,7 +250,7 @@ data class WebAppRecord(
         before: WebAppRecord = this,
     ) = copy(
         profile = LiveChanges.between(before.profile, this.profile).applyTo(profile), icon = icons.icon, icons = icons, buildNumber = built,
-        templateVersion = templateVersion, signerFingerprint = signerFingerprint, updatedAt = now, unverified = false,
+        templateVersion = templateVersion, signerFingerprint = signerFingerprint, updatedAt = now, unverified = false, iconWaits = false,
         waiting = waiting.takeIf { it != before.waiting }?.against(profile)?.orNull(),
     )
 

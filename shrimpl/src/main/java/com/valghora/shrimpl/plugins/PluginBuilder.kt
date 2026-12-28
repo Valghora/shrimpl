@@ -7,6 +7,8 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.backend.BackendCard
 import com.valghora.shrimpl.backend.BackendKey
 import com.valghora.shrimpl.backend.BuildingBackend
+import com.valghora.shrimpl.backend.CardIcon
+import com.valghora.shrimpl.backend.Wording
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.backend.AppContents
@@ -81,11 +83,15 @@ internal class PluginBuilder(
     /** The plugin's [job], what it has Android ask ([question]), and whether the user has agreed to the install. */
     private data class Underway(val job: String, val question: PendingIntent? = null, val agreed: Boolean = false, val installing: Boolean = false)
 
-    override val card = BackendCard({ it.getString(R.string.open_as_native) }, { it.getString(R.string.open_as_plugin_detail, name) }, R.drawable.ic_section_install)
+    override val card = BackendCard({ it.getString(R.string.open_as_native) }, { it.getString(R.string.open_as_plugin_detail, name) }, CardIcon.DEVICE)
     override val asksEachTime: Boolean get() = opener.asks
     override val templateVersion: Int get() = opener.version
     override val opensLocalNetwork: Boolean get() = opener.localNetwork
+    override val note: Wording = { it.getString(R.string.build_by_plugin, name) }
     override val key = object : BackendKey {
+        override val isCopied get() = opener.keyCopied
+        override val keptBy: Wording = { name }
+
         override fun fingerprint(): String? = opener.signer?.let(::fingerprintOf)
     }
 
@@ -104,7 +110,7 @@ internal class PluginBuilder(
         val said = try {
             AllowedPlugin.Opener(link.call { it.prepare() })
         } catch (e: PluginException) {
-            throw IOException(why(e), e)
+            throw IOException(whyNotBuilt(e), e)
         }
         heard(said)
         said.signer?.let(::fingerprintOf) ?: throw IOException(context.getString(R.string.plugin_failed, name))
@@ -135,7 +141,7 @@ internal class PluginBuilder(
             return AppResult.Failed(e.message ?: "Reading or writing failed")
         }
         var removing = removeFirst
-        val result = follow(work.id, jobOf(contents.profile.appId, contents.buildNumber), site) { step ->
+        val result = follow(work.id, jobOf(contents.profile.appId, contents.buildNumber), site, ::whyNotBuilt) { step ->
             if (removing && step != SiteStep.WORKING && step != SiteStep.REMOVING && !isInstalled(packageName)) {
                 removing = false
                 observer.removed(i)
@@ -157,8 +163,8 @@ internal class PluginBuilder(
         )
     }
 
-    /** Has the plugin do [site] as its [job], and returns how that ended; null when nobody knows. */
-    private suspend fun follow(workId: String, job: String, site: Site, onStep: suspend (SiteStep) -> Unit): SiteResult? = try {
+    /** Has the plugin do [site] as its [job], and returns how that ended; null when nobody knows. [why] words a plugin that failed. */
+    private suspend fun follow(workId: String, job: String, site: Site, why: (PluginException) -> String, onStep: suspend (SiteStep) -> Unit): SiteResult? = try {
         underway.update { it + (workId to Underway(job)) }
         // What is left of an earlier try with the same number has ended, or it couldn't be tried again.
         link.call { it.acknowledge(job) }
@@ -244,7 +250,7 @@ internal class PluginBuilder(
         val work = UUID.randomUUID().toString()
         val site = Site(siteName(appId), SiteAction.REMOVE, name = "", address = "", SiteSettings.of("{}"), SiteApp(packageName, version = 0), icon = null, files = emptyMap())
         val result = try {
-            link.use { follow(work, work, site) {} }
+            link.use { follow(work, work, site, ::why) {} }
         } finally {
             underway.update { it - work }
         }
@@ -290,6 +296,9 @@ internal class PluginBuilder(
     private fun show(question: PendingIntent) = question.openFrom(context)
 
     private fun why(e: PluginException) = e.sentence(name)(context.resources)
+
+    /** For the build sheet, where Try again goes on with what the user chose. */
+    private fun whyNotBuilt(e: PluginException) = context.getString(R.string.build_choices_saved, why(e))
 
     private companion object {
         const val TAG = "PluginBuilder"

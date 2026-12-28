@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.util.Log
+import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.backend.Backends
 import com.valghora.shrimpl.plugin.PluginApi
 import com.valghora.shrimpl.plugin.PluginClient
@@ -72,6 +73,7 @@ class Plugins(
 
     /** Those that make apps, as given to [backends]. */
     private var builders = emptyList<PluginBuilder>()
+    private var away = emptyMap<String, Away>()
     @Volatile
     private var looked = false
 
@@ -190,10 +192,25 @@ class Plugins(
         _installed.value = found
         val next = found.filter { it.state.isUsed }.mapNotNull { allowed.of(it.packageName) }.filter { it.opener?.makesApps == true }
             .map { its -> builders.firstOrNull { it.ref == its.ref } ?: builder(its) }
-        if (next != builders) backends.plugins = next
+        val away = away(found)
+        if (next != builders || away != this.away) backends.plug(next, away)
         builders = next
+        this.away = away
         looked = true
     }
+
+    /** The plugins that the user has allowed at some time and that can't be used now, by package name (R17.10). */
+    private fun away(found: List<InstalledPlugin>): Map<String, Away> = allowed.known().mapNotNull { its ->
+        val here = found.firstOrNull { it.packageName == its.packageName }
+        val why = when {
+            here == null -> Away.Why.GONE
+            here.state.isUsed -> return@mapNotNull null
+            here.state == PluginState.TOO_NEW -> Away.Why.TOO_NEW
+            here.stopped -> Away.Why.STOPPED
+            else -> Away.Why.NOT_ALLOWED
+        }
+        its.packageName to Away(its.packageName, here?.manifest?.name ?: its.name, why)
+    }.toMap()
 
     /** The name of the app that installed [packageName], or its package name where this Shrimpl can't see that app. */
     private fun installerOf(packageName: String): String? = try {

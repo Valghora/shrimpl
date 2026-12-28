@@ -48,7 +48,7 @@ class RestoredApp(
     }
 
     /** Whether a restore needs a build, to install the app or for what waits in it. */
-    val needsBuild get() = builds && (isNew || record.waiting != null)
+    val needsBuild get() = builds && (isNew || record.waits)
 
     /** Whether none of what is restored reaches the installed app before Migrate: it takes settings only from the Shrimpl that built it. */
     val needsMigrate get() = first == First.MIGRATE

@@ -20,15 +20,18 @@ import kotlin.coroutines.cancellation.CancellationException
  * the one chosen in Settings (R6.2). Invariant: outside this package, `store` and the standard build's own source set,
  * nothing in Shrimpl names a class of the builder's; `scripts/check_rules.sh` checks it.
  */
-class ApkBackend(private val context: Context, val builder: ApkBuilder, private val preferred: () -> Installer) : BuildingBackend {
-    constructor(context: Context, installers: Installers) :
-        this(context, ApkBuilder(context, session = installers.session), installers::preferred)
+class ApkBackend(private val context: Context, val builder: ApkBuilder, private val keyCopied: () -> Boolean = { false }, private val preferred: () -> Installer) : BuildingBackend {
+    constructor(context: Context, installers: Installers, keyCopied: () -> Boolean) :
+        this(context, ApkBuilder(context, session = installers.session), keyCopied, installers::preferred)
 
     override val ref = BackendRef.APK_BUILDER
-    override val card = BackendCard({ it.getString(R.string.open_as_native) }, { it.getString(R.string.open_as_native_detail) }, R.drawable.ic_section_install)
+    override val card = BackendCard({ it.getString(R.string.open_as_native) }, { it.getString(R.string.open_as_native_detail) }, CardIcon.DEVICE)
     override val templateVersion: Int get() = builder.template.version
     override val asksEachTime: Boolean get() = preferred() === builder.session
     override val key = object : BackendKey {
+        override val isCopied get() = keyCopied()
+        override val keptBy: Wording = { it.getString(R.string.app_name) }
+
         override fun fingerprint() = try {
             builder.keys.current()?.fingerprint
         } catch (e: SigningKeyException) {

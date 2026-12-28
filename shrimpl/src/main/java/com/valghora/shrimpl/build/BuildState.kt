@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.build
 
+import com.valghora.shrimpl.backend.Wording
 import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.core.records.WebAppRecord
 
@@ -23,6 +24,8 @@ sealed interface BuildState {
         val waitingForUser: Boolean = false,
         val cancelling: Boolean = false,
         val agreed: Boolean = false,
+        /** What to say of who works on it ([com.valghora.shrimpl.backend.BuildingBackend.note]). */
+        val note: Wording? = null,
     ) : BuildState {
         /** The system's own screen is in charge: installing, or uninstalling for Fix. */
         val withSystem: Boolean get() = stage == BuildStage.INSTALLING || uninstalling == true

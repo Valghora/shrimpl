@@ -28,7 +28,7 @@ class SiteWindowBackend(
     private val shortcuts = SiteShortcuts(this.context)
 
     override val ref = BackendRef.SITE_WINDOW
-    override val card = BackendCard({ it.getString(R.string.open_as_web) }, { it.getString(R.string.open_as_web_detail) }, R.drawable.ic_section_window)
+    override val card = BackendCard({ it.getString(R.string.open_as_web) }, { it.getString(R.string.open_as_web_detail) }, CardIcon.WINDOW)
     override val installsApps = false
     override val opensLocalNetwork = false
 
