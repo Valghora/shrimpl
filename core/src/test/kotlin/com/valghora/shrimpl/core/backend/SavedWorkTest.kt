@@ -84,5 +84,8 @@ class SavedWorkTest {
         val made = new.installed(null, now = 200)
         assertEquals(WebAppRecord.create(profile, icons, 3, "AA", 200, SiteColors(header = "#112233")), made)
         assertEquals(BackendRef.APK_BUILDER, made.backend)
+        val window = record.inWindow(profile, icons, key = "key1", now = 150)
+        val replaced = update.copy(before = window).installed(window, now = 200)
+        assertEquals("the window is gone", listOf(BackendRef.APK_BUILDER, null), listOf(replaced.backend, replaced.windowKey))
     }
 }

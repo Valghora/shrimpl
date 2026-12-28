@@ -2,6 +2,7 @@ package com.valghora.shrimpl.backend
 
 import android.content.Context
 import android.content.pm.PackageManager
+import com.valghora.shrimpl.R
 import com.valghora.shrimpl.apkbuilder.ApkBuilder
 import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.apkbuilder.Installer
@@ -23,11 +24,12 @@ import kotlin.coroutines.cancellation.CancellationException
  * the one chosen in Settings (R6.2). Invariant: outside this package, `store` and the standard build's own source set,
  * nothing in Shrimpl names a class of the builder's; `scripts/check_rules.sh` checks it.
  */
-class ApkBackend(private val context: Context, val builder: ApkBuilder, private val preferred: () -> Installer) : Backend {
+class ApkBackend(private val context: Context, val builder: ApkBuilder, private val preferred: () -> Installer) : BuildingBackend {
     constructor(context: Context, installers: Installers) :
         this(context, ApkBuilder(context, session = installers.session), installers::preferred)
 
     override val ref = BackendRef.APK_BUILDER
+    override val card = BackendCard(R.string.open_as_native, R.string.open_as_native_detail, R.drawable.ic_section_install)
     override val templateVersion: Int get() = builder.template.version
     override val key: BackendKey = StoredKey(builder.keys)
 

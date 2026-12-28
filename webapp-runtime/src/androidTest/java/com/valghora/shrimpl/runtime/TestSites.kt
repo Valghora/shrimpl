@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.runtime
 
 import android.app.Activity
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -9,15 +10,17 @@ import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
 import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.records.LiveChanges
+import com.valghora.shrimpl.core.records.LiveSettings
 import java.io.File
 
 /** The sites the tests' app has, by key, each with a session its windows share (docs/TEMPLATE_SPEC.md T1.4). */
 object TestSites {
     val sessions = mutableMapOf<String, SiteSession>()
 
-    /** Adds the site [key] shown as [profile]; [refused] are the permissions the app keeps from it. */
-    fun add(context: Context, key: String, profile: Profile, shared: SharedBySites, refused: Set<String> = emptySet()) {
-        sessions[key] = SiteSession(context, profile, builder = null, TestSite(context, key, shared, refused))
+    /** Adds the site [key] shown as [profile], which may reach the local network if [opensLocalNetwork]. */
+    fun add(context: Context, key: String, profile: Profile, shared: SharedBySites, opensLocalNetwork: Boolean = true) {
+        sessions[key] = SiteSession(context, profile, TestSite(context, key, shared, opensLocalNetwork))
     }
 }
 
@@ -26,17 +29,28 @@ class TestSite(
     private val context: Context,
     override val key: String,
     override val shared: SharedBySites,
-    private val refused: Set<String>,
+    override val opensLocalNetwork: Boolean,
 ) : SiteHost {
     override val build = 1L
     override val storage: SiteStorage = ProfileStorage(key)
+
+    /** What the site's settings page would have changed, for the windows to take when they come to the front next. */
+    var changed: Profile? = null
+
+    override fun settingsLink(session: SiteSession) = object : SettingsLink {
+        override fun send(changes: LiveChanges) = Unit
+        override fun fetch(onAnswer: (SettingsLink.Answer) -> Unit) = changed?.let { onAnswer(SettingsLink.Answer(LiveSettings.of(it), it)) } ?: Unit
+        override fun editScreen(onScreen: (PendingIntent?) -> Unit) = onScreen(null)
+        override fun findShrimpl(onAnswer: (Boolean) -> Unit) = onAnswer(true)
+        override fun shutdown() = Unit
+    }
 
     override fun windowIntent(another: Boolean): Intent = Intent(context, TestSiteActivity::class.java)
         .setData("site:$key".toUri())
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or if (another) Intent.FLAG_ACTIVITY_MULTIPLE_TASK else 0)
 
     override fun permissionSettings() = Intent()
-    override fun mayUse(permission: String) = permission !in refused
+    override fun mayUse(permission: String) = true
     override fun share(file: File): Uri = file.toUri()
 
     override fun sign(notification: NotificationCompat.Builder) {
@@ -46,7 +60,7 @@ class TestSite(
 
 /** The window of the site its intent names. */
 class TestSiteActivity : SiteActivity() {
-    override val session by lazy { TestSites.sessions.getValue(key(this)) }
+    override fun site() = TestSites.sessions[key(this)]
 
     /** What fills the title bar, and every address the window's page had. */
     var bar: View? = null

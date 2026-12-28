@@ -149,6 +149,16 @@ class EmbeddedRecordTest {
         }
     }
 
+    /** Which Shrimpl an app belongs to, where two are installed. */
+    @Test
+    fun tellsWhichShrimplBuiltAnApp() {
+        val play = BuilderIdentity("com.valghora.shrimpl.play", "AA")
+        fun builder(extras: Map<String, ByteArray>) = ZipFile(build(extras)).use(EmbeddedRecord::builder)
+        assertEquals(play, builder(mapOf(BuilderIdentity.ASSET to BuilderIdentity.encode(play))))
+        assertNull(builder(emptyMap()))
+        assertNull(builder(mapOf(BuilderIdentity.ASSET to "{}".toByteArray())))
+    }
+
     @Test
     fun anOversizedEntryIsRejected() {
         val huge = ByteArray(EmbeddedRecord.MAX_ENTRY_BYTES + 1)

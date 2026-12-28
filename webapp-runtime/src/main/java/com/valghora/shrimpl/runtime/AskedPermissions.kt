@@ -24,4 +24,6 @@ class AskedPermissions(private val prefs: SharedPreferences) {
 }
 
 /** The private file of [site]'s settings in this app (docs/TEMPLATE_SPEC.md T6.1). */
-fun Context.sitePrefs(site: String): SharedPreferences = getSharedPreferences("${site}_session", Context.MODE_PRIVATE)
+fun Context.sitePrefs(site: String): SharedPreferences = getSharedPreferences(sitePrefsName(site), Context.MODE_PRIVATE)
+
+internal fun sitePrefsName(site: String) = "${site}_session"

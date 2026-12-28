@@ -544,7 +544,7 @@ fun ColorSwatch(color: Color?, modifier: Modifier = Modifier, size: Int = 32) {
     )
 }
 
-private const val DISABLED_ALPHA = 0.38f
+internal const val DISABLED_ALPHA = 0.38f
 
 /**
  * A row's status button (R6.2, R14.3): as wide as the widest of [labels], whichever it shows, so it never

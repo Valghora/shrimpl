@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Shrimpl's FileProvider may share: what the camera writes for a page in a site window (docs/TEMPLATE_SPEC.md T6.4). -->
+<paths>
+    <cache-path
+        name="camera"
+        path="camera/" />
+</paths>

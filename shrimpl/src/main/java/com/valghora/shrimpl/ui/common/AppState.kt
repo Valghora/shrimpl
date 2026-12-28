@@ -70,6 +70,17 @@ class AppActions(
 }
 
 /**
+ * The menu of an app in a window of Shrimpl's (R2.2), where there is nothing to build: Open, Edit, Add shortcut while the
+ * launcher takes one ([addShortcut] isn't null), and Remove.
+ */
+fun windowMenu(actions: AppActions, addShortcut: (() -> Unit)?): List<Pair<Int, () -> Unit>> = buildList {
+    add(R.string.action_open to actions.open)
+    actions.edit?.let { add(R.string.action_edit to it) }
+    addShortcut?.let { add(R.string.action_add_shortcut to it) }
+    add(R.string.action_remove to actions.remove)
+}
+
+/**
  * An app's menu (R2.2, R2.3, R11.7): its pending action first (Fix, Reinstall, Update or Rebuild), then Open,
  * Edit, Rebuild and Uninstall or Remove, as they apply. An app signed with another key offers only Fix,
  * Edit and Remove. [installed] null (not checked yet, on the edit page) offers Rebuild and Remove.

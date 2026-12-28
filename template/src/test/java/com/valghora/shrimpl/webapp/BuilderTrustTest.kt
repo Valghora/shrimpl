@@ -1,4 +1,4 @@
-package com.valghora.shrimpl.runtime
+package com.valghora.shrimpl.webapp
 
 import com.valghora.shrimpl.core.records.BuilderIdentity
 import org.junit.Assert.assertEquals

@@ -43,5 +43,21 @@ class ProfileStorage(private val name: String) : SiteStorage {
     companion object {
         /** Whether this device's WebView can keep the data of sites apart. */
         val supported: Boolean get() = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+
+        /** The names of the profiles there are, but the one every WebView starts with. On the main thread, as WebView asks. */
+        fun names(): List<String> =
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) ProfileStore.getInstance().allProfileNames - Profile.DEFAULT_PROFILE_NAME else emptyList()
+
+        /** Deletes the profile [name] with everything in it; false while this process has it open, true also when there is none. */
+        fun remove(name: String): Boolean {
+            // A WebView without profiles never made one.
+            if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return true
+            return try {
+                ProfileStore.getInstance().deleteProfile(name)
+                true
+            } catch (_: IllegalStateException) {
+                false
+            }
+        }
     }
 }

@@ -9,9 +9,11 @@ import android.content.pm.PackageManager
 import androidx.work.Configuration
 import com.valghora.shrimpl.backend.Backends
 import com.valghora.shrimpl.backend.InstallMethods
-import com.valghora.shrimpl.backend.KeyUnreadableException
+import com.valghora.shrimpl.backend.SigningKeyCheck
+import com.valghora.shrimpl.backend.SiteWindowBackend
 import com.valghora.shrimpl.build.WorkLog
 import com.valghora.shrimpl.core.apk.WebAppApk
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.update.UpdateFrequency
 import com.valghora.shrimpl.data.AppScreens
 import com.valghora.shrimpl.data.AppSettings
@@ -25,6 +27,11 @@ import com.valghora.shrimpl.data.WebAppRecovery
 import com.valghora.shrimpl.data.WebAppStore
 import com.valghora.shrimpl.data.ChangelogNotes
 import com.valghora.shrimpl.discovery.SiteDiscovery
+import com.valghora.shrimpl.sites.SiteShortcuts
+import com.valghora.shrimpl.sites.SiteWindows
+import com.valghora.shrimpl.sites.SitesProcess
+import com.valghora.shrimpl.sites.WindowApps
+import com.valghora.shrimpl.sites.WindowsWatch
 import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.update.SelfUpdates
 import kotlinx.coroutines.CoroutineScope
@@ -62,20 +69,19 @@ class AppContainer(context: Context) {
     val store = WebAppStore(context)
     private val parts = Store.parts(context, settings)
     val installMethods: InstallMethods = parts.installMethods
-    val backends = Backends(parts.included) { appContext.getString(R.string.backend_missing) }
-    val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup)
+    private val siteWindows = SiteWindows(context)
+    val windowApps = WindowApps(context, store, siteWindows, SiteShortcuts(context), scope)
+    val windowsWatch = WindowsWatch(context, store, siteWindows, scope)
+    val backends = Backends(parts.builder, SiteWindowBackend(siteWindows, Store.sitePermissions)) { appContext.getString(R.string.backend_missing) }
+    val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup, replacing = windowApps::replacing)
     val discovery = SiteDiscovery(context, Store.brands, Store.searchesLocalNetwork)
-    val recovery = WebAppRecovery(context, store, settings, ::currentKeyFingerprint)
+    val recovery = WebAppRecovery(context, store, settings) { keyFingerprint(BackendRef.APK_BUILDER) }
 
     /**
-     * Shrimpl's signing key's fingerprint; null when it has none yet or can't read it (R5.1). Slow
+     * The fingerprint of the key that the backend [of] signs with; null when it has none yet or can't read it (R5.1). Slow
      * the first time: call off the main thread.
      */
-    fun currentKeyFingerprint(): String? = try {
-        backends.included.key.fingerprint()
-    } catch (_: KeyUnreadableException) {
-        null
-    }
+    fun keyFingerprint(of: BackendRef): String? = (backends.of(of).key?.check() as? SigningKeyCheck.Read)?.fingerprint
 
     /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8). */
     val updates: SelfUpdates? = parts.updates
@@ -152,11 +158,16 @@ class ShrimplApp : Application(), Configuration.Provider {
      */
     val container: AppContainer by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { AppContainer(this) }
 
+    /** The site windows (R16.3), in the process that shows them and nowhere else. */
+    val sites: SitesProcess by lazy { SitesProcess(this) }
+
     override fun onCreate() {
         super.onCreate()
         // Android creates the application in each of the app's processes; Shrimpl's own work is the main one's alone (R4.7).
+        if (getProcessName() == packageName + SitesProcess.NAME) sites.start()
         if (getProcessName() != packageName) return
         container.recoverWork()
+        container.windowsWatch.start(this)
         container.scheduleUpdateChecks()
         container.watchFilterLists()
     }

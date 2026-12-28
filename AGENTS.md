@@ -9,6 +9,7 @@ form factor; its primary users are on Googlebooks (Android laptops, not Chromebo
 
 | Before you… | Read |
 |---|---|
+| work here for the first time, or change the modules, who may use whom, or where data is kept | `docs/ARCHITECTURE.md`: the parts, with a diagram |
 | change any behavior | `docs/SHRIMPL_SPEC.md` (Shrimpl) or `docs/TEMPLATE_SPEC.md` (every web app), and `scripts/spec_map.sh <ID>` for each requirement it touches |
 | change or add UI: a screen, sheet, dialog, menu, setting, color, size, icon or text | the ui-design-standard skill (`.claude/skills/ui-design-standard/SKILL.md`, which names the reference for the work) and `docs/DESIGN.md`: how Shrimpl applies it |
 | change UI | R1.1 of `docs/SHRIMPL_SPEC.md`, the adaptive skill (`.claude/skills/adaptive/SKILL.md` and the reference it names for the feature) and the accessibility skill (`.claude/skills/accessibility/`) |
@@ -51,7 +52,7 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
    headings, touch targets, contrast):
    - layout from window size classes, never device type or hard-coded widths;
    - user input and dialog state in `rememberSaveable` or a ViewModel; never add `configChanges` to
-     Shrimpl;
+     Shrimpl, but for its windows for web apps (`SiteWindow`, `docs/DEVIATIONS.md`);
    - Navigation 3 with scene strategies for multi-pane layouts (no `ListDetailPaneScaffold`);
    - 48 dp touch targets, a tooltip on every icon-only button (`TooltipIconButton`), right-click menus
      where long-press has one, keyboard shortcuts listed in the Keyboard Shortcuts Helper;
@@ -103,7 +104,7 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
 ```bash
 git fetch -q origin develop
 ./gradlew $GRADLE_FLAGS --console=plain :core:check :core-apk:check :apk-builder:testDebugUnitTest \
-  :apk-builder:lintRelease :webapp-runtime:testDebugUnitTest :webapp-runtime:lintRelease :template:testDebugUnitTest :template:lintRelease \
+  :apk-builder:lintRelease :webapp-runtime:lintRelease :template:testDebugUnitTest :template:lintRelease \
   :template:assembleRelease :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest \
   :webapp-runtime:compileDebugAndroidTestKotlin :template:compileDebugAndroidTestKotlin :shrimpl:compileStandardDebugAndroidTestKotlin \
   :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug \

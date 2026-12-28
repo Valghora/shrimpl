@@ -20,12 +20,13 @@ import com.valghora.shrimpl.update.Updates
 object Store : StoreFeatures {
     override val brands = SimpleIcons
     override val searchesLocalNetwork = true
+    override val sitePermissions = false
     override val installHelp: InstallHelp? = OwnInstallHelp
 
     override fun parts(context: Context, settings: AppSettings): StoreParts {
         val installers = Installers(context, settings)
         return StoreParts(
-            included = ApkBackend(context, installers),
+            builder = ApkBackend(context, installers),
             installMethods = installers,
             updates = Updates(context, installers, installedCode = BuildConfig.VERSION_CODE, debug = BuildConfig.DEBUG, preReleases = settings.preReleases::value),
         )

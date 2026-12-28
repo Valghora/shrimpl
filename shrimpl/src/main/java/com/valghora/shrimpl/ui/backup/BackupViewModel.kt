@@ -8,7 +8,6 @@ import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.valghora.shrimpl.backend.SigningKeyCheck
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.BuildOrder
@@ -19,6 +18,8 @@ import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.restoreShrimpl
 import com.valghora.shrimpl.data.shrimplBackup
+import com.valghora.shrimpl.icons.IconImages
+import com.valghora.shrimpl.icons.RecordIcon
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.BuildState
@@ -232,6 +233,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
             when (result) {
                 is SettingsBackup.Result.Read -> when {
                     of == BackupOf.SHRIMPL -> restoreShrimpl(result.shrimpl)
+                    result.apps.isEmpty() && result.unread > 0 -> fail(R.string.backup_unreadable)
                     of == BackupOf.APPS && result.apps.isEmpty() -> fail(R.string.backup_no_apps)
                     else -> load(result)
                 }
@@ -258,12 +260,13 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
         reading?.cancel()
         reading = viewModelScope.launch {
             val onlyOne = of == BackupOf.THIS_APP
+            // The saved state is for the main thread alone.
+            val page = fromPage
             val (found, otherKey) = withContext(Dispatchers.IO) {
                 val records = container.store.records.value
-                    .filter { record -> !onlyOne || record.appId == fromPage }
-                    .filter { record -> from == null || from.of(record.appId)?.planFor(record.profile) != null }
-                val apps = records.mapNotNull { record -> container.installedApp(record.packageName)?.let { BackupStep.App(record.appId, record.profile.name, it.icon) } }
-                apps to if (from == null) emptySet() else signedWithOtherKey(records)
+                    .filter { record -> !onlyOne || record.appId == page }
+                    .filter { record -> from == null || from.of(record.appId)?.let { canTake(record, it) } == true }
+                onDevice(records) to if (from == null) emptySet() else signedWithOtherKey(records)
             }
             if (onlyOne && found.isEmpty()) return@launch fail(R.string.backup_other_app)
             backup = from
@@ -277,10 +280,24 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
         }
     }
 
+    /** Whether [backup] makes a valid app of [record]'s; one in a window of Shrimpl's can't be moved to the local network (R16.7). */
+    private suspend fun canTake(record: WebAppRecord, backup: AppBackup): Boolean {
+        val address = record.restored(backup)?.wanted?.startUrl ?: return false
+        return record.windowKey == null || address == record.profile.startUrl || !container.discovery.isAtHome(address)
+    }
+
+    /** Those of [records] whose app is on the device, as the list shows them. */
+    private fun onDevice(records: List<WebAppRecord>): List<BackupStep.App> =
+        records.mapNotNull { record -> iconOnDevice(record)?.let { BackupStep.App(record.appId, record.profile.name, it) } }
+
+    /** The icon of [record]'s app as the list shows it, or null when it is neither installed nor in a window of Shrimpl's (R16). */
+    private fun iconOnDevice(record: WebAppRecord): Bitmap? =
+        if (record.windowKey == null) container.installedApp(record.packageName)?.icon else RecordIcon(record) { container.store.image(record.appId, it) }.round(LIST_ICON_PX)
+
     /** Those of [records] signed with another key; none while the key can't be read (R5.2). Off the main thread. */
     private fun signedWithOtherKey(records: List<WebAppRecord>): Set<String> {
-        val key = container.backends.included.key.check() as? SigningKeyCheck.Read ?: return emptySet()
-        return records.filter { signedWithOtherKey(it, key.fingerprint) }.mapTo(mutableSetOf()) { it.appId }
+        val keys = container.backends.keys()
+        return records.filter { signedWithOtherKey(it, keys[it.backend]) }.mapTo(mutableSetOf()) { it.appId }
     }
 
     fun select(appIds: Set<String>) {
@@ -350,13 +367,23 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
         close()
         viewModelScope.launch {
             val written = withContext(Dispatchers.IO) {
-                val text = shrimpl?.let(SettingsBackup::write) ?: SettingsBackup.write(records.map(WebAppRecord::backup))
+                val text = shrimpl?.let(SettingsBackup::write) ?: SettingsBackup.write(records.map(::backedUp))
                 withFile("write") { files.openOutputStream(file, "wt")?.use { it.write(text.encodeToByteArray()) } } != null
             }
             if (!written) return@launch fail(R.string.backup_not_saved)
             messages.show(AppMessage(Tone.SUCCESS) {
                 if (shrimpl != null) it.getString(R.string.backup_shrimpl_saved) else it.getQuantityString(R.plurals.backup_saved, records.size, records.size)
             })
+        }
+    }
+
+    /** What the file says of [record]'s app, its icon included. */
+    private fun backedUp(record: WebAppRecord): AppBackup = record.backup { image ->
+        try {
+            IconImages.forBackup(container.store.image(record.appId, image))
+        } catch (e: IOException) {
+            Log.w(TAG, "The icon of ${record.appId} is left out of the backup: ${e.message}")
+            null
         }
     }
 
@@ -389,6 +416,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
         val at = System.currentTimeMillis()
         val chosen = chosen()
         val otherKey = needFix
+        val unread = backup?.unread ?: 0
         close()
         viewModelScope.launch {
             val records = mutableListOf<WebAppRecord>()
@@ -403,17 +431,22 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
                 messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.backup_restore_stopped, records.size, chosen.size) })
                 return@launch
             }
+            records.filter { it.windowKey != null }.forEach(container.windowApps::changed)
             val (fix, ready) = records.filter { it.waiting != null }.partition { it.appId in otherKey }
             if (rebuild && ready.isNotEmpty()) {
+                if (unread > 0) messages.show(AppMessage(Tone.INFO, stays = true) { it.getQuantityString(R.plurals.backup_unread, unread, unread) })
                 build.startAll(ready.map { BuildOrder.again(it) })
                 return@launch
             }
             // Fix is for the user to do, so the message that says so stays.
             val needsFix = rebuild && fix.isNotEmpty()
             messages.show(
-                AppMessage(Tone.SUCCESS, stays = needsFix) {
-                    val restored = it.getQuantityString(R.plurals.backup_restored, records.size, records.size)
-                    if (needsFix) "$restored. ${it.getQuantityString(R.plurals.backup_restored_fix, fix.size, fix.size)}" else restored
+                AppMessage(Tone.SUCCESS, stays = needsFix || unread > 0) {
+                    listOfNotNull(
+                        it.getQuantityString(R.plurals.backup_restored, records.size, records.size),
+                        if (unread > 0) it.getQuantityString(R.plurals.backup_unread, unread, unread) else null,
+                        if (needsFix) it.getQuantityString(R.plurals.backup_restored_fix, fix.size, fix.size) else null,
+                    ).joinToString(". ")
                 },
             )
         }
@@ -437,6 +470,9 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
 
     private companion object {
         const val TAG = "Shrimpl"
+
+        /** 32 dp at the highest density there is. */
+        const val LIST_ICON_PX = 128
         const val KEY_RESTORE = "backup_restore"
         const val KEY_APP = "backup_app"
         const val KEY_OF = "backup_of"

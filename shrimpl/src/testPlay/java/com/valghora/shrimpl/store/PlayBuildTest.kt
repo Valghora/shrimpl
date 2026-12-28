@@ -56,7 +56,7 @@ class PlayBuildTest {
 
     @Test
     fun noBuilderInstallerOrUpdater() {
-        assertFalse(app.container.backends.hasIncluded)
+        assertNull(app.container.backends.builder)
         assertEquals(emptyList<InstallMethod>(), app.container.installMethods.methods)
         assertNull(app.container.updates)
         for (name in listOf(
@@ -85,6 +85,12 @@ class PlayBuildTest {
             setOf(
                 Manifest.permission.INTERNET,
                 Manifest.permission.ACCESS_NETWORK_STATE,
+                // For the sites in its windows, each of which Shrimpl asks about as well (R16.5).
+                Manifest.permission.POST_NOTIFICATIONS,
+                Manifest.permission.CAMERA,
+                Manifest.permission.RECORD_AUDIO,
+                Manifest.permission.MODIFY_AUDIO_SETTINGS,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
                 // WorkManager's, for the daily download of the filter lists (R15.2).
                 Manifest.permission.WAKE_LOCK,
                 Manifest.permission.RECEIVE_BOOT_COMPLETED,
@@ -165,6 +171,7 @@ class PlayBuildTest {
             runBlocking { app.container.discovery.discover("192.168.1.10", askForLocalNetwork = { error("asked for the local network") }) { } }
         }
         assertEquals(string(R.string.search_local_network), failure.message)
+        assertTrue("the page offers to go on", failure.outOfReach)
     }
 
     /** R11.12: a backup from a standard build brings no install method or update check, and this build's has neither. */

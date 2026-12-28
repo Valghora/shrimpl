@@ -187,6 +187,8 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    // The window of a web app, for those that Shrimpl shows itself (docs/SHRIMPL_SPEC.md R16.4).
+    implementation(project(":webapp-runtime"))
     implementation(libs.androidx.core.ktx)
     // Keeps a pre-release from Shevery's requests out of the standard build (gradle/libs.versions.toml).
     implementation(libs.androidx.annotation)

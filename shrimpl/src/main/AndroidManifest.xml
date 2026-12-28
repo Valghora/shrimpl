@@ -36,6 +36,50 @@
                 android:gravity="center" />
         </activity>
 
+        <!-- A web app in a window of Shrimpl's own (R16.4), in a process apart. Only Shrimpl and its shortcuts open one.
+             Its configChanges are the template's (docs/TEMPLATE_SPEC.md T4.4): a window that is made anew loses its page
+             (docs/DEVIATIONS.md). Android keeps at most 50 tasks of an activity in Recents. -->
+        <activity
+            android:name=".sites.SiteWindow"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|colorMode|touchscreen"
+            android:documentLaunchMode="intoExisting"
+            android:enableOnBackInvokedCallback="true"
+            android:exported="false"
+            android:maxRecents="50"
+            android:process=":sites"
+            android:theme="@style/SiteTheme">
+            <layout
+                android:defaultWidth="1280dp"
+                android:defaultHeight="800dp"
+                android:gravity="center"
+                android:minWidth="400dp"
+                android:minHeight="500dp" />
+        </activity>
+
+        <!-- Writes what a site window changes to its record (R16.3), for Shrimpl's own processes alone. -->
+        <provider
+            android:name=".sites.RecordsProvider"
+            android:authorities="${applicationId}.records"
+            android:exported="false" />
+
+        <!-- Removes a site's data where its windows run (R16.6), for Shrimpl's own processes alone. -->
+        <provider
+            android:name=".sites.SiteDataProvider"
+            android:authorities="${applicationId}.sitedata"
+            android:exported="false"
+            android:process=":sites" />
+
+        <!-- Hands camera apps a file to write a photo or video into for a page's file input (docs/TEMPLATE_SPEC.md T6.4). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
+
         <!-- The launcher entries, one per app icon (R2.7), only one enabled at a time. Original keeps
              the name the launcher entry had before there was a choice, so shortcuts to it survive. -->
         <activity-alias

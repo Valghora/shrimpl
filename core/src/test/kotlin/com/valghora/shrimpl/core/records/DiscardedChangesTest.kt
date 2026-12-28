@@ -39,6 +39,12 @@ class DiscardedChangesTest {
         assertEquals("Squish", back.form.name)
     }
 
+    @Test
+    fun howItOpensComesBackToo() {
+        val other = DiscardedChanges(saved.copy(backend = BackendRef.SITE_WINDOW), saved)
+        assertEquals(BackendRef.SITE_WINDOW, other.over(saved).backend)
+    }
+
     /** Settings the app itself changed since are the saved ones now, those the form doesn't show included. */
     @Test
     fun whatWasSavedSinceStays() {

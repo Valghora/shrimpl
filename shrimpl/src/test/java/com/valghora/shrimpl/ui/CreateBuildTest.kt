@@ -1,5 +1,7 @@
 package com.valghora.shrimpl.ui
 
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -68,6 +70,10 @@ class CreateBuildTest {
             await(string(R.string.search_failed))
             button(R.string.action_continue).performClick()
             await(string(R.string.action_create))
+            // R16.7: the site is on this device, so only an installed app can open it.
+            await(string(R.string.open_as_web_local))
+            compose.onNode(hasText(string(R.string.open_as_web))).assertIsNotEnabled()
+            compose.onNode(hasText(string(requireNotNull(TestApps.app.container.backends.builder?.card).name))).assertIsSelected()
             button(R.string.action_create).performClick()
             await(string(R.string.build_title_failed))
             // R11.13: an earlier build's end waits for this sheet.

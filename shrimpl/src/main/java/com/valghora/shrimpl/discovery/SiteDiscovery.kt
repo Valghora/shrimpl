@@ -53,8 +53,8 @@ import kotlinx.serialization.json.JsonObject
  * its web manifest, a hidden-WebView pass for what only exists once rendered, then the core discovery
  * rules. Cancel the calling coroutine to stop it.
  */
-/** Search stopped at [stage], with [message] to show under it (R3.2). */
-class SearchFailure(val stage: SiteDiscovery.Stage, message: String) : Exception(message)
+/** Search stopped at [stage], with [message] to show under it (R3.2). [outOfReach]: this build of Shrimpl can do nothing with the site (R12.8). */
+class SearchFailure(val stage: SiteDiscovery.Stage, message: String, val outOfReach: Boolean = false) : Exception(message)
 
 /** Discovery's draft, with the site's own icon for the Website option (a PNG of at most 512 px) and the glyph for the Brand one, if it has them. */
 class Discovered(val draft: Draft, val websiteIcon: IconChoice.Raster?, val brandIcon: IconRecord?)
@@ -97,7 +97,7 @@ class SiteDiscovery(private val context: Context, private val brands: SimpleIcon
                 try {
                     network.get(url)
                 } catch (e: IOException) {
-                    throw SearchFailure(Stage.FETCHING_PAGE, context.getString(loadFailure(e)))
+                    throw SearchFailure(Stage.FETCHING_PAGE, context.getString(loadFailure(e)), outOfReach = e is OutOfReach)
                 }
             }
         }
@@ -232,6 +232,15 @@ class SiteDiscovery(private val context: Context, private val brands: SimpleIcon
         if (context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) return false
         val host = java.net.URI(url).host
         return withContext(Dispatchers.IO) { runInterruptible { isOnLocalNetwork(host) } }
+    }
+
+    /**
+     * Whether the site at [address] is on the local network or this device, where no window of Shrimpl's can open it (R16.7);
+     * false for what isn't an address.
+     */
+    suspend fun isAtHome(address: String): Boolean {
+        val host = normalizeUrl(address)?.let { java.net.URI(it).host } ?: return false
+        return withContext(Dispatchers.IO) { runInterruptible { PublicAddress.isPrivateHost(host) || isOnLocalNetwork(host) } }
     }
 
     /** Whether [host] is on the local network, for which its name is looked up. One that isn't found is for the search itself to report. */

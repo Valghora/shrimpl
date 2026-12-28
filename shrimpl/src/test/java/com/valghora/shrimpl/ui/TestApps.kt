@@ -60,6 +60,9 @@ internal object TestApps {
         install(example)
     }
 
+    /** [record] as an app in a window of Shrimpl's (R16), whose data isn't there yet. */
+    fun window(record: WebAppRecord): WebAppRecord = record.inWindow(record.profile, record.iconOptions, key = "key-${record.appId}", now = 0L)
+
     /** Fakes the install of [record]. */
     fun install(record: WebAppRecord, number: Int = 0, signer: SigningInfo? = null) {
         val installed = PackageInfo().apply {
@@ -76,6 +79,11 @@ internal object TestApps {
     /** Makes every later save of [record] fail as with full storage: a folder is where its file is written first. */
     fun failWrites(record: WebAppRecord) {
         check(File(app.filesDir, "webapps/${record.appId}/record.json.new").mkdirs())
+    }
+
+    /** Makes every removal of a web app fail as with full storage (R16.6): a file is where the folder of the removed ones' keys would be. */
+    fun failRemovals() {
+        check(File(app.noBackupFilesDir.apply { mkdirs() }, "removed-sites").createNewFile())
     }
 
     /**
@@ -118,7 +126,7 @@ internal object TestApps {
     }
 
     private fun ComposeTestRule.awaitExample(fix: SemanticsMatcher) {
-        val installed = if (app.container.backends.hasIncluded) fix else hasText("Example")
+        val installed = if (app.container.backends.builder != null) fix else hasText("Example")
         waitUntil(LOAD_TIMEOUT_MS) { onAllNodes(installed).fetchSemanticsNodes().isNotEmpty() }
     }
 

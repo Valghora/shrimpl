@@ -42,12 +42,12 @@ internal val AppOptionGroup.settings: List<AppOption> get() = AppOption.entries.
 /**
  * The settings [query] finds (R2.3), by category: in their
  * titles, descriptions, menu values and category's title. Every description a setting can have counts, so
- * changing one that was found keeps it found.
+ * changing one that was found keeps it found. Only what [shows] counts.
  */
-internal fun findSettings(context: Context, query: String): Map<AppOptionGroup, List<AppOption>> = AppOptionGroup.entries
+internal fun findSettings(context: Context, query: String, shows: (AppOption) -> Boolean = { true }): Map<AppOptionGroup, List<AppOption>> = AppOptionGroup.entries
     .associateWith { group ->
         val title = context.getString(group.title)
-        group.settings.filter { option -> OptionSearch.matches(query, option.words().map(context::getString) + title) }
+        group.settings.filter { option -> shows(option) && OptionSearch.matches(query, option.words().map(context::getString) + title) }
     }
     .filterValues { it.isNotEmpty() }
 

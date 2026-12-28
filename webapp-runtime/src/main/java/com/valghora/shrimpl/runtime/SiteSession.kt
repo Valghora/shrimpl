@@ -20,7 +20,6 @@ import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.PageTimers
 import com.valghora.shrimpl.core.PublicAddress
 import com.valghora.shrimpl.core.profile.Profile
-import com.valghora.shrimpl.core.records.BuilderIdentity
 import com.valghora.shrimpl.core.records.LiveSettings
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -58,6 +57,9 @@ interface SiteHost {
     /** What this site shares with the app's others. */
     val shared: SharedBySites
 
+    /** A window's link to the settings of [session], the site's own session (T5.9). */
+    fun settingsLink(session: SiteSession): SettingsLink
+
     /**
      * Brings the site's window back, or opens [another]. Android tells the intents of two sites apart
      * ([Intent.filterEquals]), so that a notification never opens another site's window.
@@ -74,12 +76,39 @@ interface SiteHost {
      */
     fun mayUse(permission: String): Boolean
 
+    /** Whether the site may open addresses on the local network, on every version of Android: only Android 17 has a permission for it. */
+    val opensLocalNetwork: Boolean
+
+    /**
+     * Whether the user has yet to allow this site [permission], which [mayUse] offers it. An app with several sites holds
+     * Android's permission for all of them, so it asks for each; an app that is one site leaves that to Android. As quick
+     * to answer as [mayUse].
+     */
+    fun asksFirst(permission: String): Boolean = false
+
+    /** The user allowed the site [permissions], so [asksFirst] is over for them. */
+    fun allow(permissions: List<String>) = Unit
+
+    /** The user doesn't want the site to have [permissions]: their settings are off from now on. */
+    fun refuse(permissions: List<String>) = Unit
+
     /** The address under which another app can write to [file], in the site's [SiteSession.cacheFolder]. */
     fun share(file: File): Uri
 
     /** Puts the site's icon, and what else says whose it is, on a [notification]. */
     fun sign(notification: NotificationCompat.Builder)
 }
+
+/** This profile with the settings off that Android's [permissions] belong to (docs/TEMPLATE_SPEC.md T6.5). */
+fun Profile.without(permissions: List<String>): Profile = copy(
+    allowMicrophone = allowMicrophone && Manifest.permission.RECORD_AUDIO !in permissions,
+    allowCamera = allowCamera && Manifest.permission.CAMERA !in permissions,
+    allowLocation = allowLocation && permissions.none { it in LOCATION_PERMISSIONS },
+    allowNotifications = allowNotifications && Manifest.permission.POST_NOTIFICATIONS !in permissions,
+)
+
+/** Precise and approximate location. */
+internal val LOCATION_PERMISSIONS = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
 /**
  * One site, as all windows that show it share it (docs/TEMPLATE_SPEC.md T1.4): its settings, its ad blocker, and the
@@ -89,11 +118,6 @@ class SiteSession(
     /** The application's context, which outlives every window. */
     val appContext: Context,
     profile: Profile,
-    /**
-     * The Shrimpl that built this app (T5.9), the only one it takes live settings and filter lists
-     * from; null when the APK doesn't name one, and then it takes them from none.
-     */
-    val builder: BuilderIdentity?,
     val host: SiteHost,
 ) {
     /** The site and its settings. Replaced on the main thread (T5.9) and read on WebView's network thread and the ad blocker's, so it is volatile. */
@@ -106,16 +130,25 @@ class SiteSession(
     /** What names the site's files in this app. */
     val name: String = host.key ?: profile.appId
 
-    /** The host of the site's start page, which no live setting changes. */
-    val startHost: String = profile.startUrl.toUri().host.orEmpty()
+    /** The host of the site's start page. */
+    val startHost: String get() = profile.startUrl.toUri().host.orEmpty()
 
-    /** Takes the live settings Shrimpl has now (T5.9); everything else stays as it is. */
-    fun takeLiveSettings(settings: LiveSettings) {
-        profile = settings.applyTo(profile)
+    /** Takes the live settings Shrimpl has now (T5.9), and with [site] everything else about it too. */
+    fun takeSettings(settings: LiveSettings, site: Profile = profile) {
+        profile = settings.applyTo(site)
     }
 
     /** The site's own folder called [folder] in the app's cache, which may not exist yet. */
-    fun cacheFolder(folder: String): File = File(appContext.cacheDir, folder).let { all -> host.key?.let { File(all, it) } ?: all }
+    fun cacheFolder(folder: String): File = host.key?.let { siteFolder(appContext, folder, it) } ?: File(appContext.cacheDir, folder)
+
+    /** Whether the site may use Android's [permission] once the app has it: the app offers it, and the user allowed the site. */
+    fun mayUse(permission: String): Boolean = host.mayUse(permission) && !host.asksFirst(permission)
+
+    /** Turns [permissions] off for the site, as the user chose (T6.5). */
+    fun refuse(permissions: List<String>) {
+        profile = profile.without(permissions)
+        host.refuse(permissions)
+    }
 
     // ----- Requests -----
 
@@ -129,13 +162,16 @@ class SiteSession(
         return if (!request.isForMainFrame && adBlocker.blocks(request.url, controller, pageHost)) refusal() else null
     }
 
+    /** Whether the app lets the site reach a home network. */
+    val mayUseLocalNetwork: Boolean get() = host.opensLocalNetwork
+
     /**
      * Whether the site may ask [url] for something: not when its host is on a home network that the app keeps from the
      * site, unless the site itself is there. This stops ordinary requests, not a site that means to get around it: a
      * redirect, a public name that leads to a private address, a WebSocket and WebRTC all pass (T1.4).
      */
     fun mayReach(url: Uri): Boolean {
-        if (host.mayUse(Manifest.permission.ACCESS_LOCAL_NETWORK)) return true
+        if (mayUseLocalNetwork) return true
         val to = url.host.orEmpty()
         return to == startHost || !PublicAddress.isPrivateHost(to)
     }
@@ -172,7 +208,7 @@ class SiteSession(
 
     /** Whether the site may notify now: Android lets the app, and the app the site. */
     val mayNotify: Boolean
-        get() = host.mayUse(Manifest.permission.POST_NOTIFICATIONS) &&
+        get() = profile.allowNotifications && mayUse(Manifest.permission.POST_NOTIFICATIONS) &&
             ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     /** Posts [notification], in place of the site's own with the same [id], unless the site may not notify. */

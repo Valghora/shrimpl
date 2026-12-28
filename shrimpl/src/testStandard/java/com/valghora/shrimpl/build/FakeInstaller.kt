@@ -4,7 +4,7 @@ import com.valghora.shrimpl.apkbuilder.Availability
 import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.apkbuilder.Installer
 import com.valghora.shrimpl.backend.ApkBackend
-import com.valghora.shrimpl.backend.Backend
+import com.valghora.shrimpl.backend.BuildingBackend
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.builder
 import com.valghora.shrimpl.ui.common.BuildController
@@ -50,7 +50,7 @@ internal class FakeInstaller(
 }
 
 /** Shrimpl's own backend, except that it installs with [installer] rather than as Settings say. */
-internal fun backendWith(installer: Installer): Backend = ApkBackend(TestApps.app, TestApps.builder) { installer }
+internal fun backendWith(installer: Installer): BuildingBackend = ApkBackend(TestApps.app, TestApps.builder) { installer }
 
 internal fun BuildController.start(order: BuildOrder, installer: Installer) = start(order, backendWith(installer))
 

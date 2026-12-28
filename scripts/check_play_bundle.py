@@ -20,7 +20,6 @@ PERMISSIONS = (
     "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION",
     "android.permission.QUERY_ALL_PACKAGES",
     "android.permission.ACCESS_LOCAL_NETWORK",
-    "android.permission.POST_NOTIFICATIONS",
     "com.hamondev.shevery",
 )
 OURS = (

@@ -7,7 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.records.LiveSettings
-import com.valghora.shrimpl.runtime.AppOptionsSender
+import com.valghora.shrimpl.runtime.SettingsLink
 import com.valghora.shrimpl.runtime.SiteActivity
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -59,10 +59,10 @@ class PageColorsTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000)
             PageDriver(scenario).loadTestPage("<style>html { background: #7A1020 }</style>")
-            val saved = AppOptionsSender.Answer(LiveSettings.of(WebApp.profile.copy(headerMode = HeaderMode.DYNAMIC)), authority = "", listVersions = emptyMap())
+            val saved = SettingsLink.Answer(LiveSettings.of(WebApp.profile.copy(headerMode = HeaderMode.DYNAMIC)))
             // Through reflection, as no Shrimpl built this app to answer it.
             scenario.onActivity { activity ->
-                SiteActivity::class.java.getDeclaredMethod("applyAnswer", AppOptionsSender.Answer::class.java).apply { isAccessible = true }.invoke(activity, saved)
+                SiteActivity::class.java.getDeclaredMethod("applyAnswer", SettingsLink.Answer::class.java).apply { isAccessible = true }.invoke(activity, saved)
             }
             awaitUntil("the status bar to take the page's color", 10_000) { near(statusBarColor(), Color.rgb(0x7A, 0x10, 0x20)) }
         }

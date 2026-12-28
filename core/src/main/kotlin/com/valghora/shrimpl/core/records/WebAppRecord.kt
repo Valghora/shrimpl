@@ -152,6 +152,13 @@ data class WebAppRecord(
     val waiting: RebuildChanges? = null,
     /** What made the app and builds it again (R4.6); records from before there was a choice name none. */
     val backend: BackendRef = BackendRef.APK_BUILDER,
+    /**
+     * For an app in Shrimpl's own window (R16.2): the random name its data is kept under, never used for another app, so
+     * that one made later with the same [appId] doesn't find it. Null for an installed app.
+     */
+    val windowKey: String? = null,
+    /** What plugins keep about the app, each under its ID, as a backup had it (R11.12): Shrimpl passes it on and never reads it. */
+    val plugins: Map<String, String> = emptyMap(),
 ) {
     val appId: String get() = profile.appId
     val packageName: String get() = WebAppApk.packageNameFor(profile.appId)
@@ -169,14 +176,19 @@ data class WebAppRecord(
     /** The app's settings with the changes that wait (R11.12), which its next build has, unless they make no valid app. */
     val wanted: Profile get() = waiting?.applyTo(profile)?.takeIf { ProfileValidator.validate(it).isEmpty() } ?: profile
 
-    /** The app's settings for a backup (R11.12). */
-    fun backup(): AppBackup = AppBackup.of(wanted)
+    /** The app's settings for a backup (R11.12), its icon with the pictures [picture] gives. */
+    fun backup(picture: (file: String) -> ByteArray?): AppBackup =
+        AppBackup.of(wanted).copy(icon = IconBackup.of(this, picture), backend = backend, plugins = plugins)
 
     /**
      * The record after a restore of [backup] (R11.12): the app takes its live settings the next time it comes to the
-     * front, and the rest with its next build. Null when the backup makes no valid app.
+     * front, and the rest with its next build. One in a window of Shrimpl's (R16) has no build to wait for. Null when the
+     * backup makes no valid app.
      */
-    fun restored(backup: AppBackup): WebAppRecord? = backup.planFor(profile)?.let { copy(profile = it.applied, waiting = it.waiting.orNull()) }
+    fun restored(backup: AppBackup): WebAppRecord? = backup.planFor(profile)?.let {
+        val kept = plugins + backup.plugins
+        if (windowKey != null) copy(profile = it.waiting.applyTo(it.applied), plugins = kept) else copy(profile = it.applied, waiting = it.waiting.orNull(), plugins = kept)
+    }
 
     /**
      * Whether saving [edited] on the edit page needs a build (R2.3): not when only live settings differ, from the app as
@@ -191,6 +203,15 @@ data class WebAppRecord(
     fun saved(edited: Profile, shown: WebAppRecord = this) = copy(
         profile = LiveChanges.between(shown.profile, edited).applyTo(profile),
         waiting = if (waiting == shown.waiting) RebuildChanges.between(shown.profile, edited).orNull() else waiting,
+    )
+
+    /**
+     * The record with [profile] and [icons] for a window of Shrimpl's that keeps its data under [key] (R16.2), whether it
+     * was one before or not. Nothing is built, so nothing waits for a build, and what it was signed with no longer counts.
+     */
+    fun inWindow(profile: Profile, icons: IconOptions, key: String, now: Long) = copy(
+        profile = profile, icon = icons.icon, icons = icons, signerFingerprint = "", unverified = false, waiting = null,
+        updatedAt = now, backend = BackendRef.SITE_WINDOW, windowKey = key,
     )
 
     /** True when [bundledTemplateVersion] is newer than the template this app was built with. */

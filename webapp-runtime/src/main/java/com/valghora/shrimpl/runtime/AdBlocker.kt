@@ -18,8 +18,7 @@ class Filters(val engine: FilterEngine, val hiding: CosmeticFilter)
 
 /**
  * Ad blocking and Hide app banners for one site (docs/TEMPLATE_SPEC.md T6.19, T6.22): the filter of the lists its
- * settings use ([FilterList.forSettings]), from the app's own copies ([BlockLists]), which come from the Shrimpl that
- * built it. Every window of the site shares it; the filter is built off the main thread, and until it exists nothing is
+ * settings use ([FilterList.forSettings]), from the app's [BlockLists]. Every window of the site shares it; the filter is built off the main thread, and until it exists nothing is
  * blocked.
  */
 class AdBlocker(private val session: SiteSession) {
@@ -72,11 +71,11 @@ class AdBlocker(private val session: SiteSession) {
     fun start() = lists.run(::rebuildIfNeeded)
 
     /**
-     * Copies the lists [versions] says Shrimpl at [authority] has newer than the app's own, then rebuilds
-     * the filter if anything changed. From the live-settings answer, after the profile took its settings.
+     * Has [copy] bring the lists the site uses up to date, then rebuilds the filter if anything changed. After the
+     * profile took the settings that came with them.
      */
-    fun update(authority: String, versions: Map<FilterList, Long>) = lists.run {
-        lists.copyNewer(used(), authority, versions, session.profile.appId)
+    fun update(copy: (List<FilterList>) -> Unit) = lists.run {
+        copy(used())
         rebuildIfNeeded()
     }
 

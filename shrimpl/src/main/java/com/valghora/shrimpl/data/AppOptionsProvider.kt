@@ -139,7 +139,7 @@ class AppOptionsProvider : ContentProvider() {
         val packages = pm.getPackagesForUid(Binder.getCallingUid()).orEmpty().toSet()
         val record = records.firstOrNull { it.packageName in packages } ?: return null
         val container = context?.container ?: return null
-        if (!record.trusted(container.currentKeyFingerprint())) return null
+        if (!record.trusted(container.keyFingerprint(record.backend))) return null
         val info = try {
             pm.getPackageInfo(record.packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
         } catch (_: PackageManager.NameNotFoundException) {

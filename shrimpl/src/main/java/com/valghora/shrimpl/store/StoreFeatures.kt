@@ -3,7 +3,7 @@ package com.valghora.shrimpl.store
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
-import com.valghora.shrimpl.backend.Backend
+import com.valghora.shrimpl.backend.BuildingBackend
 import com.valghora.shrimpl.backend.InstallMethods
 import com.valghora.shrimpl.core.discovery.SimpleIcons
 import com.valghora.shrimpl.data.AppSettings
@@ -23,6 +23,12 @@ interface StoreFeatures {
 
     /** Whether the search reaches sites on the local network (R9.4). */
     val searchesLocalNetwork: Boolean
+
+    /**
+     * Whether web apps in Shrimpl's own window can use the camera, microphone and location (R16.5). Not where Shrimpl also
+     * installs apps, which have permissions of their own.
+     */
+    val sitePermissions: Boolean
 
     /** What the build sheet says about Shrimpl's own installs, or null in a build that installs nothing itself. */
     val installHelp: InstallHelp?
@@ -72,5 +78,5 @@ interface InstallHelp {
     fun openSettings(context: Context)
 }
 
-/** What [StoreFeatures.parts] makes: the APK builder ([included], R4.6), its [installMethods], and Shrimpl's own [updates] (R14). */
-class StoreParts(val included: Backend? = null, val installMethods: InstallMethods = InstallMethods.None, val updates: SelfUpdates? = null)
+/** What [StoreFeatures.parts] makes: the APK builder ([builder], R4.6), its [installMethods], and Shrimpl's own [updates] (R14). */
+class StoreParts(val builder: BuildingBackend? = null, val installMethods: InstallMethods = InstallMethods.None, val updates: SelfUpdates? = null)

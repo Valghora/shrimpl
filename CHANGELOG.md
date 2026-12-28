@@ -4,6 +4,9 @@
 
 ### New
 
+- Create web apps that open in their own window without installing an app.
+- Change an app between a native app and a web app at the top of its General settings. <!-- standard -->
+- Reopen web apps that a crash or an update closed.
 - Open all of an app's settings in Shrimpl with All settings in the app. Update your apps to get this.
 - Back up and restore the settings of one app or several with the button at the top of Shrimpl's Settings and of an app's edit page.
 - Back up and restore Shrimpl's own settings with the same button.
@@ -85,6 +88,7 @@
 - An app you closed while the screen was off no longer opens with its page partly frozen. Update your apps to get this.
 - Shrimpl no longer says "Waiting for you" while Android installs an app you agreed to.
 - Cancel works while Android is still installing an app.
+- An app keeps your own icon when its settings can't be saved because storage is full.
 - An app whose site is on your local network works on Android 17 once you allow nearby devices for it. Update your apps to get this.
 - Shrimpl can search for a website on your local network on Android 17 once you allow nearby devices for it. <!-- standard -->
 - Searching for a website with Enter no longer opens the tooltip of a button in the app list.

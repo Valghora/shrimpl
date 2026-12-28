@@ -88,6 +88,8 @@
     <string name="site_notification_not_saved">Couldn\'t be saved</string>
     <string name="site_channel_downloads">Downloads</string>
     <string name="site_link_no_app">No app can open this link</string>
+    <!-- Only in an app that shows several sites (TEMPLATE_SPEC T1.4); Shrimpl calls a site in a window of its own a web app. -->
+    <string name="site_local_network_refused">Web apps can\'t open pages on your local network</string>
 
     <!-- A page asks for a permission Android holds back (TEMPLATE_SPEC T6.5). %1$s is the page's host,
          %2$s (and %1$s in the "off" messages) the app's name. -->
@@ -104,6 +106,13 @@
     <string name="site_permission_off_camera_microphone">Camera and microphone are off</string>
     <string name="site_permission_off_location">Location is off</string>
     <string name="site_permission_off_local_network">Local network access is off</string>
+    <!-- The same, asked for one site of an app that shows several (TEMPLATE_SPEC T1.4), where Android's answer counts for all. -->
+    <string name="site_permission_wants_one">%1$s wants it for this page.</string>
+    <string name="site_permission_wants_many">%1$s wants them for this page.</string>
+    <string name="site_permission_title_notifications">Allow notifications?</string>
+    <string name="site_permission_explain_notifications">%1$s can then notify you while its window is open.</string>
+    <string name="site_action_allow">Allow</string>
+    <string name="site_action_dont_allow">Don\'t allow</string>
     <string name="site_action_not_now">Not now</string>
     <string name="site_action_continue">Continue</string>
     <string name="site_action_settings">Settings</string>

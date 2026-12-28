@@ -137,7 +137,7 @@ class BackupPageTest {
     private fun backup() = SettingsBackup.write(
         listOf(
             AppBackup(TestApps.example.appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(allowCamera = true)),
-            TestApps.squoosh.backup(),
+            TestApps.squoosh.backup { null },
         ),
     )
 
@@ -296,7 +296,7 @@ class BackupPageTest {
     @Test
     fun aBackupWithoutTheAppSaysSoOnItsPage() {
         openFromBar(edit = true)
-        shadowOf(app.contentResolver).registerInputStream(file, ByteArrayInputStream(SettingsBackup.write(listOf(TestApps.squoosh.backup())).toByteArray()))
+        shadowOf(app.contentResolver).registerInputStream(file, ByteArrayInputStream(SettingsBackup.write(listOf(TestApps.squoosh.backup { null })).toByteArray()))
         click(string(R.string.backup_restore_title))
         await(string(R.string.backup_this_app))
         click(string(R.string.backup_this_app))
@@ -453,7 +453,7 @@ class BackupPageTest {
         val files = mapOf(
             "{}" to R.string.backup_not_a_backup,
             backup().replaceFirst(Regex("\"version\": \\d+"), "\"version\": 999") to R.string.backup_too_new,
-            SettingsBackup.write(listOf(TestApps.squoosh.backup())) to R.string.backup_none_in_file,
+            SettingsBackup.write(listOf(TestApps.squoosh.backup { null })) to R.string.backup_none_in_file,
         )
         for ((text, why) in files) {
             restoreFrom(text)

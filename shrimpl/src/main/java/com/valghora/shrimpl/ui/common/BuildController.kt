@@ -3,7 +3,7 @@ package com.valghora.shrimpl.ui.common
 import android.util.Log
 import androidx.core.graphics.toColorInt
 import com.valghora.shrimpl.AppContainer
-import com.valghora.shrimpl.backend.Backend
+import com.valghora.shrimpl.backend.BuildingBackend
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.build.SavedImages
@@ -175,7 +175,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
     private val _state = MutableStateFlow<BuildState?>(null)
 
     /** The backend that works on the run now, and the work's id; null between two and for test tags. */
-    private var working: Pair<Backend, String>? = null
+    private var working: Pair<BuildingBackend, String>? = null
 
     /** Whether Android asks the user about this run (R6.5), not about one in another window. */
     private val asking = MutableStateFlow(false)
@@ -210,7 +210,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
     private var systemInstaller = false
 
     /** What builds the run instead of each app's own backend; for tests. */
-    private var override: Backend? = null
+    private var override: BuildingBackend? = null
 
     /** The run on screen as it is written down (R11.13), also for its Try again. */
     private var runId = ""
@@ -258,8 +258,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
         val recovered = orders.mapNotNull { it.listed }.filter { it.unverified && it.appId !in confirmed }
         if (recovered.isEmpty()) return run()
         scope.launch {
-            val key = withContext(Dispatchers.IO) { container.currentKeyFingerprint() }
-            val unconfirmed = recovered.filterNot { it.trusted(key) }
+            val unconfirmed = withContext(Dispatchers.IO) { recovered.filterNot { it.trusted(container.keyFingerprint(it.backend)) } }
             if (unconfirmed.isEmpty()) return@launch run()
             held = {
                 confirmed += unconfirmed.map { it.appId }
@@ -284,24 +283,24 @@ class BuildController(private val container: AppContainer, private val scope: Co
     }
 
     /** Builds and installs one app; does nothing while a build runs. [backend] replaces the app's own, for tests. */
-    fun start(order: BuildOrder, backend: Backend? = null) = startRun(listOf(order), uninstallFirst = false, backend)
+    fun start(order: BuildOrder, backend: BuildingBackend? = null) = startRun(listOf(order), uninstallFirst = false, backend)
 
     /**
      * Update all (R2.4): builds [orders] one after another. A failure doesn't stop the rest; the
      * sheet ends with what became of each. Only "Install unknown apps" pauses the run,
      * which [retry] then resumes. [backend] is as in [start].
      */
-    fun startAll(orders: List<BuildOrder>, backend: Backend? = null) = startRun(orders, uninstallFirst = false, backend)
+    fun startAll(orders: List<BuildOrder>, backend: BuildingBackend? = null) = startRun(orders, uninstallFirst = false, backend)
 
     /**
      * Fix and Fix all (R11.7): for each app signed with another key, uninstalls the installed copy,
      * then builds it again from its record with the current key. Cancelling an uninstall stops the
      * run; one app alone ends like a single build. [backend] is as in [start].
      */
-    fun startFix(orders: List<BuildOrder>, backend: Backend? = null) = startRun(orders, uninstallFirst = true, backend)
+    fun startFix(orders: List<BuildOrder>, backend: BuildingBackend? = null) = startRun(orders, uninstallFirst = true, backend)
 
     /** One build, Update all and Fix all alike: one app is a batch of one, which ends like a single build. */
-    private fun startRun(orders: List<BuildOrder>, uninstallFirst: Boolean, backend: Backend?, bySystem: Boolean = false) = afterConfirming(orders) {
+    private fun startRun(orders: List<BuildOrder>, uninstallFirst: Boolean, backend: BuildingBackend?, bySystem: Boolean = false) = afterConfirming(orders) {
         if (job?.isActive == true || orders.isEmpty()) return@afterConfirming
         items = orders.mapIndexed { id, it -> BatchItem(id, it, uninstallFirst, BatchApp(it.name, WebAppApk.packageNameFor(it.appId))) }
         alone = orders.size == 1
@@ -384,7 +383,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
     }
 
     /** What kind of build the one of an earlier process was. One that installed a known app again counts as an update. */
-    private fun BatchItem.kind() = if (fixing) BuildKind.REINSTALL else if (order.listed == null) BuildKind.CREATE else BuildKind.UPDATE
+    private fun BatchItem.kind() = if (fixing) BuildKind.REINSTALL else if (order.listed == null || order.listed.windowKey != null) BuildKind.CREATE else BuildKind.UPDATE
 
     /** The app of [record], which failed or was cancelled, turned out to be installed: its end says so, also when it is on screen. */
     private fun found(record: WebAppRecord) {
@@ -502,8 +501,8 @@ class BuildController(private val container: AppContainer, private val scope: Co
         items = items.filter { it.id != id }
     }
 
-    private fun backend(item: BatchItem): Backend =
-        override ?: item.order.listed?.let(container.backends::of) ?: container.backends.included
+    private fun backend(item: BatchItem): BuildingBackend =
+        override ?: container.backends.builder(item.order.backend)
 
     /** Writes the run down before anything of it is built (R11.13), or that it goes on after Try again. */
     private suspend fun writeDown(id: String) {
@@ -529,7 +528,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
         }
     }
 
-    private fun savedBuild(request: BuildRequest, backend: Backend, number: Int) =
+    private fun savedBuild(request: BuildRequest, backend: BuildingBackend, number: Int) =
         SavedBuild(backend.ref, request.profile, request.icons, request.siteColors, request.existing, number, backend.templateVersion)
 
     /** What is written down of the run, in step with its [items] as they are by the time this is called, so a late call writes nothing old. */
@@ -558,7 +557,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
     }
 
     /** Has [backend] build [apps] of the run [id]. */
-    private suspend fun build(id: String, backend: Backend, apps: List<BatchItem>, turn: Turn) {
+    private suspend fun build(id: String, backend: BuildingBackend, apps: List<BatchItem>, turn: Turn) {
         turn.begin(backend, apps.map { it.id })
         working(id, backend) {
             backend.run(BackendWork(id, apps.map { BackendWork.App(it.app.packageName, it.uninstallFirst) }, systemInstaller), turn)
@@ -566,7 +565,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
     }
 
     /** Does [work], which is [backend]'s for the run [id]: the sheet's buttons and Android's questions are about it meanwhile. */
-    private suspend fun working(id: String, backend: Backend, work: suspend () -> Unit) {
+    private suspend fun working(id: String, backend: BuildingBackend, work: suspend () -> Unit) {
         working = backend to id
         coroutineScope {
             val questions = launch {
@@ -593,13 +592,13 @@ class BuildController(private val container: AppContainer, private val scope: Co
         var end: AppResult? = null
             private set
 
-        private lateinit var backend: Backend
+        private lateinit var backend: BuildingBackend
         private lateinit var ids: List<Int>
 
         /** What is known of each app whose turn has come, by its item's id. */
         private val known = ConcurrentHashMap<Int, Known>()
 
-        fun begin(backend: Backend, ids: List<Int>) {
+        fun begin(backend: BuildingBackend, ids: List<Int>) {
             this.backend = backend
             this.ids = ids
         }
@@ -661,7 +660,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
         }
 
         /** The app of [item] is being installed already: [build], with the new [images]. */
-        fun goOn(backend: Backend, item: BatchItem, build: SavedBuild, images: Map<String, ByteArray>) {
+        fun goOn(backend: BuildingBackend, item: BatchItem, build: SavedBuild, images: Map<String, ByteArray>) {
             begin(backend, listOf(item.id))
             known[item.id] = Known(item.app.name, item.kind(), if (alone) null else batch(), fixing, build, images)
         }
@@ -785,7 +784,8 @@ class BuildController(private val container: AppContainer, private val scope: Co
         request.existing?.let { withContext(Dispatchers.IO) { container.isInstalled(it.packageName) } } == true
 
     private suspend fun kindOf(request: BuildRequest): BuildKind = when {
-        request.existing == null -> BuildKind.CREATE
+        // R2.3: one that was a window of Shrimpl's becomes an installed app.
+        request.existing?.windowKey != null || request.existing == null -> BuildKind.CREATE
         installed(request) -> BuildKind.UPDATE
         else -> BuildKind.REINSTALL
     }

@@ -3,8 +3,10 @@ package com.valghora.shrimpl.core.records
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.adblock.HiddenElements
+import com.valghora.shrimpl.core.discovery.Discovery
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileValidator
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -13,8 +15,9 @@ import java.time.LocalDate
 
 /**
  * One app's settings in a [SettingsBackup] (docs/SHRIMPL_SPEC.md R11.12): what App options shows
- * (docs/TEMPLATE_SPEC.md T5.8) except the icon and the page zoom, with the changes that waited for a
+ * (docs/TEMPLATE_SPEC.md T5.8) except the page zoom, with the changes that waited for a
  * rebuild in them. A setting that is null, such as one whose value only a later version has, stays as it is.
+ * [icon] and [backend] are for a restore that adds the app; one that is on the device keeps its own.
  */
 @Serializable
 data class AppBackup(
@@ -23,7 +26,24 @@ data class AppBackup(
     val live: LiveChanges = LiveChanges(),
     /** The settings in the APK, which need one. */
     val rebuild: RebuildChanges = RebuildChanges(),
+    /** Null in a file from before backups had icons. */
+    val icon: IconBackup? = null,
+    /** What made the app (R4.6). A file names none for one that the APK builder installed, as those from before there was a choice. */
+    val backend: BackendRef = BackendRef.APK_BUILDER,
+    /** What plugins keep about the app ([WebAppRecord.plugins]). */
+    val plugins: Map<String, String> = emptyMap(),
 ) {
+    /** The profile of a new app with these settings, or null when they make no valid one (R4.2), such as with no address. */
+    fun newApp(): Profile? {
+        val empty = Profile(
+            name = "", appId = appId, startUrl = "", internalDomains = emptyList(),
+            iconBackground = icon?.background ?: Discovery.DEFAULT_BRAND,
+            iconForeground = icon?.foreground ?: Profile.DEFAULT_ICON_FOREGROUND,
+        ).forNewApp()
+        val live = live.copy(hiddenElements = live.hiddenElements?.fold(emptyList<HiddenElement>(), HiddenElements::add))
+        return rebuild.applyTo(live.applyTo(empty)).takeIf { ProfileValidator.validate(it).isEmpty() }
+    }
+
     /** What restoring this does to an app built with [current], or null when it would make no valid app (R4.2). */
     fun planFor(current: Profile): RestorePlan? {
         val applied = live.copy(hiddenElements = live.hiddenElements?.fold(emptyList<HiddenElement>(), HiddenElements::add)).applyTo(current)
@@ -96,6 +116,18 @@ object SettingsBackup {
     @Serializable
     private class Content(val format: String, val version: Int, val apps: List<AppBackup>? = null, val shrimpl: ShrimplBackup? = null)
 
+    /** An app whose icon this version can't read, such as one of a later kind; a new app gets a letter in its place. */
+    @Serializable
+    private class WithoutIcon(
+        val appId: String,
+        val live: LiveChanges = LiveChanges(),
+        val rebuild: RebuildChanges = RebuildChanges(),
+        val backend: BackendRef = BackendRef.APK_BUILDER,
+        val plugins: Map<String, String> = emptyMap(),
+    ) {
+        fun app() = AppBackup(appId, live, rebuild, backend = backend, plugins = plugins)
+    }
+
     private val json = Json {
         ignoreUnknownKeys = true
         // A choice this version doesn't know, such as a later version's, reads as one the file doesn't have.
@@ -105,7 +137,8 @@ object SettingsBackup {
 
     /** What a file turned out to hold. */
     sealed interface Result {
-        data class Read(val apps: List<AppBackup>, val shrimpl: ShrimplBackup? = null) : Result {
+        /** [unread] more apps in it have settings that can't be read. */
+        data class Read(val apps: List<AppBackup>, val shrimpl: ShrimplBackup? = null, val unread: Int = 0) : Result {
             /** The settings of the app [appId], or null when the file has none. */
             fun of(appId: String): AppBackup? = apps.lastOrNull { it.appId == appId }
         }
@@ -120,8 +153,20 @@ object SettingsBackup {
     /** What the file of the settings of [what], made on [date], is called, such as "Example settings 2026-01-31.json". */
     fun fileName(what: String, date: LocalDate): String = "${what.replace(NOT_IN_NAMES, " ").trim()} settings $date.json"
 
-    /** The file that holds [apps]. */
-    fun write(apps: List<AppBackup>): String = json.encodeToString(Content.serializer(), Content(FORMAT, VERSION, apps = apps))
+    /**
+     * The file that holds [apps]. It is never longer than [read] takes: with too many pictures it leaves out those of the
+     * websites, which an app can do without, and then those of the user.
+     */
+    fun write(apps: List<AppBackup>): String {
+        fun text(apps: List<AppBackup>) = json.encodeToString(Content.serializer(), Content(FORMAT, VERSION, apps = apps))
+        fun List<AppBackup>.without(file: String) = map { it.copy(icon = it.icon?.without(file)) }
+        val whole = text(apps)
+        if (whole.fits()) return whole
+        val own = apps.without(IconOptions.WEBSITE_IMAGE)
+        return text(own).takeIf { it.fits() } ?: text(own.without(IconOptions.CUSTOM_IMAGE))
+    }
+
+    private fun String.fits() = encodeToByteArray().size <= MAX_BYTES
 
     /** The file that holds Shrimpl's own settings. */
     fun write(shrimpl: ShrimplBackup): String = json.encodeToString(Content.serializer(), Content(FORMAT, VERSION, shrimpl = shrimpl))
@@ -142,12 +187,27 @@ object SettingsBackup {
         when {
             header.format != FORMAT || header.version == null -> Result.NotABackup
             header.version > VERSION -> Result.TooNew
-            else -> {
+            else -> try {
                 val content = json.decodeFromString(Content.serializer(), file)
                 if (content.apps == null && content.shrimpl == null) Result.NotABackup else Result.Read(content.apps.orEmpty(), content.shrimpl)
+            } catch (_: SerializationException) {
+                oneByOne(file)
             }
         }
     } catch (_: SerializationException) {
         Result.NotABackup
+    }
+
+    /** The apps in [file], one of which can't be read as it is: each by itself, so that the others come back all the same. */
+    private fun oneByOne(file: String): Result {
+        val texts = JsonParts.of(file, "apps") ?: return Result.NotABackup
+        val apps = texts.map { decoded(AppBackup.serializer(), it) ?: decoded(WithoutIcon.serializer(), it)?.app() }
+        return Result.Read(apps.filterNotNull(), unread = apps.count { it == null })
+    }
+
+    private fun <T> decoded(kind: DeserializationStrategy<T>, text: String): T? = try {
+        json.decodeFromString(kind, text)
+    } catch (_: SerializationException) {
+        null
     }
 }

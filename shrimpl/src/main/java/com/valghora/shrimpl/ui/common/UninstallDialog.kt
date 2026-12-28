@@ -22,6 +22,22 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
 
+/** Asks before the web app [name], in a window of Shrimpl's, goes with its data (R2.2, R16.6). */
+@Composable
+fun RemoveDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) = ConfirmDialog(
+    stringResource(R.string.remove_title, name), stringResource(R.string.remove_text), stringResource(R.string.action_remove), onConfirm, onDismiss,
+)
+
+/** A question with [title] and [text]: Cancel, or [action]. */
+@Composable
+fun ConfirmDialog(title: String, text: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(title) },
+    text = { DialogBody { Text(text) } },
+    confirmButton = { TextButton(onClick = onConfirm) { Text(action) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+)
+
 /**
  * The one confirmation every uninstall asks (docs/SHRIMPL_SPEC.md R2.2, R2.3): uninstall [name], and
  * whether to keep it in the app list. [onConfirm] gets that choice; unchecked by default, so the app

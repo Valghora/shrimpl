@@ -44,7 +44,6 @@ dependencies {
     api(libs.androidx.activity.ktx)
     api(libs.androidx.webkit)
     implementation(libs.androidx.swiperefreshlayout)
-    testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.rules)

@@ -14,6 +14,7 @@ import com.valghora.shrimpl.ui.settings.VersionOnly
 object Store : StoreFeatures {
     override val brands: SimpleIcons? = null
     override val searchesLocalNetwork = false
+    override val sitePermissions = true
     override val installHelp: InstallHelp? = null
 
     override fun parts(context: Context, settings: AppSettings) = StoreParts()

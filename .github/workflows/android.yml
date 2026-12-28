@@ -172,7 +172,7 @@ jobs:
 
       - name: Template
         run: >-
-          ./gradlew --console=plain :webapp-runtime:testDebugUnitTest :webapp-runtime:lintRelease
+          ./gradlew --console=plain :webapp-runtime:lintRelease
           :template:testDebugUnitTest :template:lintRelease :template:assembleRelease
           -x :template:lintVitalRelease
 
