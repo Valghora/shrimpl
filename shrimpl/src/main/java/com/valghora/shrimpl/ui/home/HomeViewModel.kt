@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.core.backend.RemoveResult
 import com.valghora.shrimpl.backend.SigningKeyCheck
 import com.valghora.shrimpl.backend.BuildingBackend
+import com.valghora.shrimpl.backend.DirectBackend
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.core.records.BackendRef
@@ -25,7 +26,7 @@ import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.dataLater
 import com.valghora.shrimpl.ui.common.openApp
-import com.valghora.shrimpl.ui.common.removeWindowApp
+import com.valghora.shrimpl.ui.common.removeApp
 import com.valghora.shrimpl.update.UpdateStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,10 +58,10 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /** What Android said about the apps, read again whenever the screen resumes (R2.2). */
     private val look = MutableStateFlow(Look())
 
-    private val _takesShortcuts = MutableStateFlow(false)
+    private val _takeShortcuts = MutableStateFlow<Set<BackendRef>>(emptySet())
 
-    /** Whether the launcher takes shortcuts, as of the last [refresh] (R16.8). */
-    val takesShortcuts: StateFlow<Boolean> = _takesShortcuts.asStateFlow()
+    /** The backends whose apps can have a shortcut, as of the last [refresh] (R16.8). */
+    val takeShortcuts: StateFlow<Set<BackendRef>> = _takeShortcuts.asStateFlow()
 
     /** What tapping an app does (R2.5). */
     val clickAction: StateFlow<ClickAction> = container.settings.clickAction
@@ -98,10 +99,10 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         refreshJob = viewModelScope.launch {
             val previous = look.value.installed
             look.value = withContext(Dispatchers.IO) {
-                val packages = records.value.filter { container.backends.installs(it.backend) }.mapTo(mutableSetOf()) { it.packageName }
+                val packages = records.value.filter { container.backends.of(it).installsApps }.mapTo(mutableSetOf()) { it.packageName }
                 Look(packages, packages.mapNotNull { container.installedApp(it, previous[it]) }.associateBy { it.packageName }, done = true)
             }
-            _takesShortcuts.value = container.windowApps.takesShortcuts()
+            _takeShortcuts.value = container.backends.all.filter { it is DirectBackend && it.takesShortcuts() }.mapTo(mutableSetOf()) { it.ref }
             // A damaged key leaves the check Unknown rather than crashing Home on every launch, so
             // Settings stays reachable to restore a backup (R5.2).
             _keys.value = withContext(Dispatchers.IO) { container.backends.keys() }
@@ -118,7 +119,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     // R13: test tags are applied here, once; everything Home shows sees the states they name.
     private fun homeApps(records: List<WebAppRecord>, look: Look, keys: Map<BackendRef, SigningKeyCheck>): HomeApps {
         val installed = shownInstalled(records, look.installed)
-        val windows = records.filterNot { container.backends.installs(it.backend) }.mapTo(mutableSetOf()) { it.appId }
+        val windows = records.filterNot { container.backends.of(it).installsApps }.mapTo(mutableSetOf()) { it.appId }
         val otherKey = otherKey(records - windows, installed, keys)
         val states = records.associate {
             it.appId to AppState.of(it.appId in otherKey, it.appId in windows || it.packageName in installed, updateAvailable(it), waiting = it.waiting != null)
@@ -182,8 +183,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /** Removes [record] from Shrimpl; the installed app, if any, stays. A web app in a window of Shrimpl's goes with its data (R16.6). */
     fun remove(record: WebAppRecord) {
         viewModelScope.launch {
-            if (container.backends.installs(record.backend)) container.store.delete(record.appId)
-            else container.removeWindowApp(record, messages) { messages.show(dataLater(it)) }
+            container.removeApp(record, messages) { messages.show(dataLater(it)) }
         }
     }
 
@@ -200,7 +200,9 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** Add shortcut in a web app's menu (R16.8). */
-    fun addShortcut(record: WebAppRecord) = container.windowApps.askForShortcut(record)
+    fun addShortcut(record: WebAppRecord) {
+        (container.backends.of(record) as? DirectBackend)?.askForShortcut(record)
+    }
 
     /** What went wrong, such as an uninstall that failed. */
     val messages = MessageState()

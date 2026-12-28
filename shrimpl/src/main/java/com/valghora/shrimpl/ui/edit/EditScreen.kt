@@ -36,6 +36,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.backend.DirectBackend
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.AppOptionGroup
 import com.valghora.shrimpl.ui.common.ConfirmDialog
@@ -263,7 +264,7 @@ fun EditScreen(
                             // R2.3: the home menu without Edit, and without Update: this page saves a rebuild
                             // instead. Until the install is checked it offers Rebuild and Remove.
                             val state = installed?.let { AppState.of(otherKey, it, updateAvailable = false, waiting = current.waiting != null) } ?: AppState.NONE
-                            val window = model.isWindow(current)
+                            val window = model.isDirect(current)
                             val doing = AppActions(
                                 open = { model.open(context) },
                                 edit = null,
@@ -313,7 +314,7 @@ fun EditScreen(
         )
     }
     if (confirmChange) {
-        val toWindow = !context.container.backends.installs(form.backend)
+        val toWindow = context.container.backends.of(form.backend) is DirectBackend
         ConfirmDialog(
             title = stringResource(if (toWindow) R.string.change_to_web_title else R.string.change_to_native_title, current.profile.name),
             text = stringResource(if (toWindow) R.string.change_to_web_text else R.string.change_to_native_text),

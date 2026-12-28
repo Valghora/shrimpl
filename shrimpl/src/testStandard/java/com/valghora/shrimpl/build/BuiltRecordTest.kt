@@ -2,6 +2,7 @@ package com.valghora.shrimpl.build
 
 import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.core.DarkMode
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.RebuildChanges
@@ -97,7 +98,7 @@ class BuiltRecordTest {
             early = container.store.get(profile.appId)
             InstallResult.Success
         }
-        build(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null)), installer)
+        build(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null), backend = BackendRef.APK_BUILDER), installer)
         assertNull("saved before it was installed", early)
         assertEquals(profile, container.store.get(profile.appId)?.profile)
     }

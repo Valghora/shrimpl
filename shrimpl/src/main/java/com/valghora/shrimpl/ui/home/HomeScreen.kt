@@ -200,7 +200,7 @@ fun HomeScreen(
     val closedNotice = rememberNoticePresence(closed)
     val toFix = apps.toFix
     var confirmUpdateAll by rememberSaveable { mutableStateOf(false) }
-    val takesShortcuts by model.takesShortcuts.collectAsStateWithLifecycle()
+    val takeShortcuts by model.takeShortcuts.collectAsStateWithLifecycle()
     var confirmRemove by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmUninstall by rememberSaveable { mutableStateOf<String?>(null) }
     val inPane = LocalInPane.current
@@ -339,7 +339,7 @@ fun HomeScreen(
                         record = record,
                         installed = app.takeUnless { window },
                         there = apps.isThere(record),
-                        shortcut = { model.addShortcut(record) }.takeIf { window && takesShortcuts },
+                        shortcut = { model.addShortcut(record) }.takeIf { window && record.backend in takeShortcuts },
                         window = window,
                         state = apps.states[record.appId] ?: AppState.NONE,
                         density = density,

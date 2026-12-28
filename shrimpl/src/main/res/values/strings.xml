@@ -228,6 +228,7 @@
     <string name="build_other_key_detail">This app was created by a different Shrimpl install, with a signing key that differs from your current one, so Android won\'t update it.\n\nIf you have a backup of that key, import it in Settings and try again. If you don\'t, select Fix to uninstall and rebuild the app. Your app\'s settings will be preserved, but not its site data.</string>
     <string name="build_other_key_detail_no_fix">This app was created by a different Shrimpl install, with a signing key that differs from your current one, so Android won\'t update it.\n\nIf you have a backup of that key, import it in Settings and try again. If you don\'t, uninstall the app and create it again.</string>
     <!-- Nothing in this Shrimpl can make or install this app (R12.8). -->
+    <string name="app_unknown">This version of Shrimpl can\'t open this app</string>
     <string name="backend_missing">This version of Shrimpl can\'t install or uninstall apps</string>
     <string name="build_uninstalled">The app is uninstalled. Try again to install it.</string>
     <string name="stage_uninstalling">Uninstalling</string>

@@ -716,16 +716,23 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   *Outside code:* `gradle/libs.versions.toml`; checked by `scripts/check_rules.sh`.
 - R4.6 A backend is a way to have web apps. The APK builder (`:apk-builder`), included in the standard build
   (R12.8), makes installed apps; Shrimpl's own windows (R16) are another.
-  - Shrimpl's pages, and its records, know only the `Backend` interface: it opens an app, says which settings its apps
-    can have and whether one has an update (R11.4), has the card that offers it (R3.3), and holds the key it signs with (R5), if it signs. One that makes
-    installed apps (`BuildingBackend`) also does a piece of work for one or several apps and says how each goes, and
-    uninstalls an app. Shrimpl draws the
+  - Shrimpl's pages, and its records, know only the `Backend` interface, and never ask which backend it is, so another one needs no
+    change to them. It opens an app, has the card that offers it (R3.3), says which settings its apps can have, whether they are apps on
+    the device, whether they can open the local network (R16.7), whether one has an update (R11.4) and, in its own words, why it can't
+    make or open any now, and holds the key it signs with (R5), if it signs.
+  - A backend is one of two kinds. One that builds (`BuildingBackend`) does a piece of work for one or several apps and says how each
+    goes, and uninstalls an app. One with nothing to build (`DirectBackend`) is told of each app that is saved: a new one, a changed one
+    or one that was another backend's, and removes an app with its data; such an app is there at once and nothing of it ever waits for a
+    build. When an app moves to another backend, the one it leaves is asked first and cleans up afterwards. Shrimpl draws the
     icons, keeps the records and works out from the device what is installed. Settings chooses among the install
     methods (R6.2) through `InstallMethods`. Outside the standard build's packages `backend`, `store`, `install` and
     `update`, nothing in Shrimpl names a class of the builder's, or a class or member of Shrimpl's that leads to
     them (`scripts/check_rules.sh`).
-  - A backend this Shrimpl doesn't have has a stand-in: its apps show no update and no Fix, and work asked of it ends
-    with a text that says so.
+  - An app whose backend this Shrimpl doesn't have, as of a plugin that was uninstalled, stays in My Apps with Open, Edit and Remove. Open
+    says "This version of Shrimpl can't open this app", edits are saved, and Remove takes it off the list. A build that needs a
+    builder this Shrimpl doesn't have ends with a text that says so. An installed app opens without its builder.
+  - What another version of Shrimpl wrote is read as far as this one knows it: a setting it doesn't know is left out, and a choice it
+    doesn't know is the default. Only what a person wrote by hand is read strictly.
   - A backend may ask for an app before the one before it has ended. For each it asks first and says how it ended
     last, once.
   - A web app's record names its backend (R11.1), which builds it again and uninstalls it. One saved before
@@ -1143,7 +1150,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - Storage that fails, as when it is full, never keeps Shrimpl from starting or from showing how a build ended. When
     it can't be written down that the user has closed an end, the run is deleted, so it doesn't come back; an install
     of it that finishes later isn't in the list then. Saved
-    builds that can't be read are deleted. One that only can't be opened at the moment stays.
+    builds that are damaged are deleted. One that is whole but can't be read, as another version's, stays for 30 days, and one that
+    only can't be opened at the moment stays.
 
 ## R12 Repository, CI and releases
 

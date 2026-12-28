@@ -5,11 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.core.backend.RemoveResult
 import com.valghora.shrimpl.backend.BuildingBackend
+import com.valghora.shrimpl.backend.DirectBackend
+import com.valghora.shrimpl.backend.toSave
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
-import com.valghora.shrimpl.sites.toSave
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.BuildState
@@ -22,7 +23,7 @@ import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.ui.common.canHaveApp
 import com.valghora.shrimpl.ui.common.openApp
-import com.valghora.shrimpl.ui.common.removeWindowApp
+import com.valghora.shrimpl.ui.common.removeApp
 import com.valghora.shrimpl.ui.form.atHome
 import com.valghora.shrimpl.ui.home.signedWithOtherKey
 import kotlinx.coroutines.Dispatchers
@@ -136,8 +137,9 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     fun refresh() {
         val record = _record.value ?: return
         viewModelScope.launch {
-            if (isWindow(record)) {
-                _takesShortcuts.value = container.windowApps.takesShortcuts()
+            val direct = container.backends.of(record) as? DirectBackend
+            if (direct != null) {
+                _takesShortcuts.value = direct.takesShortcuts()
                 _installed.value = true
                 _otherKey.value = false
                 return@launch
@@ -151,8 +153,8 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         }
     }
 
-    /** Whether [record]'s app is in a window of Shrimpl's (R16), so that it is always there and nothing is built for it. */
-    fun isWindow(record: WebAppRecord) = !container.backends.installs(record.backend)
+    /** Whether nothing is built for [record]'s app (R4.6), such as one in a window of Shrimpl's, so that it is always there. */
+    fun isDirect(record: WebAppRecord) = container.backends.of(record) is DirectBackend
 
     /** Open in the page's menu. */
     fun open(from: Context) {
@@ -162,7 +164,8 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
 
     /** Add shortcut in the page's menu (R16.8). */
     fun addShortcut() {
-        _record.value?.let(container.windowApps::askForShortcut)
+        val record = _record.value ?: return
+        (container.backends.of(record) as? DirectBackend)?.askForShortcut(record)
     }
 
     /** Takes the form's changes, unsaved until Save (R2.3). */
@@ -215,8 +218,9 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         val record = _record.value ?: return SaveKind.INVALID
         val draft = _draft.value ?: return SaveKind.INVALID
         val profile = draft.form.result().profile ?: return SaveKind.INVALID
-        val toWindow = !container.backends.installs(draft.backend)
-        if (toWindow && atHome.value) return SaveKind.INVALID
+        val backend = container.backends.of(draft.backend)
+        if (!backend.opensLocalNetwork && atHome.value) return SaveKind.INVALID
+        val toWindow = backend is DirectBackend
         if (draft.backend != record.backend) return if (toWindow) SaveKind.TO_WINDOW else SaveKind.TO_INSTALLED
         if (toWindow) return SaveKind.LIVE
         val live = _installed.value == true && !_otherKey.value &&
@@ -237,16 +241,17 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         viewModelScope.launch {
             if (profile.startUrl != record.profile.startUrl && !container.canHaveApp(record.backend, messages, profile.startUrl)) return@launch
             keep {
-                if (isWindow(record)) saveWindow(draft, record)
+                if (isDirect(record)) saveDirect(draft, record)
                 else container.store.update(appId) { it.saved(profile, shown = record).copy(updatedAt = System.currentTimeMillis()) }
             }
         }
     }
 
-    /** Saves [draft], made of [record], as an app in a window of Shrimpl's. What changed in the app since stays. */
-    private suspend fun saveWindow(draft: WebAppDraft, record: WebAppRecord): WebAppRecord? {
+    /** Saves [draft], made of [record], as an app that nothing is built for. What changed in the app since stays. */
+    private suspend fun saveDirect(draft: WebAppDraft, record: WebAppRecord): WebAppRecord? {
+        val backend = container.backends.of(draft.backend) as? DirectBackend ?: return null
         val changes = DiscardedChanges(draft, draftOf(record))
-        return container.windowApps.save(appId, draft.newImages) { now -> (if (now == record) draft else changes.over(draftOf(now))).toSave() }
+        return container.directApps.save(backend, appId, draft.newImages) { now -> (if (now == record) draft else changes.over(draftOf(now))).toSave() }
     }
 
     /** Shows what [save] saved; when it can't, as with full storage, the edits stay on the page. */
@@ -273,7 +278,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         viewModelScope.launch {
             if (!container.canHaveApp(draft.backend, messages, draft.form.startUrl)) return@launch
             val removed = when {
-                !withContext(Dispatchers.IO) { container.isInstalled(record.packageName) } -> RemoveResult.Removed
+                !container.backends.of(record).installsApps || !withContext(Dispatchers.IO) { container.isInstalled(record.packageName) } -> RemoveResult.Removed
                 else -> (backend ?: container.backends.builder(record.backend)).remove(record.packageName)
             }
             if (removed != RemoveResult.Removed) {
@@ -281,7 +286,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
                 if (removed is RemoveResult.Failed) messages.show(AppMessage.error(removed.message))
                 return@launch
             }
-            keep { saveWindow(draft, record)?.also(container.windowApps::askForShortcut) }
+            keep { saveDirect(draft, record) }
             refresh()
         }
     }
@@ -350,12 +355,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     fun remove(onRemoved: () -> Unit, onLater: (String) -> Unit) {
         val record = _record.value ?: return
         viewModelScope.launch {
-            if (isWindow(record)) {
-                if (!container.removeWindowApp(record, messages, onLater)) return@launch
-            } else {
-                container.store.delete(appId)
-            }
-            onRemoved()
+            if (container.removeApp(record, messages, onLater)) onRemoved()
         }
     }
 

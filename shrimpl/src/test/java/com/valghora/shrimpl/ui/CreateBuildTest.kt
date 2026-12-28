@@ -73,7 +73,7 @@ class CreateBuildTest {
             // R16.7: the site is on this device, so only an installed app can open it.
             await(string(R.string.open_as_web_local))
             compose.onNode(hasText(string(R.string.open_as_web))).assertIsNotEnabled()
-            compose.onNode(hasText(string(requireNotNull(TestApps.app.container.backends.builder?.card).name))).assertIsSelected()
+            compose.onNode(hasText(requireNotNull(TestApps.app.container.backends.builder?.card).name(TestApps.app.resources))).assertIsSelected()
             button(R.string.action_create).performClick()
             await(string(R.string.build_title_failed))
             // R11.13: an earlier build's end waits for this sheet.

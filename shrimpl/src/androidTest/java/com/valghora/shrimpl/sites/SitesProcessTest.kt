@@ -59,7 +59,7 @@ class SitesProcessTest {
 
     private fun remove(app: WebAppRecord): Boolean {
         apps -= app
-        return runBlocking { container.windowApps.remove(app) }
+        return runBlocking { container.directApps.remove(container.siteWindowBackend, app) }
     }
 
     private fun hasWindow(app: WebAppRecord) = context.getSystemService(ActivityManager::class.java).appTasks

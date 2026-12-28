@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.SiteColors
@@ -49,7 +50,7 @@ class ColorDialogFlowTest {
                 iconBackground = "#3367D6", headerMode = HeaderMode.CUSTOM, headerColor = "#123456",
             )
             val icons = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter(name.first()))
-            val record = WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA:BB", now = 0L, siteColors = SiteColors(header = siteHeader))
+            val record = WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA:BB", now = 0L, siteColors = SiteColors(header = siteHeader), backend = BackendRef.APK_BUILDER)
             container.store.save(record, emptyMap())
         }
     }

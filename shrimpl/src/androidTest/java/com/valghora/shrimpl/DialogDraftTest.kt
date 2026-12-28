@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -44,7 +45,7 @@ class DialogDraftTest {
         runBlocking {
             val profile = Profile(name = name, appId = appId, startUrl = "https://draftable.example/", internalDomains = listOf("draftable.example"), iconBackground = "#3367D6")
             val icons = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter(name.first()))
-            container.store.save(WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA:BB", now = 0L), emptyMap())
+            container.store.save(WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA:BB", now = 0L, backend = BackendRef.APK_BUILDER), emptyMap())
         }
     }
 

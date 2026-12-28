@@ -19,7 +19,7 @@ import org.junit.Test
  */
 class ProfileAssetTest {
     private val file = File(requireNotNull(System.getProperty("profileJson")) { "profileJson not set by Gradle" })
-    private val profile = ProfileCodec.decode(file.readText())
+    private val profile = ProfileCodec.decodeStrict(file.readText())
 
     @Test
     fun profileIsValid() {

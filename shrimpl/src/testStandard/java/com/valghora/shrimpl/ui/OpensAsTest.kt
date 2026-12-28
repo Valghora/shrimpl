@@ -63,7 +63,7 @@ class OpensAsTest {
 
     @Test
     fun anAppThatIsNotInstalledBecomesAWebAppOnceSaveIsConfirmed() {
-        container.windowApps.keepsSitesApart = { true }
+        container.siteWindowBackend.keepsSitesApart = { true }
         edit(TestApps.squoosh) {
             native.assertIsSelected()
             web.performClick()
@@ -85,7 +85,7 @@ class OpensAsTest {
     /** R16.4: with a WebView that can't keep sites apart, nothing is uninstalled or changed, and the page says why. */
     @Test
     fun nothingChangesWhereWebViewIsTooOld() {
-        container.windowApps.keepsSitesApart = { false }
+        container.siteWindowBackend.keepsSitesApart = { false }
         edit(TestApps.squoosh) {
             web.performClick()
             select(R.string.action_save)

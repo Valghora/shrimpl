@@ -10,7 +10,7 @@ import org.junit.Test
 /** Undo after an edit page's changes were discarded (docs/SHRIMPL_SPEC.md R2.3). */
 class DiscardedChangesTest {
     private val profile = Profile(name = "Squoosh", appId = "squoosh", startUrl = "https://squoosh.app/", internalDomains = listOf("squoosh.app"), iconBackground = "#3367D6")
-    private val saved = WebAppDraft(ProfileForm.from(profile), IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('S')))
+    private val saved = WebAppDraft(ProfileForm.from(profile), IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('S')), backend = BackendRef.APK_BUILDER)
 
     private fun WebAppDraft.with(change: ProfileForm.() -> ProfileForm) = copy(form = form.change())
 
@@ -48,7 +48,7 @@ class DiscardedChangesTest {
     /** Settings the app itself changed since are the saved ones now, those the form doesn't show included. */
     @Test
     fun whatWasSavedSinceStays() {
-        val since = WebAppDraft(ProfileForm.from(profile.copy(darkMode = DarkMode.DARK)), saved.icons)
+        val since = WebAppDraft(ProfileForm.from(profile.copy(darkMode = DarkMode.DARK)), saved.icons, backend = BackendRef.APK_BUILDER)
         assertEquals(edited.copy(form = edited.form.copy(darkMode = DarkMode.DARK, base = since.form.base)), discarded.over(since))
     }
 }

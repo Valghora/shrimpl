@@ -56,7 +56,7 @@ class EditUninstallTest {
     @Test
     fun aRefusedUninstallChangesNothing() {
         TestApps.save()
-        TestApps.app.container.windowApps.keepsSitesApart = { true }
+        TestApps.app.container.siteWindowBackend.keepsSitesApart = { true }
         val model = EditViewModel(TestApps.app.container, TestApps.example.appId)
         model.update(requireNotNull(model.draft.value).copy(backend = BackendRef.SITE_WINDOW))
         var asked = false

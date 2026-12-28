@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import androidx.work.Configuration
 import com.valghora.shrimpl.backend.Backends
+import com.valghora.shrimpl.backend.DirectApps
 import com.valghora.shrimpl.backend.InstallMethods
 import com.valghora.shrimpl.backend.SigningKeyCheck
 import com.valghora.shrimpl.backend.SiteWindowBackend
@@ -27,10 +28,8 @@ import com.valghora.shrimpl.data.WebAppRecovery
 import com.valghora.shrimpl.data.WebAppStore
 import com.valghora.shrimpl.data.ChangelogNotes
 import com.valghora.shrimpl.discovery.SiteDiscovery
-import com.valghora.shrimpl.sites.SiteShortcuts
 import com.valghora.shrimpl.sites.SiteWindows
 import com.valghora.shrimpl.sites.SitesProcess
-import com.valghora.shrimpl.sites.WindowApps
 import com.valghora.shrimpl.sites.WindowsWatch
 import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.update.SelfUpdates
@@ -70,10 +69,11 @@ class AppContainer(context: Context) {
     private val parts = Store.parts(context, settings)
     val installMethods: InstallMethods = parts.installMethods
     private val siteWindows = SiteWindows(context)
-    val windowApps = WindowApps(context, store, siteWindows, SiteShortcuts(context), scope)
     val windowsWatch = WindowsWatch(context, store, siteWindows, scope)
-    val backends = Backends(parts.builder, SiteWindowBackend(siteWindows, Store.sitePermissions)) { appContext.getString(R.string.backend_missing) }
-    val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup, replacing = windowApps::replacing)
+    val siteWindowBackend = SiteWindowBackend(context, siteWindows, Store.sitePermissions, scope)
+    val backends = Backends(listOfNotNull(parts.builder, siteWindowBackend), { it.getString(R.string.app_unknown) }) { appContext.getString(R.string.backend_missing) }
+    val directApps = DirectApps(store, backends, scope)
+    val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup)
     val discovery = SiteDiscovery(context, Store.brands, Store.searchesLocalNetwork)
     val recovery = WebAppRecovery(context, store, settings) { keyFingerprint(BackendRef.APK_BUILDER) }
 

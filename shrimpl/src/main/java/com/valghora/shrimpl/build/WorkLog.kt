@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
 import com.valghora.shrimpl.backend.Backends
+import com.valghora.shrimpl.backend.leaving
 import com.valghora.shrimpl.core.backend.SavedApp
 import com.valghora.shrimpl.core.backend.SavedApp.Progress
 import com.valghora.shrimpl.core.backend.SavedBuild
@@ -52,11 +53,6 @@ class WorkLog(
     private val scope: CoroutineScope,
     /** Called when a new web app is saved to the list, however Shrimpl learned that it is installed. */
     private val onNewApp: () -> Unit,
-    /**
-     * Called with the record of a web app in a window of Shrimpl's just before that of the app installed in its place is saved
-     * (R2.3); what it returns is called after that.
-     */
-    private val replacing: (WebAppRecord) -> () -> Unit,
 ) {
     private val root = File(context.noBackupFilesDir, "work")
 
@@ -114,7 +110,7 @@ class WorkLog(
         val now = System.currentTimeMillis()
         var replaced = {}
         val saved = store.update(build.profile.appId, images) {
-            if (it.windowKey != null) replaced = replacing(it)
+            if (it.backend != build.backend) replaced = backends.leaving(it)
             build.installed(it, now)
         }
         replaced()
@@ -311,24 +307,31 @@ class WorkLog(
     /** The runs no screen follows, oldest first. */
     private fun left(): List<SavedWork> = root.list().orEmpty().filter { it !in followed }.mapNotNull(::read).sortedBy { it.startedAt }
 
-    /** The run [id] as it is written down. One that isn't readable, nor ever will be, is deleted: nothing can be built from it. */
+    /**
+     * The run [id] as it is written down, or null when it can't be read. One that is damaged is deleted, as nothing can be built from
+     * it; one that is whole stays for a while, as it can be from another version of Shrimpl.
+     */
     private fun read(id: String): SavedWork? {
         val file = AtomicFile(File(File(root, id), WORK))
         return try {
-            SavedWork.decode(file.readFully().decodeToString())
-        } catch (e: IllegalArgumentException) {
-            unreadable(id, e)
+            val text = file.readFully().decodeToString()
+            try {
+                SavedWork.decode(text)
+            } catch (e: IllegalArgumentException) {
+                val old = System.currentTimeMillis() - file.baseFile.lastModified() > UNREADABLE_MS
+                unreadable(id, e, lost = old || !SavedWork.isWhole(text))
+            }
         } catch (e: IOException) {
             // A FileNotFoundException can also mean that too many files are open, and the build is there.
-            if (e is FileNotFoundException && !file.baseFile.exists()) return unreadable(id, e)
+            if (e is FileNotFoundException && !file.baseFile.exists()) return unreadable(id, e, lost = true)
             Log.w(TAG, "Skipping a saved build: ${e.message}")
             null
         }
     }
 
-    private fun unreadable(id: String, why: Exception): SavedWork? {
-        Log.w(TAG, "Deleting a saved build that can't be read: ${why.message}")
-        delete(id)
+    private fun unreadable(id: String, why: Exception, lost: Boolean): SavedWork? {
+        Log.w(TAG, "${if (lost) "Deleting" else "Skipping"} a saved build that can't be read: ${why.message}")
+        if (lost) delete(id)
         return null
     }
 
@@ -374,6 +377,7 @@ class WorkLog(
 
         /** How long a run the user has closed waits for an install that Android, Shizuku or Root may still finish. */
         const val CLOSED_MS = 24 * 60 * 60 * 1000L
+        const val UNREADABLE_MS = 30 * 24 * 60 * 60_000L
 
         /** How long an uninstall the user has agreed to may take to show. */
         const val UNINSTALL_MS = 2_000L

@@ -43,7 +43,7 @@ class CreateWebAppTest {
 
     @Test
     fun aWebAppIsSavedAndNotBuilt() {
-        container.windowApps.keepsSitesApart = { true }
+        container.siteWindowBackend.keepsSitesApart = { true }
         val model = form()
         assertTrue(model.create())
         await("the web app") { model.created.value != null }
@@ -57,7 +57,7 @@ class CreateWebAppTest {
     /** R16.7, also when Create comes before the page has looked the address up. */
     @Test
     fun aSiteOnTheLocalNetworkGetsNoWindow() {
-        container.windowApps.keepsSitesApart = { true }
+        container.siteWindowBackend.keepsSitesApart = { true }
         val model = form()
         val draft = requireNotNull(model.draft.value)
         model.update(draft.copy(form = draft.form.copy(startUrl = "https://192.168.1.1/", internalDomains = listOf("192.168.1.1"))))
@@ -72,7 +72,7 @@ class CreateWebAppTest {
     /** R16.4. */
     @Test
     fun withAnOldWebViewNothingIsSavedAndThePageSaysWhy() {
-        container.windowApps.keepsSitesApart = { false }
+        container.siteWindowBackend.keepsSitesApart = { false }
         val model = form()
         model.create()
         await("a message") { model.messages.current != null }

@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
 import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -43,7 +44,7 @@ internal object TestApps {
         val id = name.lowercase()
         val profile = Profile(name = name, appId = id, startUrl = "https://$id.example/", internalDomains = listOf("$id.example"), iconBackground = "#3367D6")
         val icons = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter(name.first()))
-        return WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA:BB", now = 0L)
+        return WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA:BB", now = 0L, backend = BackendRef.APK_BUILDER)
     }
 
     /** Saves [count] more apps, none installed, so the list is long enough to scroll. */

@@ -24,6 +24,7 @@ import com.valghora.shrimpl.core.discovery.Discovery
 import com.valghora.shrimpl.core.discovery.Note
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.MessageState
@@ -55,6 +56,7 @@ class GoogleSignInNoticeTest {
         ProfileForm.from(Profile(name = "Gmail", appId = "gmail", startUrl = address, internalDomains = listOf("google.com"), iconBackground = "#3367D6")),
         brand = null,
         website = null,
+        backend = BackendRef.APK_BUILDER,
     )
     private val note = Notice.of(Note(Note.Level.CAUTION, Discovery.GOOGLE_SIGN_IN, address))
 

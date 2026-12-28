@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.backend.DirectBackend
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.core.records.AppBackup
 import com.valghora.shrimpl.core.records.SettingsBackup
@@ -280,19 +281,21 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
         }
     }
 
-    /** Whether [backup] makes a valid app of [record]'s; one in a window of Shrimpl's can't be moved to the local network (R16.7). */
+    /** Whether [backup] makes a valid app of [record]'s; one whose backend opens none can't be moved to a site on the local network (R16.7). */
     private suspend fun canTake(record: WebAppRecord, backup: AppBackup): Boolean {
-        val address = record.restored(backup)?.wanted?.startUrl ?: return false
-        return record.windowKey == null || address == record.profile.startUrl || !container.discovery.isAtHome(address)
+        val address = restored(record, backup)?.wanted?.startUrl ?: return false
+        return container.backends.of(record).opensLocalNetwork || address == record.profile.startUrl || !container.discovery.isAtHome(address)
     }
+
+    private fun restored(record: WebAppRecord, backup: AppBackup) = record.restored(backup, builds = container.backends.of(record) !is DirectBackend)
 
     /** Those of [records] whose app is on the device, as the list shows them. */
     private fun onDevice(records: List<WebAppRecord>): List<BackupStep.App> =
         records.mapNotNull { record -> iconOnDevice(record)?.let { BackupStep.App(record.appId, record.profile.name, it) } }
 
-    /** The icon of [record]'s app as the list shows it, or null when it is neither installed nor in a window of Shrimpl's (R16). */
+    /** The icon of [record]'s app as the list shows it, or null when it is an app of the device's that isn't installed. */
     private fun iconOnDevice(record: WebAppRecord): Bitmap? =
-        if (record.windowKey == null) container.installedApp(record.packageName)?.icon else RecordIcon(record) { container.store.image(record.appId, it) }.round(LIST_ICON_PX)
+        if (container.backends.of(record).installsApps) container.installedApp(record.packageName)?.icon else RecordIcon(record) { container.store.image(record.appId, it) }.round(LIST_ICON_PX)
 
     /** Those of [records] signed with another key; none while the key can't be read (R5.2). Off the main thread. */
     private fun signedWithOtherKey(records: List<WebAppRecord>): Set<String> {
@@ -395,7 +398,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
      * have one.
      */
     private fun waiting(): Pair<Int, Int> {
-        val waiting = chosen().filter { container.store.get(it.appId)?.restored(it)?.waiting != null }
+        val waiting = chosen().filter { container.store.get(it.appId)?.let { record -> restored(record, it) }?.waiting != null }
         val fix = waiting.count { it.appId in needFix }
         return fix to waiting.size - fix
     }
@@ -423,7 +426,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
             try {
                 chosen.forEach { settings ->
                     var restored = false
-                    val record = container.store.update(settings.appId) { now -> now.restored(settings)?.copy(updatedAt = at)?.also { restored = true } ?: now }
+                    val record = container.store.update(settings.appId) { now -> restored(now, settings)?.copy(updatedAt = at)?.also { restored = true } ?: now }
                     if (restored && record != null) records += record
                 }
             } catch (e: IOException) {
@@ -431,7 +434,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
                 messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.backup_restore_stopped, records.size, chosen.size) })
                 return@launch
             }
-            records.filter { it.windowKey != null }.forEach(container.windowApps::changed)
+            records.forEach(container.directApps::changed)
             val (fix, ready) = records.filter { it.waiting != null }.partition { it.appId in otherKey }
             if (rebuild && ready.isNotEmpty()) {
                 if (unread > 0) messages.show(AppMessage(Tone.INFO, stays = true) { it.getQuantityString(R.plurals.backup_unread, unread, unread) })

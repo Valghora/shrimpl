@@ -17,6 +17,7 @@ import com.valghora.shrimpl.core.backend.SavedBuild
 import com.valghora.shrimpl.core.backend.SavedWork
 import com.valghora.shrimpl.core.backend.WorkObserver
 import com.valghora.shrimpl.core.profile.resolvedIconForeground
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.EmbeddedRecord
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -383,7 +384,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
     }
 
     /** What kind of build the one of an earlier process was. One that installed a known app again counts as an update. */
-    private fun BatchItem.kind() = if (fixing) BuildKind.REINSTALL else if (order.listed == null || order.listed.windowKey != null) BuildKind.CREATE else BuildKind.UPDATE
+    private fun BatchItem.kind() = if (fixing) BuildKind.REINSTALL else if (order.listed == null || order.listed.backend != order.backend) BuildKind.CREATE else BuildKind.UPDATE
 
     /** The app of [record], which failed or was cancelled, turned out to be installed: its end says so, also when it is on screen. */
     private fun found(record: WebAppRecord) {
@@ -611,7 +612,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
         suspend fun begin(id: Int, request: BuildRequest) {
             update(id) { it.copy(app = it.app.copy(name = request.profile.name, result = BatchApp.Result.Building)) }
             val fix = item(id).uninstallFirst
-            known[id] = Known(request.profile.name, if (fix) BuildKind.REINSTALL else kindOf(request), if (alone) null else batch(), fix)
+            known[id] = Known(request.profile.name, if (fix) BuildKind.REINSTALL else kindOf(request, item(id).order.backend), if (alone) null else batch(), fix)
         }
 
         override suspend fun next(app: Int): AppContents? {
@@ -783,9 +784,9 @@ class BuildController(private val container: AppContainer, private val scope: Co
     private suspend fun installed(request: BuildRequest): Boolean =
         request.existing?.let { withContext(Dispatchers.IO) { container.isInstalled(it.packageName) } } == true
 
-    private suspend fun kindOf(request: BuildRequest): BuildKind = when {
-        // R2.3: one that was a window of Shrimpl's becomes an installed app.
-        request.existing?.windowKey != null || request.existing == null -> BuildKind.CREATE
+    private suspend fun kindOf(request: BuildRequest, by: BackendRef): BuildKind = when {
+        // R2.3: one that was another backend's becomes this one's.
+        request.existing == null || request.existing.backend != by -> BuildKind.CREATE
         installed(request) -> BuildKind.UPDATE
         else -> BuildKind.REINSTALL
     }

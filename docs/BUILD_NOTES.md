@@ -306,6 +306,9 @@ change to its code or resources.
 
 ## CI decisions
 
+- **The emulator has 6 GB of memory** (2026-12-28). With 3 GB, which the emulator itself raises to 4, Android 17's image was short
+  of it as soon as it had started: it killed 50 processes in a minute, in the end the test's own as that began, and the run said only
+  "Process crashed". Android 16's killed none.
 - **Lint vital is skipped** (`-x :template:lintVitalRelease`): it checks a subset of what `lintRelease`,
   which runs for both apps, finds on the same variant.
 - **One Build job, a step per stage.** Parallel jobs would shorten a run to about 6 minutes, but each pays

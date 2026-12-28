@@ -41,6 +41,7 @@ flowchart LR
     R["<b>Web app library</b> (:webapp-runtime)<br/>window, WebView, Quick Settings,<br/>ad blocking, files"]
     T --> R
   end
+  UI -->|"open, save, remove"| BI
   BC --> BI
   BI --> AB
   BI --> SW
@@ -54,6 +55,20 @@ flowchart LR
 
 Thin arrows mean "uses". The thick one is what makes a web app. Dashed parts aren't built. Two things are left out to keep it readable: the pages also read the data directly, and all parts use the shared rules in `:core`.
 
+## The Backend interface
+
+A backend is a way to have web apps. Shrimpl's pages ask it what it can do and never which one it is, so a new one needs no change to them.
+
+| | Builds (`BuildingBackend`) | Has nothing to build (`DirectBackend`) |
+|---|---|---|
+| Example | The APK builder | Shrimpl's own windows |
+| Making or changing an app | A piece of work that `BuildController` follows and the build sheet shows | `DirectApps` saves the record, then tells the backend |
+| Removing an app | Android uninstalls it | The backend removes its data with the record |
+
+Both have a card on Create, and say which settings their apps can have, whether these are apps on the device, whether they can open the local network, whether one has an update, and why the backend can't work now.
+
+An app whose backend is gone, as of a plugin that was uninstalled, stays in the list with Edit and Remove. `BackendsTest` runs the pages with a backend they know nothing of.
+
 ## Modules
 
 | Module | What it is | Depends on |
@@ -62,7 +77,7 @@ Thin arrows mean "uses". The thick one is what makes a web app. Dashed parts are
 | `:core-apk` | Makes an APK from the template: rewrites the manifest, swaps settings and icons, signs, verifies. Plain Kotlin too, with the same test coverage. | `:core` |
 | `:apk-builder` | The APK builder as an Android library. It holds the template and the signing key, and installs and uninstalls through Android. It knows nothing of Shrimpl, so the planned plugin app can use the same code. | `:core`, `:core-apk` |
 | `:webapp-runtime` | The window of a web app: the WebView, messages, Quick Settings, downloads, files and permissions. It can show several sites in one app and keeps them apart. | `:core` |
-| `:template` | The empty web app: a thin shell around `:webapp-runtime`. It has no native code and names no site. | `:webapp-runtime` |
+| `:template` | The empty web app: a thin shell around `:webapp-runtime`. It has no native code and names no site. | `:core`, `:webapp-runtime` |
 | `:shrimpl` | The manager the user sees, in two versions. | `:core`, `:webapp-runtime`, and `:apk-builder` in the standard version |
 
 ## The two versions of Shrimpl
@@ -94,7 +109,7 @@ The Play version isn't published. Its web apps open in windows of Shrimpl's own.
 - A change made in the web app's Quick Settings applies there at once and is sent back to the record.
 
 **A web app in a window of Shrimpl's (both versions)**
-- Nothing is built or installed. The record names the backend and a random key, under which the site's data is kept.
+- Nothing is built or installed. `DirectApps` saves the record, which names the backend and a random key, under which the site's data is kept.
 - All these windows run in one process of their own, `:sites`, so that a site that crashes leaves Shrimpl and its builds alone. That process reads records. Only Shrimpl's main process writes them.
 - When that process ends with windows open, Shrimpl offers to open them again.
 
@@ -110,11 +125,14 @@ The Play version isn't published. Its web apps open in windows of Shrimpl's own.
 | The signing key | An encrypted file in storage that is never backed up. The key to its password stays in the Android Keystore. |
 | Cookies and sign-ins of an installed web app | In that app alone, never in Shrimpl |
 | Cookies and sign-ins of a site in a window of Shrimpl's | A WebView profile of its own in Shrimpl, named by the app's key |
-| Which windows were open | Storage that is never backed up, `open-windows/` |
+| Which windows were open, and those offered to be opened again, with the addresses of their pages | Storage that is never backed up, `open-windows/`, and the settings file `closed-windows` |
+| The keys of removed web apps whose data is still to go | Storage that is never backed up, `removed-sites/` |
+| What each window keeps for itself, such as its zoom and what the site was allowed | Settings files named by the app's key |
+| Shrimpl's own settings | A settings file of Shrimpl's |
 
 ## Boundaries that must hold
 
-- **Pages don't know the builder.** They reach it only through the `Backend` interface (R4.6). `scripts/check_rules.sh` checks this.
+- **Pages don't know what makes an app.** They reach it only through the `Backend` interface (R4.6). For the builder `scripts/check_rules.sh` checks this.
 - **The Play version holds nothing of the builder.** `scripts/check_play_bundle.py` checks the finished release (R12.8).
 - **`:core` and `:core-apk` never use Android** (R4.2).
 - **The template has no native code** and runs on both processor types (R0).

@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.ui.common.LocalInPane
 import com.valghora.shrimpl.ui.common.MessageState
@@ -46,6 +47,7 @@ class ProfileFormLayoutTest {
         ),
         brand = null,
         website = null,
+        backend = BackendRef.APK_BUILDER,
     )
 
     /** The Name item's left and right edges in a pane [pane] wide, in dp; beside the list if [inPane]. */

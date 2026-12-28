@@ -11,6 +11,7 @@ import com.valghora.shrimpl.backend.ApkBackend
 import com.valghora.shrimpl.backend.BuildingBackend
 import com.valghora.shrimpl.core.backend.BackendWork
 import com.valghora.shrimpl.core.backend.WorkObserver
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -179,7 +180,7 @@ abstract class InterruptedBuilds {
         newImages = mapOf("icon-image" to picture),
         existing = null,
     )
-    protected val newRecord = WebAppRecord.create(new.profile, new.icons, templateVersion = 1, signerFingerprint = "", now = 0)
+    protected val newRecord = WebAppRecord.create(new.profile, new.icons, templateVersion = 1, signerFingerprint = "", now = 0, backend = BackendRef.APK_BUILDER)
 
     protected fun listed(record: WebAppRecord) = requireNotNull(app.container.store.get(record.appId))
 

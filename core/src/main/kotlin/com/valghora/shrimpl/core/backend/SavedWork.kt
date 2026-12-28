@@ -49,6 +49,13 @@ data class SavedWork(
             throw IllegalArgumentException("Invalid saved work: ${e.message}", e)
         }
 
+        /** Whether [text], which [decode] can't read, is whole all the same, so that another version of Shrimpl may be able to. */
+        fun isWhole(text: String): Boolean = try {
+            json.parseToJsonElement(text) is JsonObject
+        } catch (_: SerializationException) {
+            false
+        }
+
         private fun upgraded(element: JsonElement): JsonElement = when (element) {
             is JsonObject -> JsonObject(element.mapValues { (key, value) -> if (key == "profile") ProfileCodec.upgrade(value) else upgraded(value) })
             is JsonArray -> JsonArray(element.map(::upgraded))

@@ -9,6 +9,7 @@ import com.valghora.shrimpl.core.backend.AppResult
 import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.core.backend.SavedApp
 import com.valghora.shrimpl.core.backend.SavedWork
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.common.BatchApp
 import com.valghora.shrimpl.ui.common.BuildController
@@ -44,7 +45,7 @@ class InterruptedInstallTest : InterruptedBuilds() {
     /** Android finished the install without Shrimpl: the app is in the list before any screen opens, and nothing is said. */
     @Test
     fun anAppInstalledWithoutShrimplIsListed() = keystore {
-        ends(listOf(BuildOrder.create(new))) {
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) {
             it.next(0)
             it.building(0, BuildStage.INSTALLING)
         }
@@ -103,7 +104,7 @@ class InterruptedInstallTest : InterruptedBuilds() {
     fun anInstallThatFinishesAfterCancelIsListed() = keystore {
         val build = controller(app.container)
         val installing = CompletableDeferred<Unit>()
-        build.start(BuildOrder.create(new), FakeInstaller { installing.complete(Unit); awaitCancellation() })
+        build.start(BuildOrder.create(new, backend = BackendRef.APK_BUILDER), FakeInstaller { installing.complete(Unit); awaitCancellation() })
         runBlocking { withTimeout(LIMIT_MS) { installing.await() } }
         build.cancel()
         settle("the build to end") { build.state.value == null }
@@ -119,7 +120,7 @@ class InterruptedInstallTest : InterruptedBuilds() {
     fun anInstalledAppWaitsForItsRecord() = keystore {
         val build = controller(app.container)
         val installing = CompletableDeferred<Unit>()
-        build.start(BuildOrder.create(new), FakeInstaller { installing.complete(Unit); awaitCancellation() })
+        build.start(BuildOrder.create(new, backend = BackendRef.APK_BUILDER), FakeInstaller { installing.complete(Unit); awaitCancellation() })
         runBlocking { withTimeout(LIMIT_MS) { installing.await() } }
         // A file in the place of the app's folder: nothing can be saved there.
         val blocked = File(app.filesDir, "webapps/newapp").apply { writeText("") }
@@ -142,7 +143,7 @@ class InterruptedInstallTest : InterruptedBuilds() {
     @Test
     fun anInstallThatFinishesAfterItsFailureIsListed() = keystore {
         val build = controller(app.container)
-        build.start(BuildOrder.create(new), FakeInstaller { InstallResult.Failure("Shevery stopped", methodUnavailable = true) })
+        build.start(BuildOrder.create(new, backend = BackendRef.APK_BUILDER), FakeInstaller { InstallResult.Failure("Shevery stopped", methodUnavailable = true) })
         settle("the build to fail") { build.state.value is BuildState.Failed }
         close(build)
         TestApps.installBuild(newRecord, 1)
@@ -154,7 +155,7 @@ class InterruptedInstallTest : InterruptedBuilds() {
     /** Everything a build was in the middle of installing: Android has it, and [active] says whether the user has agreed. */
     private fun endsInstalling(active: Boolean): Int {
         val session = handedToAndroid(newRecord, active)
-        ends(listOf(BuildOrder.create(new))) {
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) {
             it.next(0)
             it.building(0, BuildStage.INSTALLING)
             it.installing(0, session)
@@ -263,7 +264,7 @@ class InterruptedInstallTest : InterruptedBuilds() {
         packages.setCanRequestPackageInstalls(true)
         try {
             val build = controller(app.container)
-            build.start(BuildOrder.create(new))
+            build.start(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))
             settle("the session to be written down") { files().size == 1 && file().isFile && "\"session\":" in text() }
             assertTrue(text(), "\"session\":${installer.mySessions.last().sessionId}" in text())
             // Robolectric answers every install with a failure, which would otherwise reach the next test's session.
@@ -342,7 +343,7 @@ class InterruptedInstallTest : InterruptedBuilds() {
     /** R11.13: Android can install an app whose build failed or was cancelled, and a sheet that says so corrects itself. */
     @Test
     fun aFailureOnScreenCorrectsItself() = keystore {
-        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
         val container = started()
         val (build, state) = shown(container)
         assertTrue(state is BuildState.Failed)
@@ -372,7 +373,7 @@ class InterruptedInstallTest : InterruptedBuilds() {
         val build = controller(app.container)
         val installing = CompletableDeferred<Unit>()
         val finish = CompletableDeferred<Unit>()
-        build.start(BuildOrder.create(new), FakeInstaller {
+        build.start(BuildOrder.create(new, backend = BackendRef.APK_BUILDER), FakeInstaller {
             installing.complete(Unit)
             withContext(NonCancellable) { finish.await() }
             InstallResult.Success
@@ -402,7 +403,7 @@ class InterruptedInstallTest : InterruptedBuilds() {
     /** R11.13: finding out what became of an earlier build can take seconds, which a new one doesn't wait for. */
     @Test
     fun aNewBuildDoesntWaitForAnEarlierOne() = keystore {
-        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
         val session = handedToAndroid(newRecord, active = false)
         val container = started()
         val looking = CoroutineScope(Dispatchers.Default).async { container.work.interrupted(Job()) }

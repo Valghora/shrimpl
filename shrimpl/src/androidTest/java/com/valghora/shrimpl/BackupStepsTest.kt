@@ -26,6 +26,7 @@ import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.AppBackup
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.LiveChanges
@@ -70,7 +71,7 @@ class BackupStepsTest {
         robot.allowInstalls(context.packageName)
         val confirmer = robot.acceptSystemDialogs()
         val request = BuildRequest(profile, IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('C')), emptyMap(), existing = null)
-        val outcome = container.build(BuildOrder.create(request))
+        val outcome = container.build(BuildOrder.create(request, backend = BackendRef.APK_BUILDER))
         confirmer.stop()
         assertTrue("the build ended with $outcome", outcome is BuildState.Done)
         file.writeText(SettingsBackup.write(listOf(AppBackup(profile.appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(allowCamera = true)))))

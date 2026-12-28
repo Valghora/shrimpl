@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.backend.Backend
+import com.valghora.shrimpl.backend.DirectBackend
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.WebAppRecord
 import java.io.IOException
@@ -15,12 +17,13 @@ suspend fun AppContainer.openApp(from: Context, record: WebAppRecord, messages: 
 }
 
 /**
- * Removes the web app [record], in a window of Shrimpl's, with its data (R16.6). [onLater] gets its name when WebView holds on
- * to the data until the other windows are closed. False when it is still there, as with full storage, which one of [messages] says.
+ * Takes [record] off the list: an installed app stays on the device, any other goes with its data (R4.6). [onLater] gets its name when
+ * some of the data goes later (R16.6). False when it is still there, as with full storage, which one of [messages] says.
  */
-suspend fun AppContainer.removeWindowApp(record: WebAppRecord, messages: MessageState, onLater: (String) -> Unit): Boolean {
+suspend fun AppContainer.removeApp(record: WebAppRecord, messages: MessageState, onLater: (String) -> Unit): Boolean {
     try {
-        if (!windowApps.remove(record)) onLater(record.profile.name)
+        val backend = backends.of(record) as? DirectBackend
+        if (backend == null) store.delete(record.appId) else if (!directApps.remove(backend, record)) onLater(record.profile.name)
         return true
     } catch (e: IOException) {
         Log.w("Shrimpl", "Can't remove ${record.appId}: ${e.message}")
@@ -34,15 +37,14 @@ fun dataLater(name: String) = AppMessage(Tone.INFO) { it.getString(R.string.remo
 
 /**
  * Whether this device can have apps of [backend], and one for the site at [address], when it is given; one of [messages] says when
- * it can't: its WebView is too old for windows (R16.4), or the site is on the local network (R16.7).
+ * it can't: the backend says so ([Backend.problem]), or doesn't open sites on the local network (R16.7).
  */
 suspend fun AppContainer.canHaveApp(backend: BackendRef, messages: MessageState, address: String? = null): Boolean {
-    val problem = when {
-        backends.installs(backend) -> return true
-        !windowApps.supported() -> R.string.web_apps_unsupported
-        address != null && discovery.isAtHome(address) -> R.string.open_as_web_local
-        else -> return true
+    val its = backends.of(backend)
+    val problem = its.problem() ?: when {
+        address == null || its.opensLocalNetwork || !discovery.isAtHome(address) -> return true
+        else -> { it -> it.getString(R.string.open_as_web_local) }
     }
-    messages.show(AppMessage(Tone.ERROR) { it.getString(problem) })
+    messages.show(AppMessage(Tone.ERROR, text = problem))
     return false
 }
