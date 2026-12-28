@@ -86,12 +86,13 @@ Under 480 tall all of them are sheets.
 | What | Where, at every size | Spec | In the code |
 |---|---|---|---|
 | The site | the whole window. No bar of the app's own | T3.1 | not a window of its own |
+| Title bar of a web app's window | only in Shrimpl's own windows on a desktop, after Android's icon and arrow: 8, the site's icon 24 and round, 8, its name in `titleSmall`, cut off with an ellipsis. `onSurface`, or `onSurfaceVariant` while the window isn't in front; black or white on a Custom color. Derived | R16.4 | `SiteTitleBar.kt` |
 | Messages | bottom, 16 from the edges, at most 600. One that comes while Quick Settings is open shows once it closes | T3.5 | the same |
 | The hint on first start | a message that stays: Info, Dismiss. It comes back after another message took its place | T5.8 | the same |
 | "Shrimpl isn't installed" | under the title Quick Settings, with All settings greyed out | T5.8 | not a window of its own |
 | Right-click menu | at the pointer or finger, Settings last, under a divider | T5.5 | `show` in `ContextMenuPopup.kt` |
 | "Hide this?" bar | bottom, 16 from the edges, at most 600. Smaller and Larger, under them Cancel and Hide | T5.10 | not a window of its own |
-| Questions of the site and permissions | dialogs with an icon before the title | T6.5, T6.24 | `askOverPage` in `SiteActivity.kt` |
+| Questions of the site and permissions | dialogs with an icon before the title. In Shrimpl's own windows, the one for the site first: Don't allow, Allow (Derived) | T6.5, T6.24 | `askOverPage` in `SiteActivity.kt` |
 | "Continue to 192.168.0.1?" | the same, its icon a shield with an exclamation mark (Material's `gpp_maybe`): Cancel, Continue | T6.25 | the same |
 | A site that didn't open for its certificate | a message: Info with Try again after Cancel, Error with Dismiss and Try again on the internet | T6.25 | not a window of its own |
 | A window the site opens | over the site, 90 % of its width and height | T6.6 | `show` in `SiteActivity.kt` |

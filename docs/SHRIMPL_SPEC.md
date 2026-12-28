@@ -1210,17 +1210,18 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   signing key, so both fit on one device and neither updates the other. They share the version.
   - `standard` adds, in its own source set: the APK builder (R4.6) with every install method (R6.1), their
     permissions, Shevery's library and provider, the template, and the settings of the install method and
-    the signing key; Shrimpl's own updates (R14) with the update notification and its permission; Brand icons
+    the signing key; Shrimpl's own updates (R14) with the update notification; Brand icons
     (R10.1); the search of sites on the local network with its permission (R9.4); and the query that sees every
     app with a launcher icon. Each flavor's `Store` object implements `StoreFeatures` with what it adds.
-  - `play` adds none of it, since Play allows no app that installs others or updates itself. No text of its names an
+  - `play` adds the permissions of a site in a window for camera, microphone and approximate location (R16.5), as it can't
+    install an app that has them. Of the rest it adds nothing, since Play allows no app that installs others or updates itself. No text of its names an
     APK, GitHub, F-Droid, Obtainium, Shizuku or Root, and neither text nor code asks to let Shrimpl install apps
     (`InstallHelp`). The texts about the signing key and Fix stay, though nothing shows them, for an APK builder that is an
     app of its own. Settings has no Installation and no Signing section, and About shows only "Shrimpl <version> for
     Google Play", since both can be on one device under one name and icon. Home never shows an update notice. It sees browsers, icon packs and, by their label
     (docs/TEMPLATE_SPEC.md T4.6), web apps.
   - Work that needs the APK builder (Create app, Reinstall, Rebuild, Uninstall) ends in `play` with "This version of
-    Shrimpl can't install or uninstall apps". It isn't published while it makes nothing.
+    Shrimpl can't install or uninstall apps". Its web apps open in its own windows (R16). It isn't published while it makes nothing.
   - A note in `CHANGELOG.md` that ends with `<!-- standard -->` or `<!-- play -->` is in that build's Changelog alone
     (R14.7), and the release's notes on GitHub leave out Play's (R12.6). Play's Changelog also leaves out the
     releases before its first one (`shrimpl.playSince`).
@@ -1387,6 +1388,29 @@ app" and an installed one a "native app".
 - R16.2 Each app has a random key, made with it and kept in its record (R11.1), that names everything the app keeps: its
   WebView profile, files, cache and notification channels. A key is never used again, so an app made later with the same name
   finds nothing of an earlier one.
+- R16.3 The windows run in a process of their own, so a site that brings it down leaves Shrimpl and a running build alone. It
+  has its own WebView folder, and reads the records and block lists itself; Shrimpl's main process alone writes them, and
+  takes what a window changes (docs/TEMPLATE_SPEC.md T5.9) only from Shrimpl.
+- R16.4 A window is that of an installed web app (docs/TEMPLATE_SPEC.md T1.4), for Shrimpl and its shortcuts to open. Opening an app
+  whose window is there brings that window back. On a desktop a new one has the app's default window size, no larger than the screen.
+  - A desktop window's title bar shows the site's icon and name after Android's own icon and arrow, and Recents shows them too.
+    The name is softer while the window isn't in front. On a color the user chose it is black or white.
+  - A window for an app that was removed, which an old shortcut can ask for, closes at once. So does every window where
+    WebView can't keep sites apart: there is no shared storage to fall back to.
+- R16.5 What a window can't have: Stay connected and a minimum window size, as all windows share one manifest, and the local
+  network (R16.7). The record keeps these settings.
+  - Camera, microphone and approximate location only in the Google Play build (R12.8), which can't install an app with
+    permissions of its own.
+  - Each site is asked for by itself, notifications included (docs/TEMPLATE_SPEC.md T1.4), as Android's answer counts for all of
+    Shrimpl. Don't allow turns the setting off in the record.
+  - A notification has the site's icon and name, and each site has channels of its own (docs/TEMPLATE_SPEC.md T7.4).
+- R16.6 Removing an app closes its windows and removes everything of R16.2. The key is written down first, so what can't go at
+  once goes the next time the process starts, before any window opens. WebView lets go of a profile only when the process
+  ends: it ends itself for that once no window is left.
+- R16.7 A site on the local network can't open in a window, in either build: Android would give the permission to every site
+  at once. A page that leads there is refused (docs/TEMPLATE_SPEC.md T1.4).
+- R16.8 An app has a shortcut where the launcher takes them, with its icon and name, which follow the record. Android asks the user, and
+  Shrimpl never hears of a no. Android lets no app take a shortcut away, so that of a removed app stays and says so.
 
 ## Known limitations
 

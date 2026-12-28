@@ -20,6 +20,7 @@ import com.valghora.shrimpl.update.Updates
 object Store : StoreFeatures {
     override val brands = SimpleIcons
     override val searchesLocalNetwork = true
+    override val sitePermissions = false
     override val installHelp: InstallHelp? = OwnInstallHelp
 
     override fun parts(context: Context, settings: AppSettings): StoreParts {

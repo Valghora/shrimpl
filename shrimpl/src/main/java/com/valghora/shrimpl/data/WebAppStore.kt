@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
  * Saves come from the UI and from web apps' binder calls at once (R11.9), so writes take turns.
  */
 class WebAppStore(context: Context) {
-    private val root = File(context.filesDir, "webapps")
+    private val root = File(context.filesDir, FOLDER)
     private val _records = MutableStateFlow(load())
 
     /** Held for each write, so two saves of one app's files can't interleave. */
@@ -116,10 +116,36 @@ class WebAppStore(context: Context) {
         }
         .sortedBy { it.profile.name.lowercase() }
 
-    private companion object {
-        const val TAG = "Shrimpl"
-        const val RECORD = "record.json"
-        val APP_ID = Regex("[a-z][a-z0-9]*")
-        val IMAGE_NAME = Regex("icon-[a-z]+")
+    companion object {
+        private const val TAG = "Shrimpl"
+        private const val RECORD = "record.json"
+        private val APP_ID = Regex("[a-z][a-z0-9]*")
+        private val IMAGE_NAME = Regex("icon-[a-z]+")
+
+        /**
+         * The record of [appId] as it is saved now, or null, for the process of the site windows (R16.3), which only reads:
+         * the store belongs to Shrimpl's main process.
+         */
+        // Invariant: not through AtomicFile, which throws away what another process is writing as it opens the file (R16.3).
+        fun read(context: Context, appId: String): WebAppRecord? {
+            val file = file(context, appId, RECORD) ?: return null
+            return try {
+                WebAppRecord.decode(file.readText())
+            } catch (_: IOException) {
+                null
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "Can't read $appId: ${e.message}")
+                null
+            }
+        }
+
+        /** An image icon's stored image, as [image] gives it, for the same process. */
+        fun readImage(context: Context, appId: String, name: String): ByteArray =
+            requireNotNull(file(context, appId, name.takeIf(IMAGE_NAME::matches).orEmpty())).readBytes()
+
+        private fun file(context: Context, appId: String, name: String): File? =
+            if (APP_ID.matches(appId)) File(File(File(context.filesDir, FOLDER), appId), name) else null
+
+        private const val FOLDER = "webapps"
     }
 }

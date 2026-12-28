@@ -35,6 +35,7 @@ and F-Droid, and `play`. A "no" in the Play column is code, texts, manifest entr
 | Changelog notes about any of these (R14.7) | yes | no | Play's build names no other store and no other way to install. |
 | Stay connected's foreground service in the apps Shrimpl builds (T8.5) | yes | no | The service and its permissions are in the web apps, which no store distributes, and in the template. |
 | Certificates WebView can't confirm (T6.25) | yes | no | They are for private hosts, which only an installed app opens. The template proceeds only with the exact certificate the user continued with. |
+| Camera, microphone and approximate location for sites in Shrimpl's own windows (R16.5) | no | yes | The standard build installs an app that has only the permissions its site needs. Play's build can't, so it has them itself and asks for each site. They go in the Play Console's data safety form. |
 | Ad blocking lists (R15) | yes | yes | Lists are downloaded on the device; no APK carries one. Play's policy on interfering with other apps' ads applies to ads in other apps, not to sites in a web app's own WebView, but a reviewer may disagree. |
 | Shevery's API library | yes | no, with Shevery | A `standardImplementation` dependency. It comes from Shevery's own Maven repository, which F-Droid builds from source (`docs/fdroid/srclibs/SheveryAPI.yml`). |
 

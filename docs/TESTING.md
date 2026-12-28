@@ -46,11 +46,12 @@ Writing an emulator test:
   scripts and message listeners apply as they do for a real site, then runs JavaScript in it. Android's
   dialogs (share sheet, file pickers) are answered with Espresso-Intents stubs, so the test checks what
   the template asked for and what it did with the answer.
-- **Several sites in one app.** `TwoSitesTest` (`webapp-runtime` `androidTest`) has the only app that shows two until
-  Shrimpl does: `TestSiteActivity`, with a WebView profile for each site. Both sites are at the same address, so that
+- **Several sites in one app.** `TwoSitesTest` (`webapp-runtime` `androidTest`) tests what sites keep from each other, in an
+  app of its own: `TestSiteActivity`, with a WebView profile for each site. Both sites are at the same address, so that
   nothing but the profiles keeps them apart. Service workers and the HTTP cache need a real server, and `TestPages` is one
   on the device, at `http://localhost`, which WebView trusts as it does HTTPS. Android pauses the page of a window behind
-  another, so a test brings a window to the front before it runs a script there.
+  another, so a test brings a window to the front before it runs a script there. `SitesProcessTest` (Shrimpl's) tests Shrimpl's
+  own windows: their process, what they save, and the removal of a site's data.
 - **Shrimpl.** `createAndroidComposeRule<ShrimplActivity>()` for screens; `UiAutomator` for what is outside
   the app (the system installer's Install button). Call `Evidence.capture("name")` when a flow fails, so
   the run keeps a screenshot and the window hierarchy.

@@ -62,7 +62,7 @@ Thin arrows mean "uses". The thick one is what makes a web app. Dashed parts are
 | `:apk-builder` | The APK builder as an Android library. It holds the template and the signing key, and installs and uninstalls through Android. It knows nothing of Shrimpl, so the planned plugin app can use the same code. | `:core`, `:core-apk` |
 | `:webapp-runtime` | The window of a web app: the WebView, messages, Quick Settings, downloads, files and permissions. It can show several sites in one app and keeps them apart. | `:core` |
 | `:template` | The empty web app: a thin shell around `:webapp-runtime`. It has no native code and names no site. | `:webapp-runtime` |
-| `:shrimpl` | The manager the user sees, in two versions. | `:core`, and `:apk-builder` in the standard version |
+| `:shrimpl` | The manager the user sees, in two versions. | `:core`, `:webapp-runtime`, and `:apk-builder` in the standard version |
 
 ## The two versions of Shrimpl
 

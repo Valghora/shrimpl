@@ -52,7 +52,7 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
    headings, touch targets, contrast):
    - layout from window size classes, never device type or hard-coded widths;
    - user input and dialog state in `rememberSaveable` or a ViewModel; never add `configChanges` to
-     Shrimpl;
+     Shrimpl, but for its windows for web apps (`SiteWindow`, `docs/DEVIATIONS.md`);
    - Navigation 3 with scene strategies for multi-pane layouts (no `ListDetailPaneScaffold`);
    - 48 dp touch targets, a tooltip on every icon-only button (`TooltipIconButton`), right-click menus
      where long-press has one, keyboard shortcuts listed in the Keyboard Shortcuts Helper;

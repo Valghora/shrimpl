@@ -85,6 +85,12 @@ class PlayBuildTest {
             setOf(
                 Manifest.permission.INTERNET,
                 Manifest.permission.ACCESS_NETWORK_STATE,
+                // For the sites in its windows, each of which Shrimpl asks about as well (R16.5).
+                Manifest.permission.POST_NOTIFICATIONS,
+                Manifest.permission.CAMERA,
+                Manifest.permission.RECORD_AUDIO,
+                Manifest.permission.MODIFY_AUDIO_SETTINGS,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
                 // WorkManager's, for the daily download of the filter lists (R15.2).
                 Manifest.permission.WAKE_LOCK,
                 Manifest.permission.RECEIVE_BOOT_COMPLETED,

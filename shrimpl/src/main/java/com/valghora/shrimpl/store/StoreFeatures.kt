@@ -24,6 +24,12 @@ interface StoreFeatures {
     /** Whether the search reaches sites on the local network (R9.4). */
     val searchesLocalNetwork: Boolean
 
+    /**
+     * Whether web apps in Shrimpl's own window can use the camera, microphone and location (R16.5). Not where Shrimpl also
+     * installs apps, which have permissions of their own.
+     */
+    val sitePermissions: Boolean
+
     /** What the build sheet says about Shrimpl's own installs, or null in a build that installs nothing itself. */
     val installHelp: InstallHelp?
 

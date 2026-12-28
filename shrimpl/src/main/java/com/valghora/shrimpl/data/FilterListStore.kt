@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
  * [AppOptionsProvider]; they never download a list themselves.
  */
 class FilterListStore(context: Context) {
-    private val dir = File(context.filesDir, "adblock")
+    private val dir = folder(context)
 
     /** What is known about a stored list: its version for web apps, and the download's validators. */
     data class Meta(val version: Long, val rules: Int, val etag: String?, val lastModified: String?)
@@ -129,6 +129,9 @@ class FilterListStore(context: Context) {
         private const val TAG = "Shrimpl"
         private const val USER_AGENT = "Shrimpl"
         private const val TIMEOUT_MS = 30_000
+
+        /** Where the lists are, which site windows read for themselves (R16.3). */
+        fun folder(context: Context) = File(context.filesDir, "adblock")
 
         /** EasyList is about 2 MB; ten times that is a wrong file, not a list. */
         private const val MAX_BYTES = 20 * 1024 * 1024

@@ -129,12 +129,12 @@ sealed interface SigningKeyCheck {
 }
 
 /**
- * The backends there are (docs/SHRIMPL_SPEC.md R4.6): the one that builds apps, if this Shrimpl has one (R12.8), and which
- * one each web app belongs to.
+ * The backends there are (docs/SHRIMPL_SPEC.md R4.6): the one that builds apps, if this Shrimpl has one (R12.8), then Shrimpl's
+ * own windows (R16), and which one each web app belongs to.
  */
-class Backends(builder: BuildingBackend?, private val missing: () -> String) {
-    /** Every backend, in the order the pages offer them. */
-    val all: List<Backend> = listOfNotNull(builder)
+class Backends(builder: BuildingBackend?, windows: Backend, private val missing: () -> String) {
+    /** Every backend, in the order the pages offer them; a new app starts with the first. */
+    val all: List<Backend> = listOfNotNull(builder, windows)
 
     /** What builds new apps, or null in a Shrimpl that builds none. */
     val builder: BuildingBackend? = builder
