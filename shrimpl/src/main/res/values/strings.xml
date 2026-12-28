@@ -83,6 +83,7 @@
     <string name="discovery_icon">Searching for icon</string>
 
     <!-- Edit page -->
+    <string name="web_app_not_removed">Couldn\'t remove %1$s. Your device may be out of storage.</string>
     <string name="edit_not_saved">The settings couldn\'t be saved</string>
     <string name="edit_discarded">Changes discarded</string>
     <string name="edit_missing">This app is no longer in Shrimpl</string>
@@ -293,6 +294,10 @@
     <plurals name="backup_restored_fix">
         <item quantity="one">%1$d needs Fix first.</item>
         <item quantity="other">%1$d need Fix first.</item>
+    </plurals>
+    <plurals name="backup_unread">
+        <item quantity="one">%1$d app in this file couldn\'t be read</item>
+        <item quantity="other">%1$d apps in this file couldn\'t be read</item>
     </plurals>
     <string name="backup_restore_stopped">Settings restored for %1$d of %2$d. Storage may be full.</string>
     <string name="backup_shrimpl_saved">Shrimpl settings backed up</string>

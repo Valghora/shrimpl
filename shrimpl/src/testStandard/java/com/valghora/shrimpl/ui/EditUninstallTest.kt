@@ -5,6 +5,7 @@ import com.valghora.shrimpl.apkbuilder.Availability
 import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.apkbuilder.Installer
 import com.valghora.shrimpl.build.backendWith
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.ui.edit.EditViewModel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -49,6 +50,21 @@ class EditUninstallTest {
         assertEquals("installer gone", model.messages.current?.text?.invoke(TestApps.app.resources))
         assertFalse(removed)
         assertNotNull(TestApps.app.container.store.get(TestApps.example.appId))
+    }
+
+    /** An app the user keeps installed stays one: it doesn't become a window (R2.3). */
+    @Test
+    fun aRefusedUninstallChangesNothing() {
+        TestApps.save()
+        TestApps.app.container.windowApps.keepsSitesApart = { true }
+        val model = EditViewModel(TestApps.app.container, TestApps.example.appId)
+        model.update(requireNotNull(model.draft.value).copy(backend = BackendRef.SITE_WINDOW))
+        var asked = false
+        model.changeToWindow(backendWith(FakeInstaller { InstallResult.Cancelled.also { asked = true } }))
+        settle { asked && model.draft.value?.backend == BackendRef.APK_BUILDER }
+        assertTrue(asked)
+        assertEquals("the page goes back to a native app", BackendRef.APK_BUILDER, model.draft.value?.backend)
+        assertEquals(TestApps.example, TestApps.app.container.store.get(TestApps.example.appId))
     }
 
     @Test

@@ -20,9 +20,11 @@ import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.sites.RemovedSites
 import com.valghora.shrimpl.ui.TestApps.openCategory
 import com.valghora.shrimpl.ui.TestApps.string
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -118,6 +120,17 @@ class OpensAsTest {
         val record = runBlocking { container.work.install(build, emptyMap()) }
         assertEquals(BackendRef.APK_BUILDER to null, record.backend to record.windowKey)
         compose.waitUntil(LOAD_TIMEOUT_MS) { RemovedSites(TestApps.app).keys() == listOf(window.windowKey) }
+    }
+
+    /** Full storage: a window whose data couldn't be deleted later stays the app's. */
+    @Test
+    fun aWindowStaysWhenItsKeyCantBeWrittenDown() {
+        val window = TestApps.window(TestApps.squoosh)
+        val build = SavedBuild(BackendRef.APK_BUILDER, window.profile, window.iconOptions, before = window, buildNumber = 2, templateVersion = 1, signerFingerprint = "AA")
+        runBlocking { container.store.save(window, emptyMap()) }
+        TestApps.failRemovals()
+        assertThrows(IOException::class.java) { runBlocking { container.work.install(build, emptyMap()) } }
+        assertEquals(window, container.store.get("squoosh"))
     }
 
     private fun back() {

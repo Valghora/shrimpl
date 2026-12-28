@@ -1062,8 +1062,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     name, a version, and Shrimpl's settings, or for each app its ID and its settings, those that
     apply at once and those that need a rebuild. The changes waiting for a rebuild are in it as if
     they were made, unless they make no valid app (R4.2). So are the app's icon options with their colors and pictures
-    (`IconBackup`), and whether it opens in a window of Shrimpl's (R16): they are for adding the app where it is missing,
-    which no restore does yet, and an app on the device keeps its own. A large picture is compressed, and where a file would get longer than
+    (`IconBackup`), and what made it (R4.6), by kind and ID and for a plugin also its package and certificate: they are for adding the app where it is missing,
+    which no restore does yet, and an app on the device keeps its own. There is room for a text from each plugin, which the record keeps and
+    the next backup has again: Shrimpl never reads it. A large picture is compressed, and where a file would get longer than
     8 MB, the websites' pictures are left out, then the user's. The page zoom isn't in it, nor is
     anything of the site's, such as sign-ins. It is called "App settings", or "Shrimpl settings" for
     Shrimpl's own, the date and ".json". Android's file picker chooses where it goes and which one
@@ -1071,7 +1072,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - A file comes from anywhere: at most 8 MB are read, anything but a backup says "This file isn't a
     settings backup", a later format "Update Shrimpl to use this file", and each app's
     settings are checked as the edit page checks them. A setting the file doesn't have stays as it
-    is, as does one with a choice this version doesn't know.
+    is, as does one with a choice this version doesn't know. An app whose settings can't be read, as those of a later version, is left
+    out and counted in the message, "Settings of 3 apps restored. 1 app in this file couldn't be read", and one whose icon
+    can't comes back without it.
   - One file picker opens at a time. With no app to pick files with, a message says "No app can
     pick files".
   - **Backup** lists the installed apps and those in a window of Shrimpl's, with their icons, under Select all; all are selected at first.
@@ -1084,7 +1087,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     - Import saves each app's live settings to its record, which the app takes the next time it asks (R11.10), and
       keeps the rest there as changes that wait for a rebuild, in place of any that waited. My Apps then offers to rebuild
       the app (R2.2), and its next build has them, whatever it is for. They wait no more once a build with them is installed.
-    - An app in a window of Shrimpl's (R16) has all of them at once, as it has no build to wait for.
+    - An app in a window of Shrimpl's (R16) has all of them at once, as it has no build to wait for. The list leaves it out
+      when its new address is on the local network (R16.7).
     - Rebuild does the same, then rebuilds the apps that need it, as Update all does (R2.4). It asks
       first, "Rebuild 4 apps?": "Open apps close while they are rebuilt. Save your work in them
       first." and, with the System method (R6.2), "Android asks you to allow each update." When none
@@ -1425,7 +1429,8 @@ app" and an installed one a "native app".
 - R16.4 A window is that of an installed web app (docs/TEMPLATE_SPEC.md T1.4), for Shrimpl and its shortcuts to open. Opening an app
   whose window is there brings that window back. On a desktop a new one has the app's default window size, no larger than the screen.
   - A desktop window's title bar shows the site's icon and name after Android's own icon and arrow, and Recents shows them too.
-    The name is softer while the window isn't in front. On a color the user chose it is black or white.
+    The name is softer while the window isn't in front. On a color the user chose it is black or white. The window's title is
+    the name as well, by which a screen reader tells windows apart.
   - A window for an app that was removed, which an old shortcut can ask for, closes at once. So does every window where
     WebView can't keep sites apart: there is no shared storage to fall back to.
 - R16.5 What a window can't have: Stay connected and a minimum window size, as all windows share one manifest, and the local
@@ -1433,16 +1438,20 @@ app" and an installed one a "native app".
   - Camera, microphone and approximate location only in the Google Play build (R12.8), which can't install an app with
     permissions of its own.
   - Each site is asked for by itself, notifications included (docs/TEMPLATE_SPEC.md T1.4), as Android's answer counts for all of
-    Shrimpl. Don't allow turns the setting off in the record.
+    Shrimpl. Don't allow turns the setting off in the record. What was allowed counts for the host of the address the app had
+    then: with another, from the edit page or a backup, it is asked again.
   - A notification has the site's icon and name, and each site has channels of its own (docs/TEMPLATE_SPEC.md T7.4).
-- R16.6 Removing an app closes its windows and removes everything of R16.2. The key is written down first, so what can't go at
+- R16.6 Removing an app closes its windows and removes everything of R16.2. The key is written down first, before the record
+  goes or becomes an installed app's, so what can't go at
   once goes the next time the process starts, before any window opens. WebView lets go of a profile only when the process
-  ends: it ends itself for that once no window is left.
+  ends: it ends itself for that once no window is left. When the key can't be written down, as with full storage, the app stays as it was
+  and a message says that it couldn't be removed.
+  - As a safety net the process also deletes, as it starts, each profile whose key no record has, unless a record can't be read.
 - R16.7 A site on the local network can't open in a window, in either build: Android would give the permission to every site
   at once. The pages of Shrimpl don't offer it (R3.3), and a page that leads there is refused (docs/TEMPLATE_SPEC.md T1.4).
 - R16.8 An app has a shortcut where the launcher takes them, with its icon and name, which follow the record. Android asks the user, and
   Shrimpl never hears of a no: at the end of creating the app (R3.4), once it was changed to open in a window (R2.3), and with
-  Add shortcut in its menu. Android lets no app take a shortcut away, so that of a removed app stays and says so.
+  Add shortcut in its menu. Android refuses to ask once Shrimpl has left the screen, which changes nothing else. Android lets no app take a shortcut away, so that of a removed app stays and says so.
 - R16.9 All windows run in one process, so a crash of it, or an update of WebView, closes them at once. Shrimpl then offers to
   reopen those that were on the screen, each where its page was; others are still in Recents. It never does so by itself, as
   the site that caused a crash could do it again.
@@ -1452,8 +1461,12 @@ app" and an installed one a "native app".
   - The offer is a notice, first in My Apps: "<names> closed unexpectedly", or "<names> closed for an update", with Dismiss and Reopen.
     It names three apps and how many more there are. While no window of Shrimpl's shows, a notification says the same, "Web apps closed
     unexpectedly" or "Web apps closed for an update" over the names, with Reopen, if Shrimpl may notify; it doesn't ask for that.
-  - When they close within two minutes of being reopened, a Caution notice says "<names> closed unexpectedly again. Open them one
-    at a time to find the one that causes this.", with only Dismiss. The advice is left out for one app alone.
+  - An app that was open in two crashes within two minutes, or two minutes after it was reopened, isn't offered again. A Caution
+    notice says "<names> closed unexpectedly again. Open them one at a time to find the one that causes this.", without the advice for one
+    app alone, after what it says of the others. Reopen is there only for those others.
+  - What closes while an offer is open is added to it. An offer ends after a day, and what it has of an app goes when that
+    is removed. The part of an address after "#" isn't kept.
+  - A window whose page crashes opens the start page then, also when it was reopened somewhere else (docs/TEMPLATE_SPEC.md T6.7).
 
 ## Known limitations
 

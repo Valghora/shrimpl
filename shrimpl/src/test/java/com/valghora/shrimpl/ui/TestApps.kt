@@ -81,6 +81,11 @@ internal object TestApps {
         check(File(app.filesDir, "webapps/${record.appId}/record.json.new").mkdirs())
     }
 
+    /** Makes every removal of a web app fail as with full storage (R16.6): a file is where the folder of the removed ones' keys would be. */
+    fun failRemovals() {
+        check(File(app.noBackupFilesDir.apply { mkdirs() }, "removed-sites").createNewFile())
+    }
+
     /**
      * Presses [key] in [window], or sends it [events], as a keyboard does: Android offers a key nothing took to the
      * listeners for unhandled ones only when the window's input announced it, which `dispatchKeyEvent` alone doesn't.

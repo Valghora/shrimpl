@@ -70,9 +70,10 @@ class WebAppStore(context: Context) {
             require(IMAGE_NAME.matches(file)) { "invalid image name $file" }
             write(File(dir, file), bytes)
         }
+        // Invariant: before anything is deleted, as a record that can't be written leaves the one that names the old images (WebAppStoreTest).
+        write(File(dir, RECORD), WebAppRecord.encode(record).toByteArray())
         val used = record.iconOptions.imageFiles
         dir.listFiles { file -> IMAGE_NAME.matches(file.name) && file.name !in used }?.forEach(File::delete)
-        write(File(dir, RECORD), WebAppRecord.encode(record).toByteArray())
         _records.update { records -> (records.filter { it.appId != record.appId } + record).sortedBy { it.profile.name.lowercase() } }
     }
 
@@ -137,6 +138,12 @@ class WebAppStore(context: Context) {
                 Log.w(TAG, "Can't read $appId: ${e.message}")
                 null
             }
+        }
+
+        /** The keys of all apps in windows of Shrimpl's (R16.2), for the same process, or null when a record can't be read, which may have one. */
+        fun windowKeys(context: Context): Set<String>? {
+            val apps = File(context.filesDir, FOLDER).listFiles().orEmpty().filter { File(it, RECORD).exists() }.map { read(context, it.name) }
+            return if (null in apps) null else apps.mapNotNullTo(mutableSetOf()) { it?.windowKey }
         }
 
         /** An image icon's stored image, as [image] gives it, for the same process. */

@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import androidx.core.graphics.drawable.IconCompat
+import androidx.core.net.toUri
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.data.WebAppStore
@@ -27,7 +28,7 @@ import java.io.File
  * Shrimpl as the host of the site at [address], one of several (docs/TEMPLATE_SPEC.md T1.4, docs/SHRIMPL_SPEC.md R16.5): a
  * WebView profile, files, notifications and permissions of its own, all under its key.
  */
-class WindowHost(private val context: Context, private val address: SiteAddress, private var record: WebAppRecord, override val shared: SharedBySites) : SiteHost {
+class WindowHost(private val context: Context, private val address: SiteAddress, @Volatile private var record: WebAppRecord, override val shared: SharedBySites) : SiteHost {
     override val key: String get() = address.key
 
     /** Each save of the record is like a new build: what the user chose in a window before it is in the record, or was replaced. */
@@ -35,7 +36,10 @@ class WindowHost(private val context: Context, private val address: SiteAddress,
 
     override val storage = ProfileStorage(address.key)
 
-    /** What the user allowed this site; Android's own answers count for all sites. */
+    /**
+     * What the user allowed this site, each with the host it was for: once the app has another address, that site is asked for
+     * anew. Android's own answers count for all sites.
+     */
     private val allowed: SharedPreferences = context.sitePrefs(address.key)
 
     /** The site's icon as last saved. */
@@ -70,9 +74,12 @@ class WindowHost(private val context: Context, private val address: SiteAddress,
         else -> false
     }
 
-    override fun asksFirst(permission: String): Boolean = !allowed.getBoolean(ALLOWED + permission, false)
+    private val startHost get() = record.profile.startUrl.toUri().host
 
-    override fun allow(permissions: List<String>) = allowed.edit { permissions.forEach { putBoolean(ALLOWED + it, true) } }
+    // R16.5
+    override fun asksFirst(permission: String): Boolean = allowed.getString(ALLOWED + permission, null).let { it == null || it != startHost }
+
+    override fun allow(permissions: List<String>) = allowed.edit { permissions.forEach { putString(ALLOWED + it, startHost) } }
 
     override fun refuse(permissions: List<String>) {
         allowed.edit { permissions.forEach { remove(ALLOWED + it) } }
@@ -91,7 +98,7 @@ class WindowHost(private val context: Context, private val address: SiteAddress,
     }
 
     private companion object {
-        const val ALLOWED = "allowed_"
+        const val ALLOWED = "allowed_for_"
 
         /** Invariant: as in the manifest, after the application ID. */
         const val FILE_PROVIDER_SUFFIX = ".files"

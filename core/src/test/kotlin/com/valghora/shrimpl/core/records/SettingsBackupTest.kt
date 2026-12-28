@@ -108,7 +108,9 @@ class SettingsBackupTest {
         listOf("", "not JSON", "[]", "{}", """{"format":"other","version":1,"apps":[]}""", """{"format":"shrimpl-settings","apps":[]}""", """{"format":"shrimpl-settings","version":1}""")
             .forEach { assertEquals(it, none, SettingsBackup.read(it)) }
         assertEquals("a cut file", none, SettingsBackup.read(SettingsBackup.write(listOf(AppBackup.of(built))).dropLast(20)))
-        assertEquals("a value of another kind", none, SettingsBackup.read("""{"format":"shrimpl-settings","version":1,"apps":[{"appId":"example","live":{"headerMode":{}}}]}"""))
+        listOf(""""later"""", "[}]", "[]]", """["]""").forEach {
+            assertEquals(it, none, SettingsBackup.read("""{"format":"shrimpl-settings","version":1,"apps":$it}"""))
+        }
         assertEquals(SettingsBackup.Result.TooNew, SettingsBackup.read("""{"format":"shrimpl-settings","version":2,"apps":"later"}"""))
         assertEquals("a setting added later is skipped", listOf(AppBackup("example")), read("""{"format":"shrimpl-settings","version":1,"apps":[{"appId":"example","later":1}]}""").apps)
     }
@@ -122,6 +124,37 @@ class SettingsBackupTest {
                 {"appId":"other"}]}""",
         )
         assertEquals(listOf(AppBackup("example", LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(allowCamera = true)), AppBackup("other")), file.apps)
+    }
+
+    /** An app that this version can't read, such as one from a later version, takes neither the others nor what can be read of it with it. */
+    @Test
+    fun anAppThatCantBeReadLeavesTheOthers() {
+        val icon = """{"icons":{"selected":"website","website":{"kind":"letter","letter":"E"}},"background":"#112233"}"""
+        fun file(vararg apps: String) = read("""{"shrimpl":null,"format":"shrimpl-settings","version":1,"apps":[${apps.joinToString()}],"later":[1,"}"]}""")
+        val file = file(
+            """{"appId":"one","live":{"headerMode":{}}}""",
+            """{"appId":"two","live":{"darkMode":"dark"},"icon":${icon.replace("letter\"", "hologram\"")}}""",
+            """{"appId":"three","icon":${icon.replace("website\",", "hologram\",")}}""",
+            """{"appId":"fo\"ur]","icon":$icon}""",
+            """{"live":{}}""",
+        )
+        assertEquals(listOf("two", "three", "fo\"ur]"), file.apps.map { it.appId })
+        assertEquals(2, file.unread)
+        assertEquals(DarkMode.DARK, file.of("two")?.live?.darkMode)
+        assertEquals("only the icon is gone", listOf(null, null, "#112233"), file.apps.map { it.icon?.background })
+    }
+
+    /** R4.6: how an app opens and what plugins keep about it come through Shrimpl as they are, also when only another version knows them. */
+    @Test
+    fun aBackupKeepsTheBackendAndWhatPluginsWrote() {
+        val plugin = BackendRef("later", "engine", "com.example.engine", "AB")
+        val app = record.copy(backend = plugin, plugins = mapOf("script" to "{1"))
+        val file = requireNotNull(read(SettingsBackup.write(listOf(app.backup { null }))).of("example"))
+        assertEquals(plugin, file.backend)
+        assertEquals(mapOf("script" to "{1", "other" to "2"), record.copy(plugins = mapOf("other" to "2", "script" to "old")).restored(file)?.plugins)
+        assertEquals("the app keeps its own", BackendRef.APK_BUILDER, record.restored(file)?.backend)
+        assertEquals("from before there was a choice", BackendRef.APK_BUILDER, read("""{"format":"shrimpl-settings","version":1,"apps":[{"appId":"example"}]}""").apps.single().backend)
+        assertEquals(app, WebAppRecord.decode(WebAppRecord.encode(app)))
     }
 
     @Test
@@ -159,7 +192,7 @@ class SettingsBackupTest {
     @Test
     fun aRestoreChangesAnAppInAWindowAtOnce() {
         val window = record.inWindow(built, record.iconOptions, key = "key", now = 0L)
-        assertTrue(window.backup { null }.window)
+        assertEquals(BackendRef.SITE_WINDOW, window.backup { null }.backend)
         val restored = requireNotNull(window.restored(AppBackup.of(changed)))
         assertEquals(changed, restored.profile)
         assertNull(restored.waiting)

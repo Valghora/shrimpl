@@ -218,13 +218,15 @@ class TwoSitesTest {
         assertEquals("chat's page is another", "1", js(chat, "window.__old"))
     }
 
-    /** T6.7: a window whose page's process ends shows its page again, and the site beside it still works. */
+    /** T6.7: a window whose page's process ends shows its start page, wherever it was opened, and the site beside it still works. */
     @Test
     fun aWindowThatLostItsPagesProcessComesBack() {
-        bringToFront(mail)
+        reopen(mail, at = "${pages.address}/there")
+        awaitUntil("the page it was opened at") { js(mail, "location.pathname") == "/there" }
         js(mail, "window.__old = 1; 0")
         onWebView(mail) { it.loadUrl("chrome://crash") }
         awaitUntil("mail's page again") { js(mail, "window.__old === undefined && document.title === 'test'") == "true" }
+        assertEquals("the page that ended it opened again", "/", js(mail, "location.pathname"))
         bringToFront(chat)
         awaitUntil("chat's page") { js(chat, "document.title") == "test" }
         assertEquals("a window is missing", 2, windows().size)

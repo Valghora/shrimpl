@@ -448,8 +448,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   it is handed off (EXTERNAL, SPECIAL_SCHEME), shown in a dialog at 90 % of the window (INTERNAL,
   OAUTH, or a dialog popup), or destroyed. A WebView is never destroyed inside its own callback; the
   teardown is posted.
-- T6.7 Renderer crash: the main WebView is removed and destroyed and the activity recreated; a popup
-  is dismissed.
+- T6.7 Renderer crash: the main WebView is removed and destroyed and the activity recreated, at the start page, as the page
+  could crash again; a popup is dismissed.
 - T6.8 History is saved and restored (`saveState` / `restoreState`); the start URL loads only when
   nothing was restored.
 - T6.9 Every WebView is removed from its parent and destroyed in onDestroy.

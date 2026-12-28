@@ -253,7 +253,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         if (creating?.isActive == true || _created.value != null) return true
         messages.clearError()
         creating = viewModelScope.launch {
-            if (!container.canHaveApp(draft.backend, messages)) return@launch
+            if (!container.canHaveApp(draft.backend, messages, profile.startUrl)) return@launch
             // Another window can have made an app of this name since the form opened.
             readOtherIds()
             val appId = if (profile.appId in takenIds()) newId(profile.name) else profile.appId

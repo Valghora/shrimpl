@@ -45,6 +45,7 @@ class WindowsWatchTest {
     private val app: ShrimplApp = TestApps.app
     private val figma = TestApps.window(TestApps.example)
     private val notion = TestApps.window(TestApps.squoosh)
+    private val other = figma.copy(profile = figma.profile.copy(name = "Other", appId = "other"), windowKey = "key-other")
     private val both = listOf(OpenWindow(figma.appId, "key-example", "https://example.example/page"), OpenWindow(notion.appId, "key-squoosh"))
     private val folder = File(app.noBackupFilesDir, "open-windows")
 
@@ -127,11 +128,43 @@ class WindowsWatchTest {
             assertEquals(setOf("example" to "https://example.example/page", "squoosh" to null), opened.toSet())
             compose.waitUntil(TIMEOUT_MS) { !shown(string(R.string.action_reopen)) }
         }
+        // Figma was open both times; the other wasn't.
+        runBlocking { app.container.store.save(other, emptyMap()) }
+        ended(ApplicationExitInfo.REASON_CRASH, listOf(both.first(), OpenWindow(other.appId, "key-other")))
+        look()
+        assertEquals(listOf("Other") to listOf("Example"), offered()?.let { closed -> closed.apps.map { it.profile.name } to closed.again.map { it.profile.name } })
+        ActivityScenario.launch(ShrimplActivity::class.java).use {
+            await("${string(R.string.closed_unexpectedly, "Other")}. ${string(R.string.closed_again_one, "Example")}")
+            compose.onNodeWithText(string(R.string.action_reopen)).performClick()
+            compose.waitForIdle()
+            val opened = generateSequence { shadowOf(app).nextStartedActivity }.mapNotNull { SiteAddress.of(it)?.appId }
+            assertEquals(setOf("other"), opened.toSet())
+        }
+    }
+
+    /** The user can open another site before answering, and that can close too. */
+    @Test
+    fun aSecondCrashAddsToTheOffer() {
+        ended(ApplicationExitInfo.REASON_CRASH, both.take(1))
+        look()
+        ended(ApplicationExitInfo.REASON_CRASH, both.drop(1))
+        look()
+        assertEquals(listOf("Example", "Squoosh"), offered()?.apps?.map { it.profile.name })
+    }
+
+    /** R16.6: an address can say what the user did there. */
+    @Test
+    fun aRemovedAppsAddressIsForgotten() {
         ended(ApplicationExitInfo.REASON_CRASH)
-        val again = look()
-        assertEquals(Why.AGAIN, offered()?.why)
-        again.reopen(app)
-        assertEquals("they were reopened together again", Why.AGAIN, offered()?.why)
+        look()
+        val prefs = app.getSharedPreferences("closed-windows", Context.MODE_PRIVATE)
+        fun kept() = prefs.all.values.any { "example.example" in it.toString() }
+        assertTrue(kept())
+        runBlocking { app.container.store.delete(figma.appId) }
+        val end = System.currentTimeMillis() + TIMEOUT_MS
+        while (kept() && System.currentTimeMillis() < end) Thread.sleep(10)
+        assertTrue("it is still there", !kept())
+        assertEquals(listOf("Squoosh"), offered()?.apps?.map { it.profile.name })
     }
 
     private fun shown(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()

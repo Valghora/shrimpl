@@ -3,6 +3,7 @@ package com.valghora.shrimpl.ui.create
 import android.os.Looper
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.BothStores
+import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.ui.TestApps
 import java.util.concurrent.TimeUnit
@@ -51,6 +52,21 @@ class CreateWebAppTest {
         assertEquals(BackendRef.SITE_WINDOW, record?.backend)
         assertNotNull(record?.windowKey)
         assertNull(model.build.state.value)
+    }
+
+    /** R16.7, also when Create comes before the page has looked the address up. */
+    @Test
+    fun aSiteOnTheLocalNetworkGetsNoWindow() {
+        container.windowApps.keepsSitesApart = { true }
+        val model = form()
+        val draft = requireNotNull(model.draft.value)
+        model.update(draft.copy(form = draft.form.copy(startUrl = "https://192.168.1.1/", internalDomains = listOf("192.168.1.1"))))
+        // False once the page has looked, which it does by itself: then the card says why.
+        if (model.create()) {
+            await("an answer") { model.messages.current != null || model.created.value != null }
+            assertEquals(TestApps.string(R.string.open_as_web_local), model.messages.current?.text?.invoke(TestApps.app.resources))
+        }
+        assertNull(container.store.get("recipes"))
     }
 
     /** R16.4. */

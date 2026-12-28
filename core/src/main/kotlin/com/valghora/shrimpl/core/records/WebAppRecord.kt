@@ -157,6 +157,8 @@ data class WebAppRecord(
      * that one made later with the same [appId] doesn't find it. Null for an installed app.
      */
     val windowKey: String? = null,
+    /** What plugins keep about the app, each under its ID, as a backup had it (R11.12): Shrimpl passes it on and never reads it. */
+    val plugins: Map<String, String> = emptyMap(),
 ) {
     val appId: String get() = profile.appId
     val packageName: String get() = WebAppApk.packageNameFor(profile.appId)
@@ -176,7 +178,7 @@ data class WebAppRecord(
 
     /** The app's settings for a backup (R11.12), its icon with the pictures [picture] gives. */
     fun backup(picture: (file: String) -> ByteArray?): AppBackup =
-        AppBackup.of(wanted).copy(icon = IconBackup.of(this, picture), window = backend == BackendRef.SITE_WINDOW)
+        AppBackup.of(wanted).copy(icon = IconBackup.of(this, picture), backend = backend, plugins = plugins)
 
     /**
      * The record after a restore of [backup] (R11.12): the app takes its live settings the next time it comes to the
@@ -184,7 +186,8 @@ data class WebAppRecord(
      * backup makes no valid app.
      */
     fun restored(backup: AppBackup): WebAppRecord? = backup.planFor(profile)?.let {
-        if (backend == BackendRef.SITE_WINDOW) copy(profile = it.waiting.applyTo(it.applied)) else copy(profile = it.applied, waiting = it.waiting.orNull())
+        val kept = plugins + backup.plugins
+        if (windowKey != null) copy(profile = it.waiting.applyTo(it.applied), plugins = kept) else copy(profile = it.applied, waiting = it.waiting.orNull(), plugins = kept)
     }
 
     /**

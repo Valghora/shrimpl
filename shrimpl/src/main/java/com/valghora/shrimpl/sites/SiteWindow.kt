@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Bundle
 import android.view.View
 import androidx.lifecycle.lifecycleScope
 import com.valghora.shrimpl.R
@@ -18,7 +19,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * A web app in Shrimpl's own window (docs/SHRIMPL_SPEC.md R16.4): the same window an installed web app has, with the site's
- * icon and name in the title bar and in Recents, where Android would show Shrimpl's.
+ * icon and name in the title bar and in Recents, where Android would show Shrimpl's. Its title, by which a screen reader tells
+ * windows apart, is the name too.
  */
 class SiteWindow : SiteActivity() {
     private val host get() = session.host as WindowHost
@@ -38,6 +40,11 @@ class SiteWindow : SiteActivity() {
 
     override fun addressToOpen(): String? = intent.getStringExtra(SiteAddress.EXTRA_PAGE)
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (!closed) title = session.profile.name
+    }
+
     override fun createTitleBar(): View = SiteTitleBar(this).also {
         titleBar = it
         it.name = session.profile.name
@@ -55,8 +62,11 @@ class SiteWindow : SiteActivity() {
         if (closed) return
         inFront = isTopResumedActivity
         headerChanged(headerColor, headerDark)
-        // It can have been changed in Shrimpl since.
-        if (isTopResumedActivity) showIcon()
+        // Both can have been changed in Shrimpl since.
+        if (isTopResumedActivity) {
+            title = session.profile.name
+            showIcon()
+        }
     }
 
     /** Draws the site's icon off the main thread, where it takes a few frames, unless this window shows it already. */

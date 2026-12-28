@@ -233,6 +233,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
             when (result) {
                 is SettingsBackup.Result.Read -> when {
                     of == BackupOf.SHRIMPL -> restoreShrimpl(result.shrimpl)
+                    result.apps.isEmpty() && result.unread > 0 -> fail(R.string.backup_unreadable)
                     of == BackupOf.APPS && result.apps.isEmpty() -> fail(R.string.backup_no_apps)
                     else -> load(result)
                 }
@@ -264,7 +265,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
             val (found, otherKey) = withContext(Dispatchers.IO) {
                 val records = container.store.records.value
                     .filter { record -> !onlyOne || record.appId == page }
-                    .filter { record -> from == null || from.of(record.appId)?.planFor(record.profile) != null }
+                    .filter { record -> from == null || from.of(record.appId)?.let { canTake(record, it) } == true }
                 onDevice(records) to if (from == null) emptySet() else signedWithOtherKey(records)
             }
             if (onlyOne && found.isEmpty()) return@launch fail(R.string.backup_other_app)
@@ -277,6 +278,12 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
                 at.value == At.START.name || at.value == At.WHICH.name -> saved[KEY_AT] = At.APPS.name
             }
         }
+    }
+
+    /** Whether [backup] makes a valid app of [record]'s; one in a window of Shrimpl's can't be moved to the local network (R16.7). */
+    private suspend fun canTake(record: WebAppRecord, backup: AppBackup): Boolean {
+        val address = record.restored(backup)?.wanted?.startUrl ?: return false
+        return record.windowKey == null || address == record.profile.startUrl || !container.discovery.isAtHome(address)
     }
 
     /** Those of [records] whose app is on the device, as the list shows them. */
@@ -409,6 +416,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
         val at = System.currentTimeMillis()
         val chosen = chosen()
         val otherKey = needFix
+        val unread = backup?.unread ?: 0
         close()
         viewModelScope.launch {
             val records = mutableListOf<WebAppRecord>()
@@ -426,15 +434,19 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
             records.filter { it.windowKey != null }.forEach(container.windowApps::changed)
             val (fix, ready) = records.filter { it.waiting != null }.partition { it.appId in otherKey }
             if (rebuild && ready.isNotEmpty()) {
+                if (unread > 0) messages.show(AppMessage(Tone.INFO, stays = true) { it.getQuantityString(R.plurals.backup_unread, unread, unread) })
                 build.startAll(ready.map { BuildOrder.again(it) })
                 return@launch
             }
             // Fix is for the user to do, so the message that says so stays.
             val needsFix = rebuild && fix.isNotEmpty()
             messages.show(
-                AppMessage(Tone.SUCCESS, stays = needsFix) {
-                    val restored = it.getQuantityString(R.plurals.backup_restored, records.size, records.size)
-                    if (needsFix) "$restored. ${it.getQuantityString(R.plurals.backup_restored_fix, fix.size, fix.size)}" else restored
+                AppMessage(Tone.SUCCESS, stays = needsFix || unread > 0) {
+                    listOfNotNull(
+                        it.getQuantityString(R.plurals.backup_restored, records.size, records.size),
+                        if (unread > 0) it.getQuantityString(R.plurals.backup_unread, unread, unread) else null,
+                        if (needsFix) it.getQuantityString(R.plurals.backup_restored_fix, fix.size, fix.size) else null,
+                    ).joinToString(". ")
                 },
             )
         }

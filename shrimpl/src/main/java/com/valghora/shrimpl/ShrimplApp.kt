@@ -73,7 +73,7 @@ class AppContainer(context: Context) {
     val windowApps = WindowApps(context, store, siteWindows, SiteShortcuts(context), scope)
     val windowsWatch = WindowsWatch(context, store, siteWindows, scope)
     val backends = Backends(parts.builder, SiteWindowBackend(siteWindows, Store.sitePermissions)) { appContext.getString(R.string.backend_missing) }
-    val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup, onReplaced = windowApps::replaced)
+    val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup, replacing = windowApps::replacing)
     val discovery = SiteDiscovery(context, Store.brands, Store.searchesLocalNetwork)
     val recovery = WebAppRecovery(context, store, settings) { keyFingerprint(BackendRef.APK_BUILDER) }
 

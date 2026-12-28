@@ -281,11 +281,11 @@ fun HomeScreen(
             val closedCard: @Composable (Modifier) -> Unit = { modifier ->
                 closedNotice.shown?.let { shown ->
                     NoticeCard(
-                        Notice(if (shown.why == ClosedWindows.Why.AGAIN) Notice.Kind.CAUTION else Notice.Kind.INFO, closedText(shown)),
+                        Notice(if (shown.again.isNotEmpty()) Notice.Kind.CAUTION else Notice.Kind.INFO, closedText(shown)),
                         closedNotice,
                         onDismiss = model::dismissClosed,
                         modifier = modifier,
-                        action = if (shown.why == ClosedWindows.Why.AGAIN) null else stringResource(R.string.action_reopen) to { model.reopen(context) },
+                        action = if (shown.apps.isEmpty()) null else stringResource(R.string.action_reopen) to { model.reopen(context) },
                     )
                 }
             }
@@ -865,12 +865,11 @@ private val NOTICE_MARGIN = 12.dp
 /** What the notice of [closed] web apps says (R16.9). */
 @Composable
 private fun closedText(closed: ClosedApps): String {
-    val text = when (closed.why) {
-        ClosedWindows.Why.UNEXPECTED -> R.string.closed_unexpectedly
-        ClosedWindows.Why.AGAIN -> if (closed.apps.size > 1) R.string.closed_again else R.string.closed_again_one
-        ClosedWindows.Why.UPDATE -> R.string.closed_for_update
-    }
-    return stringResource(text, ClosedWindowsNotification.namesOf(LocalContext.current, closed.apps))
+    val context = LocalContext.current
+    val once = if (closed.why == ClosedWindows.Why.UPDATE) R.string.closed_for_update else R.string.closed_unexpectedly
+    val again = if (closed.again.size > 1) R.string.closed_again else R.string.closed_again_one
+    return listOf(once to closed.apps, again to closed.again).filter { (_, apps) -> apps.isNotEmpty() }
+        .map { (text, apps) -> stringResource(text, ClosedWindowsNotification.namesOf(context, apps)) }.joinToString(". ")
 }
 
 private const val CLOSED_NOTICE = "closed-notice"

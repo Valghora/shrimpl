@@ -399,7 +399,8 @@ abstract class SiteActivity : AppCompatActivity() {
 
         // T6.8: the start URL loads only when no history was restored.
         val restored = savedInstanceState?.getBundle(STATE_WEBVIEW)?.let { webView.restoreState(it) }
-        if (restored == null) webView.loadUrl(addressToOpen()?.takeIf { controller.classify(it) == UrlClass.INTERNAL } ?: profile.startUrl)
+        // A window that starts anew, because its page crashed say, goes to the start page: the address could crash it again.
+        if (restored == null) webView.loadUrl(addressToOpen().takeIf { savedInstanceState == null }?.takeIf { controller.classify(it) == UrlClass.INTERNAL } ?: profile.startUrl)
         if (savedInstanceState == null && profile.allowNotifications) requestNotificationPermissionIfNeeded()
     }
 

@@ -11,6 +11,8 @@ import android.os.RemoteException
 import androidx.core.content.edit
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.core.windows.ClosedWindows
+import com.valghora.shrimpl.core.windows.LastCrash
+import com.valghora.shrimpl.core.windows.OpenWindow
 import com.valghora.shrimpl.core.windows.WindowsEnd
 import com.valghora.shrimpl.data.WebAppStore
 import kotlinx.coroutines.CoroutineScope
@@ -26,8 +28,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** Web apps whose windows closed without the user closing them, each with one window or more. */
-data class ClosedApps(val why: ClosedWindows.Why, val apps: List<WebAppRecord>)
+/** Web apps whose windows closed without the user closing them, each with one window or more: [apps] to reopen, and those that closed [again]. */
+data class ClosedApps(val why: ClosedWindows.Why, val apps: List<WebAppRecord>, val again: List<WebAppRecord> = emptyList())
 
 /**
  * Notices that the process of the site windows ended with windows on the screen, and offers to reopen them
@@ -53,14 +55,21 @@ class WindowsWatch(context: Context, private val store: WebAppStore, private val
     val offer: StateFlow<ClosedApps?> = combine(closed, store.records, ::apps).stateIn(scope, SharingStarted.Eagerly, apps(closed.value, store.records.value))
 
     private fun apps(closed: ClosedWindows?, records: List<WebAppRecord>): ClosedApps? {
-        val apps = closed?.windows.orEmpty().distinctBy { it.key }.mapNotNull { window -> records.firstOrNull { it.windowKey == window.key } }
-        return if (closed == null || apps.isEmpty()) null else ClosedApps(closed.why, apps)
+        fun List<OpenWindow>.apps() = distinctBy { it.key }.mapNotNull { window -> records.firstOrNull { it.windowKey == window.key } }
+        return closed?.let { ClosedApps(it.why, it.windows.apps(), it.again.apps()) }?.takeIf { it.apps.isNotEmpty() || it.again.isNotEmpty() }
     }
 
     /** Looks for what an earlier process left, and from then on knows whether Shrimpl shows, which decides on a notification. */
     fun start(app: Application) {
         app.registerActivityLifecycleCallbacks(Screens())
         scope.launch { look(justEnded = false) }
+        // The addresses of a removed app's pages go with it (R16.6).
+        scope.launch { store.records.collect { forgetWhatIsGone() } }
+    }
+
+    private fun forgetWhatIsGone() {
+        val keys = store.records.value.mapNotNullTo(mutableSetOf()) { it.windowKey }
+        change { it?.without(keys, System.currentTimeMillis()) }
     }
 
     /** The process that [process] lives in has windows on the screen from now on. */
@@ -76,24 +85,31 @@ class WindowsWatch(context: Context, private val store: WebAppStore, private val
     }
 
     /** Dismiss: they aren't offered any more. */
-    fun dismiss() = set(null)
+    fun dismiss() = change { null }
 
-    /** Opens the windows again from the screen [from], each where its page was. */
+    /** Opens the windows that are offered again from the screen [from], each where its page was. */
     fun reopen(from: Context) {
-        val last = closed.value?.takeIf { it.why != ClosedWindows.Why.AGAIN } ?: return
-        prefs.edit { putLong(REOPENED, System.currentTimeMillis()) }
-        set(null)
-        last.windows.groupBy { it.key }.forEach { (key, all) ->
+        val offered = closed.value?.windows?.takeIf { it.isNotEmpty() } ?: return
+        lastCrash = lastCrash?.copy(since = System.currentTimeMillis())
+        change { null }
+        offered.groupBy { it.key }.forEach { (key, all) ->
             val record = store.records.value.firstOrNull { it.windowKey == key } ?: return@forEach
             all.forEachIndexed { i, window -> windows.open(from, record, window.address, another = i > 0) }
         }
     }
 
-    private fun set(value: ClosedWindows?) {
+    @Synchronized
+    private fun change(change: (ClosedWindows?) -> ClosedWindows?) {
+        val value = change(closed.value)
+        if (value == closed.value) return
         prefs.edit { putString(CLOSED, value?.let(ClosedWindows::encode)) }
         closed.value = value
         notification.withdraw()
     }
+
+    private var lastCrash: LastCrash?
+        get() = prefs.getString(LAST_CRASH, null)?.let(LastCrash::decode)
+        set(value) = prefs.edit { putString(LAST_CRASH, value?.let(LastCrash::encode)) }
 
     /** Takes in what each process that ended had on the screen. [justEnded]: one did, though Android may not know it yet. */
     internal suspend fun look(justEnded: Boolean) = looking.withLock {
@@ -115,9 +131,12 @@ class WindowsWatch(context: Context, private val store: WebAppStore, private val
                 val last = log.read(pid)?.windows.orEmpty()
                 log.delete(pid)
                 val at = end?.timestamp ?: System.currentTimeMillis()
-                val found = ClosedWindows.of(end?.let(::why) ?: WindowsEnd.UNEXPECTED, last, at, prefs.getLong(REOPENED, 0)) ?: continue
-                set(found)
-                apps(found, store.records.value)?.takeIf { screens == 0 }?.let(notification::show)
+                val why = end?.let(::why) ?: WindowsEnd.UNEXPECTED
+                val before = lastCrash
+                lastCrash = LastCrash.of(why, last, at, before)
+                val offered = closed.value
+                change { ClosedWindows.of(why, last, at, before, it) }
+                if (closed.value != offered && screens == 0) apps(closed.value, store.records.value)?.let(notification::show)
             }
         }
     }
@@ -139,8 +158,10 @@ class WindowsWatch(context: Context, private val store: WebAppStore, private val
 
     private inner class Screens : Application.ActivityLifecycleCallbacks {
         override fun onActivityStarted(activity: Activity) {
-            // The list shows the offer itself.
-            if (screens++ == 0) notification.withdraw()
+            if (screens++ > 0) return
+            // The list shows the offer itself, unless it has become too old.
+            notification.withdraw()
+            forgetWhatIsGone()
         }
 
         override fun onActivityStopped(activity: Activity) {
@@ -156,7 +177,7 @@ class WindowsWatch(context: Context, private val store: WebAppStore, private val
 
     private companion object {
         const val CLOSED = "closed"
-        const val REOPENED = "reopened_at"
+        const val LAST_CRASH = "last_crash"
 
         /** How long Android may take to know why a process ended. */
         const val SETTLE_MS = 3000L

@@ -48,14 +48,19 @@ class SiteWindows(context: Context) {
     /**
      * Closes [record]'s windows and removes the data its site left. False when WebView still has it open because of another
      * app's window: it goes the next time all of them are closed and one opens (R16.6). [forget] takes the app off the list,
-     * once its data is sure to go and without waiting for it.
+     * once its data is sure to go and without waiting for it. Throws an IOException, with nothing removed, when storage is full.
      */
     suspend fun remove(record: WebAppRecord, forget: suspend () -> Unit = {}): Boolean {
         val address = record.siteAddress ?: return true
-        withContext(Dispatchers.IO) { removed.add(address.key) }
+        withContext(Dispatchers.IO) { willGo(record) }
         tasks(address).forEach { it.finishAndRemoveTask() }
         forget()
         return withContext(Dispatchers.IO) { removeData(address.key) }
+    }
+
+    /** Writes down that [record]'s data is to go once no record has its key any more, which outlives this process. Throws an IOException when it can't. */
+    fun willGo(record: WebAppRecord) {
+        record.windowKey?.let(removed::add)
     }
 
     /** Asks the process of the windows, and once more when that had to end to let go of the profile. */

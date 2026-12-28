@@ -183,7 +183,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     fun remove(record: WebAppRecord) {
         viewModelScope.launch {
             if (container.backends.installs(record.backend)) container.store.delete(record.appId)
-            else container.removeWindowApp(record) { messages.show(dataLater(it)) }
+            else container.removeWindowApp(record, messages) { messages.show(dataLater(it)) }
         }
     }
 

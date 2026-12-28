@@ -11,6 +11,7 @@ import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.records.AppBackup
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.LiveChanges
@@ -145,7 +146,7 @@ class BackupViewModelTest {
         model.save(file)
         await("the message") { model.messages.current != null }
         val saved = (SettingsBackup.read(written.toString()) as SettingsBackup.Result.Read).apps.single()
-        assertEquals(true to icons, saved.window to saved.icon?.icons)
+        assertEquals(BackendRef.SITE_WINDOW to icons, saved.backend to saved.icon?.icons)
         assertEquals("AQI=", saved.icon?.pictures?.get(IconOptions.CUSTOM_IMAGE))
 
         val changed = SettingsBackup.write(listOf(saved.copy(rebuild = saved.rebuild.copy(allowCamera = true))))
@@ -154,6 +155,31 @@ class BackupViewModelTest {
         model.restore(rebuild = true)
         await("the restore") { record("notes").profile.allowCamera }
         assertNull("there is nothing to build", record("notes").waiting)
+    }
+
+    /** R16.7: a file from anywhere can't have a window open the local network, as the edit page can't. */
+    @Test
+    fun aWindowIsNotMovedToTheLocalNetwork() {
+        runBlocking { listOf(TestApps.example, TestApps.squoosh).forEach { app.container.store.save(TestApps.window(it), emptyMap()) } }
+        fun moved(id: String, host: String) = AppBackup(id, rebuild = RebuildChanges(startUrl = "https://$host/", internalDomains = listOf(host)))
+        val text = SettingsBackup.write(listOf(moved("example", "192.168.1.1"), moved("squoosh", "elsewhere.invalid")))
+        shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(text.toByteArray()) }
+        model.open(restore = true, BackupOf.APPS)
+        model.picked(file)
+        await("the list") { model.steps.value.lastOrNull() is BackupStep.Apps }
+        assertEquals(listOf("squoosh"), (model.steps.value.last() as BackupStep.Apps).apps.map { it.appId })
+    }
+
+    @Test
+    fun anAppThatCantBeReadIsLeftOutAndCounted() {
+        val text = backup.decodeToString().replaceFirst("\"dark\"", "{}")
+        shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(text.toByteArray()) }
+        restoreBoth()
+        model.restore(rebuild = false)
+        await("the message") { model.messages.current != null }
+        val count = { text: Int -> app.resources.getQuantityString(text, 1, 1) }
+        assertEquals("${count(R.plurals.backup_restored)}. ${count(R.plurals.backup_unread)}", messageText())
+        assertEquals(DarkMode.LIGHT to DarkMode.DARK, record("example").profile.darkMode to record("squoosh").profile.darkMode)
     }
 
     /** R11.7: an app signed with another key can only be fixed, so the rebuild leaves it out and says so. */

@@ -78,18 +78,27 @@ class WindowApps(
 
     /**
      * Removes [record]'s app with its data (R16.6). False when WebView keeps the data until the other windows are closed: it
-     * goes after that.
+     * goes after that. Throws an IOException when storage is full, with the app as it was.
      */
     suspend fun remove(record: WebAppRecord): Boolean = scope.async {
-        shortcuts.disable(record, context.getString(R.string.shortcut_removed, record.profile.name))
-        windows.remove(record) { store.delete(record.appId) }
+        windows.remove(record) {
+            store.delete(record.appId)
+            shortcuts.disable(record, context.getString(R.string.shortcut_removed, record.profile.name))
+        }
     }.await()
 
-    /** Takes away the window of [record], whose app is installed now (R2.3), with its data and shortcut. */
-    fun replaced(record: WebAppRecord) {
-        scope.launch {
-            shortcuts.disable(record, context.getString(R.string.shortcut_replaced, record.profile.name))
-            windows.remove(record)
+    /**
+     * What to do as the window of [record] gives way to an installed app (R2.3): this writes down that its data is to go, so it
+     * comes before the new record is saved and throws an IOException when it can't, and what it returns takes the window away with
+     * its data and shortcut, once the record is saved.
+     */
+    fun replacing(record: WebAppRecord): () -> Unit {
+        windows.willGo(record)
+        return {
+            scope.launch {
+                shortcuts.disable(record, context.getString(R.string.shortcut_replaced, record.profile.name))
+                windows.remove(record)
+            }
         }
     }
 

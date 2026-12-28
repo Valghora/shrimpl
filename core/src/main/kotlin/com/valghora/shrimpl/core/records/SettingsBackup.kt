@@ -6,6 +6,7 @@ import com.valghora.shrimpl.core.adblock.HiddenElements
 import com.valghora.shrimpl.core.discovery.Discovery
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileValidator
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -16,7 +17,7 @@ import java.time.LocalDate
  * One app's settings in a [SettingsBackup] (docs/SHRIMPL_SPEC.md R11.12): what App options shows
  * (docs/TEMPLATE_SPEC.md T5.8) except the page zoom, with the changes that waited for a
  * rebuild in them. A setting that is null, such as one whose value only a later version has, stays as it is.
- * [icon] and [window] are for a restore that adds the app; one that is on the device keeps its own.
+ * [icon] and [backend] are for a restore that adds the app; one that is on the device keeps its own.
  */
 @Serializable
 data class AppBackup(
@@ -27,8 +28,10 @@ data class AppBackup(
     val rebuild: RebuildChanges = RebuildChanges(),
     /** Null in a file from before backups had icons. */
     val icon: IconBackup? = null,
-    /** Whether the app opens in a window of Shrimpl's (R16) rather than being installed. */
-    val window: Boolean = false,
+    /** What made the app (R4.6). A file names none for one that the APK builder installed, as those from before there was a choice. */
+    val backend: BackendRef = BackendRef.APK_BUILDER,
+    /** What plugins keep about the app ([WebAppRecord.plugins]). */
+    val plugins: Map<String, String> = emptyMap(),
 ) {
     /** The profile of a new app with these settings, or null when they make no valid one (R4.2), such as with no address. */
     fun newApp(): Profile? {
@@ -113,6 +116,18 @@ object SettingsBackup {
     @Serializable
     private class Content(val format: String, val version: Int, val apps: List<AppBackup>? = null, val shrimpl: ShrimplBackup? = null)
 
+    /** An app whose icon this version can't read, such as one of a later kind; a new app gets a letter in its place. */
+    @Serializable
+    private class WithoutIcon(
+        val appId: String,
+        val live: LiveChanges = LiveChanges(),
+        val rebuild: RebuildChanges = RebuildChanges(),
+        val backend: BackendRef = BackendRef.APK_BUILDER,
+        val plugins: Map<String, String> = emptyMap(),
+    ) {
+        fun app() = AppBackup(appId, live, rebuild, backend = backend, plugins = plugins)
+    }
+
     private val json = Json {
         ignoreUnknownKeys = true
         // A choice this version doesn't know, such as a later version's, reads as one the file doesn't have.
@@ -122,7 +137,8 @@ object SettingsBackup {
 
     /** What a file turned out to hold. */
     sealed interface Result {
-        data class Read(val apps: List<AppBackup>, val shrimpl: ShrimplBackup? = null) : Result {
+        /** [unread] more apps in it have settings that can't be read. */
+        data class Read(val apps: List<AppBackup>, val shrimpl: ShrimplBackup? = null, val unread: Int = 0) : Result {
             /** The settings of the app [appId], or null when the file has none. */
             fun of(appId: String): AppBackup? = apps.lastOrNull { it.appId == appId }
         }
@@ -171,12 +187,27 @@ object SettingsBackup {
         when {
             header.format != FORMAT || header.version == null -> Result.NotABackup
             header.version > VERSION -> Result.TooNew
-            else -> {
+            else -> try {
                 val content = json.decodeFromString(Content.serializer(), file)
                 if (content.apps == null && content.shrimpl == null) Result.NotABackup else Result.Read(content.apps.orEmpty(), content.shrimpl)
+            } catch (_: SerializationException) {
+                oneByOne(file)
             }
         }
     } catch (_: SerializationException) {
         Result.NotABackup
+    }
+
+    /** The apps in [file], one of which can't be read as it is: each by itself, so that the others come back all the same. */
+    private fun oneByOne(file: String): Result {
+        val texts = JsonParts.of(file, "apps") ?: return Result.NotABackup
+        val apps = texts.map { decoded(AppBackup.serializer(), it) ?: decoded(WithoutIcon.serializer(), it)?.app() }
+        return Result.Read(apps.filterNotNull(), unread = apps.count { it == null })
+    }
+
+    private fun <T> decoded(kind: DeserializationStrategy<T>, text: String): T? = try {
+        json.decodeFromString(kind, text)
+    } catch (_: SerializationException) {
+        null
     }
 }

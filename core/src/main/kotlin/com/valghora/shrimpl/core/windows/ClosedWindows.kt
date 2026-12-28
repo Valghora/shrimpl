@@ -33,32 +33,56 @@ enum class WindowsEnd {
     UNEXPECTED,
 }
 
-/** Windows that closed without the user closing them, as Shrimpl offers to reopen them (R16.9). */
+/**
+ * Windows that closed without the user closing them, as Shrimpl tells of them (R16.9): it offers to reopen [windows], but not
+ * those that closed [again]. The last of them closed at [at].
+ */
 @Serializable
-data class ClosedWindows(val why: Why, val windows: List<OpenWindow>) {
-    enum class Why {
-        UNEXPECTED,
+data class ClosedWindows(val why: Why, val windows: List<OpenWindow>, val again: List<OpenWindow> = emptyList(), val at: Long) {
+    enum class Why { UNEXPECTED, UPDATE }
 
-        /** Soon after they were reopened, so one of them is likely the cause, and they aren't offered together again. */
-        AGAIN,
-        UPDATE,
-    }
+    /** This without what isn't offered any more at [now]: the windows of apps that are gone, whose keys aren't among [keys], and all after a day. Null when nothing is left. */
+    fun without(keys: Set<String>, now: Long): ClosedWindows? =
+        copy(windows = windows.filter { it.key in keys }, again = again.filter { it.key in keys })
+            .takeIf { now - at in 0..OFFERED_MS && (it.windows.isNotEmpty() || it.again.isNotEmpty()) }
 
     companion object {
-        /** How soon after reopening windows an end counts as the same trouble. */
+        /** How soon after a crash, or after windows were reopened, the next one counts as the same trouble. */
         const val AGAIN_MS = 2 * 60_000L
 
-        /** What to tell of [windows], whose process came to its [end] at [at]; null when there is nothing to tell. [reopenedAt] is when windows were last reopened. */
-        fun of(end: WindowsEnd, windows: List<OpenWindow>, at: Long, reopenedAt: Long): ClosedWindows? = when {
-            windows.isEmpty() || end == WindowsEnd.USER -> null
-            end == WindowsEnd.UPDATE -> ClosedWindows(Why.UPDATE, windows)
-            at - reopenedAt in 0..AGAIN_MS -> ClosedWindows(Why.AGAIN, windows)
-            else -> ClosedWindows(Why.UNEXPECTED, windows)
+        /** How long windows are offered, as the addresses of their pages are kept for that long. */
+        const val OFFERED_MS = 24 * 60 * 60_000L
+
+        /**
+         * What to tell once the process of [windows] came to its [end] at [at]; null when there is nothing to tell. A site that
+         * was open in the [last] crash too, a short time ago, closed again. What is still [offered] from before stays.
+         */
+        fun of(end: WindowsEnd, windows: List<OpenWindow>, at: Long, last: LastCrash?, offered: ClosedWindows?): ClosedWindows? {
+            if (windows.isEmpty() || end == WindowsEnd.USER) return offered
+            val soon = end == WindowsEnd.UNEXPECTED && last != null && at - last.since in 0..AGAIN_MS
+            val (again, fresh) = windows.map { it.copy(address = it.address?.substringBefore('#')) }.partition { soon && it.key in last?.keys.orEmpty() }
+            fun List<OpenWindow>?.others() = orEmpty().filter { old -> windows.none { it.key == old.key } }
+            val why = if (end == WindowsEnd.UPDATE && offered?.why != Why.UNEXPECTED) Why.UPDATE else Why.UNEXPECTED
+            return ClosedWindows(why, offered?.windows.others() + fresh, offered?.again.others() + again, at)
         }
 
         fun encode(closed: ClosedWindows): String = json.encodeToString(serializer(), closed)
 
         fun decode(text: String): ClosedWindows? = decoded { json.decodeFromString(serializer(), text) }
+    }
+}
+
+/** The [keys] of the sites that were open in the last crash, and [since] when the next one is the same trouble: from then, or from when they were reopened. */
+@Serializable
+data class LastCrash(val keys: Set<String>, val since: Long) {
+    companion object {
+        /** What to remember once the process of [windows] came to its [end] at [at], when it was [last] until then. */
+        fun of(end: WindowsEnd, windows: List<OpenWindow>, at: Long, last: LastCrash?): LastCrash? =
+            if (end == WindowsEnd.UNEXPECTED && windows.isNotEmpty()) LastCrash(windows.mapTo(mutableSetOf()) { it.key }, at) else last
+
+        fun encode(last: LastCrash): String = json.encodeToString(serializer(), last)
+
+        fun decode(text: String): LastCrash? = decoded { json.decodeFromString(serializer(), text) }
     }
 }
 

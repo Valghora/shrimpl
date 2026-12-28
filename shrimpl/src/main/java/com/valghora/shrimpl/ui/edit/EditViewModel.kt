@@ -235,6 +235,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         val profile = draft.form.result().profile ?: return
         messages.clearError()
         viewModelScope.launch {
+            if (profile.startUrl != record.profile.startUrl && !container.canHaveApp(record.backend, messages, profile.startUrl)) return@launch
             keep {
                 if (isWindow(record)) saveWindow(draft, record)
                 else container.store.update(appId) { it.saved(profile, shown = record).copy(updatedAt = System.currentTimeMillis()) }
@@ -263,17 +264,17 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     /**
      * Has the installed app open in a window of Shrimpl's from now on (R2.3): Android asks to uninstall it, and once it is
      * gone the window takes its place, with a shortcut. Kept, it stays installed, and the page goes back to that.
-     * Call when [saveKind] is TO_WINDOW.
+     * Call when [saveKind] is TO_WINDOW. A test passes the [backend] that uninstalls it.
      */
-    fun changeToWindow() {
+    fun changeToWindow(backend: BuildingBackend? = null) {
         val record = _record.value ?: return
         val draft = _draft.value ?: return
         messages.clearError()
         viewModelScope.launch {
-            if (!container.canHaveApp(draft.backend, messages)) return@launch
+            if (!container.canHaveApp(draft.backend, messages, draft.form.startUrl)) return@launch
             val removed = when {
                 !withContext(Dispatchers.IO) { container.isInstalled(record.packageName) } -> RemoveResult.Removed
-                else -> container.backends.builder(record.backend).remove(record.packageName)
+                else -> (backend ?: container.backends.builder(record.backend)).remove(record.packageName)
             }
             if (removed != RemoveResult.Removed) {
                 _draft.update { it?.copy(backend = record.backend) }
@@ -344,13 +345,13 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
 
     /**
      * Forgets the web app (R2.3); its installed copy, if any, stays. One in a window of Shrimpl's goes with its data, and
-     * when some of that has to wait (R16.6), [onLater] gets its name.
+     * when some of that has to wait (R16.6), [onLater] gets its name. When it can't go, the page stays and says so.
      */
     fun remove(onRemoved: () -> Unit, onLater: (String) -> Unit) {
         val record = _record.value ?: return
         viewModelScope.launch {
             if (isWindow(record)) {
-                container.removeWindowApp(record, onLater)
+                if (!container.removeWindowApp(record, messages, onLater)) return@launch
             } else {
                 container.store.delete(appId)
             }

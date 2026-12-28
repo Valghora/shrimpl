@@ -27,10 +27,10 @@ class ClosedWindowsNotification(private val context: Context) {
             .setSmallIcon(R.drawable.ic_stat_shrimpl)
             .setColor(context.getColor(R.color.notification_accent))
             .setContentTitle(context.getString(title))
-            .setContentText(namesOf(context, closed.apps))
+            .setContentText(namesOf(context, closed.apps + closed.again))
             .setContentIntent(open(null))
             .setAutoCancel(true)
-        if (closed.why != ClosedWindows.Why.AGAIN) notification.addAction(0, context.getString(R.string.action_reopen), open(ShrimplActivity.ACTION_REOPEN))
+        if (closed.apps.isNotEmpty()) notification.addAction(0, context.getString(R.string.action_reopen), open(ShrimplActivity.ACTION_REOPEN))
         manager.notify(TAG, 0, notification.build())
     }
 

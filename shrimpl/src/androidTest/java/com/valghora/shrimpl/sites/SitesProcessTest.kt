@@ -83,6 +83,8 @@ class SitesProcessTest {
         await("the answer to be saved") { container.store.get(app.appId)?.profile?.allowNotifications == false }
         assertTrue("no process of its own", processRuns())
         assertTrue("no window", hasWindow(app))
+        // A screen reader tells windows apart by their titles.
+        assertTrue("its window has another title", instrumentation.uiAutomation.windows.any { it.title?.toString() == "Post" })
 
         assertTrue("its data stayed", remove(app))
         assertFalse("its window stayed", hasWindow(app))
@@ -128,7 +130,7 @@ class SitesProcessTest {
         await("the window to come back") { processRuns() && hasWindow(app) && OpenWindowsLog(context).processes().isNotEmpty() }
         assertEquals(null, watch.offer.value)
         killWindows()
-        await("the second offer") { watch.offer.value?.why == ClosedWindows.Why.AGAIN }
+        await("the second offer") { watch.offer.value?.again?.map { it.appId } == listOf(app.appId) }
         watch.dismiss()
     }
 

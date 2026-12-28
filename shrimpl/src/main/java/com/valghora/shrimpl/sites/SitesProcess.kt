@@ -60,7 +60,7 @@ class SitesProcess(private val app: Application) {
         app.registerActivityLifecycleCallbacks(WindowCount())
         // Before a window opens, since WebView lets go of no profile that it has opened (R16.6).
         val removed = RemovedSites(app)
-        removed.keys().forEach { key -> if (SiteData.remove(app, key)) removed.done(key) }
+        toGo(removed.keys(), ProfileStorage.names(), WebAppStore.windowKeys(app)).forEach { key -> if (SiteData.remove(app, key)) removed.done(key) }
     }
 
     /**
@@ -137,6 +137,14 @@ class SitesProcess(private val app: Application) {
     }
 
     companion object {
+        /**
+         * The keys whose data goes as the process starts (R16.6): those written down as [removed], and as a safety net each with a
+         * [profile][profiles] that belongs to no app. Not one that a record still has, as an app is only removed once its record is gone;
+         * [kept] is null when that can't be told.
+         */
+        internal fun toGo(removed: List<String>, profiles: List<String>, kept: Set<String>?): Set<String> =
+            removed.toSet() + (if (kept == null) emptySet() else profiles) - kept.orEmpty()
+
         /** What the manifest calls the process, after the package name. */
         const val NAME = ":sites"
         private const val DATA_FOLDER = "sites"
