@@ -76,12 +76,36 @@ interface SiteHost {
      */
     fun mayUse(permission: String): Boolean
 
+    /**
+     * Whether the user has yet to allow this site [permission], which [mayUse] offers it. An app with several sites holds
+     * Android's permission for all of them, so it asks for each; an app that is one site leaves that to Android. As quick
+     * to answer as [mayUse].
+     */
+    fun asksFirst(permission: String): Boolean = false
+
+    /** The user allowed the site [permissions], so [asksFirst] is over for them. */
+    fun allow(permissions: List<String>) = Unit
+
+    /** The user doesn't want the site to have [permissions]: their settings are off from now on. */
+    fun refuse(permissions: List<String>) = Unit
+
     /** The address under which another app can write to [file], in the site's [SiteSession.cacheFolder]. */
     fun share(file: File): Uri
 
     /** Puts the site's icon, and what else says whose it is, on a [notification]. */
     fun sign(notification: NotificationCompat.Builder)
 }
+
+/** This profile with the settings off that Android's [permissions] belong to (docs/TEMPLATE_SPEC.md T6.5). */
+fun Profile.without(permissions: List<String>): Profile = copy(
+    allowMicrophone = allowMicrophone && Manifest.permission.RECORD_AUDIO !in permissions,
+    allowCamera = allowCamera && Manifest.permission.CAMERA !in permissions,
+    allowLocation = allowLocation && permissions.none { it in LOCATION_PERMISSIONS },
+    allowNotifications = allowNotifications && Manifest.permission.POST_NOTIFICATIONS !in permissions,
+)
+
+/** Precise and approximate location. */
+internal val LOCATION_PERMISSIONS = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
 /**
  * One site, as all windows that show it share it (docs/TEMPLATE_SPEC.md T1.4): its settings, its ad blocker, and the
@@ -113,6 +137,15 @@ class SiteSession(
 
     /** The site's own folder called [folder] in the app's cache, which may not exist yet. */
     fun cacheFolder(folder: String): File = host.key?.let { siteFolder(appContext, folder, it) } ?: File(appContext.cacheDir, folder)
+
+    /** Whether the site may use Android's [permission] once the app has it: the app offers it, and the user allowed the site. */
+    fun mayUse(permission: String): Boolean = host.mayUse(permission) && !host.asksFirst(permission)
+
+    /** Turns [permissions] off for the site, as the user chose (T6.5). */
+    fun refuse(permissions: List<String>) {
+        profile = profile.without(permissions)
+        host.refuse(permissions)
+    }
 
     // ----- Requests -----
 
@@ -172,7 +205,7 @@ class SiteSession(
 
     /** Whether the site may notify now: Android lets the app, and the app the site. */
     val mayNotify: Boolean
-        get() = host.mayUse(Manifest.permission.POST_NOTIFICATIONS) &&
+        get() = profile.allowNotifications && mayUse(Manifest.permission.POST_NOTIFICATIONS) &&
             ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     /** Posts [notification], in place of the site's own with the same [id], unless the site may not notify. */

@@ -86,7 +86,8 @@ class TwoSitesTest {
         name = name,
         appId = "site",
         startUrl = "${pages.address}/",
-        internalDomains = listOf("localhost", "example.com"),
+        // The home network's host as well: a link to any other goes to the browser.
+        internalDomains = listOf("localhost", "example.com", "127.0.0.1"),
         iconBackground = "#607D8B",
         adBlocking = adBlocking,
     )

@@ -44,10 +44,14 @@ docs/SHRIMPL_SPEC.md. Profile fields are written `profile.field`.
     back to shared storage. In a web app the one site has the app's own storage, as in every earlier version.
   - The app answers for each site whether it may use one of its permissions, as Android's answer counts for the whole app.
     One the site may not use is never asked for, nor called off: the page is turned down.
+  - Before Android is asked, or where the app has the permission already, such an app asks for the site: "Use your camera?"
+    ("example.com wants it for this page.") and, when its window opens, "Allow notifications?", with Don't allow and Allow. Allow is
+    remembered for the site; Don't allow turns the setting off. Back or a tap outside turns down this request alone.
   - A site that may not reach the local network gets the empty 403 of a blocked request (T6.19) for a private host
     (`PublicAddress.isPrivateHost`) other than its start page's: for what its pages and service workers request, and for a
     page there, also one that a form opens. The window stays at the page it had, or goes back to it, with the error
-    "Web apps can't open pages on your local network" and Open in browser. Downloads from there fail as unsupported ones do (T6.3).
+    "Web apps can't open pages on your local network" and Open in browser. Where WebView can't go back, as from a form sent
+    without a tap, the start page opens. Downloads from there fail as unsupported ones do (T6.3).
     This is a barrier against ordinary requests, no guarantee. What still gets there: a redirect, since WebView shows the
     app only the first address; a public name that leads to a private address; WebSockets and WebRTC, which don't pass
     through the app.

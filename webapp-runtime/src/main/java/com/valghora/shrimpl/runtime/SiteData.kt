@@ -2,8 +2,6 @@ package com.valghora.shrimpl.runtime
 
 import android.app.NotificationManager
 import android.content.Context
-import androidx.webkit.ProfileStore
-import androidx.webkit.WebViewFeature
 import java.io.File
 
 /** Where the site [key] has its own files among those every site keeps in the cache's [folder] (docs/TEMPLATE_SPEC.md T1.4). */
@@ -23,18 +21,6 @@ object SiteData {
         manager.deleteNotificationChannelGroup(key)
         context.deleteSharedPreferences(sitePrefsName(key))
         context.cacheDir.listFiles().orEmpty().filter(File::isDirectory).forEach { siteFolder(context, it.name, key).deleteRecursively() }
-        return removeProfile(key)
-    }
-
-    private fun removeProfile(key: String): Boolean {
-        // A WebView without profiles never made one.
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return true
-        return try {
-            // False says there was none.
-            ProfileStore.getInstance().deleteProfile(key)
-            true
-        } catch (_: IllegalStateException) {
-            false
-        }
+        return ProfileStorage.remove(key)
     }
 }

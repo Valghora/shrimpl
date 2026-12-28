@@ -808,12 +808,15 @@ abstract class SiteActivity : AppCompatActivity() {
     /**
      * Goes back from the page at [url], which was refused only once it had taken the place of the one before: WebView asks
      * nobody before it opens a page with a form's POST, and learns by itself that a public name leads to the local network.
-     * Not twice in a row, or a page that opens it as it loads would never come to rest.
+     * WebView goes back to no page that sent its form without a tap, so that is the start page then. Not twice in a row, or
+     * a page that opens it as it loads would never come to rest.
      */
     private fun leaveRefused(url: String) {
         tellRefused(url)
         val now = SystemClock.elapsedRealtime()
-        if (webView.canGoBack() && now - leftRefusedAt > REFUSED_AGAIN_MS) webView.goBack()
+        if (now - leftRefusedAt > REFUSED_AGAIN_MS) {
+            if (webView.canGoBack()) webView.goBack() else webView.loadUrl(profile.startUrl)
+        }
         leftRefusedAt = now
     }
 
@@ -1217,9 +1220,10 @@ abstract class SiteActivity : AppCompatActivity() {
     private fun hasLocationPermission(): Boolean =
         isGranted(Manifest.permission.ACCESS_FINE_LOCATION) || isGranted(Manifest.permission.ACCESS_COARSE_LOCATION)
 
-    /** Whether the site may use [permission]: Android gives it to the app, and the app to this site. */
-    private fun isGranted(permission: String): Boolean =
-        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED && session.host.mayUse(permission)
+    /** Whether the site may use [permission]: Android gives it to the app, and the app and the user to this site. */
+    private fun isGranted(permission: String): Boolean = appHas(permission) && session.mayUse(permission)
+
+    private fun appHas(permission: String) = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
     private fun grantPermittedResources(request: PermissionRequest, resources: List<String>) {
         val granted = resources.filter { resource -> runtimePermissionFor(resource)?.let(::isGranted) ?: true }
@@ -1368,10 +1372,20 @@ abstract class SiteActivity : AppCompatActivity() {
      * Gets Android's [missing] permissions for a page on [host], then [finish]es its request. The first
      * time Android asks directly; after one refusal a dialog explains first ("Not now" turns the page
      * down); once Android no longer asks, a message says the permission is off, with Settings. What the app keeps from
-     * the site (T1.4) is turned down without a word.
+     * the site (T1.4) is turned down without a word, and what the user has yet to allow the site is asked before.
      * [finish] answers this request only, so a dialog replaced by another request's turns its own down.
      */
     private fun requestForPage(host: String, missing: List<String>, launch: (Array<String>) -> Unit, finish: () -> Unit) {
+        val forSite = missing.filter { session.host.mayUse(it) && session.host.asksFirst(it) }
+        if (forSite.isNotEmpty()) {
+            val labels = PermissionLabels.of(forSite)
+            permissionQuestion = askForSite(forSite, labels.icon, getString(labels.title), getString(labels.wants, host), finish) {
+                // Android may have given it to the app already, for another site.
+                val left = missing.filterNot(::isGranted)
+                if (left.isEmpty()) finish() else requestForPage(host, left, launch, finish)
+            }
+            return
+        }
         val plan = PermissionPlan.of(missing, session.host::mayUse, session.host.shared.asked::has, ::shouldShowRequestPermissionRationale)
         if (plan.blocked.isNotEmpty()) showPermissionOff(plan.blocked)
         if (plan.ask.isEmpty()) {
@@ -1387,22 +1401,48 @@ abstract class SiteActivity : AppCompatActivity() {
             return
         }
         val labels = PermissionLabels.of(plan.ask)
-        permissionQuestion = askOverPage(labels.icon, getString(labels.title), listOf(getString(labels.explanation, host, profile.name)), R.string.site_action_not_now, finish, ask)
+        permissionQuestion = askOverPage(labels.icon, getString(labels.title), listOf(getString(labels.explanation, host, profile.name)), R.string.site_action_not_now, finish, onYes = ask)
     }
 
     /**
-     * Asks [title] over the page, with [explanation] under it in paragraphs. Continue runs [onContinue]; the button
-     * [no], Back, selecting outside and another question taking this one's place run [onNo].
+     * Asks whether the site may have [permissions] (T1.4), and goes on with [onAllowed] or [onNo]. Leaving the question
+     * without an answer turns this request down, and the next one asks again.
      */
-    private fun askOverPage(@DrawableRes icon: Int, title: String, explanation: List<String>, @StringRes no: Int, onNo: () -> Unit, onContinue: () -> Unit): AlertDialog {
+    private fun askForSite(permissions: List<String>, @DrawableRes icon: Int, title: String, explanation: String, onNo: () -> Unit, onAllowed: () -> Unit) = askOverPage(
+        icon, title, listOf(explanation), R.string.site_action_dont_allow,
+        onNo = {
+            session.refuse(permissions)
+            shownAs = shownAs.without(permissions)
+            onNo()
+        },
+        yes = R.string.site_action_allow, onLeft = onNo,
+    ) {
+        session.host.allow(permissions)
+        onAllowed()
+    }
+
+    /**
+     * Asks [title] over the page, with [explanation] under it in paragraphs. The button [yes] runs [onYes] and the button
+     * [no] runs [onNo]; Back, selecting outside and another question taking this one's place run [onLeft].
+     */
+    private fun askOverPage(
+        @DrawableRes icon: Int,
+        title: String,
+        explanation: List<String>,
+        @StringRes no: Int,
+        onNo: () -> Unit,
+        @StringRes yes: Int = R.string.site_action_continue,
+        onLeft: () -> Unit = onNo,
+        onYes: () -> Unit,
+    ): AlertDialog {
         questionDialog?.cancel()
         val dialog = MaterialAlertDialogBuilder(this)
             .setIcon(icon)
             .setTitle(title)
             .setView(questionBody(explanation))
             .setNegativeButton(no) { _, _ -> onNo() }
-            .setPositiveButton(R.string.site_action_continue) { _, _ -> onContinue() }
-            .setOnCancelListener { onNo() }
+            .setPositiveButton(yes) { _, _ -> onYes() }
+            .setOnCancelListener { onLeft() }
             .setOnDismissListener { gone -> if (questionDialog === gone) questionDialog = null }
             .show()
         // A site's name is part of what is asked, so all of it shows; Material cuts a title off after a line or two.
@@ -1438,7 +1478,14 @@ abstract class SiteActivity : AppCompatActivity() {
     }
 
     /** The words and icon for a set of permissions: camera, microphone, both, location, or the local network. */
-    private enum class PermissionLabels(val title: Int, val off: Int, val icon: Int, val explanation: Int = R.string.site_permission_explain_one) {
+    private enum class PermissionLabels(
+        val title: Int,
+        val off: Int,
+        val icon: Int,
+        val explanation: Int = R.string.site_permission_explain_one,
+        /** What the page wants, where the question is about the site and not Android's. */
+        val wants: Int = R.string.site_permission_wants_one,
+    ) {
         CAMERA(R.string.site_permission_title_camera, R.string.site_permission_off_camera, R.drawable.site_ic_permission_camera),
         MICROPHONE(R.string.site_permission_title_microphone, R.string.site_permission_off_microphone, R.drawable.site_ic_permission_microphone),
         CAMERA_MICROPHONE(
@@ -1446,6 +1493,7 @@ abstract class SiteActivity : AppCompatActivity() {
             R.string.site_permission_off_camera_microphone,
             R.drawable.site_ic_permission_camera,
             R.string.site_permission_explain_many,
+            R.string.site_permission_wants_many,
         ),
         LOCATION(R.string.site_permission_title_location, R.string.site_permission_off_location, R.drawable.site_ic_permission_location),
         LOCAL_NETWORK(
@@ -1508,7 +1556,7 @@ abstract class SiteActivity : AppCompatActivity() {
      * (the web app doesn't use the camera, R7.3) can start it freely, as the camera app takes the photo.
      */
     private fun cameraNeedsPermission(): Boolean {
-        return Manifest.permission.CAMERA in declaredPermissions && !isGranted(Manifest.permission.CAMERA)
+        return Manifest.permission.CAMERA in declaredPermissions && !appHas(Manifest.permission.CAMERA)
     }
 
     /** The permissions in the app's manifest, the only ones Android asks the user for. */
@@ -1558,9 +1606,17 @@ abstract class SiteActivity : AppCompatActivity() {
 
     /** Asks for POST_NOTIFICATIONS on a fresh launch when it isn't granted (T7.5) and the site may notify (T1.4). */
     private fun requestNotificationPermissionIfNeeded() {
-        if (session.host.mayUse(Manifest.permission.POST_NOTIFICATIONS) && !isGranted(Manifest.permission.POST_NOTIFICATIONS)) {
-            askingForNotifications = true
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        when {
+            !session.host.mayUse(permission) || isGranted(permission) -> Unit
+            session.host.asksFirst(permission) -> askForSite(
+                listOf(permission), R.drawable.site_ic_permission_notifications, getString(R.string.site_permission_title_notifications),
+                getString(R.string.site_permission_explain_notifications, profile.name), onNo = {}, onAllowed = ::requestNotificationPermissionIfNeeded,
+            )
+            else -> {
+                askingForNotifications = true
+                notificationPermissionLauncher.launch(permission)
+            }
         }
     }
 
@@ -2267,7 +2323,6 @@ abstract class SiteActivity : AppCompatActivity() {
         const val PAGE_DARK = 0x121212
         const val STATE_WEBVIEW = "webview_state"
         const val EXTRA_BROWSER_FALLBACK_URL = "browser_fallback_url"
-        val LOCATION_PERMISSIONS = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         const val URI_GRANT_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
             Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
 
