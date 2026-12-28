@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.store
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import com.valghora.shrimpl.backend.Backend
 import com.valghora.shrimpl.backend.InstallMethods
@@ -23,6 +24,9 @@ interface StoreFeatures {
     /** Whether the search reaches sites on the local network (R9.4). */
     val searchesLocalNetwork: Boolean
 
+    /** What the build sheet says about Shrimpl's own installs, or null in a build that installs nothing itself. */
+    val installHelp: InstallHelp?
+
     /** Makes the parts of the container that only some builds have, once. */
     fun parts(context: Context, settings: AppSettings): StoreParts
 
@@ -37,6 +41,35 @@ interface StoreFeatures {
     /** The items of Settings' About section (R14.3); selecting the version is [onChangelog] (R14.7). */
     @Composable
     fun AboutItems(onChangelog: () -> Unit)
+}
+
+/**
+ * What a build of Shrimpl that installs apps itself says and does when Android doesn't let it yet (R6.3), and when the
+ * chosen install method stopped working (R6.2).
+ */
+interface InstallHelp {
+    @get:StringRes
+    val permissionTitle: Int
+
+    @get:StringRes
+    val permissionDetail: Int
+
+    @get:StringRes
+    val methodStopped: Int
+
+    /** [methodStopped] for the apps of a list. */
+    @get:StringRes
+    val methodStoppedForList: Int
+
+    /** The button that goes on with the system installer. */
+    @get:StringRes
+    val systemInstaller: Int
+
+    /** Whether Android lets Shrimpl install apps. */
+    fun isAllowed(context: Context): Boolean
+
+    /** Opens the page of Android's settings that allows it. */
+    fun openSettings(context: Context)
 }
 
 /** What [StoreFeatures.parts] makes: the APK builder ([included], R4.6), its [installMethods], and Shrimpl's own [updates] (R14). */

@@ -40,7 +40,6 @@
     <string name="action_try_again">Try again</string>
     <string name="action_uninstall">Uninstall</string>
     <string name="action_update">Update</string>
-    <string name="action_use_system_installer">Use the system installer</string>
 
     <!-- Home -->
     <string name="home_title">My Apps</string>
@@ -192,10 +191,6 @@
     <string name="build_title_other_key">Can\'t update this app</string>
     <string name="build_other_key_detail">This app was created by a different Shrimpl install, with a signing key that differs from your current one, so Android won\'t update it.\n\nIf you have a backup of that key, import it in Settings and try again. If you don\'t, select Fix to uninstall and rebuild the app. Your app\'s settings will be preserved, but not its site data.</string>
     <string name="build_other_key_detail_no_fix">This app was created by a different Shrimpl install, with a signing key that differs from your current one, so Android won\'t update it.\n\nIf you have a backup of that key, import it in Settings and try again. If you don\'t, uninstall the app and create it again.</string>
-    <string name="build_title_permission">Allow Shrimpl to install apps</string>
-    <string name="build_permission_detail">Android asks once: turn on \"Allow from this source\" for Shrimpl, then come back.</string>
-    <string name="build_method_unavailable">The chosen install method stopped working. The system installer can install this one.</string>
-    <string name="batch_method_unavailable">The chosen install method stopped working. The system installer can install these.</string>
     <!-- Nothing in this Shrimpl can make or install this app (R12.8). -->
     <string name="backend_missing">This version of Shrimpl can\'t install or uninstall apps</string>
     <string name="build_uninstalled">The app is uninstalled. Try again to install it.</string>

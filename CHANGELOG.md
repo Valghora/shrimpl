@@ -35,14 +35,14 @@
 - The icon of notices that ask for caution has rounded corners.
 - Many of Shrimpl's icons have Material's current shapes.
 - Many icons in your apps have Material's current shapes. Update your apps to get this.
-- The notice of a new Shrimpl on My Apps is blue, as in Settings.
+- The notice of a new Shrimpl on My Apps is blue, as in Settings. <!-- standard -->
 - Update all and Fix all show your apps in one list with how far each one is.
 - An app you update or install shows with its icon once it is done.
 - Notices are dark in the dark theme.
 - Status badges and buttons have stronger colors in the dark theme.
 - Messages and notices say the same in fewer words.
 - A notice with two buttons has Dismiss first and both together at its end.
-- The notification of a new Shrimpl goes away once you dismiss or start the update.
+- The notification of a new Shrimpl goes away once you dismiss or start the update. <!-- standard -->
 - An app always shows Shrimpl's context menu, and the setting for it is gone. Update your apps to get this.
 - The permissions on an app's edit page say what they do.
 - Editing an app's name, address, domains and window sizes has a new look.
@@ -109,7 +109,7 @@
 - Create app keeps your settings when a build fails or is cancelled.
 - Shrimpl keeps to the system installer you picked after you allow it to install apps. <!-- standard -->
 - Cancel no longer leaves out an app that Android had already started to install.
-- Fix makes sure that Shrimpl may install apps before it uninstalls anything.
+- Fix makes sure that Shrimpl may install apps before it uninstalls anything. <!-- standard -->
 - Cancelling a Fix that has already uninstalled the app says so, with Try again.
 - Fix no longer fails for an app that you have uninstalled yourself.
 - Cancel shows that it is waiting for Android.
@@ -221,7 +221,7 @@
 - An app's edit page shows its own icon, and the new one right after you save, instead of another app's or the old one.
 - Uninstalling an app from its edit page no longer closes Shrimpl when the uninstall fails, and an app kept in the list offers Reinstall.
 - Searching for a site no longer hangs on a page that stays busy, and keeps no cookies or site data afterwards.
-- Only Shrimpl's own update notification can start an update of Shrimpl.
+- Only Shrimpl's own update notification can start an update of Shrimpl. <!-- standard -->
 - After Shrimpl is reinstalled, it asks before rebuilding an app it found but can't tell it made.
 - Your apps take settings and ad blocking lists only from the Shrimpl that made them. Update your apps to get this.
 - Zooming an app's text with Ctrl and a trackpad moves one step at a time instead of racing.

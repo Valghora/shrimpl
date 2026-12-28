@@ -108,7 +108,7 @@ private fun methodDetail(method: InstallMethod) = when (method) {
 class InstallSettingsViewModel(private val container: AppContainer) : ViewModel() {
     val installMethod: StateFlow<InstallMethod> = container.settings.installMethod
 
-    /** The install methods this build offers (R6.2, R12.8); Settings shows the choice only when there are two or more. */
+    /** The install methods this build offers (R6.2, R12.8). */
     val installMethods: List<InstallMethod> = container.installMethods.methods
 
     /** Where a root or Shevery access request stands (the Request Access button's states). */

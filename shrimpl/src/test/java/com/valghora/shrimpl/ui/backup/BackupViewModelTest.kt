@@ -6,6 +6,8 @@ import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
+import com.valghora.shrimpl.BothStores
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.records.AppBackup
@@ -27,6 +29,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -36,6 +39,7 @@ import org.robolectric.Shadows.shadowOf
  * apps that need Fix, and Shrimpl's process ending.
  */
 @RunWith(RobolectricTestRunner::class)
+@Category(BothStores::class)
 class BackupViewModelTest {
     private val app get() = TestApps.app
     private val file = Uri.parse("content://documents/backup")
@@ -124,6 +128,7 @@ class BackupViewModelTest {
 
     /** R11.7: an app signed with another key can only be fixed, so the rebuild leaves it out and says so. */
     @Test
+    @Category(NeedsBuilder::class)
     fun appsThatNeedFixAreLeftOutOfTheRebuild() {
         TestApps.sign(TestApps.example)
         restoreBoth()
@@ -133,6 +138,7 @@ class BackupViewModelTest {
     }
 
     @Test
+    @Category(NeedsBuilder::class)
     fun withOnlyAppsThatNeedFixTheSettingsAreRestoredAndNothingIsBuilt() {
         TestApps.sign()
         restoreBoth()
@@ -191,6 +197,7 @@ class BackupViewModelTest {
 
     /** Shrimpl's process ends on the last step: a new one reads the file again and shows the same steps. */
     @Test
+    @Category(NeedsBuilder::class)
     fun everyStepComesBackAfterShrimplsProcessEnds() {
         TestApps.sign(TestApps.example, TestApps.squoosh)
         restoreBoth()

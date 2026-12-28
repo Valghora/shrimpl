@@ -619,6 +619,17 @@ class BuildController(private val container: AppContainer, private val scope: Co
             val id = ids[app]
             val request = request(item(id)) ?: return null.also { leaveOut(id) }
             begin(id, request)
+            return try {
+                contents(id, request)
+            } catch (e: IOException) {
+                // Here, so that no backend has to: with full storage the app fails like one that couldn't be built.
+                finish(id, AppResult.Failed(e.message ?: "Reading or writing failed"))
+                null
+            }
+        }
+
+        /** What to build for the app [id], once that is written down. */
+        private suspend fun contents(id: Int, request: BuildRequest): AppContents {
             show(id, BuildStage.RENDERING_ICON, uninstalling = if (item(id).uninstallFirst) installed(request) else null)
             val profile = request.profile
             val images = request.newImages

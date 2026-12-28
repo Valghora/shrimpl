@@ -8,11 +8,16 @@ plugins {
 
 /**
  * Puts CHANGELOG.md into the generated assets, for What's new after an update (R14.7), without the items of another
- * [store]: one that ends with `<!-- standard -->` or `<!-- play -->` is for that store's build alone.
+ * [store]: one that ends with `<!-- standard -->` or `<!-- play -->` is for that store's build alone. Releases older than
+ * [since], the first one of that store, are left out.
  */
 abstract class BundleChangelog : DefaultTask() {
     @get:Input
     abstract val store: Property<String>
+
+    @get:Input
+    @get:Optional
+    abstract val since: Property<String>
 
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -28,13 +33,23 @@ abstract class BundleChangelog : DefaultTask() {
         out.mkdirs()
         val mark = Regex(" <!-- (standard|play) -->$")
         val blocks = mutableListOf<String>()
-        changelog.get().asFile.forEachLine { line ->
+        val first = since.orNull?.let(::code)
+        val lines = changelog.get().asFile.readLines()
+        val older = lines.indexOfFirst { line -> first != null && RELEASE.matchEntire(line)?.let { code(it.groupValues[1]) < first } == true }
+        (if (older < 0) lines else lines.take(older)).forEach { line ->
             // An item can go on in indented lines.
             if (line.startsWith("  ") && blocks.isNotEmpty()) blocks += blocks.removeLast() + "\n" + line else blocks += line
         }
         val kept = blocks.filter { block -> mark.find(block)?.let { it.groupValues[1] == store.get() } ?: true }.joinToString("\n") { it.replace(mark, "") }
         check("<!--" !in kept) { "CHANGELOG.md has a comment that isn't a store's mark at the end of an item" }
-        out.resolve("CHANGELOG.md").writeText(kept + "\n")
+        out.resolve("CHANGELOG.md").writeText(kept.trimEnd() + "\n")
+    }
+
+    /** R11.8: each part of a version after the first is one digit. */
+    private fun code(version: String) = version.replace(".", "").toInt()
+
+    private companion object {
+        val RELEASE = Regex("""## (\d+\.\d\.\d)""")
     }
 }
 
@@ -147,6 +162,7 @@ androidComponents {
     onVariants { variant ->
         val changelog = tasks.register<BundleChangelog>("bundle${variant.name.replaceFirstChar { it.uppercase() }}Changelog") {
             store.set(variant.flavorName)
+            if (variant.flavorName == "play") since.set(providers.gradleProperty("shrimpl.playSince"))
             changelog.set(rootProject.layout.projectDirectory.file("CHANGELOG.md"))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(changelog, BundleChangelog::outputDir)

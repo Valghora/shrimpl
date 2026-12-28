@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.core.DarkMode
@@ -60,6 +61,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -395,6 +397,7 @@ class BackupPageTest {
     }
 
     @Test
+    @Category(NeedsBuilder::class)
     fun aRebuildAsksFirstAndCancelChangesNothing() {
         TestApps.sign(TestApps.example)
         val before = example
@@ -414,6 +417,7 @@ class BackupPageTest {
     }
 
     @Test
+    @Category(NeedsBuilder::class)
     fun aRebuildRestoresTheSettingsThenBuildsTheApps() {
         TestApps.sign(TestApps.example)
         // The tag plays the build back (R13).
@@ -637,6 +641,7 @@ class BackupPageTest {
     }
 
     @Test
+    @Category(NeedsBuilder::class)
     fun everyStepOfASheetButTheListHasOneHeight() {
         val height = assertStepsHaveOneHeight()
         assertEquals(STEP_SHEET_HEIGHT, height, 1f)
@@ -669,6 +674,7 @@ class BackupPageTest {
 
     /** Every step on a small phone at twice the text size: what it offers can be scrolled to and Cancel stays in the window. */
     @Test
+    @Category(NeedsBuilder::class)
     @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
     fun everyStepWorksAtTwiceTheTextSize() {
         fun assertReachable(vararg labels: String) {
@@ -722,6 +728,7 @@ class BackupPageTest {
     }
 
     @Test
+    @Category(NeedsBuilder::class)
     @Config(qualifiers = "w840dp-h900dp")
     fun withTwoPanesItIsAPopupOfTwoHeights() {
         open(restore = false)

@@ -76,7 +76,7 @@ done | grep . && fail=1
 git grep -nE '\bProfileStore(\.|::)getInstance\b' -- 'webapp-runtime/src/main/*.kt' ':!webapp-runtime/src/main/*/SiteStorage.kt' | while read -r hit; do
   echo "check_rules: a WebView profile taken outside ProfileStorage (docs/TEMPLATE_SPEC.md T1.4): $hit"
 done | grep . && fail=1
-git grep -nE '\b(Desktop)?WebView\(|::(Desktop)?WebView\b' -- 'webapp-runtime/src/main/*.kt' ':!webapp-runtime/src/main/*/DesktopWebView.kt' | grep -vE ':[0-9]+: *(//|\*|/\*)|storage::claim' | while read -r hit; do
+git grep -nE '\b(Desktop)?WebView\(|::(Desktop)?WebView\b' -- 'webapp-runtime/src/main/*.kt' ':!webapp-runtime/src/main/*/DesktopWebView.kt' | grep -vE ':[0-9]+: *(//|\*|/\*)' | sed 's| //.*||' | grep -v 'storage::claim' | while read -r hit; do
   echo "check_rules: a WebView made without .also(session.host.storage::claim) (docs/TEMPLATE_SPEC.md T1.4): $hit"
 done | grep . && fail=1
 git grep -nE '<activity|<layout' -- 'webapp-runtime/src/main/AndroidManifest.xml' | while read -r hit; do
@@ -96,11 +96,11 @@ grep -qx "PLATFORM=\"$platform\"" scripts/setup_android_sdk.sh ||
 # Only the standard build has it (R12.8), so nothing outside its source set may name a class that leads to it, and there
 # only what makes, installs and updates may. A member that leads to it needs no import, so it is named too. A comment may
 # speak of any of them.
-names='\bcom\.valghora\.shrimpl\.((apkbuilder|core\.build)\.|backend\.(ApkBackend|Installers|\*))'
+names='\bcom\.valghora\.shrimpl\.((apkbuilder|core\.build|install)\.|backend\.(ApkBackend|Installers|\*))'
 members='\.installers\b'
 comment='^[^:]*:[0-9]+: *(\*|/\*|//)'
 git grep -nE "$names|$members" -- 'shrimpl/src/main' 'shrimpl/src/play' 'shrimpl/src/standard' \
-  ':!shrimpl/src/*/assets/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/backend/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/store/*' \
+  ':!shrimpl/src/*/assets/*' ':!shrimpl/src/*/keepRules/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/backend/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/store/*' \
   ':!shrimpl/src/standard/java/com/valghora/shrimpl/install/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/update/*' | grep -vE "$comment" | while read -r hit; do
   echo "check_rules: the APK builder outside the standard build's backend/, store/, install/ and update/ (docs/SHRIMPL_SPEC.md R4.6): $hit"
 done | grep . && fail=1

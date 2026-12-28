@@ -1,7 +1,5 @@
 package com.valghora.shrimpl.ui.common
 
-import android.content.Intent
-import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -50,13 +48,14 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.data.InstalledApps
+import com.valghora.shrimpl.store.InstallHelp
+import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -90,7 +89,7 @@ fun BuildSheet(
     }
     // Both are held above the sheet and the popup, so they survive a resize that swaps the two.
     val waiting = state is BuildState.Running && state.waitingForUser && leftUnfinished()
-    val openPermission = if (state is BuildState.NeedsUnknownSources) permissionRequest { actions.retry() } else null
+    val openPermission = if (state is BuildState.NeedsUnknownSources) Store.installHelp?.let { permissionRequest(it) { actions.retry() } } else null
     val buttons: @Composable RowScope.(popup: Boolean) -> Unit = { popup ->
         BuildButtons(state, popup, waiting, openPermission, actions)
     }
@@ -203,7 +202,7 @@ private fun buildTitle(state: BuildState): String = when (state) {
             },
         )
     }
-    BuildState.NeedsUnknownSources -> stringResource(R.string.build_title_permission)
+    BuildState.NeedsUnknownSources -> Store.installHelp?.let { stringResource(it.permissionTitle) }.orEmpty()
     is BuildState.Failed -> stringResource(
         when {
             state.otherKey -> R.string.build_title_other_key
@@ -234,10 +233,12 @@ private fun BuildDetail(state: BuildState, waiting: Boolean) {
         is BuildState.Done -> SettingsGroup { AppRow(state.record.profile.name, state.record.packageName) { ResultIcon(Tone.SUCCESS) } }
         is BuildState.BatchDone -> {
             // The rows of a sheet stand further out than its text.
-            if (state.offerSystemInstaller) Explanation(stringResource(R.string.batch_method_unavailable), Modifier.padding(horizontal = if (showsPopups()) 0.dp else 8.dp))
+            if (state.offerSystemInstaller) Store.installHelp?.let { help ->
+                Explanation(stringResource(help.methodStoppedForList), Modifier.padding(horizontal = if (showsPopups()) 0.dp else 8.dp))
+            }
             BatchList(state.batch, building = null, waiting = false)
         }
-        BuildState.NeedsUnknownSources -> Explanation(stringResource(R.string.build_permission_detail))
+        BuildState.NeedsUnknownSources -> Store.installHelp?.let { Explanation(stringResource(it.permissionDetail)) }
         is BuildState.Failed -> {
             // Android's own message names a code, not what to do; for another key the sheet says both.
             val detail = when {
@@ -248,7 +249,7 @@ private fun BuildDetail(state: BuildState, waiting: Boolean) {
             }
             detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             if (state.uninstalled) Explanation(stringResource(R.string.build_uninstalled))
-            if (state.offerSystemInstaller) Explanation(stringResource(R.string.build_method_unavailable))
+            if (state.offerSystemInstaller) Store.installHelp?.let { Explanation(stringResource(it.methodStopped)) }
         }
     }
 }
@@ -376,7 +377,7 @@ private fun BuildButtons(
         }
         BuildState.NeedsUnknownSources -> {
             TextButton(onClick = actions::cancel) { Text(stringResource(R.string.action_cancel)) }
-            MainButton(R.string.action_open_settings, popup) { openPermission?.invoke() }
+            openPermission?.let { MainButton(R.string.action_open_settings, popup, it) }
         }
         is BuildState.Failed -> {
             TextButton(onClick = actions::dismiss) { Text(stringResource(R.string.action_close)) }
@@ -393,8 +394,9 @@ private fun BuildButtons(
 
 /** Goes on with the system installer where the chosen method stopped working (R6.2). */
 @Composable
-private fun SystemInstallerButton(actions: BuildActions) =
-    TextButton(onClick = { actions.retry(withSystemInstaller = true) }) { Text(stringResource(R.string.action_use_system_installer)) }
+private fun SystemInstallerButton(actions: BuildActions) {
+    Store.installHelp?.let { help -> TextButton(onClick = { actions.retry(withSystemInstaller = true) }) { Text(stringResource(help.systemInstaller)) } }
+}
 
 /** The button that carries on: filled in a sheet, a text button in a popup as in Material's dialogs. */
 @Composable
@@ -464,17 +466,17 @@ fun leftUnfinished(): Boolean {
 private const val RETURN_MS = 1500L
 private const val UNCOVERED_MS = 3000L
 
-/** Asks for the permission to install apps (R6.3): the result opens its settings page, and [onGranted] runs on return with it. */
+/** Asks for the permission to install apps (R6.3) with [help]: the result opens its settings page, and [onGranted] runs on return with it. */
 @Composable
-private fun permissionRequest(onGranted: () -> Unit): () -> Unit {
+private fun permissionRequest(help: InstallHelp, onGranted: () -> Unit): () -> Unit {
     val context = LocalContext.current
     var opened by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
-        if (opened && context.packageManager.canRequestPackageInstalls()) onGranted()
+        if (opened && help.isAllowed(context)) onGranted()
         onPauseOrDispose { }
     }
     return {
         opened = true
-        context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()))
+        help.openSettings(context)
     }
 }

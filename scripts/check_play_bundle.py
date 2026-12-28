@@ -23,18 +23,22 @@ PERMISSIONS = (
     "android.permission.POST_NOTIFICATIONS",
     "com.hamondev.shevery",
 )
-CLASSES = re.compile(
-    r"^(com\.valghora\.shrimpl\.(apkbuilder|core\.build|install)\."
+OURS = (
+    r"(com\.valghora\.shrimpl\.(apkbuilder|core\.build|install)\."
     r"|com\.valghora\.shrimpl\.backend\.(ApkBackend|Installers)\b"
     r"|com\.valghora\.shrimpl\.update\.(Updates|UpdateCheckWorker|UpdateSchedule|UpdateNotification|UpdateActionActivity)\b"
     r"|com\.valghora\.shrimpl\.core\.discovery\.SimpleIcons\b"
-    r"|com\.android\.apksig\.|com\.hamondev\.shevery\.)\S* -> ",
-    re.MULTILINE,
+    r"|com\.android\.apksig\.|com\.hamondev\.shevery\.)"
 )
+CLASSES = re.compile(rf"^{OURS}\S* -> ", re.MULTILINE)
+# A class that R8 inlined or merged has no line of its own, but the methods that took its code name it as their owner.
+METHODS = re.compile(rf"^ +(?:\d+:\d+:)?\S+ {OURS}[\w$.<>-]*\(", re.MULTILINE)
+# What no text may name (PlayBuildTest reads the texts of the debug build).
+WORDS = re.compile(rb"\b(apks?|github|f-droid|obtainium|shizuku|shevery|root)\b", re.IGNORECASE)
 # The project's own address. Its classes are in com/valghora/shrimpl, which isn't one.
 PROJECT = re.compile(rb"(?<!com/)valghora/shrimpl")
 # Other names in the code. SHEVERY alone is no sign: the settings of both builds share the names of the install methods.
-ADDRESSES = (b"api.github.com", b"simpleicons.org", b"hamondev", b"apksig")
+ADDRESSES = (b"api.github.com", b"simpleicons.org", b"hamondev", b"apksig", b"manage_unknown_app_sources", b"canrequestpackageinstalls")
 
 
 def problems(bundle):
@@ -49,8 +53,11 @@ def problems(bundle):
     if MAP not in names:
         yield f"it has no {MAP}, so its classes can't be checked"
     else:
-        for found in CLASSES.finditer(bundle.read(MAP).decode()):
+        classes = bundle.read(MAP).decode()
+        for found in CLASSES.finditer(classes):
             yield f"it has the class {found.group(0).split(' ')[0]}"
+        for found in METHODS.finditer(classes):
+            yield f"it has code of {found.group(0).split(' ')[-1].rstrip('(')}"
     code = [name for name in names if name.endswith(".dex")]
     if not code:
         yield "it has no code"
@@ -59,6 +66,9 @@ def problems(bundle):
         for address in ADDRESSES:
             if address in content:
                 yield f"{name} names {address.decode()}"
+    for name in ("base/assets/CHANGELOG.md", "base/resources.pb"):
+        for word in WORDS.findall(bundle.read(name)):
+            yield f"a text in {name} names {word.decode()}"
     for name in names:
         if not name.startswith("BUNDLE-METADATA/") and PROJECT.search(bundle.read(name).lower()):
             yield f"{name} names the project's address"

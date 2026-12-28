@@ -21,24 +21,30 @@ class Fetched(
     val body: ByteArray,
 )
 
+/** [host], a site asked for or one it leads to, is one this build of Shrimpl doesn't search. */
+class OutOfReach(host: String) : IOException("$host is out of reach")
+
 /** The certificate of [host], a site asked for or one it redirected to, couldn't be confirmed. */
 class UnconfirmedCertificate(val host: String, cause: SSLException) : IOException(cause.message, cause)
 
 /**
  * Discovery's HTTP client (docs/SHRIMPL_SPEC.md R9.4): HTTPS only, a 15 second timeout per request,
- * a size cap per response, redirects followed by hand so the chain is known, and no cookies.
+ * a size cap per response, redirects followed by hand so the chain is known, and no cookies. Only a host that
+ * [mayReach] allows is asked, also where a redirect leads.
  */
-class Network(private val userAgent: String) {
+class Network(private val userAgent: String, private val mayReach: (host: String) -> Boolean = { true }) {
     /**
      * Fetches [url], following up to 10 redirects. Throws [IOException] for a URL that
      * isn't https, too many redirects, a body over [maxBytes], or a network failure, and
-     * [UnconfirmedCertificate], which is one too.
+     * [OutOfReach] and [UnconfirmedCertificate], which are some too.
      */
     fun get(url: String, maxBytes: Int = MAX_BYTES): Fetched {
         var current = url
         val chain = mutableListOf<String>()
         repeat(MAX_REDIRECTS) {
             if (!current.startsWith("https://")) throw IOException("Only https:// URLs are fetched ($current)")
+            val host = URI(current).host.orEmpty()
+            if (!mayReach(host)) throw OutOfReach(host)
             chain += current
             val connection = URL(current).openConnection() as HttpURLConnection
             try {
@@ -63,7 +69,7 @@ class Network(private val userAgent: String) {
                 return Fetched(current, chain, status, headers, body)
             } catch (e: SSLException) {
                 val unconfirmed = e is SSLPeerUnverifiedException || generateSequence<Throwable>(e) { it.cause }.any { it is CertificateException }
-                throw if (unconfirmed) UnconfirmedCertificate(URI(current).host.orEmpty(), e) else e
+                throw if (unconfirmed) UnconfirmedCertificate(host, e) else e
             } finally {
                 connection.disconnect()
             }

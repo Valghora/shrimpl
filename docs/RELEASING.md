@@ -27,6 +27,8 @@ can't push them; docs/BUILD_NOTES.md, "CI decisions").
    ```
 
    `docs/TESTING.md` says how to read a failure.
+   Until a version is published on Google Play, set `shrimpl.playSince` in `gradle.properties` to this one: that build's
+   Changelog starts there (R14.7).
    Also run every shared test on the Google Play build, which these workflows and the Verify list don't do
    (docs/TESTING.md, "Robolectric"): `./gradlew :shrimpl:testPlayDebugUnitTest -Pshrimpl.allPlayTests=true`.
 4. Merge `develop` into `main` only with the Android, the Emulator and the F-Droid workflow green on

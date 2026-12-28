@@ -418,7 +418,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   | Behavior | Selecting fixes first | a switch, off by default: "When an app needs an update, fix or reinstall, selecting it does that instead." | On: tapping an app with a pending action (Fix, Update or Reinstall) does that action instead, in rows and tiles, and accessibility services hear the tap named after it ("Fix Example"). Off: the Default select action applies, and an app signed with another key or not installed still does nothing on a tap (R2.2). |
   | Behavior | Haptic feedback | a switch at the end of the section, on by default: "Vibrates when a long-press opens a menu" | On: a long-press that opens an app's menu vibrates (R2.1); the system's touch feedback setting still applies. |
   | Signing | | the signing key's SHA-256 fingerprint with a copy button, "Export…" and "Import…" | Export and import the signing key (R5). |
-  | About | "Shrimpl <version>" with the update state and "Select for changelog", which opens the Changelog, then Pre-release builds (R14.8) and Update check frequency; in the Google Play build the version alone (R12.8) | R14.3 | Shrimpl's own updates from GitHub (R14). |
+  | About | "Shrimpl <version>" with the update state and "Select for changelog", which opens the Changelog, then Pre-release builds (R14.8) and Update check frequency; in the Google Play build "Shrimpl <version> for Google Play" alone (R12.8) | R14.3 | Shrimpl's own updates from GitHub (R14). |
 
 - R2.6 Tiles: the layout switch shows the apps as tiles instead of rows, and the choice is kept.
   - Tiles flow three across on phones (at least 100 dp wide, 8 dp apart, 12 dp in from the sides),
@@ -861,7 +861,10 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     never for another. Turned down, the search ends with R3.2's message, unless a VPN is on, which may
     lead to the address without it. Retry asks again, as long as Android lets it.
   - The Google Play build doesn't have the permission (R12.8): there a search of such a site ends with "This version of
-    Shrimpl can't search sites on your local network", on every version of Android.
+    Shrimpl can't search sites on your local network", on every version of Android, also when a public address
+    redirects there. The hidden browser gets the empty 403 of a blocked request for a private host
+    (`PublicAddress.isPrivateHost`). What it can still reach there before Android 17: a redirect, a public name that
+    leads to a private address, WebSockets and WebRTC, as in docs/TEMPLATE_SPEC.md T1.4.
 
 ## R10 Icons
 
@@ -1209,13 +1212,16 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     (R10.1); the search of sites on the local network with its permission (R9.4); and the query that sees every
     app with a launcher icon. Each flavor's `Store` object implements `StoreFeatures` with what it adds.
   - `play` adds none of it, since Play allows no app that installs others or updates itself. No text of its names an
-    APK, GitHub, F-Droid, Obtainium, Shizuku or Root. Settings has no Installation and no Signing section, and About
-    shows only the version. Home never shows an update notice. It sees browsers, icon packs and, by their label
+    APK, GitHub, F-Droid, Obtainium, Shizuku or Root, and neither text nor code asks to let Shrimpl install apps
+    (`InstallHelp`). The texts about the signing key and Fix stay, though nothing shows them, for an APK builder that is an
+    app of its own. Settings has no Installation and no Signing section, and About shows only "Shrimpl <version> for
+    Google Play", since both can be on one device under one name and icon. Home never shows an update notice. It sees browsers, icon packs and, by their label
     (docs/TEMPLATE_SPEC.md T4.6), web apps.
   - Work that needs the APK builder (Create app, Reinstall, Rebuild, Uninstall) ends in `play` with "This version of
     Shrimpl can't install or uninstall apps". It isn't published while it makes nothing.
   - A note in `CHANGELOG.md` that ends with `<!-- standard -->` or `<!-- play -->` is in that build's Changelog alone
-    (R14.7), and the release's notes on GitHub leave out Play's (R12.6).
+    (R14.7), and the release's notes on GitHub leave out Play's (R12.6). Play's Changelog also leaves out the
+    releases before its first one (`shrimpl.playSince`).
   - The Release and F-Droid workflows build `standard`; a Play release isn't built by a workflow yet.
     Tests in `shrimpl/src/testStandard` and `shrimpl/src/testPlay` pin what each must and must not
     contain, and `scripts/check_play_bundle.py` looks for the same in Play's release bundle.

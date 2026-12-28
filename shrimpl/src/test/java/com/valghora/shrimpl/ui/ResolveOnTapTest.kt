@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.data.HomeLayout
@@ -25,6 +26,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -56,6 +58,7 @@ class ResolveOnTapTest {
         .fetchSemanticsNodes().single().config.getOrElseNullable(SemanticsActions.OnClick) { null }?.label
 
     @Test
+    @Category(NeedsBuilder::class)
     fun rowsOfferTheirPendingActionOnATap() {
         home(HomeLayout.LIST)
         compose.awaitHome()
@@ -71,6 +74,7 @@ class ResolveOnTapTest {
 
     /** R11.12: a restore left changes for the app's next build, which My Apps offers as it does an update. */
     @Test
+    @Category(NeedsBuilder::class)
     fun anAppWithRestoredChangesIsRebuiltOnATap() {
         TestApps.save()
         TestApps.sign(TestApps.example)
@@ -98,6 +102,7 @@ class ResolveOnTapTest {
     }
 
     @Test
+    @Category(NeedsBuilder::class)
     fun tilesOfferTheirPendingActionOnATap() {
         home(HomeLayout.TILES)
         compose.waitUntil(LOAD_TIMEOUT_MS) { compose.onAllNodes(hasStateDescription(string(R.string.status_fix_required))).fetchSemanticsNodes().isNotEmpty() }

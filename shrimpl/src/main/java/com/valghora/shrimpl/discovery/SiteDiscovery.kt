@@ -85,12 +85,11 @@ class SiteDiscovery(private val context: Context, private val brands: SimpleIcon
         TestMode.search(url)?.let { playBack(it, onStage) }
         // The first call can load the WebView provider: not on the caller's (main) thread.
         val desktopAgent = withContext(Dispatchers.IO) { RenderedPass.desktopUserAgent(WebSettings.getDefaultUserAgent(context)) }
-        val network = Network(desktopAgent)
+        val network = Network(desktopAgent, mayReach = { localNetwork || !isOnLocalNetwork(it) })
 
         // ----- Static pass -----
         onStage(Stage.FETCHING_PAGE)
-        val outOfReach = if (localNetwork) needsLocalNetwork(url) && !askForLocalNetwork() && !onVpn() else onLocalNetwork(url)
-        if (outOfReach) {
+        if (localNetwork && needsLocalNetwork(url) && !askForLocalNetwork() && !onVpn()) {
             throw SearchFailure(Stage.FETCHING_PAGE, context.getString(R.string.search_local_network))
         }
         val document = withContext(Dispatchers.IO) {
@@ -116,7 +115,7 @@ class SiteDiscovery(private val context: Context, private val brands: SimpleIcon
         // ----- Rendered pass (R9.3) -----
         // At most 20 seconds over three visits; if they fail, the static result stands.
         onStage(Stage.CHECKING_PAGE)
-        val rendered = RenderedPass(context)
+        val rendered = RenderedPass(context, localNetwork)
         // The three visits share cookies, so a bot challenge passed once lets the others in; none outlive the search.
         val (desktop, dark, webview) = try {
             val desktop = rendered.visit(url, RenderedPass.Mode.DESKTOP_LIGHT, DESKTOP_TIMEOUT_MS)
@@ -200,6 +199,7 @@ class SiteDiscovery(private val context: Context, private val brands: SimpleIcon
 
     /** What a failed page load says (R3.2), by what went wrong. */
     private fun loadFailure(e: IOException): Int = when {
+        e is OutOfReach -> R.string.search_local_network
         offline() -> R.string.search_offline
         e is UnknownHostException -> R.string.search_not_found
         e is SocketTimeoutException -> R.string.search_timeout
@@ -230,17 +230,13 @@ class SiteDiscovery(private val context: Context, private val brands: SimpleIcon
     private suspend fun needsLocalNetwork(url: String): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return false
         if (context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) return false
-        return onLocalNetwork(url)
+        val host = java.net.URI(url).host
+        return withContext(Dispatchers.IO) { runInterruptible { isOnLocalNetwork(host) } }
     }
 
-    private suspend fun onLocalNetwork(url: String): Boolean {
-        val host = java.net.URI(url).host
-        val addresses = withContext(Dispatchers.IO) {
-            // A name that isn't found is for the search itself to report.
-            runInterruptible { runCatching { InetAddress.getAllByName(host).toList() }.getOrDefault(emptyList()) }
-        }
-        return PublicAddress.isLocalNetwork(host, addresses)
-    }
+    /** Whether [host] is on the local network, for which its name is looked up. One that isn't found is for the search itself to report. */
+    private fun isOnLocalNetwork(host: String) =
+        PublicAddress.isLocalNetwork(host, runCatching { InetAddress.getAllByName(host).toList() }.getOrDefault(emptyList()))
 
     /** The simple-icons brand named [name] ("GitHub" -> `github`), or null; for "Continue without discovery" (R3.2). */
     suspend fun simpleIcon(name: String): SimpleIcon? = if (brands == null) null else withContext(Dispatchers.IO) {

@@ -139,6 +139,25 @@ class PlayBuildTest {
         assertTrue("the app stays in the list", app.container.store.get(TestApps.example.appId) != null)
     }
 
+    /** R11.13: with full storage the build fails with a message, though this build's stand-in has nothing to build it with. */
+    @Test
+    fun aBuildThatCantBeWrittenDownSaysSo() {
+        File(app.noBackupFilesDir, "work").writeText("a file where the folder goes")
+        TestApps.save()
+        val home = HomeViewModel(app.container)
+        home.rebuild(TestApps.example)
+        await { home.build.state.value is BuildState.Failed }
+    }
+
+    /** R14.7: the Changelog starts at Play's own first release. */
+    @Test
+    fun theChangelogHasNoReleaseFromBeforePlay() {
+        val notes = app.assets.open("CHANGELOG.md").bufferedReader().readText()
+        val releases = Regex("(?m)^## (.*)$").findAll(notes).map { it.groupValues[1] }.toList()
+        assertTrue("$releases", "1.7.0" !in releases)
+        assertTrue("it has no notes", "\n- " in notes)
+    }
+
     /** R9.4: a site on the local network isn't searched, whatever Android would allow. */
     @Test
     fun aSiteOnTheLocalNetworkIsNotSearched() {

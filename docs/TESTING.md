@@ -162,7 +162,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 - The standard build runs all of them (`testStandardDebugUnitTest`). The Google Play build (R12.8) has the same code but for
   what `StoreFeatures` adds, so `testPlayDebugUnitTest` runs only the shared tests marked `BothStores`. A test whose
   outcome could differ there gets that mark; one that uses the APK builder or another part of the standard build is
-  in `testStandard`, and one that only needs an app to show Fix is marked `NeedsBuilder`, which Play never runs. Before a release Play runs
+  in `testStandard`, and one that only needs the signing key, an app to show Fix, or an install method is marked `NeedsBuilder`, which Play never runs. Before a release Play runs
   all the others, with `-Pshrimpl.allPlayTests=true` (docs/RELEASING.md).
 - Each also runs its own tests, in `shrimpl/src/testStandard` (builds, installs, the signing key, Shevery, root and
   self-update tests, and what the standard build must have) and `shrimpl/src/testPlay` (what the
@@ -258,7 +258,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 | T6.19: a request matching the app's ad list gets the empty 403, and an allowed one goes out | `AdBlockingTest` |
 | T6.21: the page hears Dark mode, a light site gets Dark Reader, a site with its own dark design is left alone; T3.1, T5.8, T6.21: under a dark device theme with Dark mode off, the app and App options are dark and the page hears light; under a light one with Dark mode on, the app keeps the wallpaper's light colors and the page hears dark; switching Dark mode in App options tells the page | `DarkModeTest` |
 | T3.3: with the Dynamic header on a phone, a page whose dark background is only on its body colors the status bar; T5.8: choosing Dynamic in App options colors it at once | `PageColorsTest` |
-| R9.3, R9.4: discovery's hidden WebView ends a visit whose page keeps the renderer busy, runs two visits at once, and leaves no cookies | `RenderedPassTest` |
+| R9.3, R9.4: discovery's hidden WebView ends a visit whose page keeps the renderer busy, runs two visits at once, leaves no cookies, and asks nothing of an address at home where it may not | `RenderedPassTest` |
 | Accessibility (touch targets, contrast, labels) on the real screens, with a control that must fail | `AccessibilityChecksTest`, `AccessibilityChecksAreLiveTest`, `BackupStepsTest` |
 | R1.1, R1.3: a real Esc closes a bottom sheet and leaves the page under it | `SheetKeysTest` |
 | R11.12: with a real installed app, a file picked for a restore reaches the app's record, and its changes wait | `BackupStepsTest` |
