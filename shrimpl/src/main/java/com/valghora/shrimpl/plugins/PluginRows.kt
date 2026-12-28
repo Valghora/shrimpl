@@ -51,7 +51,12 @@ class IncludedRows(context: Context, private val settings: PluginSettings) : Plu
 }
 
 /** Those of a plugin that is an app, over its [link]. The file is opened here, so the plugin gets that one file and no address of it. */
-internal class PluginAppRows(context: Context, private val link: PluginLink) : PluginRows {
+internal class PluginAppRows(
+    context: Context,
+    private val link: PluginLink,
+    /** A change was made, which can change what the plugin says about itself, such as the key it signs with. */
+    private val changed: suspend () -> Unit,
+) : PluginRows {
     private val files = context.applicationContext.contentResolver
 
     override suspend fun list() = link.call { it.settings() }
@@ -67,7 +72,7 @@ internal class PluginAppRows(context: Context, private val link: PluginLink) : P
     /** A change is asked for once: it can have been made although the plugin went before it said so. Reading the rows first finds one that was gone already. */
     private suspend fun change(work: suspend (PluginClient) -> SettingResult): SettingResult = link.use {
         call { it.settings() }
-        once(work)
+        once(work).also { changed() }
     }
 
     private suspend fun with(file: Uri, mode: String, work: suspend (ParcelFileDescriptor) -> SettingResult) = withContext(Dispatchers.IO) {

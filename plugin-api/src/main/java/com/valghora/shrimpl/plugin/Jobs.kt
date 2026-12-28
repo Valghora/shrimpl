@@ -26,9 +26,9 @@ internal class Jobs(context: Context) {
 
     /** Starts the work [id], once: Shrimpl asks again when it didn't hear the answer. */
     @Synchronized
-    fun start(id: String, sites: List<Site>, opener: SiteOpener) {
+    fun start(id: String, sites: List<Site>, caller: String, opener: SiteOpener) {
         if (id in running || file(id).baseFile.exists()) return
-        val work = Running(id, sites)
+        val work = Running(id, sites, caller)
         work.write()
         running[id] = work
         work.job = scope.launch {
@@ -82,7 +82,7 @@ internal class Jobs(context: Context) {
         }
     }
 
-    private inner class Running(override val id: String, override val sites: List<Site>) : SiteJob {
+    private inner class Running(override val id: String, override val sites: List<Site>, override val caller: String) : SiteJob {
         var job: Job? = null
         private val progress = sites.associate { it.id to SiteProgress(it.id, SiteStep.WORKING, null) }.toMutableMap()
         private val questions = mutableMapOf<String, PendingIntent>()

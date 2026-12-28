@@ -261,6 +261,9 @@ class PluginBuilderTest {
         assertEquals("another build is there", AppResult.Cancelled, run(Heard(number = 6)).end)
         work = { job -> job.ended(job.sites[0], SiteResult.Failed("Refused", otherKey = true)) }
         assertEquals(AppResult.Failed("Refused", otherKey = true), run(Heard(number = 7)).end)
+        // Shrimpl's own page for this permission would open Android's setting for Shrimpl.
+        work = { job -> job.ended(job.sites[0], SiteResult.NeedsPermission) }
+        assertEquals(AppResult.Failed(app.getString(R.string.plugin_needs_install, "Builder")), run(Heard(number = 7)).end)
     }
 
     /** Android ends the plugin between two calls: Shrimpl connects again, and the plugin still has the work. */

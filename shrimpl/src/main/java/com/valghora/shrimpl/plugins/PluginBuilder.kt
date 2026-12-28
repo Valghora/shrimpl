@@ -122,7 +122,7 @@ internal class PluginBuilder(
                 val contents = observer.next(i) ?: continue
                 val result = one(work, i, contents, observer)
                 observer.ended(i, result)
-                if (result == AppResult.Cancelled || result == AppResult.NeedsPermission || work.id in stopping) break
+                if (result == AppResult.Cancelled || work.id in stopping) break
             }
         }
     } finally {
@@ -219,7 +219,8 @@ internal class PluginBuilder(
         if (there?.versionCode == number.toLong()) return AppResult.Installed((said as? SiteResult.Done)?.madeWith ?: opener.version, there.signer)
         return when (said) {
             SiteResult.Cancelled -> AppResult.Cancelled
-            SiteResult.NeedsPermission -> AppResult.NeedsPermission
+            // The permission is the plugin's, so nothing Shrimpl can open would give it.
+            SiteResult.NeedsPermission -> AppResult.Failed(context.getString(R.string.plugin_needs_install, name))
             is SiteResult.Failed -> AppResult.Failed(said.why, otherKey = said.otherKey)
             is SiteResult.Done, SiteResult.Interrupted, null -> AppResult.Failed(context.getString(R.string.plugin_failed, name))
         }

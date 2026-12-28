@@ -162,6 +162,9 @@ interface SiteJob {
     val id: String
     val sites: List<Site>
 
+    /** The package of the Shrimpl that asked for it, as Android names it: there can be two on a device. */
+    val caller: String
+
     fun step(site: Site, step: SiteStep)
 
     /**

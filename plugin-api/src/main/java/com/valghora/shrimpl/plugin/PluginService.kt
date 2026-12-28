@@ -32,10 +32,10 @@ abstract class PluginService : Service() {
         // Every answer goes back as a Bundle: an exception would reach Shrimpl as one of a few of Android's own, without its reason.
         override fun call(method: String?, args: Bundle?): Bundle = try {
             // Read before anything clears it, and never from what the caller says of itself.
-            Callers(packageManager, callers, applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0).check(Binder.getCallingUid())
+            val caller = Callers(packageName, packageManager, callers, applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0).check(Binder.getCallingUid())
             val identity = Binder.clearCallingIdentity()
             try {
-                answer(method.orEmpty(), Message.of(args)).bundle()
+                answer(method.orEmpty(), Message.of(args), caller).bundle()
             } finally {
                 Binder.restoreCallingIdentity(identity)
             }
@@ -50,12 +50,12 @@ abstract class PluginService : Service() {
 
     final override fun onBind(intent: Intent?): IBinder = binder
 
-    private fun answer(method: String, message: Message): Message = when (method) {
+    private fun answer(method: String, message: Message, caller: String): Message = when (method) {
         ABOUT -> Message(runBlocking { opener().info() }.json())
         PREPARE -> Message(runBlocking { opener().prepare() }.json())
         START -> message.file.use { file ->
             val (id, sites) = readWork(ParcelFileDescriptor.AutoCloseInputStream(file ?: throw PluginException(PluginError.BAD_REQUEST, "No work was sent.")))
-            jobs().start(id, sites, opener())
+            jobs().start(id, sites, caller, opener())
             Message()
         }
         PROGRESS -> jobs().progress(message.json.getString("id"))
@@ -103,6 +103,8 @@ data class Caller(val packageName: String, val certificate: String) {
 
 /** Checks who calls a plugin (docs/SHRIMPL_SPEC.md R17.5): any other app could otherwise use it, to make and install apps under Shrimpl's name. */
 internal class Callers(
+    /** The plugin's own package. */
+    private val own: String,
     private val packages: PackageManager,
     private val known: List<Caller>,
     /** The plugin is a build its author tries out, with a Shrimpl that has the key of whoever built it. */
@@ -110,14 +112,15 @@ internal class Callers(
     /** As Android checks an update, so a key that was replaced properly still counts. */
     private val isSigned: (packageName: String, certificate: ByteArray) -> Boolean = { name, it -> packages.hasSigningCertificate(name, it, PackageManager.CERT_INPUT_SHA256) },
 ) {
-    /** Throws unless [uid] is one of the [known] Shrimpls, or the plugin itself, as in its tests. */
-    fun check(uid: Int) {
-        if (uid == Process.myUid()) return
+    /** The package of [uid], which is one of the [known] Shrimpls, or the plugin itself, as in its tests; throws for any other. */
+    fun check(uid: Int): String {
+        if (uid == Process.myUid()) return own
         val names = packages.getPackagesForUid(uid).orEmpty()
         // A shared user ID could hold a package that isn't Shrimpl's beside one that is.
         val name = names.singleOrNull()
         if (name == null || !(debug && name in Caller.DEBUG) && known.none { it.packageName == name && isSigned(name, it.certificate.hexToByteArray()) }) {
             throw PluginException(PluginError.CALLER, names.joinToString())
         }
+        return name
     }
 }

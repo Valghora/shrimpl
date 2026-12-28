@@ -119,6 +119,19 @@ class SessionInstallerTest {
         assertEquals(InstallResult.NeedsUnknownSources, runBlocking { session.install(apk) })
     }
 
+    /** R17.4: a plugin has no window to explain or ask anything in, so Android's question says it all, and opens from elsewhere. */
+    @Test
+    fun aPluginOpensNoQuestionItself() {
+        val session = SessionInstaller(app, opensQuestions = false)
+        packages.setCanRequestPackageInstalls(false)
+        assertFalse(session.needsUnknownSources())
+        val asked = InstallStatusReceiver.register("$PACKAGE asks", WORK, opens = false)
+        askUser(asked.id)
+        assertEquals(WORK, session.questions.value.single().work)
+        assertNull(shadowOf(app).nextStartedActivity)
+        InstallStatusReceiver.finish(asked.id, InstallResult.Cancelled)
+    }
+
     /** R11.13: what an earlier process left waiting can't finish later unnoticed; another app's install goes on. */
     @Test
     fun givingUpEndsTheInstallsOfOneApp() {

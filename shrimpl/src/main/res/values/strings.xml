@@ -285,6 +285,7 @@
     <string name="plugin_not_allowed">Shrimpl isn\'t allowed to use %1$s.</string>
     <string name="plugin_needs_newer">%1$s needs a newer Shrimpl.</string>
     <string name="plugin_failed">%1$s couldn\'t do this.</string>
+    <string name="plugin_needs_install">Android doesn\'t let %1$s install apps yet. Allow it in Android\'s settings, then try again.</string>
     <string name="open_as_native">Native app</string>
     <string name="open_as_missing_detail">Made by %1$s</string>
     <string name="build_by_plugin">%1$s is working on it. It may pause while Shrimpl is in the background.</string>

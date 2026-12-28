@@ -18,6 +18,9 @@ import com.valghora.shrimpl.plugin.PluginError
 import com.valghora.shrimpl.plugin.PluginException
 import com.valghora.shrimpl.plugin.PluginManifest
 import com.valghora.shrimpl.plugin.PluginService
+import com.valghora.shrimpl.plugin.PluginSetting
+import com.valghora.shrimpl.plugin.PluginSettings
+import com.valghora.shrimpl.plugin.SettingResult
 import com.valghora.shrimpl.plugin.SiteJob
 import com.valghora.shrimpl.plugin.SiteOpener
 import com.valghora.shrimpl.ui.TestApps
@@ -56,6 +59,12 @@ class PluginsTest {
         override val siteOpener = object : SiteOpener {
             override suspend fun info() = OpenerInfo(makesApps = true, settings = emptySet(), signer = signer)
             override suspend fun work(job: SiteJob) = Companion.work(job)
+        }
+
+        /** Its page can give it another key. */
+        override val settings = object : PluginSettings {
+            override suspend fun list() = emptyList<PluginSetting>()
+            override suspend fun press(key: String) = SettingResult.Done().also { signer = key }
         }
     }
 
@@ -173,7 +182,9 @@ class PluginsTest {
         device = listOf(first.copy(versionName = "2", abilities = listOf(sites, more)))
         refresh()
         assertEquals(1, newKeys)
-        assertEquals("CC", backends.plugins.single().key?.fingerprint())
+        runBlocking { plugins.settings("org.example").press("dd") }
+        assertEquals("a key that its page gave it", 2, newKeys)
+        assertEquals("DD", backends.plugins.single().key?.fingerprint())
     }
 
     /** The user's answer about something new is about all of it, so until then nothing of it is used. */

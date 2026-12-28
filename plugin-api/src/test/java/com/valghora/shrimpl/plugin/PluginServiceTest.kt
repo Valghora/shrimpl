@@ -105,6 +105,7 @@ class PluginServiceTest {
         work = { job -> got.complete(job).also { job.sites.forEach { job.ended(it, SiteResult.Done("bb", 4)) } } }
         shrimpl.start("w-1", listOf(site("one"), site("two", SiteAction.REPLACE)))
         assertEquals(mapOf("one" to SiteResult.Done("bb", 4), "two" to SiteResult.Done("bb", 4)), results(over("w-1")))
+        assertEquals("the plugin itself, in its own test", app.packageName, got.await().caller)
         val (one, two) = got.await().sites
         assertEquals(listOf(SiteAction.MAKE, SiteAction.REPLACE), listOf(one.action, two.action))
         assertEquals(listOf("Name one", "https://one.example/", "app.one", 7), listOf(one.name, one.address, one.app?.packageName, one.app?.version))
@@ -215,10 +216,9 @@ class PluginServiceTest {
         val signedAs = mutableMapOf(known.packageName to known.certificate, "com.example.other" to known.certificate)
         shadowOf(app.packageManager).setPackagesForUid(12_001, known.packageName)
         shadowOf(app.packageManager).setPackagesForUid(12_002, "com.example.other")
-        fun callers(debug: Boolean) = Callers(app.packageManager, listOf(known), debug) { name, certificate -> signedAs[name] == certificate.toHexString() }
+        fun callers(debug: Boolean) = Callers(app.packageName, app.packageManager, listOf(known), debug) { name, certificate -> signedAs[name] == certificate.toHexString() }
         val callers = callers(debug = false)
-        callers.check(12_001)
-        callers.check(Process.myUid())
+        assertEquals(listOf(known.packageName, app.packageName), listOf(callers.check(12_001), callers.check(Process.myUid())))
         fails(PluginError.CALLER) { callers.check(12_002) }
         signedAs[known.packageName] = "09"
         fails(PluginError.CALLER) { callers.check(12_001) }

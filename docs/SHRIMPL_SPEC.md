@@ -1563,6 +1563,7 @@ A plugin is an app of its own that does something for Shrimpl, such as opening s
   - The plugin writes down how each site's work ended and keeps it until Shrimpl says that it has heard of it. Work that was cut short
     because the plugin's process ended says so, and isn't taken up again by itself.
   - What Android asks for a site is an activity of the plugin's that Shrimpl opens, since only the app the user sees may open one.
+  - The plugin learns which Shrimpl gave it the work, by its package as Android names it, since both versions can be on the device.
   - Each call has a time limit, and the work, each file and the number of sites have a largest size. What can't be read is an error with a code of its
     own, never a crash. A plugin's texts are cut to a length and one line.
 - R17.5 A plugin answers only a Shrimpl it knows, by package and certificate as Android gives them for the caller, and never by what the caller says.
@@ -1584,6 +1585,8 @@ A plugin is an app of its own that does something for Shrimpl, such as opening s
   one app at a time, and opens what Android asks while a window of Shrimpl's shows.
   - Whether an app is installed, which build it is and who signed it is what the device says, never what the plugin says.
   - A build that outlives Shrimpl's process is found again under the app's ID and its number (R11.13).
+  - A plugin that Android doesn't let install apps ends the build with a text that says so: the setting is the plugin's, not Shrimpl's (R6.3).
+  - After a change on the plugin's page Shrimpl asks it again what it can do, so that a key imported there counts at once.
 - R17.9 Plugins has a page of its own, which opens from an icon in the top bar of Settings, before Backup or restore. The icon has a dot while a plugin
   needs the user's permission, and its name says how many do ("Plugins, 1 needs your permission").
   - It lists the plugins that are part of Shrimpl ("Included with Shrimpl"), which is the APK builder in the standard build and none in Google Play's

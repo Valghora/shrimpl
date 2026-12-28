@@ -118,7 +118,7 @@ class Plugins(
     }
 
     /** The settings of the plugin [packageName], for its page. */
-    fun settings(packageName: String): PluginRows = PluginAppRows(context, link(packageName))
+    fun settings(packageName: String): PluginRows = PluginAppRows(context, link(packageName)) { check(packageName) }
 
     /** The user allows [plugin] what it asks for. Throws [PluginException] when it doesn't answer, or an IOException, and allows nothing then. Leaving the page doesn't stop it. */
     suspend fun allow(plugin: PluginManifest) = withContext(Dispatchers.IO + NonCancellable) {
