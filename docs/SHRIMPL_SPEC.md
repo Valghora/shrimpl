@@ -1583,7 +1583,8 @@ A plugin is an app of its own that does something for Shrimpl, such as opening s
   - The question says what the plugin can do and what it gets, its package, the start and end of its certificate's fingerprint, and which app installed
     it, as far as Android tells. For one that was allowed before, it says what is new.
   - When the user takes it back, its work ends and the names of its sites are forgotten. Its apps stay in the list (R4.6).
-  - Shrimpl looks for plugins when it starts and whenever an app on the device changes, and asks an updated one again what it can do.
+  - Shrimpl looks for plugins when it starts and whenever an app on the device changes, and asks one again what it can do
+    once it was updated, installed again or lost its data. So Fix shows (R11.7) when a signing key went with it.
 - R17.8 A plugin that makes apps builds and installs them as the APK builder does, for the same pages and with the same steps (R3.4). Shrimpl gives it
   one app at a time, and opens what Android asks while a window of Shrimpl's shows.
   - Whether an app is installed, which build it is and who signed it is what the device says, never what the plugin says.

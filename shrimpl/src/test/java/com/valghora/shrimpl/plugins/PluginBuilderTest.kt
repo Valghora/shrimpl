@@ -111,7 +111,7 @@ class PluginBuilderTest {
     private fun builder(packageName: String = app.packageName): PluginBuilder {
         val opener = AllowedPlugin.Opener(makesApps = true, settings = setOf("camera"), localNetwork = false, version = 7, asks = true, signer = null, keyCopied = true)
         val link = PluginLink { connections.incrementAndGet().let { PluginClient(connection()) } }
-        val its = AllowedPlugin(packageName, "cc", "Builder", "1", setOf("open-sites"), opener)
+        val its = AllowedPlugin(packageName, "cc", "Builder", askedAt = 0, setOf("open-sites"), opener)
         return PluginBuilder(app, its.ref, { its }, link, { "site-$it" }, said::add, {}, scope)
     }
 

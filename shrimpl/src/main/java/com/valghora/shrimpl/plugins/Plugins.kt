@@ -88,13 +88,19 @@ class Plugins(
         app.registerActivityLifecycleCallbacks(Screens())
         val changed = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                scope.launch { refresh() }
+                // Without its data it is as new: its signing key is gone, for one.
+                if (intent.action == Intent.ACTION_PACKAGE_DATA_CLEARED) {
+                    scope.launch { check(intent.data?.schemeSpecificPart ?: return@launch) }
+                } else {
+                    scope.launch { refresh() }
+                }
             }
         }
         val packages = IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply {
             addAction(Intent.ACTION_PACKAGE_REPLACED)
             addAction(Intent.ACTION_PACKAGE_CHANGED)
             addAction(Intent.ACTION_PACKAGE_FULLY_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_DATA_CLEARED)
             addDataScheme("package")
         }
         context.registerReceiver(changed, packages, Context.RECEIVER_NOT_EXPORTED)
@@ -106,10 +112,10 @@ class Plugins(
         if (!looked) withContext(Dispatchers.IO) { lock.withLock { if (!looked) look() } }
     }
 
-    /** Looks at what is installed, and at what each allowed plugin says about itself once it was updated. */
+    /** Looks at what is installed, and at what each allowed plugin says about itself once it was updated or installed again. */
     suspend fun refresh() = withContext(Dispatchers.IO) {
         lock.withLock { look() }
-        installed.value.filter { it.state.isUsed && allowed.of(it.packageName)?.versionName != it.manifest.versionName }.forEach { ask(it.manifest) }
+        installed.value.filter { it.state.isUsed && allowed.of(it.packageName)?.askedAt != it.manifest.updatedAt }.forEach { ask(it.manifest) }
     }
 
     /** Asks the allowed plugins, or only [packageName], how they are, so that [installed] tells which of them don't answer. */
@@ -130,7 +136,7 @@ class Plugins(
             before = allowed.of(plugin.packageName)
             val certificate = plugin.certificates.first()
             val sites = before?.takeIf { it.certificate == certificate }?.siteNames.orEmpty()
-            allowed.save(AllowedPlugin(plugin.packageName, certificate, plugin.name, plugin.versionName, plugin.known(), before?.opener, sites))
+            allowed.save(AllowedPlugin(plugin.packageName, certificate, plugin.name, plugin.updatedAt, plugin.known(), before?.opener, sites))
         }
         try {
             says(plugin)
@@ -168,7 +174,7 @@ class Plugins(
 
     private suspend fun says(plugin: PluginManifest) {
         val info = link(plugin.packageName).call { it.about() }
-        allowed.update(plugin.packageName) { it.copy(name = plugin.name, versionName = plugin.versionName) }
+        allowed.update(plugin.packageName) { it.copy(name = plugin.name, askedAt = plugin.updatedAt) }
         heard(plugin.packageName, AllowedPlugin.Opener(info))
     }
 

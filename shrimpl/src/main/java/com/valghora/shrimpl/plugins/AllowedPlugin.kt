@@ -28,7 +28,8 @@ data class AllowedPlugin(
     val packageName: String,
     val certificate: String,
     val name: String,
-    val versionName: String,
+    /** [PluginManifest.updatedAt] when it was last asked about itself: a later one is an update, or the app installed again without what it knew. */
+    val askedAt: Long,
     val abilities: Set<String>,
     val opener: Opener? = null,
     val siteNames: Map<String, String> = emptyMap(),
@@ -134,7 +135,7 @@ internal class AllowedPlugins(context: Context) {
     @Synchronized
     fun stop(packageName: String) {
         val plugin = of(packageName) ?: return
-        save(AllowedPlugin(packageName, plugin.certificate, plugin.name, plugin.versionName, abilities = emptySet(), stopped = true))
+        save(AllowedPlugin(packageName, plugin.certificate, plugin.name, plugin.askedAt, abilities = emptySet(), stopped = true))
     }
 
     /** The plugins that were stopped and aren't [there] any more can ask the user again once they are. */

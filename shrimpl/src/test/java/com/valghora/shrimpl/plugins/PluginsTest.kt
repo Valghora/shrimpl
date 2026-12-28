@@ -1,6 +1,9 @@
 package com.valghora.shrimpl.plugins
 
 import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.BothStores
@@ -31,6 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -43,13 +47,14 @@ import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /** Which plugins Shrimpl uses, and when that ends (docs/SHRIMPL_SPEC.md R17.7). */
 @RunWith(RobolectricTestRunner::class)
 @Category(BothStores::class)
 class PluginsTest {
     companion object {
-        var signer = "aa"
+        var signer: String? = "aa"
 
         /** What the plugin does with its work. */
         var work: suspend (SiteJob) -> Unit = {}
@@ -189,7 +194,7 @@ class PluginsTest {
         refresh()
         assertEquals(0 to 0, calls to newKeys)
         signer = "cc"
-        device = listOf(first.copy(versionName = "2", abilities = listOf(sites, more)))
+        device = listOf(first.copy(versionName = "2", updatedAt = 1, abilities = listOf(sites, more)))
         refresh()
         assertEquals(1, newKeys)
         runBlocking { plugins.settings("org.example").press("dd") }
@@ -198,9 +203,31 @@ class PluginsTest {
     }
 
     /** The user's answer about something new is about all of it, so until then nothing of it is used. */
+    /** The same version again is another app: what it knew, its key above all, is gone. So it is once the user clears its storage. */
+    @Test
+    fun oneThatIsInstalledAgainIsAskedAgain() {
+        runBlocking { plugins.allow(first) }
+        device = emptyList()
+        refresh()
+        signer = null
+        device = listOf(first.copy(updatedAt = 1))
+        refresh()
+        assertEquals("the key it had still counts", null, backends.plugins.single().key?.fingerprint())
+        assertEquals(1, newKeys)
+        calls = 0
+        refresh()
+        assertEquals("it is asked each time", 0, calls)
+
+        plugins.start(TestApps.app)
+        signer = "bb"
+        TestApps.app.sendBroadcast(Intent(Intent.ACTION_PACKAGE_DATA_CLEARED, Uri.parse("package:org.example")))
+        shadowOf(Looper.getMainLooper()).idle()
+        runBlocking { withTimeout(10.seconds) { while (newKeys < 2) delay(10) } }
+    }
+
     @Test
     fun askingForMoreWaitsForTheUser() {
-        val allowed = AllowedPlugin("org.example", "aa".repeat(32), "Example", "1", emptySet())
+        val allowed = AllowedPlugin("org.example", "aa".repeat(32), "Example", askedAt = 0, emptySet())
         assertEquals(PluginState.ASKS_FOR_MORE, PluginState.of(first, allowed) { true })
         assertEquals("what Shrimpl doesn't know isn't asked for", PluginState.ALLOWED, PluginState.of(first.copy(abilities = listOf(sites, more)), allowed.copy(abilities = setOf("open-sites"))) { true })
         assertEquals("the key comes first", PluginState.OTHER_KEY, PluginState.of(first.copy(api = 2), allowed) { false })
@@ -238,7 +265,7 @@ class PluginsTest {
     @Test
     fun siteNamesEndWithThePermission() {
         val store = AllowedPlugins(TestApps.app)
-        fun allow(name: String) = store.save(AllowedPlugin(name, "aa", name, "1", setOf("open-sites")))
+        fun allow(name: String) = store.save(AllowedPlugin(name, "aa", name, askedAt = 0, setOf("open-sites")))
         allow("a")
         allow("b")
         val name = store.siteName("a", "mail")

@@ -33,6 +33,8 @@ data class PluginManifest(
     val api: Int,
     val abilities: List<Offered>,
     val uid: Int,
+    /** When it was installed or last updated, in milliseconds since 1970. */
+    val updatedAt: Long = 0,
 ) {
     val packageName: String get() = service.packageName
 
@@ -57,7 +59,7 @@ data class PluginManifest(
                 val (api, abilities) = parse(parser)
                 PluginManifest(
                     ComponentName(service.packageName, service.name), shown(service.applicationInfo.loadLabel(packages).toString()), info.versionName.orEmpty(),
-                    certificates, api, abilities, service.applicationInfo.uid,
+                    certificates, api, abilities, service.applicationInfo.uid, info.lastUpdateTime,
                 )
             }?.takeIf { it.certificates.isNotEmpty() }
         } catch (_: PackageManager.NameNotFoundException) {
