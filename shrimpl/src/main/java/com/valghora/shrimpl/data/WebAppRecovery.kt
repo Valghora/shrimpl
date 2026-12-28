@@ -67,8 +67,8 @@ class WebAppRecovery(
     }
 
     /**
-     * Gives the apps in the list whose backend isn't there to the one that has taken its place (R17.10): the included one that does the same, the plugin of that name, which the user
-     * has allowed with another key since, or whatever signs with the key that signed them.
+     * Gives the apps in the list whose backend isn't there to the one that has taken its place (R17.10): the included one that does
+     * the same, the plugin of that name, which the user has allowed with another key since, or whatever signs with the key that signed them.
      */
     suspend fun adopt() = withContext(Dispatchers.IO) {
         store.records.value.filter { !backends.has(it.backend) }.forEach { record ->

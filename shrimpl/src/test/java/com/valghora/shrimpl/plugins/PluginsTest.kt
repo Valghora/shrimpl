@@ -120,6 +120,32 @@ class PluginsTest {
         assertEquals(1 to 0, backends.plugins.size to calls)
     }
 
+    /** Shrimpl's process can end before the plugin has answered: the next one asks it, or it would be allowed and do nothing. */
+    @Test
+    fun oneThatHadNoTimeToAnswerIsAskedAgain() {
+        var next = -1
+        whileConnecting = {
+            whileConnecting = {}
+            runBlocking { plugins().refresh() }
+            next = backends.plugins.size
+        }
+        runBlocking { plugins.allow(first) }
+        assertEquals(1, next)
+    }
+
+    /** One that didn't answer, and was stopped for that, has answered once it is allowed again. */
+    @Test
+    fun allowingItAgainForgetsThatItWasSilent() {
+        runBlocking { plugins.allow(first) }
+        answers = false
+        runBlocking { plugins.check() }
+        assertEquals(listOf(true), plugins.installed.value.map { it.silent })
+        runBlocking { plugins.disallow("org.example") }
+        answers = true
+        runBlocking { plugins.allow(first) }
+        assertEquals(listOf(false), plugins.installed.value.map { it.silent })
+    }
+
     /** One that doesn't answer, or was replaced while the question was open, isn't allowed. */
     @Test
     fun allowingItCanFail() {

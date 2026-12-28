@@ -28,8 +28,11 @@ data class AllowedPlugin(
     val packageName: String,
     val certificate: String,
     val name: String,
-    /** [PluginManifest.updatedAt] when it was last asked about itself: a later one is an update, or the app installed again without what it knew. */
-    val askedAt: Long,
+    /**
+     * [PluginManifest.updatedAt] when it last answered what it can do: a later one is an update, or the app installed again without what it knew.
+     * Null until its first answer since the user allowed it, so that it is asked again if Shrimpl's process ends before that.
+     */
+    val askedAt: Long?,
     val abilities: Set<String>,
     val opener: Opener? = null,
     val siteNames: Map<String, String> = emptyMap(),

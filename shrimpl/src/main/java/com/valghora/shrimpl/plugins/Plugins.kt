@@ -136,10 +136,11 @@ class Plugins(
             before = allowed.of(plugin.packageName)
             val certificate = plugin.certificates.first()
             val sites = before?.takeIf { it.certificate == certificate }?.siteNames.orEmpty()
-            allowed.save(AllowedPlugin(plugin.packageName, certificate, plugin.name, plugin.updatedAt, plugin.known(), before?.opener, sites))
+            allowed.save(AllowedPlugin(plugin.packageName, certificate, plugin.name, askedAt = null, plugin.known(), before?.opener, sites))
         }
         try {
             says(plugin)
+            lock.withLock { silent -= plugin.packageName }
         } catch (e: PluginException) {
             lock.withLock { before?.let(allowed::save) ?: allowed.remove(plugin.packageName) }
             throw e

@@ -1579,7 +1579,7 @@ A plugin is an app of its own that does something for Shrimpl, such as opening s
   - A change is asked for once: when the plugin goes in the middle of it, Shrimpl says so and doesn't try it again.
   - A plugin's own page opens only when it is an activity of that plugin's.
 - R17.7 Shrimpl calls no plugin before the user has allowed it. What is allowed is the plugin with the certificate it had then, for the abilities it
-  asked for then.
+  asked for then. One that had no time to answer before Shrimpl's process ended is asked again at the next start.
   - Another app under its name isn't the plugin, and isn't called: Shrimpl looks before and after it connects. One that wants to do more isn't used either, until the user allows that too.
   - The question says what the plugin can do and what it gets, its package, the start and end of its certificate's fingerprint, and which app installed
     it, as far as Android tells. For one that was allowed before, it says what is new.
