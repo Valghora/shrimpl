@@ -1,0 +1,120 @@
+# Architecture
+
+How the parts fit together, for a first look. What each part must do is in `docs/SHRIMPL_SPEC.md` (IDs such as R4.6) and
+`docs/TEMPLATE_SPEC.md` (T1.4), which win where this page differs. A change to the modules, to who may use whom, or to where data is
+kept updates this page in the same commit.
+
+## In short
+
+Shrimpl turns a website into an Android app, on the device itself. It holds a finished but empty web app, the template. To build an app it copies the template, puts in the site's settings and icon, signs the copy with the user's own key and asks Android to install it. No server of ours takes part.
+
+An installed web app is an app of its own. It runs without Shrimpl and only asks it for changed settings and ad blocking lists.
+
+## How the parts fit together
+
+```mermaid
+flowchart LR
+  subgraph S["Shrimpl, the manager (:shrimpl)"]
+    direction TB
+    UI["<b>Pages</b><br/>My Apps, Create, Edit, Backup, Settings"]
+    DISC["<b>SiteDiscovery</b><br/>reads a site: name, icon, colors"]
+    BC["<b>BuildController</b><br/>runs builds and shows how they go"]
+    DATA["<b>Data on the device</b><br/>records, builds under way, settings, block lists"]
+    PROV["<b>AppOptionsProvider</b><br/>answers installed web apps"]
+    UI --> DISC
+    UI --> BC
+    DISC ~~~ DATA
+    BC --> DATA
+    DATA --- PROV
+  end
+  BI{{"<b>Backend interface</b>"}}
+  subgraph B["What makes web apps work"]
+    direction TB
+    AB["<b>APK builder</b> (:apk-builder, :core-apk)<br/>standard version only<br/>template, signing key, installers"]
+    SW["<b>Planned, phase 3b</b><br/>windows inside Shrimpl"]
+    PL["<b>Planned, phase 4a</b><br/>plugin apps"]
+    AB ~~~ SW ~~~ PL
+  end
+  subgraph W["Each installed web app"]
+    direction TB
+    T["<b>Template</b> (:template)<br/>one site, one app"]
+    R["<b>Web app library</b> (:webapp-runtime)<br/>window, WebView, Quick Settings,<br/>ad blocking, files"]
+    T --> R
+  end
+  BC --> BI
+  BI --> AB
+  BI -.-> SW
+  BI -.-> PL
+  AB ==>|"builds, signs, installs"| T
+  PROV <-->|"changed settings, block lists"| R
+  classDef planned stroke-dasharray:5 5
+  class SW,PL planned
+```
+
+Thin arrows mean "uses". The thick one is what makes a web app. Dashed parts aren't built. Three things are left out to keep it readable: the pages also read the data directly, all parts use the shared rules in `:core`, and the planned windows will use the web app library too.
+
+## Modules
+
+| Module | What it is | Depends on |
+|---|---|---|
+| `:core` | The rules, as plain Kotlin that knows nothing of Android: the settings of a web app, records, backups, discovery, ad blocking, icons, zoom and layout. At least 95 % of its lines are tested. | nothing of ours |
+| `:core-apk` | Makes an APK from the template: rewrites the manifest, swaps settings and icons, signs, verifies. Plain Kotlin too, with the same test coverage. | `:core` |
+| `:apk-builder` | The APK builder as an Android library. It holds the template and the signing key, and installs and uninstalls through Android. It knows nothing of Shrimpl, so the planned plugin app can use the same code. | `:core`, `:core-apk` |
+| `:webapp-runtime` | The window of a web app: the WebView, messages, Quick Settings, downloads, files and permissions. It can show several sites in one app and keeps them apart. | `:core` |
+| `:template` | The empty web app: a thin shell around `:webapp-runtime`. It has no native code and names no site. | `:webapp-runtime` |
+| `:shrimpl` | The manager the user sees, in two versions. | `:core`, and `:apk-builder` in the standard version |
+
+## The two versions of Shrimpl
+
+Both come from one branch and share almost all code. Each has a `Store` object that says what its version adds.
+
+| | Standard (GitHub, Obtainium, F-Droid) | Google Play |
+|---|---|---|
+| App ID | `com.valghora.shrimpl` | `com.valghora.shrimpl.play` |
+| APK builder, signing key and install methods | Yes | No |
+| Shrimpl's own updates | Yes | No, Google Play updates it |
+| Brand icons and search on the home network | Yes | No |
+
+The Play version isn't published. It can't make web apps until phase 3b.
+
+## What happens when
+
+**Creating a web app (standard)**
+1. `SiteDiscovery` loads the page and its manifest, then opens it in a hidden WebView. The rules in `:core` turn what it found into a name, icon, colors and settings.
+2. The user changes what they like and selects Create.
+3. `BuildController` writes the build down in `WorkLog`, so that it survives if Android ends Shrimpl, and gives it to the backend.
+4. The APK builder patches the template, signs it with the user's key and checks the result.
+5. Android, Shizuku or Root installs it.
+6. `WebAppStore` saves the app's record.
+
+**Changing a setting**
+- Settings that need no rebuild, such as dark mode or ad blocking, are saved in the record. The web app asks for them each time its window comes into use.
+- The others, such as the name, icon and permissions, are part of the APK. They need a rebuild.
+- A change made in the web app's Quick Settings applies there at once and is sent back to the record.
+
+**After Shrimpl was reinstalled:** its records are gone, but each web app carries its own settings. Shrimpl reads them back from the installed apps.
+
+## Where things are kept
+
+| What | Where |
+|---|---|
+| A record for each web app, with its images | Shrimpl's private files, `webapps/<app ID>/` |
+| Block lists | Shrimpl's private files, `adblock/` |
+| Builds under way | Storage that is never backed up, `work/` |
+| The signing key | An encrypted file in storage that is never backed up. The key to its password stays in the Android Keystore. |
+| Cookies and sign-ins of a site | In that web app alone, never in Shrimpl |
+
+## Boundaries that must hold
+
+- **Pages don't know the builder.** They reach it only through the `Backend` interface (R4.6). `scripts/check_rules.sh` checks this.
+- **The Play version holds nothing of the builder.** `scripts/check_play_bundle.py` checks the finished release (R12.8).
+- **`:core` and `:core-apk` never use Android** (R4.2).
+- **The template has no native code** and runs on both processor types (R0).
+- **A web app gets answers only about itself.** `AppOptionsProvider` checks its package and signature (R11.9).
+- **Sites that share an app don't share data.** Each has its own WebView profile (T1.4).
+
+## What the plugin plan changes
+
+- **3b:** web apps can also open in Shrimpl's own windows, without an APK, in both versions. This is a second backend next to the APK builder.
+- **4a:** a plugin is a separate app that Shrimpl talks to through the same kind of interface. The first is the APK builder for the Play version. No plugin code runs inside Shrimpl.
+- **Later:** plugins that work alongside one site, and possibly one that shows sites with Firefox's engine.
