@@ -11,6 +11,8 @@ import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.records.AppBackup
+import com.valghora.shrimpl.core.records.IconOptions
+import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.SettingsBackup
@@ -18,6 +20,7 @@ import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.sign
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
@@ -124,6 +127,33 @@ class BackupViewModelTest {
         assertEquals(TestApps.string(R.string.backup_restore_stopped, 1, 2), messageText())
         assertEquals(DarkMode.DARK, record("example").profile.darkMode)
         assertEquals(TestApps.squoosh, record("squoosh"))
+    }
+
+    /** An app in a window of Shrimpl's (R16) is listed though nothing is installed, and has its settings at once. */
+    @Test
+    fun anAppInAWindowIsBackedUpWithItsIconAndRestored() {
+        val picture = IconRecord.image(maskable = true, origin = "Photo", file = IconOptions.CUSTOM_IMAGE)
+        // The letter is what the list draws: Robolectric can't decode a picture without its native graphics.
+        val icons = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('N'), custom = picture)
+        val notes = TestApps.example.copy(profile = TestApps.example.profile.copy(name = "Notes", appId = "notes"), icons = icons)
+        runBlocking { app.container.store.save(TestApps.window(notes), mapOf(IconOptions.CUSTOM_IMAGE to byteArrayOf(1, 2))) }
+        val written = ByteArrayOutputStream()
+        shadowOf(app.contentResolver).registerOutputStream(file, written)
+        model.open(restore = false, BackupOf.APPS)
+        await("the list") { model.steps.value.lastOrNull() is BackupStep.Apps }
+        model.select(setOf("notes"))
+        model.save(file)
+        await("the message") { model.messages.current != null }
+        val saved = (SettingsBackup.read(written.toString()) as SettingsBackup.Result.Read).apps.single()
+        assertEquals(true to icons, saved.window to saved.icon?.icons)
+        assertEquals("AQI=", saved.icon?.pictures?.get(IconOptions.CUSTOM_IMAGE))
+
+        val changed = SettingsBackup.write(listOf(saved.copy(rebuild = saved.rebuild.copy(allowCamera = true))))
+        shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(changed.toByteArray()) }
+        restoreBoth()
+        model.restore(rebuild = true)
+        await("the restore") { record("notes").profile.allowCamera }
+        assertNull("there is nothing to build", record("notes").waiting)
     }
 
     /** R11.7: an app signed with another key can only be fixed, so the rebuild leaves it out and says so. */

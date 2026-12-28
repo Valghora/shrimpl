@@ -52,7 +52,7 @@ class ClosedWindowsNotification(private val context: Context) {
         fun namesOf(context: Context, apps: List<WebAppRecord>): String {
             val names = apps.map { it.profile.name }
             val more = names.size - NAMED
-            val parts = if (more > 1) names.take(NAMED) + context.getString(R.string.closed_more, more) else names
+            val parts = if (more > 1) names.take(NAMED) + context.resources.getQuantityString(R.plurals.closed_more, more, more) else names
             return ListFormatter.getInstance(context.resources.configuration.locales[0]).format(parts)
         }
     }

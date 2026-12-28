@@ -60,11 +60,13 @@ class WindowHost(private val context: Context, private val address: SiteAddress,
 
     override fun permissionSettings() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
 
+    /** R16.7: Android would open the network to every site at once. */
+    override val opensLocalNetwork = false
+
     override fun mayUse(permission: String): Boolean = when (permission) {
         Manifest.permission.POST_NOTIFICATIONS -> true
         // R12.8: Google Play's build declares these, as it can't install an app with permissions of its own.
         Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO, Manifest.permission.ACCESS_COARSE_LOCATION -> Store.sitePermissions
-        // Above all a home network, which Android would open to every site at once (R16.7).
         else -> false
     }
 

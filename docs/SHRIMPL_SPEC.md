@@ -1061,7 +1061,10 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - **The file** is JSON (`SettingsBackup`): a format
     name, a version, and Shrimpl's settings, or for each app its ID and its settings, those that
     apply at once and those that need a rebuild. The changes waiting for a rebuild are in it as if
-    they were made, unless they make no valid app (R4.2). The icon and the page zoom are not, nor is
+    they were made, unless they make no valid app (R4.2). So are the app's icon options with their colors and pictures
+    (`IconBackup`), and whether it opens in a window of Shrimpl's (R16): they are for adding the app where it is missing,
+    which no restore does yet, and an app on the device keeps its own. A large picture is compressed, and where a file would get longer than
+    8 MB, the websites' pictures are left out, then the user's. The page zoom isn't in it, nor is
     anything of the site's, such as sign-ins. It is called "App settings", or "Shrimpl settings" for
     Shrimpl's own, the date and ".json". Android's file picker chooses where it goes and which one
     is read, so Shrimpl needs no storage permission.
@@ -1071,16 +1074,17 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     is, as does one with a choice this version doesn't know.
   - One file picker opens at a time. With no app to pick files with, a message says "No app can
     pick files".
-  - **Backup** lists the installed apps, with their icons, under Select all; all are selected at first.
+  - **Backup** lists the installed apps and those in a window of Shrimpl's, with their icons, under Select all; all are selected at first.
     Cancel and Backup with the number selected, off at none, float under the list. Then the file picker
     opens, and a message (R1.7) says how many apps were backed up.
-  - **Restore** opens the file picker first, then lists the installed apps the file has valid settings for,
+  - **Restore** opens the file picker first, then lists those of the same apps the file has valid settings for,
     with Cancel and Next. With none it says so, and has Close.
     - "Restore 4 apps" has two rows: Import ("If needed, rebuild later in My Apps") and Rebuild
       ("Apps will automatically be rebuilt if needed").
     - Import saves each app's live settings to its record, which the app takes the next time it asks (R11.10), and
       keeps the rest there as changes that wait for a rebuild, in place of any that waited. My Apps then offers to rebuild
       the app (R2.2), and its next build has them, whatever it is for. They wait no more once a build with them is installed.
+    - An app in a window of Shrimpl's (R16) has all of them at once, as it has no build to wait for.
     - Rebuild does the same, then rebuilds the apps that need it, as Update all does (R2.4). It asks
       first, "Rebuild 4 apps?": "Open apps close while they are rebuilt. Save your work in them
       first." and, with the System method (R6.2), "Android asks you to allow each update." When none

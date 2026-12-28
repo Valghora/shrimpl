@@ -31,7 +31,7 @@ flowchart LR
   subgraph B["What makes web apps work"]
     direction TB
     AB["<b>APK builder</b> (:apk-builder, :core-apk)<br/>standard version only<br/>template, signing key, installers"]
-    SW["<b>Planned, phase 3b</b><br/>windows inside Shrimpl"]
+    SW["<b>Shrimpl's own windows</b> (:sites process)<br/>nothing is installed"]
     PL["<b>Planned, phase 4a</b><br/>plugin apps"]
     AB ~~~ SW ~~~ PL
   end
@@ -43,15 +43,16 @@ flowchart LR
   end
   BC --> BI
   BI --> AB
-  BI -.-> SW
+  BI --> SW
   BI -.-> PL
   AB ==>|"builds, signs, installs"| T
   PROV <-->|"changed settings, block lists"| R
+  SW ==>|"opens a site with"| R
   classDef planned stroke-dasharray:5 5
-  class SW,PL planned
+  class PL planned
 ```
 
-Thin arrows mean "uses". The thick one is what makes a web app. Dashed parts aren't built. Three things are left out to keep it readable: the pages also read the data directly, all parts use the shared rules in `:core`, and the planned windows will use the web app library too.
+Thin arrows mean "uses". The thick one is what makes a web app. Dashed parts aren't built. Two things are left out to keep it readable: the pages also read the data directly, and all parts use the shared rules in `:core`.
 
 ## Modules
 
@@ -75,7 +76,7 @@ Both come from one branch and share almost all code. Each has a `Store` object t
 | Shrimpl's own updates | Yes | No, Google Play updates it |
 | Brand icons and search on the home network | Yes | No |
 
-The Play version isn't published. It can't make web apps until phase 3b.
+The Play version isn't published. Its web apps open in windows of Shrimpl's own.
 
 ## What happens when
 
@@ -92,6 +93,11 @@ The Play version isn't published. It can't make web apps until phase 3b.
 - The others, such as the name, icon and permissions, are part of the APK. They need a rebuild.
 - A change made in the web app's Quick Settings applies there at once and is sent back to the record.
 
+**A web app in a window of Shrimpl's (both versions)**
+- Nothing is built or installed. The record names the backend and a random key, under which the site's data is kept.
+- All these windows run in one process of their own, `:sites`, so that a site that crashes leaves Shrimpl and its builds alone. That process reads records. Only Shrimpl's main process writes them.
+- When that process ends with windows open, Shrimpl offers to open them again.
+
 **After Shrimpl was reinstalled:** its records are gone, but each web app carries its own settings. Shrimpl reads them back from the installed apps.
 
 ## Where things are kept
@@ -102,7 +108,9 @@ The Play version isn't published. It can't make web apps until phase 3b.
 | Block lists | Shrimpl's private files, `adblock/` |
 | Builds under way | Storage that is never backed up, `work/` |
 | The signing key | An encrypted file in storage that is never backed up. The key to its password stays in the Android Keystore. |
-| Cookies and sign-ins of a site | In that web app alone, never in Shrimpl |
+| Cookies and sign-ins of an installed web app | In that app alone, never in Shrimpl |
+| Cookies and sign-ins of a site in a window of Shrimpl's | A WebView profile of its own in Shrimpl, named by the app's key |
+| Which windows were open | Storage that is never backed up, `open-windows/` |
 
 ## Boundaries that must hold
 
@@ -115,6 +123,6 @@ The Play version isn't published. It can't make web apps until phase 3b.
 
 ## What the plugin plan changes
 
-- **3b:** web apps can also open in Shrimpl's own windows, without an APK, in both versions. This is a second backend next to the APK builder.
+- **3b, under way:** web apps in Shrimpl's own windows, in both versions. What is missing: a restore that adds apps, and taking over apps that another Shrimpl built.
 - **4a:** a plugin is a separate app that Shrimpl talks to through the same kind of interface. The first is the APK builder for the Play version. No plugin code runs inside Shrimpl.
 - **Later:** plugins that work alongside one site, and possibly one that shows sites with Firefox's engine.

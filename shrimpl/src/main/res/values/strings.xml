@@ -107,7 +107,10 @@
     <string name="closed_again">%1$s closed unexpectedly again. Open them one at a time to find the one that causes this.</string>
     <string name="closed_again_one">%1$s closed unexpectedly again</string>
     <string name="closed_for_update">%1$s closed for an update</string>
-    <string name="closed_more">%1$d more</string>
+    <plurals name="closed_more">
+        <item quantity="one">%1$d more</item>
+        <item quantity="other">%1$d more</item>
+    </plurals>
     <string name="action_reopen">Reopen</string>
     <!-- What a shortcut says when it is selected and what it opened is gone (R16.8). -->
     <string name="shortcut_removed">%1$s was removed from Shrimpl</string>

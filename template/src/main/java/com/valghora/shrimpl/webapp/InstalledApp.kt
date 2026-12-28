@@ -47,6 +47,8 @@ class InstalledApp(private val context: Context, appId: String, private val buil
 
     override fun mayUse(permission: String): Boolean = true
 
+    override val opensLocalNetwork = true
+
     override fun share(file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}$FILE_PROVIDER_SUFFIX", file)
 
     override fun sign(notification: NotificationCompat.Builder) {

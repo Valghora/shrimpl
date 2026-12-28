@@ -18,6 +18,8 @@ import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.restoreShrimpl
 import com.valghora.shrimpl.data.shrimplBackup
+import com.valghora.shrimpl.icons.IconImages
+import com.valghora.shrimpl.icons.RecordIcon
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.BuildState
@@ -257,12 +259,13 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
         reading?.cancel()
         reading = viewModelScope.launch {
             val onlyOne = of == BackupOf.THIS_APP
+            // The saved state is for the main thread alone.
+            val page = fromPage
             val (found, otherKey) = withContext(Dispatchers.IO) {
                 val records = container.store.records.value
-                    .filter { record -> !onlyOne || record.appId == fromPage }
+                    .filter { record -> !onlyOne || record.appId == page }
                     .filter { record -> from == null || from.of(record.appId)?.planFor(record.profile) != null }
-                val apps = records.mapNotNull { record -> container.installedApp(record.packageName)?.let { BackupStep.App(record.appId, record.profile.name, it.icon) } }
-                apps to if (from == null) emptySet() else signedWithOtherKey(records)
+                onDevice(records) to if (from == null) emptySet() else signedWithOtherKey(records)
             }
             if (onlyOne && found.isEmpty()) return@launch fail(R.string.backup_other_app)
             backup = from
@@ -275,6 +278,14 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
             }
         }
     }
+
+    /** Those of [records] whose app is on the device, as the list shows them. */
+    private fun onDevice(records: List<WebAppRecord>): List<BackupStep.App> =
+        records.mapNotNull { record -> iconOnDevice(record)?.let { BackupStep.App(record.appId, record.profile.name, it) } }
+
+    /** The icon of [record]'s app as the list shows it, or null when it is neither installed nor in a window of Shrimpl's (R16). */
+    private fun iconOnDevice(record: WebAppRecord): Bitmap? =
+        if (record.windowKey == null) container.installedApp(record.packageName)?.icon else RecordIcon(record) { container.store.image(record.appId, it) }.round(LIST_ICON_PX)
 
     /** Those of [records] signed with another key; none while the key can't be read (R5.2). Off the main thread. */
     private fun signedWithOtherKey(records: List<WebAppRecord>): Set<String> {
@@ -349,13 +360,23 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
         close()
         viewModelScope.launch {
             val written = withContext(Dispatchers.IO) {
-                val text = shrimpl?.let(SettingsBackup::write) ?: SettingsBackup.write(records.map(WebAppRecord::backup))
+                val text = shrimpl?.let(SettingsBackup::write) ?: SettingsBackup.write(records.map(::backedUp))
                 withFile("write") { files.openOutputStream(file, "wt")?.use { it.write(text.encodeToByteArray()) } } != null
             }
             if (!written) return@launch fail(R.string.backup_not_saved)
             messages.show(AppMessage(Tone.SUCCESS) {
                 if (shrimpl != null) it.getString(R.string.backup_shrimpl_saved) else it.getQuantityString(R.plurals.backup_saved, records.size, records.size)
             })
+        }
+    }
+
+    /** What the file says of [record]'s app, its icon included. */
+    private fun backedUp(record: WebAppRecord): AppBackup = record.backup { image ->
+        try {
+            IconImages.forBackup(container.store.image(record.appId, image))
+        } catch (e: IOException) {
+            Log.w(TAG, "The icon of ${record.appId} is left out of the backup: ${e.message}")
+            null
         }
     }
 
@@ -402,6 +423,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
                 messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.backup_restore_stopped, records.size, chosen.size) })
                 return@launch
             }
+            records.filter { it.windowKey != null }.forEach(container.windowApps::changed)
             val (fix, ready) = records.filter { it.waiting != null }.partition { it.appId in otherKey }
             if (rebuild && ready.isNotEmpty()) {
                 build.startAll(ready.map { BuildOrder.again(it) })
@@ -436,6 +458,9 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
 
     private companion object {
         const val TAG = "Shrimpl"
+
+        /** 32 dp at the highest density there is. */
+        const val LIST_ICON_PX = 128
         const val KEY_RESTORE = "backup_restore"
         const val KEY_APP = "backup_app"
         const val KEY_OF = "backup_of"

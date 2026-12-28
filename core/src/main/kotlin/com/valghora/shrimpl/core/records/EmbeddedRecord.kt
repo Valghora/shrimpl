@@ -20,6 +20,9 @@ object EmbeddedRecord {
     /** The largest entry [recover] reads; the APK is another app's, so its sizes aren't trusted. */
     const val MAX_ENTRY_BYTES = 4 * 1024 * 1024
 
+    /** More than a package name and a fingerprint take. */
+    private const val MAX_BUILDER_BYTES = 4096
+
     /** Marks the icon of an app recovered from its drawn layers (one built before icons.json). */
     const val DRAWN_ORIGIN = "Installed app"
 
@@ -33,6 +36,11 @@ object EmbeddedRecord {
     fun entries(icons: IconOptions, image: (String) -> ByteArray): Map<String, ByteArray> =
         mapOf(ICONS to json.encodeToString(IconOptions.serializer(), icons).toByteArray()) +
             icons.imageFiles.associate { WebAppApk.DIRECTORY + it to image(it) }
+
+    /** The Shrimpl that built [apk] last; null for an app from before they named it (docs/TEMPLATE_SPEC.md T5.9), or one that names none. */
+    fun builder(apk: ZipFile): BuilderIdentity? = apk.getEntry(BuilderIdentity.ASSET)?.let { entry ->
+        apk.getInputStream(entry).use { it.readNBytes(MAX_BUILDER_BYTES) }.decodeToString().let(BuilderIdentity::decode)
+    }
 
     /** What Android says about the installed package. */
     data class Installed(

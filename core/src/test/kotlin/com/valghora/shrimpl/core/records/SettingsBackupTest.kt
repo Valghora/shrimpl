@@ -4,6 +4,7 @@ import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.discovery.Discovery
 import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.WindowSize
@@ -148,9 +149,76 @@ class SettingsBackupTest {
     /** Shrimpl's own backup has what waits in the app, unless that makes no valid app. */
     @Test
     fun aRecordsBackupHasTheChangesThatWait() {
-        assertEquals(AppBackup.of(built), record.backup())
-        assertEquals("Waiting", record.copy(waiting = RebuildChanges(name = "Waiting")).backup().rebuild.name)
-        assertEquals("Example", record.copy(waiting = RebuildChanges(name = "")).backup().rebuild.name)
+        fun WebAppRecord.saved() = backup { null }
+        assertEquals(AppBackup.of(built).copy(icon = IconBackup(record.iconOptions, built.iconBackground, built.iconForeground)), record.saved())
+        assertEquals("Waiting", record.copy(waiting = RebuildChanges(name = "Waiting")).saved().rebuild.name)
+        assertEquals("Example", record.copy(waiting = RebuildChanges(name = "")).saved().rebuild.name)
+    }
+
+    /** R16: there is no build that could make the change later. */
+    @Test
+    fun aRestoreChangesAnAppInAWindowAtOnce() {
+        val window = record.inWindow(built, record.iconOptions, key = "key", now = 0L)
+        assertTrue(window.backup { null }.window)
+        val restored = requireNotNull(window.restored(AppBackup.of(changed)))
+        assertEquals(changed, restored.profile)
+        assertNull(restored.waiting)
+    }
+
+    // ----- Apps that aren't on the device -----
+
+    private val glyph = IconRecord.glyph("""<svg viewBox="0 0 24 24"><path d="M1 1h2v2H1z"/></svg>""".toByteArray(), "simple-icons")
+    private val custom = IconRecord.image(maskable = true, origin = "Photo", file = IconOptions.CUSTOM_IMAGE)
+    private val site = IconRecord.image(maskable = false, origin = "web manifest icon", file = IconOptions.WEBSITE_IMAGE)
+
+    @Test
+    fun anAppComesBackWithItsSettingsAndIcon() {
+        val pictures = mapOf(IconOptions.CUSTOM_IMAGE to byteArrayOf(1, 2, 3), IconOptions.WEBSITE_IMAGE to byteArrayOf(4))
+        val full = record.copy(profile = changed, icons = IconOptions(IconOptions.Option.CUSTOM, glyph, site, custom))
+        val file = requireNotNull(read(SettingsBackup.write(listOf(full.backup(pictures::get)))).of("example"))
+        assertEquals(changed, file.newApp())
+        val icon = requireNotNull(file.icon).restored("Example", brands = true) { it + 9 }
+        assertEquals(full.iconOptions, icon.icons)
+        assertEquals("as the device drew them", mapOf(IconOptions.CUSTOM_IMAGE to listOf<Byte>(1, 2, 3, 9), IconOptions.WEBSITE_IMAGE to listOf<Byte>(4, 9)), icon.images.mapValues { it.value.toList() })
+        assertNull("from before backups had icons", AppBackup.of(changed).icon)
+        assertEquals("such a one takes the default color", changed.copy(iconBackground = Discovery.DEFAULT_BRAND), AppBackup.of(changed).newApp())
+    }
+
+    /** A file comes from anywhere, and the Google Play build has no brand icons (R12.8). */
+    @Test
+    fun anIconThatCantBeUsedGivesWayToTheWebsites() {
+        val letter = IconRecord.letter('E')
+        fun restored(options: IconOptions, pictures: Map<String, String> = emptyMap(), brands: Boolean = true) =
+            IconBackup(options, "#112233", pictures = pictures).restored("Example", brands) { it.takeIf { bytes -> bytes.isNotEmpty() } }
+        val brand = IconOptions(IconOptions.Option.BRAND, brand = glyph, website = letter)
+        assertEquals(brand, restored(brand).icons)
+        assertEquals(IconOptions(IconOptions.Option.WEBSITE, website = letter), restored(brand, brands = false).icons)
+        assertEquals(letter, restored(brand.copy(brand = glyph.copy(svg = "<svg/>"))).icons.icon)
+        val own = IconOptions(IconOptions.Option.CUSTOM, website = letter.copy(letter = null), custom = custom)
+        listOf(emptyMap(), mapOf(IconOptions.CUSTOM_IMAGE to "%"), mapOf(IconOptions.CUSTOM_IMAGE to "")).forEach {
+            assertEquals(it.toString(), IconOptions(IconOptions.Option.WEBSITE, website = letter), restored(own, it).icons)
+        }
+        val elsewhere = restored(own.copy(custom = custom.copy(image = "../record.json")), mapOf("../record.json" to "AQ=="))
+        assertEquals("a file's name isn't used", setOf(IconOptions.CUSTOM_IMAGE), elsewhere.images.keys)
+    }
+
+    @Test
+    fun anAppWithoutWhatItNeedsIsntAdded() {
+        assertNull("no address", AppBackup("example", rebuild = RebuildChanges(name = "Example")).newApp())
+        assertNull("an ID that is a path", AppBackup.of(built.copy(appId = "../a")).newApp())
+    }
+
+    /** What is written can be read: pictures go before settings do. */
+    @Test
+    fun aBackupStaysShortEnoughToRead() {
+        fun written(size: Int): IconBackup? {
+            val full = record.copy(icons = IconOptions(IconOptions.Option.CUSTOM, website = site, custom = custom))
+            return read(SettingsBackup.write(listOf(full.backup { ByteArray(size) }))).apps.single().icon
+        }
+        val megabyte = 1024 * 1024
+        assertEquals(setOf(IconOptions.WEBSITE_IMAGE, IconOptions.CUSTOM_IMAGE), written(megabyte)?.pictures?.keys)
+        assertEquals(setOf(IconOptions.CUSTOM_IMAGE), written(4 * megabyte)?.pictures?.keys)
+        assertEquals(emptySet<String>(), written(8 * megabyte)?.pictures?.keys)
     }
 
     @Test

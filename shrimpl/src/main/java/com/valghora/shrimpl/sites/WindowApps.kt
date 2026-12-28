@@ -71,6 +71,11 @@ class WindowApps(
         saved?.takeIf { changed }?.also { shortcuts.update(it) }
     }.await()
 
+    /** Has the shortcut follow [record]'s name and icon, which a restore changed (R11.12). */
+    fun changed(record: WebAppRecord) {
+        scope.launch { shortcuts.update(record) }
+    }
+
     /**
      * Removes [record]'s app with its data (R16.6). False when WebView keeps the data until the other windows are closed: it
      * goes after that.

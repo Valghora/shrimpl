@@ -64,7 +64,7 @@ class TwoSitesTest {
         val shared = SharedBySites(BlockLists(lists), PageTimers(WebView::pauseTimers, WebView::resumeTimers), asked)
         // One site blocks ads, and the app keeps the local network from the other.
         TestSites.add(context, mail, profile("Mail", AdBlocking.ADS), shared)
-        TestSites.add(context, chat, profile("Chat", AdBlocking.OFF), shared, refused = setOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
+        TestSites.add(context, chat, profile("Chat", AdBlocking.OFF), shared, opensLocalNetwork = false)
         for (key in listOf(mail, chat)) {
             bringToFront(key)
             awaitUntil("the page of $key") { js(key, "document.title") == "test" }

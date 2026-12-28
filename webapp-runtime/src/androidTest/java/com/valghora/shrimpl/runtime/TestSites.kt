@@ -18,9 +18,9 @@ import java.io.File
 object TestSites {
     val sessions = mutableMapOf<String, SiteSession>()
 
-    /** Adds the site [key] shown as [profile]; [refused] are the permissions the app keeps from it. */
-    fun add(context: Context, key: String, profile: Profile, shared: SharedBySites, refused: Set<String> = emptySet()) {
-        sessions[key] = SiteSession(context, profile, TestSite(context, key, shared, refused))
+    /** Adds the site [key] shown as [profile], which may reach the local network if [opensLocalNetwork]. */
+    fun add(context: Context, key: String, profile: Profile, shared: SharedBySites, opensLocalNetwork: Boolean = true) {
+        sessions[key] = SiteSession(context, profile, TestSite(context, key, shared, opensLocalNetwork))
     }
 }
 
@@ -29,7 +29,7 @@ class TestSite(
     private val context: Context,
     override val key: String,
     override val shared: SharedBySites,
-    private val refused: Set<String>,
+    override val opensLocalNetwork: Boolean,
 ) : SiteHost {
     override val build = 1L
     override val storage: SiteStorage = ProfileStorage(key)
@@ -50,7 +50,7 @@ class TestSite(
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or if (another) Intent.FLAG_ACTIVITY_MULTIPLE_TASK else 0)
 
     override fun permissionSettings() = Intent()
-    override fun mayUse(permission: String) = permission !in refused
+    override fun mayUse(permission: String) = true
     override fun share(file: File): Uri = file.toUri()
 
     override fun sign(notification: NotificationCompat.Builder) {

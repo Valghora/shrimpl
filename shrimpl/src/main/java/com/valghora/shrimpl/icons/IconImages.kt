@@ -2,6 +2,7 @@ package com.valghora.shrimpl.icons
 
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.util.Log
 import androidx.core.graphics.scale
 import com.valghora.shrimpl.core.icons.IconException
 import java.io.ByteArrayOutputStream
@@ -13,6 +14,12 @@ object IconImages {
     /** The largest side stored; icon layers are drawn at 432 px, so more only costs space and time. */
     const val MAX_PX = 512
 
+    /** An image up to this size goes into a backup as it is. */
+    private const val SMALL_IN_BACKUP = 48 * 1024
+
+    /** Of 100: no difference shows at the size of an icon. */
+    private const val BACKUP_QUALITY = 90
+
     /** The most pixels an image may have once it is made smaller, which take 64 MB. A very long one stays large. */
     private const val MOST_PIXELS = 16L * 1024 * 1024
 
@@ -21,6 +28,21 @@ object IconImages {
      * photo of 50 megapixels, which take up to 192 MB. A website's icon of a few bytes can ask for gigabytes.
      */
     private const val MOST_WHOLE_PIXELS = 3 * MOST_PIXELS
+
+    /**
+     * An icon image of [bytes], as a [squarePng] is, for a backup (docs/SHRIMPL_SPEC.md R11.12), where a photo as a PNG takes up
+     * much of the file: a large one is compressed further. Null when it can't be read.
+     */
+    fun forBackup(bytes: ByteArray): ByteArray? = if (bytes.size <= SMALL_IN_BACKUP) bytes else try {
+        val image = decode(bytes)
+        ByteArrayOutputStream().use {
+            image.compress(Bitmap.CompressFormat.WEBP_LOSSY, BACKUP_QUALITY, it)
+            it.toByteArray()
+        }
+    } catch (e: IconException) {
+        Log.w("Shrimpl", "An icon is left out of a backup: ${e.message}")
+        null
+    }
 
     /** [bytes], in any format ImageDecoder reads, as a centered square PNG of at most [MAX_PX]. */
     fun squarePng(bytes: ByteArray): ByteArray = squarePng(decode(bytes))

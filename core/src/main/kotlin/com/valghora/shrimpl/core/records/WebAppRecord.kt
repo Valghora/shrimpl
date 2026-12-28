@@ -174,14 +174,18 @@ data class WebAppRecord(
     /** The app's settings with the changes that wait (R11.12), which its next build has, unless they make no valid app. */
     val wanted: Profile get() = waiting?.applyTo(profile)?.takeIf { ProfileValidator.validate(it).isEmpty() } ?: profile
 
-    /** The app's settings for a backup (R11.12). */
-    fun backup(): AppBackup = AppBackup.of(wanted)
+    /** The app's settings for a backup (R11.12), its icon with the pictures [picture] gives. */
+    fun backup(picture: (file: String) -> ByteArray?): AppBackup =
+        AppBackup.of(wanted).copy(icon = IconBackup.of(this, picture), window = backend == BackendRef.SITE_WINDOW)
 
     /**
      * The record after a restore of [backup] (R11.12): the app takes its live settings the next time it comes to the
-     * front, and the rest with its next build. Null when the backup makes no valid app.
+     * front, and the rest with its next build. One in a window of Shrimpl's (R16) has no build to wait for. Null when the
+     * backup makes no valid app.
      */
-    fun restored(backup: AppBackup): WebAppRecord? = backup.planFor(profile)?.let { copy(profile = it.applied, waiting = it.waiting.orNull()) }
+    fun restored(backup: AppBackup): WebAppRecord? = backup.planFor(profile)?.let {
+        if (backend == BackendRef.SITE_WINDOW) copy(profile = it.waiting.applyTo(it.applied)) else copy(profile = it.applied, waiting = it.waiting.orNull())
+    }
 
     /**
      * Whether saving [edited] on the edit page needs a build (R2.3): not when only live settings differ, from the app as

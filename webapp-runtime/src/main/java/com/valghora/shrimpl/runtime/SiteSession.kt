@@ -76,6 +76,9 @@ interface SiteHost {
      */
     fun mayUse(permission: String): Boolean
 
+    /** Whether the site may open addresses on the local network, on every version of Android: only Android 17 has a permission for it. */
+    val opensLocalNetwork: Boolean
+
     /**
      * Whether the user has yet to allow this site [permission], which [mayUse] offers it. An app with several sites holds
      * Android's permission for all of them, so it asks for each; an app that is one site leaves that to Android. As quick
@@ -160,7 +163,7 @@ class SiteSession(
     }
 
     /** Whether the app lets the site reach a home network. */
-    val mayUseLocalNetwork: Boolean get() = host.mayUse(Manifest.permission.ACCESS_LOCAL_NETWORK)
+    val mayUseLocalNetwork: Boolean get() = host.opensLocalNetwork
 
     /**
      * Whether the site may ask [url] for something: not when its host is on a home network that the app keeps from the
