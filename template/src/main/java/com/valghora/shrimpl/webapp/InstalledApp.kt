@@ -12,6 +12,7 @@ import androidx.core.content.FileProvider
 import com.valghora.shrimpl.core.PageTimers
 import com.valghora.shrimpl.runtime.AskedPermissions
 import com.valghora.shrimpl.runtime.BlockLists
+import com.valghora.shrimpl.runtime.SharedBySites
 import com.valghora.shrimpl.runtime.sitePrefs
 import com.valghora.shrimpl.runtime.SiteHost
 import com.valghora.shrimpl.runtime.SiteStorage
@@ -21,18 +22,14 @@ import java.io.File
  * This app as the host of its one site (docs/TEMPLATE_SPEC.md T1.4): the app's storage, permissions, notifications and
  * settings page are the site's, under the names every earlier version of the app gave them.
  */
-class InstalledApp(private val context: Context, private val appId: String) : SiteHost {
+class InstalledApp(private val context: Context, appId: String) : SiteHost {
     override val key: String? = null
 
     override val build: Long get() = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
 
     override val storage: SiteStorage = AppStorage
 
-    override val lists = BlockLists(context)
-
-    override val timers: PageTimers<WebView> get() = pageTimers
-
-    override val asked: AskedPermissions get() = AskedPermissions(context.sitePrefs(appId))
+    override val shared = SharedBySites(BlockLists(context), pageTimers, AskedPermissions(context.sitePrefs(appId)))
 
     override fun windowIntent(another: Boolean): Intent {
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

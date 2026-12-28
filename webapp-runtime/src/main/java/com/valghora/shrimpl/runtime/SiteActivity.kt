@@ -124,6 +124,10 @@ import kotlin.math.roundToInt
  * A window of a site (docs/TEMPLATE_SPEC.md T3.1): a root FrameLayout built in code, holding one
  * [DesktopWebView], edge to edge (T3.2), with no action bar or XML layout. The app that shows the site makes an activity
  * of its own from it, which says what site that is.
+ *
+ * The app's manifest gives that activity the theme `SiteTheme` and the `configChanges` of the template's (T4.4), as a
+ * window that is made anew loses its page. The library's own colors are Material's until the app applies the wallpaper's
+ * (`DynamicColors`).
  */
 abstract class SiteActivity : AppCompatActivity() {
 
@@ -292,7 +296,7 @@ abstract class SiteActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = SessionPrefs(this, session.name)
-        pageHost = profile.startUrl.toUri().host.orEmpty()
+        pageHost = session.startHost
         // T5.7: page text starts at the system font size (accessibility skill), not a fixed 100 %.
         controller = DesktopSessionController(prefs, prefs, profile.sessionConfig(), fontScalePercent(), optionStore = prefs)
         // T5.8: a new build carries the settings Shrimpl has now, which include the panel's choices.
@@ -321,7 +325,7 @@ abstract class SiteActivity : AppCompatActivity() {
         resolvedMode = resolution.mode
 
         webView = DesktopWebView(DarkTheme.siteContext(this, profile.darkMode.isOn())).also(session.host.storage::claim)
-        session.host.timers.set(webView, awake = true)
+        session.host.shared.timers.set(webView, awake = true)
         root = FrameLayout(this)
         pullLayout = PullToRefreshLayout(this).apply {
             addView(webView, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -481,7 +485,7 @@ abstract class SiteActivity : AppCompatActivity() {
         webViewAlive = false
         pageDownloads.pageGone(webView)
         pullLayout.removeView(webView)
-        session.host.timers.closing(webView)
+        session.host.shared.timers.closing(webView)
         webView.destroy()
     }
 
@@ -1078,7 +1082,7 @@ abstract class SiteActivity : AppCompatActivity() {
                 return
             }
             val needed = allowed.mapNotNull(::runtimePermissionFor).distinct()
-            session.host.asked.clear(needed.filter(::isGranted))
+            session.host.shared.asked.clear(needed.filter(::isGranted))
             val missing = needed.filterNot(::isGranted)
             if (missing.isEmpty()) {
                 grantPermittedResources(request, allowed)
@@ -1112,7 +1116,7 @@ abstract class SiteActivity : AppCompatActivity() {
                 callback.invoke(origin, false, false)
                 return
             }
-            session.host.asked.clear(locationPermissions.filter(::isGranted))
+            session.host.shared.asked.clear(locationPermissions.filter(::isGranted))
             if (hasLocationPermission()) {
                 callback.invoke(origin, true, false)
                 return
@@ -1179,7 +1183,7 @@ abstract class SiteActivity : AppCompatActivity() {
     private fun finishMediaRequest() {
         val request = pendingPermissionRequest ?: return
         pendingPermissionRequest = null
-        session.host.asked.clear(pendingPermissionResources.mapNotNull(::runtimePermissionFor).filter(::isGranted))
+        session.host.shared.asked.clear(pendingPermissionResources.mapNotNull(::runtimePermissionFor).filter(::isGranted))
         grantPermittedResources(request, pendingPermissionResources)
         // T8.5: a call just allowed keeps the microphone or camera when hidden; Android adds the type
         // only while the window shows.
@@ -1190,7 +1194,7 @@ abstract class SiteActivity : AppCompatActivity() {
     private fun finishGeolocation() {
         val (origin, callback) = pendingGeolocation ?: return
         pendingGeolocation = null
-        session.host.asked.clear(locationPermissions.filter(::isGranted))
+        session.host.shared.asked.clear(locationPermissions.filter(::isGranted))
         callback.invoke(origin, hasLocationPermission(), false)
     }
 
@@ -1218,7 +1222,7 @@ abstract class SiteActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN || !isGranted(Manifest.permission.ACCESS_LOCAL_NETWORK)) return
         val url = localNetworkUrl ?: return
         localNetworkUrl = null
-        session.host.asked.clear(listOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
+        session.host.shared.asked.clear(listOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
         if (!webViewAlive || webView.url != url) return
         localNetworkReloaded = true
         webView.reload()
@@ -1316,23 +1320,19 @@ abstract class SiteActivity : AppCompatActivity() {
     /**
      * Gets Android's [missing] permissions for a page on [host], then [finish]es its request. The first
      * time Android asks directly; after one refusal a dialog explains first ("Not now" turns the page
-     * down); once Android no longer asks, a message says the permission is off, with Settings.
+     * down); once Android no longer asks, a message says the permission is off, with Settings. What the app keeps from
+     * the site (T1.4) is turned down without a word.
      * [finish] answers this request only, so a dialog replaced by another request's turns its own down.
      */
     private fun requestForPage(host: String, missing: List<String>, launch: (Array<String>) -> Unit, finish: () -> Unit) {
-        // What the app keeps from this site, Android's answer can't give it.
-        if (missing.none(session.host::mayUse)) {
-            finish()
-            return
-        }
-        val plan = PermissionPlan.of(missing, session.host.asked::has, ::shouldShowRequestPermissionRationale)
+        val plan = PermissionPlan.of(missing, session.host::mayUse, session.host.shared.asked::has, ::shouldShowRequestPermissionRationale)
         if (plan.blocked.isNotEmpty()) showPermissionOff(plan.blocked)
         if (plan.ask.isEmpty()) {
             finish()
             return
         }
         val ask = {
-            session.host.asked.mark(plan.ask)
+            session.host.shared.asked.mark(plan.ask)
             launch(plan.ask.toTypedArray())
         }
         if (!plan.explainFirst) {
@@ -1509,9 +1509,9 @@ abstract class SiteActivity : AppCompatActivity() {
         return uris.takeIf { it.isNotEmpty() }?.toTypedArray()
     }
 
-    /** Asks for POST_NOTIFICATIONS on a fresh launch when it isn't granted (T7.5). */
+    /** Asks for POST_NOTIFICATIONS on a fresh launch when it isn't granted (T7.5) and the site may notify (T1.4). */
     private fun requestNotificationPermissionIfNeeded() {
-        if (!isGranted(Manifest.permission.POST_NOTIFICATIONS)) {
+        if (session.host.mayUse(Manifest.permission.POST_NOTIFICATIONS) && !isGranted(Manifest.permission.POST_NOTIFICATIONS)) {
             askingForNotifications = true
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -1529,7 +1529,8 @@ abstract class SiteActivity : AppCompatActivity() {
             pageDownloads.save(view, url) { sent -> if (!sent) fail(R.string.site_download_unsupported) }
             return
         }
-        if (!isHttpUrl(url)) {
+        // Android's own downloader fetches it, so nothing else looks at where it is (T1.4).
+        if (!isHttpUrl(url) || !session.mayReach(url.toUri())) {
             fail(R.string.site_download_unsupported)
             return
         }
@@ -1916,11 +1917,12 @@ abstract class SiteActivity : AppCompatActivity() {
      * address's host stands in for it. The site has one filter for all of its windows, set by the one that opened last.
      */
     private fun watchServiceWorkers() {
-        // The start URL is fixed for the build (live settings don't change it), so it is parsed once.
-        val startHost = profile.startUrl.toUri().host.orEmpty()
-        session.host.storage.serviceWorkers.setServiceWorkerClient(object : ServiceWorkerClient() {
+        // By value: WebView keeps the client after the window closed, and it must not keep the window.
+        val site = session
+        val classifier = controller
+        site.host.storage.serviceWorkers.setServiceWorkerClient(object : ServiceWorkerClient() {
             override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? =
-                session.intercept(request, controller, startHost)
+                site.intercept(request, classifier, site.startHost)
         })
     }
 
@@ -2169,12 +2171,12 @@ abstract class SiteActivity : AppCompatActivity() {
                 flushCookies()
                 webView.setWorkspaceAwake(false)
                 webView.onPause()
-                session.host.timers.set(webView, awake = false)
+                session.host.shared.timers.set(webView, awake = false)
             }
             WakeEvent.WAKE -> {
                 webView.setWorkspaceAwake(true)
                 webView.onResume()
-                session.host.timers.set(webView, awake = true)
+                session.host.shared.timers.set(webView, awake = true)
                 webView.evaluateJavascript(WAKE_SCRIPT, null)
             }
             WakeEvent.NONE -> Unit

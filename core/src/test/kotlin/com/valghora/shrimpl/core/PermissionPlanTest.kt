@@ -5,8 +5,8 @@ import org.junit.Test
 
 /** docs/TEMPLATE_SPEC.md T6.5: ask, explain first, or say a permission is off. */
 class PermissionPlanTest {
-    private fun plan(missing: List<String>, asked: Set<String> = emptySet(), rationale: Set<String> = emptySet()) =
-        PermissionPlan.of(missing, asked::contains, rationale::contains)
+    private fun plan(missing: List<String>, asked: Set<String> = emptySet(), rationale: Set<String> = emptySet(), refused: Set<String> = emptySet()) =
+        PermissionPlan.of(missing, { it !in refused }, asked::contains, rationale::contains)
 
     @Test
     fun firstRequestAsksAndroidDirectly() =
@@ -34,6 +34,13 @@ class PermissionPlanTest {
             PermissionPlan(listOf(CAMERA, MIC), explainFirst = true, blocked = emptyList()),
             plan(listOf(CAMERA, MIC), asked = setOf(CAMERA), rationale = setOf(CAMERA)),
         )
+
+    /** What the app keeps from a site (T1.4) is neither asked for nor called off: Android would ask for the whole app. */
+    @Test
+    fun whatTheSiteMayNotUseIsLeftOut() {
+        assertEquals(PermissionPlan(listOf(MIC), explainFirst = false, blocked = emptyList()), plan(listOf(CAMERA, MIC), refused = setOf(CAMERA)))
+        assertEquals(PermissionPlan(emptyList(), explainFirst = false, blocked = emptyList()), plan(listOf(CAMERA), asked = setOf(CAMERA), refused = setOf(CAMERA)))
+    }
 
     private companion object {
         const val CAMERA = "android.permission.CAMERA"

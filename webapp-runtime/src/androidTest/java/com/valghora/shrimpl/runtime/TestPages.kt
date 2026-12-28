@@ -15,6 +15,7 @@ import kotlin.concurrent.thread
  *
  * - `/` with a page, and `/sw.js` with a service worker that fetches what the page asks it to;
  * - `/counted` with how often it was asked, which may be cached;
+ * - `/go` by sending the browser on to `/x` at [home];
  * - everything else with "here".
  */
 class TestPages : Closeable {
@@ -24,6 +25,9 @@ class TestPages : Closeable {
     private val asked = ConcurrentLinkedQueue<String>()
 
     val address = "http://localhost:${socket.localPort}"
+
+    /** The same server under another name: a device on the home network to a page at [address]. */
+    val home = "http://127.0.0.1:${socket.localPort}"
 
     init {
         thread(isDaemon = true) {
@@ -47,9 +51,10 @@ class TestPages : Closeable {
             "/counted" -> "text/plain" to "${counted.incrementAndGet()}"
             else -> "text/plain" to "here"
         }
+        val status = if (path == "/go") "302 Found\r\nLocation: $home/x" else "200 OK"
         val cache = if (path == "/counted") "max-age=3600" else "no-store"
         it.getOutputStream().write(
-            "HTTP/1.1 200 OK\r\nContent-Type: $type\r\nCache-Control: $cache\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".toByteArray(),
+            "HTTP/1.1 $status\r\nContent-Type: $type\r\nCache-Control: $cache\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".toByteArray(),
         )
     }
 

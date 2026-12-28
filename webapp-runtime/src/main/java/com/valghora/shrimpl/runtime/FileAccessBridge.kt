@@ -61,6 +61,9 @@ class FileAccessBridge(private val activity: ComponentActivity, private val sess
     private val writesDir = session.cacheFolder(WRITES_DIR)
     private val failedWrites = mutableSetOf<Int>()
 
+    /** Writes of this window with a part in [writesDir]; IO thread only. */
+    private val startedWrites = mutableSetOf<Int>()
+
     /** Writes that grew past [MAX_WRITE_BYTES]; their staged parts are already deleted. IO thread only. */
     private val oversizedWrites = mutableSetOf<Int>()
 
@@ -93,11 +96,15 @@ class FileAccessBridge(private val activity: ComponentActivity, private val sess
         installBridge(session, webView, BRIDGE, SCRIPT, listener)
     }
 
-    /** Stops the pickers' result delivery and the IO thread; the activity is going away. */
+    /**
+     * Stops the pickers' result delivery and the IO thread, once a save the page has finished is in its file and what
+     * came of the others is deleted (T6.17); the activity is going away.
+     */
     fun release() {
         openLauncher.unregister()
         saveLauncher.unregister()
         folderLauncher.unregister()
+        io.execute { startedWrites.forEach { File(writesDir, it.toString()).delete() } }
         io.shutdown()
     }
 
@@ -392,6 +399,7 @@ class FileAccessBridge(private val activity: ComponentActivity, private val sess
             staged.delete()
             return
         }
+        startedWrites += id
         try {
             staged.appendBytes(bytes)
         } catch (_: IOException) {
@@ -417,6 +425,7 @@ class FileAccessBridge(private val activity: ComponentActivity, private val sess
             main.post { fail(reply, id, "NotAllowedError", "Access to the file was lost; pick it again") }
         } finally {
             staged.delete()
+            startedWrites -= id
         }
     }
 

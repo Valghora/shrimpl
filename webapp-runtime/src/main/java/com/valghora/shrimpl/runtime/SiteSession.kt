@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.toColorInt
+import androidx.core.net.toUri
 import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.PageTimers
 import com.valghora.shrimpl.core.PublicAddress
@@ -24,6 +25,18 @@ import com.valghora.shrimpl.core.records.LiveSettings
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * What all sites of an app share (docs/TEMPLATE_SPEC.md T1.4). Invariant: one for the process, given to each site's
+ * [SiteHost], as a second one would write the same list files, and stop the timers of the first one's pages.
+ */
+class SharedBySites(
+    val lists: BlockLists,
+    /** The timers of all pages in this process (T8.3). */
+    val timers: PageTimers<WebView>,
+    /** What the app has asked Android for (T6.5). */
+    val asked: AskedPermissions,
+)
 
 /**
  * What the app that shows a site decides about it (docs/TEMPLATE_SPEC.md T1.4). An installed web app is that one site;
@@ -42,14 +55,8 @@ interface SiteHost {
     /** Where the site keeps its data. */
     val storage: SiteStorage
 
-    /** The block lists, which all of the app's sites share. */
-    val lists: BlockLists
-
-    /** The timers of all pages in this process. */
-    val timers: PageTimers<WebView>
-
-    /** What the app has asked Android for (T6.5). */
-    val asked: AskedPermissions
+    /** What this site shares with the app's others. */
+    val shared: SharedBySites
 
     /**
      * Brings the site's window back, or opens [another]. Android tells the intents of two sites apart
@@ -62,7 +69,8 @@ interface SiteHost {
 
     /**
      * Whether the site may use what Android's [permission] gives the app. An app with several sites holds a permission
-     * for all of them, so it answers for each.
+     * for all of them, so it answers for each. Asked for every request of a page, on WebView's network thread: the
+     * answer has to come at once and be safe to read from there.
      */
     fun mayUse(permission: String): Boolean
 
@@ -98,6 +106,9 @@ class SiteSession(
     /** What names the site's files in this app. */
     val name: String = host.key ?: profile.appId
 
+    /** The host of the site's start page, which no live setting changes. */
+    val startHost: String = profile.startUrl.toUri().host.orEmpty()
+
     /** Takes the live settings Shrimpl has now (T5.9); everything else stays as it is. */
     fun takeLiveSettings(settings: LiveSettings) {
         profile = settings.applyTo(profile)
@@ -110,14 +121,22 @@ class SiteSession(
 
     /**
      * What stands in for a request that may not go out, or null to let it through: every request of the site's pages,
-     * popups and service workers passes here, on WebView's network thread. An ad (T6.19), or a device on the home network
-     * that this site may not reach. A page itself is neither: opening one there asks first (T6.24).
+     * popups and service workers passes here, on WebView's network thread. An ad (T6.19), but never a page itself, or
+     * anything on a home network that this site may not reach.
      */
     fun intercept(request: WebResourceRequest, controller: DesktopSessionController, pageHost: String): WebResourceResponse? {
-        if (request.isForMainFrame) return null
-        val to = request.url.host.orEmpty()
-        if (!host.mayUse(Manifest.permission.ACCESS_LOCAL_NETWORK) && to != pageHost && PublicAddress.isPrivateHost(to)) return refusal()
-        return if (adBlocker.blocks(request.url, controller, pageHost)) refusal() else null
+        if (!mayReach(request.url)) return refusal()
+        return if (!request.isForMainFrame && adBlocker.blocks(request.url, controller, pageHost)) refusal() else null
+    }
+
+    /**
+     * Whether the site may ask [url] for something: not when its host is on a home network that the app keeps from the
+     * site, unless the site itself is there. This stops ordinary requests, not a site that means to get around it: a
+     * redirect, a public name that leads to a private address, a WebSocket and WebRTC all pass (T1.4).
+     */
+    fun mayReach(url: Uri): Boolean {
+        val to = url.host.orEmpty()
+        return host.mayUse(Manifest.permission.ACCESS_LOCAL_NETWORK) || to == startHost || !PublicAddress.isPrivateHost(to)
     }
 
     /** The empty 403 that a page gets for a request that didn't go out. */

@@ -77,6 +77,21 @@ class FileAccessTest {
         assertTrue("another window's part went too", saving.delete())
     }
 
+    /** T6.17: a window that closes in the middle of a save leaves no part of it, nor changes the file. */
+    @Test
+    fun aWindowThatClosesDuringASaveLeavesNothingOfIt() {
+        val doc = newDocument("half-${System.nanoTime()}.txt")
+        val part = File(File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "file-writes"), "777")
+        dialogPicks(Intent.ACTION_CREATE_DOCUMENT, doc)
+        withPage { page ->
+            // The page's own code sends a save in one go: its first part alone is what a window closed in between leaves.
+            page.runAsync("const h = await showSaveFilePicker(); AndroidFiles.postMessage(JSON.stringify({ t: 'write', id: 777, handle: h._key, data: 'AAAA' })); window.__r = 'sent';")
+            awaitUntil("the part to be kept", 10_000) { part.exists() }
+        }
+        awaitUntil("the part to go", 10_000) { !part.exists() }
+        assertEquals("", read(doc))
+    }
+
     @Test
     fun saveThenSaveAgainWritesTheSameFileWhole() = withPage { page ->
         val doc = newDocument("drawing.excalidraw-${System.nanoTime()}")

@@ -23,7 +23,7 @@ class Filters(val engine: FilterEngine, val hiding: CosmeticFilter)
  * blocked.
  */
 class AdBlocker(private val session: SiteSession) {
-    private val lists get() = session.host.lists
+    private val lists get() = session.host.shared.lists
 
     @Volatile
     private var engine: FilterEngine? = null

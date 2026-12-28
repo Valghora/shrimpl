@@ -39,8 +39,13 @@ docs/SHRIMPL_SPEC.md. Profile fields are written `profile.field`.
     else is done with it. A WebView without `MULTI_PROFILE` can't keep sites apart, so the app opens none: it never falls
     back to shared storage. In a web app the one site has the app's own storage, as in every earlier version.
   - The app answers for each site whether it may use one of its permissions, as Android's answer counts for the whole app.
-    A site that may not reach the local network gets the empty 403 of a blocked request (T6.19) for a device there, except
-    on its own host. WebSockets and WebRTC don't pass through the app, so this doesn't cover them.
+    One the site may not use is never asked for, nor called off: the page is turned down.
+  - A site that may not reach the local network gets the empty 403 of a blocked request (T6.19) for a private host
+    (`PublicAddress.isPrivateHost`) other than its start page's: for what its pages and service workers request, and for a
+    page there, also one that a form opens. Downloads from there fail as unsupported ones do (T6.3).
+    This is a barrier against ordinary requests, no guarantee. What still gets there: a redirect, since WebView shows the
+    app only the first address; a public name that leads to a private address; WebSockets and WebRTC, which don't pass
+    through the app.
   - Sites with the same block lists share one filter, the largest thing a site keeps in memory.
   - Nothing in the library works on the whole process or on WebView's shared storage; the timers of all pages, which
     WebView has only for the process, are the app's (T8.3).
@@ -500,8 +505,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     sends the whole content in parts to a temporary file, then replaces the picked file (`wt`, else
     `w`), so a failed save leaves it as it was. A save larger than 1 GiB fails with
     QuotaExceededError, since its copy sits in the app's cache until then.
-  - What a save that never ended left in the cache goes when a window opens a day later or more, so that it never takes a
-    part that another window is still writing.
+  - A window that closes deletes what it had of a save that hasn't ended. What an app that Android ended left goes when a
+    window opens a day later or more, so that it never takes a part that another window is still writing.
   - Permission queries answer "granted".
   - Handles don't survive a restart of the app: a handle the site kept elsewhere fails with
     NotFoundError, and the site asks again.

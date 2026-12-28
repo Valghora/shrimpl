@@ -3,7 +3,9 @@ package com.valghora.shrimpl.runtime
 import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
+import android.content.Context
 import android.service.notification.StatusBarNotification
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -57,11 +59,11 @@ class TwoSitesTest {
         lists.mkdirs()
         File(lists, "easylist.txt").writeText("! Title: test\n/banner.js\n")
         File(lists, "easylist.version").writeText("1")
-        val shared = BlockLists(context)
-        val timers = PageTimers(WebView::pauseTimers, WebView::resumeTimers)
+        val asked = AskedPermissions(context.getSharedPreferences("asked", Context.MODE_PRIVATE))
+        val shared = SharedBySites(BlockLists(context), PageTimers(WebView::pauseTimers, WebView::resumeTimers), asked)
         // One site blocks ads, and the app keeps the local network from the other.
-        TestSites.add(context, mail, profile("Mail", AdBlocking.ADS), shared, timers)
-        TestSites.add(context, chat, profile("Chat", AdBlocking.OFF), shared, timers, refused = setOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
+        TestSites.add(context, mail, profile("Mail", AdBlocking.ADS), shared)
+        TestSites.add(context, chat, profile("Chat", AdBlocking.OFF), shared, refused = setOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
         for (key in listOf(mail, chat)) {
             bringToFront(key)
             awaitUntil("the page of $key") { js(key, "document.title") == "test" }
@@ -76,6 +78,7 @@ class TwoSitesTest {
         notifications.cancelAll()
         lists.deleteRecursively()
         TestSites.sessions.clear()
+        TestSiteActivity.opensAt.clear()
     }
 
     private fun profile(name: String, adBlocking: AdBlocking) = Profile(
@@ -107,7 +110,7 @@ class TwoSitesTest {
         assertEquals("chat got mail's copy", "2", runAsync(chat, counted))
     }
 
-    /** Ad blocking (T6.19) and the local network, for what a page asks for and what its service worker does (T1.4). */
+    /** Ad blocking (T6.19), for what a page asks for and what its service worker does (T1.4). */
     @Test
     fun eachSiteBlocksWhatItsOwnSettingsSay() {
         fun fetched(key: String, url: String) = runAsync(key, "const r = await fetch('$url', { cache: 'no-store' }); window.__r = r.status + ' ' + r.statusText;")
@@ -117,13 +120,66 @@ class TwoSitesTest {
         assertEquals("chat blocks nothing", "200 OK", fetched(chat, "/banner.js"))
         assertEquals("403 Blocked", fetchedByWorker(mail, "/banner.js"))
         assertEquals("chat's service worker blocks nothing", "200 OK", fetchedByWorker(chat, "/banner.js"))
+    }
 
-        // The same server under another name, which is a device at home to a page of localhost.
-        val home = pages.address.replace("localhost", "127.0.0.1")
-        val ask = "const r = await fetch('$home/x', { cache: 'no-store', mode: 'no-cors' }).then(r => r.type, () => 'failed'); window.__r = r;"
-        val answered = pages.askedFor("/x") { runAsync(mail, ask) }
-        assertEquals("mail may reach it", 1, answered)
-        assertEquals("chat reached a device it may not", 0, pages.askedFor("/x") { runAsync(chat, ask) })
+    /** The home network (T1.4): what the app keeps chat from, and mail not. */
+    @Test
+    fun aSiteKeptFromTheHomeNetworkAsksNothingThere() {
+        fun ask(url: String) = "window.__r = await fetch('$url', { cache: 'no-store', mode: 'no-cors' }).then(r => r.type, () => 'failed');"
+        fun asked(key: String, script: String) = pages.askedFor("/x") { runAsync(key, script) }
+        assertEquals("mail may reach it", 1, asked(mail, ask("${pages.home}/x")))
+        assertEquals("chat reached a device it may not", 0, asked(chat, ask("${pages.home}/x")))
+
+        val byWorker = WORKER_FETCH.replace("URL", "${pages.home}/x")
+        assertEquals("mail's service worker may reach it", 1, asked(mail, byWorker))
+        assertEquals("chat's service worker reached it", 0, asked(chat, byWorker))
+
+        // Not a promise but what WebView allows: it doesn't show the app where a redirect leads. If this ever fails, T1.4 can promise more.
+        assertEquals("a redirect gets there", 1, asked(chat, ask("/go")))
+
+        // Last, as the page is gone after it. WebView asks nobody before it opens a page with a form's POST.
+        fun send(key: String) = pages.askedFor("/x") {
+            bringToFront(key)
+            js(key, "window.__old = 1; const f = document.createElement('form'); f.method = 'post'; f.action = '${pages.home}/x'; document.body.append(f); f.submit(); 0")
+            awaitUntil("$key's form to be sent") { js(key, "window.__old === undefined && document.readyState === 'complete'") == "true" }
+        }
+        assertEquals("mail's form may go there", 1, send(mail))
+        assertEquals("chat's form went there", 0, send(chat))
+    }
+
+    /** What the user sets in one site's window (T6.1) stays that site's, also in its next window. */
+    @Test
+    fun aSettingChangedInOneSiteStaysThere() {
+        bringToFront(mail)
+        val before = SessionPrefs(context, mail).load()
+        val plus = { action: Int -> KeyEvent(0, 0, action, KeyEvent.KEYCODE_EQUALS, 0, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON) }
+        instrumentation.sendKeySync(plus(KeyEvent.ACTION_DOWN))
+        instrumentation.sendKeySync(plus(KeyEvent.ACTION_UP))
+        awaitUntil("mail's zoom to change") { SessionPrefs(context, mail).load() != before }
+        assertEquals("chat's zoom changed too", null, SessionPrefs(context, chat).load())
+    }
+
+    /** What an app adds to a window (T1.4): the title bar's content, and the address it had, to open there again. */
+    @Test
+    fun theAppFillsTheTitleBarAndKeepsTheAddress() {
+        val bar = checkNotNull(window(mail)?.bar) { "the title bar's content wasn't asked for" }
+        assertTrue("it isn't in the window", bar.isAttachedToWindow)
+
+        bringToFront(mail)
+        js(mail, "history.pushState(null, '', '/there'); 0")
+        awaitUntil("the app to hear of it") { window(mail)?.addresses?.lastOrNull() == "${pages.address}/there" }
+
+        reopen(mail, at = "${pages.address}/there")
+        awaitUntil("the page it had") { js(mail, "location.pathname") == "/there" }
+        reopen(mail, at = "https://elsewhere.example.net/")
+        awaitUntil("the start page in place of another site's") { js(mail, "location.href") == "${pages.address}/" }
+    }
+
+    private fun reopen(key: String, at: String) {
+        instrumentation.runOnMainSync { windows().first { TestSiteActivity.key(it) == key }.finishAndRemoveTask() }
+        awaitUntil("the window of $key to close") { window(key) == null }
+        TestSiteActivity.opensAt[key] = at
+        bringToFront(key)
     }
 
     /** T8.3: one window's sleep pauses its page alone, and a window that wakes gets its timers back. */

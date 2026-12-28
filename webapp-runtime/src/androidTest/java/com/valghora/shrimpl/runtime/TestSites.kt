@@ -4,10 +4,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.webkit.WebView
+import android.view.View
+import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
-import com.valghora.shrimpl.core.PageTimers
 import com.valghora.shrimpl.core.profile.Profile
 import java.io.File
 
@@ -16,8 +16,8 @@ object TestSites {
     val sessions = mutableMapOf<String, SiteSession>()
 
     /** Adds the site [key] shown as [profile]; [refused] are the permissions the app keeps from it. */
-    fun add(context: Context, key: String, profile: Profile, lists: BlockLists, timers: PageTimers<WebView>, refused: Set<String> = emptySet()) {
-        sessions[key] = SiteSession(context, profile, builder = null, TestSite(context, key, lists, timers, refused))
+    fun add(context: Context, key: String, profile: Profile, shared: SharedBySites, refused: Set<String> = emptySet()) {
+        sessions[key] = SiteSession(context, profile, builder = null, TestSite(context, key, shared, refused))
     }
 }
 
@@ -25,13 +25,11 @@ object TestSites {
 class TestSite(
     private val context: Context,
     override val key: String,
-    override val lists: BlockLists,
-    override val timers: PageTimers<WebView>,
+    override val shared: SharedBySites,
     private val refused: Set<String>,
 ) : SiteHost {
     override val build = 1L
     override val storage: SiteStorage = ProfileStorage(key)
-    override val asked = AskedPermissions(context.getSharedPreferences("asked", Context.MODE_PRIVATE))
 
     override fun windowIntent(another: Boolean): Intent = Intent(context, TestSiteActivity::class.java)
         .setData("site:$key".toUri())
@@ -50,7 +48,22 @@ class TestSite(
 class TestSiteActivity : SiteActivity() {
     override val session by lazy { TestSites.sessions.getValue(key(this)) }
 
+    /** What fills the title bar, and every address the window's page had. */
+    var bar: View? = null
+    val addresses = mutableListOf<String>()
+
+    override fun createTitleBar() = TextView(this).also { bar = it }
+
+    override fun addressChanged(address: String) {
+        addresses += address
+    }
+
+    override fun addressToOpen() = opensAt[key(this)]
+
     companion object {
+        /** Where the next window of a site opens, by the site's key. */
+        val opensAt = mutableMapOf<String, String>()
+
         /** The key of the site [window] shows. */
         fun key(window: Activity): String = requireNotNull(window.intent.data).schemeSpecificPart
     }

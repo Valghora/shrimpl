@@ -67,9 +67,17 @@ done | grep . && fail=1
 # 3b. :webapp-runtime can show several sites in one process (docs/TEMPLATE_SPEC.md T1.4): what works on the whole process,
 # or on WebView's shared profile, belongs to the app's SiteHost. And it declares no activity, since the patcher changes
 # the first one of the template's manifest (docs/SHRIMPL_SPEC.md R7.1).
-git grep -nE '\b(CookieManager|ServiceWorkerController|GeolocationPermissions|WebStorage|WebViewDatabase)\.getInstance\(|\b(pauseTimers|resumeTimers|setDataDirectorySuffix|clearCache|clearClientCertPreferences)\b' \
+git grep -nE '\b(CookieManager|ServiceWorkerController|ServiceWorkerControllerCompat|ProxyController|TracingController|GeolocationPermissions|WebStorage|WebViewDatabase)(\.|::)getInstance\b|\b(pauseTimers|resumeTimers|setDataDirectorySuffix|clearCache|clearClientCertPreferences|setWebContentsDebuggingEnabled|enableSlowWholeDocumentDraw|disableWebView|setSafeBrowsingAllowlist|setSafeBrowsingWhitelist)\b' \
   -- 'webapp-runtime/src/main/*.kt' | grep -vE ':[0-9]+: *(//|\*|/\*)' | while read -r hit; do
   echo "check_rules: a call for the whole process in the web apps' library (docs/TEMPLATE_SPEC.md T1.4): $hit"
+done | grep . && fail=1
+# ProfileStorage alone gets a site's own profile, and every WebView takes the site's storage as it is made: one that
+# doesn't quietly uses what all sites share.
+git grep -nE '\bProfileStore(\.|::)getInstance\b' -- 'webapp-runtime/src/main/*.kt' ':!webapp-runtime/src/main/*/SiteStorage.kt' | while read -r hit; do
+  echo "check_rules: a WebView profile taken outside ProfileStorage (docs/TEMPLATE_SPEC.md T1.4): $hit"
+done | grep . && fail=1
+git grep -nE '\b(Desktop)?WebView\(|::(Desktop)?WebView\b' -- 'webapp-runtime/src/main/*.kt' ':!webapp-runtime/src/main/*/DesktopWebView.kt' | grep -vE ':[0-9]+: *(//|\*|/\*)|storage::claim' | while read -r hit; do
+  echo "check_rules: a WebView made without .also(session.host.storage::claim) (docs/TEMPLATE_SPEC.md T1.4): $hit"
 done | grep . && fail=1
 git grep -nE '<activity|<layout' -- 'webapp-runtime/src/main/AndroidManifest.xml' | while read -r hit; do
   echo "check_rules: an activity in the web apps' library (docs/SHRIMPL_SPEC.md R4.1): $hit"
