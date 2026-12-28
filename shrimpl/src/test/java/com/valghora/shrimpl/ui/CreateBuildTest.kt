@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.ui.TestApps.string
@@ -24,6 +25,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -59,6 +61,7 @@ class CreateBuildTest {
     }
 
     @Test
+    @Category(NeedsBuilder::class)
     fun aBuildThatFailsKeepsWhatWasEntered() {
         ActivityScenario.launch(ShrimplActivity::class.java).use { scenario ->
             compose.mainClock.autoAdvance = false

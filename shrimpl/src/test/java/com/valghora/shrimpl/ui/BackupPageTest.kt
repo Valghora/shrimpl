@@ -240,7 +240,7 @@ class BackupPageTest {
         await(string(R.string.backup_apps))
         click(string(R.string.backup_apps))
         pick(Intent.ACTION_OPEN_DOCUMENT, file)
-        await(string(R.string.backup_next, 1))
+        await(fromList(1))
     }
 
     @Test
@@ -275,6 +275,7 @@ class BackupPageTest {
     }
 
     @Test
+    @Category(NeedsBuilder::class)
     fun anAppsPageRestoresThatAppAlone() {
         val moved = AppBackup(TestApps.example.appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(startUrl = "https://moved.example/", internalDomains = listOf("moved.example")))
         openFromBar(edit = true)
@@ -375,6 +376,7 @@ class BackupPageTest {
     // ----- Restore -----
 
     @Test
+    @Category(NeedsBuilder::class)
     fun anImportReachesTheRecordAndTheAppsRebuildWaits() {
         restoreFrom(backup())
         await(string(R.string.backup_next, 1))
@@ -435,6 +437,7 @@ class BackupPageTest {
     }
 
     @Test
+    @Category(NeedsBuilder::class)
     fun aBackupWithNothingToRebuildRestoresWithoutAsking() {
         restoreFrom(SettingsBackup.write(listOf(AppBackup(TestApps.example.appId, LiveChanges(darkMode = DarkMode.DARK)))))
         await(string(R.string.backup_next, 1))
@@ -446,24 +449,39 @@ class BackupPageTest {
         assertNull(example.waiting)
     }
 
+    /** Whether this Shrimpl builds apps: the Google Play one restores right from the list. */
+    private val builds get() = app.container.backends.builder != null
+
+    /** The button under the list of a restore, with [count] apps selected. */
+    private fun fromList(count: Int) = string(if (builds) R.string.backup_next else R.string.backup_restore_selected, count)
+
     /** The list says which apps are new here and which would open another site; unchecking a new one leaves it out. */
     @Test
     fun theListTellsNewAppsAndNewAddressesFromTheRest() {
+        app.container.siteWindowBackend.keepsSitesApart = { true }
+        val store = app.container.store
+        if (!builds) runBlocking {
+            store.save(TestApps.window(TestApps.example), emptyMap())
+            store.delete(TestApps.squoosh.appId)
+        }
+        val before = store.get(TestApps.squoosh.appId)
         val moved = RebuildChanges(startUrl = "https://moved.example/", internalDomains = listOf("moved.example"))
         restoreFrom(SettingsBackup.write(listOf(AppBackup(TestApps.example.appId, rebuild = moved), TestApps.squoosh.backup { null })))
-        await(string(R.string.backup_next, 2))
+        await(fromList(2))
         val top = { text: String -> compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y }
         val rows = listOf("Example", "Squoosh").map { compose.onNode(hasText(it) and isToggleable()).fetchSemanticsNode() }
-        val inOrder = listOf(top(string(R.string.backup_here)), rows[0].positionInRoot.y, top(string(R.string.backup_new)), top(string(R.string.backup_new_detail)), rows[1].positionInRoot.y)
+        val inOrder = listOf(top(string(R.string.backup_here)), rows[0].positionInRoot.y, top(string(R.string.backup_new)), top(string(if (builds) R.string.backup_new_detail else R.string.backup_new_windows)), rows[1].positionInRoot.y)
         assertEquals(inOrder.sorted(), inOrder)
         compose.onNode(hasText("Example") and hasText(string(R.string.backup_new_address, "moved.example"))).assertIsDisplayed()
         assertEquals(listOf(72f, 56f), rows.map { it.size.height / it.layoutInfo.density.density })
         compose.onNode(hasText("Squoosh") and isToggleable()).performClick()
-        click(string(R.string.backup_next, 1))
-        await(string(R.string.backup_import))
-        click(string(R.string.backup_import))
+        click(fromList(1))
+        if (builds) {
+            await(string(R.string.backup_import))
+            click(string(R.string.backup_import))
+        }
         await(plural(R.plurals.backup_restored, 1))
-        assertEquals(TestApps.squoosh, app.container.store.get(TestApps.squoosh.appId))
+        assertEquals("unchecked", before, store.get(TestApps.squoosh.appId))
     }
 
     @Test

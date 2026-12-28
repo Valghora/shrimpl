@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Looper
 import com.valghora.shrimpl.AppContainer
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.backend.SavedApp
 import com.valghora.shrimpl.core.backend.SavedWork
@@ -16,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -72,6 +74,7 @@ class CreateIdTest {
 
     /** Try again can still install a new app whose build failed, so another one doesn't take its ID; a closed one's is free. */
     @Test
+    @Category(NeedsBuilder::class)
     fun aNewAppTakesNoIdOfABuildThatIsntClosed() {
         val container = AppContainer(app)
         val recipes = SavedApp("recipes", "Recipes", WebAppApk.packageNameFor("recipes"), listed = false, progress = SavedApp.Progress.FAILED)

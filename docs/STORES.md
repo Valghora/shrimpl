@@ -10,7 +10,7 @@ android-store-distribution skill; this page is how it applies to Shrimpl. F-Droi
 | GitHub releases | the Release workflow's signed APK (R12.6) | Shrimpl's own update check (R14) | published |
 | Obtainium | the same APK, from GitHub releases | Obtainium | published |
 | F-Droid | the same APK: F-Droid rebuilds it, checks it matches, and ships the owner's signature (reproducible builds) | F-Droid's client | under review |
-| Google Play | the `play` flavor's build (R12.8), through Play App Signing | Play | planned; it makes no web apps yet, so it isn't published |
+| Google Play | the `play` flavor's build (R12.8), through Play App Signing | Play | planned; it makes web apps that open in its own windows (R16), and isn't published yet |
 
 GitHub, Obtainium and F-Droid share one application ID, one signing key and one APK, so an install from any of them
 updates from the others. The Play build is another app, `com.valghora.shrimpl.play` (R12.8, docs/DEVIATIONS.md), so it can
