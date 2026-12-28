@@ -159,6 +159,7 @@ sealed interface SiteResult {
 
 /** One piece of work, which can be for many sites: what [SiteOpener.work] gets, and how it says how it goes. All can be called from any thread. */
 interface SiteJob {
+    /** Chosen by the [caller], so another one can have work with the same. */
     val id: String
     val sites: List<Site>
 

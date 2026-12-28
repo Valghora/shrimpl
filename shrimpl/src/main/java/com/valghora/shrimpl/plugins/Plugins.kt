@@ -237,12 +237,24 @@ class Plugins(
     @Synchronized
     private fun link(packageName: String) = links.getOrPut(packageName) {
         PluginLink {
-            // Looked at anew each time: between two calls the plugin can have been replaced by another app of its name.
-            val plugin = find(context).firstOrNull { it.packageName == packageName }
-            val its = allowed.of(packageName)
-            if (plugin == null || its == null || !hasCertificate(context, plugin, its.certificate)) throw PluginException(PluginError.GONE)
-            connect(context, plugin.service)
+            val client = connect(context, thatIsAllowed(packageName).service)
+            // Once more, as it can have been replaced since. From here on that would end the connection.
+            try {
+                thatIsAllowed(packageName)
+            } catch (e: PluginException) {
+                client.close()
+                throw e
+            }
+            client
         }
+    }
+
+    /** The plugin [packageName] as it is installed now; throws unless the user has allowed this one, and not another app of its name. */
+    private fun thatIsAllowed(packageName: String): PluginManifest {
+        val plugin = find(context).firstOrNull { it.packageName == packageName }
+        val its = allowed.of(packageName)
+        if (plugin == null || its == null || !hasCertificate(context, plugin, its.certificate)) throw PluginException(PluginError.GONE)
+        return plugin
     }
 
     private inner class Screens : Application.ActivityLifecycleCallbacks {

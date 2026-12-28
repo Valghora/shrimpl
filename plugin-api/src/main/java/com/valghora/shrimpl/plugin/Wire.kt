@@ -90,8 +90,11 @@ internal fun json(vararg values: Pair<String, Any?>) = JSONObject().apply { valu
 
 internal fun JSONObject.text(name: String): String? = opt(name) as? String
 
-/** [text] as Shrimpl shows a plugin's words: plain, on one line, and of a bounded length. */
-internal fun shown(text: String) = text.map { if (it.isISOControl()) ' ' else it }.joinToString("").trim().take(PluginApi.MAX_TEXT)
+/** [text] as Shrimpl shows a plugin's words: plain, on one line, of a bounded length, and in the order it was written. */
+internal fun shown(text: String) = text.filter { it !in REORDERING }.map { if (it.isISOControl()) ' ' else it }.joinToString("").trim().take(PluginApi.MAX_TEXT)
+
+/** Characters that turn around the text after them, also Shrimpl's own, so that a name could read as another one. */
+private const val REORDERING = "\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069"
 
 internal fun JSONArray.texts() = List(length()) { opt(it) }.filterIsInstance<String>()
 

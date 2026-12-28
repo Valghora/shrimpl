@@ -17,7 +17,7 @@ import java.io.FileNotFoundException
 /**
  * The work a plugin does for Shrimpl, and what became of it (docs/SHRIMPL_SPEC.md R17.4). It is written down as it goes, and kept until Shrimpl
  * says that it has heard of it: either process can end at any time. Work that this process finds and doesn't do was interrupted,
- * and isn't taken up again by itself.
+ * and isn't taken up again by itself. Two Shrimpls can use one plugin, and each knows only its own work.
  */
 internal class Jobs(context: Context) {
     private val folder = File(context.noBackupFilesDir, "shrimpl-plugin/work")
@@ -27,10 +27,11 @@ internal class Jobs(context: Context) {
     /** Starts the work [id], once: Shrimpl asks again when it didn't hear the answer. */
     @Synchronized
     fun start(id: String, sites: List<Site>, caller: String, opener: SiteOpener) {
-        if (id in running || file(id).baseFile.exists()) return
-        val work = Running(id, sites, caller)
+        val name = name(caller, id)
+        if (name in running || file(name).baseFile.exists()) return
+        val work = Running(id, sites, caller, name)
         work.write()
-        running[id] = work
+        running[name] = work
         work.job = scope.launch {
             val why = try {
                 opener.work(work)
@@ -46,43 +47,48 @@ internal class Jobs(context: Context) {
 
     /** Each site's progress and what Android asks, of work that is running or was. */
     @Synchronized
-    fun progress(id: String): Message {
-        running[id]?.let { return it.message() }
-        val sites = read(id).map { if (it.result == null) it.copy(result = SiteResult.Interrupted) else it }
+    fun progress(caller: String, id: String): Message {
+        val name = name(caller, id)
+        running[name]?.let { return it.message() }
+        val sites = read(name).map { if (it.result == null) it.copy(result = SiteResult.Interrupted) else it }
         return Message(json("sites" to JSONArray(sites.map(SiteProgress::json)), "over" to true))
     }
 
     @Synchronized
-    fun cancel(id: String) {
-        running[id]?.job?.cancel()
+    fun cancel(caller: String, id: String) {
+        running[name(caller, id)]?.job?.cancel()
     }
 
     @Synchronized
-    fun unfinished(): List<String> = (running.keys + folder.list().orEmpty().filter { it.endsWith(SUFFIX) }.map { it.removeSuffix(SUFFIX) }).distinct()
+    fun unfinished(caller: String): List<String> = (running.keys + folder.list().orEmpty().filter { it.endsWith(SUFFIX) }.map { it.removeSuffix(SUFFIX) })
+        .distinct().filter { it.startsWith(caller + OF) }.map { it.removePrefix(caller + OF) }
 
     /** Shrimpl has heard how [id] ended. Work that still runs is kept. */
     @Synchronized
-    fun acknowledge(id: String) {
-        if (running[id]?.isOver() == false) return
-        running -= id
-        file(id).delete()
+    fun acknowledge(caller: String, id: String) {
+        val name = name(caller, id)
+        if (running[name]?.isOver() == false) return
+        running -= name
+        file(name).delete()
     }
 
-    /** The file of the work [id], which another app chose. */
-    private fun file(id: String): AtomicFile {
+    /** What the work [id] of [caller], which chose the id, is called here. */
+    private fun name(caller: String, id: String): String {
         if (!ID.matches(id)) throw PluginException(PluginError.BAD_REQUEST, "The work's name isn't one.")
-        return AtomicFile(File(folder, id + SUFFIX))
+        return caller + OF + id
     }
 
-    private fun read(id: String): List<SiteProgress> = reading {
+    private fun file(name: String) = AtomicFile(File(folder, name + SUFFIX))
+
+    private fun read(name: String): List<SiteProgress> = reading {
         try {
-            JSONObject(file(id).readFully().decodeToString()).getJSONArray("sites").objects().map(::siteProgress)
+            JSONObject(file(name).readFully().decodeToString()).getJSONArray("sites").objects().map(::siteProgress)
         } catch (e: FileNotFoundException) {
             throw PluginException(PluginError.BAD_REQUEST, "There is no such work.", e)
         }
     }
 
-    private inner class Running(override val id: String, override val sites: List<Site>, override val caller: String) : SiteJob {
+    private inner class Running(override val id: String, override val sites: List<Site>, override val caller: String, private val name: String) : SiteJob {
         var job: Job? = null
         private val progress = sites.associate { it.id to SiteProgress(it.id, SiteStep.WORKING, null) }.toMutableMap()
         private val questions = mutableMapOf<String, PendingIntent>()
@@ -116,7 +122,7 @@ internal class Jobs(context: Context) {
 
         fun write() {
             folder.mkdirs()
-            val file = file(id)
+            val file = file(name)
             val out = file.startWrite()
             try {
                 out.write(json("sites" to JSONArray(progress.values.map(SiteProgress::json))).toString().toByteArray())
@@ -130,6 +136,9 @@ internal class Jobs(context: Context) {
 
     companion object {
         private const val SUFFIX = ".json"
+
+        /** Between a caller and its work's id, in neither of which it can be. */
+        private const val OF = "~"
         private val ID = Regex("[A-Za-z0-9-]{1,64}")
 
         // One for the process, which outlives the service: a service ends when nothing is bound to it, and its work must not.

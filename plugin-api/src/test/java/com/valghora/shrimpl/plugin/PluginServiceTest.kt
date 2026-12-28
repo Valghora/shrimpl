@@ -135,6 +135,11 @@ class PluginServiceTest {
         assertEquals(SiteStep.INSTALLING to null, asking.sites[0].let { it.step to it.result })
         shrimpl.acknowledge("w-1")
         assertEquals("running work isn't forgotten", listOf("w-1"), shrimpl.unfinished())
+        // The other Shrimpl on the device can have work of the same name, and neither sees nor ends this one.
+        val other = Jobs.of(app)
+        assertEquals(emptyList<String>(), other.unfinished(known.packageName))
+        other.cancel(known.packageName, "w-1")
+        fails(PluginError.BAD_REQUEST) { other.progress(known.packageName, "w-1") }
         answered.complete(Unit)
         val end = over("w-1")
         assertEquals(1 to emptyMap<String, PendingIntent>(), starts to end.questions)
@@ -260,6 +265,7 @@ class PluginServiceTest {
         assertEquals(SiteProgress("a", SiteStep.WORKING, SiteResult.Interrupted), siteProgress(JSONObject("""{"id":"a","step":"polishing","result":"parked","extra":[1]}""")))
         val rows = Message(JSONObject("""{"settings":[{"kind":"slider","key":"x","title":"X"},{"kind":"note","key":"n","title":"N","new":1}]}"""))
         assertEquals(listOf(PluginSetting("n", "N", SettingKind.Note())), settings(rows))
+        assertEquals("nothing in a text can turn around what is after it", "Note one line", shown("\u202ENote\none\u2067 line "))
         assertEquals(PluginError.FAILED, PluginError.of("something new"))
         assertEquals(PluginError.BAD_REQUEST, assertThrows(PluginException::class.java) { settings(Message(JSONObject("""{"settings":[{"kind":"switch","key":1}]}"""))) }.error)
     }

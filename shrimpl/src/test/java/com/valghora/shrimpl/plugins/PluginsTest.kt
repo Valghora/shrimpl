@@ -77,12 +77,14 @@ class PluginsTest {
     private var device = listOf(first)
     private var calls = 0
     private var answers = true
+    private var whileConnecting = {}
     private var newKeys = 0
     private val plugins = plugins()
 
     private fun plugins() = Plugins(
         TestApps.app, backends, CoroutineScope(Dispatchers.Default), { newKeys++ }, { _, _ ->
             calls++
+            whileConnecting()
             if (answers) PluginClient(service.connection()) else throw PluginException(PluginError.NO_ANSWER)
         }, { device }, { _, plugin, certificate -> certificate in plugin.certificates },
     )
@@ -143,6 +145,14 @@ class PluginsTest {
         device = listOf(first)
         refresh()
         assertEquals("it is back", listOf(PluginState.ALLOWED) to listOf("org.example"), state())
+    }
+
+    /** Another app takes the plugin's name between the look at the device and the connection. */
+    @Test
+    fun oneThatIsReplacedWhileConnectingIsntAsked() {
+        whileConnecting = { device = listOf(first.copy(certificates = setOf("bb".repeat(32)))) }
+        assertThrows(PluginException::class.java) { runBlocking { plugins.allow(first) } }
+        assertEquals(listOf(PluginState.NEW) to emptyList<String>(), state())
     }
 
     /** R17.10: why its apps have no builder, which nobody asks about a plugin that was never allowed. */

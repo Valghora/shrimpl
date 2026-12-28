@@ -58,10 +58,10 @@ abstract class PluginService : Service() {
             jobs().start(id, sites, caller, opener())
             Message()
         }
-        PROGRESS -> jobs().progress(message.json.getString("id"))
-        CANCEL -> Message().also { jobs().cancel(message.json.getString("id")) }
-        UNFINISHED -> Message(json("ids" to JSONArray(jobs().unfinished())))
-        ACKNOWLEDGE -> Message().also { jobs().acknowledge(message.json.getString("id")) }
+        PROGRESS -> jobs().progress(caller, message.json.getString("id"))
+        CANCEL -> Message().also { jobs().cancel(caller, message.json.getString("id")) }
+        UNFINISHED -> Message(json("ids" to JSONArray(jobs().unfinished(caller))))
+        ACKNOWLEDGE -> Message().also { jobs().acknowledge(caller, message.json.getString("id")) }
         OPEN -> Message(intents = listOfNotNull(runBlocking { opener().open(message.json.getString("id")) }).associateBy { OPEN })
         SETTINGS -> settingsMessage(runBlocking { settings?.list().orEmpty() })
         SET -> change { it.set(message.json.getString("key"), message.json.getString("value")) }

@@ -1563,9 +1563,10 @@ A plugin is an app of its own that does something for Shrimpl, such as opening s
   - The plugin writes down how each site's work ended and keeps it until Shrimpl says that it has heard of it. Work that was cut short
     because the plugin's process ended says so, and isn't taken up again by itself.
   - What Android asks for a site is an activity of the plugin's that Shrimpl opens, since only the app the user sees may open one.
-  - The plugin learns which Shrimpl gave it the work, by its package as Android names it, since both versions can be on the device.
+  - The plugin learns which Shrimpl gave it the work, by its package as Android names it, since both versions can be on the device. Each sees and ends
+    only its own work.
   - Each call has a time limit, and the work, each file and the number of sites have a largest size. What can't be read is an error with a code of its
-    own, never a crash. A plugin's texts are cut to a length and one line.
+    own, never a crash. A plugin's texts are cut to a length and one line, without characters that turn around the text after them.
 - R17.5 A plugin answers only a Shrimpl it knows, by package and certificate as Android gives them for the caller, and never by what the caller says.
   A plugin's debug build also answers debug builds of Shrimpl, whose certificate is that of whoever built them.
 - R17.6 A plugin describes its settings as rows of a few kinds, which Shrimpl draws as its own: switch, choice, note, button, a file to save or to
@@ -1576,7 +1577,7 @@ A plugin is an app of its own that does something for Shrimpl, such as opening s
   - A plugin's own page opens only when it is an activity of that plugin's.
 - R17.7 Shrimpl calls no plugin before the user has allowed it. What is allowed is the plugin with the certificate it had then, for the abilities it
   asked for then.
-  - Another app under its name isn't the plugin, and isn't called. One that wants to do more isn't used either, until the user allows that too.
+  - Another app under its name isn't the plugin, and isn't called: Shrimpl looks before and after it connects. One that wants to do more isn't used either, until the user allows that too.
   - The question says what the plugin can do and what it gets, its package, the start and end of its certificate's fingerprint, and which app installed
     it, as far as Android tells. For one that was allowed before, it says what is new.
   - When the user takes it back, its work ends and the names of its sites are forgotten. Its apps stay in the list (R4.6).
