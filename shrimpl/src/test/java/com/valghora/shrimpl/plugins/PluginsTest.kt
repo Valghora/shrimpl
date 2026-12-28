@@ -1,0 +1,231 @@
+package com.valghora.shrimpl.plugins
+
+import android.content.ComponentName
+import androidx.activity.ComponentActivity
+import com.valghora.shrimpl.AppContainer
+import com.valghora.shrimpl.BothStores
+import com.valghora.shrimpl.core.backend.AppContents
+import com.valghora.shrimpl.core.backend.AppResult
+import com.valghora.shrimpl.core.backend.BackendWork
+import com.valghora.shrimpl.core.backend.BuildStage
+import com.valghora.shrimpl.core.backend.WorkObserver
+import com.valghora.shrimpl.core.icons.IconSet
+import com.valghora.shrimpl.plugin.Offered
+import com.valghora.shrimpl.plugin.OpenerInfo
+import com.valghora.shrimpl.plugin.PluginClient
+import com.valghora.shrimpl.plugin.PluginError
+import com.valghora.shrimpl.plugin.PluginException
+import com.valghora.shrimpl.plugin.PluginManifest
+import com.valghora.shrimpl.plugin.PluginService
+import com.valghora.shrimpl.plugin.SiteJob
+import com.valghora.shrimpl.plugin.SiteOpener
+import com.valghora.shrimpl.ui.TestApps
+import java.io.IOException
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.experimental.categories.Category
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+
+/** Which plugins Shrimpl uses, and when that ends (docs/SHRIMPL_SPEC.md R17.7). */
+@RunWith(RobolectricTestRunner::class)
+@Category(BothStores::class)
+class PluginsTest {
+    companion object {
+        var signer = "aa"
+
+        /** What the plugin does with its work. */
+        var work: suspend (SiteJob) -> Unit = {}
+    }
+
+    class TestPlugin : PluginService() {
+        override val siteOpener = object : SiteOpener {
+            override suspend fun info() = OpenerInfo(makesApps = true, settings = emptySet(), signer = signer)
+            override suspend fun work(job: SiteJob) = Companion.work(job)
+        }
+    }
+
+    private val service = Robolectric.setupService(TestPlugin::class.java)
+    private val container = AppContainer(TestApps.app)
+    private val backends = container.backends
+    private val sites = Offered("open-sites", 1, needed = true)
+    private val more = Offered("menu-item", 1, needed = false)
+    private val first = PluginManifest(ComponentName("org.example", "Service"), "Example", "1", setOf("aa".repeat(32)), api = 1, abilities = listOf(sites), uid = 1)
+    private var device = listOf(first)
+    private var calls = 0
+    private var answers = true
+    private var newKeys = 0
+    private val plugins = plugins()
+
+    private fun plugins() = Plugins(
+        TestApps.app, backends, CoroutineScope(Dispatchers.Default), { newKeys++ }, { _, _ ->
+            calls++
+            if (answers) PluginClient(service.connection()) else throw PluginException(PluginError.NO_ANSWER)
+        }, { device }, { _, plugin, certificate -> certificate in plugin.certificates },
+    )
+
+    @After
+    fun tearDown() {
+        signer = "aa"
+        work = {}
+    }
+
+    private fun refresh() = runBlocking { plugins.refresh() }
+
+    private fun state() = plugins.installed.value.map { it.state } to backends.plugins.map { it.ref.packageName }
+
+    @Test
+    fun nothingIsCalledBeforeItIsAllowed() {
+        refresh()
+        assertEquals(listOf(PluginState.NEW) to emptyList<String>(), state())
+        assertEquals(0, calls)
+        runBlocking { plugins.allow(first) }
+        assertEquals(listOf(PluginState.ALLOWED) to listOf("org.example"), state())
+        // Another process of Shrimpl knows it still, without asking the plugin.
+        calls = 0
+        backends.plugins = emptyList()
+        val next = plugins()
+        runBlocking { next.refresh() }
+        assertEquals(listOf(PluginState.ALLOWED), next.installed.value.map { it.state })
+        assertEquals(1 to 0, backends.plugins.size to calls)
+    }
+
+    /** One that doesn't answer, or was replaced while the question was open, isn't allowed. */
+    @Test
+    fun allowingItCanFail() {
+        answers = false
+        assertThrows(PluginException::class.java) { runBlocking { plugins.allow(first) } }
+        assertEquals(listOf(PluginState.NEW) to emptyList<String>(), state())
+        answers = true
+        device = listOf(first.copy(certificates = setOf("bb".repeat(32))))
+        assertThrows(IOException::class.java) { runBlocking { plugins.allow(first) } }
+        refresh()
+        assertEquals(listOf(PluginState.NEW) to emptyList<String>(), state())
+    }
+
+    @Test
+    fun whatChangesOnTheDeviceCounts() {
+        runBlocking { plugins.allow(first) }
+        device = listOf(first.copy(abilities = listOf(sites.copy(version = 2)), versionName = "2"))
+        refresh()
+        assertEquals("a newer one that needs a newer Shrimpl", listOf(PluginState.TOO_NEW) to emptyList<String>(), state())
+        calls = 0
+        device = listOf(first.copy(certificates = setOf("bb".repeat(32)), versionName = "2"))
+        refresh()
+        assertEquals(listOf(PluginState.OTHER_KEY) to emptyList<String>(), state())
+        assertEquals("another app of its name isn't called", 0, calls)
+        device = emptyList()
+        refresh()
+        assertEquals(emptyList<PluginState>() to emptyList<String>(), state())
+        device = listOf(first)
+        refresh()
+        assertEquals("it is back", listOf(PluginState.ALLOWED) to listOf("org.example"), state())
+    }
+
+    /** After an update it is asked what it can do now, and a new key makes Shrimpl look at the apps again. */
+    @Test
+    fun anUpdateIsAskedAgain() {
+        runBlocking { plugins.allow(first) }
+        calls = 0
+        refresh()
+        assertEquals(0 to 0, calls to newKeys)
+        signer = "cc"
+        device = listOf(first.copy(versionName = "2", abilities = listOf(sites, more)))
+        refresh()
+        assertEquals(1, newKeys)
+        assertEquals("CC", backends.plugins.single().key?.fingerprint())
+    }
+
+    @Test
+    fun askingForMoreDoesntEndWhatIsAllowed() {
+        val allowed = AllowedPlugin("org.example", "aa".repeat(32), "Example", "1", emptySet())
+        assertEquals(PluginState.ASKS_FOR_MORE, PluginState.of(first, allowed) { true })
+        assertEquals("what Shrimpl doesn't know isn't asked for", PluginState.ALLOWED, PluginState.of(first.copy(abilities = listOf(sites, more)), allowed.copy(abilities = setOf("open-sites"))) { true })
+        assertEquals("the key comes first", PluginState.OTHER_KEY, PluginState.of(first.copy(api = 2), allowed) { false })
+    }
+
+    /** A site has the same name each time until the user takes the plugin's permission back, and another for each plugin. */
+    @Test
+    fun siteNamesEndWithThePermission() {
+        val store = AllowedPlugins(TestApps.app)
+        fun allow(name: String) = store.save(AllowedPlugin(name, "aa", name, "1", setOf("open-sites")))
+        allow("a")
+        allow("b")
+        val name = store.siteName("a", "mail")
+        assertEquals(name, AllowedPlugins(TestApps.app).siteName("a", "mail"))
+        assertNotEquals(name, store.siteName("b", "mail"))
+        store.remove("a")
+        allow("a")
+        assertNotEquals(name, store.siteName("a", "mail"))
+    }
+
+    /** Taking it back ends its work, which Android could otherwise still ask about, and starts none of the apps that wait. */
+    @Test
+    fun takingItBackEndsIt() {
+        val began = CompletableDeferred<Unit>()
+        val ended = CompletableDeferred<Unit>()
+        work = {
+            began.complete(Unit)
+            try {
+                awaitCancellation()
+            } finally {
+                ended.complete(Unit)
+            }
+        }
+        plugins.start(TestApps.app)
+        Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        runBlocking { plugins.allow(first) }
+        val builder = backends.plugins.single() as PluginBuilder
+        val results = mutableListOf<AppResult>()
+        val observer = object : WorkObserver {
+            override suspend fun next(app: Int) = byteArrayOf(9).let { AppContents(TestApps.example.profile, 5, emptyMap()) { IconSet(it, it, it, it) } }
+
+            override fun removed(app: Int) = Unit
+
+            override fun building(app: Int, stage: BuildStage) = Unit
+
+            override suspend fun installing(app: Int, session: Int) = Unit
+
+            override suspend fun ended(app: Int, result: AppResult) {
+                results += result
+            }
+        }
+        runBlocking {
+            withTimeout(20.seconds) {
+                val apps = List(2) { BackendWork.App("${TestApps.example.packageName}$it", removeFirst = false) }
+                val running = async(Dispatchers.Default) { builder.run(BackendWork("run", apps), observer) }
+                began.await()
+                plugins.disallow("org.example")
+                ended.await()
+                running.await()
+            }
+        }
+        assertEquals(listOf<AppResult>(AppResult.Cancelled), results)
+        assertEquals(listOf(PluginState.NEW) to emptyList<String>(), state())
+    }
+
+    /** What was found on the device is the plugin's whose key it has, and unverified with another key (R11.6). */
+    @Test
+    fun aFoundAppIsThePluginsThatSignedIt() {
+        TestApps.save()
+        TestApps.installApk(TestApps.example.profile, number = 3)
+        fun found() = requireNotNull(container.recovery.recover("example")).record
+        assertTrue(found().unverified)
+        signer = found().signerFingerprint.replace(":", "").lowercase()
+        runBlocking { plugins.allow(first) }
+        assertEquals(backends.plugins.single().ref to false, found().let { it.backend to it.unverified })
+    }
+}

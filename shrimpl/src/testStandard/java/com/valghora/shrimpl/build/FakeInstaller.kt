@@ -7,7 +7,6 @@ import com.valghora.shrimpl.backend.ApkBackend
 import com.valghora.shrimpl.backend.BuildingBackend
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.builder
-import com.valghora.shrimpl.ui.common.BuildController
 import java.io.File
 import org.robolectric.Shadows.shadowOf
 

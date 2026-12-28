@@ -109,7 +109,6 @@ import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.core.windows.ClosedWindows
 import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.HomeLayout
-import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.sites.ClosedApps
 import com.valghora.shrimpl.sites.ClosedWindowsNotification
@@ -130,7 +129,7 @@ import com.valghora.shrimpl.ui.common.AppState
 import com.valghora.shrimpl.ui.common.appMenu
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.RecoveredAppsConfirmation
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.common.COLLAPSE_DISTANCE
 import com.valghora.shrimpl.ui.common.LocalBadgeTheme
 import com.valghora.shrimpl.ui.common.CenteredEmptyState
@@ -185,7 +184,6 @@ fun HomeScreen(
     val updates by model.updates.collectAsStateWithLifecycle()
     val hapticFeedback by model.hapticFeedback.collectAsStateWithLifecycle()
     val badgeTheme by model.badgeTheme.collectAsStateWithLifecycle()
-    val method by model.installMethod.collectAsStateWithLifecycle()
     val layout by model.layout.collectAsStateWithLifecycle()
     val tiles = layout == HomeLayout.TILES
     val installed = apps.installed
@@ -265,7 +263,7 @@ fun HomeScreen(
                     updateAll = outdated.size >= 2,
                     showCreateButton = showCreateButton,
                     onFixAll = { model.fix(toFix) },
-                    onUpdateAll = { if (method == InstallMethod.SESSION) confirmUpdateAll = true else model.updateAll(outdated) },
+                    onUpdateAll = { if (model.asksForEach(outdated)) confirmUpdateAll = true else model.updateAll(outdated) },
                     onCreate = onCreate,
                 )
             },
@@ -384,7 +382,7 @@ fun HomeScreen(
     }
 
     confirmMigrate?.let { ids -> apps.otherShrimpls.filter { it.record.appId in ids } }?.takeIf { it.isNotEmpty() }?.let { others ->
-        MigrateDialog(others, asks = method == InstallMethod.SESSION, onConfirm = {
+        MigrateDialog(others, asks = model.asksForEach(others.map { it.record }), onConfirm = {
             confirmMigrate = null
             model.migrate(others)
         }, onDismiss = { confirmMigrate = null })

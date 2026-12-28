@@ -1,0 +1,153 @@
+package com.valghora.shrimpl.plugins
+
+import android.content.Context
+import android.util.AtomicFile
+import android.util.Log
+import com.valghora.shrimpl.core.records.BackendRef
+import com.valghora.shrimpl.plugin.Ability
+import com.valghora.shrimpl.plugin.OpenerInfo
+import com.valghora.shrimpl.plugin.PluginManifest
+import com.valghora.shrimpl.plugin.SiteSetting
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.util.UUID
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+/**
+ * What the user has allowed (docs/SHRIMPL_SPEC.md R17.7): the plugin [packageName] with the certificate it had then, for the [abilities] it
+ * asked for then. [opener] is what it last said about itself, so that Shrimpl's pages needn't wait for it. [siteNames] by app ID.
+ */
+@Serializable
+data class AllowedPlugin(
+    val packageName: String,
+    val certificate: String,
+    val name: String,
+    val versionName: String,
+    val abilities: Set<String>,
+    val opener: Opener? = null,
+    val siteNames: Map<String, String> = emptyMap(),
+) {
+    val ref get() = BackendRef(KIND, packageName, packageName, certificate)
+
+    /** [OpenerInfo], to be kept. */
+    @Serializable
+    data class Opener(
+        val makesApps: Boolean,
+        val settings: Set<String>,
+        val localNetwork: Boolean,
+        val version: Int,
+        val asks: Boolean,
+        val signer: String?,
+        val keyCopied: Boolean,
+    ) {
+        constructor(info: OpenerInfo) :
+            this(info.makesApps, info.settings.mapTo(mutableSetOf(), SiteSetting::key), info.localNetwork, info.version, info.asks, info.signer, info.keyCopied)
+    }
+
+    companion object {
+        /** [BackendRef.kind] of a plugin. */
+        const val KIND = "plugin"
+    }
+}
+
+/** Whether Shrimpl uses a plugin that is installed, and what the user can do about it (docs/SHRIMPL_SPEC.md R17.7). */
+enum class PluginState {
+    /** The user hasn't allowed it. */
+    NEW,
+    ALLOWED,
+
+    /** It is allowed, and now wants to do more; until the user allows that too, it does what it could before. */
+    ASKS_FOR_MORE,
+
+    /** What is installed now isn't what the user allowed: another app has its name. */
+    OTHER_KEY,
+
+    /** It needs something that this Shrimpl doesn't know. */
+    TOO_NEW,
+    ;
+
+    /** Whether Shrimpl calls it. */
+    val isUsed: Boolean get() = this == ALLOWED || this == ASKS_FOR_MORE
+
+    companion object {
+        /** That of the installed [plugin], given what the user [allowed] of its name; [isSigned] as Android checks an update, with a key that was replaced properly. */
+        fun of(plugin: PluginManifest, allowed: AllowedPlugin?, isSigned: (certificate: String) -> Boolean): PluginState = when {
+            allowed != null && !isSigned(allowed.certificate) -> OTHER_KEY
+            plugin.isTooNew -> TOO_NEW
+            allowed == null -> NEW
+            plugin.known().all { it in allowed.abilities } -> ALLOWED
+            else -> ASKS_FOR_MORE
+        }
+    }
+}
+
+/** The abilities the plugin has that this Shrimpl knows. */
+internal fun PluginManifest.known(): Set<String> = Ability.entries.filter(::has).mapTo(mutableSetOf()) { it.key }
+
+/** The plugins the user has allowed, in a file. Off the main thread. */
+internal class AllowedPlugins(context: Context) {
+    private val file = AtomicFile(File(context.noBackupFilesDir, "plugins.json"))
+    private val json = Json { ignoreUnknownKeys = true }
+    private val serializer = ListSerializer(AllowedPlugin.serializer())
+    private var plugins: List<AllowedPlugin>? = null
+
+    @Synchronized
+    fun all(): List<AllowedPlugin> = plugins ?: read().also { plugins = it }
+
+    fun of(packageName: String) = all().firstOrNull { it.packageName == packageName }
+
+    /** Puts [plugin] in the place of the one with its name. Throws an IOException, with nothing changed. */
+    @Synchronized
+    fun save(plugin: AllowedPlugin) = write(all().filter { it.packageName != plugin.packageName } + plugin)
+
+    /** Changes the plugin [packageName], if it is allowed. */
+    @Synchronized
+    fun update(packageName: String, change: (AllowedPlugin) -> AllowedPlugin) {
+        val now = of(packageName) ?: return
+        val next = change(now)
+        if (next != now) save(next)
+    }
+
+    /** With the names its sites had, so that what it kept says nothing any more (R17.3). */
+    @Synchronized
+    fun remove(packageName: String) = write(all().filter { it.packageName != packageName })
+
+    /** The name of the site [appId] for the plugin [packageName], a new one the first time. */
+    @Synchronized
+    fun siteName(packageName: String, appId: String): String {
+        val plugin = of(packageName)
+        return plugin?.siteNames?.get(appId) ?: UUID.randomUUID().toString().also { name ->
+            if (plugin != null) save(plugin.copy(siteNames = plugin.siteNames + (appId to name)))
+        }
+    }
+
+    private fun read(): List<AllowedPlugin> = try {
+        json.decodeFromString(serializer, file.readFully().decodeToString())
+    } catch (_: FileNotFoundException) {
+        emptyList()
+    } catch (e: SerializationException) {
+        // The user allows them again, which is the safe side.
+        Log.w(TAG, "Can't read the allowed plugins: ${e.message}")
+        emptyList()
+    }
+
+    private fun write(next: List<AllowedPlugin>) {
+        val out = file.startWrite()
+        try {
+            out.write(json.encodeToString(serializer, next).toByteArray())
+            file.finishWrite(out)
+        } catch (e: IOException) {
+            file.failWrite(out)
+            throw e
+        }
+        plugins = next
+    }
+
+    private companion object {
+        const val TAG = "Plugins"
+    }
+}

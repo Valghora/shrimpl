@@ -18,6 +18,7 @@ import java.util.zip.ZipOutputStream
 // is an error of its own kind and never a crash.
 
 internal const val ABOUT = "about"
+internal const val PREPARE = "prepare"
 internal const val START = "start"
 internal const val PROGRESS = "progress"
 internal const val CANCEL = "cancel"

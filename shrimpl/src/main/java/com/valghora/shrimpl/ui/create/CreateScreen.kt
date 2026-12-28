@@ -42,7 +42,7 @@ import com.valghora.shrimpl.discovery.SiteDiscovery
 import com.valghora.shrimpl.ui.common.AppTextField
 import com.valghora.shrimpl.ui.common.BackupReminderDialog
 import com.valghora.shrimpl.ui.common.BuildSheet
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
 import com.valghora.shrimpl.ui.common.FormColumnLayout
 import com.valghora.shrimpl.ui.common.LocalMessages

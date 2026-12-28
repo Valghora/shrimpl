@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.util.Log
 import androidx.core.graphics.drawable.toBitmap
 import com.valghora.shrimpl.core.apk.WebAppApk
+import com.valghora.shrimpl.core.records.BuilderIdentity
 import com.valghora.shrimpl.core.records.EmbeddedRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
 import java.io.IOException
@@ -128,6 +129,13 @@ object InstalledApps {
     } catch (_: PackageManager.NameNotFoundException) {
         null
     }
+
+    /**
+     * This Shrimpl's package and signing certificate (T5.9), for the [BuilderIdentity] its apps have, so that they take live
+     * settings and filter lists from no other provider. Null without a certificate, which never happens on a real device.
+     */
+    fun identity(context: Context): BuilderIdentity? =
+        signerFingerprint(context.packageManager.getPackageInfo(context.packageName, SIGNERS)).ifEmpty { null }?.let { BuilderIdentity(context.packageName, it) }
 
     /**
      * The SHA-256 fingerprint of [info]'s signing certificate, in the signing key's form (colon-separated

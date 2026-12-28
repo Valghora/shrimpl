@@ -104,7 +104,7 @@ enum class SiteAction(internal val key: String) {
 /**
  * A site Shrimpl wants something done for. [id] is a name Shrimpl made up for this site and this plugin alone, so that two plugins can't
  * find out that they have the same user. [files] by path: a plugin that makes apps puts them in the app's `assets/shrimpl/`, where Shrimpl finds
- * them again. [icon] has the layers of an adaptive icon as PNG.
+ * them again. [icon] has the layers of an adaptive icon as PNG. For [SiteAction.REMOVE] only [id] and [app] are sure to be right.
  */
 class Site(
     val id: String,
@@ -195,6 +195,9 @@ class OpenerInfo(
 /** The ability [Ability.OPEN_SITES] (docs/SHRIMPL_SPEC.md R17.3). */
 interface SiteOpener {
     suspend fun info(): OpenerInfo
+
+    /** Called before the first of some work: makes what [info] still lacks, such as the key, which may take a while. */
+    suspend fun prepare(): OpenerInfo = info()
 
     /** Does [job], and returns when nothing more happens. Cancelling the coroutine means that the user selected Cancel. */
     suspend fun work(job: SiteJob)

@@ -20,9 +20,9 @@ import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.AppSecureTextField
 import com.valghora.shrimpl.ui.common.AppTextField
-import com.valghora.shrimpl.ui.common.BuildKind
+import com.valghora.shrimpl.build.BuildKind
 import com.valghora.shrimpl.ui.common.BuildSheet
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.home.HomeScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

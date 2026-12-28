@@ -18,13 +18,12 @@ import com.valghora.shrimpl.core.update.Release
 import com.valghora.shrimpl.data.BadgeTheme
 import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.HomeLayout
-import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.sites.ClosedApps
 import com.valghora.shrimpl.testing.TestMode
 import com.valghora.shrimpl.ui.common.AppState
 import com.valghora.shrimpl.ui.common.AppMessage
-import com.valghora.shrimpl.ui.common.BuildController
+import com.valghora.shrimpl.build.BuildController
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.dataLater
@@ -39,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectIndexed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
@@ -89,8 +89,14 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     val keys: StateFlow<Map<BackendRef, SigningKeyCheck>> = _keys.asStateFlow()
 
     init {
-        // R11.6: after a reinstall, list the web apps the previous install built; a build that makes none has none to list.
-        if (container.backends.builder != null) viewModelScope.launch { container.recovery.runOnce() }
+        viewModelScope.launch {
+            container.plugins.ready()
+            container.backends.changes.collectIndexed { i, _ ->
+                // R11.6: after a reinstall, list the web apps the previous install built; a build that makes none has none to list.
+                if (container.backends.builder != null) container.recovery.runOnce()
+                if (i > 0) refresh()
+            }
+        }
         // Beside the list, Settings can import a key while the list stays on screen: Fix must not uninstall an app that has it (R11.7).
         viewModelScope.launch { container.keyReplaced.drop(1).collect { refresh() } }
     }
@@ -123,7 +129,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      * What Home shows of its apps, worked out once each time the records, what's installed or the
      * signing key change, not on each recomposition.
      */
-    val apps: StateFlow<HomeApps> = combine(records, look, _keys, ::homeApps)
+    val apps: StateFlow<HomeApps> = combine(records, look, _keys, container.backends.changes) { records, look, keys, _ -> homeApps(records, look, keys) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, homeApps(records.value, look.value, _keys.value))
 
     // R13: test tags are applied here, once; everything Home shows sees the states they name.
@@ -249,8 +255,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         build.start(BuildOrder.again(record))
     }
 
-    /** The install method; Update all asks first when it is the system installer, which prompts for each app. */
-    val installMethod: StateFlow<InstallMethod> = container.settings.installMethod
+    /** Whether Android asks the user about each of [records] as they are built, which Shrimpl says first (R2.4, R11.14). */
+    fun asksForEach(records: List<WebAppRecord>) = records.any { container.backends.builder(it.backend).asksEachTime }
 
     /** Update all (R2.4): rebuilds [records] with the bundled template, one after another. */
     fun updateAll(records: List<WebAppRecord>) {

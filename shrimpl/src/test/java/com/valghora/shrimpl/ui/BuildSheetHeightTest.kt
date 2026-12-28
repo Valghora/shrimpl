@@ -18,10 +18,10 @@ import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.BackupReminder
 import com.valghora.shrimpl.ui.common.BackupReminderDialog
-import com.valghora.shrimpl.ui.common.BuildKind
+import com.valghora.shrimpl.build.BuildKind
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.BuildSheets
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.common.LocalBuildSheets
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
 import kotlinx.coroutines.CoroutineScope

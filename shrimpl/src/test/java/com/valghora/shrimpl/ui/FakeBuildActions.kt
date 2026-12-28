@@ -1,6 +1,6 @@
 package com.valghora.shrimpl.ui
 
-import com.valghora.shrimpl.ui.common.BuildActions
+import com.valghora.shrimpl.build.BuildActions
 
 /** The build sheet's buttons in tests of the sheet alone: [pressed] is what they asked for, in order. */
 internal class FakeBuildActions(private val onDismiss: () -> Unit = {}) : BuildActions {

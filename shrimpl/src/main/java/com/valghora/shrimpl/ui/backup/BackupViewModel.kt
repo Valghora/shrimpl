@@ -17,13 +17,12 @@ import com.valghora.shrimpl.core.records.AppBackup
 import com.valghora.shrimpl.core.records.SettingsBackup
 import com.valghora.shrimpl.core.records.ShrimplBackup
 import com.valghora.shrimpl.core.records.WebAppRecord
-import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.restoreShrimpl
 import com.valghora.shrimpl.data.shrimplBackup
 import com.valghora.shrimpl.icons.IconImages
 import com.valghora.shrimpl.ui.common.AppMessage
-import com.valghora.shrimpl.ui.common.BuildController
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildController
+import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Tone
 import kotlinx.coroutines.Dispatchers
@@ -159,7 +158,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
                     val (first, ready) = toBuild()
                     val migrate = first.count { it.first == RestoredApp.First.MIGRATE }
                     val installs = ready.count { it.isNew }
-                    val asks = container.settings.installMethod.value == InstallMethod.SESSION
+                    val asks = ready.any { container.backends.builder(it.record.backend).asksEachTime }
                     add(BackupStep.Rebuild(ready.size - installs, installs, needFix = first.size - migrate, asks = asks, needMigrate = migrate))
                 }
             }

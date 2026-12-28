@@ -280,6 +280,11 @@
     <!-- Nothing in this Shrimpl can make or install this app (R12.8). -->
     <string name="app_unknown">This version of Shrimpl can\'t open this app</string>
     <string name="backend_missing">This version of Shrimpl can\'t install or uninstall apps</string>
+    <string name="plugin_no_answer">%1$s doesn\'t answer.</string>
+    <string name="plugin_gone">%1$s isn\'t installed any more.</string>
+    <string name="plugin_failed">%1$s couldn\'t do this.</string>
+    <string name="open_as_native">Native app</string>
+    <string name="open_as_plugin_detail">Installed on your device by %1$s</string>
     <string name="build_uninstalled">The app is uninstalled. Try again to install it.</string>
     <string name="stage_uninstalling">Uninstalling</string>
     <string name="action_fix">Fix</string>

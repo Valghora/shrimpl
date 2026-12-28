@@ -41,6 +41,9 @@ class PluginClient private constructor(private val plugin: IShrimplPlugin, priva
 
     suspend fun about(): OpenerInfo = call(ABOUT).let { reading { openerInfo(it.json) } }
 
+    /** [about], once the plugin has all it needs for work, such as its key. */
+    suspend fun prepare(): OpenerInfo = call(PREPARE, within = START_LIMIT).let { reading { openerInfo(it.json) } }
+
     /** Hands [sites] to the plugin as the work [id]; asking twice with the same id starts it once. */
     suspend fun start(id: String, sites: List<Site>) {
         if (sites.size > PluginApi.MAX_SITES) throw PluginException(PluginError.TOO_LARGE)

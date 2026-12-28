@@ -60,7 +60,7 @@ class BackendsTest {
         }
     }
 
-    private val other = Other().also(container.backends::add)
+    private val other = Other().also { container.backends.plugins = listOf(it) }
     private val messages = MessageState()
 
     private fun await(what: String, done: () -> Boolean) {

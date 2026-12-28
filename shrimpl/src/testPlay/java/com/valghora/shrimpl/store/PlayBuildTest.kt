@@ -19,7 +19,7 @@ import com.valghora.shrimpl.data.shrimplBackup
 import com.valghora.shrimpl.discovery.SearchFailure
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.TestApps.string
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.home.HomeViewModel
 import com.valghora.shrimpl.ui.settings.SettingsScreen
 import java.io.File
@@ -101,7 +101,7 @@ class PlayBuildTest {
         )
     }
 
-    /** It asks Android for browsers, icon packs and web apps, never for every app with a launcher icon. */
+    /** It asks Android for browsers, icon packs, web apps and plugins, never for every app with a launcher icon. */
     @Test
     fun itSeesOnlyTheAppsItNeeds() {
         val config = Properties().apply { load(requireNotNull(ClassLoader.getSystemResourceAsStream("com/android/tools/test_config.properties"))) }
@@ -113,7 +113,7 @@ class PlayBuildTest {
             // AndroidX Test adds these to the build under test.
             .filterNot { it.startsWith("androidx.test.") || it == "com.google.android.apps.common.testing.services" }
         assertEquals(
-            setOf("com.android.chrome", "org.adw.launcher.icons.ACTION_PICK_ICON", "com.valghora.shrimpl.action.WEB_APP"),
+            setOf("com.android.chrome", "org.adw.launcher.icons.ACTION_PICK_ICON", "com.valghora.shrimpl.action.WEB_APP", "com.valghora.shrimpl.action.PLUGIN"),
             asked.toSet(),
         )
     }

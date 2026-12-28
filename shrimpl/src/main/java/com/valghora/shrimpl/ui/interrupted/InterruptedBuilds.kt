@@ -10,7 +10,7 @@ import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.core.backend.SavedApp
 import com.valghora.shrimpl.ui.common.BackupReminder
 import com.valghora.shrimpl.ui.common.BackupReminderDialog
-import com.valghora.shrimpl.ui.common.BuildController
+import com.valghora.shrimpl.build.BuildController
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.BuildSheets
 import com.valghora.shrimpl.ui.common.LocalBuildSheets
@@ -36,6 +36,7 @@ class InterruptedViewModel(private val container: AppContainer) : ViewModel() {
         val work = container.work
         while (true) {
             sheets.awaitNone()
+            container.plugins.ready()
             val found = work.interrupted(screen) ?: break
             // Finding out took a moment, in which the user can have started something, also a build of the same app.
             sheets.awaitNone()

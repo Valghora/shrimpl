@@ -725,7 +725,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   (R12.8), makes installed apps; Shrimpl's own windows (R16) are another.
   - Shrimpl's pages, and its records, know only the `Backend` interface, and never ask which backend it is, so another one needs no
     change to them. It opens an app, has the card that offers it (R3.3), says which settings its apps can have, whether they are apps on
-    the device, whether they can open the local network (R16.7), whether one has an update (R11.4) and, in its own words, why it can't
+    the device, whether they can open the local network (R16.7), whether one has an update (R11.4), whether Android asks about each
+    install (R2.4) and, in its own words, why it can't
     make or open any now, and holds the key it signs with (R5), if it signs.
   - A backend is one of two kinds. One that builds (`BuildingBackend`) does a piece of work for one or several apps and says how each
     goes, and uninstalls an app. One with nothing to build (`DirectBackend`) is told of each app that is saved: a new one, a changed one
@@ -980,8 +981,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     (versionName) and signer. Apps built before icons.json come back with their drawn launcher icon
     as a Custom icon. An APK that can't be read, or whose entries are too large, is skipped.
   - This search runs once on its own, so apps removed from the list stay removed.
+  - A recovered app belongs to the builder that signs with its key (R4.6).
   - Any app can take a web app's package name, so a recovered record whose APK isn't signed with
-    Shrimpl's current key is unverified until a build installs it (`WebAppRecord.unverified`,
+    a builder's current key is unverified until a build installs it (`WebAppRecord.unverified`,
     `trusted`). The App options provider (R11.9) doesn't answer an unverified app, and any build of
     one (Reinstall, Fix, Update, Save, the all-apps buttons) first asks "Rebuild <name>?" (or how
     many apps, when several): Shrimpl found it after it was reinstalled but can't tell a Shrimpl
@@ -1549,6 +1551,7 @@ A plugin is an app of its own that does something for Shrimpl, such as opening s
   apps, which settings it follows, whether a site can be on the local network, whether Android asks about each, and which version makes them.
   - A site comes with a name made up for it and this plugin, its name, address, icon, and settings, each by a name that keeps its meaning. When the plugin makes
     apps, it also comes with the package, the version code and the files the app has to have.
+  - Before the first of some work it is asked to get ready, such as to make its key, and says which one it signs with.
   - An older side ignores a setting, step or field that it doesn't know. A result it doesn't know counts as interrupted.
 - R17.4 Work has a name that Shrimpl chooses, so asking twice starts it once. Shrimpl asks how it goes; the plugin never calls Shrimpl.
   - The plugin writes down how each site's work ended and keeps it until Shrimpl says that it has heard of it. Work that was cut short
@@ -1560,6 +1563,16 @@ A plugin is an app of its own that does something for Shrimpl, such as opening s
   A plugin's debug build also answers debug builds of Shrimpl, whose certificate is that of whoever built them.
 - R17.6 A plugin describes its settings as rows of a few kinds, which Shrimpl draws as its own: switch, choice, note, button, a file to save or to
   open, with a password or without, and a page of the plugin's own. Files and passwords go through Shrimpl, which keeps neither.
+- R17.7 Shrimpl calls no plugin before the user has allowed it. What is allowed is the plugin with the certificate it had then, for the abilities it
+  asked for then.
+  - Another app under its name isn't the plugin, and isn't called. One that wants to do more does what it could before, until the user
+    allows the rest.
+  - When the user takes it back, its work ends and the names of its sites are forgotten. Its apps stay in the list (R4.6).
+  - Shrimpl looks for plugins when it starts and whenever an app on the device changes, and asks an updated one again what it can do.
+- R17.8 A plugin that makes apps builds and installs them as the APK builder does, for the same pages and with the same steps (R3.4). Shrimpl gives it
+  one app at a time, and opens what Android asks while a window of Shrimpl's shows.
+  - Whether an app is installed, which build it is and who signed it is what the device says, never what the plugin says.
+  - A build that outlives Shrimpl's process is found again under the app's ID and its number (R11.13).
 
 ## Known limitations
 

@@ -1,9 +1,9 @@
 package com.valghora.shrimpl.ui
 
 import com.valghora.shrimpl.build.BuildOrder
-import com.valghora.shrimpl.ui.common.BatchApp
-import com.valghora.shrimpl.ui.common.BuildController
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BatchApp
+import com.valghora.shrimpl.build.BuildController
+import com.valghora.shrimpl.build.BuildState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob

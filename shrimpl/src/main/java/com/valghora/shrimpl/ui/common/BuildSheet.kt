@@ -1,5 +1,10 @@
 package com.valghora.shrimpl.ui.common
 
+import com.valghora.shrimpl.build.BuildState
+import com.valghora.shrimpl.build.BuildKind
+import com.valghora.shrimpl.build.Batch
+import com.valghora.shrimpl.build.BatchApp
+import com.valghora.shrimpl.build.BuildActions
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn

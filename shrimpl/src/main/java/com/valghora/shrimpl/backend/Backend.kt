@@ -2,7 +2,6 @@ package com.valghora.shrimpl.backend
 
 import android.content.Context
 import android.content.res.Resources
-import androidx.annotation.VisibleForTesting
 import androidx.annotation.DrawableRes
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.backend.AppResult
@@ -15,7 +14,9 @@ import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.data.InstalledApps
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /** A text of a backend's, which can come from a plugin, so it isn't a number of Shrimpl's own. */
 typealias Wording = (Resources) -> String
@@ -45,7 +46,7 @@ interface Backend {
     /** Whether [record]'s app was made by an older version of what makes it now, so that it has an update (R11.4). */
     fun hasUpdate(record: WebAppRecord): Boolean = false
 
-    /** The key it signs its apps with, which the user can export and import (R5.2); null for one that signs nothing. */
+    /** The key it signs its apps with; null for one that signs nothing. */
     val key: BackendKey? get() = null
 
     /** Opens the app of [record] from the screen [context]; false when it isn't there. */
@@ -98,6 +99,9 @@ interface BuildingBackend : Backend {
 
     override val installsApps: Boolean get() = true
 
+    /** Whether Android asks the user about every install, so that many apps at once are many questions (R2.4). */
+    val asksEachTime: Boolean
+
     override fun hasUpdate(record: WebAppRecord) = record.updateAvailable(templateVersion)
 
     override fun open(context: Context, record: WebAppRecord) = InstalledApps.open(context, record.packageName)
@@ -148,15 +152,6 @@ interface BackendKey {
     /** Its certificate's SHA-256, or null while there is no key. Throws [KeyUnreadableException] when it is damaged. */
     fun fingerprint(): String?
 
-    /** A backup protected by [password], of at least [MIN_KEY_PASSWORD] characters. */
-    fun export(password: CharArray): ByteArray
-
-    /** Reads a backup without using it, so that the user can be asked first; throws [KeyUnreadableException]. */
-    fun read(backup: ByteArray, password: CharArray): KeyBackup
-
-    /** Signs with [backup]'s key from now on. */
-    fun replace(backup: KeyBackup)
-
     /** [fingerprint] as a check, which a damaged key leaves unknown rather than failing. */
     fun check(): SigningKeyCheck = try {
         SigningKeyCheck.Read(fingerprint())
@@ -165,7 +160,19 @@ interface BackendKey {
     }
 }
 
-/** A key read from a backup, for [BackendKey.replace]. */
+/** A key that Shrimpl itself keeps, so that its own pages export and import it (R5.2); a plugin does that with its settings (R17.6). */
+interface OwnKey : BackendKey {
+    /** A backup protected by [password], of at least [MIN_KEY_PASSWORD] characters. */
+    fun export(password: CharArray): ByteArray
+
+    /** Reads a backup without using it, so that the user can be asked first; throws [KeyUnreadableException]. */
+    fun read(backup: ByteArray, password: CharArray): KeyBackup
+
+    /** Signs with [backup]'s key from now on. */
+    fun replace(backup: KeyBackup)
+}
+
+/** A key read from a backup, for [OwnKey.replace]. */
 interface KeyBackup {
     val fingerprint: String
 }
@@ -184,19 +191,20 @@ sealed interface SigningKeyCheck {
  * The backends there are (docs/SHRIMPL_SPEC.md R4.6), and which one each web app belongs to. [included] are Shrimpl's own, in the
  * order the pages offer them. An app of one that isn't there, but for one on the device, says [unknown] when it is opened, and a build that needs one ends with [missing].
  */
-class Backends(included: List<Backend>, private val unknown: Wording, private val missing: () -> String) {
+class Backends(private val included: List<Backend>, private val unknown: Wording, private val missing: () -> String) {
+    private val _plugins = MutableStateFlow(emptyList<Backend>())
+
+    /** The plugins' (R17), which come and go while Shrimpl runs. */
+    var plugins: List<Backend> by _plugins::value
+
     /** Every backend, in the order the pages offer them; a new app starts with the first. */
-    var all: List<Backend> = included
-        private set
+    val all: List<Backend> get() = included + plugins
+
+    /** [all], and again whenever they change. */
+    val changes: Flow<List<Backend>> = _plugins.map { included + it }
 
     /** What builds new apps, or null in a Shrimpl that builds none (R12.8). */
     val builder: BuildingBackend? get() = all.firstNotNullOfOrNull { it as? BuildingBackend }
-
-    /** Adds one that isn't Shrimpl's own. */
-    @VisibleForTesting
-    fun add(backend: Backend) {
-        all = all + backend
-    }
 
     /** Whether this Shrimpl has the backend [ref]. */
     fun has(ref: BackendRef) = all.any { it.ref == ref }
@@ -216,6 +224,9 @@ class Backends(included: List<Backend>, private val unknown: Wording, private va
 
     /** What builds the apps of [ref], or a stand-in that fails every piece of work, for one that isn't there or builds nothing. */
     fun builder(ref: BackendRef): BuildingBackend = of(ref) as? BuildingBackend ?: MissingBuilder(ref, missing)
+
+    /** The builder that signs with the certificate [fingerprint] now, or null. Slow: off the main thread. */
+    fun signing(fingerprint: String): BuildingBackend? = all.filterIsInstance<BuildingBackend>().firstOrNull { it.key.check() == SigningKeyCheck.Read(fingerprint) }
 
     /** What is known of the key of each backend that has one. Slow: off the main thread. */
     fun keys(): Map<BackendRef, SigningKeyCheck> = all.mapNotNull { backend -> backend.key?.let { backend.ref to it.check() } }.toMap()
@@ -253,18 +264,11 @@ private data class MissingBackend(override val ref: BackendRef, private val why:
 /** Stands in for a builder this Shrimpl doesn't have, such as the APK builder in a store's build without it (R12.8): work asked of it ends with [why]. */
 private data class MissingBuilder(override val ref: BackendRef, private val why: () -> String) : BuildingBackend {
     override val templateVersion = 0
+    override val asksEachTime = false
     override val card: BackendCard? = null
 
     override val key = object : BackendKey {
-        private fun none(): Nothing = throw KeyUnreadableException(IllegalStateException("No backend $ref"))
-
-        override fun fingerprint(): String? = none()
-
-        override fun export(password: CharArray): ByteArray = none()
-
-        override fun read(backup: ByteArray, password: CharArray): KeyBackup = none()
-
-        override fun replace(backup: KeyBackup) = none()
+        override fun fingerprint(): String? = throw KeyUnreadableException(IllegalStateException("No backend $ref"))
     }
 
     override fun asking(workId: String): Flow<Boolean> = flowOf(false)

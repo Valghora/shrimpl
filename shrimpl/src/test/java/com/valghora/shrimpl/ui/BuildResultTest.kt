@@ -35,12 +35,12 @@ import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.TestApps.string
-import com.valghora.shrimpl.ui.common.Batch
-import com.valghora.shrimpl.ui.common.BatchApp
-import com.valghora.shrimpl.ui.common.BatchApp.Result
-import com.valghora.shrimpl.ui.common.BuildKind
+import com.valghora.shrimpl.build.Batch
+import com.valghora.shrimpl.build.BatchApp
+import com.valghora.shrimpl.build.BatchApp.Result
+import com.valghora.shrimpl.build.BuildKind
 import com.valghora.shrimpl.ui.common.BuildSheet
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.common.LocalSharingScreen
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
 import org.junit.After

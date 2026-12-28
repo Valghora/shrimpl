@@ -52,6 +52,7 @@ abstract class PluginService : Service() {
 
     private fun answer(method: String, message: Message): Message = when (method) {
         ABOUT -> Message(runBlocking { opener().info() }.json())
+        PREPARE -> Message(runBlocking { opener().prepare() }.json())
         START -> message.file.use { file ->
             val (id, sites) = readWork(ParcelFileDescriptor.AutoCloseInputStream(file ?: throw PluginException(PluginError.BAD_REQUEST, "No work was sent.")))
             jobs().start(id, sites, opener())
