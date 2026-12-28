@@ -29,9 +29,11 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.data.ThemeSetting
+import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.Batch
 import com.valghora.shrimpl.ui.common.BatchApp
@@ -46,6 +48,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -181,13 +184,15 @@ class BuildResultTest {
 
     /** R6.2: where the chosen method stopped working, the list says so once and offers the way on. */
     @Test
+    @Category(NeedsBuilder::class)
     fun aMethodThatStoppedWorkingOffersTheSystemInstaller() {
+        val help = requireNotNull(Store.installHelp)
         show(BuildState.BatchDone(batch(Result.Failed("no", methodUnavailable = true), Result.Failed("no"))))
-        shown(string(R.string.batch_method_unavailable))
-        shown(string(R.string.action_use_system_installer)).performClick()
+        shown(string(help.methodStoppedForList))
+        shown(string(help.systemInstaller)).performClick()
         assertEquals(listOf(FakeBuildActions.RETRY_WITH_SYSTEM), actions.pressed)
         change(BuildState.BatchDone(batch(Result.Failed("no"), Result.Failed("no"))))
-        missing(R.string.action_use_system_installer)
+        missing(help.systemInstaller)
     }
 
     /** R2.4: cancelled where Android's permission is missing, the run still ends on its list, which only its cancel shows. */

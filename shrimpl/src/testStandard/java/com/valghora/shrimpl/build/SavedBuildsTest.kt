@@ -8,6 +8,7 @@ import com.valghora.shrimpl.core.backend.WorkObserver
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.common.BatchApp
 import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.ui.installBuild
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Job

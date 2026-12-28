@@ -48,9 +48,7 @@ class HideElementTest {
 
     @Before
     @After
-    fun forget() {
-        context.deleteSharedPreferences("${WebApp.profile.appId}_session")
-    }
+    fun forget() = forgetSession()
 
     private fun hidden(driver: PageDriver, id: String) = driver.js("getComputedStyle(document.getElementById('$id')).display === 'none'") == "true"
 

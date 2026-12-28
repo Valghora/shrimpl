@@ -60,13 +60,14 @@ sealed interface RemoveResult {
 
 /**
  * What a backend tells about its [BackendWork] while it does it; `app` is the app's place in the work's list. For each
- * app [next] comes first and [ended] last, once. An app may be asked for before the one before it has ended. [building]
+ * app [next] comes first and [ended] last, once, unless [next] gave nothing to build. An app may be asked for before the one before it has ended. [building]
  * can be called from any thread, the rest from the work's own coroutine.
  */
 interface WorkObserver {
     /**
-     * The turn of [app] has come: what to build, or null when it is to be left out. Asked only now, as an app's settings
-     * can change while the ones before it are built. What it throws ends the app as [AppResult.Failed].
+     * The turn of [app] has come: what to build, or null when there is nothing to build and nothing more to say of the app,
+     * also because what it is built from can't be read or written down. Asked only now, as an app's settings can change
+     * while the ones before it are built.
      */
     suspend fun next(app: Int): AppContents?
 

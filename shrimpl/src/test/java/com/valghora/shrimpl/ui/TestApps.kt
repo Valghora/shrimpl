@@ -2,12 +2,12 @@ package com.valghora.shrimpl.ui
 
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
-import android.content.pm.Signature
 import android.content.pm.SigningInfo
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.KeyEvent
 import android.view.Window
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
@@ -15,17 +15,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import com.valghora.shrimpl.NoPacing
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
-import com.valghora.shrimpl.apkbuilder.ApkBuilder
-import com.valghora.shrimpl.backend.ApkBackend
-import com.valghora.shrimpl.core.build.SigningKeys
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
-import com.valghora.shrimpl.data.FakeKeystore
 import kotlinx.coroutines.runBlocking
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -35,14 +30,11 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 /**
  * Two saved web apps for screen tests: Example is installed, Squoosh isn't. Tests run without a
- * signing key unless they [sign] (Robolectric has no Android Keystore), so both count as signed with another key
+ * signing key unless they `sign` (the standard build's `SignedApps.kt`; Robolectric has no Android Keystore), so both count as signed with another key
  * (R11.7): Example offers Fix; Squoosh, not installed, is shown as just not installed.
  */
 internal object TestApps {
     val app: ShrimplApp get() = RuntimeEnvironment.getApplication() as ShrimplApp
-
-    /** The APK builder of [app]'s container. */
-    val builder: ApkBuilder get() = (app.container.backends.included as ApkBackend).builder
 
     val example = record("Example")
     val squoosh = record("Squoosh")
@@ -67,29 +59,6 @@ internal object TestApps {
         }
         install(example)
     }
-
-    /** Gives Shrimpl a signing key, and [records] the same one, so they can be updated rather than only fixed (R5.1, R11.7). */
-    fun sign(vararg records: WebAppRecord) {
-        withKey { }
-        runBlocking { records.forEach { record -> app.container.store.update(record.appId) { it.copy(signerFingerprint = key.fingerprint) } } }
-    }
-
-    /** Runs [block], which builds for real, without waiting for the pace of builds or for a signing key: making one takes seconds. */
-    fun <T> withKey(block: () -> T): T = FakeKeystore.use {
-        builder.keys.replace(key)
-        NoPacing.on = true
-        try {
-            block()
-        } finally {
-            NoPacing.on = false
-        }
-    }
-
-    /** All tests share it, as making one takes a moment. */
-    private val key by lazy { SigningKeys.generate() }
-
-    /** Fakes the install of [record]'s build [number], signed with Shrimpl's key once it has the one of [sign]. */
-    fun installBuild(record: WebAppRecord, number: Int) = install(record, number, SigningInfo().also { shadowOf(it).setSignatures(arrayOf(Signature(key.certificate.encoded))) })
 
     /** Fakes the install of [record]. */
     fun install(record: WebAppRecord, number: Int = 0, signer: SigningInfo? = null) {
@@ -132,12 +101,11 @@ internal object TestApps {
     }
 
     /**
-     * Home reads the installed apps and the signing key off the main thread; waits until Example
-     * shows as installed (its Fix button) before a test checks anything.
+     * Home reads the installed apps and the signing key off the main thread; waits until Example shows as installed
+     * before a test checks anything: with its Fix button, or in a build without the APK builder, which has no key to
+     * compare (R12.8), as soon as it is in the list.
      */
-    fun ComposeTestRule.awaitHome() = waitUntil(LOAD_TIMEOUT_MS) {
-        onAllNodes(hasContentDescription(string(R.string.action_fix_app, "Example"))).fetchSemanticsNodes().isNotEmpty()
-    }
+    fun ComposeTestRule.awaitHome() = awaitExample(hasContentDescription(string(R.string.action_fix_app, "Example")))
 
     /**
      * Waits until Home shows Example as installed, in rows or tiles: its state is Fix required (R11.7). The signing
@@ -145,8 +113,13 @@ internal object TestApps {
      * waits for it, then for idle.
      */
     fun ComposeTestRule.awaitInstalledState() {
-        waitUntil(LOAD_TIMEOUT_MS) { onAllNodes(hasStateDescription(string(R.string.status_fix_required))).fetchSemanticsNodes().isNotEmpty() }
+        awaitExample(hasStateDescription(string(R.string.status_fix_required)))
         waitForIdle()
+    }
+
+    private fun ComposeTestRule.awaitExample(fix: SemanticsMatcher) {
+        val installed = if (app.container.backends.hasIncluded) fix else hasText("Example")
+        waitUntil(LOAD_TIMEOUT_MS) { onAllNodes(installed).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private const val LOAD_TIMEOUT_MS = 5_000L

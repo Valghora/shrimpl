@@ -11,8 +11,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
-import com.valghora.shrimpl.ShrimplActivity
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
 import org.junit.After
@@ -20,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -30,6 +32,7 @@ import org.robolectric.annotation.Config
  */
 @Config(qualifiers = "w420dp-h900dp")
 @RunWith(RobolectricTestRunner::class)
+@Category(NeedsBuilder::class)
 class EditOtherKeyTest {
     @get:Rule
     val compose = createEmptyComposeRule()

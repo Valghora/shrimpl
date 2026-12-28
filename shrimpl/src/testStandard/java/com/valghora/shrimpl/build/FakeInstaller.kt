@@ -6,9 +6,10 @@ import com.valghora.shrimpl.apkbuilder.Installer
 import com.valghora.shrimpl.backend.ApkBackend
 import com.valghora.shrimpl.backend.Backend
 import com.valghora.shrimpl.ui.TestApps
+import com.valghora.shrimpl.ui.builder
 import com.valghora.shrimpl.ui.common.BuildController
-import org.robolectric.Shadows.shadowOf
 import java.io.File
+import org.robolectric.Shadows.shadowOf
 
 /**
  * An installer for builds in tests: [onInstall] gets the APK's name, such as "example-2.apk", and says how the install

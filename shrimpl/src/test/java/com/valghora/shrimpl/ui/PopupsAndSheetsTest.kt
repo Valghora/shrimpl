@@ -27,11 +27,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.core.update.Changelog
 import com.valghora.shrimpl.data.AppIcon
 import com.valghora.shrimpl.data.ThemeSetting
+import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.Batch
 import com.valghora.shrimpl.ui.common.BatchApp
@@ -49,6 +51,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -182,12 +185,14 @@ class PopupsAndSheetsTest {
 
     /** R1.3: three buttons don't fit beside each other on a phone; one that is squeezed is taller than one line. */
     @Test
+    @Category(NeedsBuilder::class)
     @Config(fontScale = 2f)
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun buttonsThatDontFitOnALineGoOnToTheNext() {
+        val help = requireNotNull(Store.installHelp)
         build = BuildState.Failed("It stopped working.", offerSystemInstaller = true, name = "Example")
         show(411, 891, content = building())
-        val heights = listOf(R.string.action_close, R.string.action_use_system_installer, R.string.action_try_again).map { label ->
+        val heights = listOf(R.string.action_close, help.systemInstaller, R.string.action_try_again).map { label ->
             compose.onNodeWithText(string(label)).assertIsDisplayed().fetchSemanticsNode().size.height
         }
         assertEquals("a button's words are broken over lines", setOf(heights.first()), heights.toSet())

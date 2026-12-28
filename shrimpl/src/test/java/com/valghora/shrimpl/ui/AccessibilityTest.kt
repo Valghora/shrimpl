@@ -13,6 +13,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performTextInput
 import com.valghora.shrimpl.BothStores
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.ui.TestApps.awaitHome
@@ -64,6 +65,7 @@ class AccessibilityTest {
     }
 
     @Test
+    @Category(NeedsBuilder::class)
     fun rowsThatOnlyOpenAMenuOfferNoTap() {
         home()
         val showOptions = string(R.string.action_show_options)

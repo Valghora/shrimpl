@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
 import com.valghora.shrimpl.BothStores
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.records.AppBackup
@@ -15,6 +16,7 @@ import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.SettingsBackup
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.common.Tone
+import com.valghora.shrimpl.ui.sign
 import java.io.ByteArrayInputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -126,6 +128,7 @@ class BackupViewModelTest {
 
     /** R11.7: an app signed with another key can only be fixed, so the rebuild leaves it out and says so. */
     @Test
+    @Category(NeedsBuilder::class)
     fun appsThatNeedFixAreLeftOutOfTheRebuild() {
         TestApps.sign(TestApps.example)
         restoreBoth()
@@ -135,6 +138,7 @@ class BackupViewModelTest {
     }
 
     @Test
+    @Category(NeedsBuilder::class)
     fun withOnlyAppsThatNeedFixTheSettingsAreRestoredAndNothingIsBuilt() {
         TestApps.sign()
         restoreBoth()
@@ -193,6 +197,7 @@ class BackupViewModelTest {
 
     /** Shrimpl's process ends on the last step: a new one reads the file again and shows the same steps. */
     @Test
+    @Category(NeedsBuilder::class)
     fun everyStepComesBackAfterShrimplsProcessEnds() {
         TestApps.sign(TestApps.example, TestApps.squoosh)
         restoreBoth()

@@ -30,9 +30,7 @@ class SessionPrefsTest {
 
     @Before
     @After
-    fun forget() {
-        context.deleteSharedPreferences(file)
-    }
+    fun forget() = forgetSession()
 
     @Test
     fun forgettingWhatWasChosenKeepsTheRest() {

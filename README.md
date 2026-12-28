@@ -83,7 +83,7 @@ Shrimpl asks for as little as it can. It has no accounts, analytics or ads, and 
 - **Shevery** (`PRIVILEGED_API`): installing and updating apps without a confirmation prompt each time. Shevery asks you to allow it.
 - **Run in the background** (`WAKE_LOCK`, `FOREGROUND_SERVICE`, `RECEIVE_BOOT_COMPLETED`): refreshing ad blocking lists once a day, and Shrimpl's own update check, keeping those schedules after a restart. Nothing else runs in the background.
 
-Root installs ask your root manager (such as Magisk) for access when you choose that install method; they need no Android permission. The Google Play build has no notifications, Shevery or root installs, and no self-updater.
+Root installs ask your root manager (such as Magisk) for access when you choose that install method; they need no Android permission. The Google Play build, which isn't published yet, has none of these but running in the background: it doesn't install apps.
 
 ### The apps Shrimpl builds
 
@@ -122,7 +122,7 @@ Shrimpl isn't affiliated with Google or with any of the sites people make apps f
 - `core/`: pure-JVM logic, unit tested with a 95% line-coverage rule. For the web app: URL routing, zoom, keys, user agent, wake state, ad blocking (`adblock`), downloads, file access and sharing. For Shrimpl: the profile model and validator, discovery rules, icons, the app records and the changelog.
 - `core-apk/`: pure-JVM too, with the same coverage rule: the builder that patches the template's manifest (package, label, versions, permissions, window sizes), replaces the profile and icons, and signs with apksig.
 - `apk-builder/`: the APK builder as an Android library: it builds each app from the template it bundles (the `BundleTemplate` task), keeps the signing key in the Android Keystore and installs through Android's installer. It names nothing of Shrimpl's, whose pages reach it through one interface.
-- `shrimpl/`: the manager app in Compose (Material 3, Navigation 3 with a list-detail layout on wide windows): discovery (a page fetch plus a hidden WebView), the icon renderer, the record store and the builds that run. It has two flavors ([docs/STORES.md](docs/STORES.md)): `standard` (GitHub releases and F-Droid) adds the self-updater and the Shevery and Root installers; `play` (Google Play) installs through the system installer only.
+- `shrimpl/`: the manager app in Compose (Material 3, Navigation 3 with a list-detail layout on wide windows): discovery (a page fetch plus a hidden WebView), the icon renderer, the record store and the builds that run. It has two flavors ([docs/STORES.md](docs/STORES.md)): `standard` (GitHub releases and F-Droid) adds the APK builder with every installer, the self-updater, Brand icons and sites on the local network; `play` (Google Play, not published yet) has none of them.
 
 ### How to build
 

@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.update
 
+import androidx.annotation.StringRes
 import com.valghora.shrimpl.core.update.Release
 import com.valghora.shrimpl.core.update.UpdateFrequency
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +50,10 @@ data class UpdateStatus(
 interface SelfUpdates {
     val status: StateFlow<UpdateStatus>
 
+    /** The text of the Home notice (R14.4), which takes the release's version. */
+    @get:StringRes
+    val notice: Int
+
     /** Check (R14.3): a check by hand. */
     fun checkNow()
 
@@ -63,9 +68,4 @@ interface SelfUpdates {
 
     /** Schedules, or cancels, the background check for [frequency] (R14.2). */
     fun schedule(frequency: UpdateFrequency)
-
-    companion object {
-        /** The background check's unique work name, also cancelled by a build without self-updates. */
-        const val WORK = "update-check"
-    }
 }

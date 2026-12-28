@@ -160,12 +160,13 @@ Why the workflow and the scripts look as they do; each rule fixed a run that wen
 Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test`).
 
 - The standard build runs all of them (`testStandardDebugUnitTest`). The Google Play build (R12.8) has the same code but for
-  what `StoreFeatures` adds, so `testPlayDebugUnitTest` runs only the shared tests marked `BothStores`. A test that reaches
-  what differs (install methods, Shrimpl's own updates, the settings of either) gets that mark. Before a release Play runs
-  all of them, with `-Pshrimpl.allPlayTests=true` (docs/RELEASING.md).
-- Each also runs its own tests, in `shrimpl/src/testStandard` (Shevery, root and
+  what `StoreFeatures` adds, so `testPlayDebugUnitTest` runs only the shared tests marked `BothStores`. A test whose
+  outcome could differ there gets that mark; one that uses the APK builder or another part of the standard build is
+  in `testStandard`, and one that only needs the signing key, an app to show Fix, or an install method is marked `NeedsBuilder`, which Play never runs. Before a release Play runs
+  all the others, with `-Pshrimpl.allPlayTests=true` (docs/RELEASING.md).
+- Each also runs its own tests, in `shrimpl/src/testStandard` (builds, installs, the signing key, Shevery, root and
   self-update tests, and what the standard build must have) and `shrimpl/src/testPlay` (what the
-  Google Play build must not contain: classes, manifest entries, Settings rows).
+  Google Play build must not contain: classes, manifest entries, texts).
 
 - Robolectric 4.18.1 supports API 37 with the Android 17 runtime
   `android-all-instrumented:17-robolectric-16653203-i7` (about 240 MB), the build its
@@ -257,13 +258,14 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 | T6.19: a request matching the app's ad list gets the empty 403, and an allowed one goes out | `AdBlockingTest` |
 | T6.21: the page hears Dark mode, a light site gets Dark Reader, a site with its own dark design is left alone; T3.1, T5.8, T6.21: under a dark device theme with Dark mode off, the app and App options are dark and the page hears light; under a light one with Dark mode on, the app keeps the wallpaper's light colors and the page hears dark; switching Dark mode in App options tells the page | `DarkModeTest` |
 | T3.3: with the Dynamic header on a phone, a page whose dark background is only on its body colors the status bar; T5.8: choosing Dynamic in App options colors it at once | `PageColorsTest` |
-| R9.3, R9.4: discovery's hidden WebView ends a visit whose page keeps the renderer busy, runs two visits at once, and leaves no cookies | `RenderedPassTest` |
+| R9.3, R9.4: discovery's hidden WebView ends a visit whose page keeps the renderer busy, runs two visits at once, leaves no cookies, and asks nothing of an address at home where it may not | `RenderedPassTest` |
 | Accessibility (touch targets, contrast, labels) on the real screens, with a control that must fail | `AccessibilityChecksTest`, `AccessibilityChecksAreLiveTest`, `BackupStepsTest` |
 | R1.1, R1.3: a real Esc closes a bottom sheet and leaves the page under it | `SheetKeysTest` |
 | R11.12: with a real installed app, a file picked for a restore reaches the app's record, and its changes wait | `BackupStepsTest` |
 | R11.13, R5.3: an install the user agrees to after Shrimpl's process ended is in the list, with the reminder to back up the key; one that goes on because Shrimpl ended right after Install ends as installed, with no failure shown; a build whose question was open says that it was interrupted, also after another end, and Try again installs the app; one whose app Fix had Android uninstall says that it is uninstalled, and Try again installs it | `scripts/test_ended_builds.py` (Emulator workflow, full suite) |
 | R12.4: both minified releases install and start without a crash (R8 kept what reflection needs) | `scripts/smoke_release.sh` (Emulator workflow, full suite) |
 | 16 KB page alignment of every APK | `scripts/check_page_alignment.sh` (Android workflow) |
+| R12.8: Play's release bundle holds nothing of the standard build's, after R8 | `scripts/check_play_bundle.py` (Android workflow) |
 | Only signatures in the release APK's signing block (R12.3) | `scripts/check_signing_blocks.sh` (Release workflow) |
 
 ## Still the owner's devices

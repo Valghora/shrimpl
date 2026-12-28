@@ -81,6 +81,7 @@ class FileAccessTest {
     @Test
     fun aWindowThatClosesDuringASaveLeavesNothingOfIt() {
         val doc = newDocument("half-${System.nanoTime()}.txt")
+        requireNotNull(resolver.openOutputStream(doc)).use { it.write("as it was".toByteArray()) }
         val part = File(File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "file-writes"), "777")
         dialogPicks(Intent.ACTION_CREATE_DOCUMENT, doc)
         withPage { page ->
@@ -89,7 +90,7 @@ class FileAccessTest {
             awaitUntil("the part to be kept", 10_000) { part.exists() }
         }
         awaitUntil("the part to go", 10_000) { !part.exists() }
-        assertEquals("", read(doc))
+        assertEquals("as it was", read(doc))
     }
 
     @Test

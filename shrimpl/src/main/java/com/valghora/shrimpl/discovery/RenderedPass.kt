@@ -13,8 +13,10 @@ import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.valghora.shrimpl.core.PublicAddress
 import com.valghora.shrimpl.core.discovery.PageInfo
 import com.valghora.shrimpl.core.discovery.Request
+import java.io.ByteArrayInputStream
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
@@ -44,9 +46,10 @@ class RenderedVisit(
 
 /**
  * Loads a page in an offscreen WebView (docs/SHRIMPL_SPEC.md R9.3): a desktop-size viewport in light
- * or dark theme, or a phone viewport with the plain WebView user agent. Must be used from the main thread's coroutine context (WebView's rule).
+ * or dark theme, or a phone viewport with the plain WebView user agent. Without [localNetwork], nothing
+ * is asked of an address at home (R9.4). Must be used from the main thread's coroutine context (WebView's rule).
  */
-class RenderedPass(private val context: Context) {
+class RenderedPass(private val context: Context, private val localNetwork: Boolean = true) {
     enum class Mode(val widthDp: Int, val heightDp: Int, val night: Boolean, val desktopAgent: Boolean) {
         DESKTOP_LIGHT(1280, 800, night = false, desktopAgent = true),
         DESKTOP_DARK(1280, 800, night = true, desktopAgent = true),
@@ -84,6 +87,9 @@ class RenderedPass(private val context: Context) {
                             val type = if (request.isForMainFrame) "document" else "other"
                             if (request.isForMainFrame) errorStatus.set(null)
                             requests += Request(request.url.toString(), type)
+                            if (!localNetwork && PublicAddress.isPrivateHost(request.url.host.orEmpty())) {
+                                return WebResourceResponse("text/plain", "utf-8", HTTP_FORBIDDEN, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                            }
                             return null
                         }
 
@@ -192,6 +198,7 @@ class RenderedPass(private val context: Context) {
     }
 
     companion object {
+        private const val HTTP_FORBIDDEN = 403
         private const val SETTLE_MS = 2_500L
         private const val EVALUATE_TIMEOUT_MS = 3_000L
         private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }

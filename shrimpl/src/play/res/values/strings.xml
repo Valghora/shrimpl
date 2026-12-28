@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Google Play build's own wording, where the standard build names what it leaves out (R12.8). -->
+<!-- The Google Play build's own wording, where the standard build has or names what it leaves out (R12.8). -->
 <resources>
     <string name="update_all_text">Android will ask you for permission to perform each update</string>
+    <string name="search_local_network">This version of Shrimpl can\'t search sites on your local network</string>
+    <string name="update_current">Shrimpl %1$s for Google Play</string>
 </resources>

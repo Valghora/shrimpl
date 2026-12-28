@@ -14,6 +14,7 @@ import com.valghora.shrimpl.ui.common.BatchApp
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.BuildKind
 import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.ui.installBuild
 import com.valghora.shrimpl.ui.interrupted.InterruptedViewModel
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred

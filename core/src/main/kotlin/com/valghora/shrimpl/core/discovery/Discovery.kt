@@ -158,7 +158,7 @@ object Discovery {
     /**
      * Discovery's draft for [requestedUrl] from the collected [evidence] (R9.2): start URL, internal
      * domains, name, icon, brand color and capabilities, each with its source and confidence.
-     * [forcedId] keeps an existing app's ID. Throws [DiscoveryException] when the page never loaded
+     * [forcedId] keeps an existing app's ID. [brands] null: no Brand icon is looked for (R12.8). Throws [DiscoveryException] when the page never loaded
      * or its address has no host.
      */
     fun draft(
@@ -167,6 +167,7 @@ object Discovery {
         psl: PublicSuffixList,
         sources: IconSources,
         forcedId: String? = null,
+        brands: SimpleIcons? = SimpleIcons,
     ): Draft {
         val d = evidence.desktop
         val page = d.page ?: PageInfo()
@@ -231,7 +232,7 @@ object Discovery {
         // simple-icons by name (docs/SHRIMPL_SPEC.md R9.2): a match on a name the site gives itself is
         // trusted; a match on the bare domain word ("example" of example.com) is only likely.
         val siteNames = listOf(shortName, manifestName, meta["application-name"], meta["apple-mobile-web-app-title"], meta["og:site_name"])
-        val found = SimpleIcons.find(siteNames + token, sources)
+        val found = brands?.find(siteNames + token, sources)
         val simple = found?.first
         val simpleConfidence = if (found != null && found.second in siteNames) Confidence.HIGH else Confidence.MEDIUM
         val nameCandidates = listOf(
@@ -309,7 +310,7 @@ object Discovery {
                 "The mobile site opens the Play Store, so the app switches to the desktop site",
             )
         }
-        if (simple == null) notes += Note(Note.Level.CAUTION, NO_GLYPH)
+        if (brands != null && simple == null) notes += Note(Note.Level.CAUTION, NO_GLYPH)
         if (d.manifest == null || d.manifest.isEmpty()) notes += Note(Note.Level.INFO, "No web manifest found; name and colors come from page metadata.")
 
         return Draft(
@@ -407,7 +408,7 @@ object Discovery {
     /** The part of a page title that names the site ("Pull requests · GitHub" -> "GitHub"). */
     internal fun cleanTitle(title: String, token: String): String {
         val parts = title.split(TITLE_SEPARATOR).map(String::trim).filter(String::isNotEmpty)
-        return parts.firstOrNull { token.isNotEmpty() && token in SimpleIcons.titleToSlug(it) } ?: parts.lastOrNull().orEmpty()
+        return parts.firstOrNull { token.isNotEmpty() && token in Slug.of(it) } ?: parts.lastOrNull().orEmpty()
     }
 
     private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content

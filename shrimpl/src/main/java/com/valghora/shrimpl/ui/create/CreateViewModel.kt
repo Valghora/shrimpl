@@ -206,7 +206,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         unsearched = false
         // R10.1: the brand glyph (when found) and the site's own icon (else a letter) are both offered.
         _draft.value = WebAppDraft.create(
-            ProfileForm.from(profile.forNewApp(), container.largeOrPc), WebAppDraft.brandOf(found.icon), discovered.websiteIcon,
+            ProfileForm.from(profile.forNewApp(), container.largeOrPc), discovered.brandIcon, discovered.websiteIcon,
             SiteColors(iconBackground = found.iconBackground.value, header = found.themeColor),
         )
         _step.value = Step.Review

@@ -2,7 +2,7 @@
 
 Shrimpl (`:shrimpl`, Compose) builds, signs and installs web apps on the device from a bundled
 template (`:template`, whose window is the library `:webapp-runtime`, AndroidX Views + WebView), using pure-JVM logic in `:core` and `:core-apk` (which makes the APKs). `:apk-builder` is the APK builder as a library,
-which Shrimpl's pages reach only through its `Backend` interface (R4.6). It works on every
+which Shrimpl's pages reach only through its `Backend` interface (R4.6), and which only the `standard` build has: the `play` build never installs apps (R12.8). It works on every
 form factor; its primary users are on Googlebooks (Android laptops, not Chromebooks).
 
 ## What to read
@@ -106,12 +106,14 @@ git fetch -q origin develop
   :apk-builder:lintRelease :webapp-runtime:testDebugUnitTest :webapp-runtime:lintRelease :template:testDebugUnitTest :template:lintRelease \
   :template:assembleRelease :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest \
   :webapp-runtime:compileDebugAndroidTestKotlin :template:compileDebugAndroidTestKotlin :shrimpl:compileStandardDebugAndroidTestKotlin \
-  :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug
+  :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug \
+  :shrimpl:bundlePlayRelease
 scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk
 scripts/check_native_code.sh --both-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
 scripts/check_native_code.sh --both-abis shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
 scripts/check_page_alignment.sh template/build/outputs/apk/release/template-release-unsigned.apk \
   shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
+scripts/check_play_bundle.py
 scripts/check_comments.sh --diff origin/develop
 scripts/check_docs.py --diff origin/develop
 .claude/skills/ui-design-standard/scripts/check_design_values.py docs/DESIGN.md \
@@ -122,7 +124,7 @@ scripts/check_prerelease_deps.sh
 
 `$GRADLE_FLAGS` comes from `scripts/setup_agent_env.sh`; without it the commands work as well. The
 `--diff` checks stop with exit 2 when `origin/develop` is missing, which the fetch on the first line
-prevents. `check_rules.sh` checks what rules 3, 4, 5 and 6 and R4.6 make mechanical, and that every lint warning
+prevents. `check_play_bundle.py` fails when the Play release holds something of the standard build's (R12.8). `check_rules.sh` checks what rules 3, 4, 5 and 6 and R4.6 make mechanical, and that every lint warning
 is one `docs/BUILD_NOTES.md` allows. `check_design_values.py` fails when a size or color differs between
 `docs/DESIGN.md`, the design skill and the code, when the code has one that neither lists, and when a value
 `docs/DESIGN.md` lists as not followed yet is. `check_docs.py` fails when a page, sheet, popup, dialog or menu has no row in
@@ -200,5 +202,6 @@ already passed on.
   users notice: nothing about the repository, its documents, tests or tooling. A change users' web
   apps get only once they are updated ends with the exact sentence "Update your apps to get this.",
   which the Changelog shows as its app update mark (R14.7). A release renames
-  `## Unreleased` to its version.
+  `## Unreleased` to its version. A note about something only one store's build has (installing, the signing key, Shizuku,
+  Root, Shrimpl's own updates, GitHub) ends with `<!-- standard -->`, or `<!-- play -->` (R12.8).
 - **Findings.** Record new toolchain or platform findings in `docs/BUILD_NOTES.md`.

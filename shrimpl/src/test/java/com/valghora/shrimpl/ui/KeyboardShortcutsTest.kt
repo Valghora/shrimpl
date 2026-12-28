@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.data.HomeLayout
@@ -37,6 +38,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -137,6 +139,7 @@ class KeyboardShortcutsTest {
 
     /** At its ⋮ button, whichever part of the row has the focus. */
     @Test
+    @Category(NeedsBuilder::class)
     fun theMenuKeyOpensAnAppsMenu() {
         compose.awaitInstalledState()
         val more = options("Example").getUnclippedBoundsInRoot()

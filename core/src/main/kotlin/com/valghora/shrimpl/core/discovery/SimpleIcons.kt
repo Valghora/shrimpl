@@ -1,7 +1,5 @@
 package com.valghora.shrimpl.core.discovery
 
-import java.text.Normalizer
-
 /** A simple-icons.org brand found by name: its glyph and brand color (CC0; brands are trademarks). */
 class SimpleIcon(val slug: String, val title: String, val hex: String, val svg: ByteArray) {
     /** The brand color as `#RRGGBB`. */
@@ -31,7 +29,7 @@ object SimpleIcons {
     fun find(names: List<String?>, sources: IconSources): Pair<SimpleIcon, String>? {
         val tried = mutableSetOf<String>()
         for (name in names) {
-            val slug = name?.let(::titleToSlug)?.takeIf(String::isNotEmpty) ?: continue
+            val slug = name?.let(Slug::of)?.takeIf(String::isNotEmpty) ?: continue
             if (!tried.add(slug)) continue
             sources.simpleIcon(slug)?.let { return it to name }
             if (tried.size == MAX_LOOKUPS) break
@@ -46,16 +44,4 @@ object SimpleIcons {
 
     private fun unescape(text: String) =
         text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
-
-    private val REPLACEMENTS = mapOf(
-        '+' to "plus", '.' to "dot", '&' to "and", 'đ' to "d", 'ħ' to "h", 'ı' to "i", 'ĸ' to "k",
-        'ŀ' to "l", 'ł' to "l", 'ß' to "ss", 'ŧ' to "t", 'ø' to "o",
-    )
-    private val NOT_SLUG = Regex("[^a-z0-9]")
-
-    /** simple-icons' titleToSlug. */
-    fun titleToSlug(title: String): String {
-        val replaced = title.lowercase().map { REPLACEMENTS[it] ?: it.toString() }.joinToString("")
-        return NOT_SLUG.replace(Normalizer.normalize(replaced, Normalizer.Form.NFD), "")
-    }
 }

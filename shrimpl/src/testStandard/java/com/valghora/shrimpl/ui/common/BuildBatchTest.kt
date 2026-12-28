@@ -2,6 +2,8 @@ package com.valghora.shrimpl.ui.common
 
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import com.valghora.shrimpl.apkbuilder.InstallResult
+import com.valghora.shrimpl.apkbuilder.InstallStatusReceiver
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.FakeInstaller
 import com.valghora.shrimpl.build.start
@@ -10,9 +12,8 @@ import com.valghora.shrimpl.build.startFix
 import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.data.InstallMethod
-import com.valghora.shrimpl.apkbuilder.InstallResult
-import com.valghora.shrimpl.apkbuilder.InstallStatusReceiver
 import com.valghora.shrimpl.ui.TestApps
+import com.valghora.shrimpl.ui.withKey
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.annotation.StringRes
+import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -110,3 +111,10 @@ private fun awaitAppFocus(scenario: ActivityScenario<MainActivity>) = awaitUntil
     scenario.onActivity { focused = it.hasWindowFocus() }
     focused
 }
+
+/**
+ * Forgets what the app keeps of its session (zoom, learned desktop mode, live settings). Not by deleting its file: a write
+ * still on its way would bring that back for the tests that follow (docs/BUILD_NOTES.md, "A deleted preferences file comes back").
+ */
+fun forgetSession() = InstrumentationRegistry.getInstrumentation().targetContext
+    .getSharedPreferences("${WebApp.profile.appId}_session", Context.MODE_PRIVATE).edit(commit = true) { clear() }

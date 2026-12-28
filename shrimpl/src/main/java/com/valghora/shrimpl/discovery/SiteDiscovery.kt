@@ -24,6 +24,8 @@ import com.valghora.shrimpl.core.discovery.SimpleIcon
 import com.valghora.shrimpl.core.discovery.SimpleIcons
 import com.valghora.shrimpl.core.discovery.SlimVisit
 import com.valghora.shrimpl.core.discovery.Visit
+import com.valghora.shrimpl.core.records.IconRecord
+import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.core.testing.TestSearch
 import com.valghora.shrimpl.icons.IconImages
 import com.valghora.shrimpl.testing.TestMode
@@ -54,14 +56,15 @@ import kotlinx.serialization.json.JsonObject
 /** Search stopped at [stage], with [message] to show under it (R3.2). */
 class SearchFailure(val stage: SiteDiscovery.Stage, message: String) : Exception(message)
 
-/** Discovery's draft, and the site's own icon for the Website option (a PNG of at most 512 px), if it has one. */
-class Discovered(val draft: Draft, val websiteIcon: IconChoice.Raster?)
+/** Discovery's draft, with the site's own icon for the Website option (a PNG of at most 512 px) and the glyph for the Brand one, if it has them. */
+class Discovered(val draft: Draft, val websiteIcon: IconChoice.Raster?, val brandIcon: IconRecord?)
 
 /**
  * Discovery on the device (R9): reads the site, renders it in a hidden
- * WebView, and turns what it found into a draft.
+ * WebView, and turns what it found into a draft. [brands] finds Brand icons (R10.1), and [localNetwork] says whether
+ * it searches sites on the local network (R9.4); a store's build can have neither (R12.8).
  */
-class SiteDiscovery(private val context: Context) {
+class SiteDiscovery(private val context: Context, private val brands: SimpleIcons?, private val localNetwork: Boolean) {
     /** Stages shown while discovery runs (R3.2). */
     enum class Stage { FETCHING_PAGE, READING_MANIFEST, CHECKING_PAGE, FINDING_ICON }
 
@@ -82,11 +85,11 @@ class SiteDiscovery(private val context: Context) {
         TestMode.search(url)?.let { playBack(it, onStage) }
         // The first call can load the WebView provider: not on the caller's (main) thread.
         val desktopAgent = withContext(Dispatchers.IO) { RenderedPass.desktopUserAgent(WebSettings.getDefaultUserAgent(context)) }
-        val network = Network(desktopAgent)
+        val network = Network(desktopAgent, mayReach = { localNetwork || !isOnLocalNetwork(it) })
 
         // ----- Static pass -----
         onStage(Stage.FETCHING_PAGE)
-        if (needsLocalNetwork(url) && !askForLocalNetwork() && !onVpn()) {
+        if (localNetwork && needsLocalNetwork(url) && !askForLocalNetwork() && !onVpn()) {
             throw SearchFailure(Stage.FETCHING_PAGE, context.getString(R.string.search_local_network))
         }
         val document = withContext(Dispatchers.IO) {
@@ -112,7 +115,7 @@ class SiteDiscovery(private val context: Context) {
         // ----- Rendered pass (R9.3) -----
         // At most 20 seconds over three visits; if they fail, the static result stands.
         onStage(Stage.CHECKING_PAGE)
-        val rendered = RenderedPass(context)
+        val rendered = RenderedPass(context, localNetwork)
         // The three visits share cookies, so a bot challenge passed once lets the others in; none outlive the search.
         val (desktop, dark, webview) = try {
             val desktop = rendered.visit(url, RenderedPass.Mode.DESKTOP_LIGHT, DESKTOP_TIMEOUT_MS)
@@ -165,14 +168,14 @@ class SiteDiscovery(private val context: Context) {
         }
         withContext(Dispatchers.IO) {
             runInterruptible {
-                val draft = Discovery.draft(evidence, url, data.psl, sources)
+                val draft = Discovery.draft(evidence, url, data.psl, sources, brands = brands)
                 draft.notes.mapNotNull { it.seen }.forEach { Log.i(TAG, it) }
                 // R10.1: the Website option, also when the best icon was a brand glyph. Stored small.
                 val website = Discovery.websiteIcon(draft, sources)?.let { icon ->
                     runCatching { IconImages.squarePng(icon.bytes) }.getOrNull()
                         ?.let { png -> icon.copy(bytes = png, format = "png", size = minOf(icon.size, IconImages.MAX_PX)) }
                 }
-                Discovered(draft, website)
+                Discovered(draft, website, brandIcon = brands?.let { WebAppDraft.brandOf(draft.icon) })
             }
         }
     }
@@ -196,6 +199,7 @@ class SiteDiscovery(private val context: Context) {
 
     /** What a failed page load says (R3.2), by what went wrong. */
     private fun loadFailure(e: IOException): Int = when {
+        e is OutOfReach -> R.string.search_local_network
         offline() -> R.string.search_offline
         e is UnknownHostException -> R.string.search_not_found
         e is SocketTimeoutException -> R.string.search_timeout
@@ -227,21 +231,21 @@ class SiteDiscovery(private val context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return false
         if (context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) return false
         val host = java.net.URI(url).host
-        val addresses = withContext(Dispatchers.IO) {
-            // A name that isn't found is for the search itself to report.
-            runInterruptible { runCatching { InetAddress.getAllByName(host).toList() }.getOrDefault(emptyList()) }
-        }
-        return PublicAddress.isLocalNetwork(host, addresses)
+        return withContext(Dispatchers.IO) { runInterruptible { isOnLocalNetwork(host) } }
     }
 
+    /** Whether [host] is on the local network, for which its name is looked up. One that isn't found is for the search itself to report. */
+    private fun isOnLocalNetwork(host: String) =
+        PublicAddress.isLocalNetwork(host, runCatching { InetAddress.getAllByName(host).toList() }.getOrDefault(emptyList()))
+
     /** The simple-icons brand named [name] ("GitHub" -> `github`), or null; for "Continue without discovery" (R3.2). */
-    suspend fun simpleIcon(name: String): SimpleIcon? = withContext(Dispatchers.IO) {
+    suspend fun simpleIcon(name: String): SimpleIcon? = if (brands == null) null else withContext(Dispatchers.IO) {
         runInterruptible {
             val network = Network(WebSettings.getDefaultUserAgent(context))
             val sources = object : IconSources {
                 override fun fetch(url: String) = network.bodyOrNull(url)
             }
-            SimpleIcons.find(listOf(name), sources)?.first
+            brands.find(listOf(name), sources)?.first
         }
     }
 

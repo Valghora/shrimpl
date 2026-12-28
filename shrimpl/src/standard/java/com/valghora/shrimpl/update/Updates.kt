@@ -45,6 +45,7 @@ class Updates(
     private val _status = MutableStateFlow(load())
 
     override val status: StateFlow<UpdateStatus> = _status.asStateFlow()
+    override val notice = R.string.update_notice
 
     init {
         scope.launch {
