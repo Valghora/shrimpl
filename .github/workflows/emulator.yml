@@ -13,7 +13,7 @@ on:
         description: >-
           Only these tests, as module:class (shrimpl:com.valghora.shrimpl.WindowSizesTest), for trying new
           tests quickly, "ended-builds" for scripts/test_ended_builds.py, or "sites" for the tests of several sites
-          in one app, on Android 16 and 17. Leave empty for the whole suite, which a
+          in one app and of the connection to a plugin, on Android 16 and 17. Leave empty for the whole suite, which a
           merge into main needs.
         required: false
         default: ""
@@ -38,7 +38,7 @@ jobs:
     name: Instrumented tests (${{ matrix.part }})
     runs-on: ubuntu-latest
     # The whole suite runs on five emulators at once, each on a machine of its own: the web apps' tests in two halves,
-    # Shrimpl's, and those of several sites in one app on Android 16 and 17 (docs/TESTING.md, "The Emulator workflow").
+    # Shrimpl's, and those of several sites in one app and of the connection to a plugin on Android 16 and 17 (docs/TESTING.md, "The Emulator workflow").
     # A run counts as passed only when all of them have.
     strategy:
       fail-fast: false
@@ -81,7 +81,7 @@ jobs:
           tasks=()
           [[ $PART == web-apps-* || $PART == chosen ]] && tasks+=(:template:assembleDebug :template:assembleDebugAndroidTest)
           [[ $PART == shrimpl || $PART == chosen ]] && tasks+=(:shrimpl:assembleStandardDebug :shrimpl:assembleStandardDebugAndroidTest)
-          [[ $PART == sites-* || $PART == chosen ]] && tasks+=(:webapp-runtime:assembleDebugAndroidTest)
+          [[ $PART == sites-* || $PART == chosen ]] && tasks+=(:webapp-runtime:assembleDebugAndroidTest :plugin-api:assembleDebugAndroidTest)
           ./gradlew --console=plain "${tasks[@]}" -x :template:lintVitalRelease
 
       # The minified releases, for the smoke launch below; a run of chosen tests skips them (R8 takes minutes).
@@ -139,6 +139,8 @@ jobs:
             emulator-out/
             template/build/reports/androidTests/
             template/build/outputs/androidTest-results/
+            plugin-api/build/reports/androidTests/
+            plugin-api/build/outputs/androidTest-results/
             webapp-runtime/build/reports/androidTests/
             webapp-runtime/build/outputs/androidTest-results/
             shrimpl/build/reports/androidTests/

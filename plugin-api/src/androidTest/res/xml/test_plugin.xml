@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shrimpl-plugin api="1">
+    <ability name="open-sites" version="1" />
+    <ability name="something-else" version="3" needed="false" />
+</shrimpl-plugin>

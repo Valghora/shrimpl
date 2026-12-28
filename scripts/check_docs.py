@@ -126,7 +126,7 @@ for spec in SPECS:
 
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 CODE = re.compile(r"`([^`]+)`")
-ROOTED = ("docs/", "scripts/", ".github/", ".claude/", "shrimpl/", "template/", "webapp-runtime/", "core/", "core-apk/", "apk-builder/", "gradle/")
+ROOTED = ("docs/", "scripts/", ".github/", ".claude/", "shrimpl/", "template/", "webapp-runtime/", "core/", "core-apk/", "plugin-api/", "apk-builder/", "gradle/")
 # A partial path or file name of the repository's own sources. Not .md, .json or .txt: documents name
 # upstream files, files inside a built APK and CI artifacts by those.
 FILE_LIKE = re.compile(r"^(\.\./)*[\w.-]+(/[\w.-]+)*\.(kt|kts|sh|py|yml|yaml|xml|toml|properties|keep)$")

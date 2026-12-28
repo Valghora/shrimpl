@@ -1,0 +1,269 @@
+package com.valghora.shrimpl.plugin
+
+import android.app.PendingIntent
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipException
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+// How what the two sides say looks on the way (docs/SHRIMPL_SPEC.md R17.4). A field that a side doesn't know is ignored; one with the wrong type
+// is an error of its own kind and never a crash.
+
+internal const val ABOUT = "about"
+internal const val START = "start"
+internal const val PROGRESS = "progress"
+internal const val CANCEL = "cancel"
+internal const val UNFINISHED = "unfinished"
+internal const val ACKNOWLEDGE = "acknowledge"
+internal const val OPEN = "open"
+internal const val SETTINGS = "settings"
+internal const val SET = "set"
+internal const val PRESS = "press"
+internal const val SAVE = "save"
+internal const val READ = "read"
+
+private const val JSON = "json"
+private const val ERROR = "error"
+private const val DETAIL = "detail"
+private const val FILE = "file"
+private const val PASSWORD = "password"
+private const val INTENTS = "intents"
+
+/** What a call says or is answered with: [json], and what can't be written in it. [intents] by the name the JSON gives each. */
+internal class Message(
+    val json: JSONObject = JSONObject(),
+    val file: ParcelFileDescriptor? = null,
+    val password: CharArray? = null,
+    val intents: Map<String, PendingIntent> = emptyMap(),
+) {
+    fun bundle() = Bundle().apply {
+        putString(JSON, json.toString())
+        file?.let { putParcelable(FILE, it) }
+        password?.let { putCharArray(PASSWORD, it) }
+        if (intents.isNotEmpty()) putBundle(INTENTS, Bundle().apply { intents.forEach { (name, intent) -> putParcelable(name, intent) } })
+    }
+
+    companion object {
+        /** Reads [bundle], which another app wrote. */
+        fun of(bundle: Bundle?): Message = reading {
+            bundle ?: throw PluginException(PluginError.BAD_REQUEST)
+            // Only Android's own types are read, never one the other app names.
+            bundle.classLoader = null
+            bundle.getString(ERROR)?.let { throw PluginException(PluginError.of(it), bundle.getString(DETAIL)) }
+            val intents = bundle.getBundle(INTENTS)?.apply { classLoader = null }
+            Message(
+                JSONObject(bundle.getString(JSON) ?: "{}"),
+                bundle.getParcelable(FILE, ParcelFileDescriptor::class.java),
+                bundle.getCharArray(PASSWORD),
+                intents?.keySet().orEmpty().mapNotNull { name -> intents?.getParcelable(name, PendingIntent::class.java)?.let { name to it } }.toMap(),
+            )
+        }
+
+        fun failure(e: PluginException) = Bundle().apply {
+            putString(ERROR, e.error.code)
+            putString(DETAIL, e.detail)
+        }
+    }
+}
+
+/** Turns what goes wrong while reading what the other side wrote into one error. */
+internal fun <T> reading(read: () -> T): T = try {
+    read()
+} catch (e: JSONException) {
+    throw PluginException(PluginError.BAD_REQUEST, e.message, e)
+} catch (e: ZipException) {
+    throw PluginException(PluginError.BAD_REQUEST, e.message, e)
+} catch (e: android.os.BadParcelableException) {
+    throw PluginException(PluginError.BAD_REQUEST, e.message, e)
+}
+
+internal fun json(vararg values: Pair<String, Any?>) = JSONObject().apply { values.forEach { (name, value) -> if (value != null) put(name, value) } }
+
+internal fun JSONObject.text(name: String): String? = opt(name) as? String
+
+/** [text] as Shrimpl shows a plugin's words: plain, on one line, and of a bounded length. */
+internal fun shown(text: String) = text.map { if (it.isISOControl()) ' ' else it }.joinToString("").trim().take(PluginApi.MAX_TEXT)
+
+internal fun JSONArray.texts() = List(length()) { opt(it) }.filterIsInstance<String>()
+
+internal fun JSONArray.objects() = List(length()) { optJSONObject(it) }.filterNotNull()
+
+// ----- The work: a zip with work.json first, then each site's files under the site's place in the list -----
+
+private const val WORK = "work.json"
+private const val ICON = "icon"
+private const val FILES = "files"
+
+internal fun writeWork(id: String, sites: List<Site>, out: OutputStream) = ZipOutputStream(out).use { zip ->
+    fun file(name: String, bytes: ByteArray) {
+        zip.putNextEntry(ZipEntry(name))
+        zip.write(bytes)
+        zip.closeEntry()
+    }
+    val list = sites.map {
+        json(
+            "id" to it.id, "action" to it.action.key, "name" to it.name, "address" to it.address, "settings" to JSONObject(it.settings.json()),
+            "package" to it.app?.packageName, "version" to it.app?.version,
+        )
+    }
+    file(WORK, json("id" to id, "sites" to JSONArray(list)).toString().toByteArray())
+    sites.forEachIndexed { i, site ->
+        site.icon?.let {
+            file("$i/$ICON/background", it.background)
+            file("$i/$ICON/foreground", it.foreground)
+            file("$i/$ICON/monochrome", it.monochrome)
+            file("$i/$ICON/notification", it.notification)
+        }
+        site.files.forEach { (name, bytes) -> file("$i/$FILES/$name", bytes) }
+    }
+}
+
+/** Reads what [writeWork] wrote, keeping to the limits, since it comes from another app: its id and its sites. */
+internal fun readWork(from: InputStream): Pair<String, List<Site>> = reading {
+    ZipInputStream(from).use { zip ->
+        var left = PluginApi.MAX_WORK_BYTES
+        fun content(): ByteArray {
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val read = zip.read(buffer)
+                if (read < 0) return out.toByteArray()
+                left -= read
+                if (left < 0 || out.size() + read > PluginApi.MAX_FILE_BYTES) throw PluginException(PluginError.TOO_LARGE)
+                out.write(buffer, 0, read)
+            }
+        }
+        if (zip.nextEntry?.name != WORK) throw PluginException(PluginError.BAD_REQUEST, "The work doesn't begin with $WORK.")
+        val work = JSONObject(content().decodeToString())
+        val list = work.getJSONArray("sites").objects()
+        if (list.size > PluginApi.MAX_SITES) throw PluginException(PluginError.TOO_LARGE)
+        val files = List(list.size) { mutableMapOf<String, ByteArray>() }
+        generateSequence { zip.nextEntry }.forEach { entry ->
+            val (place, rest) = entry.name.split('/', limit = 2).let { it[0].toIntOrNull() to it.getOrNull(1) }
+            // A path never leaves the folder it is for.
+            if (rest == null || place !in list.indices || rest.split('/').any { it.isEmpty() || it == "." || it == ".." }) {
+                throw PluginException(PluginError.BAD_REQUEST, "The work has the file ${entry.name}.")
+            }
+            files[place!!][rest] = content()
+        }
+        work.getString("id") to list.mapIndexed { i, site -> site(site, files[i]) }
+    }
+}
+
+private fun site(site: JSONObject, files: Map<String, ByteArray>): Site {
+    val action = site.getString("action")
+    fun icon(layer: String) = files["$ICON/$layer"]
+    val background = icon("background")
+    val foreground = icon("foreground")
+    val monochrome = icon("monochrome")
+    val notification = icon("notification")
+    return Site(
+        id = site.getString("id"),
+        action = SiteAction.entries.firstOrNull { it.key == action } ?: throw PluginException(PluginError.TOO_NEW, "Unknown action $action."),
+        name = site.getString("name"),
+        address = site.getString("address"),
+        settings = SiteSettings(site.optJSONObject("settings") ?: JSONObject()),
+        app = site.text("package")?.let { SiteApp(it, site.getInt("version")) },
+        icon = if (background != null && foreground != null && monochrome != null && notification != null) SiteIcon(background, foreground, monochrome, notification) else null,
+        files = files.filterKeys { it.startsWith("$FILES/") }.mapKeys { it.key.removePrefix("$FILES/") },
+    )
+}
+
+// ----- How a site's work goes -----
+
+/** How far the work on one site is: at [step], or ended with [result]. */
+data class SiteProgress(val id: String, val step: SiteStep, val result: SiteResult?)
+
+internal fun SiteProgress.json() = json("id" to id, "step" to step.key).also { json ->
+    when (val result = result) {
+        null -> Unit
+        is SiteResult.Done -> json.put("result", "done").put("madeWith", result.madeWith).apply { result.signer?.let { put("signer", it) } }
+        SiteResult.Cancelled -> json.put("result", "cancelled")
+        SiteResult.NeedsPermission -> json.put("result", "needs-permission")
+        SiteResult.Interrupted -> json.put("result", "interrupted")
+        is SiteResult.Failed -> json.put("result", "failed").put("why", result.why).put("otherKey", result.otherKey)
+    }
+}
+
+/** Reads what [json] wrote. A result this side doesn't know is [SiteResult.Interrupted]: nothing is known, so the device has to tell. */
+internal fun siteProgress(json: JSONObject) = SiteProgress(
+    json.getString("id"),
+    SiteStep.of(json.text("step")),
+    when (json.text("result")) {
+        null -> null
+        "done" -> SiteResult.Done(json.text("signer"), json.optInt("madeWith"))
+        "cancelled" -> SiteResult.Cancelled
+        "needs-permission" -> SiteResult.NeedsPermission
+        "failed" -> SiteResult.Failed(shown(json.text("why").orEmpty()), json.optBoolean("otherKey"))
+        else -> SiteResult.Interrupted
+    },
+)
+
+internal fun OpenerInfo.json() = json(
+    "makesApps" to makesApps, "settings" to JSONArray(settings.map { it.key }), "localNetwork" to localNetwork, "version" to version, "asks" to asks,
+    "signer" to signer, "keyCopied" to keyCopied,
+)
+
+internal fun openerInfo(json: JSONObject) = OpenerInfo(
+    makesApps = json.getBoolean("makesApps"),
+    settings = json.optJSONArray("settings")?.texts().orEmpty().mapNotNullTo(mutableSetOf()) { key -> SiteSetting.entries.firstOrNull { it.key == key } },
+    localNetwork = json.optBoolean("localNetwork", true),
+    version = json.optInt("version"),
+    asks = json.optBoolean("asks", true),
+    signer = json.text("signer"),
+    keyCopied = json.optBoolean("keyCopied", true),
+)
+
+// ----- Settings -----
+
+internal fun settingsMessage(list: List<PluginSetting>): Message {
+    val intents = mutableMapOf<String, PendingIntent>()
+    val rows = list.map { setting ->
+        json("key" to setting.key, "title" to setting.title, "detail" to setting.detail, "group" to setting.group).apply {
+            when (setting) {
+                is PluginSetting.Switch -> put("kind", "switch").put("on", setting.on)
+                is PluginSetting.Choice -> put("kind", "choice").put("value", setting.value)
+                    .put("options", JSONArray(setting.options.map { (value, name) -> json("value" to value, "name" to name) }))
+                is PluginSetting.Note -> put("kind", "note").putOpt("copy", setting.copy)
+                is PluginSetting.Button -> put("kind", "button").putOpt("question", setting.question)
+                is PluginSetting.SaveFile -> put("kind", "save-file").put("fileName", setting.fileName).putOpt("password", setting.password)
+                is PluginSetting.OpenFile -> put("kind", "open-file").put("password", setting.password).putOpt("question", setting.question)
+                is PluginSetting.Page -> put("kind", "page").also { intents[setting.key] = setting.opens }
+            }
+        }
+    }
+    return Message(json("settings" to JSONArray(rows)), intents = intents)
+}
+
+internal fun settings(message: Message): List<PluginSetting> = reading {
+    message.json.getJSONArray("settings").objects().take(MAX_SETTINGS).mapNotNull { row ->
+        val key = row.getString("key")
+        val title = shown(row.getString("title"))
+        val detail = row.text("detail")?.let(::shown)
+        val group = row.text("group")?.let(::shown)
+        val question = row.text("question")?.let(::shown)
+        when (row.text("kind")) {
+            "switch" -> PluginSetting.Switch(key, title, row.getBoolean("on"), detail, group)
+            "choice" -> PluginSetting.Choice(
+                key, title, row.getString("value"), row.getJSONArray("options").objects().map { it.getString("value") to shown(it.getString("name")) }, detail, group,
+            )
+            "note" -> PluginSetting.Note(key, title, row.text("copy"), detail, group)
+            "button" -> PluginSetting.Button(key, title, question, detail, group)
+            "save-file" -> PluginSetting.SaveFile(key, title, shown(row.getString("fileName")), (row.opt("password") as? Number)?.toInt(), detail, group)
+            "open-file" -> PluginSetting.OpenFile(key, title, row.optBoolean("password"), question, detail, group)
+            "page" -> message.intents[key]?.let { PluginSetting.Page(key, title, it, detail, group) }
+            else -> null
+        }
+    }
+}
+
+/** More rows than a page could have; what comes after isn't read. */
+private const val MAX_SETTINGS = 200

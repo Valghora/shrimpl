@@ -171,7 +171,7 @@ if [ "$lint" = true ]; then
   allowed="$(sed -n '/^### Allowed lint warnings/,/^#/p' docs/BUILD_NOTES.md |
     sed -nE 's/^\| `(:[a-z-]+)` \| `([A-Za-z0-9]+)` \|.*/\1 \2/p')"
   [ -n "$allowed" ] || problem "no \"Allowed lint warnings\" table in docs/BUILD_NOTES.md"
-  reports=(apk-builder/build/reports/lint-results-*.xml webapp-runtime/build/reports/lint-results-*.xml template/build/reports/lint-results-*.xml shrimpl/build/reports/lint-results-*.xml)
+  reports=(plugin-api/build/reports/lint-results-*.xml apk-builder/build/reports/lint-results-*.xml webapp-runtime/build/reports/lint-results-*.xml template/build/reports/lint-results-*.xml shrimpl/build/reports/lint-results-*.xml)
   found=0
   for report in "${reports[@]}"; do
     [ -f "$report" ] || continue

@@ -77,6 +77,7 @@ An app whose backend is gone, as of a plugin that was uninstalled, stays in the 
 | `:core-apk` | Makes an APK from the template: rewrites the manifest, swaps settings and icons, signs, verifies. Plain Kotlin too, with the same test coverage. | `:core` |
 | `:apk-builder` | The APK builder as an Android library. It holds the template and the signing key, and installs and uninstalls through Android. It knows nothing of Shrimpl, so the planned plugin app can use the same code. | `:core`, `:core-apk` |
 | `:webapp-runtime` | The window of a web app: the WebView, messages, Quick Settings, downloads, files and permissions. It can show several sites in one app and keeps them apart. | `:core` |
+| `:plugin-api` | What a plugin app and Shrimpl share: the types, the connection and its rules (docs/SHRIMPL_SPEC.md R17). A plugin's author needs only this. | nothing of ours |
 | `:template` | The empty web app: a thin shell around `:webapp-runtime`. It has no native code and names no site. | `:core`, `:webapp-runtime` |
 | `:shrimpl` | The manager the user sees, in two versions. | `:core`, `:webapp-runtime`, and `:apk-builder` in the standard version |
 

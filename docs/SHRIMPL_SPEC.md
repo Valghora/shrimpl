@@ -1532,6 +1532,35 @@ app" and an installed one a "native app".
   - A window whose page crashes opens the start page then, also when it was reopened somewhere else (docs/TEMPLATE_SPEC.md T6.7)
     and is opened again from Recents after the process ended.
 
+## R17 Plugins
+
+A plugin is an app of its own that does something for Shrimpl, such as opening sites in its own way. Its author writes it with the library
+`:plugin-api`, which has nothing of Shrimpl's in it. This section is the connection between the two.
+
+- R17.1 A plugin works only through this connection: it gets the sites Shrimpl gives it and nothing else of Shrimpl's, neither the list of
+  apps nor other records, and it can't ask for more by itself.
+- R17.2 A plugin says in its manifest what it can do, so Shrimpl can list or refuse it without any of its code running: a service with the action
+  `com.valghora.shrimpl.action.PLUGIN`, whose `com.valghora.shrimpl.plugin` metadata names an XML file with the version of the connection and
+  the plugin's abilities. Each ability has a version of its own.
+  - Shrimpl can't use a plugin that is written for a newer connection, or needs an ability or a version of one that Shrimpl doesn't know. An
+    ability that isn't needed is left out instead.
+  - Abilities: `open-sites`.
+- R17.3 With `open-sites` a plugin makes a site ready to open, brings it in line with changed settings, and removes it. It says whether it makes
+  apps, which settings it follows, whether a site can be on the local network, whether Android asks about each, and which version makes them.
+  - A site comes with a name made up for it and this plugin, its name, address, icon, and settings, each by a name that keeps its meaning. When the plugin makes
+    apps, it also comes with the package, the version code and the files the app has to have.
+  - An older side ignores a setting, step or field that it doesn't know. A result it doesn't know counts as interrupted.
+- R17.4 Work has a name that Shrimpl chooses, so asking twice starts it once. Shrimpl asks how it goes; the plugin never calls Shrimpl.
+  - The plugin writes down how each site's work ended and keeps it until Shrimpl says that it has heard of it. Work that was cut short
+    because the plugin's process ended says so, and isn't taken up again by itself.
+  - What Android asks for a site is an activity of the plugin's that Shrimpl opens, since only the app the user sees may open one.
+  - Each call has a time limit, and the work, each file and the number of sites have a largest size. What can't be read is an error with a code of its
+    own, never a crash. A plugin's texts are cut to a length and one line.
+- R17.5 A plugin answers only a Shrimpl it knows, by package and certificate as Android gives them for the caller, and never by what the caller says.
+  A plugin's debug build also answers debug builds of Shrimpl, whose certificate is that of whoever built them.
+- R17.6 A plugin describes its settings as rows of a few kinds, which Shrimpl draws as its own: switch, choice, note, button, a file to save or to
+  open, with a password or without, and a page of the plugin's own. Files and passwords go through Shrimpl, which keeps neither.
+
 ## Known limitations
 
 - Shevery and Root installs, hinges, window snapping, TalkBack, and how Shrimpl looks and feels are
