@@ -12,6 +12,7 @@ import com.valghora.shrimpl.data.FakeKeystore
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.ui.common.Tone
+import com.valghora.shrimpl.ui.sign
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

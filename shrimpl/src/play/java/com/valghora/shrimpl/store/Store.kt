@@ -1,18 +1,28 @@
 package com.valghora.shrimpl.store
 
 import android.content.Context
-import com.valghora.shrimpl.apkbuilder.Installer
-import com.valghora.shrimpl.backend.Installers
+import androidx.compose.runtime.Composable
+import com.valghora.shrimpl.core.discovery.SimpleIcons
 import com.valghora.shrimpl.data.AppSettings
-import com.valghora.shrimpl.data.InstallMethod
-import com.valghora.shrimpl.update.SelfUpdates
+import com.valghora.shrimpl.ui.common.MessageState
+import com.valghora.shrimpl.ui.settings.VersionOnly
 
 /**
- * The Google Play build (docs/SHRIMPL_SPEC.md R12.8): only the system installer, and no updates of its
- * own, since Play updates Shrimpl and its policy allows no other updater.
+ * The Google Play build (docs/SHRIMPL_SPEC.md R12.8): it makes and installs no apps, and has no updates of its own, since
+ * Play updates Shrimpl and its policy allows neither.
  */
 object Store : StoreFeatures {
-    override fun privilegedInstallers(context: Context): Map<InstallMethod, Installer> = emptyMap()
+    override val brands: SimpleIcons? = null
+    override val searchesLocalNetwork = false
 
-    override fun selfUpdates(context: Context, installers: Installers, settings: AppSettings): SelfUpdates? = null
+    override fun parts(context: Context, settings: AppSettings) = StoreParts()
+
+    @Composable
+    override fun InstallSettings() = Unit
+
+    @Composable
+    override fun SigningSettings(messages: MessageState) = Unit
+
+    @Composable
+    override fun AboutItems(onChangelog: () -> Unit) = VersionOnly(onChangelog)
 }

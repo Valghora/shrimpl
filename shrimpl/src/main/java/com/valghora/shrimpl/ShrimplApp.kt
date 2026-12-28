@@ -7,11 +7,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import androidx.work.Configuration
-import androidx.work.WorkManager
-import com.valghora.shrimpl.backend.ApkBackend
 import com.valghora.shrimpl.backend.Backends
 import com.valghora.shrimpl.backend.InstallMethods
-import com.valghora.shrimpl.backend.Installers
 import com.valghora.shrimpl.backend.KeyUnreadableException
 import com.valghora.shrimpl.build.WorkLog
 import com.valghora.shrimpl.core.apk.WebAppApk
@@ -63,11 +60,11 @@ class AppContainer(context: Context) {
     val settings = AppSettings(context)
     val launcherIcons = LauncherIcons(context)
     val store = WebAppStore(context)
-    private val installers = Installers(context, settings)
-    val installMethods: InstallMethods = installers
-    val backends = Backends(ApkBackend(context, installers))
+    private val parts = Store.parts(context, settings)
+    val installMethods: InstallMethods = parts.installMethods
+    val backends = Backends(parts.included) { appContext.getString(R.string.backend_missing) }
     val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup)
-    val discovery = SiteDiscovery(context)
+    val discovery = SiteDiscovery(context, Store.brands, Store.searchesLocalNetwork)
     val recovery = WebAppRecovery(context, store, settings, ::currentKeyFingerprint)
 
     /**
@@ -81,7 +78,7 @@ class AppContainer(context: Context) {
     }
 
     /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8). */
-    val updates: SelfUpdates? = Store.selfUpdates(context, installers, settings)
+    val updates: SelfUpdates? = parts.updates
     val filterLists = FilterListStore(context)
     val appScreens = AppScreens()
 
@@ -125,16 +122,9 @@ class AppContainer(context: Context) {
         }
     }
 
-    /**
-     * Schedules, or cancels, the background update check from the settings (R14.2). A build without
-     * its own updates cancels a check that a standard build it replaced left scheduled (R12.8).
-     */
+    /** Schedules, or cancels, the background update check from the settings (R14.2), in a build with its own updates (R12.8). */
     fun scheduleUpdateChecks() {
-        if (updates != null) {
-            updates.schedule(settings.updateFrequency.value)
-        } else {
-            WorkManager.getInstance(appContext).cancelUniqueWork(SelfUpdates.WORK)
-        }
+        updates?.schedule(settings.updateFrequency.value)
     }
 
     /**

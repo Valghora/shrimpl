@@ -17,8 +17,10 @@ class DebugIdentityTest {
     @Test
     fun theDebugBuildInstallsBesideARelease() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        assertEquals("com.valghora.shrimpl.debug", BuildConfig.APPLICATION_ID)
-        assertEquals("com.valghora.shrimpl.debug", context.packageName)
+        // R12.8: the Play build is an app of its own, never one that takes the standard build's place.
+        val id = if (BuildConfig.FLAVOR == "play") "com.valghora.shrimpl.play.debug" else "com.valghora.shrimpl.debug"
+        assertEquals(id, BuildConfig.APPLICATION_ID)
+        assertEquals(id, context.packageName)
         assertEquals("Shrimpl Debug", context.getString(R.string.app_name))
     }
 }

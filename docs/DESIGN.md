@@ -63,8 +63,8 @@ Under 480 tall all of them are sheets.
 | Rebuild after changes | asks | Cancel, Rebuild | R2.3 | `EditScreen` in `EditScreen.kt` |
 | Update all with the System method | asks | Cancel, Update all | R2.4 | `UpdateAllDialog` in `HomeScreen.kt` |
 | Rebuild of apps found after a reinstall | asks | Cancel, Rebuild | R11.6 | `RecoveredAppsConfirmation` in `RecoveredAppsConfirmation.kt` |
-| Password of a signing key backup | asks for a value, before a longer step | Cancel, Continue | R5 | `PasswordDialog` in `SettingsScreen.kt` |
-| Replace the signing key? | asks | Cancel, Replace key | R5 | `SettingsScreen` in `SettingsScreen.kt` |
+| Password of a signing key backup | asks for a value, before a longer step | Cancel, Continue | R5 | `PasswordDialog` in `SigningSettings.kt` |
+| Replace the signing key? | asks | Cancel, Replace key | R5 | `SigningSection` in `SigningSettings.kt` |
 | Back up your signing key, after the first app | offers | Not now, Back up now | R5 | `BackupReminderDialog` in `BackupReminder.kt` |
 | A text value, domains, window size | edits, 560 wide | Cancel, Okay | R3.3 | `TextDialog` in `SettingsItems.kt`; `DomainsDialog` in `DomainsDialog.kt`; `SizeDialog` in `ProfileFormFields.kt` |
 | Color | edits: Hues, Grid and Slider as option buttons | Cancel, Okay | R10.1 | `ColorDialog` in `ColorDialog.kt` |

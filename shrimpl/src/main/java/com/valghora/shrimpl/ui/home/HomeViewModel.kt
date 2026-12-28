@@ -39,6 +39,9 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /** Shrimpl's update status; its notice shows a found release until dismissed (R14.4). */
     val updates: StateFlow<UpdateStatus> = container.updates?.status ?: UpdateStatus.NONE
 
+    /** The Home notice's text, which takes the release's version (R14.4); null in a build that finds none (R12.8). */
+    val updateText: Int? = container.updates?.notice
+
     /** Update on the Home notice (R14.6). */
     fun installUpdate(release: Release) = container.updates?.install(release)
 
@@ -70,8 +73,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     val signingKey: StateFlow<SigningKeyCheck> = _signingKey.asStateFlow()
 
     init {
-        // R11.6: after a reinstall, list the web apps the previous install built.
-        viewModelScope.launch { container.recovery.runOnce() }
+        // R11.6: after a reinstall, list the web apps the previous install built; a build that makes none has none to list.
+        if (container.backends.hasIncluded) viewModelScope.launch { container.recovery.runOnce() }
     }
 
     /** The refresh running now; a new one replaces it, so an older one can't publish after it. */

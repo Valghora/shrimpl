@@ -93,17 +93,16 @@ grep -qx "PLATFORM=\"$platform\"" scripts/setup_android_sdk.sh ||
   problem "scripts/setup_android_sdk.sh doesn't install $platform, the platform gradle/libs.versions.toml compiles for"
 
 # 5. Shrimpl's pages and records reach the APK builder only through the Backend interface (docs/SHRIMPL_SPEC.md R4.6).
-# The container, which makes both, is the only other place that knows the classes that lead to it: Backend and
-# InstallMethods, which pages get, don't. The members that lead to it need no import, so they are named too. A comment
-# may speak of any of them.
+# Only the standard build has it (R12.8), so nothing outside its source set may name a class that leads to it, and there
+# only what makes, installs and updates may. A member that leads to it needs no import, so it is named too. A comment may
+# speak of any of them.
 names='\bcom\.valghora\.shrimpl\.((apkbuilder|core\.build)\.|backend\.(ApkBackend|Installers|\*))'
-members='\.installers\b|\bprivilegedInstallers\b'
+members='\.installers\b'
 comment='^[^:]*:[0-9]+: *(\*|/\*|//)'
 git grep -nE "$names|$members" -- 'shrimpl/src/main' 'shrimpl/src/play' 'shrimpl/src/standard' \
-  ':!shrimpl/src/*/assets/*' ':!shrimpl/src/*/java/com/valghora/shrimpl/backend/*' ':!shrimpl/src/*/java/com/valghora/shrimpl/store/*' \
-  ':!shrimpl/src/main/java/com/valghora/shrimpl/ShrimplApp.kt' \
+  ':!shrimpl/src/*/assets/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/backend/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/store/*' \
   ':!shrimpl/src/standard/java/com/valghora/shrimpl/install/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/update/*' | grep -vE "$comment" | while read -r hit; do
-  echo "check_rules: the APK builder outside backend/, store/, install/ and update/ (docs/SHRIMPL_SPEC.md R4.6): $hit"
+  echo "check_rules: the APK builder outside the standard build's backend/, store/, install/ and update/ (docs/SHRIMPL_SPEC.md R4.6): $hit"
 done | grep . && fail=1
 
 # A check whose tool is missing is skipped with a note on a developer's machine, but fails in CI, whose

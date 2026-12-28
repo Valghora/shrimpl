@@ -222,6 +222,12 @@ jobs:
           scripts/check_page_alignment.sh template/build/outputs/apk/release/template-release-unsigned.apk \
             shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
 
+      # R12.8: Play's reviewers read the bundle, so it is checked as it would be uploaded, after R8.
+      - name: Play bundle
+        run: |
+          ./gradlew --console=plain :shrimpl:bundlePlayRelease -x :shrimpl:lintVitalPlayRelease
+          scripts/check_play_bundle.py
+
       # Test and lint reports, to read what failed.
       - name: Upload reports
         if: failure()

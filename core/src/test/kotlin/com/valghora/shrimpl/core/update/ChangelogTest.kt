@@ -70,13 +70,16 @@ class ChangelogTest {
         assertEquals("Pages slide in and out.", Changelog.withoutAppUpdate("Pages slide in and out."))
     }
 
+    /** CHANGELOG.md with the items of every store, without the marks that bundling it takes out (R14.7). */
+    private fun repositorys() = java.io.File("../CHANGELOG.md").readText().replace(Regex(" <!-- (standard|play) -->"), "")
+
     /**
      * The sentence counts only as an item's last words, so a variant of it (a qualifier after it, other
      * wording) would show unmarked: every item that asks users to update their apps ends with it.
      */
     @Test
     fun everyAppUpdateItemEndsWithTheSentence() {
-        val parsed = Changelog.parse(java.io.File("../CHANGELOG.md").readText())
+        val parsed = Changelog.parse(repositorys())
         val variants = parsed.flatMap { release -> release.sections.flatMap { it.items } }
             .filter { it.contains("update your apps", ignoreCase = true) && !Changelog.requiresAppUpdate(it) }
         assertEquals(emptyList<String>(), variants)
@@ -84,8 +87,7 @@ class ChangelogTest {
 
     @Test
     fun theRepositorysChangelogParses() {
-        val file = java.io.File("../CHANGELOG.md")
-        val parsed = Changelog.parse(file.readText())
+        val parsed = Changelog.parse(repositorys())
         assertEquals("the newest release has items", true, parsed.first().sections.any { it.items.isNotEmpty() })
         assertEquals("1.0.9", parsed.last().version)
     }
@@ -93,7 +95,7 @@ class ChangelogTest {
     /** An update shows every release since the last one seen, so a note repeated across releases is read twice. */
     @Test
     fun noReleaseRepeatsAnotherOnesNotes() {
-        val parsed = Changelog.parse(java.io.File("../CHANGELOG.md").readText())
+        val parsed = Changelog.parse(repositorys())
         val repeated = parsed.flatMap { release -> release.sections.flatMap { it.items }.distinct().map { it to release.version } }
             .groupBy({ it.first }, { it.second })
             .filterValues { it.size > 1 }

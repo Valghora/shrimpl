@@ -688,13 +688,15 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   Android module reads, so they always change together.
   *Outside code:* `gradle/libs.versions.toml`; checked by `scripts/check_rules.sh`.
 - R4.6 What makes and installs web apps is a backend. The APK builder (`:apk-builder`) is the one there is,
-  included in Shrimpl.
+  included in the standard build (R12.8).
   - Shrimpl's pages, and its records, know only the `Backend` interface: it does a piece of work for one or
     several apps and says how each goes, uninstalls an app, and holds the signing key (R5). Shrimpl draws the
     icons, keeps the records and works out from the device what is installed. Settings chooses among the install
-    methods (R6.2) through `InstallMethods`. The container keeps the installers themselves to itself. Outside it, the
-    packages `backend` and `store`, and the standard build's `install` and `update`, nothing in Shrimpl names a class
-    of the builder's, or a class or member of Shrimpl's that leads to them (`scripts/check_rules.sh`).
+    methods (R6.2) through `InstallMethods`. Outside the standard build's packages `backend`, `store`, `install` and
+    `update`, nothing in Shrimpl names a class of the builder's, or a class or member of Shrimpl's that leads to
+    them (`scripts/check_rules.sh`).
+  - A backend this Shrimpl doesn't have has a stand-in: its apps show no update and no Fix, and work asked of it ends
+    with a text that says so.
   - A backend may ask for an app before the one before it has ended. For each it asks first and says how it ended
     last, once.
   - A web app's record names its backend (R11.1), which builds it again and uninstalls it. One saved before
@@ -709,7 +711,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
 - R5.1 On first use Shrimpl generates one RSA 3072 key with a self-signed certificate (CN=Shrimpl
   apps; an older key keeps its own, CN=Shrimpl web apps), stored as PKCS12 in app-private
   storage; the file's random password is encrypted with an AES key in the Android Keystore.
-- R5.2 Export signing key writes the PKCS12 through the Storage Access Framework, protected by a
+- R5.2 In a build with the APK builder (R12.8), Export signing key writes the PKCS12 through the Storage Access Framework, protected by a
   password the user types twice (at least 8 characters). Import signing key replaces the key after
   its password. Password fields hide what is typed, briefly showing each character only when the
   system setting to show passwords is on, and hold it in memory only, never in saved state. Import
@@ -724,8 +726,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
 
 ## R6 Install methods
 
-- R6.1 One `Installer` interface (install, uninstall, availability) with three implementations; the
-  Google Play build has only Session (R12.8):
+- R6.1 One `Installer` interface (install, uninstall, availability) with three implementations, all in
+  the standard build only (R12.8):
   - **Session:** `PackageInstaller` sessions; REQUEST_INSTALL_PACKAGES. Sessions ask for
     `USER_ACTION_NOT_REQUIRED`, but Android still asks the user to confirm every install and every
     update (the emulator's `BuildAndInstallTest` taps Update), hence R2.4's warning.
@@ -735,8 +737,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   - **Root:** `su -c pm install -S` with the APK piped in; `pm uninstall` for uninstalls.
 - R6.2 Settings has one Method choice: System (default; every install asks for confirmation),
   Shizuku (the Shevery method, silent, through ADB) or Root (silent, through superuser), described
-  in R2.5. The Google Play build has only System, so Settings has no Installation section, and a
-  method saved by a standard build it replaced becomes System (R12.8).
+  in R2.5. The Google Play build installs nothing, so its Settings has no Installation section (R12.8).
   - Choosing Shizuku or Root shows a Request item (Request Shizuku with "Asks Shizuku for access",
     or Request Root with no description; button Request). Success turns the button into Success (green); failure shows "Failed to
     acquire root" / "Failed to acquire Shizuku" in red and the button becomes Retry (red). The button keeps
@@ -831,7 +832,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     redirect keeps the requested path;
   - internal domains: the registrable domain from the bundled Public Suffix List;
   - simple-icons, by name and not bundled: the slugs of the site's own names, then the domain word,
-    looked up at `https://cdn.simpleicons.org/<slug>` (at most 4 requests);
+    looked up at `https://cdn.simpleicons.org/<slug>` (at most 4 requests), in the standard build (R12.8);
   - icon: the simple-icons glyph, then mask-icon, a maskable manifest icon, the largest icon, a letter;
   - icon background, the brand color: the simple-icons color, else the first colorful value among
     the mask-icon color, manifest theme_color, theme-color meta, CSS brand variables (R9.3), button
@@ -859,11 +860,14 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     `.local` name) needs ACCESS_LOCAL_NETWORK. Shrimpl asks for it once such a site is searched, and
     never for another. Turned down, the search ends with R3.2's message, unless a VPN is on, which may
     lead to the address without it. Retry asks again, as long as Android lets it.
+  - The Google Play build doesn't have the permission (R12.8): there a search of such a site ends with "This version of
+    Shrimpl can't search sites on your local network", on every version of Android.
 
 ## R10 Icons
 
 - R10.1 Options, shown as a row of preview tiles labeled Brand, Website and Custom; tapping one
-  selects it and rings it (no other mark).
+  selects it and rings it (no other mark). The Google Play build has no Brand: it looks up no brand, and a new app gets the
+  Website icon (R12.8).
 
   | Option | What it is | Its settings |
   |---|---|---|
@@ -919,7 +923,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     bundled template.
 - R11.5 Shrimpl never reads or modifies web apps' private data.
   *Outside code:* a rule that no code reads web apps' data.
-- R11.6 Recovery after Shrimpl is reinstalled.
+- R11.6 Recovery after Shrimpl is reinstalled, in a build with the APK builder (R12.8).
   - Each built web app carries what is needed to list it again: its profile, and its icon options as
     `assets/shrimpl/icons.json` with their images beside it (from template version 7; the builder
     adds them, `WebAppSpec.extras`, not the template).
@@ -1197,19 +1201,26 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   *Outside code:* `.github/workflows/fdroid.yml`, `docs/fdroid/`.
 - R12.8 Shrimpl is built for each store from one branch, as two Gradle flavors of the `store`
   dimension (docs/STORES.md): `standard`, for GitHub, Obtainium and F-Droid, and `play`, for Google
-  Play. Both have the same app ID, version and signing key, so either updates the other.
-  - `standard` adds, in its own source set, the Shevery and Root install methods (R6.1) with Shevery's
-    library, permission and provider, and Shrimpl's own updates (R14) with the update notification
-    and its permission. Each flavor's `Store` object implements `StoreFeatures` with what it adds.
-  - `play` adds none of it: Play updates Shrimpl and allows no other updater, and Shrimpl installs
-    only through the system installer there. Settings' About shows only the version, Home never shows
-    an update notice, and Update all's confirmation doesn't suggest switching method. It cancels an
-    update check a standard build it replaced left scheduled.
+  Play. Each is an app of its own, `com.valghora.shrimpl` and `com.valghora.shrimpl.play`, with its own
+  signing key, so both fit on one device and neither updates the other. They share the version.
+  - `standard` adds, in its own source set: the APK builder (R4.6) with every install method (R6.1), their
+    permissions, Shevery's library and provider, the template, and the settings of the install method and
+    the signing key; Shrimpl's own updates (R14) with the update notification and its permission; Brand icons
+    (R10.1); the search of sites on the local network with its permission (R9.4); and the query that sees every
+    app with a launcher icon. Each flavor's `Store` object implements `StoreFeatures` with what it adds.
+  - `play` adds none of it, since Play allows no app that installs others or updates itself. No text of its names an
+    APK, GitHub, F-Droid, Obtainium, Shizuku or Root. Settings has no Installation and no Signing section, and About
+    shows only the version. Home never shows an update notice. It sees browsers, icon packs and, by their label
+    (docs/TEMPLATE_SPEC.md T4.6), web apps.
+  - Work that needs the APK builder (Create app, Reinstall, Rebuild, Uninstall) ends in `play` with "This version of
+    Shrimpl can't install or uninstall apps". It isn't published while it makes nothing.
+  - A note in `CHANGELOG.md` that ends with `<!-- standard -->` or `<!-- play -->` is in that build's Changelog alone
+    (R14.7), and the release's notes on GitHub leave out Play's (R12.6).
   - The Release and F-Droid workflows build `standard`; a Play release isn't built by a workflow yet.
     Tests in `shrimpl/src/testStandard` and `shrimpl/src/testPlay` pin what each must and must not
-    contain.
-  *Outside code:* `shrimpl/build.gradle.kts` (the flavors and the flavor's dependencies),
-  `shrimpl/src/standard/AndroidManifest.xml`, `shrimpl/src/play/res/values/strings.xml`.
+    contain, and `scripts/check_play_bundle.py` looks for the same in Play's release bundle.
+  *Outside code:* `shrimpl/build.gradle.kts` (the flavors, their IDs and dependencies, and the bundled notes),
+  `shrimpl/src/standard/AndroidManifest.xml`, `shrimpl/src/play/AndroidManifest.xml`, `shrimpl/src/play/res/values/strings.xml`.
 
 ## R13 Test tags (debug builds only)
 
@@ -1305,7 +1316,7 @@ the standard build does (R12.8); Google Play updates its build.
   question again. The user, or another question of Android's (R6.5), can have closed it, and it counts as left
   unfinished, and as agreed to, as in R6.5. Debug builds, signed with another key, refuse with "Debug builds can't install a
   release. Install the release APK from GitHub instead."
-- R14.7 Changelog: the releases of `CHANGELOG.md` (bundled into the APK at build time), titled
+- R14.7 Changelog: the releases of `CHANGELOG.md` (bundled into the APK at build time, each store's build with its own notes, R12.8), titled
   "Changelog", with Done. A bottom sheet, where Done floats at the bottom end over the notes, which
   fade out under it (R1.3), or a popup beside two panes (R1.1), where it is at the bottom end as in
   every popup (R1.3). Either fills its full height whatever its cards hold, so opening or closing

@@ -6,8 +6,14 @@ plugins {
     jacoco
 }
 
-/** Copies CHANGELOG.md into the generated assets, for What's new after an update (R14.7). */
+/**
+ * Puts CHANGELOG.md into the generated assets, for What's new after an update (R14.7), without the items of another
+ * [store]: one that ends with `<!-- standard -->` or `<!-- play -->` is for that store's build alone.
+ */
 abstract class BundleChangelog : DefaultTask() {
+    @get:Input
+    abstract val store: Property<String>
+
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val changelog: RegularFileProperty
@@ -20,7 +26,15 @@ abstract class BundleChangelog : DefaultTask() {
         val out = outputDir.get().asFile
         out.deleteRecursively()
         out.mkdirs()
-        changelog.get().asFile.copyTo(out.resolve("CHANGELOG.md"))
+        val mark = Regex(" <!-- (standard|play) -->$")
+        val blocks = mutableListOf<String>()
+        changelog.get().asFile.forEachLine { line ->
+            // An item can go on in indented lines.
+            if (line.startsWith("  ") && blocks.isNotEmpty()) blocks += blocks.removeLast() + "\n" + line else blocks += line
+        }
+        val kept = blocks.filter { block -> mark.find(block)?.let { it.groupValues[1] == store.get() } ?: true }.joinToString("\n") { it.replace(mark, "") }
+        check("<!--" !in kept) { "CHANGELOG.md has a comment that isn't a store's mark at the end of an item" }
+        out.resolve("CHANGELOG.md").writeText(kept + "\n")
     }
 }
 
@@ -46,14 +60,17 @@ android {
         }
     }
 
-    // R12.8: one app, built for each store. standard (GitHub, Obtainium, F-Droid) adds Shevery and root
-    // installs and Shrimpl's own updates in src/standard; play leaves them out, since Google Play updates
-    // Shrimpl and its policy allows no other updater. Both keep one app ID and version, signed with the
-    // same key, so either can update the other.
+    // R12.8: one app, built for each store. standard (GitHub, Obtainium, F-Droid) adds the APK builder with every
+    // install method and Shrimpl's own updates in src/standard; play leaves them out, since Google Play's policy allows
+    // no app that installs others or updates itself. Each has an app ID and a signing key of its own, so both fit on one
+    // device and neither can replace the other.
     flavorDimensions += "store"
     productFlavors {
         create("standard") { dimension = "store" }
-        create("play") { dimension = "store" }
+        create("play") {
+            dimension = "store"
+            applicationId = "com.valghora.shrimpl.play"
+        }
     }
 
     // R12.3: the Release workflow passes the release key in these variables. Without them a release
@@ -129,6 +146,7 @@ android {
 androidComponents {
     onVariants { variant ->
         val changelog = tasks.register<BundleChangelog>("bundle${variant.name.replaceFirstChar { it.uppercase() }}Changelog") {
+            store.set(variant.flavorName)
             changelog.set(rootProject.layout.projectDirectory.file("CHANGELOG.md"))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(changelog, BundleChangelog::outputDir)
@@ -153,7 +171,6 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
-    implementation(project(":apk-builder"))
     implementation(libs.androidx.core.ktx)
     // Keeps a pre-release from Shevery's requests out of the standard build (gradle/libs.versions.toml).
     implementation(libs.androidx.annotation)
@@ -174,7 +191,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
-    // Shevery installs (R6.1) are in the standard build only (R12.8).
+    // The APK builder, with its install permissions and the template, and Shevery installs (R6.1) are in the standard build
+    // only (R12.8).
+    "standardImplementation"(project(":apk-builder"))
     "standardImplementation"(libs.shevery.api)
     "standardImplementation"(libs.shevery.provider)
     testImplementation(libs.junit)
@@ -207,9 +226,11 @@ tasks.withType<Test>().configureEach {
 }
 
 // The Play build runs only the shared tests that reach what differs with the store, and its own (docs/TESTING.md,
-// "Robolectric"). -Pshrimpl.allPlayTests=true runs all of them, as before a release (docs/RELEASING.md).
-if (providers.gradleProperty("shrimpl.allPlayTests").orNull != "true") {
-    tasks.withType<Test>().matching { it.name.startsWith("testPlay") }.configureEach {
-        useJUnit { includeCategories("com.valghora.shrimpl.BothStores") }
+// "Robolectric"). -Pshrimpl.allPlayTests=true runs all it can, as before a release (docs/RELEASING.md).
+val allPlayTests = providers.gradleProperty("shrimpl.allPlayTests").orNull == "true"
+tasks.withType<Test>().matching { it.name.startsWith("testPlay") }.configureEach {
+    useJUnit {
+        if (!allPlayTests) includeCategories("com.valghora.shrimpl.BothStores")
+        excludeCategories("com.valghora.shrimpl.NeedsBuilder")
     }
 }

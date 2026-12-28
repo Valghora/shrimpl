@@ -7,7 +7,7 @@ import org.robolectric.annotation.RealObject
 import org.robolectric.shadow.api.Shadow
 
 /**
- * Lets tests that build for real go on at once ([TestApps.withKey][com.valghora.shrimpl.ui.TestApps.withKey]).
+ * Lets tests that build for real go on at once (`TestApps.withKey` in the standard build's tests).
  * [MinDuration] keeps each step in sight for a while, and Robolectric's clock stands still, so each step would be waited
  * out in full: about 2.5 s for every build. `MinDurationTest` tests the pacing, and tests of the search for a site need it.
  */

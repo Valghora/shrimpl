@@ -96,6 +96,12 @@ meets is in docs/SHRIMPL_SPEC.md R1.1 and docs/TEMPLATE_SPEC.md T3 to T6.
 |---|---|---|
 | Prerequisite 3: Baseline Profiles | None. | Generating them needs a device or emulator (Macrobenchmark); none here. Revisit if cold start or the home list feels slow on devices. |
 
+### android-store-distribution
+
+| Guidance | What this project does | Why |
+|---|---|---|
+| One application ID and signing key in every store, so that an install from any of them updates from the others | The Play build is `com.valghora.shrimpl.play`, with a key of its own (docs/SHRIMPL_SPEC.md R12.8). | The two builds do different work: the standard one builds and installs apps, and Play's can't. An update from one to the other would take away what the user had, and Play's build doesn't need the owner's key. Both fit on one device. |
+
 ## From the accessibility reference
 
 Drjacky's reference behind the accessibility skill (`.claude/references/claude-android-ninja/`).

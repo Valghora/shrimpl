@@ -83,11 +83,11 @@ class DiscoveryRulesTest {
 
     @Test
     fun titleToSlug() {
-        assertEquals("example", SimpleIcons.titleToSlug("Example"))
-        assertEquals("dotnet", SimpleIcons.titleToSlug(".NET"))
-        assertEquals("cplusplus", SimpleIcons.titleToSlug("C++"))
-        assertEquals("pokemon", SimpleIcons.titleToSlug("Pokémon"))
-        assertEquals("larss", SimpleIcons.titleToSlug("Larß!"))
+        assertEquals("example", Slug.of("Example"))
+        assertEquals("dotnet", Slug.of(".NET"))
+        assertEquals("cplusplus", Slug.of("C++"))
+        assertEquals("pokemon", Slug.of("Pokémon"))
+        assertEquals("larss", Slug.of("Larß!"))
     }
 
     @Test
@@ -332,6 +332,19 @@ class DiscoveryRulesTest {
         // Matched only through the domain word: likely, not certain.
         val byDomain = Map(mapOf(SimpleIcons.url("example") to acmeSvg))
         assertEquals(Confidence.MEDIUM, Discovery.draft(Evidence(visit(PageInfo(title = "Home"))), "https://app.example.com/start", psl, byDomain).icon.confidence)
+    }
+
+    /** docs/SHRIMPL_SPEC.md R12.8: without Brand icons nothing asks for one, and the site's own icon is no second choice to note. */
+    @Test
+    fun withoutBrandsTheSitesOwnIconAndNameAreUsed() {
+        val evidence = Evidence(visit(PageInfo(title = "Home", metas = listOf(Meta("og:site_name", "Acme & Co")))))
+        val touch = "https://app.example.com/apple-touch-icon.png"
+        val sources = Map(mapOf(SimpleIcons.url("acmeandco") to acmeSvg, touch to png(192, 192)))
+        val draft = Discovery.draft(evidence, "https://app.example.com/start", psl, sources, brands = null)
+        assertEquals("og:site_name meta", draft.name.source)
+        assertTrue(IconChooser.isWebsiteSource(draft.icon.source))
+        assertTrue(draft.notes.none { it.text == Discovery.NO_GLYPH })
+        assertTrue("a brand was asked for", sources.fetched.none { "simpleicons" in it })
     }
 
     @Test

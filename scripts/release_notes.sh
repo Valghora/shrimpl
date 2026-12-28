@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prints the notes of the release being published (docs/SHRIMPL_SPEC.md R12.6): the section of
 # CHANGELOG.md for that version, the user-facing changes Shrimpl's own Changelog shows (R14.7).
+# An item marked <!-- play --> is left out, since the release is the standard build, whose mark doesn't show (R14.7).
 # Fails when the change log has no such section, so a release never goes out without notes.
 #
 #   scripts/release_notes.sh [version]   default: shrimpl.appVersion in gradle.properties
@@ -18,6 +19,7 @@ notes="$(awk -v heading="## $version" '
   # GitHub shows every line break in release notes, so an item wrapped over several lines in the
   # change log becomes one line: an indented line joins the one before it.
   awk 'NR > 1 && /^  +[^ ]/ { sub(/^ +/, " "); printf "%s", $0; next } NR > 1 { print "" } { printf "%s", $0 } END { print "" }' |
+  sed -e '/ <!-- play -->$/d' -e 's/ <!-- standard -->$//' |
   sed -e '/./,$!d' | tac | sed -e '/./,$!d' | tac)"
 
 if [[ -z "$notes" ]]; then

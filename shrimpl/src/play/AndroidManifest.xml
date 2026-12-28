@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What only the Google Play build has (docs/SHRIMPL_SPEC.md R12.8). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <queries>
+        <!-- Installed web apps, by the action they all declare (docs/TEMPLATE_SPEC.md T4.6): their install state, icon and launcher entry
+             (R2.2). The launcher entry the standard build looks for would show the Play build every app on the device. -->
+        <intent>
+            <action android:name="com.valghora.shrimpl.action.WEB_APP" />
+        </intent>
+    </queries>
+
+</manifest>

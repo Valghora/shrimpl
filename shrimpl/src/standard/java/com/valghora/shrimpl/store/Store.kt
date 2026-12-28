@@ -1,21 +1,41 @@
 package com.valghora.shrimpl.store
 
 import android.content.Context
+import androidx.compose.runtime.Composable
 import com.valghora.shrimpl.BuildConfig
-import com.valghora.shrimpl.apkbuilder.Installer
+import com.valghora.shrimpl.backend.ApkBackend
 import com.valghora.shrimpl.backend.Installers
+import com.valghora.shrimpl.core.discovery.SimpleIcons
 import com.valghora.shrimpl.data.AppSettings
-import com.valghora.shrimpl.data.InstallMethod
-import com.valghora.shrimpl.install.RootInstaller
-import com.valghora.shrimpl.install.SheveryInstaller
-import com.valghora.shrimpl.update.SelfUpdates
+import com.valghora.shrimpl.ui.common.MessageState
+import com.valghora.shrimpl.ui.settings.InstallSection
+import com.valghora.shrimpl.ui.settings.SigningSection
+import com.valghora.shrimpl.ui.settings.UpdateItems
 import com.valghora.shrimpl.update.Updates
 
-/** The standard build (docs/SHRIMPL_SPEC.md R12.8): Shevery and root installs, and its own updates. */
+/**
+ * The standard build (docs/SHRIMPL_SPEC.md R12.8): the APK builder with every install method, Shrimpl's own updates,
+ * Brand icons and the search of sites on the local network.
+ */
 object Store : StoreFeatures {
-    override fun privilegedInstallers(context: Context): Map<InstallMethod, Installer> =
-        mapOf(InstallMethod.SHEVERY to SheveryInstaller(context), InstallMethod.ROOT to RootInstaller())
+    override val brands = SimpleIcons
+    override val searchesLocalNetwork = true
 
-    override fun selfUpdates(context: Context, installers: Installers, settings: AppSettings): SelfUpdates =
-        Updates(context, installers, installedCode = BuildConfig.VERSION_CODE, debug = BuildConfig.DEBUG, preReleases = settings.preReleases::value)
+    override fun parts(context: Context, settings: AppSettings): StoreParts {
+        val installers = Installers(context, settings)
+        return StoreParts(
+            included = ApkBackend(context, installers),
+            installMethods = installers,
+            updates = Updates(context, installers, installedCode = BuildConfig.VERSION_CODE, debug = BuildConfig.DEBUG, preReleases = settings.preReleases::value),
+        )
+    }
+
+    @Composable
+    override fun InstallSettings() = InstallSection()
+
+    @Composable
+    override fun SigningSettings(messages: MessageState) = SigningSection(messages)
+
+    @Composable
+    override fun AboutItems(onChangelog: () -> Unit) = UpdateItems(onChangelog)
 }

@@ -6,8 +6,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- R3.2: tells "no internet connection" apart from a site that can't be reached. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- R9.4: searching a site on the local network, asked for only then. -->
-    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <queries>
         <!-- Chrome, which the Google sign-in notice names and opens when it is installed (R3.3). -->
@@ -15,11 +13,6 @@
         <!-- Icon packs that hand back one icon for a custom app icon (R10.2). -->
         <intent>
             <action android:name="org.adw.launcher.icons.ACTION_PICK_ICON" />
-        </intent>
-        <!-- The web apps Shrimpl built: their install state, icon and launcher entry (R2.2). -->
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
 

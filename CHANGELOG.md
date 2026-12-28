@@ -11,7 +11,7 @@
 - Discard unsaved changes on an app's edit page with a button beside Save, or bring them back with Undo, also after leaving the page.
 - Try again after Update all or Fix all builds only the apps that are left.
 - Try again after Shrimpl closed during a build, with nothing you chose lost.
-- Turn on Pre-release builds in Settings to have update checks include them.
+- Turn on Pre-release builds in Settings to have update checks include them. <!-- standard -->
 - Press Ctrl+F to search an app's settings on its edit page and Ctrl+S to save them.
 - Press Enter in a dialog to select Okay.
 - Press the Menu key or Shift+F10 on an app in My Apps to open its menu.
@@ -86,7 +86,7 @@
 - Shrimpl no longer says "Waiting for you" while Android installs an app you agreed to.
 - Cancel works while Android is still installing an app.
 - An app whose site is on your local network works on Android 17 once you allow nearby devices for it. Update your apps to get this.
-- Shrimpl can search for a website on your local network on Android 17 once you allow nearby devices for it.
+- Shrimpl can search for a website on your local network on Android 17 once you allow nearby devices for it. <!-- standard -->
 - Searching for a website with Enter no longer opens the tooltip of a button in the app list.
 - Tooltips of the buttons at the top open below them, clear of the window's title bar.
 - The address and search steps of a new app line up with its title.
@@ -101,19 +101,19 @@
 - My Apps opens at the top of the list.
 - Shrimpl no longer closes when a device has no app to pick files with.
 - Very large photos and website icons take much less memory, and ones that would take too much are refused.
-- Shrimpl no longer closes when a restored signing key can't be saved.
+- Shrimpl no longer closes when a restored signing key can't be saved. <!-- standard -->
 - An app's own Settings, menus and messages turn dark or light with the device while the app is open. Update your apps to get this.
 - Screen readers say when a message is about an error.
 - Screen readers say when a message in one of your apps is about an error. Update your apps to get this.
 - Rebuild or Fix from the menu of an app's edit page keeps your unsaved changes.
 - Create app keeps your settings when a build fails or is cancelled.
-- Shrimpl keeps to the system installer you picked after you allow it to install apps.
+- Shrimpl keeps to the system installer you picked after you allow it to install apps. <!-- standard -->
 - Cancel no longer leaves out an app that Android had already started to install.
 - Fix makes sure that Shrimpl may install apps before it uninstalls anything.
 - Cancelling a Fix that has already uninstalled the app says so, with Try again.
 - Fix no longer fails for an app that you have uninstalled yourself.
 - Cancel shows that it is waiting for Android.
-- Update all and Fix all offer the system installer when Shizuku or Root can't be used.
+- Update all and Fix all offer the system installer when Shizuku or Root can't be used. <!-- standard -->
 - A message no longer covers the last settings of a page, or the one you have reached with the keyboard.
 - Buttons and messages stay above the on-screen keyboard.
 - Buttons no longer cover what you type on a phone held sideways.
@@ -126,8 +126,8 @@
 - Esc closes the sheets that open from the bottom in small windows.
 - Screen readers say the hint on how to open Quick Settings. Update your apps to get this.
 - A site whose certificate isn't valid says so instead of staying empty. Update your apps to get this.
-- Updating Shrimpl no longer hangs at Installing when Android's question was closed without an answer.
-- The reminder to back up your signing key comes back if Shrimpl closed before you answered it.
+- Updating Shrimpl no longer hangs at Installing when Android's question was closed without an answer. <!-- standard -->
+- The reminder to back up your signing key comes back if Shrimpl closed before you answered it. <!-- standard -->
 
 ## 1.7.0
 
@@ -146,7 +146,7 @@
 - Shrimpl's bottom sheets open at full height with a handle.
 - App options and Hidden elements open at full height with a handle. Update your apps to get this.
 - Selecting Shrimpl's version in Settings opens the Changelog.
-- The Shevery install method is now called Shizuku.
+- The Shevery install method is now called Shizuku. <!-- standard -->
 - Pages slide in and out, following your finger on the back gesture.
 - Dialogs say Okay instead of OK.
 - An app's power settings have their own Power section on its edit page.
@@ -227,14 +227,14 @@
 - Zooming an app's text with Ctrl and a trackpad moves one step at a time instead of racing.
 - Your apps no longer close when a page opens a link or starts a download they can't handle.
 - The app list no longer stutters while apps build or update.
-- Shrimpl no longer closes when an install, uninstall, icon pack or website redirect fails, or when its signing key can't be read; it shows what went wrong instead.
+- Shrimpl no longer closes when an install, uninstall, icon pack or website redirect fails, or when its signing key can't be read; it shows what went wrong instead. <!-- standard -->
 
 ## 1.3.1
 
 ### Changed
 
-- Shrimpl's own update offers say the update comes from GitHub.
-- Shrimpl no longer checks for its own updates unless you choose how often in Settings.
+- Shrimpl's own update offers say the update comes from GitHub. <!-- standard -->
+- Shrimpl no longer checks for its own updates unless you choose how often in Settings. <!-- standard -->
 - New apps block ads (Standard) and keep Dark mode off by default.
 
 ### Fixed
@@ -246,21 +246,21 @@
 ### Changed
 
 - No changes you'll notice: Shrimpl's release builds now come out the same every time, which F-Droid
-  needs to offer the same app as GitHub.
+  needs to offer the same app as GitHub. <!-- standard -->
 
 ## 1.2.7
 
 ### Changed
 
 - No changes you'll notice: the release APK no longer carries a list of the libraries it was built
-  with, which F-Droid needs.
+  with, which F-Droid needs. <!-- standard -->
 
 ## 1.2.6
 
 ### Changed
 
 - Shrimpl can now come to F-Droid as the same signed app as on GitHub, so installs from either
-  can update each other once it's listed there.
+  can update each other once it's listed there. <!-- standard -->
 
 ## 1.2.5
 
@@ -315,7 +315,7 @@
 
 ### Fixed
 
-- Only Shrimpl can use its connection to Shevery.
+- Only Shrimpl can use its connection to Shevery. <!-- standard -->
 - After Shrimpl updates, web apps are always built with the newest template.
 
 ## 1.0.9

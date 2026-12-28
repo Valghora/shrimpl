@@ -257,9 +257,11 @@ fun HomeScreen(
         ) { padding ->
             // Above the apps, or the empty state.
             val updateCard: @Composable (Modifier) -> Unit = { modifier ->
-                updateNotice.shown?.let { release ->
+                val text = model.updateText
+                val release = updateNotice.shown
+                if (text != null && release != null) {
                     NoticeCard(
-                        Notice(Notice.Kind.UPDATE, stringResource(R.string.update_notice, release.version)),
+                        Notice(Notice.Kind.UPDATE, stringResource(text, release.version)),
                         updateNotice,
                         onDismiss = { model.dismissUpdate(release) },
                         modifier = modifier,

@@ -2,6 +2,7 @@ package com.valghora.shrimpl.store
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Looper
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -15,26 +16,34 @@ import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.data.restoreShrimpl
 import com.valghora.shrimpl.data.shrimplBackup
-import com.valghora.shrimpl.backend.Installers
+import com.valghora.shrimpl.discovery.SearchFailure
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.ui.home.HomeViewModel
 import com.valghora.shrimpl.ui.settings.SettingsScreen
+import java.io.File
+import java.util.Properties
+import javax.xml.parsers.DocumentBuilderFactory
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.w3c.dom.Element
 
 /**
- * docs/SHRIMPL_SPEC.md R12.8: what the Google Play build must not contain. Play updates Shrimpl and
- * allows no other updater, so it has no self-updater (R14), and it installs only through the system
- * installer (R6.1), without Shevery's library, permission or provider.
+ * docs/SHRIMPL_SPEC.md R12.8: what the Google Play build must not contain. Play allows no app that installs others or
+ * updates itself, so it has no APK builder, no install permission and no updater, and nothing it shows names them.
+ * `scripts/check_play_bundle.py` looks for the same in the bundle that is uploaded.
  */
 @Config(qualifiers = "w420dp-h900dp")
 @RunWith(RobolectricTestRunner::class)
@@ -46,14 +55,16 @@ class PlayBuildTest {
     private val app get() = TestApps.app
 
     @Test
-    fun onlyTheSystemInstallerAndNoUpdater() {
-        assertEquals(listOf(InstallMethod.SESSION), app.container.installMethods.methods)
+    fun noBuilderInstallerOrUpdater() {
+        assertFalse(app.container.backends.hasIncluded)
+        assertEquals(emptyList<InstallMethod>(), app.container.installMethods.methods)
         assertNull(app.container.updates)
-    }
-
-    @Test
-    fun noUpdaterOrSheveryCode() {
         for (name in listOf(
+            "com.valghora.shrimpl.apkbuilder.ApkBuilder",
+            "com.valghora.shrimpl.apkbuilder.InstallStatusReceiver",
+            "com.valghora.shrimpl.backend.ApkBackend",
+            "com.valghora.shrimpl.core.build.SigningKeys",
+            "com.android.apksig.ApkSigner",
             "com.valghora.shrimpl.update.Updates",
             "com.valghora.shrimpl.update.UpdateCheckWorker",
             "com.valghora.shrimpl.install.SheveryInstaller",
@@ -63,23 +74,78 @@ class PlayBuildTest {
         )) {
             assertThrows(name, ClassNotFoundException::class.java) { Class.forName(name) }
         }
+        assertEquals("the template", emptyList<String>(), app.assets.list("template").orEmpty().toList())
     }
 
+    /** Every permission by name, so that one a library brings is noticed too. */
     @Test
-    fun manifestHasNoSheveryOrUpdateNotification() {
+    fun itsPermissionsAreTheseAlone() {
         val permissions = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
-        assertFalse(permissions.any { it.startsWith("com.hamondev.") })
-        assertFalse(Manifest.permission.POST_NOTIFICATIONS in permissions)
-        assertNull(app.packageManager.resolveContentProvider("${app.packageName}.shevery", 0))
+        assertEquals(
+            setOf(
+                Manifest.permission.INTERNET,
+                Manifest.permission.ACCESS_NETWORK_STATE,
+                // WorkManager's, for the daily download of the filter lists (R15.2).
+                Manifest.permission.WAKE_LOCK,
+                Manifest.permission.RECEIVE_BOOT_COMPLETED,
+                Manifest.permission.FOREGROUND_SERVICE,
+                "${app.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            ),
+            permissions.toSet(),
+        )
     }
 
-    /** A method a standard build saved, before this build replaced it, falls back to the system installer. */
+    /** It asks Android for browsers, icon packs and web apps, never for every app with a launcher icon. */
     @Test
-    fun aSavedPrivilegedMethodFallsBackToTheSystemInstaller() {
-        app.container.settings.setInstallMethod(InstallMethod.SHEVERY)
-        val installers = Installers(app, app.container.settings)
-        assertEquals(InstallMethod.SESSION, app.container.settings.installMethod.value)
-        assertSame(installers.session, installers.preferred())
+    fun itSeesOnlyTheAppsItNeeds() {
+        val config = Properties().apply { load(requireNotNull(ClassLoader.getSystemResourceAsStream("com/android/tools/test_config.properties"))) }
+        val manifest = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(config.getProperty("android_merged_manifest")))
+        val queries = manifest.getElementsByTagName("queries")
+        val asked = (0 until queries.length).flatMap { i ->
+            (queries.item(i) as Element).getElementsByTagName("*").let { all -> (0 until all.length).map { all.item(it) as Element } }
+        }.filter { it.tagName != "intent" }.map { it.getAttribute("android:name") }
+            // AndroidX Test adds these to the build under test.
+            .filterNot { it.startsWith("androidx.test.") || it == "com.google.android.apps.common.testing.services" }
+        assertEquals(
+            setOf("com.android.chrome", "org.adw.launcher.icons.ACTION_PICK_ICON", "com.valghora.shrimpl.action.WEB_APP"),
+            asked.toSet(),
+        )
+    }
+
+    /** What the user would read: a text names nothing that installs or updates apps outside Google Play. */
+    @Test
+    fun noTextNamesAnotherWayToInstall() {
+        val strings = R.string::class.java.fields.filter { it.type == Int::class.java }.associate { it.name to app.getString(it.getInt(null)) }
+        val plurals = R.plurals::class.java.fields.filter { it.type == Int::class.java }.flatMap { field ->
+            listOf(1, 2).map { "${field.name} $it" to app.resources.getQuantityString(field.getInt(null), it) }
+        }
+        assertTrue("texts were read", strings.size > 100 && plurals.isNotEmpty())
+        val notes = app.assets.open("CHANGELOG.md").bufferedReader().readLines().map { "CHANGELOG.md" to it }
+        val named = Regex("""\b(apks?|github|f-droid|obtainium|shizuku|shevery|root)\b""", RegexOption.IGNORE_CASE)
+        assertEquals(emptyList<Pair<String, String>>(), (strings.toList() + plurals + notes).filter { named.containsMatchIn(it.second) })
+    }
+
+    /** R4.6: work for a backend this build doesn't have ends with a text, in the build sheet or as the page's message. */
+    @Test
+    fun anAppItCannotMakeSaysSo() {
+        TestApps.save()
+        val home = HomeViewModel(app.container)
+        home.rebuild(TestApps.example)
+        await { home.build.state.value is BuildState.Failed }
+        assertEquals(string(R.string.backend_missing), (home.build.state.value as BuildState.Failed).message)
+        home.uninstall(TestApps.example, keep = false)
+        await { home.messages.current != null }
+        assertEquals(string(R.string.backend_missing), home.messages.current?.text(app.resources))
+        assertTrue("the app stays in the list", app.container.store.get(TestApps.example.appId) != null)
+    }
+
+    /** R9.4: a site on the local network isn't searched, whatever Android would allow. */
+    @Test
+    fun aSiteOnTheLocalNetworkIsNotSearched() {
+        val failure = assertThrows(SearchFailure::class.java) {
+            runBlocking { app.container.discovery.discover("192.168.1.10", askForLocalNetwork = { error("asked for the local network") }) { } }
+        }
+        assertEquals(string(R.string.search_local_network), failure.message)
     }
 
     /** R11.12: a backup from a standard build brings no install method or update check, and this build's has neither. */
@@ -96,12 +162,18 @@ class PlayBuildTest {
     }
 
     @Test
-    fun settingsShowTheVersionWithoutInstallMethodOrUpdateChecks() {
+    fun settingsShowTheVersion() {
         compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
         compose.onNodeWithText(string(R.string.update_current, BuildConfig.VERSION_NAME)).performScrollTo().assertExists()
-        compose.onNodeWithText(string(R.string.install_method)).assertDoesNotExist()
-        compose.onNodeWithText(string(R.string.update_check)).assertDoesNotExist()
-        compose.onNodeWithText(string(R.string.pre_releases)).assertDoesNotExist()
-        compose.onNodeWithText(string(R.string.action_check)).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.about_select_for_changelog)).assertExists()
+    }
+
+    private fun await(condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!condition()) {
+            check(System.currentTimeMillis() < deadline) { "timed out" }
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
     }
 }

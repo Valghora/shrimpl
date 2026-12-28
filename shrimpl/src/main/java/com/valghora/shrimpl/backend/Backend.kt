@@ -9,6 +9,7 @@ import com.valghora.shrimpl.core.backend.WorkObserver
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.WebAppRecord
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * What makes and installs web apps (docs/SHRIMPL_SPEC.md R4.6): a plugin, or the one included in Shrimpl, which its
@@ -103,14 +104,56 @@ sealed interface SigningKeyCheck {
 }
 
 /** The backends there are, and which one a web app belongs to (docs/SHRIMPL_SPEC.md R4.6). */
-class Backends(
+class Backends(included: Backend?, private val missing: () -> String) {
+    /** Whether this build of Shrimpl has the APK builder (R12.8). */
+    val hasIncluded = included != null
+
     /** The APK builder in Shrimpl, which also makes every new app. */
-    val included: Backend,
-) {
-    private val byRef = listOf(included).associateBy { it.ref }
+    val included: Backend = included ?: MissingBackend(BackendRef.APK_BUILDER, missing)
+    private val byRef = listOfNotNull(included).associateBy { it.ref }
 
     /** The one that made [record]'s app, and builds it again. */
     fun of(record: WebAppRecord): Backend = of(record.backend)
 
-    fun of(ref: BackendRef): Backend = byRef.getValue(ref)
+    /** The backend [ref], or, when this Shrimpl doesn't have it, one that fails every piece of work with [missing]'s text. */
+    fun of(ref: BackendRef): Backend = byRef[ref] ?: MissingBackend(ref, missing)
+}
+
+/**
+ * Stands in for a backend this Shrimpl doesn't have, such as the APK builder's in a store's build without it (R12.8): its
+ * apps have no update or Fix, and work asked of it ends with [why].
+ */
+private data class MissingBackend(override val ref: BackendRef, private val why: () -> String) : Backend {
+    override val templateVersion = 0
+
+    override val key = object : BackendKey {
+        private fun none(): Nothing = throw KeyUnreadableException(IllegalStateException("No backend $ref"))
+
+        override fun fingerprint(): String? = none()
+
+        override fun export(password: CharArray): ByteArray = none()
+
+        override fun read(backup: ByteArray, password: CharArray): KeyBackup = none()
+
+        override fun replace(backup: KeyBackup) = none()
+    }
+
+    override fun asking(workId: String): Flow<Boolean> = flowOf(false)
+
+    override fun agreed(workId: String): Flow<Boolean> = flowOf(false)
+
+    override fun showQuestion(workId: String) = Unit
+
+    override fun signerForBuild() = ""
+
+    override suspend fun run(work: BackendWork, observer: WorkObserver) =
+        work.apps.indices.forEach { app -> if (observer.next(app) != null) observer.ended(app, AppResult.Failed(why())) }
+
+    override fun cancel(workId: String) = false
+
+    override suspend fun remove(packageName: String): RemoveResult = RemoveResult.Failed(why())
+
+    override suspend fun giveUp(app: SavedApp) = false
+
+    override suspend fun goOn(workId: String, app: SavedApp): AppResult? = null
 }

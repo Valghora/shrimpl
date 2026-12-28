@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import com.valghora.shrimpl.BothStores
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
@@ -68,6 +69,7 @@ class HomeListTest {
 
     /** R2.2: rows show no status text; accessibility services hear the status as the row's state. */
     @Test
+    @Category(NeedsBuilder::class)
     fun rowsSayTheirStatusOnlyToAccessibilityServices() {
         compose.onNode(hasText("Example") and hasStateDescription(string(R.string.status_fix_required))).assertExists()
         compose.onNode(hasText("Squoosh") and hasStateDescription(string(R.string.home_not_installed))).assertExists()
@@ -81,6 +83,7 @@ class HomeListTest {
 
     /** R2.2, R11.7: the pending action first, then Edit and Remove. */
     @Test
+    @Category(NeedsBuilder::class)
     fun installedAppWithAnotherKeyOffersFixEditAndRemove() {
         compose.onNodeWithContentDescription(string(R.string.action_fix_app, "Example")).assertExists()
         compose.onNodeWithContentDescription(string(R.string.action_app_options, "Example")).performClick()

@@ -1,7 +1,5 @@
 package com.valghora.shrimpl.ui
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -21,11 +19,7 @@ import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.DialogField
 import com.valghora.shrimpl.ui.form.ColorPicker
 import com.valghora.shrimpl.ui.form.SizeFields
-import com.valghora.shrimpl.ui.settings.PasswordFields
-import com.valghora.shrimpl.ui.settings.SettingsViewModel
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -75,27 +69,6 @@ class DialogFieldsTest {
         assertEquals(1, okays)
     }
 
-    @Test
-    fun enterGoesFromThePasswordToItsRepeatAndThenOn() {
-        val password = TextFieldState("password")
-        val repeat = TextFieldState("password")
-        compose.setContent { MaterialTheme { Column { PasswordFields(password, repeat) { okays++ } } } }
-        val again = compose.onNode(hasSetTextAction() and hasText(string(R.string.field_password_repeat)))
-        val first = compose.onNode(hasSetTextAction() and hasText(string(R.string.field_password)))
-        first.requestFocus().performKeyInput { keyDown(Key.Enter); keyUp(Key.Enter) }
-        again.assertIsFocused()
-        assertEquals("the first field's Enter went on", 0, okays)
-        again.performKeyInput { keyDown(Key.Enter); keyUp(Key.Enter) }
-        assertEquals(1, okays)
-    }
-
-    @Test
-    fun enterInTheOnlyPasswordGoesOn() {
-        compose.setContent { MaterialTheme { Column { PasswordFields(TextFieldState("password"), repeat = null) { okays++ } } } }
-        field.requestFocus().performKeyInput { keyDown(Key.Enter); keyUp(Key.Enter) }
-        assertEquals(1, okays)
-    }
-
     /** Each field's Enter, and then the on-screen keyboard's action key in each. */
     @Test
     fun enterGoesFromAWindowSizesWidthToItsHeightAndThenOn() {
@@ -122,14 +95,5 @@ class DialogFieldsTest {
         field.performImeAction()
         assertEquals(2, okays)
         assertEquals("Example", text)
-    }
-
-    @Test
-    fun aNewPasswordIsLongEnoughAndTypedTwice() {
-        assertTrue(SettingsViewModel.usable("password", "password"))
-        assertFalse("too short", SettingsViewModel.usable("short", "short"))
-        assertFalse("not the same", SettingsViewModel.usable("password", "passwort"))
-        assertTrue("one of an older backup", SettingsViewModel.usable("short", null))
-        assertFalse("nothing typed", SettingsViewModel.usable("", null))
     }
 }
