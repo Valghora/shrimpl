@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.backend.DirectBackend
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -210,8 +211,8 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
             val brandIcon = brand?.let { IconRecord.glyph(it.svg, "simple-icons '${it.slug}'") }
             _draft.value = WebAppDraft.create(
                 ProfileForm.from(profile.forNewApp(), container.largeOrPc), brandIcon, website = null,
-                SiteColors(iconBackground = brand?.color),
-            ).copy(backend = firstBackend)
+                SiteColors(iconBackground = brand?.color), firstBackend,
+            )
             _step.value = Step.Review
         }
     }
@@ -225,8 +226,8 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         // R10.1: the brand glyph (when found) and the site's own icon (else a letter) are both offered.
         _draft.value = WebAppDraft.create(
             ProfileForm.from(profile.forNewApp(), container.largeOrPc), discovered.brandIcon, discovered.websiteIcon,
-            SiteColors(iconBackground = found.iconBackground.value, header = found.themeColor),
-        ).copy(backend = firstBackend)
+            SiteColors(iconBackground = found.iconBackground.value, header = found.themeColor), firstBackend,
+        )
         _step.value = Step.Review
     }
 
@@ -248,22 +249,22 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
     fun create(): Boolean {
         val draft = _draft.value ?: return false
         val profile = draft.form.result().profile ?: return false
-        val installs = container.backends.installs(draft.backend)
-        if (!installs && atHome.value) return false
+        val backend = container.backends.of(draft.backend)
+        if (!backend.opensLocalNetwork && atHome.value) return false
         if (creating?.isActive == true || _created.value != null) return true
         messages.clearError()
         creating = viewModelScope.launch {
-            if (!container.canHaveApp(draft.backend, messages, profile.startUrl)) return@launch
+            if (!container.canHaveApp(backend, messages, profile.startUrl)) return@launch
             // Another window can have made an app of this name since the form opened.
             readOtherIds()
             val appId = if (profile.appId in takenIds()) newId(profile.name) else profile.appId
-            if (installs) {
+            if (backend !is DirectBackend) {
                 val request = BuildRequest(profile.copy(appId = appId), draft.icons, draft.newImages, existing = null, siteColors = draft.siteColors)
                 build.start(BuildOrder.create(request, draft.backend))
                 return@launch
             }
             try {
-                _created.value = container.windowApps.create(profile.copy(appId = appId), draft.icons, draft.newImages, draft.siteColors)
+                _created.value = container.directApps.create(backend, profile.copy(appId = appId), draft.icons, draft.newImages, draft.siteColors)
             } catch (_: IOException) {
                 // Full storage, say. What was entered stays.
                 messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.web_app_not_saved, profile.name) })

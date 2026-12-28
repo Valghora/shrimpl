@@ -18,7 +18,7 @@ import com.valghora.shrimpl.runtime.SharedBySites
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.MessageState
-import com.valghora.shrimpl.ui.common.removeWindowApp
+import com.valghora.shrimpl.ui.common.removeApp
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,8 +46,8 @@ import org.robolectric.shadows.ShadowShortcutManager
 /** What a web app in a window keeps and leaves behind as it is saved, changed and removed (docs/SHRIMPL_SPEC.md R16.2, R16.5, R16.6, R16.8). */
 @RunWith(RobolectricTestRunner::class)
 @Category(BothStores::class)
-@Config(shadows = [WindowAppsTest.Launcher::class])
-class WindowAppsTest {
+@Config(shadows = [WindowBackendTest.Launcher::class])
+class WindowBackendTest {
     private val app = TestApps.app
     private val container = app.container
     private val window = TestApps.window(TestApps.example)
@@ -62,6 +62,8 @@ class WindowAppsTest {
             SiteShortcuts(app).request(window)
         }
     }
+
+    private val windows get() = container.siteWindowBackend
 
     /** What [work] gives while the main thread, which the data goes on, has its turn. */
     private fun <T> withMain(work: suspend () -> T): T {
@@ -78,7 +80,7 @@ class WindowAppsTest {
     /** A new key would sign the user out of the site. */
     @Test
     fun theDataKeepsItsKeyOverEachSave() = runBlocking {
-        fun rename(name: String) = runBlocking { container.windowApps.save("example", emptyMap()) { it.profile.copy(name = name) to it.iconOptions } }
+        fun rename(name: String) = runBlocking { container.directApps.save(windows, "example", emptyMap()) { it.profile.copy(name = name) to it.iconOptions } }
         container.store.save(TestApps.example, emptyMap())
         val key = rename("One")?.windowKey
         assertNotNull(key)
@@ -88,7 +90,7 @@ class WindowAppsTest {
     @Test
     fun theShortcutOfARemovedAppSaysSo() {
         pin()
-        withMain { container.windowApps.remove(window) }
+        withMain { container.directApps.remove(windows, window) }
         assertNull(saved())
         assertEquals(mapOf("key-example" to string(R.string.shortcut_removed, "Example")), launcher.disabled)
     }
@@ -99,7 +101,7 @@ class WindowAppsTest {
         pin()
         TestApps.failRemovals()
         val messages = MessageState()
-        assertFalse(withMain { container.removeWindowApp(window, messages) {} })
+        assertFalse(withMain { container.removeApp(window, messages) {} })
         assertEquals(string(R.string.web_app_not_removed, "Example"), messages.current?.text?.invoke(app.resources))
         assertEquals(window, saved())
         assertEquals("its shortcut is off", emptyMap<String, String>(), launcher.disabled)
@@ -110,7 +112,7 @@ class WindowAppsTest {
     fun anAppIsMadeWithoutAShortcutWhenAndroidRefusesOne() {
         launcher.setIsRequestPinShortcutSupported(true)
         launcher.refuses = true
-        val made = runBlocking { container.windowApps.create(window.profile, window.iconOptions, emptyMap(), SiteColors()) }
+        val made = runBlocking { container.directApps.create(windows, window.profile, window.iconOptions, emptyMap(), SiteColors()) }
         assertEquals(made, saved())
     }
 

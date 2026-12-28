@@ -14,7 +14,7 @@ data class WebAppDraft(
     val icons: IconOptions,
     val newImages: Map<String, ByteArray> = emptyMap(),
     val siteColors: SiteColors = SiteColors(),
-    val backend: BackendRef = BackendRef.APK_BUILDER,
+    val backend: BackendRef,
 ) {
     /** Selects [option] as the icon. */
     fun select(option: IconOptions.Option) = copy(icons = icons.copy(selected = option))
@@ -55,7 +55,7 @@ data class WebAppDraft(
          * [brand], when the site has a brand glyph, and is selected. The Website option is the site's own image [website] (stored as
          * [IconOptions.WEBSITE_IMAGE]), or else a letter of the name.
          */
-        fun create(form: ProfileForm, brand: IconRecord?, website: IconChoice.Raster?, siteColors: SiteColors = SiteColors()): WebAppDraft = WebAppDraft(
+        fun create(form: ProfileForm, brand: IconRecord?, website: IconChoice.Raster?, siteColors: SiteColors = SiteColors(), backend: BackendRef): WebAppDraft = WebAppDraft(
             form = form,
             icons = IconOptions.of(
                 brand = brand,
@@ -64,6 +64,7 @@ data class WebAppDraft(
             ),
             newImages = website?.let { mapOf(IconOptions.WEBSITE_IMAGE to it.bytes) }.orEmpty(),
             siteColors = siteColors,
+            backend = backend,
         )
 
         /** Brand from discovery's best icon, when that is a glyph (simple-icons or mask-icon). */

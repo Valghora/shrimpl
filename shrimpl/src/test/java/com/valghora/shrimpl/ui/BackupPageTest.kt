@@ -44,6 +44,7 @@ import com.valghora.shrimpl.data.HomeLayout
 import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.data.restoreShrimpl
 import com.valghora.shrimpl.data.shrimplBackup
+import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.backup.LIST_POPUP_HEIGHT
@@ -133,13 +134,8 @@ class BackupPageTest {
         pick(Intent.ACTION_OPEN_DOCUMENT, file)
     }
 
-    /** A backup in which Example is dark and may use the camera, and Squoosh, not installed, is as it is. */
-    private fun backup() = SettingsBackup.write(
-        listOf(
-            AppBackup(TestApps.example.appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(allowCamera = true)),
-            TestApps.squoosh.backup { null },
-        ),
-    )
+    /** A backup in which Example is dark and may use the camera. */
+    private fun backup() = SettingsBackup.write(listOf(AppBackup(TestApps.example.appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(allowCamera = true))))
 
     private fun exists(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
@@ -244,7 +240,7 @@ class BackupPageTest {
         await(string(R.string.backup_apps))
         click(string(R.string.backup_apps))
         pick(Intent.ACTION_OPEN_DOCUMENT, file)
-        await(string(R.string.backup_next, 1))
+        await(fromList(1))
     }
 
     @Test
@@ -280,15 +276,19 @@ class BackupPageTest {
 
     @Test
     fun anAppsPageRestoresThatAppAlone() {
+        val moved = AppBackup(TestApps.example.appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(startUrl = "https://moved.example/", internalDomains = listOf("moved.example")))
         openFromBar(edit = true)
-        shadowOf(app.contentResolver).registerInputStream(file, ByteArrayInputStream(backup().toByteArray()))
+        shadowOf(app.contentResolver).registerInputStream(file, ByteArrayInputStream(SettingsBackup.write(listOf(moved)).toByteArray()))
         click(string(R.string.backup_restore_title))
         await(string(R.string.backup_this_app))
         click(string(R.string.backup_this_app))
         pick(Intent.ACTION_OPEN_DOCUMENT, file)
         await(string(R.string.backup_restore_named, "Example"))
-        await(string(R.string.backup_import_detail_one))
-        click(string(R.string.backup_import))
+        val sentence = string(R.string.backup_moves, "Example", "moved.example", "example.example")
+        await(sentence)
+        assertEquals("the sentence about the address changed the height", stepSheetHeight, height(sentence), 1f)
+        if (builds) await(string(R.string.backup_import_detail_one))
+        click(string(if (builds) R.string.backup_import else R.string.backup_restore_title))
         await(plural(R.plurals.backup_restored, 1))
         assertEquals(DarkMode.DARK, example.profile.darkMode)
     }
@@ -376,6 +376,7 @@ class BackupPageTest {
     // ----- Restore -----
 
     @Test
+    @Category(NeedsBuilder::class)
     fun anImportReachesTheRecordAndTheAppsRebuildWaits() {
         restoreFrom(backup())
         await(string(R.string.backup_next, 1))
@@ -393,7 +394,6 @@ class BackupPageTest {
         assertEquals(DarkMode.DARK, example.profile.darkMode)
         assertFalse("it needs a rebuild", example.profile.allowCamera)
         assertEquals(RebuildChanges(allowCamera = true), example.waiting)
-        assertEquals("an app that isn't installed changed", TestApps.squoosh, app.container.store.get(TestApps.squoosh.appId))
     }
 
     @Test
@@ -437,6 +437,7 @@ class BackupPageTest {
     }
 
     @Test
+    @Category(NeedsBuilder::class)
     fun aBackupWithNothingToRebuildRestoresWithoutAsking() {
         restoreFrom(SettingsBackup.write(listOf(AppBackup(TestApps.example.appId, LiveChanges(darkMode = DarkMode.DARK)))))
         await(string(R.string.backup_next, 1))
@@ -448,12 +449,48 @@ class BackupPageTest {
         assertNull(example.waiting)
     }
 
+    /** Whether this Shrimpl builds apps: the Google Play one restores right from the list. */
+    private val builds get() = app.container.backends.builder != null
+
+    /** The button under the list of a restore, with [count] apps selected. */
+    private fun fromList(count: Int) = string(if (builds) R.string.backup_next else R.string.backup_restore_selected, count)
+
+    /** The list says which apps are new here and which would open another site; unchecking a new one leaves it out. */
+    @Test
+    fun theListTellsNewAppsAndNewAddressesFromTheRest() {
+        app.container.siteWindowBackend.keepsSitesApart = { true }
+        val store = app.container.store
+        if (!builds) runBlocking {
+            store.save(TestApps.window(TestApps.example), emptyMap())
+            store.delete(TestApps.squoosh.appId)
+        }
+        val before = store.get(TestApps.squoosh.appId)
+        val moved = RebuildChanges(startUrl = "https://moved.example/", internalDomains = listOf("moved.example"))
+        restoreFrom(SettingsBackup.write(listOf(AppBackup(TestApps.example.appId, rebuild = moved), TestApps.squoosh.backup { null })))
+        await(fromList(2))
+        val top = { text: String -> compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y }
+        val rows = listOf("Example", "Squoosh").map { compose.onNode(hasText(it) and isToggleable()).fetchSemanticsNode() }
+        val inOrder = listOf(top(string(R.string.backup_here)), rows[0].positionInRoot.y, top(string(R.string.backup_new)), top(string(if (builds) R.string.backup_new_detail else R.string.backup_new_windows)), rows[1].positionInRoot.y)
+        assertEquals(inOrder.sorted(), inOrder)
+        compose.onNode(hasText("Example") and hasText(string(R.string.backup_new_address, "moved.example"))).assertIsDisplayed()
+        compose.onNode(hasText("Squoosh") and hasText("squoosh.example")).assertIsDisplayed()
+        assertEquals(listOf(72f, 72f), rows.map { it.size.height / it.layoutInfo.density.density })
+        compose.onNode(hasText("Squoosh") and isToggleable()).performClick()
+        click(fromList(1))
+        if (builds) {
+            await(string(R.string.backup_import))
+            click(string(R.string.backup_import))
+        }
+        await(plural(R.plurals.backup_restored, 1))
+        assertEquals("unchecked", before, store.get(TestApps.squoosh.appId))
+    }
+
     @Test
     fun aFileThatCantBeRestoredChangesNothingAndSaysWhy() {
         val files = mapOf(
             "{}" to R.string.backup_not_a_backup,
             backup().replaceFirst(Regex("\"version\": \\d+"), "\"version\": 999") to R.string.backup_too_new,
-            SettingsBackup.write(listOf(TestApps.squoosh.backup { null })) to R.string.backup_none_in_file,
+            SettingsBackup.write(listOf(AppBackup("nowhere"))) to R.string.backup_none_in_file,
         )
         for ((text, why) in files) {
             restoreFrom(text)
@@ -521,10 +558,10 @@ class BackupPageTest {
         val atList = cancel().bottom
         midway({ compose.onNode(hasContentDescription(string(R.string.action_back)) and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))).performClick() }) {
             val between = height(string(R.string.backup_select_all))
-            assertTrue("the height jumps to $between", between > STEP_SHEET_HEIGHT + 10 && between < LIST_SHEET_HEIGHT.value - 10)
+            assertTrue("the height jumps to $between", between > stepSheetHeight + 10 && between < LIST_SHEET_HEIGHT.value - 10)
             assertEquals("Cancel left the bottom", atList, cancel().bottom, 1f)
         }
-        assertEquals(STEP_SHEET_HEIGHT, height(string(R.string.backup_apps)), 1f)
+        assertEquals(stepSheetHeight, height(string(R.string.backup_apps)), 1f)
         assertEquals(gap, height(string(R.string.backup_apps)) - cancel().bottom, 1f)
     }
 
@@ -644,7 +681,7 @@ class BackupPageTest {
     @Category(NeedsBuilder::class)
     fun everyStepOfASheetButTheListHasOneHeight() {
         val height = assertStepsHaveOneHeight()
-        assertEquals(STEP_SHEET_HEIGHT, height, 1f)
+        assertEquals(stepSheetHeight, height, 1f)
     }
 
     /** The two questions, one with two rows and one with three, are [height] tall with Cancel in one place. */
@@ -666,11 +703,11 @@ class BackupPageTest {
     }
 
     @Test
-    fun theQuestionsSheetHasOneHeight() = assertQuestionsHaveOneHeight(STEP_SHEET_HEIGHT)
+    fun theQuestionsSheetHasOneHeight() = assertQuestionsHaveOneHeight(stepSheetHeight)
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp")
-    fun theQuestionsPopupHasOneHeight() = assertQuestionsHaveOneHeight(STEP_POPUP_HEIGHT.value)
+    fun theQuestionsPopupHasOneHeight() = assertQuestionsHaveOneHeight(stepPopupHeight)
 
     /** Every step on a small phone at twice the text size: what it offers can be scrolled to and Cancel stays in the window. */
     @Test
@@ -719,7 +756,7 @@ class BackupPageTest {
     fun aListsSheetIsAsTallAsTheOtherStepsAndGrowsToItsMost() {
         open(restore = false)
         await(string(R.string.backup_select_all))
-        assertEquals("one app", STEP_SHEET_HEIGHT, height(string(R.string.backup_select_all)), 1f)
+        assertEquals("one app", stepSheetHeight, height(string(R.string.backup_select_all)), 1f)
         scenario?.close()
         install(20)
         open(restore = false)
@@ -736,7 +773,7 @@ class BackupPageTest {
         assertEquals(LIST_POPUP_HEIGHT.value, height(string(R.string.backup_select_all)), 0.5f)
         scenario?.close()
         val height = assertStepsHaveOneHeight()
-        assertEquals(STEP_POPUP_HEIGHT.value, height, 0.5f)
+        assertEquals(stepPopupHeight, height, 0.5f)
     }
 
     private companion object {
@@ -745,7 +782,8 @@ class BackupPageTest {
         /** About a third of the way through the spring. */
         const val MIDWAY_MS = 100L
 
-        /** Every step but the list, in a sheet (docs/WINDOW_SIZES.md). */
-        const val STEP_SHEET_HEIGHT = 417f
+        /** Every step but the list, in a sheet and in a popup (docs/WINDOW_SIZES.md), which the first step's note makes taller. */
+        val stepSheetHeight = if (Store.beforeMoving == null) 417f else 550f
+        val stepPopupHeight = if (Store.beforeMoving == null) STEP_POPUP_HEIGHT.value else 506f
     }
 }

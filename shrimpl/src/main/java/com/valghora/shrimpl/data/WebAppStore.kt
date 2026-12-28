@@ -19,10 +19,11 @@ import kotlinx.coroutines.withContext
 /**
  * The web apps Shrimpl built (docs/SHRIMPL_SPEC.md R11.1): one directory per app under
  * `files/webapps/<appId>/` with `record.json` (written atomically) and the images of image icons.
- * Saves come from the UI and from web apps' binder calls at once (R11.9), so writes take turns.
+ * Saves come from the UI and from web apps' binder calls at once (R11.9), so writes take turns. Another [folder] holds
+ * records that aren't in the list, such as [com.valghora.shrimpl.backend.DirectApps] has.
  */
-class WebAppStore(context: Context) {
-    private val root = File(context.filesDir, FOLDER)
+class WebAppStore(context: Context, folder: String = FOLDER) {
+    private val root = File(context.filesDir, folder)
     private val _records = MutableStateFlow(load())
 
     /** Held for each write, so two saves of one app's files can't interleave. */
@@ -42,6 +43,9 @@ class WebAppStore(context: Context) {
         require(IMAGE_NAME.matches(file)) { "invalid image name $file" }
         return File(directory(appId), file).readBytes()
     }
+
+    /** Whether [image] has the stored image [file]. */
+    fun hasImage(appId: String, file: String): Boolean = IMAGE_NAME.matches(file) && File(directory(appId), file).exists()
 
     /**
      * Saves [record], and [images] (file name to bytes) next to it. Icon images no option uses any more

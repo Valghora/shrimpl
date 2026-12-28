@@ -176,10 +176,10 @@ jobs:
           :template:testDebugUnitTest :template:lintRelease :template:assembleRelease
           -x :template:lintVitalRelease
 
-      # R12.8: both store builds. Standard runs every shared test, Play those that reach what differs (docs/TESTING.md).
+      # R12.8: both store builds. Both run every shared test they can (docs/TESTING.md).
       - name: Shrimpl tests
         run: >-
-          ./gradlew --console=plain :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest
+          ./gradlew --console=plain :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest -Pshrimpl.allPlayTests=true
           -x :template:lintVitalRelease
 
       # They run only in the Emulator workflow, which a merge into develop doesn't need, so a change that breaks one shows here.

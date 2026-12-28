@@ -17,10 +17,17 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
+import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.profile.ProfileCodec
+import com.valghora.shrimpl.core.records.BackendRef
+import com.valghora.shrimpl.core.records.BuilderIdentity
+import com.valghora.shrimpl.core.records.EmbeddedRecord
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.runBlocking
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -43,7 +50,7 @@ internal object TestApps {
         val id = name.lowercase()
         val profile = Profile(name = name, appId = id, startUrl = "https://$id.example/", internalDomains = listOf("$id.example"), iconBackground = "#3367D6")
         val icons = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter(name.first()))
-        return WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA:BB", now = 0L)
+        return WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA:BB", now = 0L, backend = BackendRef.APK_BUILDER)
     }
 
     /** Saves [count] more apps, none installed, so the list is long enough to scroll. */
@@ -74,6 +81,34 @@ internal object TestApps {
         shadowOf(app.packageManager).installPackage(installed)
         // Robolectric needs an icon registered for an installed package; Shrimpl reads it for the row.
         shadowOf(app.packageManager).setApplicationIcon(record.packageName, ColorDrawable(Color.BLUE))
+    }
+
+    /**
+     * Fakes the install of build [number] of an app with [profile], whose APK says what a recovery reads (R11.6), by the Shrimpl [builder]
+     * (R11.14) from the [template] at the time [now], signed by [signer]. [icons] is what its icons.json holds.
+     */
+    fun installApk(
+        profile: Profile, number: Int, builder: String? = null, now: Long = 0L, signer: SigningInfo? = null, template: String = "1.3.4", icons: String? = null,
+    ) {
+        val record = record(profile.name).copy(profile = profile)
+        install(record, number, signer)
+        val apk = File(app.cacheDir, "${profile.appId}.apk")
+        ZipOutputStream(apk.outputStream()).use {
+            it.putNextEntry(ZipEntry(WebAppApk.Paths.PROFILE))
+            it.write(ProfileCodec.encode(profile).toByteArray())
+            if (icons != null) {
+                it.putNextEntry(ZipEntry(EmbeddedRecord.ICONS))
+                it.write(icons.toByteArray())
+            }
+            if (builder != null) {
+                it.putNextEntry(ZipEntry(BuilderIdentity.ASSET))
+                it.write(BuilderIdentity.encode(BuilderIdentity(builder, "AA:BB")))
+            }
+        }
+        val installed = shadowOf(app.packageManager).getInternalMutablePackageInfo(record.packageName)
+        installed.versionName = "$template.$number"
+        installed.lastUpdateTime = now
+        requireNotNull(installed.applicationInfo).sourceDir = apk.path
     }
 
     /** Makes every later save of [record] fail as with full storage: a folder is where its file is written first. */

@@ -182,12 +182,11 @@ data class WebAppRecord(
 
     /**
      * The record after a restore of [backup] (R11.12): the app takes its live settings the next time it comes to the
-     * front, and the rest with its next build. One in a window of Shrimpl's (R16) has no build to wait for. Null when the
-     * backup makes no valid app.
+     * front, and the rest with its next build, or at once when nothing [builds] it (R4.6). Null when the backup makes no valid app.
      */
-    fun restored(backup: AppBackup): WebAppRecord? = backup.planFor(profile)?.let {
+    fun restored(backup: AppBackup, builds: Boolean): WebAppRecord? = backup.planFor(profile)?.let {
         val kept = plugins + backup.plugins
-        if (windowKey != null) copy(profile = it.waiting.applyTo(it.applied), plugins = kept) else copy(profile = it.applied, waiting = it.waiting.orNull(), plugins = kept)
+        if (builds) copy(profile = it.applied, waiting = it.waiting.orNull(), plugins = kept) else copy(profile = it.waiting.applyTo(it.applied), plugins = kept)
     }
 
     /**
@@ -206,16 +205,26 @@ data class WebAppRecord(
     )
 
     /**
-     * The record with [profile] and [icons] for a window of Shrimpl's that keeps its data under [key] (R16.2), whether it
-     * was one before or not. Nothing is built, so nothing waits for a build, and what it was signed with no longer counts.
+     * The record with [profile] and [icons] for an app of [by], which builds nothing, whether it was one before or not: nothing waits
+     * for a build, and what it was signed with no longer counts.
      */
-    fun inWindow(profile: Profile, icons: IconOptions, key: String, now: Long) = copy(
+    fun unbuilt(profile: Profile, icons: IconOptions, by: BackendRef, now: Long) = copy(
         profile = profile, icon = icons.icon, icons = icons, signerFingerprint = "", unverified = false, waiting = null,
-        updatedAt = now, backend = BackendRef.SITE_WINDOW, windowKey = key,
+        updatedAt = now, backend = by, windowKey = windowKey.takeIf { backend == by },
     )
+
+    /** [unbuilt] for a window of Shrimpl's that keeps its data under [key] (R16.2). */
+    fun inWindow(profile: Profile, icons: IconOptions, key: String, now: Long) = unbuilt(profile, icons, BackendRef.SITE_WINDOW, now).copy(windowKey = key)
 
     /** True when [bundledTemplateVersion] is newer than the template this app was built with. */
     fun updateAvailable(bundledTemplateVersion: Int) = templateVersion < bundledTemplateVersion
+
+    /**
+     * The record of an app that another Shrimpl may have built since (R11.14), as the [installed] app says it is. One that was changed
+     * here after that build, as by a restore, stays as it is.
+     */
+    fun caughtUp(installed: WebAppRecord): WebAppRecord =
+        if (installed.updatedAt < updatedAt) this else installed.copy(createdAt = createdAt, siteColors = siteColors, plugins = plugins, backend = backend)
 
     /**
      * The record after a successful install of build [built] of [profile] (R11.3: failed installs never get here).
@@ -257,7 +266,7 @@ data class WebAppRecord(
             now: Long,
             siteColors: SiteColors? = null,
             buildNumber: Int = FIRST_BUILD,
-            backend: BackendRef = BackendRef.APK_BUILDER,
+            backend: BackendRef,
         ) = WebAppRecord(
             profile = profile,
             icon = icons.icon,

@@ -5,6 +5,7 @@ import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.backend.AppResult
 import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.core.backend.WorkObserver
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.common.BatchApp
 import com.valghora.shrimpl.ui.common.BuildState
@@ -33,7 +34,7 @@ class SavedBuildsTest : InterruptedBuilds() {
     fun aNewAppInterruptedBeforeItsInstallCanBeBuiltAgain() = keystore {
         val steps = listOf<suspend (WorkObserver) -> Unit>({}) + BuildStage.entries.map { stage -> { it: WorkObserver -> it.building(0, stage) } }
         for ((i, step) in steps.withIndex()) {
-            ends(listOf(BuildOrder.create(new))) {
+            ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) {
                 it.next(0)
                 step(it)
             }
@@ -46,7 +47,7 @@ class SavedBuildsTest : InterruptedBuilds() {
 
     @Test
     fun tryAgainBuildsANewAppAsItWas() = keystore {
-        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
         val container = started()
         val work = requireNotNull(runBlocking { container.work.interrupted(Job()) })
         val images = runBlocking { container.work.imagesOf(work) }.getValue("newapp")
@@ -95,7 +96,7 @@ class SavedBuildsTest : InterruptedBuilds() {
     fun aBuildThatIsBeingCancelledDoesntComeBack() = keystore {
         val ending = Ending(app.container.backends.builder!!, cancels = true) { it.next(0) }
         val build = controller(app.container)
-        build.start(BuildOrder.create(new), ending)
+        build.start(BuildOrder.create(new, backend = BackendRef.APK_BUILDER), ending)
         runBlocking { withTimeout(LIMIT_MS) { ending.ended.await() } }
         build.cancel()
         settle("the cancel to be written down") { "CANCELLED" in text() }
@@ -126,20 +127,25 @@ class SavedBuildsTest : InterruptedBuilds() {
     /** R11.13: the picture and the settings are there before the app's turn comes. */
     @Test
     fun aBuildIsWrittenDownBeforeItsTurn() = keystore {
-        ends(listOf(BuildOrder.create(new))) {}
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) {}
         val container = started()
         val work = requireNotNull(runBlocking { container.work.interrupted(Job()) })
         assertEquals(new.profile, work.apps.single().build?.profile)
         assertArrayEquals(picture, runBlocking { container.work.imagesOf(work) }.getValue("newapp")["icon-image"])
     }
 
-    /** What no build can be made of is deleted rather than kept for good. */
+    /** What no build can be made of is deleted rather than kept for good; what another version wrote is kept for a while. */
     @Test
     fun savedBuildsThatCantBeReadAreDeleted() = keystore {
-        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
         val folder = File(app.noBackupFilesDir, "work/${files().single()}")
         File(folder, "work.json").writeText(text().take(100))
         File(app.noBackupFilesDir, "work/without").mkdirs()
+        val later = File(app.noBackupFilesDir, "work/later/work.json").apply { parentFile?.mkdirs() }
+        later.writeText("""{"kind":"of a later version"}""")
+        started()
+        assertEquals(listOf("later"), files())
+        later.setLastModified(System.currentTimeMillis() - 31L * 24 * 60 * 60_000)
         started()
         assertEquals(emptyList<String>(), files())
     }
@@ -151,7 +157,7 @@ class SavedBuildsTest : InterruptedBuilds() {
         val before = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { _, e -> thrown.set(e) }
         try {
-            ends(listOf(BuildOrder.create(new))) { it.next(0) }
+            ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
             val id = files().single()
             // The name Android writes the new file under before it takes the old one's place.
             File(app.noBackupFilesDir, "work/$id/work.json.new/full").mkdirs()
@@ -187,7 +193,7 @@ class SavedBuildsTest : InterruptedBuilds() {
     /** Android says the same of a file that is missing and of one it can't open now, as when too many are open: the build is still there. */
     @Test
     fun aSavedBuildThatCantBeOpenedNowIsKept() = keystore {
-        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
         val saved = text()
         // A folder in the place of the file, which can't be opened as one.
         assertTrue(file().delete() && file().mkdir())

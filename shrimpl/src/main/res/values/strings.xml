@@ -92,13 +92,16 @@
     <string name="rebuild_title">Rebuild %1$s?</string>
     <string name="rebuild_text">Some of these changes only take effect once %1$s is rebuilt. Shrimpl builds it again and updates it; the app\'s data stays.</string>
     <string name="change_to_web_title">Change %1$s to a web app?</string>
-    <string name="change_to_web_text">You\'ll need to sign in again, because the native app\'s data will be deleted. Its name, icon and settings stay. Android will ask you to uninstall the native app.</string>
+    <string name="change_to_web_text">You\'ll need to sign in again, because the native app\'s data will be deleted. Its name, icon and settings stay.</string>
+    <!-- %1$s is a list of settings, such as "Camera and Stay connected". -->
+    <string name="change_to_web_lost">These settings won\'t work in a web app: %1$s.</string>
+    <string name="change_to_web_asks">Android will ask you to uninstall the native app.</string>
     <string name="change_to_native_title">Change %1$s to a native app?</string>
-    <string name="change_to_native_text">You\'ll need to sign in again, because the web app\'s data will be deleted once the native app is installed. Its name, icon and settings stay.</string>
+    <string name="change_to_native_text">You\'ll need to sign in again, because the web app\'s data will be deleted once the native app is installed. Its window closes then. Its name, icon and settings stay.</string>
     <string name="action_change">Change</string>
     <string name="action_add_shortcut">Add shortcut</string>
     <string name="remove_title">Remove %1$s?</string>
-    <string name="remove_text">The app and its data will be completely removed from your device. Its shortcut will stop working.</string>
+    <string name="remove_text">The app and its data will be completely removed from your device. Its window closes, and its shortcut will stop working.</string>
     <string name="removed_data_later">The data of %1$s will be deleted once your other web apps are closed</string>
     <!-- Web apps whose windows closed without the user closing them (R16.9). %1$s is their names. -->
     <string name="closed_channel">Closed web apps</string>
@@ -184,6 +187,52 @@
     <!-- Build sheet -->
     <string name="build_title_creating">Creating an app for %1$s…</string>
     <string name="build_title_updating_one">Updating %1$s…</string>
+    <!-- Apps another Shrimpl on this device built (R11.14): the notice in My Apps, then the question. -->
+    <string name="action_migrate">Migrate</string>
+    <string name="migrate_notice_one">%1$s was created by a different Shrimpl version. Migrate it here?</string>
+    <string name="migrate_notice_many">One or more of your apps were created by a different Shrimpl version. Migrate them here?</string>
+    <string name="migrate_keeps_data">Your data will be preserved.</string>
+    <string name="migrate_sign_in_one">You\'ll need to sign in to it again.</string>
+    <string name="migrate_sign_in_some">You\'ll need to sign in to some of them again.</string>
+    <string name="migrate_sign_in_all">You\'ll need to sign in to them again.</string>
+    <string name="migrate_title">Migrate %1$s?</string>
+    <plurals name="migrate_title_many">
+        <item quantity="one">Migrate %1$d app?</item>
+        <item quantity="other">Migrate %1$d apps?</item>
+    </plurals>
+    <string name="migrate_text">This Shrimpl rebuilds the app, and the other one can\'t change it any more. You\'ll stay signed in. Save your work in the app first.</string>
+    <string name="migrate_text_all">This Shrimpl rebuilds the apps, and the other one can\'t change them any more. You\'ll stay signed in. Save your work in the apps first.</string>
+    <string name="migrate_text_all_other_key">This Shrimpl rebuilds the apps, and the other one can\'t change them any more. Save your work in the apps first.</string>
+    <!-- Apps with another signing key: %2$s is the site's address. -->
+    <string name="migrate_doubt">%1$s opens %2$s and has a different signing key. Any app can claim to be made by Shrimpl, so migrate it only if you know it.</string>
+    <plurals name="migrate_doubt_many">
+        <item quantity="one">This one has a different signing key. Any app can claim to be made by Shrimpl, so migrate it only if you know it:</item>
+        <item quantity="other">These have a different signing key. Any app can claim to be made by Shrimpl, so migrate them only if you know them:</item>
+    </plurals>
+    <string name="migrate_doubt_app">%1$s (%2$s)</string>
+    <string name="migrate_data">It will be uninstalled and built again. Everything the site saved in the app will be deleted, and you\'ll need to sign in again. Save your work first.</string>
+    <plurals name="migrate_data_many">
+        <item quantity="one">It will be uninstalled and built again. Everything the site saved in it will be deleted, and you\'ll need to sign in again.</item>
+        <item quantity="other">They will be uninstalled and built again. Everything the sites saved in them will be deleted, and you\'ll need to sign in again.</item>
+    </plurals>
+    <string name="migrate_key">To avoid this, export the signing key in the other Shrimpl and import it here first.</string>
+    <string name="migrate_key_gone">To avoid this, import a copy of the other Shrimpl\'s signing key first.</string>
+    <plurals name="migrate_older">
+        <item quantity="one">%1$d app was made with a newer version of Shrimpl and will go back to an older one.</item>
+        <item quantity="other">%1$d apps were made with a newer version of Shrimpl and will go back to an older one.</item>
+    </plurals>
+    <string name="migrate_older_one">It was made with a newer version of Shrimpl and will go back to an older one.</string>
+    <string name="migrate_settings">Settings changed since its last build may be lost. To keep them, back up in the other Shrimpl first and restore here afterwards.</string>
+    <string name="migrate_settings_all">Settings changed since their last build may be lost. To keep them, back up in the other Shrimpl first and restore here afterwards.</string>
+    <string name="migrate_settings_gone">Settings changed since its last build may be lost.</string>
+    <string name="migrate_settings_all_gone">Settings changed since their last build may be lost.</string>
+    <string name="migrate_asks">Android asks you to allow each update.</string>
+    <string name="migrate_asks_other_key">Android asks you to allow each uninstall, update and install.</string>
+    <plurals name="migrate_unreadable">
+        <item quantity="one">Update Shrimpl to migrate %1$s.</item>
+        <item quantity="other">Update Shrimpl to migrate these apps: %1$s.</item>
+    </plurals>
+    <string name="migrate_not_saved">Couldn\'t migrate %1$s. Your device may be out of storage.</string>
     <string name="other_key_notice">Shrimpl found one or more apps that were created using a signing key that differs from your current one.\n\nIf you have a backup of that key, import it via Settings. If you don\'t, select \'Fix\' to uninstall and rebuild your app. Your app\'s settings will be preserved, but not its site data.</string>
     <string name="build_title_reinstalling_one">Reinstalling %1$s…</string>
     <!-- One app's build is done; the app shows under it. -->
@@ -223,15 +272,18 @@
     <string name="build_interrupted">Shrimpl closed before the build was done. Your choices are saved until you close this.</string>
     <string name="build_title_failed">Something went wrong</string>
     <!-- Fix (R11.7) was cancelled once the app was uninstalled; build_uninstalled says the rest. -->
+    <string name="build_title_not_migrated">App not migrated</string>
     <string name="build_title_not_fixed">App not fixed</string>
     <string name="build_title_other_key">Can\'t update this app</string>
     <string name="build_other_key_detail">This app was created by a different Shrimpl install, with a signing key that differs from your current one, so Android won\'t update it.\n\nIf you have a backup of that key, import it in Settings and try again. If you don\'t, select Fix to uninstall and rebuild the app. Your app\'s settings will be preserved, but not its site data.</string>
     <string name="build_other_key_detail_no_fix">This app was created by a different Shrimpl install, with a signing key that differs from your current one, so Android won\'t update it.\n\nIf you have a backup of that key, import it in Settings and try again. If you don\'t, uninstall the app and create it again.</string>
     <!-- Nothing in this Shrimpl can make or install this app (R12.8). -->
+    <string name="app_unknown">This version of Shrimpl can\'t open this app</string>
     <string name="backend_missing">This version of Shrimpl can\'t install or uninstall apps</string>
     <string name="build_uninstalled">The app is uninstalled. Try again to install it.</string>
     <string name="stage_uninstalling">Uninstalling</string>
     <string name="action_fix">Fix</string>
+    <string name="action_install">Install</string>
     <string name="action_fix_all">Fix all</string>
     <string name="action_show_installer">Show installer</string>
     <string name="stage_rendering_icon">Drawing</string>
@@ -254,19 +306,38 @@
     <!-- %1$d is how many apps are selected. -->
     <string name="backup_save_count">Backup (%1$d)</string>
     <string name="backup_next">Next (%1$d)</string>
+    <string name="backup_restore_selected">Restore (%1$d)</string>
+    <!-- Over the apps of a backup that this device has, and those it doesn't. -->
+    <string name="backup_here">On this device</string>
+    <string name="backup_new">New on this device</string>
+    <string name="backup_new_detail">You\'ll need to sign in to these again</string>
+    <string name="backup_new_windows">These open in their own windows. You\'ll need to sign in to them again.</string>
+    <!-- %1$s is the site an app opens once it is restored, such as example.com. -->
+    <string name="backup_new_address">New address: %1$s</string>
+    <!-- %1$s is the app, %2$s the site it opens once it is restored, and %3$s the one it opens now. -->
+    <string name="backup_moves">%1$s will open %2$s instead of %3$s.</string>
     <string name="backup_restore_named">Restore %1$s</string>
     <plurals name="backup_restore_count">
         <item quantity="one">Restore %1$d app</item>
         <item quantity="other">Restore %1$d apps</item>
     </plurals>
     <string name="backup_import">Import</string>
-    <string name="backup_import_detail">If needed, rebuild later in My Apps</string>
-    <string name="backup_rebuild_detail">Apps will automatically be rebuilt if needed</string>
+    <string name="backup_import_detail">Rebuild or install apps later in My Apps</string>
+    <string name="backup_rebuild_detail">Rebuilds and installs apps if needed</string>
     <string name="backup_import_detail_one">If needed, rebuild later in My Apps</string>
     <string name="backup_rebuild_detail_one">App will automatically be rebuilt if needed</string>
     <plurals name="backup_rebuild_count">
         <item quantity="one">Rebuild %1$d app?</item>
         <item quantity="other">Rebuild %1$d apps?</item>
+    </plurals>
+    <plurals name="backup_install_count">
+        <item quantity="one">Install %1$d app?</item>
+        <item quantity="other">Install %1$d apps?</item>
+    </plurals>
+    <!-- %2$d is how many more are installed. -->
+    <plurals name="backup_rebuild_install_count">
+        <item quantity="one">Rebuild %1$d app and install %2$d?</item>
+        <item quantity="other">Rebuild %1$d apps and install %2$d?</item>
     </plurals>
     <plurals name="backup_rebuild_text">
         <item quantity="one">The app closes while it is rebuilt. Save your work in it first.</item>
@@ -276,21 +347,38 @@
         <item quantity="one">Android asks you to allow the update.</item>
         <item quantity="other">Android asks you to allow each update.</item>
     </plurals>
+    <plurals name="backup_install_asks">
+        <item quantity="one">Android asks you to allow the install.</item>
+        <item quantity="other">Android asks you to allow each install.</item>
+    </plurals>
+    <string name="backup_rebuild_install_asks">Android asks you to allow each update and install.</string>
     <plurals name="backup_needs_fix">
         <item quantity="one">%1$d app needs Fix first, so its changes wait.</item>
         <item quantity="other">%1$d apps need Fix first, so their changes wait.</item>
     </plurals>
-    <string name="backup_none_in_file">No app in this file is installed</string>
+    <plurals name="backup_needs_migrate">
+        <item quantity="one">%1$d app needs Migrate first, so its changes wait.</item>
+        <item quantity="other">%1$d apps need Migrate first, so their changes wait.</item>
+    </plurals>
+    <string name="backup_none_in_file">No app in this file can be restored</string>
     <string name="backup_none_installed">None of your apps are installed</string>
     <plurals name="backup_saved">
         <item quantity="one">Settings of %1$d app backed up</item>
         <item quantity="other">Settings of %1$d apps backed up</item>
     </plurals>
     <plurals name="backup_restored">
-        <item quantity="one">Settings of %1$d app restored</item>
-        <item quantity="other">Settings of %1$d apps restored</item>
+        <item quantity="one">%1$d app restored</item>
+        <item quantity="other">%1$d apps restored</item>
     </plurals>
     <!-- After backup_restored, whose apps these are of. -->
+    <plurals name="backup_unreadable_apps">
+        <item quantity="one">Update Shrimpl to restore %1$s.</item>
+        <item quantity="other">Update Shrimpl to restore these apps: %1$s.</item>
+    </plurals>
+    <plurals name="backup_restored_migrate">
+        <item quantity="one">%1$d needs Migrate first.</item>
+        <item quantity="other">%1$d need Migrate first.</item>
+    </plurals>
     <plurals name="backup_restored_fix">
         <item quantity="one">%1$d needs Fix first.</item>
         <item quantity="other">%1$d need Fix first.</item>
@@ -405,6 +493,7 @@
     <string name="haptic_feedback_detail">Vibrates when a long-press opens a menu</string>
     <string name="action_app_options">Options for %1$s</string>
     <string name="action_update_app">Update %1$s</string>
+    <string name="action_migrate_app">Migrate %1$s</string>
     <string name="action_fix_app">Fix %1$s</string>
     <string name="action_rebuild_app">Rebuild %1$s</string>
     <string name="action_reinstall_app">Reinstall %1$s</string>
@@ -458,6 +547,7 @@
     <!-- An app tile's status line (R2.2). -->
     <string name="status_fix_required">Fix required</string>
     <string name="status_update_ready">Update ready</string>
+    <string name="status_migrate">Created by a different Shrimpl version</string>
     <string name="status_rebuild_ready">Rebuild ready</string>
     <!-- The Google sign-in notice on the Create app page (R3.3); two sentences, so it ends with a period. -->
     <string name="google_sign_in_notice">Google blocks signing in from web apps. To use your account, install the site from Chrome\'s menu.</string>

@@ -3,6 +3,7 @@ package com.valghora.shrimpl.store
 import android.content.Context
 import androidx.compose.runtime.Composable
 import com.valghora.shrimpl.BuildConfig
+import com.valghora.shrimpl.R
 import com.valghora.shrimpl.backend.ApkBackend
 import com.valghora.shrimpl.backend.Installers
 import com.valghora.shrimpl.core.discovery.SimpleIcons
@@ -22,6 +23,7 @@ object Store : StoreFeatures {
     override val searchesLocalNetwork = true
     override val sitePermissions = false
     override val installHelp: InstallHelp? = OwnInstallHelp
+    override val beforeMoving: Int? = R.string.backup_before_moving
 
     override fun parts(context: Context, settings: AppSettings): StoreParts {
         val installers = Installers(context, settings)
@@ -33,7 +35,7 @@ object Store : StoreFeatures {
     }
 
     @Composable
-    override fun InstallSettings() = InstallSection()
+    override fun InstallSettings(messages: MessageState) = InstallSection(messages)
 
     @Composable
     override fun SigningSettings(messages: MessageState) = SigningSection(messages)

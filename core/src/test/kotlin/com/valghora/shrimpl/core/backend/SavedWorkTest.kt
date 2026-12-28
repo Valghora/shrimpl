@@ -19,7 +19,7 @@ import org.junit.Test
 class SavedWorkTest {
     private val profile = Profile(name = "Example", appId = "example", startUrl = "https://example.com/", internalDomains = listOf("example.com"), iconBackground = "#3367D6")
     private val icons = IconOptions.of(null, IconRecord.letter('E'))
-    private val record = WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA", now = 100)
+    private val record = WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA", now = 100, backend = BackendRef.APK_BUILDER)
     private val update = SavedBuild(BackendRef.APK_BUILDER, profile.copy(allowCamera = true), icons, before = record, buildNumber = 2, templateVersion = 3, signerFingerprint = "AA")
     private val new = SavedBuild(BackendRef.APK_BUILDER, profile, icons, SiteColors(header = "#112233"), buildNumber = 1, templateVersion = 3, signerFingerprint = "AA")
 
@@ -45,6 +45,7 @@ class SavedWorkTest {
     @Test
     fun whatIsntSavedWorkIsRefused() {
         for (text in listOf("not json", "{}", """{"id":1}""")) assertThrows(text, IllegalArgumentException::class.java) { SavedWork.decode(text) }
+        assertEquals(listOf(true, false, false), listOf("""{"id":1}""", """{"id":1""", "[]").map(SavedWork::isWhole))
     }
 
     @Test
@@ -82,7 +83,7 @@ class SavedWorkTest {
         assertEquals("a restore meanwhile waits for the next build", restored.waiting, update.installed(restored, now = 200).waiting)
         assertEquals("removed from the list meanwhile", profile.copy(allowCamera = true), update.installed(null, now = 200).profile)
         val made = new.installed(null, now = 200)
-        assertEquals(WebAppRecord.create(profile, icons, 3, "AA", 200, SiteColors(header = "#112233")), made)
+        assertEquals(WebAppRecord.create(profile, icons, 3, "AA", 200, SiteColors(header = "#112233"), backend = BackendRef.APK_BUILDER), made)
         assertEquals(BackendRef.APK_BUILDER, made.backend)
         val window = record.inWindow(profile, icons, key = "key1", now = 150)
         val replaced = update.copy(before = window).installed(window, now = 200)

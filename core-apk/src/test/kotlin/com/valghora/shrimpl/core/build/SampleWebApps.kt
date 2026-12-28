@@ -19,7 +19,7 @@ class SampleWebApps {
         val out = System.getenv("SHRIMPL_SAMPLES_OUT")?.let(::File)
         assumeTrue("set SHRIMPL_SAMPLES_OUT to build sample web apps", out != null)
         out!!.mkdirs()
-        val example = ProfileCodec.decode(javaClass.getResource("/profiles/example.json")!!.readText())
+        val example = ProfileCodec.decodeStrict(javaClass.getResource("/profiles/example.json")!!.readText())
         val github = Profile(
             name = "GitHub",
             appId = "github",

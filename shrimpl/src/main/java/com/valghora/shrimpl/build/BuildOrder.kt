@@ -39,7 +39,7 @@ class BuildOrder private constructor(
 
     companion object {
         /** Makes a new app with [backend]. */
-        fun create(request: BuildRequest, backend: BackendRef = BackendRef.APK_BUILDER) = BuildOrder(request.profile.appId, request.profile.name, null, backend) { request }
+        fun create(request: BuildRequest, backend: BackendRef) = BuildOrder(request.profile.appId, request.profile.name, null, backend) { request }
 
         /** Builds [record]'s app again with [backend], as [change] makes of its record, or with its saved settings. */
         fun again(record: WebAppRecord, backend: BackendRef = record.backend, change: (WebAppRecord) -> BuildRequest = { it.request() }) =

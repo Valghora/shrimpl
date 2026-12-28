@@ -3,6 +3,7 @@ package com.valghora.shrimpl.data
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -32,7 +33,7 @@ class WebAppStoreTest {
     private fun record(id: String): WebAppRecord {
         val profile = Profile(name = id, appId = id, startUrl = "https://$id.example/", internalDomains = listOf("$id.example"), iconBackground = "#3367D6")
         val icons = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter(id.first()))
-        return WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA:BB", now = 0L)
+        return WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA:BB", now = 0L, backend = BackendRef.APK_BUILDER)
     }
 
     @Test

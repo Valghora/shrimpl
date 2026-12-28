@@ -8,12 +8,14 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import androidx.work.Configuration
 import com.valghora.shrimpl.backend.Backends
+import com.valghora.shrimpl.backend.DirectApps
 import com.valghora.shrimpl.backend.InstallMethods
 import com.valghora.shrimpl.backend.SigningKeyCheck
 import com.valghora.shrimpl.backend.SiteWindowBackend
 import com.valghora.shrimpl.build.WorkLog
 import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.records.BackendRef
+import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.core.update.UpdateFrequency
 import com.valghora.shrimpl.data.AppScreens
 import com.valghora.shrimpl.data.AppSettings
@@ -27,10 +29,8 @@ import com.valghora.shrimpl.data.WebAppRecovery
 import com.valghora.shrimpl.data.WebAppStore
 import com.valghora.shrimpl.data.ChangelogNotes
 import com.valghora.shrimpl.discovery.SiteDiscovery
-import com.valghora.shrimpl.sites.SiteShortcuts
 import com.valghora.shrimpl.sites.SiteWindows
 import com.valghora.shrimpl.sites.SitesProcess
-import com.valghora.shrimpl.sites.WindowApps
 import com.valghora.shrimpl.sites.WindowsWatch
 import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.update.SelfUpdates
@@ -38,8 +38,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -64,24 +67,41 @@ class AppContainer(context: Context) {
     /** The installed app [packageName], reusing [previous] while it is unchanged; off the main thread. */
     fun installedApp(packageName: String, previous: InstalledApp? = null) = InstalledApps.find(appContext, packageName, previous)
 
+    /**
+     * Whether another Shrimpl built [app], the installed one of [record], so that it is that one's until it is migrated (R11.14). Not where
+     * this Shrimpl can't build it.
+     */
+    fun isOtherShrimpls(record: WebAppRecord, app: InstalledApp?) = app?.otherShrimpl != null && backends.of(record) in backends.all
+
+    /** The same, asking Android: off the main thread. */
+    fun isOtherShrimpls(record: WebAppRecord) = InstalledApps.isOtherShrimpls(appContext, record.packageName) && backends.of(record) in backends.all
+
     val settings = AppSettings(context)
     val launcherIcons = LauncherIcons(context)
     val store = WebAppStore(context)
     private val parts = Store.parts(context, settings)
     val installMethods: InstallMethods = parts.installMethods
     private val siteWindows = SiteWindows(context)
-    val windowApps = WindowApps(context, store, siteWindows, SiteShortcuts(context), scope)
     val windowsWatch = WindowsWatch(context, store, siteWindows, scope)
-    val backends = Backends(parts.builder, SiteWindowBackend(siteWindows, Store.sitePermissions)) { appContext.getString(R.string.backend_missing) }
-    val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup, replacing = windowApps::replacing)
+    val siteWindowBackend = SiteWindowBackend(context, siteWindows, Store.sitePermissions, scope)
+    val backends = Backends(listOfNotNull(parts.builder, siteWindowBackend), { it.getString(R.string.app_unknown) }) { appContext.getString(R.string.backend_missing) }
+    val directApps = DirectApps(store, backends, scope, WebAppStore(context, "becoming"), ::isInstalled)
+    val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup)
     val discovery = SiteDiscovery(context, Store.brands, Store.searchesLocalNetwork)
-    val recovery = WebAppRecovery(context, store, settings) { keyFingerprint(BackendRef.APK_BUILDER) }
+    val recovery = WebAppRecovery(context, store, settings, work::newIds) { keyFingerprint(BackendRef.APK_BUILDER) }
 
     /**
      * The fingerprint of the key that the backend [of] signs with; null when it has none yet or can't read it (R5.1). Slow
      * the first time: call off the main thread.
      */
     fun keyFingerprint(of: BackendRef): String? = (backends.of(of).key?.check() as? SigningKeyCheck.Read)?.fingerprint
+
+    private val _keyReplaced = MutableStateFlow(0)
+
+    /** Changes when a backend's key was replaced (R5.2), as every app is signed with the current key or another by that. */
+    val keyReplaced: StateFlow<Int> = _keyReplaced.asStateFlow()
+
+    fun keyWasReplaced() = _keyReplaced.update { it + 1 }
 
     /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8). */
     val updates: SelfUpdates? = parts.updates
@@ -102,17 +122,23 @@ class AppContainer(context: Context) {
 
     /**
      * Lists the apps whose install outlived Shrimpl's last process, or its wait for Android's answer (R11.13): now, and
-     * whenever Android has installed a web app. It tells a process in the background once that is used again.
+     * whenever Android has installed a web app. It tells a process in the background once that is used again. An app that was uninstalled to
+     * become a web app in a window becomes one in the same way (R2.3).
      */
     fun recoverWork() {
         val installed = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (WebAppApk.appIdOf(intent.data?.schemeSpecificPart.orEmpty()) != null) scope.launch { work.recover() }
+                if (WebAppApk.appIdOf(intent.data?.schemeSpecificPart.orEmpty()) == null) return
+                scope.launch { if (intent.action == Intent.ACTION_PACKAGE_ADDED) work.recover() else directApps.finishReplacing() }
             }
         }
-        val added = IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") }
+        val added = IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply {
+            addAction(Intent.ACTION_PACKAGE_FULLY_REMOVED)
+            addDataScheme("package")
+        }
         appContext.registerReceiver(installed, added, Context.RECEIVER_NOT_EXPORTED)
         scope.launch { work.recover() }
+        scope.launch { directApps.finishReplacing() }
     }
 
     /**

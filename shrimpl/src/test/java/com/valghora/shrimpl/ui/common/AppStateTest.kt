@@ -19,12 +19,14 @@ class AppStateTest {
         uninstall = { calls += "uninstall" },
         fix = { calls += "fix" },
         remove = { calls += "remove" },
+        migrate = if (edit) ({ calls += "migrate" }) else null,
     )
 
     private fun labels(state: AppState, installed: Boolean?, actions: AppActions) = appMenu(state, installed, actions).map { it.first }
 
     @Test
-    fun precedenceIsFixThenReinstallThenUpdateThenRebuild() {
+    fun precedenceIsMigrateThenFixThenReinstallThenUpdateThenRebuild() {
+        assertSame(AppState.MIGRATE, AppState.of(locked = true, installed = true, updateAvailable = true, waiting = true, elsewhere = true))
         for (installed in listOf(true, false)) {
             for (update in listOf(true, false)) {
                 assertSame(AppState.FIX, AppState.of(locked = true, installed = installed, updateAvailable = update, waiting = update))
@@ -55,16 +57,19 @@ class AppStateTest {
 
     @Test
     fun pendingFixesOrRebuilds() {
+        home.pending(AppState.MIGRATE)?.invoke()
         home.pending(AppState.FIX)?.invoke()
         home.pending(AppState.REINSTALL)?.invoke()
         home.pending(AppState.UPDATE)?.invoke()
         home.pending(AppState.REBUILD)?.invoke()
-        assertEquals(listOf("fix", "rebuild", "rebuild", "rebuild"), calls)
+        assertEquals(listOf("migrate", "fix", "rebuild", "rebuild", "rebuild"), calls)
         assertNull(home.pending(AppState.NONE))
     }
 
     @Test
     fun homeMenus() {
+        // R11.14: what is saved here doesn't reach an app of another Shrimpl's, so it has no Edit.
+        assertEquals(listOf(R.string.action_migrate, R.string.action_open, R.string.action_uninstall), labels(AppState.MIGRATE, true, home))
         assertEquals(listOf(R.string.action_fix, R.string.action_edit, R.string.action_remove), labels(AppState.FIX, true, home))
         assertEquals(listOf(R.string.action_reinstall, R.string.action_edit, R.string.action_remove), labels(AppState.REINSTALL, false, home))
         assertEquals(

@@ -293,6 +293,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
 
     | State | When | Row button | Tile badge (R2.6) | Accessibility state | Tap | Menu, in order |
     |---|---|---|---|---|---|---|
+    | Another Shrimpl's | installed, built by another Shrimpl on this device (R11.14) | Migrate: Material's "swap_horiz", blue | blue "swap_horiz" | "Created by a different Shrimpl version" | opens the app (with Selecting fixes first: Migrate) | Migrate, Open, Uninstall |
     | Fix required | installed, signed with another key (R11.7) | Fix: a wrench, red | red wrench | "Fix required" | nothing (with Selecting fixes first: Fix) | Fix, Edit, Remove |
     | Update ready | installed, built from an older template (R11.4) | Update: an up arrow, green, right of the name | green up arrow | "Update ready" | the Default select action (with Selecting fixes first: Update) | Update, Open, Edit, Uninstall |
     | Rebuild ready | installed, with changes that wait for a rebuild (R11.12), and none of the above | Rebuild: Material's "refresh", green | green "refresh" | "Rebuild ready" | the Default select action (with Selecting fixes first: Rebuild) | Rebuild, Open, Edit, Uninstall |
@@ -312,7 +313,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     unless the box was checked, which keeps it as Not installed. A turned-down or failed uninstall
     keeps it either way.
   - Remove, for an app in a window of Shrimpl's, asks once: "Remove <name>?", "The app and its data will be completely removed from
-    your device. Its shortcut will stop working.", then Cancel or Remove (R16.6). For an app that isn't installed it doesn't ask.
+    your device. Its window closes, and its shortcut will stop working.", then Cancel or Remove (R16.6). For an app that isn't installed it doesn't ask.
   - Update rebuilds with the bundled template. Every build of an app, whichever button started it, has the changes that
     wait for one (R11.12). Reinstall builds the app signed with the current key,
     whatever key it had (R11.7).
@@ -350,12 +351,17 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   - General starts with the cards of R3.3 that pick how the app opens. Once another is saved, Save asks first, and an app opens
     one way at a time:
     - An installed app: "Change <name> to a web app?", "You'll need to sign in again, because the native app's data will be
-      deleted. Its name, icon and settings stay. Android will ask you to uninstall the native app.", then Cancel or Change.
+      deleted. Its name, icon and settings stay."; with settings in use that a window can't have (R16.5), "These settings won't
+      work in a web app: Camera, Microphone and Stay connected."; and "Android will ask you to uninstall the native app.", a
+      paragraph each, then Cancel or Change.
       Android then asks to uninstall it. Once it is gone, its record is that of a window, and Android asks about a shortcut
-      (R16.8). Turned down or failed, it stays installed, and the page is back at that card. One that isn't installed
+      (R16.8). What it becomes is saved before Android asks: when Shrimpl ends meanwhile, or can't save the app after, it becomes a web app
+      as soon as Shrimpl runs and finds it uninstalled, with no question about a shortcut. An app that is still installed an hour later was kept, and one that the
+      user has edited, built, restored or uninstalled in Shrimpl since is what that made it. Turned down or failed,
+      it stays installed, and the page is back at that card. One that isn't installed
       has nothing to uninstall.
     - An app in a window: "Change <name> to a native app?", "You'll need to sign in again, because the web app's data will be
-      deleted once the native app is installed. Its name, icon and settings stay.", then Cancel or Change, which builds and
+      deleted once the native app is installed. Its window closes then. Its name, icon and settings stay.", then Cancel or Change, which builds and
       installs it. The window goes with its data only once that has worked, and its shortcut then says
       "<name> is a native app now. Open it from your apps."; until then it stays as it was.
   - Saving the settings of an app in a window builds nothing: the window takes them when it next comes to the front.
@@ -430,6 +436,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   | Appearance | Badge theme | Shrimpl (default): "Each status keeps its own color"; Harmony: "Status colors are tinted toward your wallpaper's colors"; Mono: "Every status uses your wallpaper's main color" | Home badges and row buttons (R2.2, R2.6) only, not notices. Shrimpl: each status's fixed badge colors for a light or dark theme (docs/DESIGN.md, "Badge themes"). Harmony: both run through Material's harmonize with the theme's primary color, the hue turned up to 15 degrees and the tone kept, so 7:1 contrast holds. Mono: the theme's primary container and on-primary-container colors for every status, which the symbols then tell apart. |
   | Appearance | App icon | the current icon's name, with its preview at the end | Opens the App icon picker (R2.7). |
   | Installation | Method | System: "Android asks you to confirm each install"; Shizuku: "Installs silently through Shizuku/Shevery"; Root: "Installs silently with root access" (R6.2) | Shizuku and Root add the Request Shizuku / Request Root item. The Shizuku method is the Shevery method of R6.1, labeled with the name users know. The Google Play build has no Installation section (R12.8). |
+  | Installation | Find installed apps | Find: "Adds apps built by Shrimpl that are missing from My Apps" | Adds them and says how many (R11.6). |
   | Behavior | Default select action | Edit (default): "Opens the app's settings"; Open: "Opens the app" | What a tap does on an installed app with no pending action, or with Selecting fixes first off. |
   | Behavior | Selecting fixes first | a switch, off by default: "When an app needs an update, fix or reinstall, selecting it does that instead." | On: tapping an app with a pending action (Fix, Update or Reinstall) does that action instead, in rows and tiles, and accessibility services hear the tap named after it ("Fix Example"). Off: the Default select action applies, and an app signed with another key or not installed still does nothing on a tap (R2.2). |
   | Behavior | Haptic feedback | a switch at the end of the section, on by default: "Vibrates when a long-press opens a menu" | On: a long-press that opens an app's menu vibrates (R2.1); the system's touch feedback setting still applies. |
@@ -716,16 +723,24 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   *Outside code:* `gradle/libs.versions.toml`; checked by `scripts/check_rules.sh`.
 - R4.6 A backend is a way to have web apps. The APK builder (`:apk-builder`), included in the standard build
   (R12.8), makes installed apps; Shrimpl's own windows (R16) are another.
-  - Shrimpl's pages, and its records, know only the `Backend` interface: it opens an app, says which settings its apps
-    can have and whether one has an update (R11.4), has the card that offers it (R3.3), and holds the key it signs with (R5), if it signs. One that makes
-    installed apps (`BuildingBackend`) also does a piece of work for one or several apps and says how each goes, and
-    uninstalls an app. Shrimpl draws the
+  - Shrimpl's pages, and its records, know only the `Backend` interface, and never ask which backend it is, so another one needs no
+    change to them. It opens an app, has the card that offers it (R3.3), says which settings its apps can have, whether they are apps on
+    the device, whether they can open the local network (R16.7), whether one has an update (R11.4) and, in its own words, why it can't
+    make or open any now, and holds the key it signs with (R5), if it signs.
+  - A backend is one of two kinds. One that builds (`BuildingBackend`) does a piece of work for one or several apps and says how each
+    goes, and uninstalls an app. One with nothing to build (`DirectBackend`) is told of each app that is saved: a new one, a changed one
+    or one that was another backend's, and removes an app with its data; such an app is there at once and nothing of it ever waits for a
+    build. When an app moves to another backend, the one it leaves is asked first and cleans up afterwards. Shrimpl draws the
     icons, keeps the records and works out from the device what is installed. Settings chooses among the install
     methods (R6.2) through `InstallMethods`. Outside the standard build's packages `backend`, `store`, `install` and
     `update`, nothing in Shrimpl names a class of the builder's, or a class or member of Shrimpl's that leads to
     them (`scripts/check_rules.sh`).
-  - A backend this Shrimpl doesn't have has a stand-in: its apps show no update and no Fix, and work asked of it ends
-    with a text that says so.
+  - An app whose backend this Shrimpl doesn't have, as of a plugin that was uninstalled, stays in My Apps with Open, Edit and Remove. Open
+    says "This version of Shrimpl can't open this app", edits are saved, and Remove takes it off the list. One that was built keeps its key, and
+    what needs a build waits for one, so that nothing is lost when the backend is back. A build that needs a
+    builder this Shrimpl doesn't have ends with a text that says so. An installed app opens without its builder.
+  - What another version of Shrimpl wrote is read as far as this one knows it: a setting it doesn't know is left out, and a choice it
+    doesn't know is the default. Only what a person wrote by hand is read strictly.
   - A backend may ask for an app before the one before it has ended. For each it asks first and says how it ended
     last, once.
   - A web app's record names its backend (R11.1), which builds it again and uninstalls it. One saved before
@@ -748,7 +763,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   updated). A message (R1.7) says what came of either in a fixed sentence, whatever Android's
   reason, which goes to the log.
 - R5.3 After the first app is created without a backup, a prompt explains why to back up, with "Back up now" and
-  "Not now". So it does after one that Android installed without Shrimpl (R11.13). It comes once: a window that
+  "Not now". So it does after one that Android installed without Shrimpl (R11.13), or that was in the list but never built, as a
+  restore leaves it (R11.12). It comes once: a window that
   opens shows it again only as long as nobody has answered or closed it, as when Shrimpl ended before that.
 - R5.4 Settings shows the signing key's SHA-256 fingerprint (its certificate's), with a copy button. On screen
   the key and its certificate are both "signing key".
@@ -963,13 +979,16 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     APK and rebuilds its record: profile, icon options, build number (versionCode), template version
     (versionName) and signer. Apps built before icons.json come back with their drawn launcher icon
     as a Custom icon. An APK that can't be read, or whose entries are too large, is skipped.
-  - This search runs once, so apps removed from the list stay removed.
+  - This search runs once on its own, so apps removed from the list stay removed.
   - Any app can take a web app's package name, so a recovered record whose APK isn't signed with
     Shrimpl's current key is unverified until a build installs it (`WebAppRecord.unverified`,
     `trusted`). The App options provider (R11.9) doesn't answer an unverified app, and any build of
     one (Reinstall, Fix, Update, Save, the all-apps buttons) first asks "Rebuild <name>?" (or how
     many apps, when several): Shrimpl found it after it was reinstalled but can't tell a Shrimpl
-    made it. Rebuild goes ahead; Cancel builds nothing.
+    made it. Rebuild goes ahead; Cancel builds nothing. Migrate asks its own question in place of this one (R11.14).
+  - Find installed apps, in Settings (R2.5), searches again when the user asks: "Adds apps built by Shrimpl that are missing
+    from My Apps", with Find. It adds what is installed and isn't in the list, but for an app that is being made (R11.2), and says
+    "3 apps found" or "No other apps found" (R1.7).
   - Apps signed with another key are handled by R11.7.
 - R11.7 An app last signed with a key other than Shrimpl's current one keeps its record either way.
   - Installed, it is in the Fix required state (R2.2). Save on the edit page fixes it (R2.3). Update
@@ -990,6 +1009,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     Fix, keeping the settings but not the site data), with Dismiss (or a swipe) and Open settings
     (R3.3). Dismiss hides it for the apps it covered; another such app shows it again.
   - Only installed apps count for the notice and Fix all.
+  - Importing a key in Settings beside the list shows at once which apps it signed. Right before an uninstall the builder compares the keys
+    again, so Fix never uninstalls an app that can be updated.
 - R11.8 Versions. Shrimpl (`shrimpl.appVersion`) and the template (`shrimpl.templateVersion`) each
   have a version `major.minor.patch`, in `gradle.properties`, minor and patch each 0 to 9.
   - Each change merged to `develop` (R12.5) raises the version of the APK it changes by one in its last part,
@@ -1047,6 +1068,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     app for This app to mean. This app skips the list: a backup goes straight to the file picker,
     named after the app, and a restore goes on to "Restore <name>", or says "This app
     isn't in this file". With no file picked it asks again.
+  - Under those two cards an Info card says what to do before moving to another Shrimpl version on this device: update all apps, back
+    them up and export the signing key, which a backup doesn't hold. The Google Play build, which has no signing key, leaves it out.
   - **Shrimpl** has no list either. A backup goes straight to the file picker, and "Shrimpl settings
     backed up" says so (R1.7). A restore applies as soon as the file is picked, as
     nothing needs a rebuild, and says "Shrimpl settings restored".
@@ -1063,7 +1086,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     apply at once and those that need a rebuild. The changes waiting for a rebuild are in it as if
     they were made, unless they make no valid app (R4.2). So are the app's icon options with their colors and pictures
     (`IconBackup`), and what made it (R4.6), by kind and ID and for a plugin also its package and certificate: they are for adding the app where it is missing,
-    which no restore does yet, and an app on the device keeps its own. There is room for a text from each plugin, which the record keeps and
+    and an app on the device keeps its own. There is room for a text from each plugin, which the record keeps and
     the next backup has again: Shrimpl never reads it. A large picture is compressed, and where a file would get longer than
     8 MB, the websites' pictures are left out, then the user's. The page zoom isn't in it, nor is
     anything of the site's, such as sign-ins. It is called "App settings", or "Shrimpl settings" for
@@ -1073,30 +1096,46 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     settings backup", a later format "Update Shrimpl to use this file", and each app's
     settings are checked as the edit page checks them. A setting the file doesn't have stays as it
     is, as does one with a choice this version doesn't know. An app whose settings can't be read, as those of a later version, is left
-    out and counted in the message, "Settings of 3 apps restored. 1 app in this file couldn't be read", and one whose icon
+    out and counted in the message, "3 apps restored. 1 app in this file couldn't be read", and one whose icon
     can't comes back without it.
   - One file picker opens at a time. With no app to pick files with, a message says "No app can
     pick files".
   - **Backup** lists the installed apps and those in a window of Shrimpl's, with their icons, under Select all; all are selected at first.
     Cancel and Backup with the number selected, off at none, float under the list. Then the file picker
     opens, and a message (R1.7) says how many apps were backed up.
-  - **Restore** opens the file picker first, then lists those of the same apps the file has valid settings for,
-    with Cancel and Next. With none it says so, and has Close.
-    - "Restore 4 apps" has two rows: Import ("If needed, rebuild later in My Apps") and Rebuild
-      ("Apps will automatically be rebuilt if needed").
+  - **Restore** opens the file picker first, then lists the apps the file has valid settings for,
+    with Cancel and Next. With none it says "No app in this file can be restored", and has Close.
+    - Those that aren't on this device come last, by name, under "New on this device": "You'll need to sign in to these again". The
+      others are then under "On this device". They are added: an app that is in My Apps but not installed is changed as any other, and one that isn't gets
+      a record with the file's settings, icon (a letter where that can't be used) and plugins' texts.
+    - What made the app makes it here too. Where this Shrimpl doesn't have that, as the Google Play build has no APK builder, the app opens
+      in a window of Shrimpl's (R16). No shortcut is asked for (R16.8), as there may be many; the app's menu has Add shortcut.
+    - An installed app that isn't in My Apps, as after Shrimpl's data was cleared, is read from its APK first (R11.6) and is on this device like any
+      other. An app that is being made right now (R11.2) is left out, as are web apps where none opens (R16.4), which the message says.
+    - An app that would open another site than now, by host and port, says which in a second line: "New address: figma.example.com", also when
+      it is in My Apps and not installed. Any other app that isn't on this device has the site it opens there, "linear.app". On its
+      own page, with no list, the next step says "Figma will open figma.example.com instead of www.figma.com."
+    - "Restore 4 apps" has two rows: Import ("Rebuild or install apps later in My Apps") and Rebuild
+      ("Rebuilds and installs apps if needed"). For the one app of an edit page they say "If needed, rebuild later in My Apps" and "App will
+      automatically be rebuilt if needed".
+    - The Google Play build has nothing to rebuild (R12.8), so the list has Restore in place of Next, which restores the apps at once, and one app
+      from its own page is restored as soon as the file is picked, unless its address changes: then the step with that sentence has Cancel and Restore.
     - Import saves each app's live settings to its record, which the app takes the next time it asks (R11.10), and
       keeps the rest there as changes that wait for a rebuild, in place of any that waited. My Apps then offers to rebuild
       the app (R2.2), and its next build has them, whatever it is for. They wait no more once a build with them is installed.
+      A new app is not installed in My Apps, where Reinstall builds it.
     - An app in a window of Shrimpl's (R16) has all of them at once, as it has no build to wait for. The list leaves it out
-      when its new address is on the local network (R16.7).
-    - Rebuild does the same, then rebuilds the apps that need it, as Update all does (R2.4). It asks
-      first, "Rebuild 4 apps?": "Open apps close while they are rebuilt. Save your work in them
-      first." and, with the System method (R6.2), "Android asks you to allow each update." When none
-      needs it, it is an Import.
+      when its new address is on the local network (R16.7), also when it is a new app.
+    - Rebuild does the same, then builds the apps that need it and those that aren't installed, as Update all does (R2.4). It asks
+      first, "Rebuild 4 apps?", "Install 4 apps?" or "Rebuild 2 apps and install 2?": "Open apps close while they are rebuilt. Save your work in them
+      first." where there is one to rebuild and, with the System method (R6.2), "Android asks you to allow each update." (or "each install", or
+      "each update and install"). The button is Rebuild, or Install when all are new. When none needs a build, it is an Import.
     - An app signed with another key (R11.7) can't be updated, only fixed, which removes its site
       data, so a Rebuild leaves it out: its settings are restored, its changes wait, and the
-      question says "1 app needs Fix first, so its changes wait." The message, "Settings of 4 apps
-      restored. 1 needs Fix first.", stays until Dismiss is selected.
+      question says "1 app needs Fix first, so its changes wait." The message, "4 apps
+      restored. 1 needs Fix first.", stays until Dismiss is selected. One of another Shrimpl's (R11.14) is left out in the same way, and
+      both say Migrate for it, whichever settings changed and also after an Import, as it takes none from this one. What is restored goes on top of
+      what its APK says. One this Shrimpl can't read is left out: "Update Shrimpl to restore Figma."
     - When a record can't be saved, as with full storage, the restore stops there, nothing is
       rebuilt, and a message says how many apps were restored.
   - The page is one step at a time, in a popup or a bottom sheet (R1.1) of two heights: the list's,
@@ -1143,7 +1182,30 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - Storage that fails, as when it is full, never keeps Shrimpl from starting or from showing how a build ended. When
     it can't be written down that the user has closed an end, the run is deleted, so it doesn't come back; an install
     of it that finishes later isn't in the list then. Saved
-    builds that can't be read are deleted. One that only can't be opened at the moment stays.
+    builds that are damaged are deleted. One that is whole but can't be read, as another version's, stays for 30 days, and one that
+    only can't be opened at the moment stays.
+- R11.14 Apps of another Shrimpl, such as the Google Play build beside this one, or a debug build, in a build with the APK builder.
+  Each app says which Shrimpl built it (`assets/shrimpl/builder.json`, R11.9), and only that one can change its settings and answers it.
+  - An installed app in the list that names another Shrimpl is in the state Another Shrimpl's (R2.2), whatever else is so of it. Update all, Fix all
+    and a restore's Rebuild leave it out. It has no Edit in its menu, and where its page is open all the same, Save never saves
+    live settings alone, which wouldn't reach the app.
+  - An Info notice in My Apps, after the one of an update, says "Discuss was created by a different Shrimpl version. Migrate it here?", or
+    with several "One or more of your apps were created by a different Shrimpl version. Migrate them here?", then "Your data will be
+    preserved." or, for apps with a different signing key, "You'll need to sign in to it again." (or "to some of them", or "to them"). It has
+    Dismiss, which hides it for the apps it covered, and Migrate, for all of them.
+  - Migrate asks first: "Migrate Discuss?" or "Migrate 3 apps?", that this Shrimpl rebuilds the app and the other one can't change it any more.
+    For an app with a different signing key it says which site it opens, that any app can claim to be made by Shrimpl, so to migrate it only if
+    the user knows it, that everything the site saved in it will be deleted, and how to avoid that. Then that an app made with a newer version
+    goes back to an older one, that settings changed since the last build may be lost and how
+    to keep them (not for an app with settings newer than its build, as after a restore) and, for several with the System method, that Android
+    asks each time. Then Cancel or Migrate. Where the other Shrimpl is no longer
+    installed, it doesn't say to export or back up there. It stands in for the question of R11.6, which such an app would get too.
+  - It takes the app's settings and icon from its APK, as the other Shrimpl can have changed them since, unless the record's are newer; what
+    an APK doesn't hold, such as the site's colors, stays. Then it builds the app as an update (R3.4, R2.4), with the next build number and its own identity, so
+    from then on the app is this Shrimpl's. One with a different key is uninstalled first, as Fix does (R11.7).
+  - An app this Shrimpl can't read, as one of a newer version, stays as it is, and a message says "Update Shrimpl to migrate Discuss."
+  - A build of another Shrimpl's never counts as one of this one's (R11.13), though number and key can be the same.
+  - One that fails says "App not migrated".
 
 ## R12 Repository, CI and releases
 
@@ -1427,7 +1489,8 @@ app" and an installed one a "native app".
   has its own WebView folder, and reads the records and block lists itself; Shrimpl's main process alone writes them, and
   takes what a window changes (docs/TEMPLATE_SPEC.md T5.9) only from Shrimpl.
 - R16.4 A window is that of an installed web app (docs/TEMPLATE_SPEC.md T1.4), for Shrimpl and its shortcuts to open. Opening an app
-  whose window is there brings that window back. On a desktop a new one has the app's default window size, no larger than the screen.
+  whose window is there brings that window back. On a desktop a new one has the app's default window size, no larger than the screen, and
+  opens in the middle; each further one opens a title bar's height down and to the right of the last, so none hides another's title bar.
   - A desktop window's title bar shows the site's icon and name after Android's own icon and arrow, and Recents shows them too.
     The name is softer while the window isn't in front. On a color the user chose it is black or white. The window's title is
     the name as well, by which a screen reader tells windows apart.
@@ -1466,7 +1529,8 @@ app" and an installed one a "native app".
     app alone, after what it says of the others. Reopen is there only for those others.
   - What closes while an offer is open is added to it. An offer ends after a day, and what it has of an app goes when that
     is removed. The part of an address after "#" isn't kept.
-  - A window whose page crashes opens the start page then, also when it was reopened somewhere else (docs/TEMPLATE_SPEC.md T6.7).
+  - A window whose page crashes opens the start page then, also when it was reopened somewhere else (docs/TEMPLATE_SPEC.md T6.7)
+    and is opened again from Recents after the process ended.
 
 ## Known limitations
 

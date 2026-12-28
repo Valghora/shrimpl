@@ -163,8 +163,8 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 - The standard build runs all of them (`testStandardDebugUnitTest`). The Google Play build (R12.8) has the same code but for
   what `StoreFeatures` adds, so `testPlayDebugUnitTest` runs only the shared tests marked `BothStores`. A test whose
   outcome could differ there gets that mark; one that uses the APK builder or another part of the standard build is
-  in `testStandard`, and one that only needs the signing key, an app to show Fix, or an install method is marked `NeedsBuilder`, which Play never runs. Before a release Play runs
-  all the others, with `-Pshrimpl.allPlayTests=true` (docs/RELEASING.md).
+  in `testStandard`, and one that only needs the signing key, an app to show Fix, or an install method is marked `NeedsBuilder`, which Play never runs. With `-Pshrimpl.allPlayTests=true`
+  Play runs all the others, as the Android workflow does.
 - Each also runs its own tests, in `shrimpl/src/testStandard` (builds, installs, the signing key, Shevery, root and
   self-update tests, and what the standard build must have) and `shrimpl/src/testPlay` (what the
   Google Play build must not contain: classes, manifest entries, texts).
@@ -291,6 +291,10 @@ These need hardware, a person, or a service an emulator doesn't have:
   being frozen, so whether a hidden app keeps a chat, a call or audio going, that Android freezes it
   without Stay connected, and that closing the lid with a monitor connected doesn't pause it (T8.1),
   are checked on the owner's Googlebook.
+- **Web apps in Shrimpl's own windows** (R16) where the emulator doesn't tell: three of them on a Googlebook's desktop, sound and a
+  file the page makes itself while the window is minimized, saved passwords, a shortcut pinned from a real launcher, and Shrimpl in
+  a work profile.
+- **Two Shrimpls on one device** (R11.14): Migrate with a real second Shrimpl, with the same signing key and with another.
 - **Cameras, microphones and location** with real hardware (the emulator has virtual ones).
 - **Performance** on real silicon: cold start, a long home list.
 - **How it looks**: the owner is the only judge of spacing, color and polish. A mock-up comes first.

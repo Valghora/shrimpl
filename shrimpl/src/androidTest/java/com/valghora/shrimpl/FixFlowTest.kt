@@ -14,6 +14,7 @@ import com.valghora.shrimpl.core.build.SigningKey
 import com.valghora.shrimpl.core.build.SigningKeys
 import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.ui.common.BuildState
@@ -82,7 +83,7 @@ class FixFlowTest {
             // An app signed with the key Shrimpl has now.
             val icons = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('C'))
             val installing = robot.acceptSystemDialogs()
-            val built = container.build(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null)))
+            val built = container.build(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null), backend = BackendRef.APK_BUILDER))
             installing.stop()
             assertTrue("the first install ended with $built", built is BuildState.Done)
             assertEquals(current.fingerprint, signerOf(packageName))

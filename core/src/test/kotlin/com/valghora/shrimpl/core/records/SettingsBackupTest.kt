@@ -52,6 +52,7 @@ class SettingsBackupTest {
 
     private val record = WebAppRecord.create(
         built, IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('E')), templateVersion = 1, signerFingerprint = "AA", now = 0L,
+        backend = BackendRef.APK_BUILDER,
     )
 
     private fun read(text: String) = SettingsBackup.read(text) as SettingsBackup.Result.Read
@@ -151,8 +152,8 @@ class SettingsBackupTest {
         val app = record.copy(backend = plugin, plugins = mapOf("script" to "{1"))
         val file = requireNotNull(read(SettingsBackup.write(listOf(app.backup { null }))).of("example"))
         assertEquals(plugin, file.backend)
-        assertEquals(mapOf("script" to "{1", "other" to "2"), record.copy(plugins = mapOf("other" to "2", "script" to "old")).restored(file)?.plugins)
-        assertEquals("the app keeps its own", BackendRef.APK_BUILDER, record.restored(file)?.backend)
+        assertEquals(mapOf("script" to "{1", "other" to "2"), record.copy(plugins = mapOf("other" to "2", "script" to "old")).restored(file, builds = true)?.plugins)
+        assertEquals("the app keeps its own", BackendRef.APK_BUILDER, record.restored(file, builds = true)?.backend)
         assertEquals("from before there was a choice", BackendRef.APK_BUILDER, read("""{"format":"shrimpl-settings","version":1,"apps":[{"appId":"example"}]}""").apps.single().backend)
         assertEquals(app, WebAppRecord.decode(WebAppRecord.encode(app)))
     }
@@ -193,7 +194,7 @@ class SettingsBackupTest {
     fun aRestoreChangesAnAppInAWindowAtOnce() {
         val window = record.inWindow(built, record.iconOptions, key = "key", now = 0L)
         assertEquals(BackendRef.SITE_WINDOW, window.backup { null }.backend)
-        val restored = requireNotNull(window.restored(AppBackup.of(changed)))
+        val restored = requireNotNull(window.restored(AppBackup.of(changed), builds = false))
         assertEquals(changed, restored.profile)
         assertNull(restored.waiting)
     }
@@ -256,20 +257,20 @@ class SettingsBackupTest {
 
     @Test
     fun aRestoreLeavesWhatNeedsABuildWaiting() {
-        val restored = requireNotNull(record.restored(AppBackup.of(changed)))
+        val restored = requireNotNull(record.restored(AppBackup.of(changed), builds = true))
         assertEquals("the app takes it without one", DarkMode.DARK, restored.profile.darkMode)
         assertEquals("only a build changes the name", "Example", restored.profile.name)
         assertEquals("Example 2", restored.waiting?.name)
         assertEquals(changed, restored.wanted)
-        assertNull(record.restored(AppBackup("example", rebuild = RebuildChanges(name = ""))))
-        assertNull("nothing to build", record.restored(AppBackup.of(built))?.waiting)
+        assertNull(record.restored(AppBackup("example", rebuild = RebuildChanges(name = "")), builds = true))
+        assertNull("nothing to build", record.restored(AppBackup.of(built), builds = true)?.waiting)
         assertEquals("read back as written", restored, WebAppRecord.decode(WebAppRecord.encode(restored)))
     }
 
     /** R2.3: the edit page shows what waits, so its build has all of it, as the user left it there. */
     @Test
     fun aBuildLeavesNothingWaitingButWhatWasRestoredMeanwhile() {
-        val restored = requireNotNull(record.restored(AppBackup.of(changed)))
+        val restored = requireNotNull(record.restored(AppBackup.of(changed), builds = true))
         fun WebAppRecord.built(profile: Profile) = installed(profile, iconOptions, 2, 1, "AA", now = 1L, before = restored)
         val done = restored.built(restored.wanted)
         assertEquals(changed, done.profile)
@@ -282,7 +283,7 @@ class SettingsBackupTest {
     /** R2.3, R11.10. */
     @Test
     fun whatWaitsNeedsNoBuildUntilItIsEdited() {
-        val restored = requireNotNull(record.restored(AppBackup.of(changed)))
+        val restored = requireNotNull(record.restored(AppBackup.of(changed), builds = true))
         val live = changed.copy(darkMode = DarkMode.LIGHT)
         assertFalse("only a live setting differs", restored.needsBuild(live))
         assertEquals(restored.copy(profile = restored.profile.copy(darkMode = DarkMode.LIGHT)), restored.saved(live))

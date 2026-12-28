@@ -64,6 +64,7 @@ Under 480 tall all of them are sheets.
 | Save after another way to open was picked | asks | Cancel, Change | R2.3 | `ConfirmDialog` in `UninstallDialog.kt` |
 | Rebuild after changes | asks | Cancel, Rebuild | R2.3 | `EditScreen` in `EditScreen.kt` |
 | Update all with the System method | asks | Cancel, Update all | R2.4 | `UpdateAllDialog` in `HomeScreen.kt` |
+| Migrate apps of another Shrimpl's | asks | Cancel, Migrate | R11.14 | `ConfirmDialog` in `UninstallDialog.kt` |
 | Rebuild of apps found after a reinstall | asks | Cancel, Rebuild | R11.6 | `RecoveredAppsConfirmation` in `RecoveredAppsConfirmation.kt` |
 | Password of a signing key backup | asks for a value, before a longer step | Cancel, Continue | R5 | `PasswordDialog` in `SigningSettings.kt` |
 | Replace the signing key? | asks | Cancel, Replace key | R5 | `SigningSection` in `SigningSettings.kt` |
@@ -113,6 +114,7 @@ One at a time. The first that applies wins.
 
 | State | Symbol | Status | What fixes it |
 |---|---|---|---|
+| Built by a different Shrimpl version | arrows to both sides ("swap_horiz") | Info | Migrate |
 | Fix required | wrench | Error | Fix |
 | Not installed | arrow circling to the start ("replay") | Caution. Icon and name at 65 %, last in the list | Reinstall |
 | Update ready | arrow up | Success | Update |
@@ -154,6 +156,7 @@ The Badge theme setting (R2.5) changes badges and status buttons, never notices 
   as both build the app again. (Derived)
 - **Its symbol** is Material's "refresh", with the outline of Reinstall's "replay". Fix keeps the wrench: red and green alone wouldn't tell the
   two apart. (Derived)
+- **Another Shrimpl's app** (R11.14) is Info, with Material's "swap_horiz" (the owner's). Nothing is wrong with it, so it opens as any other.
 - **The mark of an app update** in the Changelog is a ring of 10, its line 2 (R14.7).
 
 ### Settings that are greyed out
@@ -315,7 +318,7 @@ Shrimpl's own values:
 | Corners where items meet | 4 | `ItemInnerRadius` in `theme/Shapes.kt`; `INNER_RADIUS_DP` in `OptionRows.kt` |
 | List of apps to back up or restore: sheet, at most | 600 | `LIST_SHEET_HEIGHT` in `BackupPage.kt` |
 | The same as a popup | 520 | `LIST_POPUP_HEIGHT` in `BackupPage.kt` |
-| Every other step of a backup, as a popup | 393 | `STEP_POPUP_HEIGHT` in `BackupPage.kt` |
+| Every other step of a backup, as a popup, at least | 393 | `STEP_POPUP_HEIGHT` in `BackupPage.kt` |
 | Columns of rows on My Apps, at least | 360 | `MIN_CELL_WIDTH` in `HomeScreen.kt` |
 | Between tiles | 8 | `GRID_GAP` in `HomeScreen.kt` |
 | Over the first app on My Apps | 8 | `LIST_TOP` in `HomeScreen.kt` |

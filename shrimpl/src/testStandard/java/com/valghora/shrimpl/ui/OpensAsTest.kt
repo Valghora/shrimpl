@@ -1,11 +1,14 @@
 package com.valghora.shrimpl.ui
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -15,6 +18,7 @@ import androidx.test.core.app.ActivityScenario
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.core.backend.SavedBuild
+import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.sites.RemovedSites
@@ -63,7 +67,7 @@ class OpensAsTest {
 
     @Test
     fun anAppThatIsNotInstalledBecomesAWebAppOnceSaveIsConfirmed() {
-        container.windowApps.keepsSitesApart = { true }
+        container.siteWindowBackend.keepsSitesApart = { true }
         edit(TestApps.squoosh) {
             native.assertIsSelected()
             web.performClick()
@@ -82,10 +86,22 @@ class OpensAsTest {
         }
     }
 
+    /** R2.3: the question names the settings in use that a window can't have, and only those. */
+    @Test
+    fun theQuestionNamesTheSettingsThatStopWorking() {
+        val record = TestApps.squoosh.copy(profile = TestApps.squoosh.profile.copy(allowCamera = true, allowMicrophone = false, stayConnected = true, minWindowDp = Profile.DEFAULT_MIN_WINDOW))
+        edit(record) {
+            web.performClick()
+            select(R.string.action_save)
+            val text = compose.onNode(hasText("Camera", substring = true) and hasAnyAncestor(isDialog())).fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+            assertTrue(text, "a web app: Camera and Stay connected." in text)
+        }
+    }
+
     /** R16.4: with a WebView that can't keep sites apart, nothing is uninstalled or changed, and the page says why. */
     @Test
     fun nothingChangesWhereWebViewIsTooOld() {
-        container.windowApps.keepsSitesApart = { false }
+        container.siteWindowBackend.keepsSitesApart = { false }
         edit(TestApps.squoosh) {
             web.performClick()
             select(R.string.action_save)

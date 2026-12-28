@@ -36,9 +36,13 @@ interface StoreFeatures {
     /** Makes the parts of the container that only some builds have, once. */
     fun parts(context: Context, settings: AppSettings): StoreParts
 
-    /** Settings' Installation section (R6.2). */
+    /** What to do before moving to another Shrimpl, which the backup page says first (R11.12); null in a build whose apps need no key to move. */
+    @get:StringRes
+    val beforeMoving: Int?
+
+    /** Settings' Installation section (R6.2), whose [messages] the page shows. */
     @Composable
-    fun InstallSettings()
+    fun InstallSettings(messages: MessageState)
 
     /** Settings' Signing section (R5.2), whose [messages] the page shows. */
     @Composable

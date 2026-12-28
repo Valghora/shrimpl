@@ -13,6 +13,7 @@ import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.ui.common.BuildController
@@ -116,7 +117,7 @@ class BuildAndInstallTest {
             robot.allowInstalls(context.packageName)
             val icons = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('C'))
             val confirmer = acceptInstallDialog()
-            val first = container.build(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null)))
+            val first = container.build(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null), backend = BackendRef.APK_BUILDER))
             confirmer.stop()
             assertTrue("the first install ended with $first", first is BuildState.Done)
             val installed = (first as BuildState.Done).record
@@ -149,7 +150,7 @@ class BuildAndInstallTest {
             val installer = context.packageManager.packageInstaller
             fun left() = installer.mySessions.count { it.appPackageName == packageName }
             try {
-                BuildController(container, closed).start(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null)))
+                BuildController(container, closed).start(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null), backend = BackendRef.APK_BUILDER))
                 awaitUntil("Android to ask", 120_000) { container.builder.session.questions.value.isNotEmpty() }
                 assertEquals("the app's sessions", 1, left())
                 closed.cancel()
@@ -160,7 +161,7 @@ class BuildAndInstallTest {
                 assertEquals(null, container.store.get(profile.appId))
 
                 val build = BuildController(container, scope)
-                build.start(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null)))
+                build.start(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null), backend = BackendRef.APK_BUILDER))
                 awaitUntil("Android to ask again", 120_000) { container.builder.session.questions.value.isNotEmpty() }
                 // Answered only once the new question had time to open: a tap on the old one would close that first.
                 SystemClock.sleep(3_000)
@@ -186,7 +187,7 @@ class BuildAndInstallTest {
             robot.allowInstalls(context.packageName)
             val request = BuildRequest(profile, IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('C')), emptyMap(), existing = null)
             val confirmer = acceptInstallDialog()
-            val outcome = container.build(BuildOrder.create(request))
+            val outcome = container.build(BuildOrder.create(request, backend = BackendRef.APK_BUILDER))
             confirmer.stop()
 
             assertTrue("the build ended with $outcome", outcome is BuildState.Done)

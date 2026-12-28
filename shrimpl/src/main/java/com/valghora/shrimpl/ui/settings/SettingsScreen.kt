@@ -108,7 +108,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackup: () -> U
                 )
             }
 
-            Store.InstallSettings()
+            Store.InstallSettings(model.messages)
 
             SettingsSection(stringResource(R.string.section_browser), R.drawable.ic_section_behavior) {
                 DropdownItem(

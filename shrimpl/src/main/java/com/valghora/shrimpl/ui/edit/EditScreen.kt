@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.ui.edit
 
+import android.icu.text.ListFormatter
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,7 +38,9 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.backend.DirectBackend
 import com.valghora.shrimpl.container
+import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.AppOptionGroup
 import com.valghora.shrimpl.ui.common.ConfirmDialog
 import com.valghora.shrimpl.ui.common.DialogBody
@@ -263,7 +267,7 @@ fun EditScreen(
                             // R2.3: the home menu without Edit, and without Update: this page saves a rebuild
                             // instead. Until the install is checked it offers Rebuild and Remove.
                             val state = installed?.let { AppState.of(otherKey, it, updateAvailable = false, waiting = current.waiting != null) } ?: AppState.NONE
-                            val window = model.isWindow(current)
+                            val window = model.isDirect(current)
                             val doing = AppActions(
                                 open = { model.open(context) },
                                 edit = null,
@@ -313,10 +317,10 @@ fun EditScreen(
         )
     }
     if (confirmChange) {
-        val toWindow = !context.container.backends.installs(form.backend)
+        val toWindow = context.container.backends.of(form.backend) is DirectBackend
         ConfirmDialog(
             title = stringResource(if (toWindow) R.string.change_to_web_title else R.string.change_to_native_title, current.profile.name),
-            text = stringResource(if (toWindow) R.string.change_to_web_text else R.string.change_to_native_text),
+            text = if (toWindow) changeToWebText(model.lost(), asks = installed != false) else stringResource(R.string.change_to_native_text),
             action = stringResource(R.string.action_change),
             onConfirm = {
                 confirmChange = false
@@ -356,3 +360,26 @@ private fun SaveButtons(onDiscard: () -> Unit, onSave: () -> Unit, modifier: Mod
         }
     }
 }
+
+/** What becomes of an installed app that is to open in a window (R2.3), a paragraph each: [lost] are its settings that a window can't have. */
+@Composable
+private fun changeToWebText(lost: List<AppOption>, asks: Boolean): String {
+    val names = lost.map { stringResource(it.lostLabel) }
+    val locale = LocalConfiguration.current.locales[0]
+    return listOfNotNull(
+        stringResource(R.string.change_to_web_text),
+        if (names.isEmpty()) null else stringResource(R.string.change_to_web_lost, ListFormatter.getInstance(locale).format(names)),
+        if (asks) stringResource(R.string.change_to_web_asks) else null,
+    ).joinToString("\n\n")
+}
+
+/** What the page calls a setting of [EditViewModel.lost]. */
+private val AppOption.lostLabel: Int
+    get() = when (this) {
+        AppOption.CAMERA -> R.string.field_camera
+        AppOption.MICROPHONE -> R.string.field_microphone
+        AppOption.LOCATION -> R.string.field_location
+        AppOption.STAY_CONNECTED -> R.string.field_stay_connected
+        AppOption.MIN_WINDOW -> R.string.field_window_min
+        else -> error("$this works everywhere")
+    }

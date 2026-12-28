@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.ui.TestApps.string
@@ -24,6 +25,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -59,6 +61,7 @@ class CreateBuildTest {
     }
 
     @Test
+    @Category(NeedsBuilder::class)
     fun aBuildThatFailsKeepsWhatWasEntered() {
         ActivityScenario.launch(ShrimplActivity::class.java).use { scenario ->
             compose.mainClock.autoAdvance = false
@@ -73,7 +76,7 @@ class CreateBuildTest {
             // R16.7: the site is on this device, so only an installed app can open it.
             await(string(R.string.open_as_web_local))
             compose.onNode(hasText(string(R.string.open_as_web))).assertIsNotEnabled()
-            compose.onNode(hasText(string(requireNotNull(TestApps.app.container.backends.builder?.card).name))).assertIsSelected()
+            compose.onNode(hasText(requireNotNull(TestApps.app.container.backends.builder?.card).name(TestApps.app.resources))).assertIsSelected()
             button(R.string.action_create).performClick()
             await(string(R.string.build_title_failed))
             // R11.13: an earlier build's end waits for this sheet.

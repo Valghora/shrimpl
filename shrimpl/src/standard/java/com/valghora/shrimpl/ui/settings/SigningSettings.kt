@@ -212,6 +212,7 @@ class SigningKeyViewModel(private val container: AppContainer, val messages: Mes
     private fun take(backup: KeyBackup, done: AppMessage): AppMessage = try {
         key.replace(backup)
         container.settings.setKeyBackedUp(true)
+        container.keyWasReplaced()
         done
     } catch (e: IOException) {
         failed(R.string.signing_not_saved, e)

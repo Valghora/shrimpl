@@ -45,8 +45,19 @@
     <string name="request_shevery">Request Shizuku</string>
     <string name="request_shevery_detail">Asks Shizuku for access</string>
     <string name="request_shevery_failed">Failed to acquire Shizuku</string>
+    <string name="find_apps">Find installed apps</string>
+    <string name="find_apps_detail">Adds apps built by Shrimpl that are missing from My Apps</string>
+    <string name="action_find">Find</string>
+    <plurals name="find_apps_found">
+        <item quantity="one">%1$d app found</item>
+        <item quantity="other">%1$d apps found</item>
+    </plurals>
+    <string name="find_apps_none">No other apps found</string>
     <string name="access_success">Success</string>
     <string name="action_request_access">Request</string>
+
+    <!-- The first step of Backup or restore (R11.12) -->
+    <string name="backup_before_moving">Before you move to another Shrimpl version on this device:\n1. Update all apps\n2. Back them up\n3. Export the signing key in Settings\n\nA backup doesn\'t contain the signing key. Without it you\'ll need to sign in to your apps again.</string>
 
     <!-- Settings, Signing: the signing key and its backup (R5.2, R5.4) -->
     <string name="settings_signing">Signing</string>

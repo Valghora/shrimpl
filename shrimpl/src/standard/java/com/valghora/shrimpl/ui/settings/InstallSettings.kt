@@ -13,19 +13,22 @@ import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.data.InstallMethod
+import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BadgeColors
 import com.valghora.shrimpl.ui.common.DropdownItem
+import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.SettingsSection
 import com.valghora.shrimpl.ui.common.StatusButton
 import com.valghora.shrimpl.ui.common.Tone
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** The Installation section of Settings (docs/SHRIMPL_SPEC.md R6.2): how web apps are installed, and the access a method needs. */
+/** The Installation section of Settings (docs/SHRIMPL_SPEC.md R6.2): how web apps are installed, the access a method needs, and Find installed apps (R11.6). */
 @Composable
-fun InstallSection() {
+fun InstallSection(messages: MessageState) {
     val context = LocalContext.current
     val model = viewModel { InstallSettingsViewModel(context.container) }
     val method by model.installMethod.collectAsStateWithLifecycle()
@@ -46,6 +49,19 @@ fun InstallSection() {
                 model.requestAccess(InstallMethod.ROOT)
             }
         }
+        val finding by model.finding.collectAsStateWithLifecycle()
+        val title = stringResource(R.string.find_apps)
+        val find = stringResource(R.string.action_find)
+        SettingsItem(
+            title,
+            summary = stringResource(R.string.find_apps_detail),
+            trailing = {
+                StatusButton(
+                    find, listOf(find), busy = finding, busyDescription = title, container = Tone.INFO.badge.container, content = Tone.INFO.badge.content,
+                    onClick = { model.findApps(messages) },
+                )
+            },
+        )
     }
 }
 
@@ -124,6 +140,31 @@ class InstallSettingsViewModel(private val container: AppContainer) : ViewModel(
 
     /** Picks how web apps are installed; root and Shevery access are requested with [requestAccess]. */
     fun selectMethod(method: InstallMethod) = container.settings.setInstallMethod(method)
+
+    private val _finding = MutableStateFlow(false)
+
+    /** Whether [findApps] is looking. */
+    val finding: StateFlow<Boolean> = _finding.asStateFlow()
+
+    /** Adds the installed web apps that are missing from My Apps (R11.6), and says how many in [messages]. */
+    fun findApps(messages: MessageState) {
+        if (_finding.value) return
+        _finding.value = true
+        viewModelScope.launch {
+            val found = try {
+                container.recovery.findMissing()
+            } finally {
+                _finding.value = false
+            }
+            messages.show(
+                if (found == 0) {
+                    AppMessage(Tone.INFO) { it.getString(R.string.find_apps_none) }
+                } else {
+                    AppMessage(Tone.SUCCESS) { it.getQuantityString(R.plurals.find_apps_found, found, found) }
+                },
+            )
+        }
+    }
 
     /** Asks for root (the root manager's prompt) or Shevery (its permission dialog). */
     fun requestAccess(method: InstallMethod) {

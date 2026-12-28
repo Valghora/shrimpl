@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.valghora.shrimpl.BuildConfig
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.update.Changelog
 import com.valghora.shrimpl.ui.TestApps
@@ -32,6 +33,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -74,7 +76,9 @@ class ChangelogNotesTest {
         assertEquals(116, settings.notesSeen)
     }
 
+    /** Not in the Google Play build, whose Changelog starts at its own first release. */
     @Test
+    @Category(NeedsBuilder::class)
     fun theChangelogListsTheThreeNewestReleases() {
         assertEquals(3, ChangelogNotes.releases(app).size)
     }

@@ -2,6 +2,7 @@ package com.valghora.shrimpl.build
 
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.apkbuilder.InstallResult
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.BuildState
@@ -33,7 +34,7 @@ class InterruptedBuildWindowsTest : InterruptedBuilds() {
     /** The user hasn't closed what came of the build, so it shows again however often Shrimpl ends, also when it simply failed. */
     @Test
     fun aBuildsEndShowsUntilItIsClosed() = keystore {
-        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
         val interrupted = BuildState.Failed(null, name = "New", interrupted = true)
         repeat(3) { assertEquals("time ${it + 1}", interrupted, shown().second) }
         val (build, _) = shown()
@@ -41,7 +42,7 @@ class InterruptedBuildWindowsTest : InterruptedBuilds() {
         assertNull(shown().second)
 
         val failing = controller(app.container)
-        failing.start(BuildOrder.create(new), FakeInstaller { InstallResult.Failure("No space", methodUnavailable = true) })
+        failing.start(BuildOrder.create(new, backend = BackendRef.APK_BUILDER), FakeInstaller { InstallResult.Failure("No space", methodUnavailable = true) })
         settle("the build to fail") { failing.state.value is BuildState.Failed }
         settle("the failure to be written down") { files().size == 1 && file().isFile && "FAILED" in text() }
         val (again, state) = shown()
@@ -86,7 +87,7 @@ class InterruptedBuildWindowsTest : InterruptedBuilds() {
     /** With several left, a second window shows the next one, and what a window showed as it was closed shows in another. */
     @Test
     fun eachWindowShowsAnotherBuild() = keystore {
-        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
         ends(listOf(camera(TestApps.example))) { it.next(0) }
         val container = started()
         val window = InterruptedViewModel(container)
@@ -102,7 +103,7 @@ class InterruptedBuildWindowsTest : InterruptedBuilds() {
     /** A window that is closed while Android still installs, before it could show anything, leaves the build to the next one. */
     @Test
     fun aWindowClosedBeforeItShowsABuildLeavesIt() = keystore {
-        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
         val container = started()
         val screen = Job()
         requireNotNull(runBlocking { container.work.interrupted(screen) })
@@ -114,7 +115,7 @@ class InterruptedBuildWindowsTest : InterruptedBuilds() {
     /** Full storage: what is installed and can't be saved is kept, and yet doesn't come back in this process once it is closed. */
     @Test
     fun aClosedBuildStaysClosedWithFullStorage() = keystore {
-        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
         val id = files().single()
         File(app.noBackupFilesDir, "work/$id/work.json.new/full").mkdirs()
         File(app.filesDir, "webapps/newapp").writeText("")
@@ -136,7 +137,7 @@ class InterruptedBuildWindowsTest : InterruptedBuilds() {
         settings.askForBackup()
         assertTrue(settings.backupDue.value)
         settings.setBackupAnswered()
-        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
         TestApps.installBuild(newRecord, 1)
         val container = started()
         assertEquals("a new app is in the list", new.profile, container.store.get("newapp")?.profile)
@@ -148,7 +149,7 @@ class InterruptedBuildWindowsTest : InterruptedBuilds() {
     /** R5.3: the first app Shrimpl made may be one whose build it never saw end. */
     @Test
     fun theFirstAppAsksForABackupOfTheKey() = keystore {
-        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
         TestApps.installBuild(newRecord, 1)
         val model = InterruptedViewModel(started())
         settle("the reminder") { model.backupReminder.showing.value }
@@ -158,7 +159,7 @@ class InterruptedBuildWindowsTest : InterruptedBuilds() {
     /** R11.13: an earlier build waits for the sheet of one that runs in the window, also while the window is made again. */
     @Test
     fun anEarlierBuildWaitsForTheWindowsSheet() = keystore {
-        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
         val model = InterruptedViewModel(started())
         model.sheets.opened()
         pass(1_000) { assertNull(model.build.state.value) }
@@ -189,7 +190,7 @@ class InterruptedBuildWindowsTest : InterruptedBuilds() {
     /** R11.13: an install counts for a day from when its build was closed, however long before that the build began. */
     @Test
     fun aClosedBuildCountsForADay() = keystore {
-        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
         backdate("startedAt", days = 3)
         close(shown().first)
         TestApps.installBuild(newRecord, 1)
@@ -205,7 +206,7 @@ class InterruptedBuildWindowsTest : InterruptedBuilds() {
     /** R5.3: Try again made the first app. The question stays until it is answered, also when Shrimpl ends before that. */
     @Test
     fun theBackupQuestionStaysUntilItIsAnswered() = keystore {
-        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
         val model = InterruptedViewModel(started())
         settle("the build to show") { model.build.state.value is BuildState.Failed }
         assertFalse(model.backupReminder.showing.value)
@@ -230,7 +231,7 @@ class InterruptedBuildWindowsTest : InterruptedBuilds() {
     /** R5.3: Android installed the first app only after its failed build had been closed. */
     @Test
     fun anAppFoundLaterAsksForABackupOfTheKey() = keystore {
-        ends(listOf(BuildOrder.create(new))) { it.next(0) }
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
         close(shown().first)
         val before = InterruptedViewModel(started())
         settle("the start to be over") { before.showing.isCompleted }

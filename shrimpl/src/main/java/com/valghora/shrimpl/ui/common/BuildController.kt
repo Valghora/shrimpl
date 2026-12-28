@@ -17,6 +17,7 @@ import com.valghora.shrimpl.core.backend.SavedBuild
 import com.valghora.shrimpl.core.backend.SavedWork
 import com.valghora.shrimpl.core.backend.WorkObserver
 import com.valghora.shrimpl.core.profile.resolvedIconForeground
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.EmbeddedRecord
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -102,6 +103,8 @@ sealed interface BuildState {
         /** The app's name. */
         val name: String? = null,
         val interrupted: Boolean = false,
+        /** It was a Migrate (R11.14) that uninstalled the app, not a Fix. */
+        val migrating: Boolean = false,
     ) : BuildState
 }
 
@@ -140,7 +143,7 @@ data class BatchApp(val name: String, val packageName: String, val result: Resul
 }
 
 /**
- * One build of a run, by its [id] in it, the state of its [app], and [uninstallFirst] for Fix (R11.7): the installed copy still has to
+ * One build of a run, by its [id] in it, the state of its [app], and [uninstallFirst] for Fix (R11.7) and a Migrate with another key (R11.14): the installed copy still has to
  * go. [installed]: how it ends alone, once it is installed.
  */
 private data class BatchItem(val id: Int, val order: BuildOrder, val uninstallFirst: Boolean, val app: BatchApp, val installed: BuildState.Done? = null)
@@ -283,28 +286,46 @@ class BuildController(private val container: AppContainer, private val scope: Co
     }
 
     /** Builds and installs one app; does nothing while a build runs. [backend] replaces the app's own, for tests. */
-    fun start(order: BuildOrder, backend: BuildingBackend? = null) = startRun(listOf(order), uninstallFirst = false, backend)
+    fun start(order: BuildOrder, backend: BuildingBackend? = null) = startRun(listOf(order), backend)
 
     /**
      * Update all (R2.4): builds [orders] one after another. A failure doesn't stop the rest; the
      * sheet ends with what became of each. Only "Install unknown apps" pauses the run,
      * which [retry] then resumes. [backend] is as in [start].
      */
-    fun startAll(orders: List<BuildOrder>, backend: BuildingBackend? = null) = startRun(orders, uninstallFirst = false, backend)
+    fun startAll(orders: List<BuildOrder>, backend: BuildingBackend? = null) = startRun(orders, backend)
 
     /**
      * Fix and Fix all (R11.7): for each app signed with another key, uninstalls the installed copy,
      * then builds it again from its record with the current key. Cancelling an uninstall stops the
      * run; one app alone ends like a single build. [backend] is as in [start].
      */
-    fun startFix(orders: List<BuildOrder>, backend: BuildingBackend? = null) = startRun(orders, uninstallFirst = true, backend)
+    fun startFix(orders: List<BuildOrder>, backend: BuildingBackend? = null) = startRun(orders, backend, fix = true)
 
-    /** One build, Update all and Fix all alike: one app is a batch of one, which ends like a single build. */
-    private fun startRun(orders: List<BuildOrder>, uninstallFirst: Boolean, backend: BuildingBackend?, bySystem: Boolean = false) = afterConfirming(orders) {
+    /**
+     * Migrate (R11.14): builds the apps of [orders], which another Shrimpl built, as Update all does, those with their ID in [otherKey]
+     * like Fix once the installed copy is gone. The user has agreed to each, so [unconfirmed] doesn't ask again. [backend] is as in [start].
+     */
+    fun startMigrate(orders: List<BuildOrder>, otherKey: Set<String>, backend: BuildingBackend? = null) {
+        confirmed += orders.map { it.appId }
+        startRun(orders, backend, uninstallFirst = otherKey)
+    }
+
+    /**
+     * One build, Update all, Fix all and Migrate alike: one app is a batch of one, which ends like a single build. A [fix] uninstalls each
+     * app first, another run those of [uninstallFirst].
+     */
+    private fun startRun(
+        orders: List<BuildOrder>,
+        backend: BuildingBackend?,
+        fix: Boolean = false,
+        uninstallFirst: Set<String> = emptySet(),
+        bySystem: Boolean = false,
+    ) = afterConfirming(orders) {
         if (job?.isActive == true || orders.isEmpty()) return@afterConfirming
-        items = orders.mapIndexed { id, it -> BatchItem(id, it, uninstallFirst, BatchApp(it.name, WebAppApk.packageNameFor(it.appId))) }
+        items = orders.mapIndexed { id, it -> BatchItem(id, it, fix || it.appId in uninstallFirst, BatchApp(it.name, WebAppApk.packageNameFor(it.appId))) }
         alone = orders.size == 1
-        fixing = uninstallFirst
+        fixing = fix
         override = backend
         systemInstaller = bySystem
         runId = UUID.randomUUID().toString()
@@ -383,7 +404,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
     }
 
     /** What kind of build the one of an earlier process was. One that installed a known app again counts as an update. */
-    private fun BatchItem.kind() = if (fixing) BuildKind.REINSTALL else if (order.listed == null || order.listed.windowKey != null) BuildKind.CREATE else BuildKind.UPDATE
+    private fun BatchItem.kind() = if (fixing) BuildKind.REINSTALL else if (order.listed == null || order.listed.backend != order.backend) BuildKind.CREATE else BuildKind.UPDATE
 
     /** The app of [record], which failed or was cancelled, turned out to be installed: its end says so, also when it is on screen. */
     private fun found(record: WebAppRecord) {
@@ -430,6 +451,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
                 uninstalled = item.app.uninstalled,
                 name = item.app.name,
                 interrupted = failed != null && failed.why == null,
+                migrating = item.app.uninstalled && !fixing,
             )
             else -> null
         }
@@ -455,6 +477,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
             // One that was cancelled can still be writing the file this one writes, also when this one is cancelled too.
             withContext(NonCancellable) { stopped?.join() }
             ensureActive()
+            items.forEach { container.directApps.forget(it.order.appId) }
             writeDown(id)
             while (!stopping) {
                 val left = items.filter { it.app.result == BatchApp.Result.Waiting || it.app.result == BatchApp.Result.Building }
@@ -611,7 +634,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
         suspend fun begin(id: Int, request: BuildRequest) {
             update(id) { it.copy(app = it.app.copy(name = request.profile.name, result = BatchApp.Result.Building)) }
             val fix = item(id).uninstallFirst
-            known[id] = Known(request.profile.name, if (fix) BuildKind.REINSTALL else kindOf(request), if (alone) null else batch(), fix)
+            known[id] = Known(request.profile.name, if (fix) BuildKind.REINSTALL else kindOf(request, item(id).order.backend), if (alone) null else batch(), fix)
         }
 
         override suspend fun next(app: Int): AppContents? {
@@ -783,9 +806,9 @@ class BuildController(private val container: AppContainer, private val scope: Co
     private suspend fun installed(request: BuildRequest): Boolean =
         request.existing?.let { withContext(Dispatchers.IO) { container.isInstalled(it.packageName) } } == true
 
-    private suspend fun kindOf(request: BuildRequest): BuildKind = when {
-        // R2.3: one that was a window of Shrimpl's becomes an installed app.
-        request.existing?.windowKey != null || request.existing == null -> BuildKind.CREATE
+    private suspend fun kindOf(request: BuildRequest, by: BackendRef): BuildKind = when {
+        // R2.3: one that was another backend's becomes this one's.
+        request.existing == null || request.existing.backend != by -> BuildKind.CREATE
         installed(request) -> BuildKind.UPDATE
         else -> BuildKind.REINSTALL
     }
@@ -802,7 +825,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
     override fun fixFailed() {
         if (job?.isActive == true) return
         val item = items.singleOrNull()?.takeIf { it.order.listed != null } ?: return
-        startRun(listOf(item.order), uninstallFirst = true, override, systemInstaller)
+        startRun(listOf(item.order), override, fix = true, bySystem = systemInstaller)
     }
 
     override fun showInstaller() {

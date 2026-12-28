@@ -40,6 +40,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.adblock.HiddenElement
@@ -55,6 +56,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -649,6 +651,7 @@ class EditChangesTest {
 
     /** R2.3, R11.10: a change that needs a rebuild asks first; Cancel keeps the change unsaved. */
     @Test
+    @Category(NeedsBuilder::class)
     fun saveAsksBeforeARebuild() {
         openSquoosh(R.string.section_permissions)
         camera().performScrollTo().performClick()

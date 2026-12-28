@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.RemoteException
+import android.view.WindowInsets
 import com.valghora.shrimpl.core.profile.WindowSize
 import com.valghora.shrimpl.core.records.WebAppRecord
 import kotlin.math.roundToInt
@@ -39,8 +40,15 @@ class SiteWindows(context: Context) {
             (from as? Activity)?.isInMultiWindowMode == true && context.packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
         if (!desktop || from !is Activity) return null
         val density = from.resources.displayMetrics.density
-        return ActivityOptions.makeBasic().setLaunchBounds(centered(size, density, from.windowManager.maximumWindowMetrics.bounds)).toBundle()
+        val open = context.getSystemService(ActivityManager::class.java).appTasks.count { SiteAddress.of(it.taskInfo?.baseIntent) != null }
+        // One more than the last also after one in between was closed, whose place would be under another's.
+        place = if (open == 0) 0 else maxOf(place + 1, open)
+        val bar = from.window.decorView.rootWindowInsets?.getInsets(WindowInsets.Type.captionBar())?.top?.takeIf { it > 0 } ?: (TITLE_BAR_DP * density).roundToInt()
+        return ActivityOptions.makeBasic().setLaunchBounds(bounds(size, density, from.windowManager.maximumWindowMetrics.bounds, place, bar)).toBundle()
     }
+
+    /** Which of the windows open together the last one was ([bounds]). */
+    private var place = 0
 
     private fun tasks(address: SiteAddress) =
         context.getSystemService(ActivityManager::class.java).appTasks.filter { SiteAddress.of(it.taskInfo?.baseIntent) == address }
@@ -77,13 +85,20 @@ class SiteWindows(context: Context) {
     }
 
     companion object {
-        /** A window of [size] dp in the middle of [screen], as large as that lets it be. */
-        internal fun centered(size: WindowSize, density: Float, screen: Rect): Rect {
+        /** The height of a window's title bar where Shrimpl's own doesn't say. */
+        private const val TITLE_BAR_DP = 40
+
+        /**
+         * A window of [size] dp in [screen], as large as that lets it be: the first in the middle, and each further one (its [place], from 0)
+         * a title bar's height ([bar]) down and to the right, so the title bars of those under it can be seen. It starts over at the screen's edge.
+         */
+        internal fun bounds(size: WindowSize, density: Float, screen: Rect, place: Int, bar: Int): Rect {
             val width = (size.width * density).roundToInt().coerceAtMost(screen.width())
             val height = (size.height * density).roundToInt().coerceAtMost(screen.height())
             val left = screen.left + (screen.width() - width) / 2
             val top = screen.top + (screen.height() - height) / 2
-            return Rect(left, top, left + width, top + height)
+            fun step(room: Int) = place % (room / bar + 1) * bar
+            return Rect(left, top, left + width, top + height).apply { offset(step(screen.right - right), step(screen.bottom - bottom)) }
         }
     }
 }

@@ -1,11 +1,14 @@
 package com.valghora.shrimpl.ui.home
 
 import android.content.Context
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.backend.RemoveResult
 import com.valghora.shrimpl.backend.SigningKeyCheck
 import com.valghora.shrimpl.backend.BuildingBackend
+import com.valghora.shrimpl.backend.DirectBackend
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.core.records.BackendRef
@@ -23,10 +26,13 @@ import com.valghora.shrimpl.ui.common.AppState
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.MessageState
+import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.dataLater
 import com.valghora.shrimpl.ui.common.openApp
-import com.valghora.shrimpl.ui.common.removeWindowApp
+import com.valghora.shrimpl.ui.common.removeApp
+import com.valghora.shrimpl.ui.common.siteOf
 import com.valghora.shrimpl.update.UpdateStatus
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +40,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,10 +64,10 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /** What Android said about the apps, read again whenever the screen resumes (R2.2). */
     private val look = MutableStateFlow(Look())
 
-    private val _takesShortcuts = MutableStateFlow(false)
+    private val _takeShortcuts = MutableStateFlow<Set<BackendRef>>(emptySet())
 
-    /** Whether the launcher takes shortcuts, as of the last [refresh] (R16.8). */
-    val takesShortcuts: StateFlow<Boolean> = _takesShortcuts.asStateFlow()
+    /** The backends whose apps can have a shortcut, as of the last [refresh] (R16.8). */
+    val takeShortcuts: StateFlow<Set<BackendRef>> = _takeShortcuts.asStateFlow()
 
     /** What tapping an app does (R2.5). */
     val clickAction: StateFlow<ClickAction> = container.settings.clickAction
@@ -84,6 +91,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     init {
         // R11.6: after a reinstall, list the web apps the previous install built; a build that makes none has none to list.
         if (container.backends.builder != null) viewModelScope.launch { container.recovery.runOnce() }
+        // Beside the list, Settings can import a key while the list stays on screen: Fix must not uninstall an app that has it (R11.7).
+        viewModelScope.launch { container.keyReplaced.drop(1).collect { refresh() } }
     }
 
     /** The refresh running now; a new one replaces it, so an older one can't publish after it. */
@@ -98,10 +107,12 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         refreshJob = viewModelScope.launch {
             val previous = look.value.installed
             look.value = withContext(Dispatchers.IO) {
-                val packages = records.value.filter { container.backends.installs(it.backend) }.mapTo(mutableSetOf()) { it.packageName }
-                Look(packages, packages.mapNotNull { container.installedApp(it, previous[it]) }.associateBy { it.packageName }, done = true)
+                val packages = records.value.filter { container.backends.of(it).installsApps }.mapTo(mutableSetOf()) { it.packageName }
+                val installed = packages.mapNotNull { container.installedApp(it, previous[it]) }.associateBy { it.packageName }
+                val shrimpls = installed.values.mapNotNullTo(mutableSetOf()) { it.otherShrimpl?.packageName }.filterTo(mutableSetOf(), container::isInstalled)
+                Look(packages, installed, shrimpls, done = true)
             }
-            _takesShortcuts.value = container.windowApps.takesShortcuts()
+            _takeShortcuts.value = container.backends.all.filter { it is DirectBackend && it.takesShortcuts() }.mapTo(mutableSetOf()) { it.ref }
             // A damaged key leaves the check Unknown rather than crashing Home on every launch, so
             // Settings stays reachable to restore a backup (R5.2).
             _keys.value = withContext(Dispatchers.IO) { container.backends.keys() }
@@ -118,15 +129,20 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     // R13: test tags are applied here, once; everything Home shows sees the states they name.
     private fun homeApps(records: List<WebAppRecord>, look: Look, keys: Map<BackendRef, SigningKeyCheck>): HomeApps {
         val installed = shownInstalled(records, look.installed)
-        val windows = records.filterNot { container.backends.installs(it.backend) }.mapTo(mutableSetOf()) { it.appId }
-        val otherKey = otherKey(records - windows, installed, keys)
+        val windows = records.filterNot { container.backends.of(it).installsApps }.mapTo(mutableSetOf()) { it.appId }
+        val others = otherShrimpls(records - windows, installed, look.shrimpls, keys)
+        val elsewhere = others.mapTo(mutableSetOf()) { it.record.appId }
+        val otherKey = otherKey(records - windows - elsewhere, installed, keys)
         val states = records.associate {
-            it.appId to AppState.of(it.appId in otherKey, it.appId in windows || it.packageName in installed, updateAvailable(it), waiting = it.waiting != null)
+            it.appId to AppState.of(
+                it.appId in otherKey, it.appId in windows || it.packageName in installed, updateAvailable(it), waiting = it.waiting != null, elsewhere = it.appId in elsewhere,
+            )
         }
         return HomeApps(
             records = records,
             installed = installed,
             otherKey = otherKey,
+            otherShrimpls = others,
             states = states,
             outdated = records.filter { states[it.appId] == AppState.UPDATE },
             looked = look.packages,
@@ -142,6 +158,29 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      */
     private fun otherKey(records: List<WebAppRecord>, installed: Map<String, InstalledApp>, keys: Map<BackendRef, SigningKeyCheck>): Set<String> =
         records.filter { it.packageName in installed && signedWithOtherKey(it, keys[it.backend]) }.mapTo(mutableSetOf()) { it.appId }
+
+    /**
+     * The [installed] apps that another Shrimpl built (R11.14), those of [shrimpls] still on the device. What Android says of their signer
+     * and what they say of themselves counts, since that Shrimpl can have built them again.
+     */
+    private fun otherShrimpls(
+        records: List<WebAppRecord>,
+        installed: Map<String, InstalledApp>,
+        shrimpls: Set<String>,
+        keys: Map<BackendRef, SigningKeyCheck>,
+    ): List<OtherShrimplsApp> = records.mapNotNull { record ->
+        val app = installed[record.packageName]?.takeIf { container.isOtherShrimpls(record, it) } ?: return@mapNotNull null
+        val its = app.otherShrimpl?.record
+        OtherShrimplsApp(
+            record,
+            otherKey = signedWithOtherKey(record.copy(signerFingerprint = app.signer), keys[record.backend]),
+            changed = record.updatedAt > app.lastUpdated,
+            site = siteOf((its?.let(record::caughtUp) ?: record).wanted.startUrl),
+            readable = its != null,
+            newer = its != null && its.templateVersion > container.backends.builder(record.backend).templateVersion,
+            withShrimpl = app.otherShrimpl?.packageName in shrimpls,
+        )
+    }
 
     private operator fun List<WebAppRecord>.minus(appIds: Set<String>) = filterNot { it.appId in appIds }
 
@@ -159,6 +198,45 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     fun fix(records: List<WebAppRecord>) {
         build.startFix(records.map { BuildOrder.again(it) })
     }
+
+    /**
+     * The ones of [apps] that Migrate can ask about, by ID; null when there is none. A message names those of a newer Shrimpl that this one
+     * can't read: building one from older settings would lose what it has.
+     */
+    fun toMigrate(apps: List<OtherShrimplsApp>): List<String>? {
+        val (readable, unreadable) = apps.partition { it.readable }
+        if (unreadable.isNotEmpty()) sayUnreadable(unreadable.map { it.record.profile.name })
+        return readable.map { it.record.appId }.ifEmpty { null }
+    }
+
+    private fun sayUnreadable(names: List<String>) =
+        messages.show(AppMessage(Tone.INFO, stays = true) { it.getQuantityString(R.plurals.migrate_unreadable, names.size, names.joinToString()) })
+
+    /**
+     * Migrate (R11.14): takes over [apps], which another Shrimpl built, and builds them here with the settings they have. One whose settings
+     * can't be read or saved stays as it is. [backend] replaces their own, for tests.
+     */
+    fun migrate(apps: List<OtherShrimplsApp>, backend: BuildingBackend? = null) {
+        viewModelScope.launch {
+            val records = apps.mapNotNull { app ->
+                val name = app.record.profile.name
+                try {
+                    container.recovery.catchUp(app.record) ?: null.also { sayUnreadable(listOf(name)) }
+                } catch (e: IOException) {
+                    Log.w(TAG, "Can't save ${app.record.appId}: ${e.message}")
+                    messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.migrate_not_saved, name) })
+                    null
+                }
+            }
+            build.startMigrate(records.map { BuildOrder.again(it) }, otherKey = apps.filter { it.otherKey }.mapTo(mutableSetOf()) { it.record.appId }, backend)
+        }
+    }
+
+    /** The apps the notice of another Shrimpl's apps was dismissed for (R11.14). */
+    val migrateNoticeDismissed: StateFlow<Set<String>> = container.settings.migrateNoticeDismissed
+
+    /** Hides that notice for [appIds] (R11.14). */
+    fun dismissMigrateNotice(appIds: Set<String>) = container.settings.dismissMigrateNotice(appIds)
 
     /** The apps the different-key notice was dismissed for (R11.7). */
     val keyNoticeDismissed: StateFlow<Set<String>> = container.settings.keyNoticeDismissed
@@ -182,8 +260,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /** Removes [record] from Shrimpl; the installed app, if any, stays. A web app in a window of Shrimpl's goes with its data (R16.6). */
     fun remove(record: WebAppRecord) {
         viewModelScope.launch {
-            if (container.backends.installs(record.backend)) container.store.delete(record.appId)
-            else container.removeWindowApp(record, messages) { messages.show(dataLater(it)) }
+            container.removeApp(record, messages) { messages.show(dataLater(it)) }
         }
     }
 
@@ -200,7 +277,9 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** Add shortcut in a web app's menu (R16.8). */
-    fun addShortcut(record: WebAppRecord) = container.windowApps.askForShortcut(record)
+    fun addShortcut(record: WebAppRecord) {
+        (container.backends.of(record) as? DirectBackend)?.askForShortcut(record)
+    }
 
     /** What went wrong, such as an uninstall that failed. */
     val messages = MessageState()
@@ -212,6 +291,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     fun uninstall(record: WebAppRecord, keep: Boolean, backend: BuildingBackend = container.backends.builder(record.backend)) {
         messages.clearError()
         viewModelScope.launch {
+            container.directApps.forget(record.appId)
             when (val result = backend.remove(record.packageName)) {
                 RemoveResult.Removed -> {
                     if (!keep) container.store.delete(record.appId)
@@ -226,7 +306,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
 /**
  * Home's apps and what each needs (R2.2, R11.7). [installed] holds the installed apps by package name,
- * as the list shows them; [otherKey] the ids of installed apps signed with another key; [states] each
+ * as the list shows them; [otherKey] the ids of installed apps signed with another key; [otherShrimpls] the installed apps another Shrimpl built (R11.14); [states] each
  * app's [AppState] by id; [outdated] the installed apps a newer bundled template can update (R11.4). Whether
  * an app is installed is known only for the package names in [looked]. [windows] are the ids of the apps with nothing to
  * install (R16). Nothing shows before Android was asked for the first time ([ready]).
@@ -235,6 +315,7 @@ data class HomeApps(
     val records: List<WebAppRecord> = emptyList(),
     val installed: Map<String, InstalledApp> = emptyMap(),
     val otherKey: Set<String> = emptySet(),
+    val otherShrimpls: List<OtherShrimplsApp> = emptyList(),
     val states: Map<String, AppState> = emptyMap(),
     val outdated: List<WebAppRecord> = emptyList(),
     val looked: Set<String> = emptySet(),
@@ -256,8 +337,15 @@ data class HomeApps(
         records.filter { it.appId in windows || it.packageName in looked }.partition(::isThere)
 }
 
-/** The [packages] Android was asked about, and the [installed] ones among them by package name. */
-private data class Look(val packages: Set<String> = emptySet(), val installed: Map<String, InstalledApp> = emptyMap(), val done: Boolean = false)
+/** The [packages] Android was asked about, the [installed] ones among them by package name, and the other [shrimpls] on the device that built any. */
+private data class Look(
+    val packages: Set<String> = emptySet(),
+    val installed: Map<String, InstalledApp> = emptyMap(),
+    val shrimpls: Set<String> = emptySet(),
+    val done: Boolean = false,
+)
+
+private const val TAG = "Shrimpl"
 
 /**
  * [record] was last signed with a key other than [current], its backend's (R11.7), which isn't known while that key isn't

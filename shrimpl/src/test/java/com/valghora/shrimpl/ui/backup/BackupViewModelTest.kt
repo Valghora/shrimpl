@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.ui.backup
 
+import android.content.pm.ShortcutManager
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -109,21 +110,42 @@ class BackupViewModelTest {
         chooseWhich(of)
     }
 
-    /** Opens a restore of the file, up to what to do with both apps. */
-    private fun restoreBoth(model: BackupViewModel = this.model) {
+    /** Opens a restore of [apps], or of the file as it is, up to the list, which it returns. */
+    private fun openRestore(vararg apps: AppBackup): List<BackupStep.App> {
+        if (apps.isNotEmpty()) shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(SettingsBackup.write(apps.toList()).toByteArray()) }
         model.open(restore = true, BackupOf.APPS)
         model.picked(file)
         await("the list") { model.steps.value.lastOrNull() is BackupStep.Apps }
-        model.next()
-        await("what to do") { model.steps.value.last() is BackupStep.Restore }
+        return (model.steps.value.last() as BackupStep.Apps).apps
     }
+
+    /** Opens a restore of the file, up to what to do with both apps. */
+    private fun restoreBoth() {
+        openRestore()
+        next()
+    }
+
+    /** Goes on from the list to what to do with the apps, which a build without the builder doesn't ask: there it restores them. */
+    private fun next() {
+        model.next()
+        if (app.container.backends.builder != null) await("what to do") { model.steps.value.last() is BackupStep.Restore }
+    }
+
+    private fun import() {
+        next()
+        if (app.container.backends.builder != null) model.restore(rebuild = false)
+        await("the message") { model.messages.current != null }
+    }
+
+    /** The settings of an app that isn't on this device, which [backend] made. */
+    private fun newApp(id: String, backend: BackendRef, host: String = "$id.invalid") =
+        AppBackup(id, rebuild = RebuildChanges(name = "New $id", startUrl = "https://$host/", internalDomains = listOf(host)), backend = backend, plugins = mapOf("a" to "b"))
 
     @Test
     fun aRestoreThatCantBeWrittenStopsAndSaysHowFarItGot() {
         TestApps.failWrites(TestApps.squoosh)
-        restoreBoth()
-        model.restore(rebuild = false)
-        await("the message") { model.messages.current != null }
+        openRestore()
+        import()
         assertEquals(Tone.ERROR, model.messages.current?.tone)
         assertEquals(TestApps.string(R.string.backup_restore_stopped, 1, 2), messageText())
         assertEquals(DarkMode.DARK, record("example").profile.darkMode)
@@ -149,34 +171,79 @@ class BackupViewModelTest {
         assertEquals(BackendRef.SITE_WINDOW to icons, saved.backend to saved.icon?.icons)
         assertEquals("AQI=", saved.icon?.pictures?.get(IconOptions.CUSTOM_IMAGE))
 
-        val changed = SettingsBackup.write(listOf(saved.copy(rebuild = saved.rebuild.copy(allowCamera = true))))
-        shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(changed.toByteArray()) }
-        restoreBoth()
-        model.restore(rebuild = true)
-        await("the restore") { record("notes").profile.allowCamera }
+        model.messages.current?.let(model.messages::dismiss)
+        openRestore(saved.copy(rebuild = saved.rebuild.copy(allowCamera = true)))
+        import()
+        assertTrue(record("notes").profile.allowCamera)
         assertNull("there is nothing to build", record("notes").waiting)
     }
 
     /** R16.7: a file from anywhere can't have a window open the local network, as the edit page can't. */
     @Test
-    fun aWindowIsNotMovedToTheLocalNetwork() {
+    fun noWindowOpensTheLocalNetwork() {
+        app.container.siteWindowBackend.keepsSitesApart = { true }
         runBlocking { listOf(TestApps.example, TestApps.squoosh).forEach { app.container.store.save(TestApps.window(it), emptyMap()) } }
         fun moved(id: String, host: String) = AppBackup(id, rebuild = RebuildChanges(startUrl = "https://$host/", internalDomains = listOf(host)))
-        val text = SettingsBackup.write(listOf(moved("example", "192.168.1.1"), moved("squoosh", "elsewhere.invalid")))
-        shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(text.toByteArray()) }
-        model.open(restore = true, BackupOf.APPS)
-        model.picked(file)
-        await("the list") { model.steps.value.lastOrNull() is BackupStep.Apps }
-        assertEquals(listOf("squoosh"), (model.steps.value.last() as BackupStep.Apps).apps.map { it.appId })
+        val listed = openRestore(
+            moved("example", "192.168.1.1"),
+            moved("squoosh", "elsewhere.invalid"),
+            newApp("router", BackendRef.SITE_WINDOW, host = "192.168.1.1"),
+        )
+        assertEquals(listOf("squoosh" to BackupStep.Move("squoosh.example", "elsewhere.invalid")), listed.map { it.appId to it.move })
+    }
+
+    /** An app the file has and this device doesn't is added, as what made it, or in a window where nothing builds. No launcher is asked for a shortcut. */
+    @Test
+    fun anAppThatIsMissingIsAdded() {
+        app.container.siteWindowBackend.keepsSitesApart = { true }
+        val builds = app.container.backends.builder != null
+        val listed = openRestore(newApp("notes", BackendRef.SITE_WINDOW), newApp("chat", BackendRef.APK_BUILDER), AppBackup("example"), AppBackup("nowhere"))
+        assertEquals(listOf("example" to false, "chat" to true, "notes" to true), listed.map { it.appId to it.isNew })
+        import()
+        assertEquals(app.resources.getQuantityString(R.plurals.backup_restored, 3, 3), messageText())
+        val (notes, chat) = record("notes") to record("chat")
+        assertEquals(BackendRef.SITE_WINDOW to if (builds) BackendRef.APK_BUILDER else BackendRef.SITE_WINDOW, notes.backend to chat.backend)
+        assertEquals(listOf(false, builds), listOf(notes, chat).map { it.windowKey == null })
+        assertEquals("New notes" to mapOf("a" to "b"), notes.profile.name to notes.plugins)
+        assertEquals("a shortcut was asked for", emptyList<Any>(), app.getSystemService(ShortcutManager::class.java).pinnedShortcuts)
+    }
+
+    /** R16.4: what this device can't open isn't added, and the message says why. */
+    @Test
+    fun aWindowIsNotAddedWhereNoneOpens() {
+        app.container.siteWindowBackend.keepsSitesApart = { false }
+        assertEquals(listOf("example"), openRestore(newApp("notes", BackendRef.SITE_WINDOW), AppBackup("example")).map { it.appId })
+        import()
+        assertEquals("${app.resources.getQuantityString(R.plurals.backup_restored, 1, 1)}. ${TestApps.string(R.string.web_apps_unsupported)}", messageText())
+    }
+
+    /** With no list and nothing to build, only a new address is worth a question. */
+    @Test
+    fun oneAppAsksWhereThereIsSomethingToAsk() {
+        val builds = app.container.backends.builder != null
+        fun restore(startUrl: String?) {
+            val change = AppBackup("example", LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(startUrl = startUrl, internalDomains = listOf("example.example", "moved.invalid")))
+            shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(SettingsBackup.write(listOf(change)).toByteArray()) }
+            model.start(appId = "example")
+            model.choose(restore = true)
+            model.chooseWhich(BackupOf.THIS_APP)
+            model.picked(file)
+            await("the end") { model.messages.current != null || model.steps.value.lastOrNull() is BackupStep.Restore }
+        }
+        restore("https://moved.invalid/")
+        val step = model.steps.value.last() as BackupStep.Restore
+        assertEquals(builds to BackupStep.Move("example.example", "moved.invalid"), step.builds to step.app?.move)
+        restore("https://example.example/start")
+        assertEquals(builds, model.steps.value.lastOrNull() is BackupStep.Restore)
+        if (!builds) assertEquals(DarkMode.DARK, record("example").profile.darkMode)
     }
 
     @Test
     fun anAppThatCantBeReadIsLeftOutAndCounted() {
         val text = backup.decodeToString().replaceFirst("\"dark\"", "{}")
         shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(text.toByteArray()) }
-        restoreBoth()
-        model.restore(rebuild = false)
-        await("the message") { model.messages.current != null }
+        openRestore()
+        import()
         val count = { text: Int -> app.resources.getQuantityString(text, 1, 1) }
         assertEquals("${count(R.plurals.backup_restored)}. ${count(R.plurals.backup_unread)}", messageText())
         assertEquals(DarkMode.LIGHT to DarkMode.DARK, record("example").profile.darkMode to record("squoosh").profile.darkMode)
@@ -190,7 +257,58 @@ class BackupViewModelTest {
         restoreBoth()
         model.restore(rebuild = true)
         await("the question") { model.steps.value.last() is BackupStep.Rebuild }
-        assertEquals(BackupStep.Rebuild(count = 1, needFix = 1, asks = true), model.steps.value.last())
+        assertEquals(BackupStep.Rebuild(count = 1, installs = 0, needFix = 1, asks = true), model.steps.value.last())
+    }
+
+    /** R11.14: another Shrimpl's app has to be migrated first, which isn't what Fix does. */
+    @Test
+    @Category(NeedsBuilder::class)
+    fun appsOfAnotherShrimplAreLeftOutOfTheRebuild() {
+        TestApps.sign(TestApps.example, TestApps.squoosh)
+        TestApps.installApk(TestApps.example.profile, number = 1, builder = "com.valghora.shrimpl.play")
+        restoreBoth()
+        model.restore(rebuild = true)
+        await("the question") { model.steps.value.last() is BackupStep.Rebuild }
+        assertEquals(BackupStep.Rebuild(count = 1, installs = 0, needFix = 0, asks = true, needMigrate = 1), model.steps.value.last())
+    }
+
+    /** R11.12: one that is in the list and not installed can open another site after the restore, too. */
+    @Test
+    @Category(NeedsBuilder::class)
+    fun anAppThatIsntInstalledSaysItsNewAddress() {
+        shadowOf(app.packageManager).deletePackage(TestApps.squoosh.packageName)
+        val moved = AppBackup("squoosh", rebuild = RebuildChanges(startUrl = "https://moved.invalid/login", internalDomains = listOf("moved.invalid")))
+        val apps = openRestore(moved, newApp("notes", BackendRef.APK_BUILDER))
+        assertEquals(
+            setOf(Triple("squoosh", BackupStep.Move("squoosh.example", "moved.invalid"), "moved.invalid"), Triple("notes", null, "notes.invalid")),
+            apps.map { Triple(it.appId, it.move, it.site) }.toSet(),
+        )
+    }
+
+    /** A new app has to be installed, which Import leaves to My Apps and Rebuild asks about. */
+    @Test
+    @Category(NeedsBuilder::class)
+    fun aRebuildInstallsWhatIsMissing() {
+        TestApps.sign(TestApps.example)
+        openRestore(AppBackup("example", rebuild = RebuildChanges(allowCamera = true)), newApp("chat", BackendRef.APK_BUILDER), newApp("notes", BackendRef.SITE_WINDOW))
+        next()
+        model.restore(rebuild = true)
+        await("the question") { model.steps.value.last() is BackupStep.Rebuild }
+        assertEquals(BackupStep.Rebuild(count = 1, installs = 1, needFix = 0, asks = true), model.steps.value.last())
+    }
+
+    /** R11.6: an installed app that isn't in the list, as after Shrimpl's data was cleared, is itself again and not a new one. */
+    @Test
+    @Category(NeedsBuilder::class)
+    fun anInstalledAppThatIsntListedIsRecovered() {
+        TestApps.sign(TestApps.example)
+        val chat = TestApps.example.profile.copy(name = "Chat", appId = "chat")
+        TestApps.installApk(chat, number = 7)
+        val listed = openRestore(AppBackup("chat", LiveChanges(darkMode = DarkMode.DARK)))
+        assertEquals(listOf("chat" to false), listed.map { it.appId to it.isNew })
+        import()
+        assertEquals(7 to DarkMode.DARK, record("chat").let { it.buildNumber to it.profile.darkMode })
+        assertTrue("its key isn't Shrimpl's", record("chat").unverified)
     }
 
     @Test
@@ -265,7 +383,7 @@ class BackupViewModelTest {
         await("the same steps") { restored.steps.value.isNotEmpty() }
         fun said(steps: List<BackupStep>) = steps.map { if (it is BackupStep.Apps) it.apps.map(BackupStep.App::appId) to it.selected else it }
         assertEquals(said(model.steps.value), said(restored.steps.value))
-        assertEquals(BackupStep.Rebuild(count = 1, needFix = 0, asks = true), restored.steps.value.last())
+        assertEquals(BackupStep.Rebuild(count = 1, installs = 0, needFix = 0, asks = true), restored.steps.value.last())
         assertTrue(restored.back())
         await("one step back") { restored.steps.value.last() is BackupStep.Restore }
     }

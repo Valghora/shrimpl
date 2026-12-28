@@ -92,7 +92,7 @@ class InterruptedBuildsTest {
     @Test
     fun theBackupQuestionOpensSettings() = FakeKeystore.use {
         interrupted()
-        TestApps.installBuild(WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "", now = 0), 1)
+        TestApps.installBuild(WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "", now = 0, backend = BackendRef.APK_BUILDER), 1)
         open {
             await("the question") { shown(R.string.backup_prompt_title) }
             assertTrue("nothing went wrong", !shown(R.string.build_title_failed))
