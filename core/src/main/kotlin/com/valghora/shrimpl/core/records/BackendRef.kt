@@ -8,12 +8,15 @@ import kotlinx.serialization.Serializable
 data class BackendRef(val kind: Kind, val id: String) {
     @Serializable
     enum class Kind {
-        /** A plugin whose code is part of Shrimpl. */
+        /** One whose code is part of Shrimpl. */
         @SerialName("included") INCLUDED,
     }
 
     companion object {
         /** The APK builder in Shrimpl, which made every app whose record names no backend. */
         val APK_BUILDER = BackendRef(Kind.INCLUDED, "apk-builder")
+
+        /** Shrimpl itself, which opens a site in a window of its own with nothing installed (R16.1). */
+        val SITE_WINDOW = BackendRef(Kind.INCLUDED, "site-window")
     }
 }

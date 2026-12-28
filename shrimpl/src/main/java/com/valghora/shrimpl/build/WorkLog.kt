@@ -184,7 +184,7 @@ class WorkLog(
      * The oldest run which ended before the user closed its end, with what came of each
      * app; null when there is none. It is followed from now on, until [finish], or until [screen] has ended without that. An
      * install that waits for the user is given up first, which can take a moment, and an app whose install goes on
-     * ([com.valghora.shrimpl.backend.Backend.giveUp]) is still being built.
+     * ([com.valghora.shrimpl.backend.BuildingBackend.giveUp]) is still being built.
      */
     suspend fun interrupted(screen: Job): SavedWork? {
         while (true) {
@@ -236,7 +236,7 @@ class WorkLog(
 
     /** Whether [app], whose build was stopped, is being installed all the same; what waits for the user is given up. */
     private suspend fun goesOn(app: SavedApp): Boolean = withContext(Dispatchers.IO) {
-        val goesOn = app.build?.let { backends.of(it.backend).giveUp(app) } == true
+        val goesOn = app.build?.let { backends.builder(it.backend).giveUp(app) } == true
         // R11.7: an uninstall the user has just agreed to takes a moment.
         if (app.removeFirst) withTimeoutOrNull(UNINSTALL_MS) { while (InstalledApps.isInstalled(context, app.packageName)) delay(CHECK_MS) }
         goesOn

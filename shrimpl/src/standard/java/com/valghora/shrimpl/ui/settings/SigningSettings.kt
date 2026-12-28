@@ -195,7 +195,7 @@ private const val PKCS12_TYPE = "application/x-pkcs12"
 
 /** The signing key and its backup, as Settings shows them (docs/SHRIMPL_SPEC.md R5.2); [messages] says what came of exporting or importing it. */
 class SigningKeyViewModel(private val container: AppContainer, val messages: MessageState = MessageState()) : ViewModel() {
-    private val key = container.backends.included.key
+    private val key = requireNotNull(container.backends.builder).key
 
     private val _fingerprint = MutableStateFlow<String?>(null)
 

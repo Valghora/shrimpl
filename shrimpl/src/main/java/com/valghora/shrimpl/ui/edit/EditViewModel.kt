@@ -3,8 +3,7 @@ package com.valghora.shrimpl.ui.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.core.backend.RemoveResult
-import com.valghora.shrimpl.backend.SigningKeyCheck
-import com.valghora.shrimpl.backend.Backend
+import com.valghora.shrimpl.backend.BuildingBackend
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.BuildOrder
@@ -125,8 +124,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         viewModelScope.launch {
             val (found, otherKey) = withContext(Dispatchers.IO) {
                 val found = container.isInstalled(record.packageName)
-                val key = if (found) container.backends.of(record).key.check() else SigningKeyCheck.Unknown
-                found to (key is SigningKeyCheck.Read && signedWithOtherKey(record, key.fingerprint))
+                found to (found && signedWithOtherKey(record, container.backends.of(record).key?.check()))
             }
             _installed.value = found
             _otherKey.value = otherKey
@@ -242,11 +240,11 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
      * removes it from the list and leaves the page ([onRemoved]). A cancelled or failed uninstall keeps it.
      * Once gone, the app is no longer signed with another key, so its state is Reinstall, not Fix (R11.7).
      */
-    fun uninstall(keep: Boolean, onRemoved: () -> Unit, backend: Backend? = null) {
+    fun uninstall(keep: Boolean, onRemoved: () -> Unit, backend: BuildingBackend? = null) {
         val record = _record.value ?: return
         messages.clearError()
         viewModelScope.launch {
-            when (val result = (backend ?: container.backends.of(record)).remove(record.packageName)) {
+            when (val result = (backend ?: container.backends.builder(record.backend)).remove(record.packageName)) {
                 RemoveResult.Removed -> if (keep) {
                     _installed.value = false
                     _otherKey.value = false

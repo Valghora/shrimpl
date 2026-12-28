@@ -56,7 +56,7 @@ class PlayBuildTest {
 
     @Test
     fun noBuilderInstallerOrUpdater() {
-        assertFalse(app.container.backends.hasIncluded)
+        assertNull(app.container.backends.builder)
         assertEquals(emptyList<InstallMethod>(), app.container.installMethods.methods)
         assertNull(app.container.updates)
         for (name in listOf(

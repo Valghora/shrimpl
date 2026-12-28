@@ -5,6 +5,7 @@ import android.os.Looper
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.build.SigningKeys
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.data.FakeKeystore
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.TestApps.string
@@ -63,11 +64,11 @@ class SigningKeyViewModelTest {
      */
     @Test
     fun theKeyStaysWhereEarlierVersionsKeepIt() = FakeKeystore.use {
-        val fingerprint = app.container.backends.included.signerForBuild()
+        val fingerprint = app.container.backends.builder!!.signerForBuild()
         val dir = File(app.noBackupFilesDir, "signing")
         assertEquals(setOf("shrimpl.p12", "shrimpl.p12.password"), dir.list().orEmpty().toSet())
         assertEquals(listOf("shrimpl-signing-key-password"), KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.aliases().toList())
-        assertEquals("read again", fingerprint, AppContainer(app).currentKeyFingerprint())
+        assertEquals("read again", fingerprint, AppContainer(app).keyFingerprint(BackendRef.APK_BUILDER))
     }
 
     @Test

@@ -14,7 +14,7 @@ import org.robolectric.Shadows.shadowOf
 // What tests do with the APK builder and its signing key, which only the standard build has (docs/SHRIMPL_SPEC.md R12.8).
 
 /** The APK builder of [app]'s container. */
-internal val TestApps.builder: ApkBuilder get() = (app.container.backends.included as ApkBackend).builder
+internal val TestApps.builder: ApkBuilder get() = (app.container.backends.builder as ApkBackend).builder
 
 /** Gives Shrimpl a signing key, and [records] the same one, so they can be updated rather than only fixed (R5.1, R11.7). */
 internal fun TestApps.sign(vararg records: WebAppRecord) {

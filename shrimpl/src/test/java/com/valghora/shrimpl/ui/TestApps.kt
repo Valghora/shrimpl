@@ -118,7 +118,7 @@ internal object TestApps {
     }
 
     private fun ComposeTestRule.awaitExample(fix: SemanticsMatcher) {
-        val installed = if (app.container.backends.hasIncluded) fix else hasText("Example")
+        val installed = if (app.container.backends.builder != null) fix else hasText("Example")
         waitUntil(LOAD_TIMEOUT_MS) { onAllNodes(installed).fetchSemanticsNodes().isNotEmpty() }
     }
 

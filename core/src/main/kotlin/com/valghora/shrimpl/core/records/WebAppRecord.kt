@@ -152,6 +152,11 @@ data class WebAppRecord(
     val waiting: RebuildChanges? = null,
     /** What made the app and builds it again (R4.6); records from before there was a choice name none. */
     val backend: BackendRef = BackendRef.APK_BUILDER,
+    /**
+     * For an app in Shrimpl's own window (R16.2): the random name its data is kept under, never used for another app, so
+     * that one made later with the same [appId] doesn't find it. Null for an installed app.
+     */
+    val windowKey: String? = null,
 ) {
     val appId: String get() = profile.appId
     val packageName: String get() = WebAppApk.packageNameFor(profile.appId)

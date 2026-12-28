@@ -8,7 +8,6 @@ import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.valghora.shrimpl.backend.SigningKeyCheck
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.BuildOrder
@@ -279,8 +278,8 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
 
     /** Those of [records] signed with another key; none while the key can't be read (R5.2). Off the main thread. */
     private fun signedWithOtherKey(records: List<WebAppRecord>): Set<String> {
-        val key = container.backends.included.key.check() as? SigningKeyCheck.Read ?: return emptySet()
-        return records.filter { signedWithOtherKey(it, key.fingerprint) }.mapTo(mutableSetOf()) { it.appId }
+        val keys = container.backends.keys()
+        return records.filter { signedWithOtherKey(it, keys[it.backend]) }.mapTo(mutableSetOf()) { it.appId }
     }
 
     fun select(appIds: Set<String>) {

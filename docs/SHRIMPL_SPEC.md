@@ -687,10 +687,12 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
 - R4.5 The minimum, target and compile SDK are named in one place, `gradle/libs.versions.toml`, which every
   Android module reads, so they always change together.
   *Outside code:* `gradle/libs.versions.toml`; checked by `scripts/check_rules.sh`.
-- R4.6 What makes and installs web apps is a backend. The APK builder (`:apk-builder`) is the one there is,
-  included in the standard build (R12.8).
-  - Shrimpl's pages, and its records, know only the `Backend` interface: it does a piece of work for one or
-    several apps and says how each goes, uninstalls an app, and holds the signing key (R5). Shrimpl draws the
+- R4.6 A backend is a way to have web apps. The APK builder (`:apk-builder`), included in the standard build
+  (R12.8), makes installed apps; Shrimpl's own windows (R16) are another.
+  - Shrimpl's pages, and its records, know only the `Backend` interface: it opens an app, says which settings its apps
+    can have and whether one has an update (R11.4), and holds the key it signs with (R5), if it signs. One that makes
+    installed apps (`BuildingBackend`) also does a piece of work for one or several apps and says how each goes, and
+    uninstalls an app. Shrimpl draws the
     icons, keeps the records and works out from the device what is installed. Settings chooses among the install
     methods (R6.2) through `InstallMethods`. Outside the standard build's packages `backend`, `store`, `install` and
     `update`, nothing in Shrimpl names a class of the builder's, or a class or member of Shrimpl's that leads to
@@ -1374,6 +1376,17 @@ T6.19, T6.22); no app downloads a list, and no APK carries one.
   read-only file, only of a list its settings use. Lists go by file, since a `call` answer is capped near 1 MB.
   Each app talks only to the Shrimpl that built it (docs/TEMPLATE_SPEC.md T5.9): the build adds this
   Shrimpl's package name and signing certificate digest as `assets/shrimpl/builder.json`.
+
+## R16 Web apps in Shrimpl's own windows
+
+A web app needn't be installed: Shrimpl can open its site in a window of its own. The app's pages call such an app a "web
+app" and an installed one a "native app".
+
+- R16.1 The backend of these apps is Shrimpl itself (R4.6): it builds, signs and installs nothing, so they never need Fix,
+  Reinstall, Update or Rebuild (R2.2).
+- R16.2 Each app has a random key, made with it and kept in its record (R11.1), that names everything the app keeps: its
+  WebView profile, files, cache and notification channels. A key is never used again, so an app made later with the same name
+  finds nothing of an earlier one.
 
 ## Known limitations
 

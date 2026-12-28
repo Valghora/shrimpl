@@ -4,9 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.core.backend.RemoveResult
 import com.valghora.shrimpl.backend.SigningKeyCheck
-import com.valghora.shrimpl.backend.Backend
+import com.valghora.shrimpl.backend.BuildingBackend
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.build.BuildOrder
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.core.testing.TestTag
 import com.valghora.shrimpl.core.update.Release
@@ -51,8 +52,6 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /** What Android said about the apps, read again whenever the screen resumes (R2.2). */
     private val look = MutableStateFlow(Look())
 
-    val templateVersion: Int get() = container.backends.included.templateVersion
-
     /** What tapping an app does (R2.5). */
     val clickAction: StateFlow<ClickAction> = container.settings.clickAction
     val layout: StateFlow<HomeLayout> = container.settings.homeLayout
@@ -67,14 +66,14 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     val build = BuildController(container, viewModelScope)
 
-    private val _signingKey = MutableStateFlow<SigningKeyCheck>(SigningKeyCheck.Unknown)
+    private val _keys = MutableStateFlow<Map<BackendRef, SigningKeyCheck>>(emptyMap())
 
-    /** Shrimpl's current signing key, once read; apps signed with another one can't be updated (R11.6). */
-    val signingKey: StateFlow<SigningKeyCheck> = _signingKey.asStateFlow()
+    /** The current signing key of each backend that has one, once read; apps signed with another one can't be updated (R11.6). */
+    val keys: StateFlow<Map<BackendRef, SigningKeyCheck>> = _keys.asStateFlow()
 
     init {
         // R11.6: after a reinstall, list the web apps the previous install built; a build that makes none has none to list.
-        if (container.backends.hasIncluded) viewModelScope.launch { container.recovery.runOnce() }
+        if (container.backends.builder != null) viewModelScope.launch { container.recovery.runOnce() }
     }
 
     /** The refresh running now; a new one replaces it, so an older one can't publish after it. */
@@ -89,12 +88,12 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         refreshJob = viewModelScope.launch {
             val previous = look.value.installed
             look.value = withContext(Dispatchers.IO) {
-                val packages = records.value.mapTo(mutableSetOf()) { it.packageName }
+                val packages = records.value.filter { container.backends.installs(it.backend) }.mapTo(mutableSetOf()) { it.packageName }
                 Look(packages, packages.mapNotNull { container.installedApp(it, previous[it]) }.associateBy { it.packageName })
             }
             // A damaged key leaves the check Unknown rather than crashing Home on every launch, so
             // Settings stays reachable to restore a backup (R5.2).
-            _signingKey.value = withContext(Dispatchers.IO) { container.backends.included.key.check() }
+            _keys.value = withContext(Dispatchers.IO) { container.backends.keys() }
         }
     }
 
@@ -102,14 +101,17 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      * What Home shows of its apps, worked out once each time the records, what's installed or the
      * signing key change, not on each recomposition.
      */
-    val apps: StateFlow<HomeApps> = combine(records, look, _signingKey, ::homeApps)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, homeApps(records.value, look.value, _signingKey.value))
+    val apps: StateFlow<HomeApps> = combine(records, look, _keys, ::homeApps)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, homeApps(records.value, look.value, _keys.value))
 
     // R13: test tags are applied here, once; everything Home shows sees the states they name.
-    private fun homeApps(records: List<WebAppRecord>, look: Look, key: SigningKeyCheck): HomeApps {
+    private fun homeApps(records: List<WebAppRecord>, look: Look, keys: Map<BackendRef, SigningKeyCheck>): HomeApps {
         val installed = shownInstalled(records, look.installed)
-        val otherKey = otherKey(records, installed, key)
-        val states = records.associate { it.appId to AppState.of(it.appId in otherKey, it.packageName in installed, updateAvailable(it), waiting = it.waiting != null) }
+        val windows = records.filterNot { container.backends.installs(it.backend) }.mapTo(mutableSetOf()) { it.appId }
+        val otherKey = otherKey(records - windows, installed, keys)
+        val states = records.associate {
+            it.appId to AppState.of(it.appId in otherKey, it.appId in windows || it.packageName in installed, updateAvailable(it), waiting = it.waiting != null)
+        }
         return HomeApps(
             records = records,
             installed = installed,
@@ -117,6 +119,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             states = states,
             outdated = records.filter { states[it.appId] == AppState.UPDATE },
             looked = look.packages,
+            windows = windows,
         )
     }
 
@@ -125,12 +128,10 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      * is read, R11.7): they can't be updated, only uninstalled and rebuilt. An app that isn't installed
      * is left out, since any build installs fresh with the current key.
      */
-    private fun otherKey(records: List<WebAppRecord>, installed: Map<String, InstalledApp>, key: SigningKeyCheck): Set<String> {
-        if (key !is SigningKeyCheck.Read) {
-            return records.filter { TestTag.CERT in TestMode.tags(it.profile.name) && it.packageName in installed }.mapTo(mutableSetOf()) { it.appId }
-        }
-        return records.filter { it.packageName in installed && signedWithOtherKey(it, key.fingerprint) }.mapTo(mutableSetOf()) { it.appId }
-    }
+    private fun otherKey(records: List<WebAppRecord>, installed: Map<String, InstalledApp>, keys: Map<BackendRef, SigningKeyCheck>): Set<String> =
+        records.filter { it.packageName in installed && signedWithOtherKey(it, keys[it.backend]) }.mapTo(mutableSetOf()) { it.appId }
+
+    private operator fun List<WebAppRecord>.minus(appIds: Set<String>) = filterNot { it.appId in appIds }
 
     /** The installed apps as the list shows them (R13); apps tagged missing count as not installed. */
     private fun shownInstalled(records: List<WebAppRecord>, installed: Map<String, InstalledApp>): Map<String, InstalledApp> {
@@ -140,7 +141,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Built with an older template than the bundled one (R11.4), or tagged update (R13). */
     private fun updateAvailable(record: WebAppRecord): Boolean =
-        record.updateAvailable(templateVersion) || TestTag.UPDATE in TestMode.tags(record.profile.name)
+        container.backends.of(record).hasUpdate(record) || TestTag.UPDATE in TestMode.tags(record.profile.name)
 
     /** Fix and Fix all (R11.7): uninstalls [records], then rebuilds them signed with the current key. */
     fun fix(records: List<WebAppRecord>) {
@@ -178,7 +179,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      * Uninstalls the web app (R2.2) with [backend], the one that made it, and, unless the
      * user chose to [keep] it, removes it from the list. A cancelled or failed uninstall keeps it.
      */
-    fun uninstall(record: WebAppRecord, keep: Boolean, backend: Backend = container.backends.of(record)) {
+    fun uninstall(record: WebAppRecord, keep: Boolean, backend: BuildingBackend = container.backends.builder(record.backend)) {
         messages.clearError()
         viewModelScope.launch {
             when (val result = backend.remove(record.packageName)) {
@@ -197,7 +198,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
  * Home's apps and what each needs (R2.2, R11.7). [installed] holds the installed apps by package name,
  * as the list shows them; [otherKey] the ids of installed apps signed with another key; [states] each
  * app's [AppState] by id; [outdated] the installed apps a newer bundled template can update (R11.4). Whether
- * an app is installed is known only for the package names in [looked].
+ * an app is installed is known only for the package names in [looked]. [windows] are the ids of the apps with nothing to
+ * install (R16).
  */
 data class HomeApps(
     val records: List<WebAppRecord> = emptyList(),
@@ -206,7 +208,11 @@ data class HomeApps(
     val states: Map<String, AppState> = emptyMap(),
     val outdated: List<WebAppRecord> = emptyList(),
     val looked: Set<String> = emptySet(),
+    val windows: Set<String> = emptySet(),
 ) {
+    /** Whether [record]'s app can be opened now, as far as is known. */
+    fun isThere(record: WebAppRecord) = record.appId in windows || record.packageName in installed
+
     /** The apps Fix all fixes (R11.7). */
     val toFix: List<WebAppRecord> = records.filter { it.appId in otherKey }
 
@@ -215,15 +221,16 @@ data class HomeApps(
      * such as one just created or recovered after a reinstall (R11.6), is in neither, rather than among the ones that
      * aren't installed.
      */
-    val byInstalled: Pair<List<WebAppRecord>, List<WebAppRecord>> = records.filter { it.packageName in looked }.partition { it.packageName in installed }
+    val byInstalled: Pair<List<WebAppRecord>, List<WebAppRecord>> =
+        records.filter { it.appId in windows || it.packageName in looked }.partition(::isThere)
 }
 
 /** The [packages] Android was asked about, and the [installed] ones among them by package name. */
 private data class Look(val packages: Set<String> = emptySet(), val installed: Map<String, InstalledApp> = emptyMap())
 
 /**
- * [record] was last signed with a key other than [current], Shrimpl's key's fingerprint (R11.7); R13:
- * an app tagged cert behaves as if it were. Whether it is installed is the caller's to check.
+ * [record] was last signed with a key other than [current], its backend's (R11.7), which isn't known while that key isn't
+ * read; R13: an app tagged cert behaves as if it were. Whether it is installed is the caller's to check.
  */
-fun signedWithOtherKey(record: WebAppRecord, current: String?): Boolean =
-    record.signerFingerprint != current || TestTag.CERT in TestMode.tags(record.profile.name)
+fun signedWithOtherKey(record: WebAppRecord, current: SigningKeyCheck?): Boolean =
+    current is SigningKeyCheck.Read && record.signerFingerprint != current.fingerprint || TestTag.CERT in TestMode.tags(record.profile.name)

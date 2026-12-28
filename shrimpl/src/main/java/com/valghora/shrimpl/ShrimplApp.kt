@@ -9,9 +9,10 @@ import android.content.pm.PackageManager
 import androidx.work.Configuration
 import com.valghora.shrimpl.backend.Backends
 import com.valghora.shrimpl.backend.InstallMethods
-import com.valghora.shrimpl.backend.KeyUnreadableException
+import com.valghora.shrimpl.backend.SigningKeyCheck
 import com.valghora.shrimpl.build.WorkLog
 import com.valghora.shrimpl.core.apk.WebAppApk
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.update.UpdateFrequency
 import com.valghora.shrimpl.data.AppScreens
 import com.valghora.shrimpl.data.AppSettings
@@ -62,20 +63,16 @@ class AppContainer(context: Context) {
     val store = WebAppStore(context)
     private val parts = Store.parts(context, settings)
     val installMethods: InstallMethods = parts.installMethods
-    val backends = Backends(parts.included) { appContext.getString(R.string.backend_missing) }
+    val backends = Backends(parts.builder) { appContext.getString(R.string.backend_missing) }
     val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup)
     val discovery = SiteDiscovery(context, Store.brands, Store.searchesLocalNetwork)
-    val recovery = WebAppRecovery(context, store, settings, ::currentKeyFingerprint)
+    val recovery = WebAppRecovery(context, store, settings) { keyFingerprint(BackendRef.APK_BUILDER) }
 
     /**
-     * Shrimpl's signing key's fingerprint; null when it has none yet or can't read it (R5.1). Slow
+     * The fingerprint of the key that the backend [of] signs with; null when it has none yet or can't read it (R5.1). Slow
      * the first time: call off the main thread.
      */
-    fun currentKeyFingerprint(): String? = try {
-        backends.included.key.fingerprint()
-    } catch (_: KeyUnreadableException) {
-        null
-    }
+    fun keyFingerprint(of: BackendRef): String? = (backends.of(of).key?.check() as? SigningKeyCheck.Read)?.fingerprint
 
     /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8). */
     val updates: SelfUpdates? = parts.updates

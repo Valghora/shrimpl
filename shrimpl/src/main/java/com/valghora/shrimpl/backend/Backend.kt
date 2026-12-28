@@ -1,5 +1,7 @@
 package com.valghora.shrimpl.backend
 
+import android.content.Context
+import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.backend.AppResult
 import com.valghora.shrimpl.core.backend.BackendWork
 import com.valghora.shrimpl.core.backend.MIN_KEY_PASSWORD
@@ -8,22 +10,45 @@ import com.valghora.shrimpl.core.backend.SavedApp
 import com.valghora.shrimpl.core.backend.WorkObserver
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.WebAppRecord
+import com.valghora.shrimpl.data.InstalledApps
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+
+/**
+ * A way to have web apps (docs/SHRIMPL_SPEC.md R4.6): installed ones, which a [BuildingBackend] makes, or a window of
+ * Shrimpl's own (R16). It opens its apps and says what they can do, so that Shrimpl's screens don't have to know how
+ * they work.
+ */
+interface Backend {
+    val ref: BackendRef
+
+    /** Whether its apps can have [option]; the pages turn one off that they can't (R3.3). */
+    fun supports(option: AppOption): Boolean = true
+
+    /** Whether [record]'s app was made by an older version of what makes it now, so that it has an update (R11.4). */
+    fun hasUpdate(record: WebAppRecord): Boolean
+
+    /** The key it signs its apps with, which the user can export and import (R5.2); null for one that signs nothing. */
+    val key: BackendKey?
+
+    /** Opens the app of [record] from the screen [context]; false when it isn't there. */
+    fun open(context: Context, record: WebAppRecord): Boolean
+}
 
 /**
  * What makes and installs web apps (docs/SHRIMPL_SPEC.md R4.6): a plugin, or the one included in Shrimpl, which its
  * screens can't tell apart. Shrimpl keeps the records, draws the icons and looks on the device for what is installed;
  * a backend does the work and says how it goes.
  */
-interface Backend {
-    val ref: BackendRef
-
+interface BuildingBackend : Backend {
     /** The version of the template it builds from; an app built from an older one has an update (R11.4). */
     val templateVersion: Int
 
-    /** The key it signs with, which the user can export and import (R5.2). */
-    val key: BackendKey
+    override val key: BackendKey
+
+    override fun hasUpdate(record: WebAppRecord) = record.updateAvailable(templateVersion)
+
+    override fun open(context: Context, record: WebAppRecord) = InstalledApps.open(context, record.packageName)
 
     /** Whether Android asks the user to confirm an install or uninstall of the work [workId] now (R6.5). */
     fun asking(workId: String): Flow<Boolean>
@@ -66,7 +91,7 @@ interface Backend {
     suspend fun goOn(workId: String, app: SavedApp): AppResult?
 }
 
-/** The signing key of a [Backend] (docs/SHRIMPL_SPEC.md R5). All calls can be slow: off the main thread. */
+/** The signing key of a [BuildingBackend] (docs/SHRIMPL_SPEC.md R5). All calls can be slow: off the main thread. */
 interface BackendKey {
     /** Its certificate's SHA-256, or null while there is no key. Throws [KeyUnreadableException] when it is damaged. */
     fun fingerprint(): String?
@@ -103,27 +128,38 @@ sealed interface SigningKeyCheck {
     data class Read(val fingerprint: String?) : SigningKeyCheck
 }
 
-/** The backends there are, and which one a web app belongs to (docs/SHRIMPL_SPEC.md R4.6). */
-class Backends(included: Backend?, private val missing: () -> String) {
-    /** Whether this build of Shrimpl has the APK builder (R12.8). */
-    val hasIncluded = included != null
+/**
+ * The backends there are (docs/SHRIMPL_SPEC.md R4.6): the one that builds apps, if this Shrimpl has one (R12.8), and which
+ * one each web app belongs to.
+ */
+class Backends(builder: BuildingBackend?, private val missing: () -> String) {
+    /** Every backend, in the order the pages offer them. */
+    val all: List<Backend> = listOfNotNull(builder)
 
-    /** The APK builder in Shrimpl, which also makes every new app. */
-    val included: Backend = included ?: MissingBackend(BackendRef.APK_BUILDER, missing)
-    private val byRef = listOfNotNull(included).associateBy { it.ref }
+    /** What builds new apps, or null in a Shrimpl that builds none. */
+    val builder: BuildingBackend? = builder
 
-    /** The one that made [record]'s app, and builds it again. */
+    /** The one [record]'s app belongs to. */
     fun of(record: WebAppRecord): Backend = of(record.backend)
 
     /** The backend [ref], or, when this Shrimpl doesn't have it, one that fails every piece of work with [missing]'s text. */
-    fun of(ref: BackendRef): Backend = byRef[ref] ?: MissingBackend(ref, missing)
+    fun of(ref: BackendRef): Backend = all.firstOrNull { it.ref == ref } ?: MissingBackend(ref, missing)
+
+    /** What builds the apps of [ref] again, or [of]'s stand-in for one that isn't there or builds nothing. */
+    fun builder(ref: BackendRef): BuildingBackend = of(ref) as? BuildingBackend ?: MissingBackend(ref, missing)
+
+    /** Whether the apps of [ref] are installed on the device, rather than windows of Shrimpl's. */
+    fun installs(ref: BackendRef): Boolean = of(ref) is BuildingBackend
+
+    /** What is known of the key of each backend that has one. Slow: off the main thread. */
+    fun keys(): Map<BackendRef, SigningKeyCheck> = all.mapNotNull { backend -> backend.key?.let { backend.ref to it.check() } }.toMap()
 }
 
 /**
  * Stands in for a backend this Shrimpl doesn't have, such as the APK builder's in a store's build without it (R12.8): its
  * apps have no update or Fix, and work asked of it ends with [why].
  */
-private data class MissingBackend(override val ref: BackendRef, private val why: () -> String) : Backend {
+private data class MissingBackend(override val ref: BackendRef, private val why: () -> String) : BuildingBackend {
     override val templateVersion = 0
 
     override val key = object : BackendKey {

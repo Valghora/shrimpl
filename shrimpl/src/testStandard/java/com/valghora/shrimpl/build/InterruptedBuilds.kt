@@ -8,7 +8,7 @@ import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.apkbuilder.InstallStatusReceiver
 import com.valghora.shrimpl.backend.ApkBackend
-import com.valghora.shrimpl.backend.Backend
+import com.valghora.shrimpl.backend.BuildingBackend
 import com.valghora.shrimpl.core.backend.BackendWork
 import com.valghora.shrimpl.core.backend.WorkObserver
 import com.valghora.shrimpl.core.records.IconOptions
@@ -49,7 +49,7 @@ abstract class InterruptedBuilds {
     protected val packages get() = shadowOf(app.packageManager)
 
     /** Shrimpl's backend, which does [steps] and then nothing any more. */
-    protected class Ending(real: Backend, private val cancels: Boolean = false, private val steps: suspend (WorkObserver) -> Unit) : Backend by real {
+    protected class Ending(real: BuildingBackend, private val cancels: Boolean = false, private val steps: suspend (WorkObserver) -> Unit) : BuildingBackend by real {
         val ended = CompletableDeferred<Unit>()
 
         override fun cancel(workId: String) = cancels
@@ -68,7 +68,7 @@ abstract class InterruptedBuilds {
 
     /** Shrimpl's process ends once the builds of [orders] have come as far as [steps]. */
     protected fun ends(orders: List<BuildOrder>, fix: Boolean = false, steps: suspend (WorkObserver) -> Unit) {
-        val backend = Ending(app.container.backends.included, steps = steps)
+        val backend = Ending(app.container.backends.builder!!, steps = steps)
         val build = controller(app.container)
         if (fix) build.startFix(orders, backend) else build.startAll(orders, backend)
         runBlocking { withTimeout(LIMIT_MS) { backend.ended.await() } }
@@ -163,7 +163,7 @@ abstract class InterruptedBuilds {
 
     /** Waits until [container]'s process waits for the install of the build that is written down, and so hears how it ends. */
     protected fun followed(container: AppContainer) = settle("the install to be waited for") {
-        (container.backends.included as ApkBackend).builder.session.isUnderway(files().single())
+        (container.backends.builder as ApkBackend).builder.session.isUnderway(files().single())
     }
 
     protected fun keystore(test: () -> Unit) = TestApps.withKey {

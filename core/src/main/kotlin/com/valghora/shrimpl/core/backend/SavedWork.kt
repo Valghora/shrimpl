@@ -117,5 +117,7 @@ data class SavedBuild(
         val known = before ?: return WebAppRecord.create(profile, icons, templateVersion, signerFingerprint, now, siteColors, buildNumber, backend)
         // Removed from the list during the build, it is installed all the same, so it is listed again.
         return (listed ?: known).installed(profile, icons, buildNumber, templateVersion, signerFingerprint, now, known)
+            // R2.3: it can have been a window of Shrimpl's until now.
+            .copy(backend = backend, windowKey = null)
     }
 }

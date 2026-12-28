@@ -93,7 +93,7 @@ class SavedBuildsTest : InterruptedBuilds() {
     /** R6.5: a process that ends before Android's last word on a cancelled install makes no failure of it. */
     @Test
     fun aBuildThatIsBeingCancelledDoesntComeBack() = keystore {
-        val ending = Ending(app.container.backends.included, cancels = true) { it.next(0) }
+        val ending = Ending(app.container.backends.builder!!, cancels = true) { it.next(0) }
         val build = controller(app.container)
         build.start(BuildOrder.create(new), ending)
         runBlocking { withTimeout(LIMIT_MS) { ending.ended.await() } }
