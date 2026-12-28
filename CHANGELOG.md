@@ -12,6 +12,7 @@
 - Restoring a backup also adds the apps this device doesn't have, with their icons.
 - Migrate apps that a different Shrimpl version on this device created. <!-- standard -->
 - Add installed apps that are missing from My Apps with Find installed apps in Settings. <!-- standard -->
+- Add installed apps that are missing from My Apps with Find installed apps in Settings while a plugin makes apps. <!-- play -->
 - Restoring a backup shows the address of new apps, and which apps would open another one than before.
 - Back up and restore Shrimpl's own settings with the same button.
 - Restored settings that need a rebuild wait until you select Rebuild on the app in My Apps. <!-- standard -->

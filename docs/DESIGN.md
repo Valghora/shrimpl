@@ -177,6 +177,7 @@ The Badge theme setting (R2.5) changes badges and status buttons, never notices 
 - **Where cards pick how an app opens, those that install it come first,** whichever is selected (the owner's, from the pictures of Create). A missing
   plugin's card stays for its own apps alone, and can be selected again (Derived).
 - **What a plugin does is said in the build sheet** in one gray line under the title, not in a notice: nothing is wrong (the owner's).
+- **A plugin that Shrimpl has no need for** says so in its row, "Not needed, as Shrimpl already includes it", and has no button there (the owner's).
 - **A plugin the user has stopped gives the icon no dot,** as they have answered already (Derived).
 - **A row that opens the plugin's own page, or Android's App info, ends in "open in new"** instead of a chevron, as it leaves Shrimpl. The row
   says whose page it is, unless the plugin describes it (the icon at App info is the owner's, the rest Derived).

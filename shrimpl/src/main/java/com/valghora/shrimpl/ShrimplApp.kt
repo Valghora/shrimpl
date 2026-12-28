@@ -88,7 +88,7 @@ class AppContainer(context: Context) {
     private val siteWindows = SiteWindows(context)
     val windowsWatch = WindowsWatch(context, store, siteWindows, scope)
     val siteWindowBackend = SiteWindowBackend(context, siteWindows, Store.sitePermissions, scope)
-    val backends = Backends(listOfNotNull(parts.builder, siteWindowBackend), { it.getString(R.string.app_unknown) }) { why ->
+    val backends = Backends(listOfNotNull(parts.builder, siteWindowBackend), { it.getString(R.string.app_unknown) }, parts.replaced) { why ->
         why?.invoke(appContext.resources) ?: appContext.getString(R.string.backend_missing)
     }
     val plugins = Plugins(appContext, backends, scope, onNewKey = ::keyWasReplaced)

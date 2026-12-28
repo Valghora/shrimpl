@@ -126,7 +126,7 @@ private fun PluginItem(plugin: InstalledPlugin, busy: Boolean, onOpen: () -> Uni
         PluginState.NEW -> R.string.action_allow
         PluginState.ASKS_FOR_MORE, PluginState.OTHER_KEY -> R.string.action_review
         PluginState.ALLOWED -> R.string.action_try_again.takeIf { plugin.silent }
-        PluginState.TOO_NEW -> null
+        PluginState.TOO_NEW, PluginState.INCLUDED -> null
     }?.let { stringResource(it) }
     if (verb == null) {
         NavigationItem(plugin.manifest.name, onOpen, summary = state)

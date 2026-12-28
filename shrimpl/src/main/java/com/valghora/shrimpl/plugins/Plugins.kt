@@ -188,7 +188,8 @@ class Plugins(
     private fun look() {
         val found = find(context).map { plugin ->
             val its = allowed.of(plugin.packageName)
-            val state = PluginState.of(plugin, its) { hasCertificate(context, plugin, it) }
+            val included = plugin.packageName in backends.replaced
+            val state = if (included) PluginState.INCLUDED else PluginState.of(plugin, its) { hasCertificate(context, plugin, it) }
             InstalledPlugin(
                 plugin, state, silent = state.isUsed && plugin.packageName in silent, stopped = allowed.isStopped(plugin.packageName),
                 more = if (state == PluginState.OTHER_KEY) plugin.known() else plugin.known() - its?.abilities.orEmpty(), installedFrom = installerOf(plugin.packageName),
@@ -210,7 +211,7 @@ class Plugins(
         val here = found.firstOrNull { it.packageName == its.packageName }
         val why = when {
             here == null -> Away.Why.GONE
-            here.state.isUsed -> return@mapNotNull null
+            here.state.isUsed || here.state == PluginState.INCLUDED -> return@mapNotNull null
             here.state == PluginState.TOO_NEW -> Away.Why.TOO_NEW
             here.stopped -> Away.Why.STOPPED
             else -> Away.Why.NOT_ALLOWED

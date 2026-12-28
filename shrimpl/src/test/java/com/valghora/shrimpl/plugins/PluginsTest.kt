@@ -202,7 +202,6 @@ class PluginsTest {
         assertEquals("DD", backends.plugins.single().key?.fingerprint())
     }
 
-    /** The user's answer about something new is about all of it, so until then nothing of it is used. */
     /** The same version again is another app: what it knew, its key above all, is gone. So it is once the user clears its storage. */
     @Test
     fun oneThatIsInstalledAgainIsAskedAgain() {
@@ -225,6 +224,7 @@ class PluginsTest {
         runBlocking { withTimeout(10.seconds) { while (newKeys < 2) delay(10) } }
     }
 
+    /** The user's answer about something new is about all of it, so until then nothing of it is used. */
     @Test
     fun askingForMoreWaitsForTheUser() {
         val allowed = AllowedPlugin("org.example", "aa".repeat(32), "Example", askedAt = 0, emptySet())

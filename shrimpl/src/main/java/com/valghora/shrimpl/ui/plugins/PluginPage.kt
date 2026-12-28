@@ -92,7 +92,7 @@ internal fun PluginAppPage(plugin: InstalledPlugin, list: PluginsViewModel, onBa
                 onCheckedChange = { if (it) allowing = true else stopping = true },
                 // What the switch is for, or what stands in its way.
                 summary = (if (plugin.state == PluginState.ALLOWED || plugin.state == PluginState.NEW) purpose(plugin) else stateText(plugin))?.let { stringResource(it) },
-                enabled = plugin.state != PluginState.TOO_NEW && plugin.packageName !in busy,
+                enabled = (plugin.state.isUsed || plugin.state.asks) && plugin.packageName !in busy,
             )
         }
         SettingsSection(stringResource(R.string.settings_about), R.drawable.ic_section_about) {

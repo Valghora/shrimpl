@@ -20,7 +20,7 @@ class FindInstalledAppsTest {
     private val messages = MessageState()
 
     private fun find(): String {
-        val model = InstallSettingsViewModel(app.container)
+        val model = FindAppsViewModel(app.container)
         messages.current?.let(messages::dismiss)
         model.findApps(messages)
         val deadline = System.currentTimeMillis() + 5_000

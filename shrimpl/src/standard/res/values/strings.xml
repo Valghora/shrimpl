@@ -31,7 +31,6 @@
     <string name="search_local_network">This site is on your local network. Allow nearby devices for Shrimpl in Android\'s settings to search it.</string>
 
     <!-- Settings, Installation (R6.2) -->
-    <string name="settings_install">Installation</string>
     <string name="install_method">Method</string>
     <string name="install_session">System</string>
     <string name="install_session_detail">Android asks you to confirm each install</string>
@@ -44,14 +43,6 @@
     <string name="request_shevery">Request Shizuku</string>
     <string name="request_shevery_detail">Asks Shizuku for access</string>
     <string name="request_shevery_failed">Failed to acquire Shizuku</string>
-    <string name="find_apps">Find installed apps</string>
-    <string name="find_apps_detail">Adds apps built by Shrimpl that are missing from My Apps</string>
-    <string name="action_find">Find</string>
-    <plurals name="find_apps_found">
-        <item quantity="one">%1$d app found</item>
-        <item quantity="other">%1$d apps found</item>
-    </plurals>
-    <string name="find_apps_none">No other apps found</string>
     <string name="access_success">Success</string>
     <string name="action_request_access">Request</string>
 

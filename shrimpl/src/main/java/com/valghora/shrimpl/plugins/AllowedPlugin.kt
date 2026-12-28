@@ -73,6 +73,9 @@ enum class PluginState {
 
     /** It needs something that this Shrimpl doesn't know. */
     TOO_NEW,
+
+    /** This Shrimpl does the same itself (R17.11). */
+    INCLUDED,
     ;
 
     /** Whether Shrimpl calls it. */

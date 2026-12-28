@@ -214,9 +214,15 @@ sealed interface SigningKeyCheck {
 
 /**
  * The backends there are (docs/SHRIMPL_SPEC.md R4.6), and which one each web app belongs to. [included] are Shrimpl's own, in the
- * order the pages offer them. An app of one that isn't there, but for one on the device, says [unknown] when it is opened, and a build that needs one ends with [missing]'s text.
+ * order the pages offer them; the plugins of [replaced], by package name, do what one of these does already, so their apps are that one's
+ * (R17.11). An app of one that isn't there, but for one on the device, says [unknown] when it is opened, and a build that needs one ends with [missing]'s text.
  */
-class Backends(private val included: List<Backend>, private val unknown: Wording, private val missing: (Wording?) -> String) {
+class Backends(
+    private val included: List<Backend>,
+    private val unknown: Wording,
+    val replaced: Map<String, BackendRef> = emptyMap(),
+    private val missing: (Wording?) -> String,
+) {
     private val _plugins = MutableStateFlow(Plugged())
 
     /** The plugins that are there, and by package name why others aren't. */
@@ -244,6 +250,9 @@ class Backends(private val included: List<Backend>, private val unknown: Wording
 
     /** The builder whose key the user has no copy of, as far as is known (R5.3), or else [builder]. */
     val toBackUp: BuildingBackend? get() = all.filterIsInstance<BuildingBackend>().firstOrNull { !it.key.isCopied } ?: builder
+
+    /** [ref], or the included one that does its work here. */
+    fun current(ref: BackendRef): BackendRef = replaced[ref.packageName] ?: ref
 
     /** Whether this Shrimpl has the backend [ref]. */
     fun has(ref: BackendRef) = all.any { it.ref == ref }

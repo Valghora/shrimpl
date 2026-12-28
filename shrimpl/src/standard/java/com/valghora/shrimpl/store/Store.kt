@@ -16,6 +16,9 @@ import com.valghora.shrimpl.update.Updates
  * Brand icons and the search of sites on the local network.
  */
 object Store : StoreFeatures {
+    /** The same builder as an app of its own, which the Google Play build needs. */
+    private val BUILDER_APP = listOf("com.valghora.shrimpl.plugin.apk", "com.valghora.shrimpl.plugin.apk.debug")
+
     override val brands = SimpleIcons
     override val searchesLocalNetwork = true
     override val sitePermissions = false
@@ -30,6 +33,7 @@ object Store : StoreFeatures {
         return StoreParts(
             builder = builder,
             included = listOf(IncludedPlugin(builder.ref.id, { it.getString(R.string.plugin_apk_builder) }, key)),
+            replaced = BUILDER_APP.associateWith { builder.ref },
             installMethods = installers,
             updates = Updates(context, installers, installedCode = BuildConfig.VERSION_CODE, debug = BuildConfig.DEBUG, preReleases = settings.preReleases::value),
         )

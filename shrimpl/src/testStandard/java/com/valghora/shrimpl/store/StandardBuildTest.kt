@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.store
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.pm.PackageManager
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -14,12 +15,22 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.backend.Backend
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.data.InstallMethod
+import com.valghora.shrimpl.plugin.Offered
+import com.valghora.shrimpl.plugin.PluginManifest
+import com.valghora.shrimpl.plugins.Plugins
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.plugins.PluginPageViewModel
+import com.valghora.shrimpl.ui.plugins.PluginsPage
+import com.valghora.shrimpl.ui.plugins.PluginsViewModel
 import com.valghora.shrimpl.ui.settings.SettingsScreen
 import com.valghora.shrimpl.update.Updates
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -94,6 +105,26 @@ class StandardBuildTest {
         compose.onNodeWithText(string(R.string.plugin_included_about)).assertExists()
         ViewModelProvider(owner!!)["plugin-apk-builder", PluginPageViewModel::class.java].noPicker()
         compose.waitUntil(5_000) { compose.onAllNodesWithText(string(R.string.no_file_picker)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** R17.11: the APK builder that is an app of its own is never called here, and an app of its is the included one's. */
+    @Test
+    fun theBuilderAppIsNotNeeded() {
+        val service = ComponentName("com.valghora.shrimpl.plugin.apk", "Service")
+        val its = PluginManifest(service, "APK builder", "1.0.0", setOf("aa"), api = 1, abilities = listOf(Offered("open-sites", 1, needed = true)), uid = 1)
+        val backends = app.container.backends
+        val plugins = Plugins(app, backends, CoroutineScope(Dispatchers.Default), {}, { _, _ -> error("it is called") }, { listOf(its) }, { _, _, _ -> true })
+        runBlocking {
+            app.container.store.save(TestApps.example.copy(backend = BackendRef("plugin", service.packageName, service.packageName, "aa")), emptyMap())
+            plugins.refresh()
+            app.container.recovery.adopt()
+        }
+        assertEquals(emptyList<Backend>(), backends.plugins)
+        assertEquals(BackendRef.APK_BUILDER, app.container.store.get(TestApps.example.appId)?.backend)
+
+        compose.setContent { MaterialTheme { PluginsPage(PluginsViewModel(app.container.includedPlugins, plugins), onOpen = {}, onBack = {}, onClose = {}) } }
+        compose.onNodeWithText(string(R.string.plugin_not_needed)).assertExists()
+        compose.onNodeWithText(string(R.string.action_allow)).assertDoesNotExist()
     }
 
     private companion object {

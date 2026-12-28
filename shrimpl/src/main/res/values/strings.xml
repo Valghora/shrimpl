@@ -426,6 +426,17 @@
     <string name="backup_not_a_backup">This file isn\'t a settings backup</string>
     <string name="backup_too_new">Update Shrimpl to use this file</string>
 
+    <!-- Find installed apps, in Settings (docs/SHRIMPL_SPEC.md R11.6) -->
+    <string name="settings_install">Installation</string>
+    <string name="action_find">Find</string>
+    <string name="find_apps">Find installed apps</string>
+    <string name="find_apps_detail">Adds apps built by Shrimpl that are missing from My Apps</string>
+    <plurals name="find_apps_found">
+        <item quantity="one">%1$d app found</item>
+        <item quantity="other">%1$d apps found</item>
+    </plurals>
+    <string name="find_apps_none">No other apps found</string>
+
     <!-- Plugins: the icon in Settings, the list, a plugin's page and its questions (docs/SHRIMPL_SPEC.md R17.7, R17.9) -->
     <string name="plugins_title">Plugins</string>
     <plurals name="plugins_waiting">
@@ -444,6 +455,7 @@
     <string name="plugin_asks_for_more">Asks for more than you allowed</string>
     <string name="plugin_too_new">Needs a newer Shrimpl</string>
     <string name="plugin_silent">Doesn\'t answer</string>
+    <string name="plugin_not_needed">Not needed, as Shrimpl already includes it</string>
     <string name="action_allow">Allow</string>
     <string name="action_review">Review</string>
     <string name="action_stop">Stop</string>

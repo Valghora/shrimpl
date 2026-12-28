@@ -49,19 +49,7 @@ fun InstallSection(messages: MessageState) {
                 model.requestAccess(InstallMethod.ROOT)
             }
         }
-        val finding by model.finding.collectAsStateWithLifecycle()
-        val title = stringResource(R.string.find_apps)
-        val find = stringResource(R.string.action_find)
-        SettingsItem(
-            title,
-            summary = stringResource(R.string.find_apps_detail),
-            trailing = {
-                StatusButton(
-                    find, listOf(find), busy = finding, busyDescription = title, container = Tone.INFO.badge.container, content = Tone.INFO.badge.content,
-                    onClick = { model.findApps(messages) },
-                )
-            },
-        )
+        FindAppsItem(messages)
     }
 }
 
@@ -140,31 +128,6 @@ class InstallSettingsViewModel(private val container: AppContainer) : ViewModel(
 
     /** Picks how web apps are installed; root and Shevery access are requested with [requestAccess]. */
     fun selectMethod(method: InstallMethod) = container.settings.setInstallMethod(method)
-
-    private val _finding = MutableStateFlow(false)
-
-    /** Whether [findApps] is looking. */
-    val finding: StateFlow<Boolean> = _finding.asStateFlow()
-
-    /** Adds the installed web apps that are missing from My Apps (R11.6), and says how many in [messages]. */
-    fun findApps(messages: MessageState) {
-        if (_finding.value) return
-        _finding.value = true
-        viewModelScope.launch {
-            val found = try {
-                container.recovery.findMissing()
-            } finally {
-                _finding.value = false
-            }
-            messages.show(
-                if (found == 0) {
-                    AppMessage(Tone.INFO) { it.getString(R.string.find_apps_none) }
-                } else {
-                    AppMessage(Tone.SUCCESS) { it.getQuantityString(R.plurals.find_apps_found, found, found) }
-                },
-            )
-        }
-    }
 
     /** Asks for root (the root manager's prompt) or Shevery (its permission dialog). */
     fun requestAccess(method: InstallMethod) {

@@ -978,7 +978,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     bundled template.
 - R11.5 Shrimpl never reads or modifies web apps' private data.
   *Outside code:* a rule that no code reads web apps' data.
-- R11.6 Recovery after Shrimpl is reinstalled, in a build with the APK builder (R12.8).
+- R11.6 Recovery after Shrimpl is reinstalled, with a builder: the included one or a plugin's (R4.6).
   - Each built web app carries what is needed to list it again: its profile, and its icon options as
     `assets/shrimpl/icons.json` with their images beside it (from template version 7; the builder
     adds them, `WebAppSpec.extras`, not the template).
@@ -994,7 +994,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     one (Reinstall, Fix, Update, Save, the all-apps buttons) first asks "Rebuild <name>?" (or how
     many apps, when several): Shrimpl found it after it was reinstalled but can't tell a Shrimpl
     made it. Rebuild goes ahead; Cancel builds nothing. Migrate asks its own question in place of this one (R11.14).
-  - Find installed apps, in Settings (R2.5), searches again when the user asks: "Adds apps built by Shrimpl that are missing
+  - Find installed apps, in Settings (R2.5) while this Shrimpl has a builder, searches again when the user asks: "Adds apps built by Shrimpl that are missing
     from My Apps", with Find. It adds what is installed and isn't in the list, but for an app that is being made (R11.2), and says
     "3 apps found" or "No other apps found" (R1.7).
   - Apps signed with another key are handled by R11.7.
@@ -1323,7 +1323,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     install an app that has them. Of the rest it adds nothing, since Play allows no app that installs others or updates itself. No text of its names an
     APK, GitHub, F-Droid, Obtainium, Shizuku or Root, and neither text nor code asks to let Shrimpl install apps
     (`InstallHelp`). The texts about the signing key and Fix stay, though nothing shows them, for an APK builder that is an
-    app of its own. Settings has no Installation section, no plugin comes with it (R17.9), and About shows only "Shrimpl <version> for
+    app of its own. Settings has an Installation section only while a plugin makes apps, with Find installed apps alone (R11.6),
+    no plugin comes with it (R17.9), and About shows only "Shrimpl <version> for
     Google Play", since both can be on one device under one name and icon. Home never shows an update notice. It sees browsers, icon packs and, by their label
     (docs/TEMPLATE_SPEC.md T4.6), web apps.
   - Its web apps open in its own windows (R16), and with a plugin that makes apps (R17.8) they can be apps on the device too. Without one, work that needs a
@@ -1604,6 +1605,7 @@ A plugin is an app of its own that does something for Shrimpl, such as opening s
     | "Asks for more than you allowed" | Review |
     | "Signed with a different key than before" | Review |
     | "Needs a newer Shrimpl" | none, it opens the plugin's page |
+    | "Not needed, as Shrimpl already includes it" (R17.11) | none, it opens the plugin's page |
 
   - A text under the list says that plugins are separate apps, and that Shrimpl doesn't check them. With no plugin the page says "No plugins" and that.
   - A plugin's page has its settings (R17.6), under Access the switch "Allowed", and under About its version, its package and "App info", where Android
@@ -1622,6 +1624,9 @@ A plugin is an app of its own that does something for Shrimpl, such as opening s
   - Shrimpl keeps the name of a plugin that was allowed once, for these texts.
   - An app whose plugin, or whose builder, isn't there goes over to the one that has taken its place: the plugin with that package, once the user has allowed it with
     another key, or a builder that signs with the key the app was signed with. It is Fix required (R11.7) if that has another key.
+- R17.11 The standard build doesn't use the APK builder that is an app of its own, as it has the same one (R12.8). It never calls it, offers no card for it, and doesn't ask the user
+  to allow it. Its page has the switch "Allowed", which is off and can't be changed, and App info to uninstall it.
+  - An app that it made, as in a backup from the Google Play build, belongs to the included one, and is Fix required (R11.7) if that has another key.
 
 ## Known limitations
 

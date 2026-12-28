@@ -82,4 +82,5 @@ internal fun stateText(plugin: InstalledPlugin): Int = when (plugin.state) {
     PluginState.ASKS_FOR_MORE -> R.string.plugin_asks_for_more
     PluginState.OTHER_KEY -> R.string.plugin_other_key
     PluginState.TOO_NEW -> R.string.plugin_too_new
+    PluginState.INCLUDED -> R.string.plugin_not_needed
 }

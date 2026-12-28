@@ -67,15 +67,15 @@ class WebAppRecovery(
     }
 
     /**
-     * Gives the apps in the list whose backend isn't there to the one that has taken its place (R17.10): the plugin of that name, which the user
+     * Gives the apps in the list whose backend isn't there to the one that has taken its place (R17.10): the included one that does the same, the plugin of that name, which the user
      * has allowed with another key since, or whatever signs with the key that signed them.
      */
     suspend fun adopt() = withContext(Dispatchers.IO) {
         store.records.value.filter { !backends.has(it.backend) }.forEach { record ->
             val plugin = record.backend.packageName?.let { name -> backends.plugins.firstOrNull { it.ref.packageName == name } }
-            val by = plugin ?: record.signerFingerprint.ifEmpty { null }?.let(backends::signing) ?: return@forEach
+            val by = backends.current(record.backend).takeIf(backends::has) ?: plugin?.ref ?: record.signerFingerprint.ifEmpty { null }?.let(backends::signing)?.ref ?: return@forEach
             try {
-                store.update(record.appId) { if (it.backend == record.backend) it.copy(backend = by.ref) else it }
+                store.update(record.appId) { if (it.backend == record.backend) it.copy(backend = by) else it }
             } catch (e: IOException) {
                 Log.w(TAG, "Can't save ${record.appId}: ${e.message}")
             }
