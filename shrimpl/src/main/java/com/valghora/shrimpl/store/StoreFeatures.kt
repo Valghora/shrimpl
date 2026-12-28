@@ -2,13 +2,11 @@ package com.valghora.shrimpl.store
 
 import android.content.Context
 import androidx.annotation.StringRes
-import androidx.compose.runtime.Composable
 import com.valghora.shrimpl.backend.BuildingBackend
 import com.valghora.shrimpl.backend.InstallMethods
 import com.valghora.shrimpl.core.discovery.SimpleIcons
 import com.valghora.shrimpl.data.AppSettings
 import com.valghora.shrimpl.plugins.IncludedPlugin
-import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.update.SelfUpdates
 
 /**
@@ -43,14 +41,6 @@ interface StoreFeatures {
     /** What to do before moving to another Shrimpl, which the backup page says first (R11.12); null in a build whose apps need no key to move. */
     @get:StringRes
     val beforeMoving: Int?
-
-    /** Settings' Installation section (R6.2), whose [messages] the page shows. */
-    @Composable
-    fun InstallSettings(messages: MessageState)
-
-    /** The items of Settings' About section (R14.3); selecting the version is [onChangelog] (R14.7). */
-    @Composable
-    fun AboutItems(onChangelog: () -> Unit)
 }
 
 /**

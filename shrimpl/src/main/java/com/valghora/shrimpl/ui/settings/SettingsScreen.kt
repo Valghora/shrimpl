@@ -23,7 +23,6 @@ import com.valghora.shrimpl.container
 import com.valghora.shrimpl.data.BadgeTheme
 import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.ThemeSetting
-import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.common.BACKUP_ICON_HALF_WIDTH
 import com.valghora.shrimpl.ui.common.BackupButton
 import com.valghora.shrimpl.ui.common.DropdownItem
@@ -171,7 +170,7 @@ private fun SettingsList(messages: MessageState, onBack: (() -> Unit)?, onClose:
             )
         }
 
-        Store.InstallSettings(messages)
+        StoreSettings.Installation(messages)
 
         SettingsSection(stringResource(R.string.section_browser), R.drawable.ic_section_behavior) {
             DropdownItem(

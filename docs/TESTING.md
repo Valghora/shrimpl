@@ -49,6 +49,8 @@ Writing an emulator test:
   the template asked for and what it did with the answer.
 - **The connection to a plugin.** `PluginProcessTest` (`plugin-api` `androidTest`) has a plugin in a process of its own, which ends or is frozen
   halfway, on Android 16 and 17. `ONLY_TESTS`: `plugin-api:com.valghora.shrimpl.plugin.PluginProcessTest`, or `sites` with those below.
+  The Play version with the real APK builder, whose apps it makes, updates, fixes and uninstalls, is tested in the plugins' own repository, by a script
+  that drives both from outside and ends either process.
 - **Several sites in one app.** `TwoSitesTest` (`webapp-runtime` `androidTest`) tests what sites keep from each other, in an
   app of its own: `TestSiteActivity`, with a WebView profile for each site. Both sites are at the same address, so that
   nothing but the profiles keeps them apart. Service workers and the HTTP cache need a real server, and `TestPages` is one

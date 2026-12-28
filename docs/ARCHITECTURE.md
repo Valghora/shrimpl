@@ -67,6 +67,8 @@ Both have a card on Create, and say which settings their apps can have, whether 
 
 An app whose backend is gone, as of a plugin that was uninstalled, stays in the list with Edit and Remove. `BackendsTest` runs the pages with a backend they know nothing of.
 
+The pages (`ui`) use what builds, stores, installs and updates, and none of that uses them: a build goes on without a page (`scripts/check_rules.sh`).
+
 ## Modules
 
 | Module | What it is | Depends on |
@@ -141,5 +143,5 @@ The Play version isn't published. Its web apps open in windows of Shrimpl's own.
 ## What the plugin plan changes
 
 - **3b, under way:** web apps in Shrimpl's own windows, in both versions.
-- **4a:** a plugin is a separate app that Shrimpl talks to through the same kind of interface. The first is the APK builder for the Play version. No plugin code runs inside Shrimpl.
+- **4a:** a plugin is a separate app that Shrimpl talks to through the same kind of interface. The first is the APK builder for the Play version, a thin app around `:apk-builder` in a repository of its own that has this one as a submodule. No plugin code runs inside Shrimpl.
 - **Later:** plugins that work alongside one site, and possibly one that shows sites with Firefox's engine.

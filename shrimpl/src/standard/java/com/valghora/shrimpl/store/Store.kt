@@ -1,7 +1,6 @@
 package com.valghora.shrimpl.store
 
 import android.content.Context
-import androidx.compose.runtime.Composable
 import com.valghora.shrimpl.BuildConfig
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.apkbuilder.KeySettings
@@ -10,9 +9,6 @@ import com.valghora.shrimpl.backend.Installers
 import com.valghora.shrimpl.core.discovery.SimpleIcons
 import com.valghora.shrimpl.data.AppSettings
 import com.valghora.shrimpl.plugins.IncludedPlugin
-import com.valghora.shrimpl.ui.common.MessageState
-import com.valghora.shrimpl.ui.settings.InstallSection
-import com.valghora.shrimpl.ui.settings.UpdateItems
 import com.valghora.shrimpl.update.Updates
 
 /**
@@ -38,10 +34,4 @@ object Store : StoreFeatures {
             updates = Updates(context, installers, installedCode = BuildConfig.VERSION_CODE, debug = BuildConfig.DEBUG, preReleases = settings.preReleases::value),
         )
     }
-
-    @Composable
-    override fun InstallSettings(messages: MessageState) = InstallSection(messages)
-
-    @Composable
-    override fun AboutItems(onChangelog: () -> Unit) = UpdateItems(onChangelog)
 }

@@ -1317,7 +1317,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     permissions, Shevery's library and provider, the template, and the settings of the install method and
     the signing key; Shrimpl's own updates (R14) with the update notification; Brand icons
     (R10.1); the search of sites on the local network with its permission (R9.4); and the query that sees every
-    app with a launcher icon. Each flavor's `Store` object implements `StoreFeatures` with what it adds.
+    app with a launcher icon. Each flavor's `Store` object implements `StoreFeatures` with what it adds,
+    and its `StoreSettings` has the items of Settings.
   - `play` adds the permissions of a site in a window for camera, microphone and approximate location (R16.5), as it can't
     install an app that has them. Of the rest it adds nothing, since Play allows no app that installs others or updates itself. No text of its names an
     APK, GitHub, F-Droid, Obtainium, Shizuku or Root, and neither text nor code asks to let Shrimpl install apps
@@ -1325,8 +1326,9 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     app of its own. Settings has no Installation section, no plugin comes with it (R17.9), and About shows only "Shrimpl <version> for
     Google Play", since both can be on one device under one name and icon. Home never shows an update notice. It sees browsers, icon packs and, by their label
     (docs/TEMPLATE_SPEC.md T4.6), web apps.
-  - Work that needs the APK builder (Create app, Reinstall, Rebuild, Uninstall) ends in `play` with "This version of
-    Shrimpl can't install or uninstall apps". Its web apps open in its own windows (R16). It isn't published while it makes nothing.
+  - Its web apps open in its own windows (R16), and with a plugin that makes apps (R17.8) they can be apps on the device too. Without one, work that needs a
+    builder (Create app, Reinstall, Rebuild, Uninstall) ends with "This version of Shrimpl can't install or uninstall apps".
+  - `play` loads no code from outside its package, and treats every plugin alike: its code names none.
   - A note in `CHANGELOG.md` that ends with `<!-- standard -->` or `<!-- play -->` is in that build's Changelog alone
     (R14.7), and the release's notes on GitHub leave out Play's (R12.6). Play's Changelog also leaves out the
     releases before its first one (`shrimpl.playSince`).

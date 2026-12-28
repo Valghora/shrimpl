@@ -37,7 +37,9 @@ WORDS = re.compile(rb"\b(apks?|github|f-droid|obtainium|shizuku|shevery|root)\b"
 # The project's own address. Its classes are in com/valghora/shrimpl, which isn't one.
 PROJECT = re.compile(rb"(?<!com/)valghora/shrimpl")
 # Other names in the code. SHEVERY alone is no sign: the settings of both builds share the names of the install methods.
-ADDRESSES = (b"api.github.com", b"simpleicons.org", b"hamondev", b"apksig", b"manage_unknown_app_sources", b"canrequestpackageinstalls")
+ADDRESSES = (b"api.github.com", b"simpleicons.org", b"hamondev", b"apksig", b"manage_unknown_app_sources", b"canrequestpackageinstalls",
+             # Code from outside the package, and our own plugin: this build treats all plugins alike (R17.2).
+             b"dexclassloader", b"pathclassloader", b"com.valghora.shrimpl.plugin.apk")
 
 
 def problems(bundle):
