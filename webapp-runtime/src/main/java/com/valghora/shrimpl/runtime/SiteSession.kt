@@ -135,8 +135,9 @@ class SiteSession(
      * redirect, a public name that leads to a private address, a WebSocket and WebRTC all pass (T1.4).
      */
     fun mayReach(url: Uri): Boolean {
+        if (host.mayUse(Manifest.permission.ACCESS_LOCAL_NETWORK)) return true
         val to = url.host.orEmpty()
-        return host.mayUse(Manifest.permission.ACCESS_LOCAL_NETWORK) || to == startHost || !PublicAddress.isPrivateHost(to)
+        return to == startHost || !PublicAddress.isPrivateHost(to)
     }
 
     /** The empty 403 that a page gets for a request that didn't go out. */
