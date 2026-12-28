@@ -272,6 +272,19 @@ class BackupViewModelTest {
         assertEquals(BackupStep.Rebuild(count = 1, installs = 0, needFix = 0, asks = true, needMigrate = 1), model.steps.value.last())
     }
 
+    /** R11.12: one that is in the list and not installed can open another site after the restore, too. */
+    @Test
+    @Category(NeedsBuilder::class)
+    fun anAppThatIsntInstalledSaysItsNewAddress() {
+        shadowOf(app.packageManager).deletePackage(TestApps.squoosh.packageName)
+        val moved = AppBackup("squoosh", rebuild = RebuildChanges(startUrl = "https://moved.invalid/login", internalDomains = listOf("moved.invalid")))
+        val apps = openRestore(moved, newApp("notes", BackendRef.APK_BUILDER))
+        assertEquals(
+            setOf(Triple("squoosh", BackupStep.Move("squoosh.example", "moved.invalid"), "moved.invalid"), Triple("notes", null, "notes.invalid")),
+            apps.map { Triple(it.appId, it.move, it.site) }.toSet(),
+        )
+    }
+
     /** A new app has to be installed, which Import leaves to My Apps and Rebuild asks about. */
     @Test
     @Category(NeedsBuilder::class)

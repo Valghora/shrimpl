@@ -57,15 +57,12 @@ class WebAppRecovery(
         }
     }
 
-    /** [record] as its app says it is, once another Shrimpl may have built that (R11.14), which is saved; as it is when the app can't be read. */
-    suspend fun catchUp(record: WebAppRecord): WebAppRecord = withContext(Dispatchers.IO) {
-        val installed = recover(record.appId) ?: return@withContext record
-        try {
-            store.update(record.appId, installed.images) { it.caughtUp(installed.record) } ?: record
-        } catch (e: IOException) {
-            Log.w(TAG, "Can't save ${record.appId}: ${e.message}")
-            record
-        }
+    /**
+     * [record] as its app says it is, once another Shrimpl may have built that (R11.14), and saves it. Null, with nothing changed, when the
+     * app can't be read. Throws an IOException when the record can't be saved.
+     */
+    suspend fun catchUp(record: WebAppRecord): WebAppRecord? = withContext(Dispatchers.IO) {
+        recover(record.appId)?.let { installed -> store.update(record.appId, installed.images) { it.caughtUp(installed.record) } }
     }
 
     /** What the installed web app [appId] says of itself, for the list; null when it isn't installed or can't be read. Off the main thread. */
@@ -73,38 +70,11 @@ class WebAppRecovery(
         val name = WebAppApk.packageNameFor(appId)
         return try {
             val info = context.packageManager.getPackageInfo(name, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
-            val recovered = ZipFile(requireNotNull(info.applicationInfo).sourceDir).use { apk ->
-                EmbeddedRecord.recover(apk, installed(info), ::drawnIcon)
-            }
-            recovered.copy(record = recovered.record.let { it.copy(unverified = it.signerFingerprint != currentKey()) })
+            read(info, ::drawnIcon)?.let { recovered -> recovered.copy(record = recovered.record.let { it.copy(unverified = it.signerFingerprint != currentKey()) }) }
         } catch (_: PackageManager.NameNotFoundException) {
             null
-        } catch (e: IOException) {
-            skipped(name, e)
-        } catch (e: EmbeddedRecord.RecoveryException) {
-            skipped(name, e)
-        } catch (e: RuntimeException) {
-            // Recovery runs at every start until it finishes, so one unreadable APK must not
-            // crash Shrimpl each time it opens.
-            skipped(name, e)
-        } catch (e: OutOfMemoryError) {
-            skipped(name, e)
         }
     }
-
-    private fun skipped(packageName: String, why: Throwable): EmbeddedRecord.Recovered? {
-        Log.w(TAG, "Skipping $packageName: $why")
-        return null
-    }
-
-    private fun installed(info: PackageInfo) = EmbeddedRecord.Installed(
-        packageName = info.packageName,
-        versionCode = info.longVersionCode,
-        versionName = info.versionName.orEmpty(),
-        signerFingerprint = InstalledApps.signerFingerprint(info),
-        firstInstalled = info.firstInstallTime,
-        lastUpdated = info.lastUpdateTime,
-    )
 
     /**
      * The launcher icon's two layers drawn into one square PNG of at most [MAX_ICON_PX]; null when
@@ -139,10 +109,40 @@ class WebAppRecovery(
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
-    private companion object {
-        const val TAG = "Shrimpl"
+    companion object {
+        private const val TAG = "Shrimpl"
 
         /** The largest drawn icon: an adaptive icon's 108 dp at xxxhdpi. */
-        const val MAX_ICON_PX = 432
+        private const val MAX_ICON_PX = 432
+
+        /**
+         * What the installed web app [info], which has its signing certificates, says of itself; null when it can't be read. [drawnIcon] is as
+         * in [EmbeddedRecord.recover]. It is another app's file, read at every start of Shrimpl, so nothing in it may end the process.
+         */
+        fun read(info: PackageInfo, drawnIcon: (background: ByteArray, foreground: ByteArray) -> ByteArray?): EmbeddedRecord.Recovered? = try {
+            ZipFile(requireNotNull(info.applicationInfo).sourceDir).use { EmbeddedRecord.recover(it, installed(info), drawnIcon) }
+        } catch (e: IOException) {
+            skipped(info.packageName, e)
+        } catch (e: EmbeddedRecord.RecoveryException) {
+            skipped(info.packageName, e)
+        } catch (e: RuntimeException) {
+            skipped(info.packageName, e)
+        } catch (e: OutOfMemoryError) {
+            skipped(info.packageName, e)
+        }
+
+        private fun skipped(packageName: String, why: Throwable): EmbeddedRecord.Recovered? {
+            Log.w(TAG, "Skipping $packageName: $why")
+            return null
+        }
+
+        private fun installed(info: PackageInfo) = EmbeddedRecord.Installed(
+            packageName = info.packageName,
+            versionCode = info.longVersionCode,
+            versionName = info.versionName.orEmpty(),
+            signerFingerprint = InstalledApps.signerFingerprint(info),
+            firstInstalled = info.firstInstallTime,
+            lastUpdated = info.lastUpdateTime,
+        )
     }
 }

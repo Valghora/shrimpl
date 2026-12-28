@@ -254,9 +254,11 @@ class WorkLog(
         return app.copy(progress = Progress.FAILED, why = null, removeFirst = app.removeFirst && !gone, uninstalled = gone || app.uninstalled)
     }
 
+    /** Whether the build of [app] is the installed one. Another Shrimpl's can have the same number and key (R11.14). */
     private fun isInstalled(app: SavedApp): Boolean {
         val build = app.build?.takeIf { it.canBeInstalled } ?: return false
-        return InstalledApps.build(context, app.packageName)?.let { build.isInstalled(it.versionCode, it.signer) } == true
+        return InstalledApps.build(context, app.packageName)?.let { build.isInstalled(it.versionCode, it.signer) } == true &&
+            !InstalledApps.isOtherShrimpls(context, app.packageName)
     }
 
     /**

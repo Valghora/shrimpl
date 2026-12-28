@@ -3,6 +3,7 @@ package com.valghora.shrimpl.ui.edit
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.valghora.shrimpl.backend.Backend
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.backend.RemoveResult
 import com.valghora.shrimpl.backend.BuildingBackend
@@ -220,19 +221,24 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     /** Another Shrimpl has built the app meanwhile (R11.14), and takes no settings from this one. */
     private var otherShrimpls = false
 
+    /** What [draft] of [record] opens its app with. */
+    private fun chosen(draft: WebAppDraft, record: WebAppRecord): Backend =
+        if (draft.backend == record.backend) container.backends.of(record) else container.backends.of(draft.backend)
+
     /** What Save would do now (R11.10). */
     fun saveKind(): SaveKind {
         val record = _record.value ?: return SaveKind.INVALID
         val draft = _draft.value ?: return SaveKind.INVALID
         val profile = draft.form.result().profile ?: return SaveKind.INVALID
-        val backend = container.backends.of(draft.backend)
+        val backend = chosen(draft, record)
         if (!backend.opensLocalNetwork && atHome.value) return SaveKind.INVALID
         val toWindow = backend is DirectBackend
         if (draft.backend != record.backend) return if (toWindow) SaveKind.TO_WINDOW else SaveKind.TO_INSTALLED
         if (toWindow) return SaveKind.LIVE
-        val live = _installed.value == true && !_otherKey.value && !otherShrimpls &&
-            draft.icons == record.iconOptions && draft.newImages.isEmpty() &&
-            !record.needsBuild(profile)
+        val sameIcon = draft.icons == record.iconOptions && draft.newImages.isEmpty()
+        // R4.6: nothing can build it now, so what needs a build waits for one.
+        if (!container.backends.has(record.backend) && sameIcon) return SaveKind.LIVE
+        val live = sameIcon && _installed.value == true && !_otherKey.value && !otherShrimpls && !record.needsBuild(profile)
         return if (live) SaveKind.LIVE else SaveKind.REBUILD
     }
 
@@ -263,8 +269,9 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         val profile = draft.form.result().profile ?: return
         messages.clearError()
         viewModelScope.launch {
-            if (profile.startUrl != record.profile.startUrl && !container.canHaveApp(record.backend, messages, profile.startUrl)) return@launch
+            if (profile.startUrl != record.profile.startUrl && !container.canHaveApp(container.backends.of(record), messages, profile.startUrl)) return@launch
             keep {
+                container.directApps.forget(appId)
                 if (isDirect(record)) saveDirect(draft, record)
                 else container.store.update(appId) { it.saved(profile, shown = record).copy(updatedAt = System.currentTimeMillis()) }
             }
@@ -273,7 +280,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
 
     /** Saves [draft], made of [record], as an app that nothing is built for. What changed in the app since stays. */
     private suspend fun saveDirect(draft: WebAppDraft, record: WebAppRecord): WebAppRecord? {
-        val backend = container.backends.of(draft.backend) as? DirectBackend ?: return null
+        val backend = chosen(draft, record) as? DirectBackend ?: return null
         return container.directApps.save(backend, appId, draft.newImages, change(draft, record))
     }
 
@@ -304,7 +311,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         val draft = _draft.value ?: return
         messages.clearError()
         viewModelScope.launch {
-            if (!container.canHaveApp(draft.backend, messages, draft.form.startUrl)) return@launch
+            if (!container.canHaveApp(chosen(draft, record), messages, draft.form.startUrl)) return@launch
             val installed = container.backends.of(record).installsApps && withContext(Dispatchers.IO) { container.isInstalled(record.packageName) }
             val to = container.backends.of(draft.backend) as? DirectBackend
             if (!installed || to == null) {
@@ -366,6 +373,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         val record = _record.value ?: return
         messages.clearError()
         viewModelScope.launch {
+            container.directApps.forget(appId)
             when (val result = (backend ?: container.backends.builder(record.backend)).remove(record.packageName)) {
                 RemoveResult.Removed -> if (keep) {
                     _installed.value = false

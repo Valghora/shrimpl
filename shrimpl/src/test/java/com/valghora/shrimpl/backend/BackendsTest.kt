@@ -5,10 +5,14 @@ import android.os.Looper
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.BothStores
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.core.DarkMode
+import com.valghora.shrimpl.core.records.RebuildChanges
+import com.valghora.shrimpl.core.records.AppBackup
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.data.WebAppStore
 import com.valghora.shrimpl.ui.TestApps
+import com.valghora.shrimpl.ui.backup.BackupApps
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.canHaveApp
 import com.valghora.shrimpl.ui.common.openApp
@@ -102,9 +106,9 @@ class BackendsTest {
         val record = saved(other.ref)
         withMain { container.openApp(TestApps.app, record, messages) }
         assertEquals(listOf("open Example"), other.heard)
-        assertTrue(withMain { container.canHaveApp(other.ref, messages, "https://192.168.1.1/") })
+        assertTrue(withMain { container.canHaveApp(other, messages, "https://192.168.1.1/") })
         assertNull(messages.current)
-        assertFalse("Shrimpl's own can't here", withMain { container.canHaveApp(BackendRef.SITE_WINDOW, messages) })
+        assertFalse("Shrimpl's own can't here", withMain { container.canHaveApp(container.siteWindowBackend, messages) })
     }
 
     @Test
@@ -149,6 +153,29 @@ class BackendsTest {
         HomeViewModel(container).remove(record)
         await("the end") { record() == null }
         assertEquals(listOf("remove Example"), other.heard)
+    }
+
+    /** R4.6: a builder that comes back finds its apps as it left them: with their key, so they need no Fix, and with what waits for a build. */
+    @Test
+    fun aBuiltAppKeepsItsKeyWhileItsBuilderIsGone() {
+        val gone = BackendRef("a builder", "org.example.gone", packageName = "org.example.gone", certificate = "BB")
+        val built = TestApps.example.copy(backend = gone, unverified = true)
+        runBlocking { container.store.save(built, emptyMap()) }
+        TestApps.install(built)
+        val home = HomeViewModel(container).also { it.refresh() }
+        await("the list") { home.apps.value.ready }
+        assertEquals("installed", listOf(built), home.apps.value.byInstalled.first)
+        val model = edit().also { it.refresh() }
+        await("whether it is installed") { model.installed.value != null }
+        val draft = requireNotNull(model.draft.value)
+        model.update(draft.copy(form = draft.form.copy(name = "Changed", darkMode = DarkMode.DARK)))
+        assertEquals(EditViewModel.SaveKind.LIVE, model.saveKind())
+        model.saveLive()
+        await("the change") { record()?.profile?.darkMode == DarkMode.DARK }
+        val saved = requireNotNull(record())
+        assertEquals(listOf("AA:BB", true, "Example", "Changed"), listOf(saved.signerFingerprint, saved.unverified, saved.profile.name, saved.wanted.name))
+        val file = AppBackup("example", rebuild = RebuildChanges(allowMicrophone = true))
+        assertEquals("a restore", true to false, BackupApps(container).restored(saved, file)?.let { it.wanted.allowMicrophone to it.profile.allowMicrophone })
     }
 
     /** Its apps stay in the list as they are, to edit and to remove; opening one says why it can't. */

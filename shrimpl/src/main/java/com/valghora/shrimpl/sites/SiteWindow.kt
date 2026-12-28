@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.sites
 
 import android.app.ActivityManager
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -38,7 +39,9 @@ class SiteWindow : SiteActivity() {
 
     override fun addressChanged(address: String) = (application as ShrimplApp).sites.moved(this, address)
 
-    override fun addressToOpen(): String? = intent.getStringExtra(SiteAddress.EXTRA_PAGE)
+    /** Not when it is opened again from Recents, whose intent is the old one: that page may be what ended the process (R16.9). */
+    override fun addressToOpen(): String? =
+        intent.getStringExtra(SiteAddress.EXTRA_PAGE).takeIf { intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

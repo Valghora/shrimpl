@@ -6,14 +6,15 @@ import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.backend.Backend
 import com.valghora.shrimpl.backend.DirectBackend
-import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.WebAppRecord
 import java.io.IOException
+import java.net.URI
 
 /** Opens [record]'s app from the screen [from] (R4.6); one of [messages] says when this device can't (R16.4). */
 suspend fun AppContainer.openApp(from: Context, record: WebAppRecord, messages: MessageState) {
     messages.clearError()
-    if (canHaveApp(record.backend, messages)) backends.of(record).open(from, record)
+    val its = backends.of(record)
+    if (canHaveApp(its, messages)) its.open(from, record)
 }
 
 /**
@@ -39,12 +40,14 @@ fun dataLater(name: String) = AppMessage(Tone.INFO) { it.getString(R.string.remo
  * Whether this device can have apps of [backend], and one for the site at [address], when it is given; one of [messages] says when
  * it can't: the backend says so ([Backend.problem]), or doesn't open sites on the local network (R16.7).
  */
-suspend fun AppContainer.canHaveApp(backend: BackendRef, messages: MessageState, address: String? = null): Boolean {
-    val its = backends.of(backend)
-    val problem = its.problem() ?: when {
-        address == null || its.opensLocalNetwork || !discovery.isAtHome(address) -> return true
+suspend fun AppContainer.canHaveApp(backend: Backend, messages: MessageState, address: String? = null): Boolean {
+    val problem = backend.problem() ?: when {
+        address == null || backend.opensLocalNetwork || !discovery.isAtHome(address) -> return true
         else -> { it -> it.getString(R.string.open_as_web_local) }
     }
     messages.show(AppMessage(Tone.ERROR, text = problem))
     return false
 }
+
+/** The site at [address] as the user knows it: without its path, and with a port only when it isn't the usual one. */
+fun siteOf(address: String): String = URI(address.trim()).let { if (it.port == -1) it.host else "${it.host}:${it.port}" }

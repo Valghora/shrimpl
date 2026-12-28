@@ -125,7 +125,7 @@ fun BackupPage(model: BackupViewModel) {
 
 /**
  * The last of [steps] in a bottom sheet, or a popup where the window shows two panes (R1.1, R1.3). Every step
- * is as tall as three rows and the buttons, the tallest, but for the list of apps: it is that tall at least in a sheet, up
+ * is as tall as the tallest and the buttons, but for the list of apps: it is that tall at least in a sheet, up
  * to [LIST_SHEET_HEIGHT], and [LIST_POPUP_HEIGHT] in a popup (docs/WINDOW_SIZES.md).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -383,7 +383,7 @@ private fun CheckGroup(apps: List<BackupStep.App>, selected: Set<String>, model:
             CheckRow(
                 app.name,
                 Modifier.clip(groupShape(index, apps.size)).toggleable(checked, role = Role.Checkbox) { model.select(if (it) selected + app.appId else selected - app.appId) },
-                detail = app.move?.let { stringResource(R.string.backup_new_address, it.to) },
+                detail = app.move?.let { stringResource(R.string.backup_new_address, it.to) } ?: app.site,
                 leading = { Image(remember(app.icon) { app.icon.asImageBitmap() }, contentDescription = null, modifier = Modifier.size(32.dp)) },
             ) { Checkbox(checked, onCheckedChange = null) }
         }
@@ -416,7 +416,7 @@ private fun CheckRow(text: String, modifier: Modifier, detail: String? = null, l
 
 // ----- The other steps -----
 
-/** [step] at the height of the tallest: three rows, or two with descriptions where larger text makes those taller. */
+/** [step] at the height of the tallest: the first with its note where there is one, else three rows, or two with descriptions in larger text. */
 @Composable
 private fun Steps(step: BackupStep, model: BackupViewModel, style: TextStyle, popup: Boolean, leave: (then: () -> Unit) -> Unit) {
     OneHeight(

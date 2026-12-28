@@ -333,7 +333,7 @@ fun HomeScreen(
                                     migrateNotice,
                                     onDismiss = { model.dismissMigrateNotice(others.mapTo(mutableSetOf()) { it.record.appId }) },
                                     modifier = Modifier.padding(spacing).padding(top = over, bottom = NOTICE_MARGIN),
-                                    action = stringResource(R.string.action_migrate) to { confirmMigrate = others.mapTo(ArrayList()) { it.record.appId } },
+                                    action = stringResource(R.string.action_migrate) to { confirmMigrate = model.toMigrate(others) },
                                 )
                             }
                         }
@@ -374,7 +374,7 @@ fun HomeScreen(
                             rebuild = { model.rebuild(record) },
                             uninstall = { confirmUninstall = record.appId },
                             fix = { model.fix(listOf(record)) },
-                            migrate = { confirmMigrate = arrayListOf(record.appId) },
+                            migrate = { confirmMigrate = model.toMigrate(apps.otherShrimpls.filter { it.record.appId == record.appId }) },
                             remove = { if (window) confirmRemove = record.appId else model.remove(record) },
                         ),
                     )

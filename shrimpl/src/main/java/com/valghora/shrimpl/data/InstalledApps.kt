@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.core.graphics.drawable.toBitmap
 import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.records.EmbeddedRecord
+import com.valghora.shrimpl.core.records.WebAppRecord
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.zip.ZipFile
@@ -16,8 +17,8 @@ import java.util.zip.ZipFile
 /**
  * What Android says about an installed web app (docs/SHRIMPL_SPEC.md R2.2): its version, when it was
  * last installed, and its launcher icon already drawn at [InstalledApps.ICON_DP], so Home doesn't draw
- * it while composing. [signer] is the fingerprint of its certificate, and [otherShrimpl] the package of the Shrimpl that built it when that
- * is another than this one (R11.14).
+ * it while composing. [signer] is the fingerprint of its certificate, and [otherShrimpl] the Shrimpl that built it when that is another
+ * than this one (R11.14).
  */
 data class InstalledApp(
     val packageName: String,
@@ -25,8 +26,11 @@ data class InstalledApp(
     val lastUpdated: Long,
     val icon: Bitmap,
     val signer: String = "",
-    val otherShrimpl: String? = null,
+    val otherShrimpl: OtherShrimpl? = null,
 )
+
+/** The Shrimpl [packageName] that built an installed app, and the app's own [record]; null when this Shrimpl can't read it, as one of a newer version. */
+data class OtherShrimpl(val packageName: String, val record: WebAppRecord?)
 
 /** A build that is installed: its [versionCode], and its [signer]'s certificate as [InstalledApps.signerFingerprint] gives it. */
 data class InstalledBuild(val versionCode: Long, val signer: String)
@@ -51,7 +55,10 @@ object InstalledApps {
             previous
         } else {
             val signed = pm.getPackageInfo(packageName, SIGNERS)
-            InstalledApp(packageName, info.longVersionCode, info.lastUpdateTime, icon(context, packageName), signerFingerprint(signed), otherShrimpl(context, info))
+            InstalledApp(
+                packageName, info.longVersionCode, info.lastUpdateTime, icon(context, packageName), signerFingerprint(signed),
+                otherShrimpl(context, info)?.let { OtherShrimpl(it, WebAppRecovery.read(signed) { _, _ -> null }?.record) },
+            )
         }
     } catch (_: PackageManager.NameNotFoundException) {
         null

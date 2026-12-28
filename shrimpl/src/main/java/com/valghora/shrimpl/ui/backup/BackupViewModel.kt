@@ -74,8 +74,15 @@ sealed interface BackupStep {
     /** There is no app to select: none is installed, or with [restore] none of those in the file. */
     data class Nothing(val restore: Boolean) : BackupStep
 
-    /** An app in the list: one on this device, which a restore can [move], or one that [isNew] on it. */
-    data class App(val appId: String, val name: String, val icon: Bitmap, val isNew: Boolean = false, val move: Move? = null)
+    /** An app in the list, which a restore can [move]: one on this device, or one that [isNew] on it, with the [site] it opens. */
+    data class App(
+        val appId: String,
+        val name: String,
+        val icon: Bitmap,
+        val isNew: Boolean = false,
+        val move: Move? = null,
+        val site: String? = null,
+    )
 
     /** An app opens the site [to] once it is restored, and not [from]. */
     data class Move(val from: String, val to: String)
@@ -284,12 +291,15 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
             val only = if (onlyOne) page.orEmpty() else null
             val (file, found) = withContext(Dispatchers.IO) {
                 val file = from?.let { known.of(it.apps, only) }
-                file to (file?.apps?.map { BackupStep.App(it.record.appId, it.record.profile.name, it.icon, it.isNew, it.move) } ?: known.onDevice(only))
+                file to (file?.apps?.map { BackupStep.App(it.record.appId, it.record.profile.name, it.icon, it.isNew, it.move, it.site) } ?: known.onDevice(only))
             }
+            val left = file?.left.orEmpty()
+            if (found.isEmpty() && left.isNotEmpty()) return@launch fail { left.inOne(it) }
             if (onlyOne && found.isEmpty()) return@launch fail(R.string.backup_other_app)
-            if (found.isEmpty()) file?.left?.let { return@launch fail(it) }
             restorable = file?.apps.orEmpty()
-            leftOut = listOfNotNull(from?.unread?.takeIf { it > 0 }?.let { count -> { it.getQuantityString(R.plurals.backup_unread, count, count) } }, file?.left)
+            val unread = from?.unread ?: 0
+            val some: Wording = { it.getQuantityString(R.plurals.backup_unread, unread, unread) }
+            leftOut = (if (unread > 0) listOf(some) else emptyList()) + left
             val ids = found.mapTo(mutableSetOf()) { it.appId }
             // What was selected before Shrimpl's process ended, as far as it is still there.
             select(if (saved.contains(KEY_SELECTED_SET)) ids.intersect(selected.value.toSet()) else ids)
@@ -395,8 +405,8 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
     /** The selected apps of the file. */
     private fun chosen() = restorable.filter { it.record.appId in selected.value }
 
-    /** The selected apps that need a build: those that need Fix or Migrate first, and those that can have one. */
-    private fun toBuild(): Pair<List<RestoredApp>, List<RestoredApp>> = chosen().filter { it.needsBuild }.partition { it.first != null }
+    /** The selected apps that take what is restored only with a build: those that need Fix or Migrate first, and those that can have one. */
+    private fun toBuild(): Pair<List<RestoredApp>, List<RestoredApp>> = chosen().filter { it.needsBuild || it.needsMigrate }.partition { it.first != null }
 
     /** Import, or with [rebuild] Rebuild, which asks first when there is an app to build. */
     fun restore(rebuild: Boolean) {
@@ -408,11 +418,11 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
 
     /**
      * Restores the selected apps, and with [rebuild] builds those that need it. Apps that need Fix or Migrate first are left
-     * out, as Update all leaves them out (R11.7, R11.14).
+     * out, as Update all leaves them out (R11.7, R11.14). Without a build, Migrate is all there is to say: the others have what they can take now.
      */
     private fun apply(rebuild: Boolean) {
         val chosen = chosen()
-        val (first, ready) = if (rebuild) toBuild() else emptyList<RestoredApp>() to emptyList()
+        val (first, ready) = if (rebuild) toBuild() else chosen.filter { it.needsMigrate } to emptyList()
         val left = leftOut
         close()
         viewModelScope.launch {
@@ -446,6 +456,8 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
 
     /** Saves [app] as the restore makes it, of its record as it is by now, and tells its backend; null when it left the list meanwhile. */
     private suspend fun save(app: RestoredApp): WebAppRecord? {
+        container.directApps.forget(app.record.appId)
+        if (app.needsMigrate) container.recovery.catchUp(app.record)
         val at = System.currentTimeMillis()
         var changed = true
         val record = container.store.update(app.record.appId) { now -> known.restored(now, app.settings)?.copy(updatedAt = at) ?: now.also { changed = false } }

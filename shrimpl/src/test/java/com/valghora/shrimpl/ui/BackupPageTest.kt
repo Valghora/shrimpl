@@ -275,7 +275,6 @@ class BackupPageTest {
     }
 
     @Test
-    @Category(NeedsBuilder::class)
     fun anAppsPageRestoresThatAppAlone() {
         val moved = AppBackup(TestApps.example.appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(startUrl = "https://moved.example/", internalDomains = listOf("moved.example")))
         openFromBar(edit = true)
@@ -285,10 +284,11 @@ class BackupPageTest {
         click(string(R.string.backup_this_app))
         pick(Intent.ACTION_OPEN_DOCUMENT, file)
         await(string(R.string.backup_restore_named, "Example"))
-        await(string(R.string.backup_import_detail_one))
-        assertEquals("the sentence about the address changed the height", stepSheetHeight, height(string(R.string.backup_import)), 1f)
-        await(string(R.string.backup_moves, "Example", "moved.example", "example.example"))
-        click(string(R.string.backup_import))
+        val sentence = string(R.string.backup_moves, "Example", "moved.example", "example.example")
+        await(sentence)
+        assertEquals("the sentence about the address changed the height", stepSheetHeight, height(sentence), 1f)
+        if (builds) await(string(R.string.backup_import_detail_one))
+        click(string(if (builds) R.string.backup_import else R.string.backup_restore_title))
         await(plural(R.plurals.backup_restored, 1))
         assertEquals(DarkMode.DARK, example.profile.darkMode)
     }
@@ -473,7 +473,8 @@ class BackupPageTest {
         val inOrder = listOf(top(string(R.string.backup_here)), rows[0].positionInRoot.y, top(string(R.string.backup_new)), top(string(if (builds) R.string.backup_new_detail else R.string.backup_new_windows)), rows[1].positionInRoot.y)
         assertEquals(inOrder.sorted(), inOrder)
         compose.onNode(hasText("Example") and hasText(string(R.string.backup_new_address, "moved.example"))).assertIsDisplayed()
-        assertEquals(listOf(72f, 56f), rows.map { it.size.height / it.layoutInfo.density.density })
+        compose.onNode(hasText("Squoosh") and hasText("squoosh.example")).assertIsDisplayed()
+        assertEquals(listOf(72f, 72f), rows.map { it.size.height / it.layoutInfo.density.density })
         compose.onNode(hasText("Squoosh") and isToggleable()).performClick()
         click(fromList(1))
         if (builds) {

@@ -182,7 +182,7 @@ sealed interface SigningKeyCheck {
 
 /**
  * The backends there are (docs/SHRIMPL_SPEC.md R4.6), and which one each web app belongs to. [included] are Shrimpl's own, in the
- * order the pages offer them. An app of one that isn't there says [unknown] when it is opened, and a build that needs one ends with [missing].
+ * order the pages offer them. An app of one that isn't there, but for one on the device, says [unknown] when it is opened, and a build that needs one ends with [missing].
  */
 class Backends(included: List<Backend>, private val unknown: Wording, private val missing: () -> String) {
     /** Every backend, in the order the pages offer them; a new app starts with the first. */
@@ -198,13 +198,19 @@ class Backends(included: List<Backend>, private val unknown: Wording, private va
         all = all + backend
     }
 
-    /** The one [record]'s app belongs to. */
-    fun of(record: WebAppRecord): Backend = of(record.backend)
+    /** Whether this Shrimpl has the backend [ref]. */
+    fun has(ref: BackendRef) = all.any { it.ref == ref }
 
     /**
-     * The backend [ref], or its stand-in when this Shrimpl doesn't have it: its apps stay in the list, to edit and to remove. Those of
-     * the APK builder are apps on the device all the same, which open without it.
+     * The one [record]'s app belongs to, or its stand-in when this Shrimpl doesn't have it: the app stays in the list, to edit and to remove.
+     * One that was built is an app on the device all the same, which opens without its builder, and keeps its key and what waits.
      */
+    fun of(record: WebAppRecord): Backend = when {
+        has(record.backend) || record.signerFingerprint.isEmpty() -> of(record.backend)
+        else -> MissingBuilder(record.backend, missing)
+    }
+
+    /** The backend [ref], or a stand-in when this Shrimpl doesn't have it. */
     fun of(ref: BackendRef): Backend =
         all.firstOrNull { it.ref == ref } ?: if (ref == BackendRef.APK_BUILDER) MissingBuilder(ref, missing) else MissingBackend(ref, unknown)
 

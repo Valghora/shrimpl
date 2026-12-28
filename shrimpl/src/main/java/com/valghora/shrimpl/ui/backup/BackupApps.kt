@@ -2,6 +2,7 @@ package com.valghora.shrimpl.ui.backup
 
 import android.graphics.Bitmap
 import com.valghora.shrimpl.AppContainer
+import com.valghora.shrimpl.R
 import com.valghora.shrimpl.backend.DirectBackend
 import com.valghora.shrimpl.backend.SigningKeyCheck
 import com.valghora.shrimpl.backend.Wording
@@ -15,8 +16,8 @@ import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.icons.IconImages
 import com.valghora.shrimpl.icons.RecordIcon
 import com.valghora.shrimpl.store.Store
+import com.valghora.shrimpl.ui.common.siteOf
 import com.valghora.shrimpl.ui.home.signedWithOtherKey
-import java.net.URI
 
 /**
  * An app of a backup file, as a restore on this device takes it (docs/SHRIMPL_SPEC.md R11.12): the file's [settings], and its [record],
@@ -34,6 +35,7 @@ class RestoredApp(
     val move: BackupStep.Move? = null,
     /** What only the user can do in My Apps before its installed copy can change; null where nothing is in the way. */
     val first: First? = null,
+    /** Whether this Shrimpl can build it now. */
     private val builds: Boolean,
 ) {
     /** What comes before a build. */
@@ -47,6 +49,12 @@ class RestoredApp(
 
     /** Whether a restore needs a build, to install the app or for what waits in it. */
     val needsBuild get() = builds && (isNew || record.waiting != null)
+
+    /** Whether none of what is restored reaches the installed app before Migrate: it takes settings only from the Shrimpl that built it. */
+    val needsMigrate get() = first == First.MIGRATE
+
+    /** The site a new app opens, which nothing on this device says yet. */
+    val site: String? get() = siteOf(record.wanted.startUrl).takeIf { isNew }
 }
 
 /**
@@ -61,8 +69,8 @@ class BackupApps(private val container: AppContainer) {
         .filter { only == null || it.appId == only }
         .mapNotNull { record -> iconOnDevice(record)?.let { BackupStep.App(record.appId, record.profile.name, it) } }
 
-    /** What a restore of a file can do. [left] says why some of its new apps are left out, when it is this device that can't have them. */
-    class Restorable(val apps: List<RestoredApp>, val left: Wording? = null)
+    /** What a restore of a file can do. [left] says why some of its apps are left out, when it is this device that can't have or read them. */
+    class Restorable(val apps: List<RestoredApp>, val left: List<Wording> = emptyList())
 
     /**
      * Those of [file] that can be restored: the ones on this device, then the new ones, each by name. With [only],
@@ -72,8 +80,13 @@ class BackupApps(private val container: AppContainer) {
         val settings = file.associateBy { it.appId }
         val listed = container.store.records.value.filter { it.appId in settings && (only == null || it.appId == only) }
         val keys = backends.keys()
-        val apps = listed.mapNotNull { known(it, settings.getValue(it.appId), installed(it), keys) }
-        if (only != null) return Restorable(apps.filterNot { it.isNew })
+        val installed = listed.associateWith(::installed)
+        // Its settings would be lost with the restore if this Shrimpl can't read them (R11.14).
+        val (unreadable, readable) = listed.partition { container.isOtherShrimpls(it, installed[it]) && installed[it]?.otherShrimpl?.record == null }
+        val names = unreadable.map { it.profile.name }
+        val newer: Wording? = if (names.isEmpty()) null else { it -> it.getQuantityString(R.plurals.backup_unreadable_apps, names.size, names.joinToString()) }
+        val apps = readable.mapNotNull { known(it, settings.getValue(it.appId), installed[it], keys) }
+        if (only != null) return Restorable(apps.filterNot { it.isNew }, listOfNotNull(newer))
 
         // An app that is being made has its ID already (R11.2).
         val unlisted = settings - container.store.takenIds() - container.work.newIds()
@@ -88,12 +101,13 @@ class BackupApps(private val container: AppContainer) {
             }
         }
         val (new, here) = (apps + others).sortedBy { it.record.profile.name.lowercase() }.partition { it.isNew }
-        return Restorable(here + new, left)
+        return Restorable(here + new, listOfNotNull(newer, left))
     }
 
     /**
      * The app of [record] with [settings], which is [installed] unless it isn't an app of the device's, or not there; [images] is null when the
-     * record is saved. Null when the settings make no valid app, or one its backend can't have.
+     * record is saved. Null when the settings make no valid app, or one its backend can't have. An app of another Shrimpl's gets them on top
+     * of its own, which can be newer than the record (R11.14).
      */
     private suspend fun known(
         record: WebAppRecord,
@@ -102,19 +116,20 @@ class BackupApps(private val container: AppContainer) {
         keys: Map<BackendRef, SigningKeyCheck>,
         images: Map<String, ByteArray>? = null,
     ): RestoredApp? {
-        val restored = restored(record, settings) ?: return null
-        val (from, to) = record.profile.startUrl to restored.wanted.startUrl
-        if (from != to && !canOpen(restored)) return null
-        val isNew = installed == null && backends.of(record).installsApps
-        if (isNew && backends.all.none { it.ref == record.backend }) return null
-        val move = BackupStep.Move(site(from), site(to)).takeIf { !isNew && it.from != it.to }
         val first = when {
             installed == null -> null
             container.isOtherShrimpls(record, installed) -> RestoredApp.First.MIGRATE
             signedWithOtherKey(record, keys[record.backend]) -> RestoredApp.First.FIX
             else -> null
         }
-        return RestoredApp(settings, restored, installed?.icon ?: drawn(record, images), images, isNew, move, first, builds = builds(record))
+        val now = installed?.otherShrimpl?.record?.takeIf { first == RestoredApp.First.MIGRATE }?.let(record::caughtUp) ?: record
+        val restored = restored(now, settings) ?: return null
+        val (from, to) = now.profile.startUrl to restored.wanted.startUrl
+        if (from != to && !canOpen(restored)) return null
+        val isNew = installed == null && backends.of(record).installsApps
+        if (isNew && !backends.has(record.backend)) return null
+        val move = BackupStep.Move(siteOf(from), siteOf(to)).takeIf { it.from != it.to }
+        return RestoredApp(settings, restored, installed?.icon ?: drawn(record, images), images, isNew, move, first, builds = builds(record) && backends.has(record.backend))
     }
 
     /** A new app with [settings], of the backend in the file or, when that isn't there, of the first that builds nothing. Null as in [known]. */
@@ -153,9 +168,6 @@ class BackupApps(private val container: AppContainer) {
     } catch (_: IconException) {
         null
     }
-
-    /** The site at [address] as the user knows it: without its path, and with a port only when it isn't the usual one. */
-    private fun site(address: String) = URI(address.trim()).let { if (it.port == -1) it.host else "${it.host}:${it.port}" }
 
     private companion object {
         /** 32 dp at the highest density there is. */

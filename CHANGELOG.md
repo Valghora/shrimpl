@@ -12,7 +12,7 @@
 - Restoring a backup also adds the apps this device doesn't have, with their icons.
 - Migrate apps that a different Shrimpl version on this device created. <!-- standard -->
 - Add installed apps that are missing from My Apps with Find installed apps in Settings. <!-- standard -->
-- Restoring a backup shows which apps would open another address than before.
+- Restoring a backup shows the address of new apps, and which apps would open another one than before.
 - Back up and restore Shrimpl's own settings with the same button.
 - Restored settings that need a rebuild wait until you select Rebuild on the app in My Apps. <!-- standard -->
 - Discard unsaved changes on an app's edit page with a button beside Save, or bring them back with Undo, also after leaving the page.
@@ -73,7 +73,8 @@
 - Create app has the same centered column as other pages, with its button at the end of it.
 - Two panes show once a window is wide enough for the settings to have room.
 - Settings use more of the window when Shrimpl is snapped to half the screen.
-- The Changelog, App icon, build progress and custom icon choices open in centered windows beside two panes.
+- The Changelog, App icon and custom icon choices open in centered windows beside two panes.
+- Build progress opens in a centered window beside two panes. <!-- standard -->
 - Bottom sheets stop a little below the status bar or title bar, so the page stays in sight.
 - Save is at the bottom of an app's edit page, which fades out under it.
 - The Changelog and the app icon choices fade out under their buttons in narrow windows.
@@ -87,6 +88,7 @@
 
 ### Fixed
 
+- Fix no longer uninstalls an app whose signing key you just imported. <!-- standard -->
 - Selecting Open after an app is installed or updated closes the message, so it no longer waits for you in Shrimpl. <!-- standard -->
 - A file one of your apps is saving stays whole when you open another window of that app. Update your apps to get this. <!-- standard -->
 - An app you closed while the screen was off no longer opens with its page partly frozen. Update your apps to get this. <!-- standard -->
@@ -120,7 +122,7 @@
 - Fix makes sure that Shrimpl may install apps before it uninstalls anything. <!-- standard -->
 - Cancelling a Fix that has already uninstalled the app says so, with Try again. <!-- standard -->
 - Fix no longer fails for an app that you have uninstalled yourself. <!-- standard -->
-- Cancel shows that it is waiting for Android.
+- Cancel shows that it is waiting for Android. <!-- standard -->
 - Update all and Fix all offer the system installer when Shizuku or Root can't be used. <!-- standard -->
 - A message no longer covers the last settings of a page, or the one you have reached with the keyboard.
 - Buttons and messages stay above the on-screen keyboard.

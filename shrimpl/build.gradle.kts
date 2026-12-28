@@ -244,7 +244,7 @@ tasks.withType<Test>().configureEach {
 }
 
 // The Play build runs only the shared tests that reach what differs with the store, and its own (docs/TESTING.md,
-// "Robolectric"). -Pshrimpl.allPlayTests=true runs all it can, as before a release (docs/RELEASING.md).
+// "Robolectric"). -Pshrimpl.allPlayTests=true runs all it can, as the Android workflow does.
 val allPlayTests = providers.gradleProperty("shrimpl.allPlayTests").orNull == "true"
 tasks.withType<Test>().matching { it.name.startsWith("testPlay") }.configureEach {
     useJUnit {

@@ -356,7 +356,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
       paragraph each, then Cancel or Change.
       Android then asks to uninstall it. Once it is gone, its record is that of a window, and Android asks about a shortcut
       (R16.8). What it becomes is saved before Android asks: when Shrimpl ends meanwhile, or can't save the app after, it becomes a web app
-      as soon as Shrimpl runs and finds it uninstalled, with no question about a shortcut. An answer within an hour counts. Turned down or failed,
+      as soon as Shrimpl runs and finds it uninstalled, with no question about a shortcut. An app that is still installed an hour later was kept, and one that the
+      user has edited, built, restored or uninstalled in Shrimpl since is what that made it. Turned down or failed,
       it stays installed, and the page is back at that card. One that isn't installed
       has nothing to uninstall.
     - An app in a window: "Change <name> to a native app?", "You'll need to sign in again, because the web app's data will be
@@ -735,7 +736,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     `update`, nothing in Shrimpl names a class of the builder's, or a class or member of Shrimpl's that leads to
     them (`scripts/check_rules.sh`).
   - An app whose backend this Shrimpl doesn't have, as of a plugin that was uninstalled, stays in My Apps with Open, Edit and Remove. Open
-    says "This version of Shrimpl can't open this app", edits are saved, and Remove takes it off the list. A build that needs a
+    says "This version of Shrimpl can't open this app", edits are saved, and Remove takes it off the list. One that was built keeps its key, and
+    what needs a build waits for one, so that nothing is lost when the backend is back. A build that needs a
     builder this Shrimpl doesn't have ends with a text that says so. An installed app opens without its builder.
   - What another version of Shrimpl wrote is read as far as this one knows it: a setting it doesn't know is left out, and a choice it
     doesn't know is the default. Only what a person wrote by hand is read strictly.
@@ -1007,7 +1009,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     Fix, keeping the settings but not the site data), with Dismiss (or a swipe) and Open settings
     (R3.3). Dismiss hides it for the apps it covered; another such app shows it again.
   - Only installed apps count for the notice and Fix all.
-  - Importing a key in Settings beside the list shows at once which apps it signed, so Fix never uninstalls one that can be updated.
+  - Importing a key in Settings beside the list shows at once which apps it signed. Right before an uninstall the builder compares the keys
+    again, so Fix never uninstalls an app that can be updated.
 - R11.8 Versions. Shrimpl (`shrimpl.appVersion`) and the template (`shrimpl.templateVersion`) each
   have a version `major.minor.patch`, in `gradle.properties`, minor and patch each 0 to 9.
   - Each change merged to `develop` (R12.5) raises the version of the APK it changes by one in its last part,
@@ -1109,7 +1112,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
       in a window of Shrimpl's (R16). No shortcut is asked for (R16.8), as there may be many; the app's menu has Add shortcut.
     - An installed app that isn't in My Apps, as after Shrimpl's data was cleared, is read from its APK first (R11.6) and is on this device like any
       other. An app that is being made right now (R11.2) is left out, as are web apps where none opens (R16.4), which the message says.
-    - An app that would open another site than now, by host and port, says which in a second line: "New address: figma.example.com". On its
+    - An app that would open another site than now, by host and port, says which in a second line: "New address: figma.example.com", also when
+      it is in My Apps and not installed. Any other app that isn't on this device has the site it opens there, "linear.app". On its
       own page, with no list, the next step says "Figma will open figma.example.com instead of www.figma.com."
     - "Restore 4 apps" has two rows: Import ("Rebuild or install apps later in My Apps") and Rebuild
       ("Rebuilds and installs apps if needed"). For the one app of an edit page they say "If needed, rebuild later in My Apps" and "App will
@@ -1130,7 +1134,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
       data, so a Rebuild leaves it out: its settings are restored, its changes wait, and the
       question says "1 app needs Fix first, so its changes wait." The message, "4 apps
       restored. 1 needs Fix first.", stays until Dismiss is selected. One of another Shrimpl's (R11.14) is left out in the same way, and
-      both say Migrate for it.
+      both say Migrate for it, whichever settings changed and also after an Import, as it takes none from this one. What is restored goes on top of
+      what its APK says. One this Shrimpl can't read is left out: "Update Shrimpl to restore Figma."
     - When a record can't be saved, as with full storage, the restore stops there, nothing is
       rebuilt, and a message says how many apps were restored.
   - The page is one step at a time, in a popup or a bottom sheet (R1.1) of two heights: the list's,
@@ -1188,13 +1193,18 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     with several "One or more of your apps were created by a different Shrimpl version. Migrate them here?", then "Your data will be
     preserved." or, for apps with a different signing key, "You'll need to sign in to it again." (or "to some of them", or "to them"). It has
     Dismiss, which hides it for the apps it covered, and Migrate, for all of them.
-  - Migrate asks first: "Migrate Discuss?" or "Migrate all apps?", that this Shrimpl rebuilds the app and the other one can't change it any more,
-    which apps have a different signing key and what that means, that settings changed since the last build may be lost and how
+  - Migrate asks first: "Migrate Discuss?" or "Migrate 3 apps?", that this Shrimpl rebuilds the app and the other one can't change it any more.
+    For an app with a different signing key it says which site it opens, that any app can claim to be made by Shrimpl, so to migrate it only if
+    the user knows it, that everything the site saved in it will be deleted, and how to avoid that. Then that an app made with a newer version
+    goes back to an older one, that settings changed since the last build may be lost and how
     to keep them (not for an app with settings newer than its build, as after a restore) and, for several with the System method, that Android
-    asks each time. Then Cancel or Migrate. It stands in for the question of R11.6, which such an app would get too.
+    asks each time. Then Cancel or Migrate. Where the other Shrimpl is no longer
+    installed, it doesn't say to export or back up there. It stands in for the question of R11.6, which such an app would get too.
   - It takes the app's settings and icon from its APK, as the other Shrimpl can have changed them since, unless the record's are newer; what
     an APK doesn't hold, such as the site's colors, stays. Then it builds the app as an update (R3.4, R2.4), with the next build number and its own identity, so
     from then on the app is this Shrimpl's. One with a different key is uninstalled first, as Fix does (R11.7).
+  - An app this Shrimpl can't read, as one of a newer version, stays as it is, and a message says "Update Shrimpl to migrate Discuss."
+  - A build of another Shrimpl's never counts as one of this one's (R11.13), though number and key can be the same.
   - One that fails says "App not migrated".
 
 ## R12 Repository, CI and releases
@@ -1519,7 +1529,8 @@ app" and an installed one a "native app".
     app alone, after what it says of the others. Reopen is there only for those others.
   - What closes while an offer is open is added to it. An offer ends after a day, and what it has of an app goes when that
     is removed. The part of an address after "#" isn't kept.
-  - A window whose page crashes opens the start page then, also when it was reopened somewhere else (docs/TEMPLATE_SPEC.md T6.7).
+  - A window whose page crashes opens the start page then, also when it was reopened somewhere else (docs/TEMPLATE_SPEC.md T6.7)
+    and is opened again from Recents after the process ended.
 
 ## Known limitations
 

@@ -17,6 +17,7 @@ import com.valghora.shrimpl.ui.common.BuildKind
 import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.ui.installBuild
 import com.valghora.shrimpl.ui.interrupted.InterruptedViewModel
+import com.valghora.shrimpl.ui.signedWithKey
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -71,6 +72,14 @@ class InterruptedInstallTest : InterruptedBuilds() {
         val later = started()
         assertEquals(true, later.store.get("example")?.profile?.allowCamera)
         assertEquals(2, later.store.get("example")?.buildNumber)
+    }
+
+    /** R11.14: with one key, a build of another Shrimpl's can have the same number. It isn't this one's, whose settings it doesn't have. */
+    @Test
+    fun anotherShrimplsBuildIsntThisOnes() = keystore {
+        ends(listOf(camera(TestApps.example))) { it.next(0) }
+        TestApps.installApk(TestApps.example.profile, number = 2, builder = "com.valghora.shrimpl.play", signer = TestApps.signedWithKey())
+        assertEquals(listed(TestApps.example), started().store.get("example"))
     }
 
     /** R11.7: whether Fix had uninstalled the app shows on the device, also when Shrimpl ended before it heard so. */

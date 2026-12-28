@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.apkbuilder
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.SystemClock
 import com.valghora.shrimpl.core.MinDuration
 import com.valghora.shrimpl.core.backend.AppContents
@@ -67,9 +68,10 @@ class ApkBuilder(
     private suspend fun one(work: BackendWork, i: Int, installer: Installer, owner: BuilderIdentity?, observer: WorkObserver): AppResult? = try {
         val app = work.apps[i]
         observer.next(i)?.let { contents ->
-            val removed = if (app.removeFirst) remove(app.packageName, installer, work.id) else InstallResult.Success
+            val removeFirst = app.removeFirst && !hasOurKey(app.packageName)
+            val removed = if (removeFirst) remove(app.packageName, installer, work.id) else InstallResult.Success
             currentCoroutineContext().ensureActive()
-            if (app.removeFirst && removed == InstallResult.Success) observer.removed(i)
+            if (removeFirst && removed == InstallResult.Success) observer.removed(i)
             when {
                 removed is InstallResult.Failure -> AppResult.Failed(removed.message, removed.methodUnavailable)
                 removed == InstallResult.NeedsUnknownSources -> AppResult.NeedsPermission
@@ -103,10 +105,24 @@ class ApkBuilder(
         else -> installer.uninstall(packageName, work)
     }
 
+    /**
+     * Whether the installed [packageName] has the key that signs its next build, so that it can be updated and keeps its data: the key can
+     * have been imported since the app was found to have another (R11.7).
+     */
+    private suspend fun hasOurKey(packageName: String): Boolean = withContext(Dispatchers.IO) {
+        val ours = keys.current()?.certificate?.encoded ?: return@withContext false
+        try {
+            val flags = PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+            context.packageManager.getPackageInfo(packageName, flags).signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray().contentEquals(ours)
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+    }
+
     private fun isInstalled(packageName: String): Boolean = try {
         context.packageManager.getPackageInfo(packageName, 0)
         true
-    } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+    } catch (_: PackageManager.NameNotFoundException) {
         false
     }
 

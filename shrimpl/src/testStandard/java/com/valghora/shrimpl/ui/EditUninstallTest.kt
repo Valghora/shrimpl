@@ -103,6 +103,37 @@ class EditUninstallTest {
         assertArrayEquals(byteArrayOf(1), store.image("example", IconOptions.CUSTOM_IMAGE))
     }
 
+    /** The app of [changedToAWebApp] once Android was asked and Shrimpl's process ended, before the user answered. */
+    private fun askedAndEnded(): AppContainer {
+        val model = changedToAWebApp()
+        var asked = false
+        model.changeToWindow(backendWith(FakeInstaller { asked = true; awaitCancellation() }))
+        settle { asked }
+        return AppContainer(TestApps.app).also { it.siteWindowBackend.keepsSitesApart = { true } }
+    }
+
+    /** What the user does with the app in Shrimpl after that counts, and an uninstall is only an uninstall then. */
+    @Test
+    fun whatTheUserDoesLaterCounts() {
+        val next = askedAndEnded()
+        val model = EditViewModel(next, "example")
+        model.uninstall(keep = true, onRemoved = {}, backend = backendWith(FakeInstaller { shadowOf(TestApps.app.packageManager).deletePackage(TestApps.example.packageName); InstallResult.Success }))
+        settle { model.installed.value == false }
+        assertEquals(TestApps.example, afterAStart().get("example"))
+    }
+
+    /** An app that is still there an hour later was kept, so uninstalling it another day is only that. */
+    @Test
+    fun aQuestionThatWasTurnedDownIsForgotten() {
+        askedAndEnded()
+        val note = File(TestApps.app.filesDir, "becoming/example/record.json")
+        val anHour = 60 * 60_000L
+        note.writeText(note.readText().replace(Regex("\"updatedAt\": ?\\d+"), "\"updatedAt\": ${System.currentTimeMillis() - anHour - 1}"))
+        assertEquals("still there", TestApps.example, afterAStart().get("example"))
+        shadowOf(TestApps.app.packageManager).deletePackage(TestApps.example.packageName)
+        assertEquals(TestApps.example, afterAStart().get("example"))
+    }
+
     /** With full storage, the app isn't uninstalled only to be lost. */
     @Test
     fun nothingIsUninstalledWhenTheChangeCantBeWrittenDown() {

@@ -477,6 +477,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
             // One that was cancelled can still be writing the file this one writes, also when this one is cancelled too.
             withContext(NonCancellable) { stopped?.join() }
             ensureActive()
+            items.forEach { container.directApps.forget(it.order.appId) }
             writeDown(id)
             while (!stopping) {
                 val left = items.filter { it.app.result == BatchApp.Result.Waiting || it.app.result == BatchApp.Result.Building }

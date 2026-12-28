@@ -196,20 +196,43 @@
     <string name="migrate_sign_in_some">You\'ll need to sign in to some of them again.</string>
     <string name="migrate_sign_in_all">You\'ll need to sign in to them again.</string>
     <string name="migrate_title">Migrate %1$s?</string>
-    <string name="migrate_title_all">Migrate all apps?</string>
+    <plurals name="migrate_title_many">
+        <item quantity="one">Migrate %1$d app?</item>
+        <item quantity="other">Migrate %1$d apps?</item>
+    </plurals>
     <string name="migrate_text">This Shrimpl rebuilds the app, and the other one can\'t change it any more. You\'ll stay signed in. Save your work in the app first.</string>
     <string name="migrate_text_all">This Shrimpl rebuilds the apps, and the other one can\'t change them any more. You\'ll stay signed in. Save your work in the apps first.</string>
     <string name="migrate_text_all_other_key">This Shrimpl rebuilds the apps, and the other one can\'t change them any more. Save your work in the apps first.</string>
-    <string name="migrate_other_key">The app has a different signing key, so it will be uninstalled and built again. You\'ll need to sign in to it again. To stay signed in, export the signing key in the other Shrimpl and import it here first.</string>
-    <string name="migrate_other_key_named">%1$s has a different signing key, so it will be uninstalled and built again. You\'ll need to sign in to it again. To stay signed in, export the signing key in the other Shrimpl and import it here first.</string>
-    <plurals name="migrate_other_key_many">
-        <item quantity="one">%1$d app has a different signing key, so it will be uninstalled and built again. You\'ll need to sign in to it again. To stay signed in, export the signing key in the other Shrimpl and import it here first.</item>
-        <item quantity="other">%1$d apps have a different signing key, so they will be uninstalled and built again. You\'ll need to sign in to them again. To stay signed in, export the signing key in the other Shrimpl and import it here first.</item>
+    <!-- Apps with another signing key: %2$s is the site's address. -->
+    <string name="migrate_doubt">%1$s opens %2$s and has a different signing key. Any app can claim to be made by Shrimpl, so migrate it only if you know it.</string>
+    <plurals name="migrate_doubt_many">
+        <item quantity="one">This one has a different signing key. Any app can claim to be made by Shrimpl, so migrate it only if you know it:</item>
+        <item quantity="other">These have a different signing key. Any app can claim to be made by Shrimpl, so migrate them only if you know them:</item>
     </plurals>
+    <string name="migrate_doubt_app">%1$s (%2$s)</string>
+    <string name="migrate_data">It will be uninstalled and built again. Everything the site saved in the app will be deleted, and you\'ll need to sign in again. Save your work first.</string>
+    <plurals name="migrate_data_many">
+        <item quantity="one">It will be uninstalled and built again. Everything the site saved in it will be deleted, and you\'ll need to sign in again.</item>
+        <item quantity="other">They will be uninstalled and built again. Everything the sites saved in them will be deleted, and you\'ll need to sign in again.</item>
+    </plurals>
+    <string name="migrate_key">To avoid this, export the signing key in the other Shrimpl and import it here first.</string>
+    <string name="migrate_key_gone">To avoid this, import a copy of the other Shrimpl\'s signing key first.</string>
+    <plurals name="migrate_older">
+        <item quantity="one">%1$d app was made with a newer version of Shrimpl and will go back to an older one.</item>
+        <item quantity="other">%1$d apps were made with a newer version of Shrimpl and will go back to an older one.</item>
+    </plurals>
+    <string name="migrate_older_one">It was made with a newer version of Shrimpl and will go back to an older one.</string>
     <string name="migrate_settings">Settings changed since its last build may be lost. To keep them, back up in the other Shrimpl first and restore here afterwards.</string>
     <string name="migrate_settings_all">Settings changed since their last build may be lost. To keep them, back up in the other Shrimpl first and restore here afterwards.</string>
+    <string name="migrate_settings_gone">Settings changed since its last build may be lost.</string>
+    <string name="migrate_settings_all_gone">Settings changed since their last build may be lost.</string>
     <string name="migrate_asks">Android asks you to allow each update.</string>
     <string name="migrate_asks_other_key">Android asks you to allow each uninstall, update and install.</string>
+    <plurals name="migrate_unreadable">
+        <item quantity="one">Update Shrimpl to migrate %1$s.</item>
+        <item quantity="other">Update Shrimpl to migrate these apps: %1$s.</item>
+    </plurals>
+    <string name="migrate_not_saved">Couldn\'t migrate %1$s. Your device may be out of storage.</string>
     <string name="other_key_notice">Shrimpl found one or more apps that were created using a signing key that differs from your current one.\n\nIf you have a backup of that key, import it via Settings. If you don\'t, select \'Fix\' to uninstall and rebuild your app. Your app\'s settings will be preserved, but not its site data.</string>
     <string name="build_title_reinstalling_one">Reinstalling %1$s…</string>
     <!-- One app's build is done; the app shows under it. -->
@@ -348,6 +371,10 @@
         <item quantity="other">%1$d apps restored</item>
     </plurals>
     <!-- After backup_restored, whose apps these are of. -->
+    <plurals name="backup_unreadable_apps">
+        <item quantity="one">Update Shrimpl to restore %1$s.</item>
+        <item quantity="other">Update Shrimpl to restore these apps: %1$s.</item>
+    </plurals>
     <plurals name="backup_restored_migrate">
         <item quantity="one">%1$d needs Migrate first.</item>
         <item quantity="other">%1$d need Migrate first.</item>

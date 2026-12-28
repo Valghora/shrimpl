@@ -12,7 +12,19 @@ import com.valghora.shrimpl.ui.common.ConfirmDialog
  * one's key, so it has to be uninstalled before it is built here. [changed]: its settings here are newer than its last build, as after a
  * restore, so it is built with them.
  */
-data class OtherShrimplsApp(val record: WebAppRecord, val otherKey: Boolean, val changed: Boolean)
+data class OtherShrimplsApp(
+    val record: WebAppRecord,
+    val otherKey: Boolean,
+    val changed: Boolean,
+    /** The site it opens once it is built here, which the app itself says. */
+    val site: String,
+    /** This Shrimpl can read its settings, and so build it. */
+    val readable: Boolean = true,
+    /** It was built from a newer template than this Shrimpl has. */
+    val newer: Boolean = false,
+    /** The other Shrimpl is still installed, to export its key and back up its settings. */
+    val withShrimpl: Boolean = true,
+)
 
 /** What the notice in My Apps says of [apps], at least one. */
 @Composable
@@ -37,7 +49,7 @@ internal fun migrateNotice(apps: List<OtherShrimplsApp>): String {
 internal fun MigrateDialog(apps: List<OtherShrimplsApp>, asks: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val one = apps.singleOrNull()
     ConfirmDialog(
-        title = if (one != null) stringResource(R.string.migrate_title, one.record.profile.name) else stringResource(R.string.migrate_title_all),
+        title = if (one != null) stringResource(R.string.migrate_title, one.record.profile.name) else pluralStringResource(R.plurals.migrate_title_many, apps.size, apps.size),
         text = (if (one != null) questionForOne(one) else questionForAll(apps, asks)).joinToString("\n\n"),
         action = stringResource(R.string.action_migrate),
         onConfirm = onConfirm,
@@ -47,21 +59,29 @@ internal fun MigrateDialog(apps: List<OtherShrimplsApp>, asks: Boolean, onConfir
 
 @Composable
 private fun questionForOne(app: OtherShrimplsApp): List<String> = listOfNotNull(
-    stringResource(if (app.otherKey) R.string.migrate_other_key else R.string.migrate_text),
-    if (app.changed) null else stringResource(R.string.migrate_settings),
+    if (app.otherKey) stringResource(R.string.migrate_doubt, app.record.profile.name, app.site) else stringResource(R.string.migrate_text),
+    if (app.otherKey) stringResource(R.string.migrate_data) else null,
+    if (app.otherKey) stringResource(if (app.withShrimpl) R.string.migrate_key else R.string.migrate_key_gone) else null,
+    if (app.changed) null else stringResource(if (app.withShrimpl) R.string.migrate_settings else R.string.migrate_settings_gone),
+    if (app.newer) stringResource(R.string.migrate_older_one) else null,
 )
 
 @Composable
 private fun questionForAll(apps: List<OtherShrimplsApp>, asks: Boolean): List<String> {
     val otherKey = apps.filter { it.otherKey }
+    val newer = apps.count { it.newer }
+    val names = otherKey.map { stringResource(R.string.migrate_doubt_app, it.record.profile.name, it.site) }
     return listOfNotNull(
         stringResource(if (otherKey.isEmpty()) R.string.migrate_text_all else R.string.migrate_text_all_other_key),
-        when (otherKey.size) {
-            0 -> null
-            1 -> stringResource(R.string.migrate_other_key_named, otherKey.single().record.profile.name)
-            else -> pluralStringResource(R.plurals.migrate_other_key_many, otherKey.size, otherKey.size)
+        if (otherKey.isEmpty()) null else (listOf(pluralStringResource(R.plurals.migrate_doubt_many, otherKey.size)) + names).joinToString("\n"),
+        if (otherKey.isEmpty()) {
+            null
+        } else {
+            val key = stringResource(if (otherKey.any { it.withShrimpl }) R.string.migrate_key else R.string.migrate_key_gone)
+            "${pluralStringResource(R.plurals.migrate_data_many, otherKey.size)} $key"
         },
-        if (apps.all { it.changed }) null else stringResource(R.string.migrate_settings_all),
+        if (apps.all { it.changed }) null else stringResource(if (apps.any { it.withShrimpl }) R.string.migrate_settings_all else R.string.migrate_settings_all_gone),
+        if (newer > 0) pluralStringResource(R.plurals.migrate_older, newer, newer) else null,
         if (asks) stringResource(if (otherKey.isEmpty()) R.string.migrate_asks else R.string.migrate_asks_other_key) else null,
     )
 }

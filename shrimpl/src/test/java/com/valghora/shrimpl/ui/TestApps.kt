@@ -22,6 +22,7 @@ import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileCodec
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.BuilderIdentity
+import com.valghora.shrimpl.core.records.EmbeddedRecord
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -84,22 +85,28 @@ internal object TestApps {
 
     /**
      * Fakes the install of build [number] of an app with [profile], whose APK says what a recovery reads (R11.6), by the Shrimpl [builder]
-     * (R11.14) at the time [now], signed by [signer].
+     * (R11.14) from the [template] at the time [now], signed by [signer]. [icons] is what its icons.json holds.
      */
-    fun installApk(profile: Profile, number: Int, builder: String? = null, now: Long = 0L, signer: SigningInfo? = null) {
+    fun installApk(
+        profile: Profile, number: Int, builder: String? = null, now: Long = 0L, signer: SigningInfo? = null, template: String = "1.3.4", icons: String? = null,
+    ) {
         val record = record(profile.name).copy(profile = profile)
         install(record, number, signer)
         val apk = File(app.cacheDir, "${profile.appId}.apk")
         ZipOutputStream(apk.outputStream()).use {
             it.putNextEntry(ZipEntry(WebAppApk.Paths.PROFILE))
             it.write(ProfileCodec.encode(profile).toByteArray())
+            if (icons != null) {
+                it.putNextEntry(ZipEntry(EmbeddedRecord.ICONS))
+                it.write(icons.toByteArray())
+            }
             if (builder != null) {
                 it.putNextEntry(ZipEntry(BuilderIdentity.ASSET))
                 it.write(BuilderIdentity.encode(BuilderIdentity(builder, "AA:BB")))
             }
         }
         val installed = shadowOf(app.packageManager).getInternalMutablePackageInfo(record.packageName)
-        installed.versionName = "1.3.4.$number"
+        installed.versionName = "$template.$number"
         installed.lastUpdateTime = now
         requireNotNull(installed.applicationInfo).sourceDir = apk.path
     }

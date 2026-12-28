@@ -163,8 +163,8 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 - The standard build runs all of them (`testStandardDebugUnitTest`). The Google Play build (R12.8) has the same code but for
   what `StoreFeatures` adds, so `testPlayDebugUnitTest` runs only the shared tests marked `BothStores`. A test whose
   outcome could differ there gets that mark; one that uses the APK builder or another part of the standard build is
-  in `testStandard`, and one that only needs the signing key, an app to show Fix, or an install method is marked `NeedsBuilder`, which Play never runs. Before a release Play runs
-  all the others, with `-Pshrimpl.allPlayTests=true` (docs/RELEASING.md).
+  in `testStandard`, and one that only needs the signing key, an app to show Fix, or an install method is marked `NeedsBuilder`, which Play never runs. With `-Pshrimpl.allPlayTests=true`
+  Play runs all the others, as the Android workflow does.
 - Each also runs its own tests, in `shrimpl/src/testStandard` (builds, installs, the signing key, Shevery, root and
   self-update tests, and what the standard build must have) and `shrimpl/src/testPlay` (what the
   Google Play build must not contain: classes, manifest entries, texts).

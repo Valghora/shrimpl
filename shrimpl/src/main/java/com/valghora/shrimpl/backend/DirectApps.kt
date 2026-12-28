@@ -98,12 +98,13 @@ class DirectApps(
 
     /**
      * Saves the apps whose [replace] didn't come to its end and that are uninstalled by now: at Shrimpl's start, and whenever Android has
-     * uninstalled a web app, as its question can outlive Shrimpl's process. One the user has changed since, or kept for [ASKED_MS], stays.
+     * uninstalled a web app, as its question can outlive Shrimpl's process. One that is still there [ASKED_MS] after the question was turned
+     * down. What the user does with the app in Shrimpl meanwhile counts instead ([forget]).
      */
     suspend fun finishReplacing() = withContext(Dispatchers.IO) {
         becoming.records.value.filter { it.appId !in replacing }.forEach { app ->
             val listed = store.get(app.appId)
-            val over = listed == null || listed.updatedAt > app.updatedAt || listed.backend == app.backend
+            val over = listed == null || listed.backend == app.backend
             try {
                 if (!over && isInstalled(app.packageName)) {
                     if (System.currentTimeMillis() - app.updatedAt > ASKED_MS) becoming.delete(app.appId)
@@ -119,6 +120,11 @@ class DirectApps(
                 Log.w(TAG, "Can't save ${app.appId}, which was uninstalled: ${e.message}")
             }
         }
+    }
+
+    /** The user does something else with [appId] now, so what a [replace] that didn't come to its end left doesn't count any more. */
+    suspend fun forget(appId: String) {
+        if (appId !in replacing && becoming.get(appId) != null) becoming.delete(appId)
     }
 
     /** Tells its backend that a restore saved [record], to add an app that [isNew] or to change one (R11.12). */

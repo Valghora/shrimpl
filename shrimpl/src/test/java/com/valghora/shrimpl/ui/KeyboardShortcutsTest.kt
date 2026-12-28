@@ -115,6 +115,7 @@ class KeyboardShortcutsTest {
 
     /** Squoosh isn't installed, so a change of its app asks before it builds, and a live one is saved at once. */
     @Test
+    @Category(NeedsBuilder::class)
     fun ctrlSSavesWhatIsChanged() {
         openSquoosh()
         assertFalse("nothing is changed", ctrl(KeyEvent.KEYCODE_S))
