@@ -186,6 +186,9 @@ verification metadata ("Dependency verification").
   test and tapped dialogs in later ones, until a vanishing dialog crashed it inside an unrelated test
   (`WindowSnappingTest`, 2026-11-14). The confirmer stops on a flag, `stop()` waits for it, and
   tests stop every confirmer in `@After`.
+- **A deleted preferences file comes back.** `SharedPreferences.apply()` writes its file up to 100 ms later, also when
+  `deleteSharedPreferences` has deleted the file in between. `SessionPrefsTest` left "learned desktop mode" to the tests
+  after it that way, and `ZoomTest` failed on it (2026-12-28). Tests clear the file with `commit` instead (`forgetSession`).
 - **The full-screen confirmation.** The first time an app hides the system bars, Android shows its
   own "Viewing full screen" confirmation, and that window takes focus, so a Back key goes to it, not
   the app (`FullScreenVideoTest` in a full run, 2026-11-10: `mCurrentFocus` was
