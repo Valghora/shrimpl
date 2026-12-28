@@ -45,6 +45,7 @@ import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
 import com.valghora.shrimpl.ui.common.FormColumnLayout
+import com.valghora.shrimpl.ui.common.LocalMessages
 import com.valghora.shrimpl.ui.common.MainActionButton
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.Notice
@@ -74,6 +75,9 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
     val context = LocalContext.current
     val model = viewModel { CreateViewModel(context.container) }
     val draft by model.draft.collectAsStateWithLifecycle()
+    val atHome by model.atHome.collectAsStateWithLifecycle()
+    val created by model.created.collectAsStateWithLifecycle()
+    val sharedMessages = LocalMessages.current
     val buildState by model.build.state.collectAsStateWithLifecycle()
     val backupPrompt by model.backupReminder.showing.collectAsStateWithLifecycle()
     // Every step takes controls of the last one away: a search turns the address field off, and Cancel and
@@ -129,7 +133,7 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
                     onClick = { if (!model.create()) model.messages.show(AppMessage.fixFirst()) },
                     modifier = button,
                 )
-            } else if (step is CreateViewModel.Step.Failed) {
+            } else if ((step as? CreateViewModel.Step.Failed)?.outOfReach == false) {
                 // R3.2: after a failed search, Continue is the one next step (Retry is the search button).
                 MainActionButton(
                     text = stringResource(R.string.action_continue),
@@ -153,12 +157,19 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
                 messages = model.messages,
                 modifier = page,
                 scrollState = scroll,
+                atHome = atHome,
             )
         } else {
             UrlStep(model, step, page)
         }
     }
 
+    // R3.4: one in a window of Shrimpl's is there at once, and the list says so.
+    LaunchedEffect(created) {
+        val name = created?.profile?.name ?: return@LaunchedEffect
+        sharedMessages.show(AppMessage(Tone.SUCCESS) { it.getString(R.string.web_app_created, name) })
+        onClose()
+    }
     // R3.4: a new app that installed drops the user back on the app list, without the Done sheet
     // (the one-time backup prompt, R5.3, still comes first).
     LaunchedEffect(buildState) {

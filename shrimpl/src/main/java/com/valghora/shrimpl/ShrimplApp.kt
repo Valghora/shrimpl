@@ -30,6 +30,7 @@ import com.valghora.shrimpl.discovery.SiteDiscovery
 import com.valghora.shrimpl.sites.SiteShortcuts
 import com.valghora.shrimpl.sites.SiteWindows
 import com.valghora.shrimpl.sites.SitesProcess
+import com.valghora.shrimpl.sites.WindowApps
 import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.update.SelfUpdates
 import kotlinx.coroutines.CoroutineScope
@@ -67,10 +68,10 @@ class AppContainer(context: Context) {
     val store = WebAppStore(context)
     private val parts = Store.parts(context, settings)
     val installMethods: InstallMethods = parts.installMethods
-    val siteWindows = SiteWindows(context)
-    val siteShortcuts = SiteShortcuts(context)
+    private val siteWindows = SiteWindows(context)
+    val windowApps = WindowApps(context, store, siteWindows, SiteShortcuts(context), scope)
     val backends = Backends(parts.builder, SiteWindowBackend(siteWindows, Store.sitePermissions)) { appContext.getString(R.string.backend_missing) }
-    val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup)
+    val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup, onReplaced = windowApps::replaced)
     val discovery = SiteDiscovery(context, Store.brands, Store.searchesLocalNetwork)
     val recovery = WebAppRecovery(context, store, settings) { keyFingerprint(BackendRef.APK_BUILDER) }
 

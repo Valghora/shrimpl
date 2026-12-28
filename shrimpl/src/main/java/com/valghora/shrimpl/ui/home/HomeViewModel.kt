@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.ui.home
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.core.backend.RemoveResult
@@ -21,6 +22,9 @@ import com.valghora.shrimpl.ui.common.AppState
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.MessageState
+import com.valghora.shrimpl.ui.common.dataLater
+import com.valghora.shrimpl.ui.common.openApp
+import com.valghora.shrimpl.ui.common.removeWindowApp
 import com.valghora.shrimpl.update.UpdateStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,6 +55,11 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     /** What Android said about the apps, read again whenever the screen resumes (R2.2). */
     private val look = MutableStateFlow(Look())
+
+    private val _takesShortcuts = MutableStateFlow(false)
+
+    /** Whether the launcher takes shortcuts, as of the last [refresh] (R16.8). */
+    val takesShortcuts: StateFlow<Boolean> = _takesShortcuts.asStateFlow()
 
     /** What tapping an app does (R2.5). */
     val clickAction: StateFlow<ClickAction> = container.settings.clickAction
@@ -89,8 +98,9 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             val previous = look.value.installed
             look.value = withContext(Dispatchers.IO) {
                 val packages = records.value.filter { container.backends.installs(it.backend) }.mapTo(mutableSetOf()) { it.packageName }
-                Look(packages, packages.mapNotNull { container.installedApp(it, previous[it]) }.associateBy { it.packageName })
+                Look(packages, packages.mapNotNull { container.installedApp(it, previous[it]) }.associateBy { it.packageName }, done = true)
             }
+            _takesShortcuts.value = container.windowApps.takesShortcuts()
             // A damaged key leaves the check Unknown rather than crashing Home on every launch, so
             // Settings stays reachable to restore a backup (R5.2).
             _keys.value = withContext(Dispatchers.IO) { container.backends.keys() }
@@ -120,6 +130,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             outdated = records.filter { states[it.appId] == AppState.UPDATE },
             looked = look.packages,
             windows = windows,
+            ready = look.done,
         )
     }
 
@@ -167,10 +178,21 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         build.startAll(records.map { BuildOrder.again(it) })
     }
 
-    /** Removes [record] from Shrimpl; the installed app, if any, stays. */
+    /** Removes [record] from Shrimpl; the installed app, if any, stays. A web app in a window of Shrimpl's goes with its data (R16.6). */
     fun remove(record: WebAppRecord) {
-        viewModelScope.launch { container.store.delete(record.appId) }
+        viewModelScope.launch {
+            if (container.backends.installs(record.backend)) container.store.delete(record.appId)
+            else container.removeWindowApp(record) { messages.show(dataLater(it)) }
+        }
     }
+
+    /** Opens [record]'s app from the screen [from]. */
+    fun open(from: Context, record: WebAppRecord) {
+        viewModelScope.launch { container.openApp(from, record, messages) }
+    }
+
+    /** Add shortcut in a web app's menu (R16.8). */
+    fun addShortcut(record: WebAppRecord) = container.windowApps.askForShortcut(record)
 
     /** What went wrong, such as an uninstall that failed. */
     val messages = MessageState()
@@ -199,7 +221,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
  * as the list shows them; [otherKey] the ids of installed apps signed with another key; [states] each
  * app's [AppState] by id; [outdated] the installed apps a newer bundled template can update (R11.4). Whether
  * an app is installed is known only for the package names in [looked]. [windows] are the ids of the apps with nothing to
- * install (R16).
+ * install (R16). Nothing shows before Android was asked for the first time ([ready]).
  */
 data class HomeApps(
     val records: List<WebAppRecord> = emptyList(),
@@ -209,6 +231,7 @@ data class HomeApps(
     val outdated: List<WebAppRecord> = emptyList(),
     val looked: Set<String> = emptySet(),
     val windows: Set<String> = emptySet(),
+    val ready: Boolean = false,
 ) {
     /** Whether [record]'s app can be opened now, as far as is known. */
     fun isThere(record: WebAppRecord) = record.appId in windows || record.packageName in installed
@@ -226,7 +249,7 @@ data class HomeApps(
 }
 
 /** The [packages] Android was asked about, and the [installed] ones among them by package name. */
-private data class Look(val packages: Set<String> = emptySet(), val installed: Map<String, InstalledApp> = emptyMap())
+private data class Look(val packages: Set<String> = emptySet(), val installed: Map<String, InstalledApp> = emptyMap(), val done: Boolean = false)
 
 /**
  * [record] was last signed with a key other than [current], its backend's (R11.7), which isn't known while that key isn't

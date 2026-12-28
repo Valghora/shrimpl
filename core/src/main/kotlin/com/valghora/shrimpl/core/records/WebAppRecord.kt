@@ -198,6 +198,15 @@ data class WebAppRecord(
         waiting = if (waiting == shown.waiting) RebuildChanges.between(shown.profile, edited).orNull() else waiting,
     )
 
+    /**
+     * The record with [profile] and [icons] for a window of Shrimpl's that keeps its data under [key] (R16.2), whether it
+     * was one before or not. Nothing is built, so nothing waits for a build, and what it was signed with no longer counts.
+     */
+    fun inWindow(profile: Profile, icons: IconOptions, key: String, now: Long) = copy(
+        profile = profile, icon = icons.icon, icons = icons, signerFingerprint = "", unverified = false, waiting = null,
+        updatedAt = now, backend = BackendRef.SITE_WINDOW, windowKey = key,
+    )
+
     /** True when [bundledTemplateVersion] is newer than the template this app was built with. */
     fun updateAvailable(bundledTemplateVersion: Int) = templateVersion < bundledTemplateVersion
 

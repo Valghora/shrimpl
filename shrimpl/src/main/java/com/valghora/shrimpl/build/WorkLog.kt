@@ -52,6 +52,8 @@ class WorkLog(
     private val scope: CoroutineScope,
     /** Called when a new web app is saved to the list, however Shrimpl learned that it is installed. */
     private val onNewApp: () -> Unit,
+    /** Called with the record a web app in a window of Shrimpl's had, once the app is installed in its place (R2.3). */
+    private val onReplaced: (WebAppRecord) -> Unit,
 ) {
     private val root = File(context.noBackupFilesDir, "work")
 
@@ -107,11 +109,16 @@ class WorkLog(
     /** Saves [build], which is installed, to the app's record (R11.3), and returns it. */
     suspend fun install(build: SavedBuild, images: Map<String, ByteArray>): WebAppRecord {
         val now = System.currentTimeMillis()
-        return store.update(build.profile.appId, images) { build.installed(it, now) }
-            ?: build.installed(null, now).also {
-                store.save(it, images)
-                if (build.before == null) onNewApp()
-            }
+        var window: WebAppRecord? = null
+        val saved = store.update(build.profile.appId, images) {
+            window = it.takeIf { listed -> listed.windowKey != null }
+            build.installed(it, now)
+        }
+        window?.let(onReplaced)
+        return saved ?: build.installed(null, now).also {
+            store.save(it, images)
+            if (build.before == null) onNewApp()
+        }
     }
 
     /** Writes down [change] of the run [id]. */

@@ -121,6 +121,22 @@ class RecordsAndFormTest {
         assertTrue(built.trusted(currentKey = "BB"))
     }
 
+    /** R16.2: a window of Shrimpl's needs no build, so nothing waits for one. */
+    @Test
+    fun anAppInAWindowWaitsForNoBuild() {
+        val icons = IconOptions.of(null, IconRecord.letter('e'))
+        val installed = WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA", now = 100)
+            .copy(waiting = RebuildChanges(stayConnected = true), unverified = true)
+        val window = installed.inWindow(profile.copy(name = "Ex"), icons, key = "key1", now = 200)
+        assertEquals(listOf("Ex", "key1", "", 200L, 100L), listOf(window.profile.name, window.windowKey, window.signerFingerprint, window.updatedAt, window.createdAt))
+        assertEquals(BackendRef.SITE_WINDOW, window.backend)
+        assertNull(window.waiting)
+        assertFalse(window.unverified)
+        val draft = WebAppDraft.create(ProfileForm.from(profile), null, null)
+        assertFalse(draft == draft.copy(backend = BackendRef.SITE_WINDOW))
+        assertFalse(draft.hashCode() == draft.copy(backend = BackendRef.SITE_WINDOW).hashCode())
+    }
+
     @Test
     fun iconSetOptionsAndSelection() {
         val brand = IconRecord.glyph(svg, "simple-icons 'example'")

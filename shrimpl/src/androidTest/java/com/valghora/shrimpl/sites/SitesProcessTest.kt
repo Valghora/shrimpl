@@ -53,11 +53,11 @@ class SitesProcessTest {
         return app
     }
 
-    private fun open(app: WebAppRecord) = ActivityScenario.launch(ShrimplActivity::class.java).onActivity { assertTrue(container.siteWindows.open(it, app)) }
+    private fun open(app: WebAppRecord) = ActivityScenario.launch(ShrimplActivity::class.java).onActivity { assertTrue(container.backends.of(app).open(it, app)) }
 
     private fun remove(app: WebAppRecord): Boolean {
         apps -= app
-        return runBlocking { container.siteWindows.remove(app).also { container.store.delete(app.appId) } }
+        return runBlocking { container.windowApps.remove(app) }
     }
 
     private fun hasWindow(app: WebAppRecord) = context.getSystemService(ActivityManager::class.java).appTasks

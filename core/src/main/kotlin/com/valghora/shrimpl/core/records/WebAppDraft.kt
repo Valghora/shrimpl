@@ -7,13 +7,14 @@ import com.valghora.shrimpl.core.profile.ProfileForm
  * What the configuration and edit pages hold (docs/SHRIMPL_SPEC.md R3, R10): the form, the icon
  * options and, by file name, the bytes of image icons that are new or changed (the rest are read from
  * the stored record). The brand icon's colors live in the form; [siteColors] are what the color
- * dialog's reset button returns to.
+ * dialog's reset button returns to. [backend] is how the app opens (R16), installed or in a window of Shrimpl's.
  */
 data class WebAppDraft(
     val form: ProfileForm,
     val icons: IconOptions,
     val newImages: Map<String, ByteArray> = emptyMap(),
     val siteColors: SiteColors = SiteColors(),
+    val backend: BackendRef = BackendRef.APK_BUILDER,
 ) {
     /** Selects [option] as the icon. */
     fun select(option: IconOptions.Option) = copy(icons = icons.copy(selected = option))
@@ -42,11 +43,11 @@ data class WebAppDraft(
     }
 
     override fun equals(other: Any?): Boolean =
-        other is WebAppDraft && form == other.form && icons == other.icons && siteColors == other.siteColors &&
+        other is WebAppDraft && form == other.form && icons == other.icons && siteColors == other.siteColors && backend == other.backend &&
             newImages.keys == other.newImages.keys && newImages.all { (file, bytes) -> bytes.contentEquals(other.newImages[file]) }
 
     override fun hashCode(): Int =
-        31 * (31 * (31 * form.hashCode() + icons.hashCode()) + siteColors.hashCode()) + newImages.entries.sumOf { (file, bytes) -> file.hashCode() xor bytes.contentHashCode() }
+        31 * (31 * (31 * (31 * form.hashCode() + icons.hashCode()) + siteColors.hashCode()) + backend.hashCode()) + newImages.entries.sumOf { (file, bytes) -> file.hashCode() xor bytes.contentHashCode() }
 
     companion object {
         /**

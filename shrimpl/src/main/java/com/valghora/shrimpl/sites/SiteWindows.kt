@@ -43,12 +43,14 @@ class SiteWindows(context: Context) {
 
     /**
      * Closes [record]'s windows and removes the data its site left. False when WebView still has it open because of another
-     * app's window: it goes the next time all of them are closed and one opens (R16.6). Call it before the record goes.
+     * app's window: it goes the next time all of them are closed and one opens (R16.6). [forget] takes the app off the list,
+     * once its data is sure to go and without waiting for it.
      */
-    suspend fun remove(record: WebAppRecord): Boolean {
+    suspend fun remove(record: WebAppRecord, forget: suspend () -> Unit = {}): Boolean {
         val address = record.siteAddress ?: return true
         withContext(Dispatchers.IO) { removed.add(address.key) }
         tasks(address).forEach { it.finishAndRemoveTask() }
+        forget()
         return withContext(Dispatchers.IO) { removeData(address.key) }
     }
 

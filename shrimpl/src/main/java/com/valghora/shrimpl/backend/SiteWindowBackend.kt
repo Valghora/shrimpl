@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.backend
 
 import android.content.Context
+import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -12,6 +13,7 @@ import com.valghora.shrimpl.sites.SiteWindows
  */
 class SiteWindowBackend(private val windows: SiteWindows, private val permissions: Boolean) : Backend {
     override val ref = BackendRef.SITE_WINDOW
+    override val card = BackendCard(R.string.open_as_web, R.string.open_as_web_detail, R.drawable.ic_section_window)
 
     override fun supports(option: AppOption): Boolean = when (option) {
         AppOption.MICROPHONE, AppOption.CAMERA, AppOption.LOCATION -> permissions

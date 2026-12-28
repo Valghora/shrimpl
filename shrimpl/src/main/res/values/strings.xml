@@ -57,7 +57,17 @@
     <string name="search_invalid_url">Enter a valid web address</string>
     <string name="search_running">Searching…</string>
     <string name="search_failed">Search failed</string>
-    <string name="create_unsearched">The search didn\'t finish, so check these settings before building</string>
+    <string name="create_unsearched">The search didn\'t finish, so check these settings first</string>
+
+    <!-- How an app opens: as an app of its own, or in a window of Shrimpl's (R3.3, R16). -->
+    <string name="open_as_web">Web app</string>
+    <string name="open_as_web_detail">Runs in its own window without installing an app</string>
+    <string name="open_as_web_local">Can\'t open sites on your local network</string>
+    <string name="address_local_network">Web apps can\'t open sites on your local network</string>
+    <string name="setting_needs">Select %1$s to use this</string>
+    <string name="web_app_created">%1$s created</string>
+    <string name="web_apps_unsupported">Web apps need a newer version of Android System WebView</string>
+    <string name="web_app_not_saved">Couldn\'t create %1$s. Your device may be out of storage.</string>
     <string name="search_not_found">The site could not be found</string>
     <string name="search_denied">The site denied the request</string>
     <string name="search_unavailable">The site is unavailable</string>
@@ -80,6 +90,18 @@
     <string name="edit_not_installed">This app isn\'t installed. Reinstall it from the menu, or remove it.</string>
     <string name="rebuild_title">Rebuild %1$s?</string>
     <string name="rebuild_text">Some of these changes only take effect once %1$s is rebuilt. Shrimpl builds it again and updates it; the app\'s data stays.</string>
+    <string name="change_to_web_title">Change %1$s to a web app?</string>
+    <string name="change_to_web_text">You\'ll need to sign in again, because the native app\'s data will be deleted. Its name, icon and settings stay. Android will ask you to uninstall the native app.</string>
+    <string name="change_to_native_title">Change %1$s to a native app?</string>
+    <string name="change_to_native_text">You\'ll need to sign in again, because the web app\'s data will be deleted once the native app is installed. Its name, icon and settings stay.</string>
+    <string name="action_change">Change</string>
+    <string name="action_add_shortcut">Add shortcut</string>
+    <string name="remove_title">Remove %1$s?</string>
+    <string name="remove_text">The app and its data will be completely removed from your device. Its shortcut will stop working.</string>
+    <string name="removed_data_later">The data of %1$s will be deleted once your other web apps are closed</string>
+    <!-- What a shortcut says when it is selected and what it opened is gone (R16.8). -->
+    <string name="shortcut_removed">%1$s was removed from Shrimpl</string>
+    <string name="shortcut_replaced">%1$s is a native app now. Open it from your apps.</string>
     <string name="uninstall_title">Uninstall %1$s?</string>
     <string name="uninstall_text">The app and its data will be completely removed from your device. You can select the box below to keep %1$s in your app list if you wish to reinstall later.</string>
     <string name="uninstall_keep">Keep in app list</string>

@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.ui.edit
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.core.backend.RemoveResult
@@ -8,6 +9,7 @@ import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
+import com.valghora.shrimpl.sites.toSave
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BuildController
 import com.valghora.shrimpl.ui.common.BuildState
@@ -18,6 +20,10 @@ import com.valghora.shrimpl.core.records.SiteColors
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.WebAppRecord
+import com.valghora.shrimpl.ui.common.canHaveApp
+import com.valghora.shrimpl.ui.common.openApp
+import com.valghora.shrimpl.ui.common.removeWindowApp
+import com.valghora.shrimpl.ui.form.atHome
 import com.valghora.shrimpl.ui.home.signedWithOtherKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +63,14 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
      * first, then build it with the current key. False until checked.
      */
     val otherKey: StateFlow<Boolean> = _otherKey.asStateFlow()
+
+    /** The site is on the local network, which rules out a window of Shrimpl's (R16.7). */
+    val atHome: StateFlow<Boolean> = container.discovery.atHome(_draft, viewModelScope)
+
+    private val _takesShortcuts = MutableStateFlow(false)
+
+    /** Whether the launcher takes shortcuts, as of the last [refresh] (R16.8). */
+    val takesShortcuts: StateFlow<Boolean> = _takesShortcuts.asStateFlow()
 
     /** What went wrong, such as an uninstall that failed, shown over the page (R1.7). */
     val messages = MessageState()
@@ -122,6 +136,12 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     fun refresh() {
         val record = _record.value ?: return
         viewModelScope.launch {
+            if (isWindow(record)) {
+                _takesShortcuts.value = container.windowApps.takesShortcuts()
+                _installed.value = true
+                _otherKey.value = false
+                return@launch
+            }
             val (found, otherKey) = withContext(Dispatchers.IO) {
                 val found = container.isInstalled(record.packageName)
                 found to (found && signedWithOtherKey(record, container.backends.of(record).key?.check()))
@@ -129,6 +149,20 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
             _installed.value = found
             _otherKey.value = otherKey
         }
+    }
+
+    /** Whether [record]'s app is in a window of Shrimpl's (R16), so that it is always there and nothing is built for it. */
+    fun isWindow(record: WebAppRecord) = !container.backends.installs(record.backend)
+
+    /** Open in the page's menu. */
+    fun open(from: Context) {
+        val record = _record.value ?: return
+        viewModelScope.launch { container.openApp(from, record, messages) }
+    }
+
+    /** Add shortcut in the page's menu (R16.8). */
+    fun addShortcut() {
+        _record.value?.let(container.windowApps::askForShortcut)
     }
 
     /** Takes the form's changes, unsaved until Save (R2.3). */
@@ -163,8 +197,14 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         /** The form has errors: nothing is saved. */
         INVALID,
 
-        /** An installed app needs no build for it ([WebAppRecord.needsBuild]): it is saved, and live settings reach the app. */
+        /** Nothing is built for it: the app is in a window of Shrimpl's, or takes the changes as it is ([WebAppRecord.needsBuild]). */
         LIVE,
+
+        /** An installed app is to open in a window of Shrimpl's: it is uninstalled, which the page asks about first. */
+        TO_WINDOW,
+
+        /** An app in a window of Shrimpl's is to be installed, which the page asks about first. */
+        TO_INSTALLED,
 
         /** Anything else: a rebuild, which the page asks about first. */
         REBUILD,
@@ -175,6 +215,10 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         val record = _record.value ?: return SaveKind.INVALID
         val draft = _draft.value ?: return SaveKind.INVALID
         val profile = draft.form.result().profile ?: return SaveKind.INVALID
+        val toWindow = !container.backends.installs(draft.backend)
+        if (toWindow && atHome.value) return SaveKind.INVALID
+        if (draft.backend != record.backend) return if (toWindow) SaveKind.TO_WINDOW else SaveKind.TO_INSTALLED
+        if (toWindow) return SaveKind.LIVE
         val live = _installed.value == true && !_otherKey.value &&
             draft.icons == record.iconOptions && draft.newImages.isEmpty() &&
             !record.needsBuild(profile)
@@ -182,29 +226,69 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     }
 
     /**
-     * Saves to the record only (R11.10): the app asks for its live settings when it next comes to the front, so
+     * Saves to the record only (R11.10): the app asks for its settings when it next comes to the front, so
      * nothing is built. Call when [saveKind] is LIVE.
      */
     fun saveLive() {
         val record = _record.value ?: return
-        val profile = _draft.value?.form?.result()?.profile ?: return
+        val draft = _draft.value ?: return
+        val profile = draft.form.result().profile ?: return
         messages.clearError()
         viewModelScope.launch {
-            val saved = try {
-                container.store.update(appId) { it.saved(profile, shown = record).copy(updatedAt = System.currentTimeMillis()) }
-            } catch (_: IOException) {
-                // Full storage, say. The edits stay on the page.
-                messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.edit_not_saved) })
+            keep {
+                if (isWindow(record)) saveWindow(draft, record)
+                else container.store.update(appId) { it.saved(profile, shown = record).copy(updatedAt = System.currentTimeMillis()) }
+            }
+        }
+    }
+
+    /** Saves [draft], made of [record], as an app in a window of Shrimpl's. What changed in the app since stays. */
+    private suspend fun saveWindow(draft: WebAppDraft, record: WebAppRecord): WebAppRecord? {
+        val changes = DiscardedChanges(draft, draftOf(record))
+        return container.windowApps.save(appId, draft.newImages) { now -> (if (now == record) draft else changes.over(draftOf(now))).toSave() }
+    }
+
+    /** Shows what [save] saved; when it can't, as with full storage, the edits stay on the page. */
+    private suspend fun keep(save: suspend () -> WebAppRecord?) {
+        val saved = try {
+            save()
+        } catch (_: IOException) {
+            messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.edit_not_saved) })
+            return
+        } ?: return
+        _record.value = saved
+        _draft.value = draftOf(saved)
+    }
+
+    /**
+     * Has the installed app open in a window of Shrimpl's from now on (R2.3): Android asks to uninstall it, and once it is
+     * gone the window takes its place, with a shortcut. Kept, it stays installed, and the page goes back to that.
+     * Call when [saveKind] is TO_WINDOW.
+     */
+    fun changeToWindow() {
+        val record = _record.value ?: return
+        val draft = _draft.value ?: return
+        messages.clearError()
+        viewModelScope.launch {
+            if (!container.canHaveApp(draft.backend, messages)) return@launch
+            val removed = when {
+                !withContext(Dispatchers.IO) { container.isInstalled(record.packageName) } -> RemoveResult.Removed
+                else -> container.backends.builder(record.backend).remove(record.packageName)
+            }
+            if (removed != RemoveResult.Removed) {
+                _draft.update { it?.copy(backend = record.backend) }
+                if (removed is RemoveResult.Failed) messages.show(AppMessage.error(removed.message))
                 return@launch
-            } ?: return@launch
-            _record.value = saved
-            _draft.value = draftOf(saved)
+            }
+            keep { saveWindow(draft, record)?.also(container.windowApps::askForShortcut) }
+            refresh()
         }
     }
 
     /**
      * Saves by building the next version and installing it over the current one (R2.3), or for an app
-     * signed with another key by fixing it with the changes (R11.7); false on form errors.
+     * signed with another key by fixing it with the changes (R11.7); false on form errors. An app in a window of Shrimpl's is
+     * installed by it, and its window goes once that has worked.
      */
     fun save(): Boolean {
         val record = _record.value ?: return false
@@ -212,7 +296,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         val profile = draft.form.result().profile ?: return false
         val changes = DiscardedChanges(draft, draftOf(record))
         // What changed in the app since, before a Try again say, stays.
-        val order = BuildOrder.again(record) { now ->
+        val order = BuildOrder.again(record, draft.backend) { now ->
             val latest = if (now == record) draft else changes.over(draftOf(now))
             BuildRequest(latest.form.result().profile ?: profile, latest.icons, latest.newImages, existing = now)
         }
@@ -249,7 +333,8 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
                     _installed.value = false
                     _otherKey.value = false
                 } else {
-                    remove(onRemoved)
+                    container.store.delete(appId)
+                    onRemoved()
                 }
                 RemoveResult.Kept -> Unit
                 is RemoveResult.Failed -> messages.show(AppMessage.error(result.message))
@@ -257,14 +342,22 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         }
     }
 
-    /** Forgets the web app (R2.3); its installed copy, if any, stays. */
-    fun remove(onRemoved: () -> Unit) {
+    /**
+     * Forgets the web app (R2.3); its installed copy, if any, stays. One in a window of Shrimpl's goes with its data, and
+     * when some of that has to wait (R16.6), [onLater] gets its name.
+     */
+    fun remove(onRemoved: () -> Unit, onLater: (String) -> Unit) {
+        val record = _record.value ?: return
         viewModelScope.launch {
-            container.store.delete(appId)
+            if (isWindow(record)) {
+                container.removeWindowApp(record, onLater)
+            } else {
+                container.store.delete(appId)
+            }
             onRemoved()
         }
     }
 
     /** With what waits for the next build (R11.12), so the page shows the settings the app is to have. */
-    private fun draftOf(record: WebAppRecord) = WebAppDraft(ProfileForm.from(record.wanted, container.largeOrPc), record.iconOptions, siteColors = record.siteColors ?: SiteColors())
+    private fun draftOf(record: WebAppRecord) = WebAppDraft(ProfileForm.from(record.wanted, container.largeOrPc), record.iconOptions, siteColors = record.siteColors ?: SiteColors(), backend = record.backend)
 }

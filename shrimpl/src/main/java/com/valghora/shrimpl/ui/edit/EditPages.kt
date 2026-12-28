@@ -129,7 +129,7 @@ internal fun CategoriesPage(
         SearchField(query, field, onChange = { query = it }, onClear = clear)
         if (searching) {
             val context = LocalContext.current
-            val found = remember(query) { findSettings(context, query) }
+            val found = findSettings(context, query, settings.opensAs::shows)
             found.forEach { (group, options) -> key(group) { CategorySettings(group, settings, titled = true, options) } }
             if (found.isEmpty()) Line(R.string.settings_search_empty, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         } else {
@@ -149,6 +149,7 @@ internal fun CategoryPage(
     onClose: () -> Unit,
 ) {
     EditPage(stringResource(group.title), onBack, onClose, actions = {}) {
+        if (group == AppOptionGroup.GENERAL) settings.OpensAsCards(Modifier.padding(top = 8.dp, bottom = 16.dp))
         CategorySettings(group, settings, titled = false)
         if (group.settings.isEmpty()) Line(R.string.section_empty)
     }

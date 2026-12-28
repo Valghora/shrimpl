@@ -110,11 +110,11 @@ import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.HomeLayout
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.InstalledApp
-import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
 import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.LocalPageRoom
 import com.valghora.shrimpl.ui.common.PageScaffold
+import com.valghora.shrimpl.ui.common.RemoveDialog
 import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.UpdateIcon
 import com.valghora.shrimpl.ui.common.buttonFade
@@ -149,6 +149,7 @@ import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.common.asHeading
 import com.valghora.shrimpl.ui.common.badgeColors
 import com.valghora.shrimpl.ui.common.isMediumWidth
+import com.valghora.shrimpl.ui.common.windowMenu
 import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.icons.AdaptiveIcon
 import com.valghora.shrimpl.ui.icons.rememberIconLayers
@@ -194,6 +195,8 @@ fun HomeScreen(
     val updateNotice = rememberNoticePresence(updates.notice)
     val toFix = apps.toFix
     var confirmUpdateAll by rememberSaveable { mutableStateOf(false) }
+    val takesShortcuts by model.takesShortcuts.collectAsStateWithLifecycle()
+    var confirmRemove by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmUninstall by rememberSaveable { mutableStateOf<String?>(null) }
     val inPane = LocalInPane.current
     // R2.1: with one pane the large title shrinks to the usual bar size as the list scrolls, as on the
@@ -271,7 +274,7 @@ fun HomeScreen(
             }
             if (records.isEmpty()) {
                 HomeEmptyState(inPane, padding) { updateCard(Modifier.padding(horizontal = 16.dp, vertical = NOTICE_MARGIN)) }
-            } else if (apps.looked.isNotEmpty()) {
+            } else if (apps.ready) {
                 // R2.2: uninstalled apps sit at the bottom (in rows, under a "Not installed" label), each
                 // group in name order.
                 val (present, absent) = apps.byInstalled
@@ -307,10 +310,14 @@ fun HomeScreen(
                     },
                 ) { record ->
                     val app = installed[record.packageName]
+                    val window = record.appId in apps.windows
                     AppItem(
                         tile = tiles,
                         record = record,
-                        installed = app,
+                        installed = app.takeUnless { window },
+                        there = apps.isThere(record),
+                        shortcut = { model.addShortcut(record) }.takeIf { window && takesShortcuts },
+                        window = window,
                         state = apps.states[record.appId] ?: AppState.NONE,
                         density = density,
                         loadImage = { file -> store.image(record.appId, file) },
@@ -319,12 +326,12 @@ fun HomeScreen(
                         resolveOnTap = resolveOnTap,
                         hapticFeedback = hapticFeedback,
                         actions = AppActions(
-                            open = { if (app != null) InstalledApps.open(context, record.packageName) else onEdit(record.appId) },
+                            open = { if (apps.isThere(record)) model.open(context, record) else onEdit(record.appId) },
                             edit = { onEdit(record.appId) },
                             rebuild = { model.rebuild(record) },
                             uninstall = { confirmUninstall = record.appId },
                             fix = { model.fix(listOf(record)) },
-                            remove = { model.remove(record) },
+                            remove = { if (window) confirmRemove = record.appId else model.remove(record) },
                         ),
                     )
                 }
@@ -337,6 +344,12 @@ fun HomeScreen(
             confirmUninstall = null
             model.uninstall(record, keep)
         }, onDismiss = { confirmUninstall = null })
+    }
+    confirmRemove?.let { appId -> records.firstOrNull { it.appId == appId } }?.let { record ->
+        RemoveDialog(record.profile.name, onConfirm = {
+            confirmRemove = null
+            model.remove(record)
+        }, onDismiss = { confirmRemove = null })
     }
     if (confirmUpdateAll) {
         UpdateAllDialog(outdated.size, onConfirm = {
@@ -491,12 +504,18 @@ private fun HomeFabColumn(
     }
 }
 
-/** One web app, as a row or a tile (R2.1, R2.6). */
+/**
+ * One web app, as a row or a tile (R2.1, R2.6). [there]: it can be opened, as it is [installed] or in a [window] of
+ * Shrimpl's, whose menu can add its [shortcut].
+ */
 @Composable
 private fun AppItem(
     tile: Boolean,
     record: WebAppRecord,
     installed: InstalledApp?,
+    there: Boolean,
+    window: Boolean,
+    shortcut: (() -> Unit)?,
     state: AppState,
     density: Density,
     loadImage: (String) -> ByteArray,
@@ -522,15 +541,15 @@ private fun AppItem(
     // A tap opens or edits the app, as chosen in Settings (R2.5), or with Resolve on tap does its
     // pending action (Fix, Update or Reinstall). Otherwise an uninstalled app, or one signed with another
     // key, does nothing on a tap, so it offers no tap to accessibility services either.
-    val resolve = state.takeIf { resolveOnTap && it != AppState.NONE && (installed != null || it == AppState.REINSTALL) }
+    val resolve = state.takeIf { resolveOnTap && it != AppState.NONE && (there || it == AppState.REINSTALL) }
     val onTap = when {
         resolve != null -> actions.pending(resolve)
-        state == AppState.FIX || installed == null -> null
+        state == AppState.FIX || !there -> null
         clickAction == ClickAction.EDIT -> actions.edit
         else -> actions.open
     }
     val tapLabel = resolve?.buttonLabel?.let { stringResource(it, record.profile.name) }
-    val menuItems = appMenu(state, installed != null, actions)
+    val menuItems = if (window) windowMenu(actions, shortcut) else appMenu(state, there, actions)
     // Invariant: the anchor is an empty box at the pressed point. A dropdown menu opens below its anchor
     // and adds its offset to the anchor's bottom, so offsetting the menu itself put it far below a tile
     // (found on a device, docs/BUILD_NOTES.md "Compose dropdown menus").
@@ -549,7 +568,7 @@ private fun AppItem(
     val status = state.status?.let { stringResource(it) }
     if (tile) {
         Box(Modifier.padding(bottom = TILE_GAP).opensMenu { openMenu(DpOffset(16.dp, 64.dp)) }) {
-            AppTile(record, installed, state, loadImage, selected, Modifier.stopForTab(onTap == null).appGestures(record.appId, onTap, tapLabel, showOptions, hapticFeedback, showMenu, vibrate) { openMenu(DpOffset(16.dp, 64.dp)) })
+            AppTile(record, installed, there, state, loadImage, selected, Modifier.stopForTab(onTap == null).appGestures(record.appId, onTap, tapLabel, showOptions, hapticFeedback, showMenu, vibrate) { openMenu(DpOffset(16.dp, 64.dp)) })
             menu()
         }
         return
@@ -579,7 +598,7 @@ private fun AppItem(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // R2.2: an uninstalled app is greyed out; its menus and buttons stay as they are.
-            val greyed = installed == null
+            val greyed = !there
             Box(if (greyed) Modifier.greyedOut() else Modifier) { ItemIcon(record, installed, loadImage) }
             Column(Modifier.weight(1f)) {
                 Text(record.profile.name, style = MaterialTheme.typography.titleMedium, modifier = if (greyed) Modifier.alpha(GREYED_ALPHA) else Modifier)
@@ -694,13 +713,14 @@ private fun Modifier.appGestures(
 private fun AppTile(
     record: WebAppRecord,
     installed: InstalledApp?,
+    there: Boolean,
     state: AppState,
     loadImage: (String) -> ByteArray,
     selected: Boolean,
     modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val greyed = installed == null
+    val greyed = !there
     val status = state.status
     val tileColor = if (selected) colors.surfaceContainerHighest else colors.surfaceContainer
     val nameLines = if (LocalDensity.current.fontScale > 1f) 2 else 1

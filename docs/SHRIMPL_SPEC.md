@@ -287,7 +287,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     list says "No apps yet". An app shows once its installed state was read, so one just created, or
     recovered after a reinstall (R11.6), never shows as not installed first. The list opens at its
     top and stays there as a notice or an app comes in above, unless it was scrolled.
-  - Installed apps come first; apps that aren't installed follow under a "Not installed" label (as
+  - Installed apps, and those in a window of Shrimpl's (R16), come first; apps that aren't installed follow under a "Not installed" label (as
     rows; tiles have no label, R2.6). Each group is in name order.
   - Each app is in one state, which sets everything below:
 
@@ -298,6 +298,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     | Rebuild ready | installed, with changes that wait for a rebuild (R11.12), and none of the above | Rebuild: Material's "refresh", green | green "refresh" | "Rebuild ready" | the Default select action (with Selecting fixes first: Rebuild) | Rebuild, Open, Edit, Uninstall |
     | Not installed | a record whose app isn't installed | Reinstall: Material's "replay", yellow | yellow "replay" | "Not installed" | nothing, and no tap is offered to accessibility services (with Selecting fixes first: Reinstall) | Reinstall, Edit, Remove |
     | Installed | none of the above | none | none | none | the Default select action (R2.5) | Open, Edit, Rebuild, Uninstall |
+    | In a window (R16) | a web app in a window of Shrimpl's | none | none | none | the Default select action (R2.5) | Open, Edit, Add shortcut (while the launcher takes shortcuts, R16.8), Remove |
 
   - The ⋮ menu, the right-click menu and the long-press menu ("Show options") offer the same actions.
     With keyboard focus on an app, the Menu key and Shift+F10 open it at the ⋮ button, or on a tile where
@@ -310,6 +311,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     unchecked, then Cancel or Uninstall. Once the app is uninstalled, it leaves the list
     unless the box was checked, which keeps it as Not installed. A turned-down or failed uninstall
     keeps it either way.
+  - Remove, for an app in a window of Shrimpl's, asks once: "Remove <name>?", "The app and its data will be completely removed from
+    your device. Its shortcut will stop working.", then Cancel or Remove (R16.6). For an app that isn't installed it doesn't ask.
   - Update rebuilds with the bundled template. Every build of an app, whichever button started it, has the changes that
     wait for one (R11.12). Reinstall builds the app signed with the current key,
     whatever key it had (R11.7).
@@ -343,6 +346,19 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   - Its ⋮ menu offers, pending action first as on home (R2.2): Reinstall (when not installed), Open
     and Rebuild (when installed), and Uninstall (when installed; asked as in R2.2, and the page closes
     when the app leaves the list) or Remove.
+  - For an app in a window of Shrimpl's (R16) it offers Open, Add shortcut and Remove, as in R2.2.
+  - General starts with the cards of R3.3 that pick how the app opens. Once another is saved, Save asks first, and an app opens
+    one way at a time:
+    - An installed app: "Change <name> to a web app?", "You'll need to sign in again, because the native app's data will be
+      deleted. Its name, icon and settings stay. Android will ask you to uninstall the native app.", then Cancel or Change.
+      Android then asks to uninstall it. Once it is gone, its record is that of a window, and Android asks about a shortcut
+      (R16.8). Turned down or failed, it stays installed, and the page is back at that card. One that isn't installed
+      has nothing to uninstall.
+    - An app in a window: "Change <name> to a native app?", "You'll need to sign in again, because the web app's data will be
+      deleted once the native app is installed. Its name, icon and settings stay.", then Cancel or Change, which builds and
+      installs it. The window goes with its data only once that has worked, and its shortcut then says
+      "<name> is a native app now. Open it from your apps."; until then it stays as it was.
+  - Saving the settings of an app in a window builds nothing: the window takes them when it next comes to the front.
   - For an installed app signed with another key (R11.7) it offers Fix, then Remove; a Caution
     notice says that saving or fixing uninstalls the app (its settings are kept, not its site data);
     and Save fixes it with the changes.
@@ -497,10 +513,18 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     "The site denied the request".
   - On failure the heading reads "Search failed"; the search button becomes Retry (a refresh icon)
     until the address is edited; and a Continue button (defaults for the address) floats at the
-    bottom, at the end of the settings column (R3.5) rather than of the pane.
+    bottom, at the end of the settings column (R3.5) rather than of the pane. The Google Play build has no Continue for a site on
+    the local network, which it can't open (R9.4, R16.7).
   - The address and the checklist are in the settings column, under the page's title: the field and the
     search button fill its width, and the words start where the section labels do.
 - R3.3 Review: a form prefilled from discovery, laid out like the system settings.
+  - Right under the page's title, two cards pick how the app opens, one of them selected. A new app starts with the first:
+    - Native app, "Builds and installs a standalone APK on your device (recommended).", which only the standard build has (R12.8).
+    - Web app, "Runs in its own window without installing an app" (R16). For a site on the local network or this device it can't be
+      selected and says "Can't open sites on your local network" (R16.7); the address is an error where it is selected already.
+    - With one way alone, as in the Google Play build, there are no cards.
+    - A setting that only the other way has is greyed out and says "Select Native app to use this" (R1.6). One that no way has isn't
+      on the page. The app keeps its value (R16.5).
   - Titled sections of tonal items 3 dp apart, each group with Item corners (R1.5): the first item
     rounded at the top, the last at the bottom, a lone item all round. Settings (R2.5) uses the same
     sections.
@@ -611,6 +635,9 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
       text says "the browser's menu", and the default browser opens; with no browser, a message
       (R1.7) says so. Create stays available.
 - R3.4 Create builds, signs and installs (R8, R6), in a bottom sheet, or a popup beside two panes (R1.1).
+  - A web app in a window of Shrimpl's (R16) is only saved: the page closes, the list says "<name> created", and Android
+    asks about its shortcut (R16.8). Where WebView can't keep sites apart (R16.4), nothing is saved and a message says "Web apps need a
+    newer version of Android System WebView", as when one is opened there.
   - Its title: "Creating an app for <name>…", "Updating <name>…" for an update, or "Reinstalling
     <name>…" for a known app that isn't installed. Update all and Fix all have a list of their apps in
     place of all this (R2.4).
@@ -690,7 +717,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
 - R4.6 A backend is a way to have web apps. The APK builder (`:apk-builder`), included in the standard build
   (R12.8), makes installed apps; Shrimpl's own windows (R16) are another.
   - Shrimpl's pages, and its records, know only the `Backend` interface: it opens an app, says which settings its apps
-    can have and whether one has an update (R11.4), and holds the key it signs with (R5), if it signs. One that makes
+    can have and whether one has an update (R11.4), has the card that offers it (R3.3), and holds the key it signs with (R5), if it signs. One that makes
     installed apps (`BuildingBackend`) also does a piece of work for one or several apps and says how each goes, and
     uninstalls an app. Shrimpl draws the
     icons, keeps the records and works out from the device what is installed. Settings chooses among the install
@@ -863,7 +890,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     never for another. Turned down, the search ends with R3.2's message, unless a VPN is on, which may
     lead to the address without it. Retry asks again, as long as Android lets it.
   - The Google Play build doesn't have the permission (R12.8): there a search of such a site ends with "This version of
-    Shrimpl can't search sites on your local network", on every version of Android, also when a public address
+    Shrimpl can't open sites on your local network", on every version of Android, also when a public address
     redirects there. The hidden browser gets the empty 403 of a blocked request for a private host
     (`PublicAddress.isPrivateHost`). What it can still reach there before Android 17: a redirect, a public name that
     leads to a private address, WebSockets and WebRTC, as in docs/TEMPLATE_SPEC.md T1.4.
@@ -1408,9 +1435,10 @@ app" and an installed one a "native app".
   once goes the next time the process starts, before any window opens. WebView lets go of a profile only when the process
   ends: it ends itself for that once no window is left.
 - R16.7 A site on the local network can't open in a window, in either build: Android would give the permission to every site
-  at once. A page that leads there is refused (docs/TEMPLATE_SPEC.md T1.4).
+  at once. The pages of Shrimpl don't offer it (R3.3), and a page that leads there is refused (docs/TEMPLATE_SPEC.md T1.4).
 - R16.8 An app has a shortcut where the launcher takes them, with its icon and name, which follow the record. Android asks the user, and
-  Shrimpl never hears of a no. Android lets no app take a shortcut away, so that of a removed app stays and says so.
+  Shrimpl never hears of a no: at the end of creating the app (R3.4), once it was changed to open in a window (R2.3), and with
+  Add shortcut in its menu. Android lets no app take a shortcut away, so that of a removed app stays and says so.
 
 ## Known limitations
 

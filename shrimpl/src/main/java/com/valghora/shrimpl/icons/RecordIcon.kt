@@ -3,19 +3,24 @@ package com.valghora.shrimpl.icons
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
+import android.util.Log
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.toColorInt
+import com.valghora.shrimpl.core.icons.IconException
 import com.valghora.shrimpl.core.profile.resolvedIconForeground
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.WebAppRecord
+import java.io.IOException
 
 /**
  * The icon of [record]'s app as bitmaps, for what Android shows of an app in Shrimpl's own window: its title bar, Recents,
  * shortcut and notifications (docs/SHRIMPL_SPEC.md R16.5). [loadImage] reads an image icon by file name. Drawn as asked, off the
- * main thread.
+ * main thread. What can't be drawn, as an image that can't be read, leaves a plain icon: no build checked it first, and the app
+ * works without.
  */
 class RecordIcon(private val record: WebAppRecord, loadImage: (String) -> ByteArray) {
     private val source by lazy { record.iconOptions.icon.toSource(loadImage) }
@@ -29,9 +34,10 @@ class RecordIcon(private val record: WebAppRecord, loadImage: (String) -> ByteAr
     fun adaptive(size: Int): Bitmap {
         val icon = createBitmap(size, size)
         icon.eraseColor(background)
-        val layer = IconRenderer.foreground(source, foreground, size)
-        Canvas(icon).drawBitmap(layer, 0f, 0f, null)
-        layer.recycle()
+        drawn { IconRenderer.foreground(source, foreground, size) }?.let { layer ->
+            Canvas(icon).drawBitmap(layer, 0f, 0f, null)
+            layer.recycle()
+        }
         return icon
     }
 
@@ -50,5 +56,22 @@ class RecordIcon(private val record: WebAppRecord, loadImage: (String) -> ByteAr
     }
 
     /** The white icon of its notifications. */
-    fun notification(): Bitmap = IconRenderer.notification(source, IconOptions.letterFor(record.profile.name))
+    fun notification(): Bitmap = drawn { IconRenderer.notification(source, IconOptions.letterFor(record.profile.name)) }
+        ?: createBitmap(PLAIN_SIZE, PLAIN_SIZE).also {
+            Canvas(it).drawCircle(PLAIN_SIZE / 2f, PLAIN_SIZE / 2f, PLAIN_SIZE / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        }
+
+    private fun drawn(draw: () -> Bitmap): Bitmap? = try {
+        draw()
+    } catch (e: IconException) {
+        Log.w("Shrimpl", "The icon of ${record.appId} can't be drawn: ${e.message}")
+        null
+    } catch (e: IOException) {
+        Log.w("Shrimpl", "The icon of ${record.appId} can't be read: ${e.message}")
+        null
+    }
+
+    private companion object {
+        const val PLAIN_SIZE = 96
+    }
 }

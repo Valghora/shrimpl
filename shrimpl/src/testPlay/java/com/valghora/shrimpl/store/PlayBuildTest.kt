@@ -171,6 +171,7 @@ class PlayBuildTest {
             runBlocking { app.container.discovery.discover("192.168.1.10", askForLocalNetwork = { error("asked for the local network") }) { } }
         }
         assertEquals(string(R.string.search_local_network), failure.message)
+        assertTrue("the page offers to go on", failure.outOfReach)
     }
 
     /** R11.12: a backup from a standard build brings no install method or update check, and this build's has neither. */

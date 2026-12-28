@@ -38,10 +38,11 @@ import androidx.navigation3.ui.NavDisplay
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.AppOptionGroup
-import com.valghora.shrimpl.data.InstalledApps
+import com.valghora.shrimpl.ui.common.ConfirmDialog
 import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.MainActionButton
 import com.valghora.shrimpl.ui.common.PageScaffold
+import com.valghora.shrimpl.ui.common.RemoveDialog
 import com.valghora.shrimpl.ui.common.SideActionButton
 import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.UninstallDialog
@@ -62,6 +63,8 @@ import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.BackupButton
 import com.valghora.shrimpl.ui.common.TooltipIconButton
+import com.valghora.shrimpl.ui.common.dataLater
+import com.valghora.shrimpl.ui.common.windowMenu
 import com.valghora.shrimpl.ui.form.categoriesWithErrors
 import com.valghora.shrimpl.ui.form.rememberAppSettings
 import com.valghora.shrimpl.ui.rememberPageMotion
@@ -102,6 +105,10 @@ fun EditScreen(
     val removed by model.removed.collectAsStateWithLifecycle()
     var confirmUninstall by rememberSaveable { mutableStateOf(false) }
     var confirmRebuild by rememberSaveable { mutableStateOf(false) }
+    var confirmChange by rememberSaveable { mutableStateOf(false) }
+    var confirmRemove by rememberSaveable { mutableStateOf(false) }
+    val atHome by model.atHome.collectAsStateWithLifecycle()
+    val takesShortcuts by model.takesShortcuts.collectAsStateWithLifecycle()
     var menu by rememberSaveable { mutableStateOf(false) }
 
     // R2.3: changes not saved are discarded on leaving the page (not when the window is only
@@ -153,6 +160,7 @@ fun EditScreen(
         return
     }
 
+    val onLater: (String) -> Unit = { sharedMessages.show(dataLater(it)) }
     val pages = rememberNavBackStack(CategoriesKey)
     val open: (AppOptionGroup) -> Unit = { group ->
         while (pages.size > 1) pages.removeAt(pages.lastIndex)
@@ -176,6 +184,7 @@ fun EditScreen(
             }
             EditViewModel.SaveKind.LIVE -> model.saveLive()
             EditViewModel.SaveKind.REBUILD -> confirmRebuild = true
+            EditViewModel.SaveKind.TO_WINDOW, EditViewModel.SaveKind.TO_INSTALLED -> confirmChange = true
         }
     }
     // R1.1: from a category's settings, Ctrl+F goes back to the categories, over which the search is. Ctrl+S is Save, while
@@ -229,7 +238,7 @@ fun EditScreen(
                 entry<CategoriesKey> {
                     CategoriesPage(
                         title = record?.profile?.name.orEmpty(),
-                        settings = rememberAppSettings(draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt }, onShowAll = showAll),
+                        settings = rememberAppSettings(draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt }, onShowAll = showAll, atHome = atHome),
                         notes = when {
                             installed == false -> listOf(Notice(Notice.Kind.INFO, stringResource(R.string.edit_not_installed)))
                             // R11.7: saving uninstalls the app first, which clears its site data.
@@ -254,18 +263,16 @@ fun EditScreen(
                             // R2.3: the home menu without Edit, and without Update: this page saves a rebuild
                             // instead. Until the install is checked it offers Rebuild and Remove.
                             val state = installed?.let { AppState.of(otherKey, it, updateAvailable = false, waiting = current.waiting != null) } ?: AppState.NONE
-                            val actions = appMenu(
-                                state,
-                                installed,
-                                AppActions(
-                                    open = { InstalledApps.open(context, current.packageName) },
-                                    edit = null,
-                                    rebuild = model::rebuild,
-                                    uninstall = { confirmUninstall = true },
-                                    fix = model::fix,
-                                    remove = { model.remove(leave) },
-                                ),
+                            val window = model.isWindow(current)
+                            val doing = AppActions(
+                                open = { model.open(context) },
+                                edit = null,
+                                rebuild = model::rebuild,
+                                uninstall = { confirmUninstall = true },
+                                fix = model::fix,
+                                remove = { if (window) confirmRemove = true else model.remove(leave, onLater) },
                             )
+                            val actions = if (window) windowMenu(doing, model::addShortcut.takeIf { takesShortcuts }) else appMenu(state, installed, doing)
                             AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 actions.forEach { (label, action) ->
                                     AppMenuItem(text = { Text(stringResource(label)) }, onClick = {
@@ -281,7 +288,7 @@ fun EditScreen(
                     CategoryPage(
                         group = key.group,
                         settings = rememberAppSettings(
-                            draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt }, onShowAll = showAll,
+                            draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt }, onShowAll = showAll, atHome = atHome,
                         ),
                         onBack = { pages.removeLastOrNull() },
                         onClose = currentOnClose,
@@ -304,6 +311,25 @@ fun EditScreen(
             },
             dismissButton = { TextButton(onClick = { confirmRebuild = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
+    }
+    if (confirmChange) {
+        val toWindow = !context.container.backends.installs(form.backend)
+        ConfirmDialog(
+            title = stringResource(if (toWindow) R.string.change_to_web_title else R.string.change_to_native_title, current.profile.name),
+            text = stringResource(if (toWindow) R.string.change_to_web_text else R.string.change_to_native_text),
+            action = stringResource(R.string.action_change),
+            onConfirm = {
+                confirmChange = false
+                if (toWindow) model.changeToWindow() else if (!model.save()) model.messages.show(AppMessage.fixFirst())
+            },
+            onDismiss = { confirmChange = false },
+        )
+    }
+    if (confirmRemove) {
+        RemoveDialog(current.profile.name, onConfirm = {
+            confirmRemove = false
+            model.remove(leave, onLater)
+        }, onDismiss = { confirmRemove = false })
     }
     if (confirmUninstall) {
         UninstallDialog(current.profile.name, onConfirm = { keep ->

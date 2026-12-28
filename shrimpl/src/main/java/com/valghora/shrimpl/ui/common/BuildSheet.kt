@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.data.InstalledApps
@@ -366,7 +367,7 @@ private fun BuildButtons(
         is BuildState.Done -> {
             TextButton(onClick = actions::dismiss) { Text(stringResource(R.string.action_done)) }
             // Whoever comes back from the app is done with the sheet. It stays only where nothing opened.
-            MainButton(R.string.action_open, popup) { if (InstalledApps.open(context, state.record.packageName)) actions.dismiss() }
+            MainButton(R.string.action_open, popup) { if (context.container.backends.of(state.record).open(context, state.record)) actions.dismiss() }
         }
         is BuildState.BatchDone -> if (state.batch.apps.any { it.canTryAgain }) {
             TextButton(onClick = actions::dismiss) { Text(stringResource(R.string.action_done)) }

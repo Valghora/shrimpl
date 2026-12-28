@@ -60,6 +60,9 @@ internal object TestApps {
         install(example)
     }
 
+    /** [record] as an app in a window of Shrimpl's (R16), whose data isn't there yet. */
+    fun window(record: WebAppRecord): WebAppRecord = record.inWindow(record.profile, record.iconOptions, key = "key-${record.appId}", now = 0L)
+
     /** Fakes the install of [record]. */
     fun install(record: WebAppRecord, number: Int = 0, signer: SigningInfo? = null) {
         val installed = PackageInfo().apply {

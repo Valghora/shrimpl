@@ -60,6 +60,8 @@ Under 480 tall all of them are sheets.
 | Dialog | Asks or edits | Buttons | Spec | In the code |
 |---|---|---|---|---|
 | Uninstall | asks, with "Keep in app list" | Cancel, Uninstall | R2.2 | `UninstallDialog` in `UninstallDialog.kt` |
+| Remove a web app in a window of Shrimpl's | asks | Cancel, Remove | R2.2 | `ConfirmDialog` in `UninstallDialog.kt` |
+| Save after another way to open was picked | asks | Cancel, Change | R2.3 | `ConfirmDialog` in `UninstallDialog.kt` |
 | Rebuild after changes | asks | Cancel, Rebuild | R2.3 | `EditScreen` in `EditScreen.kt` |
 | Update all with the System method | asks | Cancel, Update all | R2.4 | `UpdateAllDialog` in `HomeScreen.kt` |
 | Rebuild of apps found after a reinstall | asks | Cancel, Rebuild | R11.6 | `RecoveredAppsConfirmation` in `RecoveredAppsConfirmation.kt` |
@@ -73,6 +75,7 @@ Under 480 tall all of them are sheets.
 | Menu | Opens with | Items, in order | Spec | In the code |
 |---|---|---|---|---|
 | An app's | "more" on its row, right-click, long-press | what it needs now, Open, Edit, Rebuild, Uninstall or Remove | R2.2 | `AppItem` in `HomeScreen.kt` |
+| A web app's in a window of Shrimpl's | the same | Open, Edit, Add shortcut, Remove | R2.2 | `AppItem` in `HomeScreen.kt` |
 | An app's, on its own page | "more" in the top bar | the same without Edit | R2.3 | `EditScreen` in `EditScreen.kt` |
 | A setting's values | selecting the setting | the values, a check at the selected one | R3.3 | `DropdownItem` in `SettingsItems.kt` |
 
@@ -128,6 +131,7 @@ The standard's options (the skill's `references/components.md`, "Options"), and 
 | Where | Is | Selected |
 |---|---|---|
 | Color dialog: Hues, Grid, Slider | option buttons | yes |
+| Create, and General of an app's settings: Native app, Web app | option cards, a radio group | yes: `primaryContainer`, a bold name and a check. One alone isn't shown |
 | Backup or restore: every step with two or three rows | option cards that act at once | no, each opens the next step or starts |
 | Categories that open a page: an app's settings | items of a group, joined | no |
 | Theme, Badge theme, Method, Site layout, Header color, Ad blocking and the like | a setting with a menu | a check in the menu |

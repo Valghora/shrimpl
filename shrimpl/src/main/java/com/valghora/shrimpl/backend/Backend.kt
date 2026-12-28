@@ -1,6 +1,8 @@
 package com.valghora.shrimpl.backend
 
 import android.content.Context
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.backend.AppResult
 import com.valghora.shrimpl.core.backend.BackendWork
@@ -22,6 +24,9 @@ import kotlinx.coroutines.flow.flowOf
 interface Backend {
     val ref: BackendRef
 
+    /** How the pages offer it for a new app (R3.3); null for one that can't make any. */
+    val card: BackendCard?
+
     /** Whether its apps can have [option]; the pages turn one off that they can't (R3.3). */
     fun supports(option: AppOption): Boolean = true
 
@@ -34,6 +39,9 @@ interface Backend {
     /** Opens the app of [record] from the screen [context]; false when it isn't there. */
     fun open(context: Context, record: WebAppRecord): Boolean
 }
+
+/** What a backend's card says and shows where the user picks how an app opens (docs/SHRIMPL_SPEC.md R3.3). */
+class BackendCard(@StringRes val name: Int, @StringRes val detail: Int, @DrawableRes val icon: Int)
 
 /**
  * What makes and installs web apps (docs/SHRIMPL_SPEC.md R4.6): a plugin, or the one included in Shrimpl, which its
@@ -161,6 +169,7 @@ class Backends(builder: BuildingBackend?, windows: Backend, private val missing:
  */
 private data class MissingBackend(override val ref: BackendRef, private val why: () -> String) : BuildingBackend {
     override val templateVersion = 0
+    override val card: BackendCard? = null
 
     override val key = object : BackendKey {
         private fun none(): Nothing = throw KeyUnreadableException(IllegalStateException("No backend $ref"))
