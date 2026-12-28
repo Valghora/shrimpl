@@ -191,6 +191,11 @@ fun HomeScreen(
     val installed = apps.installed
     val otherKey = apps.otherKey
     val outdated = apps.outdated
+    // R11.14: as the one below, of apps another Shrimpl built.
+    val migrateNoticeDismissed by model.migrateNoticeDismissed.collectAsStateWithLifecycle()
+    val migrateNotice = rememberNoticePresence(
+        apps.otherShrimpls.takeIf { others -> others.any { it.record.appId !in migrateNoticeDismissed } },
+    )
     // R11.7: the notice shows until dismissed, and again when another such app turns up.
     val keyNoticeDismissed by model.keyNoticeDismissed.collectAsStateWithLifecycle()
     val keyNotice = rememberNoticePresence(otherKey.takeIf { !keyNoticeDismissed.containsAll(it) })
@@ -202,6 +207,8 @@ fun HomeScreen(
     var confirmUpdateAll by rememberSaveable { mutableStateOf(false) }
     val takeShortcuts by model.takeShortcuts.collectAsStateWithLifecycle()
     var confirmRemove by rememberSaveable { mutableStateOf<String?>(null) }
+    // The apps to migrate, by ID.
+    var confirmMigrate by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     var confirmUninstall by rememberSaveable { mutableStateOf<String?>(null) }
     val inPane = LocalInPane.current
     // R2.1: with one pane the large title shrinks to the usual bar size as the list scrolls, as on the
@@ -303,7 +310,7 @@ fun HomeScreen(
                     tiles = tiles,
                     present = present,
                     absent = absent,
-                    notice = if (closedNotice.shown != null) CLOSED_NOTICE else if (updateNotice.shown != null) UPDATE_NOTICE else OTHER_KEY_NOTICE.takeIf { keyNotice.shown != null },
+                    notice = if (closedNotice.shown != null) CLOSED_NOTICE else if (updateNotice.shown != null) UPDATE_NOTICE else if (migrateNotice.shown != null) MIGRATE_NOTICE else OTHER_KEY_NOTICE.takeIf { keyNotice.shown != null },
                     notices = { spacing ->
                         if (closedNotice.shown != null) {
                             item(key = CLOSED_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = CLOSED_NOTICE) {
@@ -317,10 +324,23 @@ fun HomeScreen(
                                 updateCard(Modifier.padding(spacing).padding(top = over, bottom = NOTICE_MARGIN))
                             }
                         }
+                        // R11.14: apps that another Shrimpl on this device built.
+                        migrateNotice.shown?.let { others ->
+                            item(key = MIGRATE_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = MIGRATE_NOTICE) {
+                                val over by animateDpAsState(if (closedNotice.holds || updateNotice.holds) 0.dp else NOTICE_MARGIN - LIST_TOP)
+                                NoticeCard(
+                                    Notice(Notice.Kind.INFO, migrateNotice(others)),
+                                    migrateNotice,
+                                    onDismiss = { model.dismissMigrateNotice(others.mapTo(mutableSetOf()) { it.record.appId }) },
+                                    modifier = Modifier.padding(spacing).padding(top = over, bottom = NOTICE_MARGIN),
+                                    action = stringResource(R.string.action_migrate) to { confirmMigrate = others.mapTo(ArrayList()) { it.record.appId } },
+                                )
+                            }
+                        }
                         // R11.6, R11.7: apps from a previous install, signed with a key Shrimpl no longer has.
                         if (keyNotice.shown != null) {
                             item(key = OTHER_KEY_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = OTHER_KEY_NOTICE) {
-                                val over by animateDpAsState(if (closedNotice.holds || updateNotice.holds) 0.dp else NOTICE_MARGIN - LIST_TOP)
+                                val over by animateDpAsState(if (closedNotice.holds || updateNotice.holds || migrateNotice.holds) 0.dp else NOTICE_MARGIN - LIST_TOP)
                                 NoticeCard(
                                     Notice(Notice.Kind.CAUTION, stringResource(R.string.other_key_notice)),
                                     keyNotice,
@@ -354,6 +374,7 @@ fun HomeScreen(
                             rebuild = { model.rebuild(record) },
                             uninstall = { confirmUninstall = record.appId },
                             fix = { model.fix(listOf(record)) },
+                            migrate = { confirmMigrate = arrayListOf(record.appId) },
                             remove = { if (window) confirmRemove = record.appId else model.remove(record) },
                         ),
                     )
@@ -362,6 +383,12 @@ fun HomeScreen(
         }
     }
 
+    confirmMigrate?.let { ids -> apps.otherShrimpls.filter { it.record.appId in ids } }?.takeIf { it.isNotEmpty() }?.let { others ->
+        MigrateDialog(others, asks = method == InstallMethod.SESSION, onConfirm = {
+            confirmMigrate = null
+            model.migrate(others)
+        }, onDismiss = { confirmMigrate = null })
+    }
     confirmUninstall?.let { appId -> records.firstOrNull { it.appId == appId } }?.let { record ->
         UninstallDialog(record.profile.name, onConfirm = { keep ->
             confirmUninstall = null
@@ -562,13 +589,14 @@ private fun AppItem(
     val haptic = LocalHapticFeedback.current
     val vibrate = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
     // A tap opens or edits the app, as chosen in Settings (R2.5), or with Resolve on tap does its
-    // pending action (Fix, Update or Reinstall). Otherwise an uninstalled app, or one signed with another
-    // key, does nothing on a tap, so it offers no tap to accessibility services either.
+    // pending action (Migrate, Fix, Update or Reinstall). Otherwise an uninstalled app, or one signed with another
+    // key, does nothing on a tap, so it offers no tap to accessibility services either, and another Shrimpl's
+    // app only opens, as it can't be edited here.
     val resolve = state.takeIf { resolveOnTap && it != AppState.NONE && (there || it == AppState.REINSTALL) }
     val onTap = when {
         resolve != null -> actions.pending(resolve)
         state == AppState.FIX || !there -> null
-        clickAction == ClickAction.EDIT -> actions.edit
+        clickAction == ClickAction.EDIT && state != AppState.MIGRATE -> actions.edit
         else -> actions.open
     }
     val tapLabel = resolve?.buttonLabel?.let { stringResource(it, record.profile.name) }
@@ -626,7 +654,7 @@ private fun AppItem(
             Column(Modifier.weight(1f)) {
                 Text(record.profile.name, style = MaterialTheme.typography.titleMedium, modifier = if (greyed) Modifier.alpha(GREYED_ALPHA) else Modifier)
             }
-            // R2.2: Fix (R11.7), Reinstall or Update (a newer template is bundled, R11.4), as its state says.
+            // R2.2: Migrate (R11.14), Fix (R11.7), Reinstall or Update (a newer template is bundled, R11.4), as its state says.
             actions.pending(state)?.let { RowActionButton(state, it, record.profile.name) }
             val label = stringResource(R.string.action_app_options, record.profile.name)
             Box {
@@ -728,8 +756,8 @@ private fun Modifier.appGestures(
 
 /**
  * A tile in the theme's container color (R2.6): the icon (56 dp) and the name. A badge on the icon
- * marks an app that needs something (R2.2's colors): a red wrench (signed with another key, R11.7), a
- * green up arrow (a template update, R11.4) or a yellow replay (not installed); accessibility services
+ * marks an app that needs something (R2.2's colors): two arrows in the theme's color (another Shrimpl's, R11.14), a red
+ * wrench (signed with another key, R11.7), a green up arrow (a template update, R11.4) or a yellow replay (not installed); accessibility services
  * hear it as the tile's state.
  */
 @Composable
@@ -873,6 +901,7 @@ private fun closedText(closed: ClosedApps): String {
 }
 
 private const val CLOSED_NOTICE = "closed-notice"
+private const val MIGRATE_NOTICE = "migrate-notice"
 private const val OTHER_KEY_NOTICE = "other-key-notice"
 private const val UPDATE_NOTICE = "update-notice"
 private const val NOT_INSTALLED_LABEL = "not-installed-label"
@@ -901,7 +930,7 @@ private fun Modifier.greyedOut(): Modifier = drawWithContent {
 
 /**
  * A small icon-only row button (R2.2): 48 x 32 dp in a full 48 dp touch target, with a tooltip naming the
- * action, in its status's colors: Fix in red, Reinstall in yellow, Update and Rebuild in green.
+ * action, in its status's colors: Fix in red, Reinstall in yellow, Update and Rebuild in green, Migrate in the theme's.
  * The symbol and colors are [state]'s, as on a tile's badge ([StatusBadge]), so a state looks the same
  * in both layouts. [state] is never [AppState.NONE].
  */

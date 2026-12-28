@@ -37,4 +37,7 @@ internal fun <T> TestApps.withKey(block: () -> T): T = FakeKeystore.use {
 private val key by lazy { SigningKeys.generate() }
 
 /** Fakes the install of [record]'s build [number], signed with Shrimpl's key once it has the one of [sign]. */
-internal fun TestApps.installBuild(record: WebAppRecord, number: Int) = install(record, number, SigningInfo().also { shadowOf(it).setSignatures(arrayOf(Signature(key.certificate.encoded))) })
+internal fun TestApps.installBuild(record: WebAppRecord, number: Int) = install(record, number, signedWithKey())
+
+/** What Android says of an app signed with the key of [sign]. */
+internal fun TestApps.signedWithKey() = SigningInfo().also { shadowOf(it).setSignatures(arrayOf(Signature(key.certificate.encoded))) }

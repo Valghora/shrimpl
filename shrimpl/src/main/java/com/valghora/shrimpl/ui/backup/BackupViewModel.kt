@@ -66,9 +66,10 @@ sealed interface BackupStep {
 
     /**
      * Whether to rebuild the [count] apps whose settings need it and to install the [installs] that aren't on the device, each of which
-     * Android asks about when [asks]. [needFix] more need a rebuild too, but are signed with another key, so only Fix can (R11.7).
+     * Android asks about when [asks]. [needFix] more need a rebuild too, but are signed with another key, so only Fix can (R11.7), and
+     * [needMigrate] more are another Shrimpl's until Migrate builds them here (R11.14).
      */
-    data class Rebuild(val count: Int, val installs: Int, val needFix: Int, val asks: Boolean) : BackupStep
+    data class Rebuild(val count: Int, val installs: Int, val needFix: Int, val asks: Boolean, val needMigrate: Int = 0) : BackupStep
 
     /** There is no app to select: none is installed, or with [restore] none of those in the file. */
     data class Nothing(val restore: Boolean) : BackupStep
@@ -148,9 +149,11 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
                 if (!one) add(BackupStep.Apps(restore, apps, selected.toSet(), builds))
                 if (now == At.RESTORE || now == At.REBUILD) add(BackupStep.Restore(selected.size, app = if (one) apps.singleOrNull() else null, builds))
                 if (now == At.REBUILD) {
-                    val (fix, ready) = toBuild()
+                    val (first, ready) = toBuild()
+                    val migrate = first.count { it.first == RestoredApp.First.MIGRATE }
                     val installs = ready.count { it.isNew }
-                    add(BackupStep.Rebuild(ready.size - installs, installs, needFix = fix.size, asks = container.settings.installMethod.value == InstallMethod.SESSION))
+                    val asks = container.settings.installMethod.value == InstallMethod.SESSION
+                    add(BackupStep.Rebuild(ready.size - installs, installs, needFix = first.size - migrate, asks = asks, needMigrate = migrate))
                 }
             }
         }
@@ -392,8 +395,8 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
     /** The selected apps of the file. */
     private fun chosen() = restorable.filter { it.record.appId in selected.value }
 
-    /** The selected apps that need a build: those that need Fix first, and those that can have one. */
-    private fun toBuild(): Pair<List<RestoredApp>, List<RestoredApp>> = chosen().filter { it.needsBuild }.partition { it.needsFix }
+    /** The selected apps that need a build: those that need Fix or Migrate first, and those that can have one. */
+    private fun toBuild(): Pair<List<RestoredApp>, List<RestoredApp>> = chosen().filter { it.needsBuild }.partition { it.first != null }
 
     /** Import, or with [rebuild] Rebuild, which asks first when there is an app to build. */
     fun restore(rebuild: Boolean) {
@@ -404,12 +407,12 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
     fun confirmRebuild() = apply(rebuild = true)
 
     /**
-     * Restores the selected apps, and with [rebuild] builds those that need it. Apps that need Fix first are left
-     * out, as Update all leaves them out (R11.7): their build could only fail.
+     * Restores the selected apps, and with [rebuild] builds those that need it. Apps that need Fix or Migrate first are left
+     * out, as Update all leaves them out (R11.7, R11.14).
      */
     private fun apply(rebuild: Boolean) {
         val chosen = chosen()
-        val (fix, ready) = if (rebuild) toBuild() else emptyList<RestoredApp>() to emptyList()
+        val (first, ready) = if (rebuild) toBuild() else emptyList<RestoredApp>() to emptyList()
         val left = leftOut
         close()
         viewModelScope.launch {
@@ -427,10 +430,14 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
                 build.startAll(builds.map { BuildOrder.again(it) })
                 return@launch
             }
-            // Fix is for the user to do, so the message that says so stays.
-            val fixes: Wording? = if (fix.isEmpty()) null else { it -> it.getQuantityString(R.plurals.backup_restored_fix, fix.size, fix.size) }
+            // These are for the user to do, so the message that says so stays.
+            val needs = first.groupingBy { it.first }.eachCount().map { (what, count) ->
+                val text = if (what == RestoredApp.First.FIX) R.plurals.backup_restored_fix else R.plurals.backup_restored_migrate
+                val wording: Wording = { it.getQuantityString(text, count, count) }
+                wording
+            }
             val restored: Wording = { it.getQuantityString(R.plurals.backup_restored, records.size, records.size) }
-            messages.show(AppMessage(Tone.SUCCESS, stays = fixes != null || left.isNotEmpty()) { (listOf(restored) + left + listOfNotNull(fixes)).inOne(it) })
+            messages.show(AppMessage(Tone.SUCCESS, stays = needs.isNotEmpty() || left.isNotEmpty()) { (listOf(restored) + left + needs).inOne(it) })
         }
     }
 

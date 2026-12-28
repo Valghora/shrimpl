@@ -20,6 +20,9 @@ enum class AppState(
     /** The pending action's menu item, listed first. */
     @StringRes val menuLabel: Int?,
 ) {
+    /** Built by another Shrimpl on this device, which alone can change it until Migrate builds it here (R11.14). */
+    MIGRATE(R.string.status_migrate, MigrateIcon, Tone.INFO, R.string.action_migrate_app, R.string.action_migrate),
+
     /** Installed but signed with another key: it can only be fixed (uninstalled, then rebuilt) or removed. */
     FIX(R.string.status_fix_required, Symbols.Build, Tone.ERROR, R.string.action_fix_app, R.string.action_fix),
 
@@ -38,11 +41,12 @@ enum class AppState(
 
     companion object {
         /**
-         * The state of an app [installed] or not, [locked] (signed with another key, so installed), with an
-         * [updateAvailable] and with changes that are [waiting]. Precedence: Fix, then Reinstall, then Update, then
-         * Rebuild, as each of them builds the changes too.
+         * The state of an app [installed] or not, [elsewhere] (another Shrimpl's, so installed), [locked] (signed with another key, so
+         * installed), with an [updateAvailable] and with changes that are [waiting]. Precedence: Migrate, then Fix, then Reinstall, then
+         * Update, then Rebuild, as each of them builds the changes too.
          */
-        fun of(locked: Boolean, installed: Boolean, updateAvailable: Boolean, waiting: Boolean): AppState = when {
+        fun of(locked: Boolean, installed: Boolean, updateAvailable: Boolean, waiting: Boolean, elsewhere: Boolean = false): AppState = when {
+            elsewhere -> MIGRATE
             locked -> FIX
             !installed -> REINSTALL
             updateAvailable -> UPDATE
@@ -52,7 +56,7 @@ enum class AppState(
     }
 }
 
-/** What an app's menu items and its row button do. [edit] null: the menu has no Edit (the edit page itself). */
+/** What an app's menu items and its row button do. [edit] and [migrate] are null on the edit page, whose menu has neither. */
 class AppActions(
     val open: () -> Unit,
     val edit: (() -> Unit)?,
@@ -60,9 +64,11 @@ class AppActions(
     val uninstall: () -> Unit,
     val fix: () -> Unit,
     val remove: () -> Unit,
+    val migrate: (() -> Unit)? = null,
 ) {
-    /** What [state]'s pending action does: Fix fixes; Reinstall, Update and Rebuild build again. Null for [AppState.NONE]. */
+    /** What [state]'s pending action does: Migrate migrates; Fix fixes; Reinstall, Update and Rebuild build again. Null for [AppState.NONE]. */
     fun pending(state: AppState): (() -> Unit)? = when (state) {
+        AppState.MIGRATE -> migrate
         AppState.FIX -> fix
         AppState.REINSTALL, AppState.UPDATE, AppState.REBUILD -> rebuild
         AppState.NONE -> null
@@ -81,15 +87,15 @@ fun windowMenu(actions: AppActions, addShortcut: (() -> Unit)?): List<Pair<Int, 
 }
 
 /**
- * An app's menu (R2.2, R2.3, R11.7): its pending action first (Fix, Reinstall, Update or Rebuild), then Open,
+ * An app's menu (R2.2, R2.3, R11.7): its pending action first (Migrate, Fix, Reinstall, Update or Rebuild), then Open,
  * Edit, Rebuild and Uninstall or Remove, as they apply. An app signed with another key offers only Fix,
- * Edit and Remove. [installed] null (not checked yet, on the edit page) offers Rebuild and Remove.
+ * Edit and Remove, and another Shrimpl's no Edit, as what is saved here wouldn't reach it. [installed] null (not checked yet, on the edit page) offers Rebuild and Remove.
  */
 fun appMenu(state: AppState, installed: Boolean?, actions: AppActions): List<Pair<Int, () -> Unit>> = buildList {
     val pending = actions.pending(state)
     if (state.menuLabel != null && pending != null) add(state.menuLabel to pending)
     if (installed == true && state != AppState.FIX) add(R.string.action_open to actions.open)
-    actions.edit?.let { add(R.string.action_edit to it) }
+    if (state != AppState.MIGRATE) actions.edit?.let { add(R.string.action_edit to it) }
     if (state == AppState.NONE) add(R.string.action_rebuild to actions.rebuild)
     if (installed == true && state != AppState.FIX) {
         add(R.string.action_uninstall to actions.uninstall)

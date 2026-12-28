@@ -3,12 +3,15 @@ package com.valghora.shrimpl.ui.backup
 import android.graphics.Bitmap
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.backend.DirectBackend
+import com.valghora.shrimpl.backend.SigningKeyCheck
 import com.valghora.shrimpl.backend.Wording
 import com.valghora.shrimpl.core.icons.IconException
 import com.valghora.shrimpl.core.records.AppBackup
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
+import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.icons.IconImages
 import com.valghora.shrimpl.icons.RecordIcon
 import com.valghora.shrimpl.store.Store
@@ -29,10 +32,19 @@ class RestoredApp(
     val isNew: Boolean = false,
     /** The site it opens now and the one in the file, when those are two. */
     val move: BackupStep.Move? = null,
-    /** Its installed copy is signed with another key, so only Fix can change it (R11.7). */
-    val needsFix: Boolean = false,
+    /** What only the user can do in My Apps before its installed copy can change; null where nothing is in the way. */
+    val first: First? = null,
     private val builds: Boolean,
 ) {
+    /** What comes before a build. */
+    enum class First {
+        /** The installed copy is signed with another key (R11.7). */
+        FIX,
+
+        /** Another Shrimpl built it (R11.14). */
+        MIGRATE,
+    }
+
     /** Whether a restore needs a build, to install the app or for what waits in it. */
     val needsBuild get() = builds && (isNew || record.waiting != null)
 }
@@ -60,7 +72,7 @@ class BackupApps(private val container: AppContainer) {
         val settings = file.associateBy { it.appId }
         val listed = container.store.records.value.filter { it.appId in settings && (only == null || it.appId == only) }
         val keys = backends.keys()
-        val apps = listed.mapNotNull { known(it, settings.getValue(it.appId), icon = iconOnDevice(it), otherKey = signedWithOtherKey(it, keys[it.backend])) }
+        val apps = listed.mapNotNull { known(it, settings.getValue(it.appId), installed(it), keys) }
         if (only != null) return Restorable(apps.filterNot { it.isNew })
 
         // An app that is being made has its ID already (R11.2).
@@ -70,8 +82,7 @@ class BackupApps(private val container: AppContainer) {
             // Shrimpl's data was cleared, or the app taken off its list: what is installed says what it is (R11.6).
             val found = if (backends.builder == null) null else container.recovery.recover(app.appId)
             if (found != null) {
-                val icon = container.installedApp(found.record.packageName)?.icon
-                known(found.record, app, icon, signedWithOtherKey(found.record, keys[found.record.backend]), found.images)
+                known(found.record, app, installed(found.record), keys, found.images)
             } else {
                 new(app)?.takeIf { made -> backends.of(made.record).problem().also { if (it != null) left = it } == null }
             }
@@ -81,17 +92,29 @@ class BackupApps(private val container: AppContainer) {
     }
 
     /**
-     * The app of [record] with [settings]; [icon] is null when it isn't on the device, and [images] null when the record is saved. Null when
-     * the settings make no valid app, or one its backend can't have.
+     * The app of [record] with [settings], which is [installed] unless it isn't an app of the device's, or not there; [images] is null when the
+     * record is saved. Null when the settings make no valid app, or one its backend can't have.
      */
-    private suspend fun known(record: WebAppRecord, settings: AppBackup, icon: Bitmap?, otherKey: Boolean, images: Map<String, ByteArray>? = null): RestoredApp? {
+    private suspend fun known(
+        record: WebAppRecord,
+        settings: AppBackup,
+        installed: InstalledApp?,
+        keys: Map<BackendRef, SigningKeyCheck>,
+        images: Map<String, ByteArray>? = null,
+    ): RestoredApp? {
         val restored = restored(record, settings) ?: return null
         val (from, to) = record.profile.startUrl to restored.wanted.startUrl
         if (from != to && !canOpen(restored)) return null
-        val isNew = icon == null
+        val isNew = installed == null && backends.of(record).installsApps
         if (isNew && backends.all.none { it.ref == record.backend }) return null
         val move = BackupStep.Move(site(from), site(to)).takeIf { !isNew && it.from != it.to }
-        return RestoredApp(settings, restored, icon ?: drawn(record, images), images, isNew, move, needsFix = !isNew && otherKey, builds = builds(record))
+        val first = when {
+            installed == null -> null
+            container.isOtherShrimpls(record, installed) -> RestoredApp.First.MIGRATE
+            signedWithOtherKey(record, keys[record.backend]) -> RestoredApp.First.FIX
+            else -> null
+        }
+        return RestoredApp(settings, restored, installed?.icon ?: drawn(record, images), images, isNew, move, first, builds = builds(record))
     }
 
     /** A new app with [settings], of the backend in the file or, when that isn't there, of the first that builds nothing. Null as in [known]. */
@@ -116,9 +139,11 @@ class BackupApps(private val container: AppContainer) {
     /** Whether [record]'s backend can open its address; a file from anywhere can't have a window open the local network (R16.7). */
     private suspend fun canOpen(record: WebAppRecord) = backends.of(record).opensLocalNetwork || !container.discovery.isAtHome(record.wanted.startUrl)
 
+    private fun installed(record: WebAppRecord): InstalledApp? = if (backends.of(record).installsApps) container.installedApp(record.packageName) else null
+
     /** The icon of [record]'s app as a list shows it, or null when it is an app of the device's that isn't installed. */
     private fun iconOnDevice(record: WebAppRecord): Bitmap? =
-        if (backends.of(record).installsApps) container.installedApp(record.packageName)?.icon else drawn(record, images = null)
+        if (backends.of(record).installsApps) installed(record)?.icon else drawn(record, images = null)
 
     private fun drawn(record: WebAppRecord, images: Map<String, ByteArray>?) =
         RecordIcon(record) { images?.getValue(it) ?: container.store.image(record.appId, it) }.round(ICON_PX)

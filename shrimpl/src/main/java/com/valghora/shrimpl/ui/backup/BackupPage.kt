@@ -68,6 +68,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.records.SettingsBackup
+import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.common.BUTTON_FADE
 import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
 import com.valghora.shrimpl.ui.common.BuildSheet
@@ -83,6 +84,8 @@ import com.valghora.shrimpl.ui.common.SMALL_POPUP_WIDTH
 import com.valghora.shrimpl.ui.common.ScrollsClearOf
 import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.Symbols
+import com.valghora.shrimpl.ui.common.Tone
+import com.valghora.shrimpl.ui.common.ToneCard
 import com.valghora.shrimpl.ui.common.TooltipIconButton
 import com.valghora.shrimpl.ui.common.asHeading
 import com.valghora.shrimpl.ui.common.buttonFade
@@ -418,15 +421,13 @@ private fun CheckRow(text: String, modifier: Modifier, detail: String? = null, l
 private fun Steps(step: BackupStep, model: BackupViewModel, style: TextStyle, popup: Boolean, leave: (then: () -> Unit) -> Unit) {
     OneHeight(
         reference = {
+            StartStep(model, style, popup)
             WhichStep(BackupStep.Which(restore = false, fromApp = true), model, style, popup, leave)
             RestoreStep(BackupStep.Restore(1), model, style, popup, leave)
         },
     ) {
         when (step) {
-            is BackupStep.Start -> ChoiceStep(step, onBack = null, style, popup) {
-                Choice(R.drawable.ic_backup_save, R.string.backup_title, opens = true) { model.choose(restore = false) }
-                Choice(R.drawable.ic_backup_restore, R.string.backup_restore_title, opens = true) { model.choose(restore = true) }
-            }
+            is BackupStep.Start -> StartStep(model, style, popup)
             is BackupStep.Which -> WhichStep(step, model, style, popup, leave)
             is BackupStep.Restore -> RestoreStep(step, model, style, popup, leave)
             is BackupStep.Rebuild -> TitledStep(step, onBack = { model.back() }, style, popup) { StepText(rebuildText(step), popup) }
@@ -449,7 +450,23 @@ private fun rebuildText(step: BackupStep.Rebuild): String = listOfNotNull(
         else -> stringResource(R.string.backup_rebuild_install_asks)
     },
     if (step.needFix > 0) pluralStringResource(R.plurals.backup_needs_fix, step.needFix, step.needFix) else null,
+    if (step.needMigrate > 0) pluralStringResource(R.plurals.backup_needs_migrate, step.needMigrate, step.needMigrate) else null,
 ).joinToString("\n\n")
+
+/** Backup or Restore, over what to do before moving to another Shrimpl, where that takes something. */
+@Composable
+private fun StartStep(model: BackupViewModel, style: TextStyle, popup: Boolean) {
+    TitledStep(BackupStep.Start, onBack = null, style, popup) {
+        Choices {
+            Choice(R.drawable.ic_backup_save, R.string.backup_title, opens = true) { model.choose(restore = false) }
+            Choice(R.drawable.ic_backup_restore, R.string.backup_restore_title, opens = true) { model.choose(restore = true) }
+        }
+        Store.beforeMoving?.let {
+            Spacer(Modifier.height(16.dp))
+            ToneCard(Tone.INFO, Symbols.Info, stringResource(R.string.notice_info), stringResource(it), buttons = emptyList())
+        }
+    }
+}
 
 /** Whose settings: "This app" only where there is one, and then "Multiple apps" beside it. */
 @Composable
@@ -538,10 +555,11 @@ private fun StepText(text: String, popup: Boolean) = Text(
 @Composable
 private fun OneHeight(reference: @Composable () -> Unit, content: @Composable () -> Unit) {
     Layout(contents = listOf({ Box(Modifier.clearAndSetSemantics {}) { reference() } }, content)) { (referenceSlot, contentSlot), constraints ->
-        val width = constraints.maxWidth
-        val height = (referenceSlot + contentSlot).maxOf { it.maxIntrinsicHeight(width) }
-        val placeables = contentSlot.map { it.measure(Constraints.fixed(width, height)) }
-        layout(width, height) { placeables.forEach { it.place(0, 0) } }
+        // Measured, as what a card would need by its intrinsic height is more than it takes.
+        val loose = constraints.copy(minHeight = 0)
+        val least = referenceSlot.maxOf { it.measure(loose).height }
+        val placeables = contentSlot.map { it.measure(loose) }
+        layout(constraints.maxWidth, maxOf(least, placeables.maxOf { it.height })) { placeables.forEach { it.place(0, 0) } }
     }
 }
 

@@ -16,11 +16,12 @@ object Store : StoreFeatures {
     override val searchesLocalNetwork = false
     override val sitePermissions = true
     override val installHelp: InstallHelp? = null
+    override val beforeMoving: Int? = null
 
     override fun parts(context: Context, settings: AppSettings) = StoreParts()
 
     @Composable
-    override fun InstallSettings() = Unit
+    override fun InstallSettings(messages: MessageState) = Unit
 
     @Composable
     override fun SigningSettings(messages: MessageState) = Unit

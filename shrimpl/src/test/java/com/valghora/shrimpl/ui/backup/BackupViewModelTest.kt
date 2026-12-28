@@ -260,6 +260,18 @@ class BackupViewModelTest {
         assertEquals(BackupStep.Rebuild(count = 1, installs = 0, needFix = 1, asks = true), model.steps.value.last())
     }
 
+    /** R11.14: another Shrimpl's app has to be migrated first, which isn't what Fix does. */
+    @Test
+    @Category(NeedsBuilder::class)
+    fun appsOfAnotherShrimplAreLeftOutOfTheRebuild() {
+        TestApps.sign(TestApps.example, TestApps.squoosh)
+        TestApps.installApk(TestApps.example.profile, number = 1, builder = "com.valghora.shrimpl.play")
+        restoreBoth()
+        model.restore(rebuild = true)
+        await("the question") { model.steps.value.last() is BackupStep.Rebuild }
+        assertEquals(BackupStep.Rebuild(count = 1, installs = 0, needFix = 0, asks = true, needMigrate = 1), model.steps.value.last())
+    }
+
     /** A new app has to be installed, which Import leaves to My Apps and Rebuild asks about. */
     @Test
     @Category(NeedsBuilder::class)

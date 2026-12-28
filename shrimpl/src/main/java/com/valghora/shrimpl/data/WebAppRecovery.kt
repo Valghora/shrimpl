@@ -19,7 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Lists the web apps a previous install of Shrimpl built (docs/SHRIMPL_SPEC.md R11.6). Uninstalling
+ * Lists the web apps a previous install of Shrimpl, or another Shrimpl, built (docs/SHRIMPL_SPEC.md R11.6). Uninstalling
  * Shrimpl deletes its records, but each web app's APK carries its profile and icon options; on the
  * first start without records, every installed `com.valghora.shrimpl.app.*` package gets its record back.
  * Any app can take that package name, so a record whose APK isn't signed with [currentKey] (Shrimpl's
@@ -29,23 +29,42 @@ class WebAppRecovery(
     private val context: Context,
     private val store: WebAppStore,
     private val settings: AppSettings,
+    private val making: suspend () -> Set<String>,
     private val currentKey: () -> String?,
 ) {
     /** Runs once: only when Shrimpl has no records yet, so apps the user removed from the list stay removed. */
     suspend fun runOnce() = withContext(Dispatchers.IO) {
         if (settings.recoveryDone) return@withContext
-        if (store.records.value.isEmpty()) recoverAll()
+        if (store.records.value.isEmpty()) findMissing()
         settings.recoveryDone = true
     }
 
-    private suspend fun recoverAll() {
-        InstalledApps.webApps(context).mapNotNull(WebAppApk::appIdOf).forEach { appId ->
-            val recovered = recover(appId) ?: return@forEach
+    /**
+     * Lists the installed web apps that aren't in the list (Find installed apps in Settings), and returns how many those are. An app that
+     * is being made ([making]) isn't missing.
+     */
+    suspend fun findMissing(): Int = withContext(Dispatchers.IO) {
+        val making = making()
+        InstalledApps.webApps(context).mapNotNull(WebAppApk::appIdOf).count { appId ->
+            val recovered = if (appId in making || store.get(appId) != null) null else recover(appId)
             try {
-                if (store.get(appId) == null) store.save(recovered.record, recovered.images)
+                if (recovered != null) store.save(recovered.record, recovered.images)
+                recovered != null
             } catch (e: IOException) {
                 Log.w(TAG, "Can't save $appId: ${e.message}")
+                false
             }
+        }
+    }
+
+    /** [record] as its app says it is, once another Shrimpl may have built that (R11.14), which is saved; as it is when the app can't be read. */
+    suspend fun catchUp(record: WebAppRecord): WebAppRecord = withContext(Dispatchers.IO) {
+        val installed = recover(record.appId) ?: return@withContext record
+        try {
+            store.update(record.appId, installed.images) { it.caughtUp(installed.record) } ?: record
+        } catch (e: IOException) {
+            Log.w(TAG, "Can't save ${record.appId}: ${e.message}")
+            record
         }
     }
 

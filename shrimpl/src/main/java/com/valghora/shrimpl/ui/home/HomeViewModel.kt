@@ -120,14 +120,19 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private fun homeApps(records: List<WebAppRecord>, look: Look, keys: Map<BackendRef, SigningKeyCheck>): HomeApps {
         val installed = shownInstalled(records, look.installed)
         val windows = records.filterNot { container.backends.of(it).installsApps }.mapTo(mutableSetOf()) { it.appId }
-        val otherKey = otherKey(records - windows, installed, keys)
+        val others = otherShrimpls(records - windows, installed, keys)
+        val elsewhere = others.mapTo(mutableSetOf()) { it.record.appId }
+        val otherKey = otherKey(records - windows - elsewhere, installed, keys)
         val states = records.associate {
-            it.appId to AppState.of(it.appId in otherKey, it.appId in windows || it.packageName in installed, updateAvailable(it), waiting = it.waiting != null)
+            it.appId to AppState.of(
+                it.appId in otherKey, it.appId in windows || it.packageName in installed, updateAvailable(it), waiting = it.waiting != null, elsewhere = it.appId in elsewhere,
+            )
         }
         return HomeApps(
             records = records,
             installed = installed,
             otherKey = otherKey,
+            otherShrimpls = others,
             states = states,
             outdated = records.filter { states[it.appId] == AppState.UPDATE },
             looked = look.packages,
@@ -143,6 +148,14 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      */
     private fun otherKey(records: List<WebAppRecord>, installed: Map<String, InstalledApp>, keys: Map<BackendRef, SigningKeyCheck>): Set<String> =
         records.filter { it.packageName in installed && signedWithOtherKey(it, keys[it.backend]) }.mapTo(mutableSetOf()) { it.appId }
+
+    /** The [installed] apps that another Shrimpl built (R11.14). What Android says of their signer counts, since that Shrimpl can have built them again. */
+    private fun otherShrimpls(records: List<WebAppRecord>, installed: Map<String, InstalledApp>, keys: Map<BackendRef, SigningKeyCheck>): List<OtherShrimplsApp> =
+        records.mapNotNull { record ->
+            val app = installed[record.packageName]?.takeIf { container.isOtherShrimpls(record, it) } ?: return@mapNotNull null
+            val otherKey = signedWithOtherKey(record.copy(signerFingerprint = app.signer), keys[record.backend])
+            OtherShrimplsApp(record, otherKey, changed = record.updatedAt > app.lastUpdated)
+        }
 
     private operator fun List<WebAppRecord>.minus(appIds: Set<String>) = filterNot { it.appId in appIds }
 
@@ -160,6 +173,20 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     fun fix(records: List<WebAppRecord>) {
         build.startFix(records.map { BuildOrder.again(it) })
     }
+
+    /** Migrate (R11.14): takes over [apps], which another Shrimpl built, and builds them here with the settings they have. [backend] replaces their own, for tests. */
+    fun migrate(apps: List<OtherShrimplsApp>, backend: BuildingBackend? = null) {
+        viewModelScope.launch {
+            val records = apps.map { container.recovery.catchUp(it.record) }
+            build.startMigrate(records.map { BuildOrder.again(it) }, otherKey = apps.filter { it.otherKey }.mapTo(mutableSetOf()) { it.record.appId }, backend)
+        }
+    }
+
+    /** The apps the notice of another Shrimpl's apps was dismissed for (R11.14). */
+    val migrateNoticeDismissed: StateFlow<Set<String>> = container.settings.migrateNoticeDismissed
+
+    /** Hides that notice for [appIds] (R11.14). */
+    fun dismissMigrateNotice(appIds: Set<String>) = container.settings.dismissMigrateNotice(appIds)
 
     /** The apps the different-key notice was dismissed for (R11.7). */
     val keyNoticeDismissed: StateFlow<Set<String>> = container.settings.keyNoticeDismissed
@@ -228,7 +255,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
 /**
  * Home's apps and what each needs (R2.2, R11.7). [installed] holds the installed apps by package name,
- * as the list shows them; [otherKey] the ids of installed apps signed with another key; [states] each
+ * as the list shows them; [otherKey] the ids of installed apps signed with another key; [otherShrimpls] the installed apps another Shrimpl built (R11.14); [states] each
  * app's [AppState] by id; [outdated] the installed apps a newer bundled template can update (R11.4). Whether
  * an app is installed is known only for the package names in [looked]. [windows] are the ids of the apps with nothing to
  * install (R16). Nothing shows before Android was asked for the first time ([ready]).
@@ -237,6 +264,7 @@ data class HomeApps(
     val records: List<WebAppRecord> = emptyList(),
     val installed: Map<String, InstalledApp> = emptyMap(),
     val otherKey: Set<String> = emptySet(),
+    val otherShrimpls: List<OtherShrimplsApp> = emptyList(),
     val states: Map<String, AppState> = emptyMap(),
     val outdated: List<WebAppRecord> = emptyList(),
     val looked: Set<String> = emptySet(),

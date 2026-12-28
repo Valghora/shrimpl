@@ -207,6 +207,7 @@ private fun buildTitle(state: BuildState): String = when (state) {
     is BuildState.Failed -> stringResource(
         when {
             state.otherKey -> R.string.build_title_other_key
+            state.message == null && !state.interrupted && state.migrating -> R.string.build_title_not_migrated
             state.message == null && !state.interrupted -> R.string.build_title_not_fixed
             else -> R.string.build_title_failed
         },

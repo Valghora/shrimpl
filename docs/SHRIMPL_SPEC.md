@@ -293,6 +293,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
 
     | State | When | Row button | Tile badge (R2.6) | Accessibility state | Tap | Menu, in order |
     |---|---|---|---|---|---|---|
+    | Another Shrimpl's | installed, built by another Shrimpl on this device (R11.14) | Migrate: Material's "swap_horiz", blue | blue "swap_horiz" | "Created by a different Shrimpl version" | opens the app (with Selecting fixes first: Migrate) | Migrate, Open, Uninstall |
     | Fix required | installed, signed with another key (R11.7) | Fix: a wrench, red | red wrench | "Fix required" | nothing (with Selecting fixes first: Fix) | Fix, Edit, Remove |
     | Update ready | installed, built from an older template (R11.4) | Update: an up arrow, green, right of the name | green up arrow | "Update ready" | the Default select action (with Selecting fixes first: Update) | Update, Open, Edit, Uninstall |
     | Rebuild ready | installed, with changes that wait for a rebuild (R11.12), and none of the above | Rebuild: Material's "refresh", green | green "refresh" | "Rebuild ready" | the Default select action (with Selecting fixes first: Rebuild) | Rebuild, Open, Edit, Uninstall |
@@ -432,6 +433,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   | Appearance | Badge theme | Shrimpl (default): "Each status keeps its own color"; Harmony: "Status colors are tinted toward your wallpaper's colors"; Mono: "Every status uses your wallpaper's main color" | Home badges and row buttons (R2.2, R2.6) only, not notices. Shrimpl: each status's fixed badge colors for a light or dark theme (docs/DESIGN.md, "Badge themes"). Harmony: both run through Material's harmonize with the theme's primary color, the hue turned up to 15 degrees and the tone kept, so 7:1 contrast holds. Mono: the theme's primary container and on-primary-container colors for every status, which the symbols then tell apart. |
   | Appearance | App icon | the current icon's name, with its preview at the end | Opens the App icon picker (R2.7). |
   | Installation | Method | System: "Android asks you to confirm each install"; Shizuku: "Installs silently through Shizuku/Shevery"; Root: "Installs silently with root access" (R6.2) | Shizuku and Root add the Request Shizuku / Request Root item. The Shizuku method is the Shevery method of R6.1, labeled with the name users know. The Google Play build has no Installation section (R12.8). |
+  | Installation | Find installed apps | Find: "Adds apps built by Shrimpl that are missing from My Apps" | Adds them and says how many (R11.6). |
   | Behavior | Default select action | Edit (default): "Opens the app's settings"; Open: "Opens the app" | What a tap does on an installed app with no pending action, or with Selecting fixes first off. |
   | Behavior | Selecting fixes first | a switch, off by default: "When an app needs an update, fix or reinstall, selecting it does that instead." | On: tapping an app with a pending action (Fix, Update or Reinstall) does that action instead, in rows and tiles, and accessibility services hear the tap named after it ("Fix Example"). Off: the Default select action applies, and an app signed with another key or not installed still does nothing on a tap (R2.2). |
   | Behavior | Haptic feedback | a switch at the end of the section, on by default: "Vibrates when a long-press opens a menu" | On: a long-press that opens an app's menu vibrates (R2.1); the system's touch feedback setting still applies. |
@@ -973,13 +975,16 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     APK and rebuilds its record: profile, icon options, build number (versionCode), template version
     (versionName) and signer. Apps built before icons.json come back with their drawn launcher icon
     as a Custom icon. An APK that can't be read, or whose entries are too large, is skipped.
-  - This search runs once, so apps removed from the list stay removed.
+  - This search runs once on its own, so apps removed from the list stay removed.
   - Any app can take a web app's package name, so a recovered record whose APK isn't signed with
     Shrimpl's current key is unverified until a build installs it (`WebAppRecord.unverified`,
     `trusted`). The App options provider (R11.9) doesn't answer an unverified app, and any build of
     one (Reinstall, Fix, Update, Save, the all-apps buttons) first asks "Rebuild <name>?" (or how
     many apps, when several): Shrimpl found it after it was reinstalled but can't tell a Shrimpl
-    made it. Rebuild goes ahead; Cancel builds nothing.
+    made it. Rebuild goes ahead; Cancel builds nothing. Migrate asks its own question in place of this one (R11.14).
+  - Find installed apps, in Settings (R2.5), searches again when the user asks: "Adds apps built by Shrimpl that are missing
+    from My Apps", with Find. It adds what is installed and isn't in the list, but for an app that is being made (R11.2), and says
+    "3 apps found" or "No other apps found" (R1.7).
   - Apps signed with another key are handled by R11.7.
 - R11.7 An app last signed with a key other than Shrimpl's current one keeps its record either way.
   - Installed, it is in the Fix required state (R2.2). Save on the edit page fixes it (R2.3). Update
@@ -1057,6 +1062,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     app for This app to mean. This app skips the list: a backup goes straight to the file picker,
     named after the app, and a restore goes on to "Restore <name>", or says "This app
     isn't in this file". With no file picked it asks again.
+  - Under those two cards an Info card says what to do before moving to another Shrimpl version on this device: update all apps, back
+    them up and export the signing key, which a backup doesn't hold. The Google Play build, which has no signing key, leaves it out.
   - **Shrimpl** has no list either. A backup goes straight to the file picker, and "Shrimpl settings
     backed up" says so (R1.7). A restore applies as soon as the file is picked, as
     nothing needs a rebuild, and says "Shrimpl settings restored".
@@ -1119,7 +1126,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     - An app signed with another key (R11.7) can't be updated, only fixed, which removes its site
       data, so a Rebuild leaves it out: its settings are restored, its changes wait, and the
       question says "1 app needs Fix first, so its changes wait." The message, "4 apps
-      restored. 1 needs Fix first.", stays until Dismiss is selected.
+      restored. 1 needs Fix first.", stays until Dismiss is selected. One of another Shrimpl's (R11.14) is left out in the same way, and
+      both say Migrate for it.
     - When a record can't be saved, as with full storage, the restore stops there, nothing is
       rebuilt, and a message says how many apps were restored.
   - The page is one step at a time, in a popup or a bottom sheet (R1.1) of two heights: the list's,
@@ -1168,6 +1176,23 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     of it that finishes later isn't in the list then. Saved
     builds that are damaged are deleted. One that is whole but can't be read, as another version's, stays for 30 days, and one that
     only can't be opened at the moment stays.
+- R11.14 Apps of another Shrimpl, such as the Google Play build beside this one, or a debug build, in a build with the APK builder.
+  Each app says which Shrimpl built it (`assets/shrimpl/builder.json`, R11.9), and only that one can change its settings and answers it.
+  - An installed app in the list that names another Shrimpl is in the state Another Shrimpl's (R2.2), whatever else is so of it. Update all, Fix all
+    and a restore's Rebuild leave it out. It has no Edit in its menu, and where its page is open all the same, Save never saves
+    live settings alone, which wouldn't reach the app.
+  - An Info notice in My Apps, after the one of an update, says "Discuss was created by a different Shrimpl version. Migrate it here?", or
+    with several "One or more of your apps were created by a different Shrimpl version. Migrate them here?", then "Your data will be
+    preserved." or, for apps with a different signing key, "You'll need to sign in to it again." (or "to some of them", or "to them"). It has
+    Dismiss, which hides it for the apps it covered, and Migrate, for all of them.
+  - Migrate asks first: "Migrate Discuss?" or "Migrate all apps?", that this Shrimpl rebuilds the app and the other one can't change it any more,
+    which apps have a different signing key and what that means, that settings changed since the last build may be lost and how
+    to keep them (not for an app with settings newer than its build, as after a restore) and, for several with the System method, that Android
+    asks each time. Then Cancel or Migrate. It stands in for the question of R11.6, which such an app would get too.
+  - It takes the app's settings and icon from its APK, as the other Shrimpl can have changed them since, unless the record's are newer; what
+    an APK doesn't hold, such as the site's colors, stays. Then it builds the app as an update (R3.4, R2.4), with the next build number and its own identity, so
+    from then on the app is this Shrimpl's. One with a different key is uninstalled first, as Fix does (R11.7).
+  - One that fails says "App not migrated".
 
 ## R12 Repository, CI and releases
 

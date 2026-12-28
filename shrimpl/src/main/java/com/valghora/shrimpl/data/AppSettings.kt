@@ -109,6 +109,17 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_RECOVERY_DONE, false)
         set(value) = prefs.edit { putBoolean(KEY_RECOVERY_DONE, value) }
 
+    private val _migrateNoticeDismissed = MutableStateFlow(prefs.getStringSet(KEY_MIGRATE_NOTICE_DISMISSED, null).orEmpty().toSet())
+
+    /** The apps the notice of another Shrimpl's apps (R11.14) was dismissed for; another such app shows it again. */
+    val migrateNoticeDismissed: StateFlow<Set<String>> = _migrateNoticeDismissed.asStateFlow()
+
+    /** Hides the notice of another Shrimpl's apps for [appIds] (R11.14). */
+    fun dismissMigrateNotice(appIds: Set<String>) {
+        prefs.edit { putStringSet(KEY_MIGRATE_NOTICE_DISMISSED, appIds) }
+        _migrateNoticeDismissed.value = appIds
+    }
+
     private val _keyNoticeDismissed = MutableStateFlow(prefs.getStringSet(KEY_KEY_NOTICE_DISMISSED, null).orEmpty().toSet())
 
     /** The apps the different-key notice (R11.7) was dismissed for; another such app shows it again. */
@@ -224,5 +235,6 @@ class AppSettings(context: Context) {
         const val KEY_PROMPT_DUE = "backup_prompt_due"
         const val KEY_RECOVERY_DONE = "recovery_done"
         const val KEY_KEY_NOTICE_DISMISSED = "key_notice_dismissed"
+        const val KEY_MIGRATE_NOTICE_DISMISSED = "migrate_notice_dismissed"
     }
 }

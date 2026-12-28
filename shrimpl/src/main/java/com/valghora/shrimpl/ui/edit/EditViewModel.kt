@@ -150,6 +150,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
                 val found = container.isInstalled(record.packageName)
                 found to (found && signedWithOtherKey(record, container.backends.of(record).key?.check()))
             }
+            otherShrimpls = withContext(Dispatchers.IO) { container.isOtherShrimpls(record) }
             _installed.value = found
             _otherKey.value = otherKey
         }
@@ -215,6 +216,9 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         REBUILD,
     }
 
+    /** Another Shrimpl has built the app meanwhile (R11.14), and takes no settings from this one. */
+    private var otherShrimpls = false
+
     /** What Save would do now (R11.10). */
     fun saveKind(): SaveKind {
         val record = _record.value ?: return SaveKind.INVALID
@@ -225,7 +229,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         val toWindow = backend is DirectBackend
         if (draft.backend != record.backend) return if (toWindow) SaveKind.TO_WINDOW else SaveKind.TO_INSTALLED
         if (toWindow) return SaveKind.LIVE
-        val live = _installed.value == true && !_otherKey.value &&
+        val live = _installed.value == true && !_otherKey.value && !otherShrimpls &&
             draft.icons == record.iconOptions && draft.newImages.isEmpty() &&
             !record.needsBuild(profile)
         return if (live) SaveKind.LIVE else SaveKind.REBUILD

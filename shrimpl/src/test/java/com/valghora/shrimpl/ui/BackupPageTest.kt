@@ -44,6 +44,7 @@ import com.valghora.shrimpl.data.HomeLayout
 import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.data.restoreShrimpl
 import com.valghora.shrimpl.data.shrimplBackup
+import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.backup.LIST_POPUP_HEIGHT
@@ -284,7 +285,7 @@ class BackupPageTest {
         pick(Intent.ACTION_OPEN_DOCUMENT, file)
         await(string(R.string.backup_restore_named, "Example"))
         await(string(R.string.backup_import_detail_one))
-        assertEquals("the sentence about the address changed the height", STEP_SHEET_HEIGHT, height(string(R.string.backup_import)), 1f)
+        assertEquals("the sentence about the address changed the height", stepSheetHeight, height(string(R.string.backup_import)), 1f)
         await(string(R.string.backup_moves, "Example", "moved.example", "example.example"))
         click(string(R.string.backup_import))
         await(plural(R.plurals.backup_restored, 1))
@@ -538,10 +539,10 @@ class BackupPageTest {
         val atList = cancel().bottom
         midway({ compose.onNode(hasContentDescription(string(R.string.action_back)) and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))).performClick() }) {
             val between = height(string(R.string.backup_select_all))
-            assertTrue("the height jumps to $between", between > STEP_SHEET_HEIGHT + 10 && between < LIST_SHEET_HEIGHT.value - 10)
+            assertTrue("the height jumps to $between", between > stepSheetHeight + 10 && between < LIST_SHEET_HEIGHT.value - 10)
             assertEquals("Cancel left the bottom", atList, cancel().bottom, 1f)
         }
-        assertEquals(STEP_SHEET_HEIGHT, height(string(R.string.backup_apps)), 1f)
+        assertEquals(stepSheetHeight, height(string(R.string.backup_apps)), 1f)
         assertEquals(gap, height(string(R.string.backup_apps)) - cancel().bottom, 1f)
     }
 
@@ -661,7 +662,7 @@ class BackupPageTest {
     @Category(NeedsBuilder::class)
     fun everyStepOfASheetButTheListHasOneHeight() {
         val height = assertStepsHaveOneHeight()
-        assertEquals(STEP_SHEET_HEIGHT, height, 1f)
+        assertEquals(stepSheetHeight, height, 1f)
     }
 
     /** The two questions, one with two rows and one with three, are [height] tall with Cancel in one place. */
@@ -683,11 +684,11 @@ class BackupPageTest {
     }
 
     @Test
-    fun theQuestionsSheetHasOneHeight() = assertQuestionsHaveOneHeight(STEP_SHEET_HEIGHT)
+    fun theQuestionsSheetHasOneHeight() = assertQuestionsHaveOneHeight(stepSheetHeight)
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp")
-    fun theQuestionsPopupHasOneHeight() = assertQuestionsHaveOneHeight(STEP_POPUP_HEIGHT.value)
+    fun theQuestionsPopupHasOneHeight() = assertQuestionsHaveOneHeight(stepPopupHeight)
 
     /** Every step on a small phone at twice the text size: what it offers can be scrolled to and Cancel stays in the window. */
     @Test
@@ -736,7 +737,7 @@ class BackupPageTest {
     fun aListsSheetIsAsTallAsTheOtherStepsAndGrowsToItsMost() {
         open(restore = false)
         await(string(R.string.backup_select_all))
-        assertEquals("one app", STEP_SHEET_HEIGHT, height(string(R.string.backup_select_all)), 1f)
+        assertEquals("one app", stepSheetHeight, height(string(R.string.backup_select_all)), 1f)
         scenario?.close()
         install(20)
         open(restore = false)
@@ -753,7 +754,7 @@ class BackupPageTest {
         assertEquals(LIST_POPUP_HEIGHT.value, height(string(R.string.backup_select_all)), 0.5f)
         scenario?.close()
         val height = assertStepsHaveOneHeight()
-        assertEquals(STEP_POPUP_HEIGHT.value, height, 0.5f)
+        assertEquals(stepPopupHeight, height, 0.5f)
     }
 
     private companion object {
@@ -762,7 +763,8 @@ class BackupPageTest {
         /** About a third of the way through the spring. */
         const val MIDWAY_MS = 100L
 
-        /** Every step but the list, in a sheet (docs/WINDOW_SIZES.md). */
-        const val STEP_SHEET_HEIGHT = 417f
+        /** Every step but the list, in a sheet and in a popup (docs/WINDOW_SIZES.md), which the first step's note makes taller. */
+        val stepSheetHeight = if (Store.beforeMoving == null) 417f else 550f
+        val stepPopupHeight = if (Store.beforeMoving == null) STEP_POPUP_HEIGHT.value else 506f
     }
 }

@@ -220,6 +220,13 @@ data class WebAppRecord(
     fun updateAvailable(bundledTemplateVersion: Int) = templateVersion < bundledTemplateVersion
 
     /**
+     * The record of an app that another Shrimpl may have built since (R11.14), as the [installed] app says it is. One that was changed
+     * here after that build, as by a restore, stays as it is.
+     */
+    fun caughtUp(installed: WebAppRecord): WebAppRecord =
+        if (installed.updatedAt < updatedAt) this else installed.copy(createdAt = createdAt, siteColors = siteColors, plugins = plugins, backend = backend)
+
+    /**
      * The record after a successful install of build [built] of [profile] (R11.3: failed installs never get here).
      * What changed since the build began, when the record was [before], stays: the app has the live settings already
      * (R11.9), and takes the record's word for them, and a restore waits for the next build. The build has what waited

@@ -33,6 +33,9 @@ val RebuildIcon: ImageVector = weightedIcon(
         "c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z",
 )
 
+/** Material's "swap_horiz", as heavy as the others: the app changes over to this Shrimpl (R11.14). */
+val MigrateIcon: ImageVector = weightedIcon("Migrate", "M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z")
+
 private fun weightedIcon(name: String, path: String): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
     .addPath(
         PathParser().parsePathString(path).toNodes(),

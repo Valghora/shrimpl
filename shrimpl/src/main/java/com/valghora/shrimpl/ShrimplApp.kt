@@ -15,6 +15,7 @@ import com.valghora.shrimpl.backend.SiteWindowBackend
 import com.valghora.shrimpl.build.WorkLog
 import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.records.BackendRef
+import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.core.update.UpdateFrequency
 import com.valghora.shrimpl.data.AppScreens
 import com.valghora.shrimpl.data.AppSettings
@@ -63,6 +64,15 @@ class AppContainer(context: Context) {
     /** The installed app [packageName], reusing [previous] while it is unchanged; off the main thread. */
     fun installedApp(packageName: String, previous: InstalledApp? = null) = InstalledApps.find(appContext, packageName, previous)
 
+    /**
+     * Whether another Shrimpl built [app], the installed one of [record], so that it is that one's until it is migrated (R11.14). Not where
+     * this Shrimpl can't build it.
+     */
+    fun isOtherShrimpls(record: WebAppRecord, app: InstalledApp?) = app?.otherShrimpl != null && backends.of(record) in backends.all
+
+    /** The same, asking Android: off the main thread. */
+    fun isOtherShrimpls(record: WebAppRecord) = InstalledApps.isOtherShrimpls(appContext, record.packageName) && backends.of(record) in backends.all
+
     val settings = AppSettings(context)
     val launcherIcons = LauncherIcons(context)
     val store = WebAppStore(context)
@@ -75,7 +85,7 @@ class AppContainer(context: Context) {
     val directApps = DirectApps(store, backends, scope)
     val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup)
     val discovery = SiteDiscovery(context, Store.brands, Store.searchesLocalNetwork)
-    val recovery = WebAppRecovery(context, store, settings) { keyFingerprint(BackendRef.APK_BUILDER) }
+    val recovery = WebAppRecovery(context, store, settings, work::newIds) { keyFingerprint(BackendRef.APK_BUILDER) }
 
     /**
      * The fingerprint of the key that the backend [of] signs with; null when it has none yet or can't read it (R5.1). Slow
