@@ -33,7 +33,8 @@ import com.valghora.shrimpl.update.UpdateWork
  * Check or Update, which opens the Changelog when selected (R14.7), then whether checks count pre-release builds
  * (R14.8) and Update check frequency: how often the background check runs or Disabled. Choosing an interval or
  * checking by hand asks for the notification permission the update notification needs, once updates are allowed (R14.9).
- * A Shrimpl that a store updates shows the version alone, which opens the Changelog the same way (R12.8, R14.10).
+ * A Shrimpl that a store updates shows the version alone, which opens the Changelog the same way (R12.8, R14.10). One
+ * whose user refused updates has Update channel under it, which brings them back (R14.9).
  */
 @Composable
 fun AboutSection(model: SettingsViewModel) {
@@ -43,7 +44,8 @@ fun AboutSection(model: SettingsViewModel) {
         val releases = remember { ChangelogNotes.releases(context) }
         ChangelogSheet(releases, BuildConfig.VERSION_NAME) { changelog = false }
     }
-    if (!model.selfUpdates) {
+    val status by model.updateStatus.collectAsStateWithLifecycle()
+    if (!model.selfUpdates || status.refused) {
         SettingsSection(stringResource(R.string.settings_about), R.drawable.ic_section_about) {
             SettingsItem(
                 stringResource(R.string.update_current, BuildConfig.VERSION_NAME),
@@ -51,12 +53,12 @@ fun AboutSection(model: SettingsViewModel) {
                 role = Role.Button,
                 onClick = { changelog = true },
             )
+            if (status.refused) UpdateChannelItem(model::restoreUpdates)
         }
         return
     }
     val frequency by model.updateFrequency.collectAsStateWithLifecycle()
     val preReleases by model.preReleases.collectAsStateWithLifecycle()
-    val status by model.updateStatus.collectAsStateWithLifecycle()
     val askForNotifications = rememberAskForNotifications()
     SettingsSection(stringResource(R.string.settings_about), R.drawable.ic_section_about) {
         VersionItem(
@@ -85,6 +87,27 @@ fun AboutSection(model: SettingsViewModel) {
             summary = stringResource(frequency.detail()),
         )
     }
+}
+
+/** Says that updates are refused, with Restore to allow them again (R14.9). */
+@Composable
+private fun UpdateChannelItem(onRestore: () -> Unit) {
+    val restore = stringResource(R.string.action_restore_updates)
+    SettingsItem(
+        stringResource(R.string.update_channel_title),
+        summary = stringResource(R.string.update_channel_refused),
+        trailing = {
+            StatusButton(
+                label = restore,
+                labels = listOf(restore),
+                busy = false,
+                busyDescription = restore,
+                container = MaterialTheme.colorScheme.secondaryContainer,
+                content = MaterialTheme.colorScheme.onSecondaryContainer,
+                onClick = onRestore,
+            )
+        },
+    )
 }
 
 /**

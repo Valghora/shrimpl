@@ -1,6 +1,13 @@
 package com.valghora.shrimpl.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -14,6 +21,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
+import androidx.work.WorkManager
 import com.valghora.shrimpl.BuildConfig
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
@@ -22,17 +31,23 @@ import com.valghora.shrimpl.core.update.Release
 import com.valghora.shrimpl.core.update.UpdateFrequency
 import com.valghora.shrimpl.data.restoreShrimpl
 import com.valghora.shrimpl.data.shrimplBackup
+import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.common.AnswerButtons
+import com.valghora.shrimpl.ui.common.LocalMessages
+import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.UpdateQuestion
 import com.valghora.shrimpl.ui.home.HomeScreen
 import com.valghora.shrimpl.ui.settings.SettingsScreen
+import com.valghora.shrimpl.update.SelfUpdates
 import com.valghora.shrimpl.update.UpdateRequest
 import com.valghora.shrimpl.update.UpdateResult
 import com.valghora.shrimpl.update.UpdateStatus
 import com.valghora.shrimpl.update.Updates
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,12 +72,17 @@ class UpdatesTest {
     fun reset() {
         container.settings.setUpdateFrequency(UpdateFrequency.DEFAULT)
         container.settings.setPreReleases(false)
+        updates.schedule(UpdateFrequency.DISABLED)
     }
+
+    private val messages = MessageState()
 
     private fun settings() = compose.setContent {
         MaterialTheme {
-            SettingsScreen(onBack = null, onClose = {}, onBackup = {})
-            UpdateQuestion(updates)
+            CompositionLocalProvider(LocalMessages provides messages) {
+                SettingsScreen(onBack = null, onClose = {}, onBackup = {})
+                UpdateQuestion(updates)
+            }
         }
     }
 
@@ -121,6 +141,64 @@ class UpdatesTest {
         compose.onNode(hasText(string(R.string.action_retry)) and hasClickAction()).performClick()
         compose.onNodeWithText(string(R.string.update_allow_title)).assertDoesNotExist()
         assertEquals(null, updates.status.value.question)
+    }
+
+    /**
+     * R14.9: Disallow takes away what was found, the checks and their settings, also in the next run of Shrimpl, and
+     * leaves Update channel, whose Restore brings them back as they were. A message says so each time.
+     */
+    @Test
+    fun disallowedUpdatesAreGoneUntilRestored() {
+        container.settings.setUpdateFrequency(UpdateFrequency.DAY)
+        updates.schedule(UpdateFrequency.DAY)
+        updates.record(UpdateResult.Available(release), System.currentTimeMillis())
+        settings()
+        compose.onNode(hasText(string(R.string.action_update)) and hasClickAction()).performScrollTo().performClick()
+        compose.onNodeWithText(string(R.string.action_disallow)).performClick()
+        assertEquals(string(R.string.update_disallowed), messages.current?.text(TestApps.app.resources))
+        shows(string(R.string.update_channel_refused))
+        listOf(R.string.action_check, R.string.action_update, R.string.pre_releases, R.string.update_check).forEach {
+            compose.onNode(hasText(string(it)) and hasClickAction()).assertDoesNotExist()
+        }
+        assertEquals("the notice stays", null, updates.status.value.notice)
+        assertEquals("the check stays", false, scheduled())
+
+        // The next start of Shrimpl, and a backup, which may change the frequency but starts nothing.
+        assertEquals(true, Store.selfUpdates(TestApps.app, container.installers, container.settings)?.status?.value?.refused)
+        container.scheduleUpdateChecks()
+        container.restoreShrimpl(ShrimplBackup(updateFrequency = UpdateFrequency.WEEK.name, preReleases = true))
+        assertEquals(UpdateStatus(refused = true, lastChecked = updates.status.value.lastChecked), updates.status.value)
+        assertEquals("a check came back", false, scheduled())
+
+        // The message is over the end of the page until it goes by itself.
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.onNodeWithText(string(R.string.update_disallowed)).assertDoesNotExist()
+        compose.onNode(hasText(string(R.string.action_restore_updates)) and hasClickAction()).performScrollTo().performClick()
+        compose.onNodeWithText(string(R.string.update_allowed)).assertExists()
+        shows(string(R.string.update_frequency_week_detail))
+        compose.onNode(hasText(string(R.string.action_check)) and hasClickAction()).assertExists()
+        assertEquals("no check again", true, scheduled())
+    }
+
+    private fun scheduled() = WorkManager.getInstance(TestApps.app).getWorkInfosForUniqueWork(SelfUpdates.WORK).get().any { !it.state.isFinished }
+
+    /** R14.9: Cancel is at the start, its word in line with the text, and the answers at the end, Allow last; without the room they are under each other. */
+    @Test
+    fun cancelIsApartFromTheAnswers() {
+        var width by mutableStateOf(320.dp)
+        compose.setContent {
+            MaterialTheme { Box(Modifier.width(width)) { AnswerButtons("Cancel" to {}, "No" to {}, "Yes" to {}) } }
+        }
+        fun bounds() = listOf("Cancel", "No", "Yes").map { compose.onNodeWithText(it).getUnclippedBoundsInRoot() }
+        val (cancel, no, yes) = bounds()
+        assertEquals("Cancel's word isn't at the start", -12f, cancel.left.value, 1f)
+        assertTrue("the answers aren't apart", no.left - cancel.right > 24.dp && yes.left > no.right)
+        assertEquals("Yes isn't at the end", 320f, yes.right.value, 1f)
+        assertEquals("not beside each other", cancel.top.value, yes.top.value, 1f)
+        width = 120.dp
+        val (under, middle, top) = bounds()
+        assertTrue("not under each other", top.bottom <= middle.top && middle.bottom <= under.top)
+        assertEquals("not at the end", 120f, under.right.value, 1f)
     }
 
     /** R14.9, R11.12: a backup can't turn on the checks by itself. */

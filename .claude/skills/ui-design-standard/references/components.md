@@ -267,6 +267,9 @@ group has the corners of its place there, which cut into its color.
 - **The same thing in both.** A sheet and the popup that stands in for it have the same title, contents, steps and buttons. **Fixed.**
 - **A sheet opens fully**, with a drag handle and no half-open stop. **Fixed.**
 - **Whatever asks something has Cancel**, though a swipe closes it too. **Fixed.**
+- **A question with two answers that both count** (Allow or Disallow) has Cancel at the start, its word in line with the text, and the two
+  answers at the end, the one that carries on last. Cancel, like closing it, gives no answer, so it is asked again. Where the three don't
+  fit on a line, they are under each other at the end, Cancel at the bottom. **Fixed.**
 - **While a task runs, only Cancel ends it.** A swipe, Back, Esc and selecting outside do nothing. **Fixed.**
 - **One height for all steps** of one task, so nothing jumps under the pointer. Only the end of the task may change it, and that
   eases. **Default.**

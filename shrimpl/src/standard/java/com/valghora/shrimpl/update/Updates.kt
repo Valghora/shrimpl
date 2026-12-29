@@ -59,6 +59,7 @@ class Updates(
      * (R14.1); returns it.
      */
     suspend fun check(): UpdateResult {
+        if (_status.value.refused) return UpdateResult.UpToDate
         // The background check and the UI can both call this: only the one that claims CHECKING looks up.
         val before = _status.getAndUpdate { if (it.work == null) it.copy(work = UpdateWork.CHECKING) else it }
         if (before.work != null) return before.result ?: UpdateResult.UpToDate
@@ -71,6 +72,11 @@ class Updates(
                 found = lookUp(counted)
             }
             found
+        }
+        // Refused while this looked: what it found is never offered.
+        if (_status.value.refused) {
+            _status.update { it.copy(work = null) }
+            return UpdateResult.UpToDate
         }
         record(result, System.currentTimeMillis())
         return result
@@ -88,12 +94,24 @@ class Updates(
 
     /** Does [request], or has the user asked first whether they allow updates at all (R14.9). */
     private fun request(request: UpdateRequest) {
-        if (_status.value.allowed) run(request) else _status.update { it.copy(question = request) }
+        when {
+            _status.value.allowed -> run(request)
+            // A restored backup's frequency is kept for when updates come back.
+            _status.value.refused -> if (request is UpdateRequest.CheckEvery) run(request)
+            else -> _status.update { it.copy(question = request) }
+        }
     }
 
     override fun allow() {
         prefs.edit { putBoolean(KEY_ALLOWED, true) }
-        _status.getAndUpdate { it.copy(allowed = true, question = null) }.question?.let(::run)
+        _status.getAndUpdate { it.copy(allowed = true, refused = false, question = null) }.question?.let(::run)
+    }
+
+    override fun refuse() {
+        prefs.edit { putBoolean(KEY_ALLOWED, false) }
+        _status.update { it.copy(allowed = false, refused = true, question = null) }
+        forget()
+        schedule(UpdateFrequency.DISABLED)
     }
 
     override fun decline() = _status.update { it.copy(question = null) }
@@ -220,7 +238,8 @@ class Updates(
         }
     }
 
-    override fun schedule(frequency: UpdateFrequency) = UpdateSchedule.apply(appContext, frequency)
+    override fun schedule(frequency: UpdateFrequency) =
+        UpdateSchedule.apply(appContext, if (_status.value.refused) UpdateFrequency.DISABLED else frequency)
 
     /** Records a check's [result] at [time]; also how tests put the status in a given state. */
     fun record(result: UpdateResult, time: Long) {
@@ -260,6 +279,7 @@ class Updates(
             result = result,
             dismissedCode = prefs.getInt(KEY_DISMISSED, 0),
             allowed = prefs.getBoolean(KEY_ALLOWED, false),
+            refused = prefs.contains(KEY_ALLOWED) && !prefs.getBoolean(KEY_ALLOWED, false),
         )
     }
 
@@ -316,6 +336,8 @@ class Updates(
         private const val KEY_PAGE = "page_url"
         private const val KEY_FAILURE = "failure"
         private const val KEY_DISMISSED = "dismissed_code"
+
+        /** The answer to whether updates are allowed (R14.9); absent until there is one. */
         private const val KEY_ALLOWED = "allowed"
         private const val KEY_NOTIFIED = "notified_code"
         private const val KIND_UP_TO_DATE = "up_to_date"

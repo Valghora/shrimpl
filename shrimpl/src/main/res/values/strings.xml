@@ -8,6 +8,7 @@
     <string name="action_back_up_now">Back up now</string>
     <string name="action_allow">Allow</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_disallow">Disallow</string>
     <string name="action_close">Close</string>
     <string name="action_continue">Continue</string>
     <string name="action_create">Create</string>
@@ -476,9 +477,15 @@
     <string name="pre_releases">Pre-release builds</string>
     <string name="pre_releases_on">Include pre-release builds in update checks</string>
     <string name="pre_releases_off">Exclude pre-release builds in update checks</string>
-    <!-- Asked once, before the first check, download or automatic check (R14.9). -->
+    <!-- Asked before the first check, download or automatic check, until it is answered (R14.9). -->
     <string name="update_allow_title">Allow updates from GitHub?</string>
-    <string name="update_allow_text">This self-updater retrieves new builds directly from GitHub. If you use F-Droid, allowing this bypasses its checks.</string>
+    <string name="update_allow_text">This self-updater retrieves new builds directly from GitHub. If you installed Shrimpl from another store like F-Droid, allowing this bypasses its checks.</string>
+    <string name="update_allowed">Updates from GitHub allowed</string>
+    <string name="update_disallowed">Updates from GitHub disallowed</string>
+    <!-- In place of the update settings while updates are disallowed (R14.9). -->
+    <string name="update_channel_title">Update channel</string>
+    <string name="update_channel_refused">You\'ve opted out of updates from GitHub. Select the button to restore them.</string>
+    <string name="action_restore_updates">Restore</string>
     <string name="update_check">Update check frequency</string>
     <string name="update_frequency_disabled">Disabled</string>
     <string name="update_frequency_hour">1 hour</string>

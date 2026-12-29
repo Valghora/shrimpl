@@ -33,8 +33,8 @@ sealed interface UpdateRequest {
 /**
  * The update status (R14.3): the latest check's [result] and when it ran ([lastChecked], epoch ms), a
  * check or update in progress ([work]), why the last update didn't install ([installError]), the
- * version whose Home notice was dismissed, whether the user [allowed] updates from GitHub, and the request that waits
- * for them to answer that ([question], R14.9).
+ * version whose Home notice was dismissed, whether the user [allowed] updates from GitHub or [refused] them, neither before
+ * they answered, and the request that waits for the answer ([question], R14.9).
  */
 data class UpdateStatus(
     val lastChecked: Long? = null,
@@ -43,6 +43,7 @@ data class UpdateStatus(
     val installError: String? = null,
     val dismissedCode: Int = 0,
     val allowed: Boolean = false,
+    val refused: Boolean = false,
     val question: UpdateRequest? = null,
 ) {
     /** The release the Home notice offers: one found and not dismissed (R14.4). */
@@ -57,7 +58,8 @@ data class UpdateStatus(
 /**
  * Shrimpl updating itself from GitHub (docs/SHRIMPL_SPEC.md R14), in the standard builds only. A build
  * for a store that updates its apps has none (R12.8), and neither has an install by F-Droid (R14.10), so callers hold
- * it as nullable. [checkNow], [checkEvery] and [install] do nothing but ask until the user has allowed updates (R14.9).
+ * it as nullable. [checkNow], [checkEvery] and [install] do nothing but ask until the user has allowed updates, and
+ * nothing at all while they refuse them, except that [checkEvery] keeps the frequency for later (R14.9).
  */
 interface SelfUpdates {
     val status: StateFlow<UpdateStatus>
@@ -71,10 +73,13 @@ interface SelfUpdates {
     /** Checks for a user who has automatic checks on, without a question. */
     fun checkAgain()
 
-    /** Allow on the question (R14.9): does what waited for it. It is never asked again. */
+    /** Allow on the question, or Restore in Settings (R14.9): does what waited for the answer. It is never asked again. */
     fun allow()
 
-    /** Cancel on the question (R14.9): what waited for it is dropped. */
+    /** Disallow on the question (R14.9): no update is looked for, offered or installed until [allow]. */
+    fun refuse()
+
+    /** Cancel on the question (R14.9): what waited for it is dropped, and the next request asks again. */
     fun decline()
 
     /** Forgets what the last check found, as a change of Pre-release builds may undo it (R14.8). */
@@ -86,7 +91,7 @@ interface SelfUpdates {
     /** Update (R14.6): downloads, checks and installs [release]. */
     fun install(release: Release)
 
-    /** Schedules, or cancels, the background check for [frequency] (R14.2). */
+    /** Schedules the background check for [frequency] (R14.2), or cancels it, as it does while updates are refused. */
     fun schedule(frequency: UpdateFrequency)
 
     companion object {

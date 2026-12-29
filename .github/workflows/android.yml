@@ -191,6 +191,10 @@ jobs:
       - name: Stable libraries
         run: scripts/check_prerelease_deps.sh
 
+      # Mockups are drawn from the code's own values (AGENTS.md, "Mockups"), so those must still be where the script reads them.
+      - name: Mockup parts
+        run: node scripts/mockup.mjs --check
+
       # Shrimpl is tested as a debug build; its release APK is built by the Release workflow (R12.6).
       # The template's release APK is always built: Shrimpl bundles it in every build.
       - name: Shrimpl APK

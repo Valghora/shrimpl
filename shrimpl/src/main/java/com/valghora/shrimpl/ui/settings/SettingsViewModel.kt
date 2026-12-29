@@ -64,6 +64,13 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         container.updates?.checkNow()
     }
 
+    /** Restore under Update channel (R14.9): updates are back, with the settings they had. */
+    fun restoreUpdates() {
+        container.updates?.allow()
+        container.scheduleUpdateChecks()
+        messages.show(AppMessage(Tone.SUCCESS) { it.getString(R.string.update_allowed) })
+    }
+
     /** Update (R14.6): installs the release the latest check found. */
     fun installUpdate() {
         (updateStatus.value.result as? UpdateResult.Available)?.let { container.updates?.install(it.release) }
@@ -88,7 +95,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     /** The signing certificate's SHA-256, or null before the first web app. */
     val fingerprint: StateFlow<String?> = _fingerprint.asStateFlow()
 
-    /** What came of exporting or importing the key. */
+    /** What came of exporting or importing the key, or of bringing updates back. */
     val messages = MessageState()
 
     /** What went wrong, in a fixed sentence; Android's reason goes to the log. */
