@@ -24,8 +24,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** The settings of the plugin [name], as its page shows and changes them (docs/SHRIMPL_SPEC.md R17.6); [messages] says what came of a change. */
-class PluginPageViewModel(private val rows: PluginRows, private val name: () -> String, private val messages: MessageState) : ViewModel() {
+/** The row [key] of the plugin [plugin], as what a message is about. */
+internal data class RowOf(val plugin: String, val key: String)
+
+/**
+ * The settings of the plugin [plugin], its ID or package name, called [name], as its page shows and changes them (docs/SHRIMPL_SPEC.md
+ * R17.6); [messages] says what came of a change.
+ */
+class PluginPageViewModel(internal val plugin: String, private val rows: PluginRows, private val name: () -> String, private val messages: MessageState) : ViewModel() {
     private val _list = MutableStateFlow<List<PluginSetting>>(emptyList())
 
     /** Its rows, none before it has told them. */
@@ -69,10 +75,10 @@ class PluginPageViewModel(private val rows: PluginRows, private val name: () -> 
 
     override fun onCleared() = holdPassword(null)
 
-    /** This device has no app that picks files, so there is nowhere to save to or open from. */
-    fun noPicker() {
+    /** This device has no app that picks files, so there is nowhere for the row [key] to save to or open from. */
+    fun noPicker(key: String) {
         holdPassword(null)
-        messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.no_file_picker) })
+        messages.show(AppMessage(Tone.ERROR, about = RowOf(plugin, key)) { it.getString(R.string.no_file_picker) })
     }
 
     /** Reads the rows again. */
@@ -125,17 +131,18 @@ class PluginPageViewModel(private val rows: PluginRows, private val name: () -> 
 
     private fun change(key: String, password: CharArray? = null, work: suspend () -> SettingResult) {
         messages.clearError()
+        val about = RowOf(plugin, key)
         viewModelScope.launch {
             _working.value = key
             val failed = try {
-                told(work())
+                told(work(), about)
                 null
             } catch (e: PluginException) {
                 Log.w(TAG, "${name()}: ${e.message}")
-                AppMessage(Tone.ERROR, text = e.sentence(name()))
+                AppMessage(Tone.ERROR, about = about, text = e.sentence(name()))
             } catch (e: IOException) {
                 Log.w(TAG, "${name()}: ${e.message}")
-                AppMessage(Tone.ERROR) { it.getString(R.string.plugin_file_failed) }
+                AppMessage(Tone.ERROR, about = about) { it.getString(R.string.plugin_file_failed) }
             } finally {
                 password?.fill('\u0000')
                 _working.value = null
@@ -145,10 +152,10 @@ class PluginPageViewModel(private val rows: PluginRows, private val name: () -> 
         }
     }
 
-    private fun told(result: SettingResult) = when (result) {
-        is SettingResult.Done -> result.message?.let { said -> messages.show(AppMessage(Tone.SUCCESS, stays = result.toDo) { said }) }
-        is SettingResult.Nothing -> messages.show(AppMessage(Tone.INFO) { result.message })
-        is SettingResult.Failed -> messages.show(AppMessage(Tone.ERROR) { result.message })
+    private fun told(result: SettingResult, about: RowOf) = when (result) {
+        is SettingResult.Done -> result.message?.let { said -> messages.show(AppMessage(Tone.SUCCESS, stays = result.toDo, about = about) { said }) }
+        is SettingResult.Nothing -> messages.show(AppMessage(Tone.INFO, about = about) { result.message })
+        is SettingResult.Failed -> messages.show(AppMessage(Tone.ERROR, about = about) { result.message })
         is SettingResult.Ask -> {
             ask(result.question, result.key)
             viewModelScope.launch { rows.during { _asking.first { it == null } } }

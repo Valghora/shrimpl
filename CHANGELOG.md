@@ -33,6 +33,7 @@
 - Short messages have a new look with a color and an icon that show whether something worked.
 - Short messages in your apps match Shrimpl's. Update your apps to get this. <!-- standard -->
 - A message that says something failed stays until you select Dismiss.
+- What waits for you is at the top of the page or of its section, and what goes by itself is at the bottom.
 - Swipe any message left or right to dismiss it.
 - Swipe any message in your apps left or right to dismiss it. Update your apps to get this. <!-- standard -->
 - Messages and notices come and go smoothly.

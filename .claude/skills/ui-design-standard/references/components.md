@@ -51,6 +51,8 @@ Contents: [Which component](#which-component) · [Which kind of message](#which-
 | A task has steps, or goes over several things | Its own sheet or popup ("Progress") | until done |
 | The app isn't on screen | System notification | the system's |
 
+- **Where it shows follows from how long.** If it stays until the user acts, it is at the top: of the page, or under the heading of the
+  section it is about. If it goes by itself, it is at the bottom. The same at every size (`layout.md`, "Where each element sits").
 - What the screen shows by itself (a switch that moves, a row that goes, a new name) needs no message, unless it offers Undo. **Default.**
 - What can be undone asks nothing first. What can't be undone asks.
 - If the app itself can hold on to what goes for 10 seconds, it does, and offers Undo instead of asking. It asks where it
@@ -320,10 +322,12 @@ longer, or two buttons       ( (i)  Version 2 is available                      
 - One button stands beside a text of at most two lines. One button of a longer text, and two of any, stand under it.
 - Buttons that don't fit beside each other stack, the one that acts first.
 - Paragraphs in a notice are 8 apart. Text is Body Medium, buttons Label Large, both in the card's colors (`color.md`).
-- **A notice** is the first thing on its page, as wide as the column, 12 over and under. It has Dismiss, and stays away until what it says
-  is new again.
-- **A message** stands over the page at the bottom, above the floating buttons, centered. One at a time: a new one replaces it,
-  and the old one doesn't come back.
+- **A notice** is the first thing on its page, or under the heading of the section it is about, as wide as the column, 12 over and under. It
+  has Dismiss, and stays away until what it says is new again.
+- **A message that stays** takes a notice's place, over the notices that are there. The page scrolls to it once, as it comes.
+- **A message that goes by itself** stands over the page at the bottom, above the floating buttons, centered, and covers no notice.
+- One message at a time, wherever it shows: a new one replaces it, and the old one doesn't come back.
+- **Over a page that isn't the app's own,** such as a website, every message is at the bottom, as the top is the site's.
 - A message about a page goes with that page, an error too: the user saw it there. An error also goes as what failed is tried again.
 - One whose page is gone (a deleted thing, changes dropped by leaving), or that never had
   one, belongs to the app: it shows on the page in front at S and M, and on the list at L and XL, and stays when another page opens.

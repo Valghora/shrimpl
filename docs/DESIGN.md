@@ -95,7 +95,7 @@ Under 480 tall all of them are sheets.
 |---|---|---|---|
 | The site | the whole window. No bar of the app's own | T3.1 | not a window of its own |
 | Title bar of a web app's window | only in Shrimpl's own windows on a desktop, after Android's icon and arrow: 8, the site's icon 24 and round, 8, its name in `titleSmall`, cut off with an ellipsis. `onSurface`, or `onSurfaceVariant` while the window isn't in front; black or white on a Custom color. Derived | R16.4 | `SiteTitleBar.kt` |
-| Messages | bottom, 16 from the edges, at most 600. One that comes while Quick Settings is open shows once it closes | T3.5 | the same |
+| Messages, those that stay too | bottom, 16 from the edges, at most 600, as the top is the website's (the owner's). One that comes while Quick Settings is open shows once it closes | T3.5 | the same |
 | The hint on first start | a message that stays: Info, Dismiss. It comes back after another message took its place | T5.8 | the same |
 | "Shrimpl isn't installed" | under the title Quick Settings, with All settings greyed out | T5.8 | not a window of its own |
 | Right-click menu | at the pointer or finger, Settings last, under a divider | T5.5 | `show` in `ContextMenuPopup.kt` |
@@ -170,6 +170,9 @@ The Badge theme setting (R2.5) changes badges and status buttons, never notices 
   ring of 2 cut out around it while a plugin needs the user's permission. Its tooltip and spoken name say so in words. Set by the owner.
 - **A plugin's settings look like Shrimpl's.** The plugin gives the texts and picks from Shrimpl's kinds of rows and section icons. It can't
   choose a color, a size or a component (Derived).
+- **A plugin's card stands over the rows of the section it is about,** as Shrimpl's own notices do: the section of the row that its button selects.
+  Without one it is at the top of the page. What came of a row stands there too (Derived, from the owner's rule for notices and messages).
+- **A message that stays is over the notices of My Apps,** as it is the newest (Derived).
 - **What needs the user is a status button** in the Info colors on the plugin's row: Allow, Review or Try again. Set by the owner.
 - **An app whose plugin can't be used** (R17.10) has the puzzle piece of Plugins, filled, as its row button and tile badge, of the size, shape and colors of
   every other one (the owner's). It is Caution and not Error, as the app still opens (the owner's). The button opens the plugin's page, or an Info message
@@ -347,7 +350,9 @@ Shrimpl's own values:
 | Columns of rows on My Apps, at least | 360 | `MIN_CELL_WIDTH` in `HomeScreen.kt` |
 | Between tiles | 8 | `GRID_GAP` in `HomeScreen.kt` |
 | Over the first app on My Apps | 8 | `LIST_TOP` in `HomeScreen.kt` |
-| Over and under a notice there | 12 | `NOTICE_MARGIN` in `HomeScreen.kt` |
+| Over and under a notice or a message that stays | 12 | `NOTICE_MARGIN` in `FormColumn.kt` |
+| Under one on My Apps and over the first setting, where the next row has a gap of its own | 4 | `NOTICE_UNDER` in `FormColumn.kt` |
+| Kept in sight over a message that the page scrolls to, for the heading of its section | 60 | `HEADING_ROOM` in `common/MessageCard.kt` |
 | Beside the text of an empty page | 32 | `EMPTY_SIDE` in `NewWebAppButton.kt` |
 | Between that text and its button | 24 | `EMPTY_GAP` in `NewWebAppButton.kt` |
 | Icon of a web app, in a row of three | 96 | `TILE_WIDTH` in `IconTiles.kt` |

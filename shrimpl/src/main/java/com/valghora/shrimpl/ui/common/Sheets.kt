@@ -383,8 +383,8 @@ private fun Modifier.reserveHeight(pixels: Int): Modifier = layout { measurable,
 
 /**
  * A popup in the middle of the window (docs/SHRIMPL_SPEC.md R1.3): [title], with [leading] before it and
- * [subtitle] under it, then [content], which scrolls with [scroll] and fades out over what is under it (a
- * [FadingColumn]), then [message], which doesn't, then [buttons] at the end. At most
+ * [subtitle] under it, then [message], then [content], which scrolls with [scroll] and fades out over what is under it (a
+ * [FadingColumn]), then [buttons] at the end. At most
  * [width] wide and [POPUP_MAX_HEIGHT] tall, and always [POPUP_MARGIN] clear of the window's edges and
  * bars; as tall as its content, or, with [fullHeight], as tall as it can be. Back, Esc or a tap outside
  * calls [onDismiss].
@@ -411,11 +411,11 @@ fun CenteredPopup(
                 }
                 subtitle?.invoke()
             }
+            message()
             FadingColumn(
                 sheetColor(), Modifier.weight(1f, fill = fullHeight), scroll,
                 PaddingValues(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN), content = content,
             )
-            message()
             ButtonRow(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp), buttons)
         }
     }

@@ -30,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -60,13 +61,16 @@ import com.valghora.shrimpl.ui.common.ButtonRow
 import com.valghora.shrimpl.ui.common.CenteredPopup
 import com.valghora.shrimpl.ui.common.FadingColumn
 import com.valghora.shrimpl.ui.common.FullSheet
-import com.valghora.shrimpl.ui.common.MessageHost
+import com.valghora.shrimpl.ui.common.LocalPageMessages
 import com.valghora.shrimpl.ui.common.MessageState
+import com.valghora.shrimpl.ui.common.NOTICE_MARGIN
 import com.valghora.shrimpl.ui.common.PageFocus
 import com.valghora.shrimpl.ui.common.SMALL_POPUP_WIDTH
+import com.valghora.shrimpl.ui.common.StayingMessage
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.asHeading
 import com.valghora.shrimpl.ui.common.launch
+import com.valghora.shrimpl.ui.common.rememberPageMessages
 import com.valghora.shrimpl.ui.common.rememberFullSheetState
 import com.valghora.shrimpl.ui.common.sheetColor
 import com.valghora.shrimpl.ui.common.showsPopups
@@ -89,7 +93,7 @@ internal class CustomIconMessages : ViewModel() {
  * image, and every installed icon pack that answers the launchers' "pick icon" request, which opens
  * the pack's own picker. A bottom sheet, or a popup with Cancel where the window shows two panes (R1.1).
  * [onPicked] gets the image bytes, whether the image fills the icon shape, and where it came from. A source that
- * fails says so in the sheet or popup itself (R1.7), which would cover the page's messages.
+ * fails says so under the title of the sheet or popup itself (R1.7), which would cover the page's messages.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -181,12 +185,19 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
             }
         }
     }
+    val shown = rememberPageMessages(messages, focus, showsShared = false)
+    // Over what scrolls, so it is in sight however many icon packs there are.
+    val message = @Composable {
+        CompositionLocalProvider(LocalPageMessages provides shown) {
+            StayingMessage(Modifier.padding(start = 24.dp, end = 24.dp, bottom = NOTICE_MARGIN), bring = {}) { true }
+        }
+    }
     if (popup) {
         CenteredPopup(
             title = stringResource(R.string.icon_choose_from),
             onDismiss = gone,
             width = SMALL_POPUP_WIDTH,
-            message = { MessageHost(messages, focus, showsShared = false, margin = MESSAGE_MARGIN) },
+            message = message,
             buttons = { TextButton(onClick = gone) { Text(stringResource(R.string.action_cancel)) } },
         ) { sources(focus.modifier) }
     } else {
@@ -197,8 +208,8 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
                 Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp).asHeading(),
                 style = MaterialTheme.typography.titleLarge,
             )
+            message()
             FadingColumn(sheetColor(), Modifier.weight(1f, fill = false), padding = PaddingValues(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN)) { sources(focus.modifier) }
-            MessageHost(messages, focus, showsShared = false, margin = MESSAGE_MARGIN)
             ButtonRow(Modifier.padding(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN)) {
                 TextButton(onClick = ::close) { Text(stringResource(R.string.action_cancel)) }
             }
@@ -229,9 +240,6 @@ private fun Source(label: String, onClick: () -> Unit, tinted: Boolean = true, i
 private const val ACTION_PICK_ICON = "org.adw.launcher.icons.ACTION_PICK_ICON"
 
 private val SOURCE_SIZE = 56.dp
-
-/** Around a message between the sources and Cancel. */
-private val MESSAGE_MARGIN = PaddingValues(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN)
 
 /** Installed icon packs (R10.2): apps that answer [ACTION_PICK_ICON], with their own icon and name. */
 private fun iconPacks(context: Context): List<IconPackApp> {

@@ -230,8 +230,11 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     case.
   - Pre-release builds (R14.8) is worded as the owner chose (docs/DEVIATIONS.md).
   *Outside code:* the wording of `shrimpl/src/main/res/values/strings.xml`, kept by review.
-- R1.7 Messages: a short text about what just happened shows as a card at the bottom of the screen, over
-  its contents and above its floating button, 16 dp in from the edges and at most 600 dp wide, centered.
+- R1.7 Messages: a short text about what just happened shows as a card. Where follows from how long it shows, at every window size:
+  - One that stays until the user acts is at the top, in the column, over the notices (R3.3): first on the page, or under the heading of the
+    section it is about, over that section's rows. In a sheet or popup it is under the title. The page scrolls to it once, as it comes.
+  - One that goes by itself is at the bottom of the screen, over its contents and above its floating button, 16 dp in from the edges and at
+    most 600 dp wide, centered.
   - It has the shape of a notice, its button where a notice has one (R3.3), an icon that is
     decoration, and the colors of what it is about: Success (a check in a circle), Error (a cross in
     an octagon) or Info (the design standard, color.md, "Status").
@@ -249,7 +252,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     their background under a pointer, a press or keyboard focus (`ToneCard`).
   - Any of them goes when swiped left or right, as a notice does (R3.3), which selects none of its
     buttons, and screen readers can dismiss it. It fades as it comes and goes, and where something is
-    below or above it, as in the custom icon picker, that slides into its place.
+    below or above it, that slides into its place.
   - It hides nothing for long: while one shows, the end of the page scrolls clear of it, and what has the keyboard
     focus on the page moves clear of it as it comes. When it goes with the keyboard focus on its button, the focus
     stays on the page, or in the sheet or popup, it was over.
@@ -257,9 +260,9 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   - Screen readers hear it as it appears (a polite live region), an error with "Error" before it, as only
     its icon and color say so on screen. They hear a notice (R3.3) that appears the same way, once.
   - One that belongs to no screen shows on the screen in front, and with two panes on the list only.
-  - The custom icon picker (R10.1), whose sheet or popup covers the page, has its own, above Cancel.
+  - The custom icon picker (R10.1), whose sheet or popup covers the page, has its own, under its title.
   - Shrimpl shows no Android toasts.
-  - The web apps' messages look the same (docs/TEMPLATE_SPEC.md T3.5).
+  - The web apps' messages look the same (docs/TEMPLATE_SPEC.md T3.5). They are all at the bottom, as the top is the website's.
 
 ## R2 Home
 
@@ -1580,9 +1583,10 @@ A plugin is an app of its own that does something for Shrimpl, such as making an
 - R17.5 A plugin answers only a Shrimpl it knows, by package and certificate as Android gives them for the caller, and never by what the caller says.
   A plugin's debug build also answers debug builds of Shrimpl, whose certificate is that of whoever built them.
 - R17.6 A plugin describes its settings as rows of a few kinds, which Shrimpl draws as its own: switch, choice, note, button, a file to save or to
-  open, with a password or without, a page of the plugin's own, and a card at the top for what needs the user's attention. Rows can stand under a
-  section's title with one of Shrimpl's section icons, and be greyed out. Files and passwords go through Shrimpl, which keeps neither.
-  - A button, or what came of a change, can ask a question first, which Shrimpl shows as its own. What came of a change is a message (R1.7).
+  open, with a password or without, a page of the plugin's own, and a card for what needs the user's attention, over the rows of the section of
+  the row its button selects, or at the top of the page. Rows can stand under a section's title with one of Shrimpl's section icons, and be greyed
+  out. Files and passwords go through Shrimpl, which keeps neither.
+  - A button, or what came of a change, can ask a question first, which Shrimpl shows as its own. What came of a change is a message (R1.7), which goes where that row's card would when it stays.
   - A change is asked for once: when the plugin goes in the middle of it, Shrimpl says so and doesn't try it again.
   - A plugin's own page opens only when that plugin named it. Android doesn't tell whether the activity is its own.
   - The plugin fails with the name of a row that is wrong, so its author meets that first. Where Shrimpl can't read a row, it leaves out only that one.

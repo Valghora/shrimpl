@@ -16,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
@@ -90,8 +91,20 @@ class PageScaffoldTest {
         MainActionButton(BUTTON, Symbols.Check, onClick = {})
     }
 
-    private fun showError() {
-        compose.runOnIdle { messages.show(AppMessage.error(ERROR)) }
+    /** One that goes by itself, after ten seconds. */
+    private fun showMessage() = show(AppMessage(Tone.SUCCESS, undo = {}) { MESSAGE })
+
+    private fun show(message: AppMessage) {
+        compose.runOnIdle { messages.show(message) }
+        settle()
+    }
+
+    private fun dismissMessage() {
+        compose.runOnIdle { messages.current?.let(messages::dismiss) }
+        settle()
+    }
+
+    private fun settle() {
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
     }
@@ -106,7 +119,7 @@ class PageScaffoldTest {
     private fun bounds(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot()
 
     /** The top of the message's card, whose text is 12 dp under it. */
-    private fun cardTop() = bounds(ERROR).top - 12.dp
+    private fun cardTop() = bounds(MESSAGE).top - 12.dp
 
     private fun scrollToTheEnd() {
         compose.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
@@ -114,13 +127,12 @@ class PageScaffoldTest {
     }
 
     private fun assertTheLastItemEndsClear() {
-        showError()
+        showMessage()
         scrollToTheEnd()
         val last = compose.onNodeWithTag("19").getUnclippedBoundsInRoot().bottom
         assertTrue("the last item ends at $last, under the message at ${cardTop()}", last <= cardTop())
         val before = last
-        compose.runOnIdle { messages.clearError() }
-        compose.mainClock.advanceTimeBy(1_000)
+        dismissMessage()
         assertTrue("the room for the message stays", compose.onNodeWithTag("19").getUnclippedBoundsInRoot().bottom > before)
     }
 
@@ -133,15 +145,15 @@ class PageScaffoldTest {
     @Test
     fun theLastSettingEndsClearOfAMessageOverAButton() {
         show(button = true)
-        showError()
-        assertTrue("the message is over the button", bounds(ERROR).bottom < bounds(BUTTON).top)
+        showMessage()
+        assertTrue("the message is over the button", bounds(MESSAGE).bottom < bounds(BUTTON).top)
         assertTheLastItemEndsClear()
     }
 
     @Test
     fun whatGetsFocusStopsClearOfAMessage() {
         show(button = false)
-        showError()
+        showMessage()
         compose.onNodeWithTag("12").requestFocus().assertIsFocused()
         compose.waitForIdle()
         val item = compose.onNodeWithTag("12").getUnclippedBoundsInRoot()
@@ -153,7 +165,7 @@ class PageScaffoldTest {
     @Config(qualifiers = "w1280dp-h800dp")
     fun dismissingAMessageKeepsFocusOnThePage() {
         show(button = false, inPane = true)
-        showError()
+        show(AppMessage.error("It failed"))
         val dismiss = compose.onNodeWithText(string(R.string.action_dismiss))
         dismiss.requestFocus().assertIsFocused()
         scenario.onActivity { TestApps.press(it.window, KeyEvent.KEYCODE_ENTER) }
@@ -165,6 +177,18 @@ class PageScaffoldTest {
         assertEquals("focus in the list", emptyList<Any>(), focused.filter { it.boundsInRoot.right <= list })
     }
 
+    /** R1.7: one that waits for the user is first on the page, which scrolls there. */
+    @Test
+    fun aMessageThatStaysIsFirstOnThePage() {
+        show(button = true)
+        scrollToTheEnd()
+        show(AppMessage.error("It failed"))
+        val card = compose.onNodeWithText("It failed").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("the message, at $card, is over the first setting", card.bottom + 12.dp <= compose.onNodeWithTag("0").getUnclippedBoundsInRoot().top)
+        scrollToTheEnd()
+        assertTrue("it covers the end", compose.onNodeWithTag("19").getUnclippedBoundsInRoot().bottom <= bounds(BUTTON).top)
+    }
+
     /** Nothing gets the focus then, so the list has no other reason to move. */
     @Test
     fun whatHasFocusMovesClearOfAMessage() {
@@ -172,14 +196,13 @@ class PageScaffoldTest {
         val last = compose.onRoot().getUnclippedBoundsInRoot().bottom
         val item = (0..19).last { compose.onNodeWithTag("$it").getUnclippedBoundsInRoot().bottom <= last }.toString()
         compose.onNodeWithTag(item).requestFocus().assertIsFocused()
-        showError()
+        showMessage()
         val covered = compose.onNodeWithTag(item).getUnclippedBoundsInRoot()
         assertTrue("what has focus, at $covered, is under the message at ${cardTop()}", covered.bottom <= cardTop())
-        compose.runOnIdle { messages.clearError() }
-        compose.mainClock.advanceTimeBy(1_000)
+        dismissMessage()
         scrollToTheEnd()
         val before = compose.onNodeWithTag("19").getUnclippedBoundsInRoot().top
-        showError()
+        showMessage()
         val moved = before - compose.onNodeWithTag("19").getUnclippedBoundsInRoot().top
         assertTrue("the page went back to what has focus, out of sight", moved >= 0.dp)
     }
@@ -193,7 +216,7 @@ class PageScaffoldTest {
         val end = compose.onRoot().getUnclippedBoundsInRoot().bottom
         val before = compose.onNodeWithTag("12").getUnclippedBoundsInRoot().top
         assertTrue("what has focus is in sight", before >= end)
-        showError()
+        showMessage()
         assertEquals("the page went on to what has focus", before, compose.onNodeWithTag("12").getUnclippedBoundsInRoot().top)
     }
 
@@ -259,13 +282,13 @@ class PageScaffoldTest {
     @Test
     fun buttonsAndMessagesStayAboveTheKeyboard() {
         show(button = true)
-        showError()
+        showMessage()
         val button = bounds(BUTTON).bottom
-        val message = bounds(ERROR).bottom
+        val message = bounds(MESSAGE).bottom
         openKeyboard()
         val keyboard = KEYBOARD / compose.density.density
         assertEquals(button.value - keyboard, bounds(BUTTON).bottom.value, 1f)
-        assertEquals(message.value - keyboard, bounds(ERROR).bottom.value, 1f)
+        assertEquals(message.value - keyboard, bounds(MESSAGE).bottom.value, 1f)
         scrollToTheEnd()
         assertTrue("the last setting is under the message", compose.onNodeWithTag("19").getUnclippedBoundsInRoot().bottom <= cardTop())
     }
@@ -274,7 +297,7 @@ class PageScaffoldTest {
         const val LIST = "In the list"
         const val FIRST_BUTTON = "Discard"
         const val BUTTON = "Save"
-        const val ERROR = "It failed"
+        const val MESSAGE = "It worked"
 
         /** In pixels, as Android gives it. */
         const val KEYBOARD = 300

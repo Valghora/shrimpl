@@ -141,7 +141,13 @@ import com.valghora.shrimpl.ui.common.MainActionButton
 import com.valghora.shrimpl.ui.common.NEW_APP_BUTTON_HEIGHT
 import com.valghora.shrimpl.ui.common.NewWebAppButton
 import com.valghora.shrimpl.ui.common.Notice
+import com.valghora.shrimpl.ui.common.BringNewMessage
+import com.valghora.shrimpl.ui.common.LocalPageMessages
+import com.valghora.shrimpl.ui.common.NOTICE_MARGIN
 import com.valghora.shrimpl.ui.common.NoticeCard
+import com.valghora.shrimpl.ui.common.NoticePresence
+import com.valghora.shrimpl.ui.common.StayingMessageCard
+import com.valghora.shrimpl.ui.common.rememberStayingMessage
 import com.valghora.shrimpl.ui.common.focusStaysClearOf
 import com.valghora.shrimpl.ui.common.pageFade
 import com.valghora.shrimpl.ui.common.rememberNoticePresence
@@ -275,6 +281,10 @@ fun HomeScreen(
                 )
             },
         ) { padding ->
+            // R1.7: a message that stays, over the notices, as it is about what the user has just done.
+            val messages = requireNotNull(LocalPageMessages.current)
+            val staying = rememberStayingMessage(messages) { it == null }
+            if (records.isNotEmpty()) BringNewMessage(messages, staying) { grid.animateScrollToItem(0) }
             // Above the apps, or the empty state.
             val updateCard: @Composable (Modifier) -> Unit = { modifier ->
                 val text = model.updateText
@@ -315,24 +325,28 @@ fun HomeScreen(
                     tiles = tiles,
                     present = present,
                     absent = absent,
-                    notice = if (closedNotice.shown != null) CLOSED_NOTICE else if (updateNotice.shown != null) UPDATE_NOTICE else if (migrateNotice.shown != null) MIGRATE_NOTICE else if (pluginNotice.shown != null) PLUGIN_NOTICE else OTHER_KEY_NOTICE.takeIf { keyNotice.shown != null },
+                    notice = listOf(MESSAGE to staying, CLOSED_NOTICE to closedNotice, UPDATE_NOTICE to updateNotice, MIGRATE_NOTICE to migrateNotice, PLUGIN_NOTICE to pluginNotice, OTHER_KEY_NOTICE to keyNotice)
+                        .firstOrNull { (_, its) -> its.shown != null }?.first,
                     notices = { spacing ->
+                        if (staying.shown != null) {
+                            item(key = MESSAGE, span = { GridItemSpan(maxLineSpan) }, contentType = MESSAGE) {
+                                StayingMessageCard(messages, staying, Modifier.padding(spacing).padding(top = NOTICE_MARGIN - LIST_TOP, bottom = NOTICE_MARGIN))
+                            }
+                        }
                         if (closedNotice.shown != null) {
                             item(key = CLOSED_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = CLOSED_NOTICE) {
-                                closedCard(Modifier.padding(spacing).padding(top = NOTICE_MARGIN - LIST_TOP, bottom = NOTICE_MARGIN))
+                                closedCard(Modifier.padding(spacing).padding(top = roomOver(staying), bottom = NOTICE_MARGIN))
                             }
                         }
                         if (updateNotice.shown != null) {
                             item(key = UPDATE_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = UPDATE_NOTICE) {
-                                // The space under the other notice is over this one too, until that one leaves.
-                                val over by animateDpAsState(if (closedNotice.holds) 0.dp else NOTICE_MARGIN - LIST_TOP)
-                                updateCard(Modifier.padding(spacing).padding(top = over, bottom = NOTICE_MARGIN))
+                                updateCard(Modifier.padding(spacing).padding(top = roomOver(staying, closedNotice), bottom = NOTICE_MARGIN))
                             }
                         }
                         // R11.14: apps that another Shrimpl on this device built.
                         migrateNotice.shown?.let { others ->
                             item(key = MIGRATE_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = MIGRATE_NOTICE) {
-                                val over by animateDpAsState(if (closedNotice.holds || updateNotice.holds) 0.dp else NOTICE_MARGIN - LIST_TOP)
+                                val over = roomOver(staying, closedNotice, updateNotice)
                                 NoticeCard(
                                     Notice(Notice.Kind.INFO, migrateNotice(others)),
                                     migrateNotice,
@@ -345,7 +359,7 @@ fun HomeScreen(
                         // R17.10: apps of a plugin that can't be used.
                         pluginNotice.shown?.let { its ->
                             item(key = PLUGIN_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = PLUGIN_NOTICE) {
-                                val over by animateDpAsState(if (closedNotice.holds || updateNotice.holds || migrateNotice.holds) 0.dp else NOTICE_MARGIN - LIST_TOP)
+                                val over = roomOver(staying, closedNotice, updateNotice, migrateNotice)
                                 NoticeCard(
                                     Notice(Notice.Kind.CAUTION, awayText(its)),
                                     pluginNotice,
@@ -358,7 +372,7 @@ fun HomeScreen(
                         // R11.6, R11.7: apps from a previous install, signed with a key Shrimpl no longer has.
                         if (keyNotice.shown != null) {
                             item(key = OTHER_KEY_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = OTHER_KEY_NOTICE) {
-                                val over by animateDpAsState(if (closedNotice.holds || updateNotice.holds || migrateNotice.holds || pluginNotice.holds) 0.dp else NOTICE_MARGIN - LIST_TOP)
+                                val over = roomOver(staying, closedNotice, updateNotice, migrateNotice, pluginNotice)
                                 NoticeCard(
                                     Notice(Notice.Kind.CAUTION, stringResource(R.string.other_key_notice)),
                                     keyNotice,
@@ -511,6 +525,10 @@ private fun HomeGrid(
         }
     }
 }
+
+/** The space over a notice: none under one of [others] that shows, as the space under that is over this one too, until that one leaves. */
+@Composable
+private fun roomOver(vararg others: NoticePresence<*>): Dp = animateDpAsState(if (others.any { it.holds }) 0.dp else NOTICE_MARGIN - LIST_TOP).value
 
 /** What the notice of a plugin that can't be used says (R17.10). */
 @Composable
@@ -920,9 +938,6 @@ private val NO_BUTTONS_END = 168.dp
 /** The space between the top bar and the first app. */
 private val LIST_TOP = 8.dp
 
-/** The space over and under a notice. */
-private val NOTICE_MARGIN = 12.dp
-
 /** What the notice of [closed] web apps says (R16.9). */
 @Composable
 private fun closedText(closed: ClosedApps): String {
@@ -934,6 +949,7 @@ private fun closedText(closed: ClosedApps): String {
 }
 
 private const val CLOSED_NOTICE = "closed-notice"
+private const val MESSAGE = "message"
 private const val MIGRATE_NOTICE = "migrate-notice"
 private const val OTHER_KEY_NOTICE = "other-key-notice"
 private const val PLUGIN_NOTICE = "plugin-notice"

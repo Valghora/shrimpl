@@ -103,7 +103,7 @@ class StandardBuildTest {
         compose.onNodeWithText(string(R.string.plugin_included_about)).assertExists()
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText(string(R.string.plugin_included_about)).assertExists()
-        ViewModelProvider(owner!!)["plugin-apk-builder", PluginPageViewModel::class.java].noPicker()
+        ViewModelProvider(owner!!)["plugin-apk-builder", PluginPageViewModel::class.java].noPicker("import")
         compose.waitUntil(5_000) { compose.onAllNodesWithText(string(R.string.no_file_picker)).fetchSemanticsNodes().isNotEmpty() }
     }
 

@@ -184,8 +184,8 @@ window's title bar. What scrolls goes on behind the bar at the bottom, and ends 
 | A button that closes a page (X) | never | never | never: Back and selecting something else do | Fixed |
 | The page's actions | end of its top bar, icon buttons only: the one used most, then "more" with the rest. Renaming and deleting are always in "more". With no other action there is only one of the two | the same | the same, ending with the column | Fixed |
 | The page's buttons (Save, Create, Continue, Cancel) | float at the bottom end of the column, 16 from the bottom, over a fade | the same | the same | Fixed |
-| Notices | first on the page they are about, in the column | the same | the same | Fixed |
-| Messages | bottom, 16 from the edges, above the floating buttons | the same, at most 600 wide, centered | over the page they are about. One that belongs to no page shows on the list | Fixed |
+| Notices and messages that stay | first on the page they are about, in the column. About one section: under its heading, over its rows. In a sheet or popup: under its title | the same | the same, in the pane they are about. One that belongs to no page shows on the list | Fixed |
+| Messages that go by themselves | bottom, 16 from the edges, above the floating buttons | the same, at most 600 wide, centered | over the page they are about. One that belongs to no page shows on the list | Fixed |
 | Longer tasks over a page (progress, a picker, a changelog) | bottom sheet that stops 24 below the status or title bar | bottom sheet that stops 56 below it | popup, centered in the window | Fixed |
 | Questions and single values | dialog, centered in the window | the same | the same, across both panes | Fixed |
 | Menus | at the button, or at the pointer for a right-click or long-press | the same | the same | Fixed |

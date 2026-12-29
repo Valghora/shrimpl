@@ -13,7 +13,8 @@ Contents: [A new screen](#a-new-screen) · [A setting](#a-setting) · [A status]
    tall, and a separating hinge.
 3. **Top bar:** its title, its icon buttons at the end with "more" last, and the back arrow where the table has one.
 4. **The one thing it is for** is the main button, at the bottom end of the column, over the fade. No such thing: no button.
-5. **Contents:** in the page's column. Settings as groups. Things as rows or tiles. Notices first.
+5. **Contents:** in the page's column. Settings as groups. Things as rows or tiles. Notices and messages that stay first, or under the
+   heading of the section they are about.
 6. **Surfaces:** the page is `surface`, what lies on it one step on (`color.md`, "Surfaces").
 7. **Gaps** from the scale (`size-shape-type.md`, "Spacing"), text styles by role, corners by role.
 8. **Its other states:** loading (`components.md`, "Progress"), empty or failed ("Empty states"), very long names and 200 % text
@@ -78,7 +79,7 @@ Taking a design made for one pane to two:
 5. **Sheets** become popups, 720 or 480 wide, with text buttons.
 6. **The open row** gets the look in `components.md`, "Rows and tiles", and is heard as selected.
 7. **Nothing open:** the page pane's empty state, with the main button, which leaves the list pane meanwhile.
-8. **Messages** show over the page they are about.
+8. **Notices and messages** show in the pane they are about, at the same place as with one pane.
 9. **Back** closes in one order (`interaction.md`, "Keyboard"), so it empties the page pane before it leaves the app.
 10. **Resize** across 840, 1200 and 1600, with something typed, scrolled and open. Nothing may be lost.
 

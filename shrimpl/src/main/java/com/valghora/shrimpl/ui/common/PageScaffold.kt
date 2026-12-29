@@ -42,9 +42,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * A page of Shrimpl: its [topBar] over its [content], with its [buttons] floating at the bottom end and [messages] above
- * those (docs/SHRIMPL_SPEC.md R1.3, R1.7), all of it above the on-screen keyboard. [topBar] and [buttons] get the width
- * of the page's pane.
+ * A page of Shrimpl: its [topBar] over its [content], with its [buttons] floating at the bottom end and [messages] that go by
+ * themselves above those (docs/SHRIMPL_SPEC.md R1.3, R1.7), all of it above the on-screen keyboard. A message that stays is for [content] to show, in a
+ * [StayingMessage]: a [FormColumnLayout] and a [CenteredEmptyState] do so by themselves. [topBar] and [buttons] get the width of the page's pane.
  *
  * What floats covers the end of the page, so what scrolls in [content] ends above it and keeps what gets keyboard focus
  * clear of it, by [LocalPageRoom]: a [FormColumnLayout] does so by itself. In a page too low for [buttons] to float over,
@@ -65,6 +65,7 @@ fun PageScaffold(
     val density = LocalDensity.current
     var buttonHeight by remember { mutableIntStateOf(0) }
     var messageHeight by remember { mutableIntStateOf(0) }
+    val shown = rememberPageMessages(messages, focus, showsShared)
     // Padding, not fitInside with the IME rulers: those size the page by where it sits in the window, so a page sliding
     // in from beyond its edge (R1.1) would be measured with no room and stay blank.
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).imePadding().then(focus.modifier)) {
@@ -83,13 +84,13 @@ fun PageScaffold(
             containerColor = MaterialTheme.colorScheme.surface,
             topBar = { topBar(paneWidth) },
             floatingActionButton = { Box(Modifier.onSizeChanged { buttonHeight = it.height }) { if (floats) placed() } },
-            snackbarHost = { Box(Modifier.onSizeChanged { messageHeight = it.height }) { MessageHost(messages, focus, showsShared) } },
+            snackbarHost = { Box(Modifier.onSizeChanged { messageHeight = it.height }) { MessageHost(shown) } },
         ) { padding ->
             val inset = padding.calculateBottomPadding()
             val buttonRoom = with(density) { buttonHeight.toDp() }
             val atEnd = if (floats) null else placed
             val room = remember(buttonRoom, inset, atEnd) { PageRoom(buttonRoom, inset, atEnd) { messageHeight } }
-            CompositionLocalProvider(LocalPageRoom provides room) { content(padding) }
+            CompositionLocalProvider(LocalPageRoom provides room, LocalPageMessages provides shown) { content(padding) }
         }
     }
 }

@@ -115,10 +115,11 @@ val LocalInGroup = staticCompositionLocalOf { false }
  * A titled group of items (docs/SHRIMPL_SPEC.md R3.3). Each visible item is shaped by its place: the
  * first rounded at the top, the last at the bottom, the ones between with small corners, and a lone
  * item rounded all round. Items that come and go (Shevery access, say) are counted as they are.
- * The [icon] before the title is decorative: a screen reader hears the title alone, as a heading.
+ * The [icon] before the title is decorative: a screen reader hears the title alone, as a heading. [notices]: what the section has
+ * to say, between its title and its items, each with [NOTICE_MARGIN] under it (R1.7).
  */
 @Composable
-fun SettingsSection(title: String, @DrawableRes icon: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun SettingsSection(title: String, @DrawableRes icon: Int, modifier: Modifier = Modifier, notices: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     Column(modifier.fillMaxWidth()) {
         Row(
             Modifier.padding(start = 4.dp, top = 24.dp, bottom = 12.dp),
@@ -133,6 +134,7 @@ fun SettingsSection(title: String, @DrawableRes icon: Int, modifier: Modifier = 
                 modifier = Modifier.asHeading(),
             )
         }
+        notices()
         SettingsGroup(content = content)
     }
 }

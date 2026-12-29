@@ -111,6 +111,9 @@ class NoticePresence<T : Any> internal constructor(notice: T?) {
     /** Whether there is a notice that holds; false as soon as one starts to leave. */
     val holds: Boolean get() = visible.targetState
 
+    /** Whether its card has come or gone all the way. */
+    internal val settled: Boolean get() = visible.isIdle
+
     /** Whether a card shows it. One that is scrolled out of a list has nothing to shrink, so it goes at once. */
     internal var hasCard by mutableStateOf(false)
 
@@ -144,15 +147,21 @@ fun NoticeCard(
     modifier: Modifier = Modifier,
     action: Pair<String, () -> Unit>? = null,
 ) {
+    // A second select can still reach the buttons while the card shrinks away.
+    fun once(run: () -> Unit) = { if (presence.holds) run() }
+    PresentCard(presence) {
+        SwipeAway(notice, once(onDismiss), modifier) { NoticeContent(notice, once(onDismiss), action?.let { (label, run) -> label to once(run) }) }
+    }
+}
+
+/** Shows [card], that of [presence], growing into its place and shrinking away again. */
+@Composable
+internal fun PresentCard(presence: NoticePresence<*>, card: @Composable () -> Unit) {
     DisposableEffect(presence) {
         presence.hasCard = true
         onDispose { presence.hasCard = false }
     }
-    AnimatedVisibility(presence.visible, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-        // A second select can still reach the buttons while the card shrinks away.
-        fun once(run: () -> Unit) = { if (presence.visible.targetState) run() }
-        SwipeAway(notice, once(onDismiss), modifier) { NoticeContent(notice, once(onDismiss), action?.let { (label, run) -> label to once(run) }) }
-    }
+    AnimatedVisibility(presence.visible, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { card() }
 }
 
 @Composable

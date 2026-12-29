@@ -1,6 +1,8 @@
 package com.valghora.shrimpl.ui.common
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -86,7 +88,7 @@ val NEW_APP_BUTTON_HEIGHT = 56.dp
 
 /**
  * An empty state (docs/SHRIMPL_SPEC.md R2.1): [center] exactly in the middle of the page, so that those of panes side by
- * side line up, with [below] hanging under it without moving it, and [notice] over both, at the top. [top] is what covers
+ * side line up, with [below] hanging under it without moving it, and [notice] over both, at the top, after a message that stays (R1.7). [top] is what covers
  * the page there, and [buttons] what floating buttons cover at its end: they fade out what scrolls under them, and the
  * middle is the one over them. What doesn't fit, in a low window or with large text, scrolls.
  */
@@ -105,7 +107,15 @@ fun CenteredEmptyState(
     Box(modifier.fillMaxSize()) {
         ScrollsClearOf(fade, room) {
             Layout(
-                contents = listOf(notice, center, below),
+                contents = listOf(
+                    {
+                        Column {
+                            StayingMessage(Modifier.padding(horizontal = 16.dp).padding(top = NOTICE_MARGIN), bring = { scroll.animateScrollTo(0) }) { it == null }
+                            notice()
+                        }
+                    },
+                    center, below,
+                ),
                 modifier = Modifier.fillMaxSize().focusStaysClearOf(room, scroll).keyboardScroll(scroll, top = top + EMPTY_OUTLINE, bottom = buttons + EMPTY_OUTLINE)
                     // Without more to scroll to, only what is behind the buttons is covered.
                     .fadesUnderButtons(MaterialTheme.colorScheme.surface, fade) { if (scroll.maxValue > 0) 1f else 0f }.verticalScroll(scroll),

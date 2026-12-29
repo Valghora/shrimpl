@@ -88,7 +88,7 @@ internal fun PluginsPage(model: PluginsViewModel, onOpen: (id: String) -> Unit, 
         }
     } else {
         val resources = LocalResources.current
-        FormPage(title, onBack, onClose) {
+        FormPage(title, onBack, onClose, about = { about -> about == null || installed.any { it.packageName == about } }) {
             SettingsGroup(Modifier.padding(top = 8.dp)) {
                 model.included.forEach { plugin -> NavigationItem(plugin.name(resources), { onOpen(plugin.id) }, summary = stringResource(R.string.plugin_included)) }
                 installed.forEach { plugin ->

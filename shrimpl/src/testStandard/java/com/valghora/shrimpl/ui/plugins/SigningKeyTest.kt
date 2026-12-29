@@ -44,7 +44,7 @@ class SigningKeyTest {
     private val file = Uri.parse("content://documents/key")
     private val builder by lazy { app.container.includedPlugins.single() }
     private val messages = MessageState()
-    private val model by lazy { PluginPageViewModel(IncludedRows(app, builder.settings), { "APK builder" }, messages) }
+    private val model by lazy { PluginPageViewModel("apk-builder", IncludedRows(app, builder.settings), { "APK builder" }, messages) }
 
     private fun password(text: String = "correct horse") = text.toCharArray()
 
@@ -63,7 +63,7 @@ class SigningKeyTest {
 
     /** The page in another process, which reads the key again. */
     private fun nextPage() = PluginPageViewModel(
-        IncludedRows(app, KeySettings(app, SigningKeyStore(app), hasApps = { false }, hasCopy = null, onCopied = {}, onReplaced = {})), { "APK builder" }, messages,
+        "apk-builder", IncludedRows(app, KeySettings(app, SigningKeyStore(app), hasApps = { false }, hasCopy = null, onCopied = {}, onReplaced = {})), { "APK builder" }, messages,
     )
 
     private fun reads(bytes: ByteArray) = shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(bytes) }

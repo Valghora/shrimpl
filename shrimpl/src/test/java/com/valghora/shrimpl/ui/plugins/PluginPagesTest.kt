@@ -65,6 +65,7 @@ class PluginPagesTest {
     open class TestSettings : PluginSettings {
         val calls = mutableListOf<String>()
         private var on = false
+        var fails = false
 
         override suspend fun list(): List<PluginSetting> {
             val section = Section("Things")
@@ -81,7 +82,10 @@ class PluginPagesTest {
             return SettingResult.Done()
         }
 
-        override suspend fun press(key: String): SettingResult = SettingResult.Nothing("Nothing is old").also { calls += key }
+        override suspend fun press(key: String): SettingResult {
+            calls += key
+            return if (fails) SettingResult.Failed("Too old") else SettingResult.Nothing("Nothing is old")
+        }
     }
 
     class TestPlugin : PluginService() {
@@ -136,6 +140,14 @@ class PluginPagesTest {
         button("Yes, clean").performClick()
         await("Nothing is old")
         assertEquals(listOf("clean"), settings.calls)
+        // R1.7: what stays is under the heading of the section it is about, over its rows, as the card is.
+        fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+        settings.fails = true
+        button("Clean").performClick()
+        button("Yes, clean").performClick()
+        await("Too old")
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(listOf("Things", "Too old", "Clean up soon", "Shiny"), listOf("Shiny", "Clean up soon", "Too old", "Things").sortedBy(::top))
     }
 
     /** R17.7: nothing works before the user has read what it can do and who made it, and all of it ends when they stop it. */
