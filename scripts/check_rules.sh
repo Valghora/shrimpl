@@ -7,7 +7,8 @@
 #                                          in Shrimpl's pages, workflows that aren't
 #                                          valid YAML and shellcheck warnings
 #   scripts/check_rules.sh --diff <base>   also fail when a template change since <base> doesn't raise
-#                                          both versions, or a version rises by more than one step (rule 6)
+#                                          both versions, or a version other than the next step that the
+#                                          owner didn't name (rule 6)
 #   scripts/check_rules.sh --lint          also fail on a lint warning that docs/BUILD_NOTES.md doesn't
 #                                          allow (run after the lint tasks of AGENTS.md "Verify")
 #
@@ -138,7 +139,8 @@ else
   missing_tool shellcheck "the shell scripts"
 fi
 
-# 8. Rule 6, with --diff: a template change raises both versions; a raised version rises by one step.
+# 8. Rule 6, with --diff: a template change raises both versions; a version rises by one step,
+# or is the one the owner named (shrimpl.namedVersion).
 version_at() { git show "$1:gradle.properties" | sed -n "s/^shrimpl\.$2=//p"; }
 version_here() { sed -n "s/^shrimpl\.$1=//p" gradle.properties; }
 # The next version: the last part up by one, carrying at 9 (1.1.9, then 1.2.0).
@@ -156,8 +158,11 @@ if [ -n "$base" ]; then
   for key in appVersion templateVersion; do
     old="$(version_at "$base" "$key")"
     new="$(version_here "$key")"
-    if [ "$old" != "$new" ] && [ "$new" != "$(next_version "$old")" ] && [ "${new%%.*}" = "${old%%.*}" ]; then
-      problem "shrimpl.$key goes from $old to $new; a branch raises it once, by one step, to $(next_version "$old") (AGENTS.md rule 6)"
+    named=""
+    [ "$key" = appVersion ] && named="$(version_here namedVersion)"
+    if [ "$old" != "$new" ] && [ "$new" != "$(next_version "$old")" ] && [ "$new" != "$named" ] &&
+      [ "${new%%.*}" = "${old%%.*}" ]; then
+      problem "shrimpl.$key goes from $old to $new; a branch raises it once, by one step, to $(next_version "$old"), or to a version the owner named (AGENTS.md rule 6)"
     fi
     if [ -n "$template_changed" ] && [ "$old" = "$new" ]; then
       problem "the template changed ($(head -1 <<<"$template_changed")...) but shrimpl.$key is still $old (AGENTS.md rules 5 and 6)"

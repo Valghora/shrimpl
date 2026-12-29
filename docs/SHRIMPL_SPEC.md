@@ -1032,8 +1032,10 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     tests or CI only, leaves both.
   - A branch raises each version once, by one step, however many commits it takes: further changes
     on the same branch keep the version it already has.
-  - A new major version (2.0.0, 3.0.0 …) only on the owner's explicit instruction. A change that would
-    go past x.9.9 waits for the owner's decision.
+  - Only the owner names a version for Shrimpl that isn't the next step, a new major version (2.0.0) included. It is
+    also written as `shrimpl.namedVersion`, and `scripts/check_rules.sh` accepts that one. It may be lower
+    than `develop`'s as long as no version from it on was published. A change that would go past x.9.9
+    waits for the owner's decision.
   - Each version is stored as a code, major × 100 + minor × 10 + patch (1.0.0 is 100, 1.2.3 is 123):
     the APK's versionCode, and what Shrimpl compares to offer an Update. Codes only rise, so Shrimpl
     always installs over itself. Shrimpl's code is also written out as `shrimpl.appVersionCode`, for
