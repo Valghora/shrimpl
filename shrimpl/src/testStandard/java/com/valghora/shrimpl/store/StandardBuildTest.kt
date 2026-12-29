@@ -11,14 +11,17 @@ import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.settings.SettingsScreen
+import com.valghora.shrimpl.update.SelfUpdates
 import com.valghora.shrimpl.update.Updates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -52,6 +55,17 @@ class StandardBuildTest {
         compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
         compose.onNodeWithText(string(R.string.install_method)).performScrollTo().assertExists()
         compose.onNodeWithText(string(R.string.update_check)).performScrollTo().assertExists()
+    }
+
+    /** R14.10: F-Droid updates what it installed; any other installer leaves that to Shrimpl. */
+    @Test
+    fun anFDroidInstallHasNoUpdater() {
+        fun installedBy(installer: String?): SelfUpdates? {
+            shadowOf(app.packageManager).setInstallSourceInfo(app.packageName, installer, installer)
+            return Store.selfUpdates(app, app.container.installers, app.container.settings)
+        }
+        for (client in listOf("org.fdroid.fdroid", "org.fdroid.basic", "com.looker.droidify", "com.machiav3lli.fdroid")) assertNull(client, installedBy(client))
+        for (other in listOf(null, "dev.imranr.obtainium", "com.google.android.packageinstaller")) assertNotNull(other, installedBy(other))
     }
 
     private companion object {

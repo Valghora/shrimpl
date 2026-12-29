@@ -12,6 +12,6 @@
 <li><b>Privacy-first:</b> no accounts, analytics or ads, ever.</li>
 </ul>
 
-<p>Shrimpl downloads ad blocking lists (EasyList, EasyPrivacy, the Adblock Warning Removal List and AdGuard's Mobile App Banners filter) only for the apps that use them, and looks up brand glyphs from simple-icons when you make an app. Google doesn't allow signing in to Google accounts inside apps like these.</p>
+<p>Shrimpl downloads ad blocking lists (EasyList, EasyPrivacy, the Adblock Warning Removal List and AdGuard's Mobile App Banners filter) only for the apps that use them, and looks up brand glyphs from simple-icons when you make an app. Shrimpl looks for its own updates on GitHub only if you allow it, and never when F-Droid installed it. Google doesn't allow signing in to Google accounts inside apps like these.</p>
 
 <p>Requires Android 16 or later and a 64-bit processor.</p>

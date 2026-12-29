@@ -15,6 +15,6 @@ interface StoreFeatures {
     /** The install methods besides the system installer (R6.1). */
     fun privilegedInstallers(context: Context): List<Installer>
 
-    /** Shrimpl's own updates (R14), or null where the store updates Shrimpl. */
+    /** Shrimpl's own updates (R14), or null where the store updates Shrimpl, F-Droid included (R14.10). */
     fun selfUpdates(context: Context, installers: Installers, settings: AppSettings): SelfUpdates?
 }

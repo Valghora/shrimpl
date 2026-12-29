@@ -19,10 +19,22 @@ sealed interface UpdateResult {
 /** What Shrimpl is doing about updates right now. */
 enum class UpdateWork { CHECKING, DOWNLOADING, INSTALLING }
 
+/** What the user asked of Shrimpl's updates before they had allowed any, done once they do (R14.9). */
+sealed interface UpdateRequest {
+    /** Check, by hand. */
+    data object Check : UpdateRequest
+
+    data class Install(val release: Release) : UpdateRequest
+
+    /** A check by itself, as often as [frequency] says. */
+    data class CheckEvery(val frequency: UpdateFrequency) : UpdateRequest
+}
+
 /**
  * The update status (R14.3): the latest check's [result] and when it ran ([lastChecked], epoch ms), a
- * check or update in progress ([work]), why the last update didn't install ([installError]), and the
- * version whose Home notice was dismissed.
+ * check or update in progress ([work]), why the last update didn't install ([installError]), the
+ * version whose Home notice was dismissed, whether the user [allowed] updates from GitHub, and the request that waits
+ * for them to answer that ([question], R14.9).
  */
 data class UpdateStatus(
     val lastChecked: Long? = null,
@@ -30,6 +42,8 @@ data class UpdateStatus(
     val work: UpdateWork? = null,
     val installError: String? = null,
     val dismissedCode: Int = 0,
+    val allowed: Boolean = false,
+    val question: UpdateRequest? = null,
 ) {
     /** The release the Home notice offers: one found and not dismissed (R14.4). */
     val notice: Release? get() = (result as? UpdateResult.Available)?.release?.takeIf { it.code > dismissedCode }
@@ -42,13 +56,26 @@ data class UpdateStatus(
 
 /**
  * Shrimpl updating itself from GitHub (docs/SHRIMPL_SPEC.md R14), in the standard builds only. A build
- * for a store that updates its apps has none (R12.8), so callers hold it as nullable.
+ * for a store that updates its apps has none (R12.8), and neither has an install by F-Droid (R14.10), so callers hold
+ * it as nullable. [checkNow], [checkEvery] and [install] do nothing but ask until the user has allowed updates (R14.9).
  */
 interface SelfUpdates {
     val status: StateFlow<UpdateStatus>
 
     /** Check (R14.3): a check by hand. */
     fun checkNow()
+
+    /** Update check frequency (R14.3): saves it and schedules the background check, or cancels it. */
+    fun checkEvery(frequency: UpdateFrequency)
+
+    /** Checks for a user who has automatic checks on, without a question. */
+    fun checkAgain()
+
+    /** Allow on the question (R14.9): does what waited for it. It is never asked again. */
+    fun allow()
+
+    /** Cancel on the question (R14.9): what waited for it is dropped. */
+    fun decline()
 
     /** Forgets what the last check found, as a change of Pre-release builds may undo it (R14.8). */
     fun forget()

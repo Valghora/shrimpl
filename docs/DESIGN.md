@@ -60,6 +60,7 @@ Under 480 tall all of them are sheets.
 | Dialog | Asks or edits | Buttons | Spec | In the code |
 |---|---|---|---|---|
 | Uninstall | asks, with "Keep in app list" | Cancel, Uninstall | R2.2 | `UninstallDialog` in `UninstallDialog.kt` |
+| Allow updates from GitHub? | asks once, over any screen | Cancel, Allow | R14.9 | `UpdateQuestion` in `UpdateQuestion.kt` |
 | Rebuild after changes | asks | Cancel, Rebuild | R2.3 | `EditScreen` in `EditScreen.kt` |
 | Update all with the System method | asks | Cancel, Update all | R2.4 | `UpdateAllDialog` in `HomeScreen.kt` |
 | Rebuild of apps found after a reinstall | asks | Cancel, Rebuild | R11.6 | `RecoveredAppsConfirmation` in `RecoveredAppsConfirmation.kt` |

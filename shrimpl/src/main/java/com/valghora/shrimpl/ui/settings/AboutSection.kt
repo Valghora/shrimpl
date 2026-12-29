@@ -32,8 +32,8 @@ import com.valghora.shrimpl.update.UpdateWork
  * The About section of Settings (docs/SHRIMPL_SPEC.md R14.3): Shrimpl's version, with the latest update check and
  * Check or Update, which opens the Changelog when selected (R14.7), then whether checks count pre-release builds
  * (R14.8) and Update check frequency: how often the background check runs or Disabled. Choosing an interval or
- * checking by hand asks for the notification permission the update notification needs. A build that a store updates
- * shows the version alone, which opens the Changelog the same way (R12.8).
+ * checking by hand asks for the notification permission the update notification needs, once updates are allowed (R14.9).
+ * A Shrimpl that a store updates shows the version alone, which opens the Changelog the same way (R12.8, R14.10).
  */
 @Composable
 fun AboutSection(model: SettingsViewModel) {
@@ -62,7 +62,7 @@ fun AboutSection(model: SettingsViewModel) {
         VersionItem(
             status,
             onCheck = {
-                askForNotifications()
+                if (status.allowed) askForNotifications()
                 model.checkNow()
             },
             onUpdate = model::installUpdate,
@@ -80,7 +80,7 @@ fun AboutSection(model: SettingsViewModel) {
             UpdateFrequency.entries.map { it to stringResource(it.label()) },
             { chosen ->
                 model.setUpdateFrequency(chosen)
-                if (chosen != UpdateFrequency.DISABLED) askForNotifications()
+                if (chosen != UpdateFrequency.DISABLED && status.allowed) askForNotifications()
             },
             summary = stringResource(frequency.detail()),
         )

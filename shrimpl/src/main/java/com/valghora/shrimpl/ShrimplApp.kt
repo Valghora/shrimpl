@@ -63,7 +63,7 @@ class AppContainer(context: Context) {
         null
     }
 
-    /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8). */
+    /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8), and where F-Droid does (R14.10). */
     val updates: SelfUpdates? = Store.selfUpdates(context, installers, settings)
     val filterLists = FilterListStore(context)
     val appScreens = AppScreens()
@@ -97,7 +97,7 @@ class AppContainer(context: Context) {
 
     /**
      * Schedules, or cancels, the background update check from the settings (R14.2). A build without
-     * its own updates cancels a check that a standard build it replaced left scheduled (R12.8).
+     * its own updates cancels a check that the Shrimpl it replaced left scheduled (R12.8, R14.10).
      */
     fun scheduleUpdateChecks() {
         if (updates != null) {
@@ -115,7 +115,7 @@ class AppContainer(context: Context) {
         if (enabled == settings.preReleases.value) return
         settings.setPreReleases(enabled)
         updates?.forget()
-        if (settings.updateFrequency.value != UpdateFrequency.DISABLED) updates?.checkNow()
+        if (settings.updateFrequency.value != UpdateFrequency.DISABLED) updates?.checkAgain()
     }
 }
 

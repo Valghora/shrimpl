@@ -30,7 +30,8 @@ import kotlinx.coroutines.withContext
  * Shrimpl's own updates (docs/SHRIMPL_SPEC.md R14): checks GitHub's latest release, keeps what it
  * found across restarts, and downloads, checks and installs a newer one with the chosen install method.
  * [installedCode] is this build's version code (R11.8); [debug] builds can't take a release, which is
- * signed with another key. [preReleases]: whether a check counts pre-releases (R14.8).
+ * signed with another key. [preReleases]: whether a check counts pre-releases (R14.8). [saveFrequency] keeps a new
+ * Update check frequency.
  */
 class Updates(
     context: Context,
@@ -38,6 +39,7 @@ class Updates(
     private val installedCode: Int,
     private val debug: Boolean,
     private val preReleases: () -> Boolean = { false },
+    private val saveFrequency: (UpdateFrequency) -> Unit = {},
     private val fetch: Fetch = Fetch(::httpGet),
 ) : SelfUpdates {
     private val appContext = context.applicationContext
@@ -74,8 +76,39 @@ class Updates(
         return result
     }
 
+    override fun checkNow() = request(UpdateRequest.Check)
+
+    override fun install(release: Release) = request(UpdateRequest.Install(release))
+
+    override fun checkEvery(frequency: UpdateFrequency) {
+        val request = UpdateRequest.CheckEvery(frequency)
+        // Turning the checks off needs nobody's leave.
+        if (frequency == UpdateFrequency.DISABLED) run(request) else request(request)
+    }
+
+    /** Does [request], or has the user asked first whether they allow updates at all (R14.9). */
+    private fun request(request: UpdateRequest) {
+        if (_status.value.allowed) run(request) else _status.update { it.copy(question = request) }
+    }
+
+    override fun allow() {
+        prefs.edit { putBoolean(KEY_ALLOWED, true) }
+        _status.getAndUpdate { it.copy(allowed = true, question = null) }.question?.let(::run)
+    }
+
+    override fun decline() = _status.update { it.copy(question = null) }
+
+    private fun run(request: UpdateRequest) = when (request) {
+        UpdateRequest.Check -> checkAgain()
+        is UpdateRequest.Install -> update(request.release)
+        is UpdateRequest.CheckEvery -> {
+            saveFrequency(request.frequency)
+            schedule(request.frequency)
+        }
+    }
+
     /** Starts [check] in Shrimpl's own scope, so leaving the screen doesn't stop it. */
-    override fun checkNow() {
+    override fun checkAgain() {
         scope.launch { check() }
     }
 
@@ -96,7 +129,7 @@ class Updates(
      * Downloads [release], checks it against its published SHA-256, and installs it with the chosen
      * method (R14.6). Shrimpl is replaced when the install succeeds; a failure is kept in [UpdateStatus.installError].
      */
-    override fun install(release: Release) {
+    private fun update(release: Release) {
         val before = _status.getAndUpdate { if (it.work == null) it.copy(work = UpdateWork.DOWNLOADING, installError = null) else it }
         if (before.work != null) return
         UpdateNotification.withdraw(appContext)
@@ -226,6 +259,7 @@ class Updates(
             lastChecked = prefs.getLong(KEY_CHECKED, 0L).takeIf { it > 0 },
             result = result,
             dismissedCode = prefs.getInt(KEY_DISMISSED, 0),
+            allowed = prefs.getBoolean(KEY_ALLOWED, false),
         )
     }
 
@@ -282,6 +316,7 @@ class Updates(
         private const val KEY_PAGE = "page_url"
         private const val KEY_FAILURE = "failure"
         private const val KEY_DISMISSED = "dismissed_code"
+        private const val KEY_ALLOWED = "allowed"
         private const val KEY_NOTIFIED = "notified_code"
         private const val KIND_UP_TO_DATE = "up_to_date"
         private const val KIND_AVAILABLE = "available"

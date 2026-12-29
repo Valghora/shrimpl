@@ -414,7 +414,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   | Behavior | Selecting fixes first | a switch, off by default: "When an app needs an update, fix or reinstall, selecting it does that instead." | On: tapping an app with a pending action (Fix, Update or Reinstall) does that action instead, in rows and tiles, and accessibility services hear the tap named after it ("Fix Example"). Off: the Default select action applies, and an app signed with another key or not installed still does nothing on a tap (R2.2). |
   | Behavior | Haptic feedback | a switch at the end of the section, on by default: "Vibrates when a long-press opens a menu" | On: a long-press that opens an app's menu vibrates (R2.1); the system's touch feedback setting still applies. |
   | Signing | | the signing key's SHA-256 fingerprint with a copy button, "Export…" and "Import…" | Export and import the signing key (R5). |
-  | About | "Shrimpl <version>" with the update state and "Select for changelog", which opens the Changelog, then Pre-release builds (R14.8) and Update check frequency; in the Google Play build the version alone (R12.8) | R14.3 | Shrimpl's own updates from GitHub (R14). |
+  | About | "Shrimpl <version>" with the update state and "Select for changelog", which opens the Changelog, then Pre-release builds (R14.8) and Update check frequency; in the Google Play build, and where F-Droid installed Shrimpl, the version alone (R12.8, R14.10) | R14.3 | Shrimpl's own updates from GitHub (R14). |
 
 - R2.6 Tiles: the layout switch shows the apps as tiles instead of rows, and the choice is kept.
   - Tiles flow three across on phones (at least 100 dp wide, 8 dp apart, 12 dp in from the sides),
@@ -998,7 +998,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
       signing key, which has its own export behind a password (R5.2).
     - A restore changes only what the file has and this version and build know: the Google Play
       build leaves out the install method and the update settings (R12.8), and takes neither. A
-      restored update check asks to allow notifications, as choosing it does (R14.5). Shizuku or
+      restored update check asks whether to allow updates (R14.9) and notifications, as choosing it does (R14.5). Shizuku or
       Root that isn't allowed yet shows its Request item.
     - A file of apps says "No Shrimpl settings in this file", and Shrimpl's own, picked for several
       apps, "No app settings in this file".
@@ -1198,7 +1198,8 @@ Release builds never read tags or test addresses.
 ## R14 Shrimpl updates
 
 Shrimpl finds and installs its own new releases from GitHub, the repository's releases (R12). Only
-the standard build does (R12.8); Google Play updates its build.
+the standard build does (R12.8), and only once the user has allowed it (R14.9). Google Play updates its
+build, and F-Droid what it installed (R14.10).
 
 - R14.1 A check asks GitHub's API for the latest release (`releases/latest`), as an anonymous client
   named "Shrimpl" that sends nothing about the user. A release is one tagged `v<version>` (R11.8) with
@@ -1276,6 +1277,25 @@ the standard build does (R12.8); Google Play updates its build.
   it may not hold any more, so the version row says "Not checked yet" and Home's notice goes. With a
   check frequency set, Shrimpl then checks again at once. Turning it off leaves an installed
   pre-release in place until a higher release comes out.
+- R14.9 Shrimpl asks once before it updates itself, since F-Droid lets an app do so only when the user
+  knows that it bypasses F-Droid's checks: "Allow updates from GitHub?", with "This self-updater
+  retrieves new builds directly from GitHub. If you use F-Droid, allowing this bypasses its checks.",
+  Cancel and Allow.
+  - It shows over any screen, before the first Check, Retry, Update (Settings, My Apps or the
+    notification, which opens Settings) or interval in Update check frequency. A backup that would turn
+    on the checks (R11.12) asks after it was restored. Disabled asks nothing.
+  - Allow does what was selected, and Shrimpl never asks again. Cancel, or a tap outside, does nothing:
+    no check runs and the frequency stays as it was, and the next time asks again.
+  - Allow asks for the notification permission after it where R14.3 does, not before.
+  - Checks that were on before Shrimpl had this question go on. It comes with the user's next Check,
+    Update or change of the frequency.
+- R14.10 A Shrimpl that F-Droid installed or last updated has no updates of its own, as F-Droid brings them.
+  Android names the installer: F-Droid (`org.fdroid.fdroid`), F-Droid Basic (`org.fdroid.basic`),
+  Droid-ify (`com.looker.droidify`) or Neo Store (`com.machiav3lli.fdroid`, `com.machiav3lli.fdroid.neo`).
+  - Settings' About shows the version alone, as in the Google Play build (R14.3), there is no notice
+    or notification, scheduled checks stop, and a backup leaves the settings of update checks out.
+  - An APK downloaded from F-Droid's website, or installed with `adb`, can't be told from one of
+    GitHub's, so R14.9 covers it.
 
 ## R15 Ad blocking lists
 

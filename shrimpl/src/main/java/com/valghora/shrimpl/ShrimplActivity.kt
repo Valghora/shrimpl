@@ -37,6 +37,7 @@ import com.valghora.shrimpl.ui.backup.BackupViewModel
 import com.valghora.shrimpl.ui.common.LocalMessages
 import com.valghora.shrimpl.ui.common.LocalPageShortcuts
 import com.valghora.shrimpl.ui.common.PageShortcuts
+import com.valghora.shrimpl.ui.common.UpdateQuestion
 import com.valghora.shrimpl.ui.rebuild.RebuildPage
 import com.valghora.shrimpl.ui.rebuild.RebuildViewModel
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
@@ -96,6 +97,7 @@ class ShrimplActivity : ComponentActivity() {
                     ShrimplNavigation(pages.receiveAsFlow(), onBackup = backup::start)
                     RebuildPage(rebuild, onLeave = { moveTaskToBack(true) })
                     BackupPage(backup, onLeave = { moveTaskToBack(true) })
+                    container.updates?.let { UpdateQuestion(it) }
                     // R14.7: the Changelog after an update, once, over whatever screen opened first.
                     val unseen by container.changelogNotes.pending.collectAsStateWithLifecycle()
                     if (unseen) {

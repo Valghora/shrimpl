@@ -24,7 +24,8 @@ fun AppContainer.shrimplBackup() = ShrimplBackup(
 
 /**
  * Takes the settings in [backup], as if each was chosen in Settings. A setting this version or build
- * lacks stays as it is. True when the backup turns on the update checks, which tell of an update in a notification (R14.5).
+ * lacks stays as it is. True when the backup turned on the update checks, which tell of an update in a notification
+ * (R14.5): not while the user is asked first whether they allow updates (R14.9).
  */
 fun AppContainer.restoreShrimpl(backup: ShrimplBackup): Boolean {
     named<ThemeSetting>(backup.theme)?.let(settings::setTheme)
@@ -38,12 +39,11 @@ fun AppContainer.restoreShrimpl(backup: ShrimplBackup): Boolean {
     if (updates == null) return false
     val frequency = named<UpdateFrequency>(backup.updateFrequency)
     if (frequency != null) {
-        settings.setUpdateFrequency(frequency)
-        scheduleUpdateChecks()
+        updates.checkEvery(frequency)
     }
     // After the frequency, which says whether this looks for updates at once.
     backup.preReleases?.let(::setPreReleases)
-    return frequency != null && frequency != UpdateFrequency.DISABLED
+    return frequency != null && frequency != UpdateFrequency.DISABLED && updates.status.value.allowed
 }
 
 private inline fun <reified T : Enum<T>> named(name: String?): T? = enumValues<T>().firstOrNull { it.name == name }

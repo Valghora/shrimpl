@@ -14,6 +14,7 @@ import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -44,6 +45,10 @@ class UpdatesCheckTest {
 
     private fun updates(fetch: (String) -> Fetched) =
         Updates(app, app.container.installers, installedCode = 102, debug = false, fetch = fake(fetch))
+
+    /** The user allowed updates (R14.9); [updates] made after it know that. */
+    @Before
+    fun allow() = updates { error("no fetch") }.allow()
 
     private fun check(fetch: (String) -> Fetched) = runBlocking { updates(fetch).check() }
 

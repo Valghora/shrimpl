@@ -24,9 +24,12 @@ import com.valghora.shrimpl.data.restoreShrimpl
 import com.valghora.shrimpl.data.shrimplBackup
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.common.UpdateQuestion
 import com.valghora.shrimpl.ui.home.HomeScreen
 import com.valghora.shrimpl.ui.settings.SettingsScreen
+import com.valghora.shrimpl.update.UpdateRequest
 import com.valghora.shrimpl.update.UpdateResult
+import com.valghora.shrimpl.update.UpdateStatus
 import com.valghora.shrimpl.update.Updates
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -56,7 +59,12 @@ class UpdatesTest {
         container.settings.setPreReleases(false)
     }
 
-    private fun settings() = compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
+    private fun settings() = compose.setContent {
+        MaterialTheme {
+            SettingsScreen(onBack = null, onClose = {}, onBackup = {})
+            UpdateQuestion(updates)
+        }
+    }
 
     private fun home() = compose.setContent {
         MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onEdit = {}) }
@@ -83,14 +91,48 @@ class UpdatesTest {
         compose.onNode(hasText(string(R.string.action_check)) and hasClickAction()).assertIsEnabled()
     }
 
-    /** R14.2: choosing an interval in Check for updates saves it, and its description follows. */
+    /** R14.2, R14.9: an interval is saved once updates are allowed, and its description follows. */
     @Test
     fun choosingAnIntervalSavesIt() {
         settings()
         compose.onNode(hasText(string(R.string.update_check)) and hasClickAction()).performScrollTo().performClick()
         compose.onNodeWithText(string(R.string.update_frequency_week)).performClick()
+        assertEquals("before the answer", UpdateFrequency.DISABLED, container.settings.updateFrequency.value)
+        compose.onNodeWithText(string(R.string.action_allow)).performClick()
         assertEquals(UpdateFrequency.WEEK, container.settings.updateFrequency.value)
         shows(string(R.string.update_frequency_week_detail))
+    }
+
+    /** R14.9: Check asks first. Cancel leaves everything as it was, and the next request asks again; Allow does it, and nothing asks after that. */
+    @Test
+    fun whetherToAllowUpdatesIsAskedUntilTheyAre() {
+        settings()
+        val check = compose.onNode(hasText(string(R.string.action_check)) and hasClickAction()).performScrollTo()
+        check.performClick()
+        compose.onNodeWithText(string(R.string.update_allow_title)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.action_cancel)).performClick()
+        compose.onNodeWithText(string(R.string.update_allow_title)).assertDoesNotExist()
+        assertEquals(UpdateStatus(), updates.status.value)
+        // An update rather than a check, which would reach for GitHub: a debug build's ends by saying it can't.
+        updates.record(UpdateResult.Available(release), System.currentTimeMillis())
+        compose.onNode(hasText(string(R.string.action_update)) and hasClickAction()).performScrollTo().performClick()
+        compose.onNodeWithText(string(R.string.action_allow)).performClick()
+        compose.waitUntil(5_000) { updates.status.value.installError != null }
+        compose.onNode(hasText(string(R.string.action_retry)) and hasClickAction()).performClick()
+        compose.onNodeWithText(string(R.string.update_allow_title)).assertDoesNotExist()
+        assertEquals(null, updates.status.value.question)
+    }
+
+    /** R14.9, R11.12: a backup can't turn on the checks by itself. */
+    @Test
+    fun aRestoredFrequencyWaitsForTheAnswer() {
+        val backup = ShrimplBackup(updateFrequency = UpdateFrequency.DAY.name)
+        assertEquals("it asks for notifications too early", false, container.restoreShrimpl(backup))
+        assertEquals(UpdateFrequency.DISABLED, container.settings.updateFrequency.value)
+        assertEquals(UpdateRequest.CheckEvery(UpdateFrequency.DAY), updates.status.value.question)
+        updates.allow()
+        assertEquals(UpdateFrequency.DAY, container.settings.updateFrequency.value)
+        assertEquals(true, container.restoreShrimpl(backup))
     }
 
     /** R14.8: off by default; turning it on says so and forgets what the last check found, and a backup has it (R11.12). */

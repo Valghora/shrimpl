@@ -45,13 +45,12 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val appIcon: StateFlow<AppIcon> = container.launcherIcons.current
     val updateStatus: StateFlow<UpdateStatus> = container.updates?.status ?: UpdateStatus.NONE
 
-    /** Whether this build updates itself, so About offers Check and the check frequency (R14.3, R12.8). */
+    /** Whether this build updates itself, so About offers Check and the check frequency (R14.3, R12.8, R14.10). */
     val selfUpdates: Boolean = container.updates != null
 
     /** Saves Check for updates and reschedules the background check, or stops it for Disabled (R14.2). */
     fun setUpdateFrequency(frequency: UpdateFrequency) {
-        container.settings.setUpdateFrequency(frequency)
-        container.scheduleUpdateChecks()
+        container.updates?.checkEvery(frequency)
     }
 
     /** Saves Pre-release builds (R14.8). */
@@ -60,7 +59,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     /** Shows [icon] in the launcher (R2.7). */
     fun setAppIcon(icon: AppIcon) = container.launcherIcons.set(icon)
 
-    /** Check (R14.3). */
+    /** Check (R14.3). This, [setUpdateFrequency] and [installUpdate] ask first, once (R14.9). */
     fun checkNow() {
         container.updates?.checkNow()
     }
