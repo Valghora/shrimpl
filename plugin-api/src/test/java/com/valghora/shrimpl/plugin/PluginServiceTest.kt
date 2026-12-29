@@ -46,10 +46,9 @@ class PluginServiceTest {
 
     class TestPlugin : PluginService() {
         override val callers = listOf(known)
-        override val siteOpener = object : SiteOpener {
-            override suspend fun info() = OpenerInfo(makesApps = true, settings = setOf(SiteSetting.CAMERA), localNetwork = false, version = 4, signer = "aa", keyCopied = false)
+        override val maker = object : AppMaker {
+            override suspend fun info() = MakerInfo(setOf(SiteSetting.CAMERA), version = 4, signer = SIGNER, keyCopied = false, localNetwork = false)
             override suspend fun work(job: SiteJob) = Companion.work(job)
-            override suspend fun open(id: String): PendingIntent? = if (id == "here") question(this@TestPlugin) else null
         }
         override val settings = object : PluginSettings {
             private val section = Section("Group", SectionIcon.KEY)
@@ -103,18 +102,18 @@ class PluginServiceTest {
     @Test
     fun theWorkArrivesAsItWasSent() = runBlocking {
         val got = CompletableDeferred<SiteJob>()
-        work = { job -> got.complete(job).also { job.sites.forEach { job.ended(it, SiteResult.Done("bb", 4)) } } }
+        work = { job -> got.complete(job).also { job.sites.forEach { job.ended(it, SiteResult.Done(4)) } } }
         shrimpl.start("w-1", listOf(site("one"), site("two", SiteAction.REPLACE)))
-        assertEquals(mapOf("one" to SiteResult.Done("bb", 4), "two" to SiteResult.Done("bb", 4)), results(over("w-1")))
+        assertEquals(mapOf("one" to SiteResult.Done(4), "two" to SiteResult.Done(4)), results(over("w-1")))
         assertEquals("the plugin itself, in its own test", app.packageName, got.await().caller)
         val (one, two) = got.await().sites
         assertEquals(listOf(SiteAction.MAKE, SiteAction.REPLACE), listOf(one.action, two.action))
-        assertEquals(listOf("Name one", "https://one.example/", "app.one", 7), listOf(one.name, one.address, one.app?.packageName, one.app?.version))
+        assertEquals(listOf("Name one", "https://one.example/", "app.one", 7), listOf(one.name, one.address, one.app.packageName, one.app.version))
         assertEquals(listOf(true, listOf("a", "b"), null, null), with(one.settings) { listOf(flag(SiteSetting.CAMERA), texts(SiteSetting.DOMAINS), flag(SiteSetting.MICROPHONE), text(SiteSetting.LAYOUT)) })
         assertArrayEquals(byteArrayOf(3), one.icon?.monochrome)
         assertArrayEquals(byteArrayOf(5, 6), one.files["record/icons.json"])
-        val info = shrimpl.about()
-        assertEquals(listOf(true, setOf(SiteSetting.CAMERA), false, 4, true, "aa", false), with(info) { listOf(makesApps, settings, localNetwork, version, asks, signer, keyCopied) })
+        val info = requireNotNull(shrimpl.about().maker)
+        assertEquals(listOf(setOf(SiteSetting.CAMERA), 4, SIGNER, false, false, false, true), with(info) { listOf(settings, version, signer, keyCopied, keyUnreadable, localNetwork, asks) })
     }
 
     @Test
@@ -168,7 +167,7 @@ class PluginServiceTest {
     fun workThatWasInterruptedSaysSo() = runBlocking {
         val first = CompletableDeferred<Unit>()
         work = { job ->
-            job.ended(job.sites[0], SiteResult.Done("bb", 4))
+            job.ended(job.sites[0], SiteResult.Done(4))
             first.complete(Unit)
             awaitCancellation()
         }
@@ -177,7 +176,7 @@ class PluginServiceTest {
         Jobs.endProcess()
         assertEquals(listOf("w-1"), shrimpl.unfinished())
         val end = shrimpl.progress("w-1")
-        assertEquals(true to mapOf("one" to SiteResult.Done("bb", 4), "two" to SiteResult.Interrupted), end.over to results(end))
+        assertEquals(true to mapOf("one" to SiteResult.Done(4), "two" to SiteResult.Interrupted), end.over to results(end))
         shrimpl.start("w-1", listOf(site("one")))
         assertEquals("it isn't taken up again", SiteResult.Interrupted, results(shrimpl.progress("w-1"))["two"])
     }
@@ -251,13 +250,11 @@ class PluginServiceTest {
         fails(PluginError.BAD_REQUEST) { shrimpl.progress("../../databases/x") }
         fails(PluginError.BAD_REQUEST) { shrimpl.progress("unknown") }
         fails(PluginError.TOO_LARGE) { shrimpl.start("w-1", List(PluginApi.MAX_SITES + 1) { site("s") }) }
-        val outside = Site("a", SiteAction.MAKE, "A", "https://a.example/", SiteSettings.of("{}"), null, null, mapOf("../x" to byteArrayOf(1)))
+        val outside = Site("a", SiteAction.MAKE, "A", "https://a.example/", SiteSettings.of("{}"), SiteApp("app.a", 7), null, mapOf("../x" to byteArrayOf(1)))
         fails(PluginError.BAD_REQUEST) { shrimpl.start("w-1", listOf(outside)) }
-        val large = Site("a", SiteAction.MAKE, "A", "https://a.example/", SiteSettings.of("{}"), null, null, mapOf("x" to ByteArray(PluginApi.MAX_FILE_BYTES + 1)))
+        val large = Site("a", SiteAction.MAKE, "A", "https://a.example/", SiteSettings.of("{}"), SiteApp("app.a", 7), null, mapOf("x" to ByteArray(PluginApi.MAX_FILE_BYTES + 1)))
         fails(PluginError.TOO_LARGE) { shrimpl.start("w-1", listOf(large)) }
         assertEquals(emptyList<String>(), shrimpl.unfinished())
-        assertNull(shrimpl.open("gone"))
-        assertEquals(app.packageName, shrimpl.open("here")?.creatorPackage)
     }
 
     /** An answer of a newer plugin: what this side doesn't know is left out, and a result it doesn't know is for the device to tell. */
@@ -268,7 +265,8 @@ class PluginServiceTest {
         assertEquals(listOf(PluginSetting("n", "N", SettingKind.Note())), settings(rows))
         assertEquals("nothing in a text can turn around what is after it", "Note one line", shown("\u202ENote\none\u2067 line "))
         assertEquals(PluginError.FAILED, PluginError.of("something new"))
-        assertEquals(PluginError.BAD_REQUEST, assertThrows(PluginException::class.java) { settings(Message(JSONObject("""{"settings":[{"kind":"switch","key":1}]}"""))) }.error)
+        val oneWrong = Message(JSONObject("""{"settings":[{"kind":"switch","key":"s","title":"S"},{"kind":"note","key":"n","title":"N"}]}"""))
+        assertEquals("only the wrong row is left out", listOf("n"), settings(oneWrong).map { it.key })
     }
 
     /** R17.4: a plugin that isn't written with this library can throw over the connection or answer with anything. */
@@ -285,6 +283,54 @@ class PluginServiceTest {
         fails(PluginError.BAD_REQUEST) { answering { deep }.progress("w-1") }
     }
 
+    /** R17.6: the author meets a mistake in a row in the first test, with the name of the row. */
+    @Test
+    fun aWrongRowSaysWhichItIs() {
+        fun why(vararg rows: PluginSetting) = assertThrows(IllegalArgumentException::class.java) { settingsMessage(rows.toList()) }.message.orEmpty()
+        val note = PluginSetting("n", "Note", SettingKind.Note())
+        val cases = mapOf(
+            "twice" to why(note, note),
+            "no title" to why(note.copy(title = " ")),
+            "no key" to why(note.copy(key = "")),
+            "options" to why(note.copy(kind = SettingKind.Choice("x", listOf("a" to "A")))),
+            "selects" to why(note, note.copy(key = "c", kind = SettingKind.Card("Go", "n"))),
+            "needs both" to why(note.copy(kind = SettingKind.Card("Go"))),
+        )
+        cases.forEach { (what, said) -> assertTrue("$what: $said", what in said) }
+    }
+
+    /** R17.9: a name is what the user judges a plugin by, so it can't be empty to the eye, turn text around or fill the question. */
+    @Test
+    fun aNameIsShortAndCanBeSeen() {
+        assertEquals("org.example", shownName("\u200B\u3164 \u2063", "org.example"))
+        assertEquals("a".repeat(PluginApi.MAX_NAME) + "\u2026", shownName("a".repeat(500), "org.example"))
+        assertEquals("One two", shownName("One\u2028two\u200F", "org.example"))
+        assertEquals("\u0645\u06CC\u200C\u062E", shownName("\u0645\u06CC\u200C\u062E", "org.example"))
+    }
+
+    /** R17.3: one key for all apps, in the one way both sides read it. */
+    @Test
+    fun aCertificateIsNamedInOneWay() {
+        listOf("AA:BB", SIGNER.uppercase(), "", "aa").forEach { signer ->
+            assertThrows(signer, IllegalArgumentException::class.java) { MakerInfo(emptySet(), version = 1, signer = signer) }
+        }
+    }
+
+    /** With full storage the end of the work still arrives, and doesn't end the plugin's process. */
+    @Test
+    fun anEndThatCantBeWrittenDownStillCounts() = runBlocking {
+        val blocked = CompletableDeferred<Unit>()
+        work = {
+            // Nothing can be written over a folder that holds something.
+            File(app.noBackupFilesDir, "shrimpl-plugin/work").listFiles().orEmpty().forEach { File(it.path + ".new").resolve("x").mkdirs() }
+            blocked.complete(Unit)
+            error("broken")
+        }
+        shrimpl.start("w-1", listOf(site("one")))
+        blocked.await()
+        assertTrue((results(over("w-1"))["one"] as SiteResult.Failed).why.contains("broken"))
+    }
+
     @Test
     fun aPluginThatHangsIsLeftWaiting() {
         val never = CompletableDeferred<Unit>()
@@ -298,6 +344,8 @@ class PluginServiceTest {
         }
     }
 }
+
+private val SIGNER = "0a".repeat(32)
 
 private fun question(service: PluginService): PendingIntent =
     PendingIntent.getActivity(service, 1, Intent("question").setPackage(service.packageName), PendingIntent.FLAG_IMMUTABLE)

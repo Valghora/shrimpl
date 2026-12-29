@@ -39,10 +39,10 @@ class PluginClient private constructor(private val plugin: IShrimplPlugin, priva
 
     override fun close() = onClose()
 
-    suspend fun about(): OpenerInfo = call(ABOUT).let { reading { openerInfo(it.json) } }
+    suspend fun about(): PluginInfo = call(ABOUT).let { reading { pluginInfo(it.json) } }
 
-    /** [about], once the plugin has all it needs for work, such as its key. */
-    suspend fun prepare(): OpenerInfo = call(PREPARE, within = START_LIMIT).let { reading { openerInfo(it.json) } }
+    /** What [about] says of making apps, once the plugin has all it needs for that, such as its key. */
+    suspend fun prepare(): MakerInfo = call(PREPARE, within = START_LIMIT).let { reading { makerInfo(it.json) } }
 
     /** Hands [sites] to the plugin as the work [id]; asking twice with the same id starts it once. */
     suspend fun start(id: String, sites: List<Site>) {
@@ -77,9 +77,6 @@ class PluginClient private constructor(private val plugin: IShrimplPlugin, priva
         call(ACKNOWLEDGE, id(id))
     }
 
-    /** What opens the site [id] in the plugin, or null when it isn't there. */
-    suspend fun open(id: String): PendingIntent? = call(OPEN, id(id)).intents[OPEN]
-
     suspend fun settings(): List<PluginSetting> = settings(call(SETTINGS))
 
     /** Changes the setting [key]. */
@@ -103,7 +100,7 @@ class PluginClient private constructor(private val plugin: IShrimplPlugin, priva
             try {
                 Message.of(plugin.call(method, message.bundle()))
             } catch (e: DeadObjectException) {
-                throw PluginException(PluginError.GONE, cause = e)
+                throw PluginException(PluginError.STOPPED, cause = e)
             } catch (e: RemoteException) {
                 throw PluginException(PluginError.FAILED, e.message, e)
             } catch (e: RuntimeException) {

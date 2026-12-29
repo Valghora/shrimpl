@@ -23,13 +23,16 @@ object PluginApi {
     /** The longest text of a plugin that Shrimpl shows; the rest is cut off. */
     const val MAX_TEXT = 500
 
+    /** The longest name of a plugin that Shrimpl shows, which is part of many texts. */
+    const val MAX_NAME = 50
+
     internal const val TAG = "ShrimplPlugin"
 }
 
 /** What a plugin can do for Shrimpl (docs/SHRIMPL_SPEC.md R17.2). Its manifest names each with [key] and the version it was written for. */
 enum class Ability(val key: String, val version: Int) {
-    /** Opens the user's sites, in an app it makes for each or in windows of its own ([SiteOpener]). */
-    OPEN_SITES("open-sites", 1),
+    /** Makes an app on the device for each of the user's sites ([AppMaker]). */
+    MAKE_APPS("make-apps", 1),
 }
 
 /** Why something between Shrimpl and a plugin didn't work. Each has a [code] for the log and a plain sentence for whoever reads it. */
@@ -44,7 +47,9 @@ enum class PluginError(val code: String, val sentence: String) {
     FAILED("failed", "The plugin stopped with an error."),
     /** No answer within the time limit. */
     NO_ANSWER("no-answer", "The plugin doesn't answer."),
-    /** Its process ended, or it was uninstalled. */
+    /** Its process ended, also when that is because it was uninstalled; a new connection tells. */
+    STOPPED("stopped", "The plugin's process ended."),
+    /** There is no such plugin on the device. */
     GONE("gone", "The plugin is gone."),
     ;
 

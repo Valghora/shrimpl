@@ -11,7 +11,7 @@ class PluginManifestTest {
 
     @Test
     fun whatIsNeededHasToBeKnown() {
-        val sites = Offered(Ability.OPEN_SITES.key, 1, needed = true)
+        val sites = Offered(Ability.MAKE_APPS.key, 1, needed = true)
         val newer = sites.copy(version = 2)
         val unknown = Offered("menu-item", 1, needed = true)
         val cases = listOf(
@@ -22,6 +22,6 @@ class PluginManifestTest {
             plugin(1, sites, unknown) to (true to true),
             plugin(1, sites, unknown.copy(needed = false)) to (false to true),
         )
-        cases.forEach { (plugin, expected) -> assertEquals("${plugin.api} ${plugin.abilities}", expected, plugin.isTooNew to plugin.has(Ability.OPEN_SITES)) }
+        cases.forEach { (plugin, expected) -> assertEquals("${plugin.api} ${plugin.abilities}", expected, plugin.isTooNew to plugin.has(Ability.MAKE_APPS)) }
     }
 }

@@ -3,6 +3,7 @@ package com.valghora.shrimpl.plugin
 import android.app.PendingIntent
 import android.content.Context
 import android.util.AtomicFile
+import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +14,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 
 /**
  * The work a plugin does for Shrimpl, and what became of it (docs/SHRIMPL_SPEC.md R17.4). It is written down as it goes, and kept until Shrimpl
@@ -26,7 +28,7 @@ internal class Jobs(context: Context) {
 
     /** Starts the work [id], once: Shrimpl asks again when it didn't hear the answer. */
     @Synchronized
-    fun start(id: String, sites: List<Site>, caller: String, opener: SiteOpener) {
+    fun start(id: String, sites: List<Site>, caller: String, maker: AppMaker) {
         val name = name(caller, id)
         if (name in running || file(name).baseFile.exists()) return
         val work = Running(id, sites, caller, name)
@@ -34,7 +36,7 @@ internal class Jobs(context: Context) {
         running[name] = work
         work.job = scope.launch {
             val why = try {
-                opener.work(work)
+                maker.work(work)
                 null
             } catch (e: CancellationException) {
                 throw e
@@ -104,7 +106,7 @@ internal class Jobs(context: Context) {
         /** Ends what has no result yet. */
         fun close(result: () -> SiteResult) = synchronized(this@Jobs) { sites.forEach { site -> change(site.id) { it.copy(result = result()) } } }
 
-        /** An end is written down before Shrimpl can hear of it, and counts once. */
+        /** An end is written down before Shrimpl can hear of it, and counts once. With full storage only this process knows it. */
         private fun change(id: String, change: (SiteProgress) -> SiteProgress): Unit = synchronized(this@Jobs) {
             val now = progress.getValue(id)
             if (now.result != null) return
@@ -112,7 +114,11 @@ internal class Jobs(context: Context) {
             progress[id] = next
             if (next.result != null) {
                 questions -= id
-                write()
+                try {
+                    write()
+                } catch (e: IOException) {
+                    Log.w(PluginApi.TAG, "Can't write down how the work ended: ${e.message}")
+                }
             }
         }
 
@@ -127,7 +133,7 @@ internal class Jobs(context: Context) {
             try {
                 out.write(json("sites" to JSONArray(progress.values.map(SiteProgress::json))).toString().toByteArray())
                 file.finishWrite(out)
-            } catch (e: java.io.IOException) {
+            } catch (e: IOException) {
                 file.failWrite(out)
                 throw e
             }

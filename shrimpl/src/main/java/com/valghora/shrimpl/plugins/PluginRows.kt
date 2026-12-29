@@ -29,6 +29,9 @@ interface PluginRows {
     suspend fun press(key: String): SettingResult
     suspend fun save(key: String, file: Uri, password: CharArray?): SettingResult
     suspend fun open(key: String, file: Uri, password: CharArray?): SettingResult
+
+    /** Keeps what the plugin asked about ([SettingResult.Ask]) while the user [answers]. */
+    suspend fun during(answers: suspend () -> Unit) = answers()
 }
 
 /** Those of a plugin that is part of Shrimpl. */
@@ -61,6 +64,8 @@ internal class PluginAppRows(
 
     override suspend fun list() = link.call { it.settings() }
 
+    override suspend fun during(answers: suspend () -> Unit) = link.hold(answers)
+
     override suspend fun set(key: String, value: String) = change { it.set(key, value) }
 
     override suspend fun press(key: String) = change { it.press(key) }
@@ -82,7 +87,15 @@ internal class PluginAppRows(
 
 /** What to tell the user when the plugin [name] fails with this; the log has the rest. */
 internal fun PluginException.sentence(name: String): Wording = {
-    it.getString(if (error == PluginError.NO_ANSWER) R.string.plugin_no_answer else if (error == PluginError.GONE) R.string.plugin_gone else R.string.plugin_failed, name)
+    it.getString(
+        when (error) {
+            PluginError.NO_ANSWER -> R.string.plugin_no_answer
+            PluginError.STOPPED -> R.string.plugin_ended
+            PluginError.GONE -> R.string.plugin_gone
+            else -> R.string.plugin_failed
+        },
+        name,
+    )
 }
 
 private const val READ = "r"

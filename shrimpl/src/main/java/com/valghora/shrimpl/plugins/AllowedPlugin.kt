@@ -5,7 +5,7 @@ import android.util.AtomicFile
 import android.util.Log
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.plugin.Ability
-import com.valghora.shrimpl.plugin.OpenerInfo
+import com.valghora.shrimpl.plugin.MakerInfo
 import com.valghora.shrimpl.plugin.PluginManifest
 import com.valghora.shrimpl.plugin.SiteSetting
 import java.io.File
@@ -19,7 +19,8 @@ import kotlinx.serialization.json.Json
 
 /**
  * What the user has allowed (docs/SHRIMPL_SPEC.md R17.7): the plugin [packageName] with the certificate it had then, for the [abilities] it
- * asked for then. [opener] is what it last said about itself, so that Shrimpl's pages needn't wait for it. [siteNames] by app ID. One that is
+ * asked for then. [maker] is what it last said about making apps, so that Shrimpl's pages needn't wait for it. [provenSigner] is the
+ * certificate that an app it made had on the device, where that is the one it named. [siteNames] by app ID. One that is
  * [stopped] was taken back, and is only remembered so that nothing asks the user for it again. One that was uninstalled after that ([left]) is remembered
  * for its name, which its apps show.
  */
@@ -34,26 +35,27 @@ data class AllowedPlugin(
      */
     val askedAt: Long?,
     val abilities: Set<String>,
-    val opener: Opener? = null,
+    val maker: Maker? = null,
+    val provenSigner: String? = null,
     val siteNames: Map<String, String> = emptyMap(),
     val stopped: Boolean = false,
     val left: Boolean = false,
 ) {
     val ref get() = BackendRef(KIND, packageName, packageName, certificate)
 
-    /** [OpenerInfo], to be kept. */
+    /** [MakerInfo], to be kept. While the key can't be read, [signer] is the last one it had. */
     @Serializable
-    data class Opener(
-        val makesApps: Boolean,
+    data class Maker(
         val settings: Set<String>,
-        val localNetwork: Boolean,
         val version: Int,
-        val asks: Boolean,
         val signer: String?,
         val keyCopied: Boolean,
+        val keyUnreadable: Boolean,
+        val localNetwork: Boolean,
+        val asks: Boolean,
     ) {
-        constructor(info: OpenerInfo) :
-            this(info.makesApps, info.settings.mapTo(mutableSetOf(), SiteSetting::key), info.localNetwork, info.version, info.asks, info.signer, info.keyCopied)
+        constructor(info: MakerInfo) :
+            this(info.settings.mapTo(mutableSetOf(), SiteSetting::key), info.version, info.signer, info.keyCopied, info.keyUnreadable, info.localNetwork, info.asks)
     }
 
     companion object {

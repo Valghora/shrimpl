@@ -215,10 +215,10 @@ class PlayBuildTest {
     fun installedAppsAreFoundForAPlugin() {
         compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
         compose.onNodeWithText(string(R.string.settings_install)).assertDoesNotExist()
-        val opener = AllowedPlugin.Opener(makesApps = true, settings = emptySet(), localNetwork = false, version = 1, asks = true, signer = null, keyCopied = true)
-        val its = AllowedPlugin("org.example", "aa", "Example", askedAt = 0, setOf("open-sites"), opener)
+        val maker = AllowedPlugin.Maker(emptySet(), version = 1, signer = null, keyCopied = true, keyUnreadable = false, localNetwork = false, asks = true)
+        val its = AllowedPlugin("org.example", "aa", "Example", askedAt = 0, setOf("make-apps"), maker)
         val link = PluginLink { error("it is called") }
-        app.container.backends.plug(listOf(PluginBuilder(app, its.ref, { its }, link, { it }, {}, {}, CoroutineScope(Dispatchers.Default))))
+        app.container.backends.plug(listOf(PluginBuilder(app, its.ref, { its }, link, { it }, {}, {}, {}, CoroutineScope(Dispatchers.Default))))
         compose.onNodeWithText(string(R.string.settings_install)).performScrollTo().assertExists()
         compose.onNodeWithText(string(R.string.action_find)).performScrollTo().performClick()
         val none = string(R.string.find_apps_none)

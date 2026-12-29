@@ -21,6 +21,7 @@ import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** The settings of the plugin [name], as its page shows and changes them (docs/SHRIMPL_SPEC.md R17.6); [messages] says what came of a change. */
@@ -111,8 +112,9 @@ class PluginPageViewModel(private val rows: PluginRows, private val name: () -> 
     /** The user answered what was [asking]. */
     fun answer(yes: Boolean) {
         val asked = _asking.value ?: return
-        _asking.value = null
+        // The change begins first, so that the plugin is kept for it.
         if (yes) change(asked.key) { rows.press(asked.key) }
+        _asking.value = null
     }
 
     /** Has the plugin write the file of [key] to [file]; [password] is wiped either way. */
@@ -147,7 +149,10 @@ class PluginPageViewModel(private val rows: PluginRows, private val name: () -> 
         is SettingResult.Done -> result.message?.let { said -> messages.show(AppMessage(Tone.SUCCESS, stays = result.toDo) { said }) }
         is SettingResult.Nothing -> messages.show(AppMessage(Tone.INFO) { result.message })
         is SettingResult.Failed -> messages.show(AppMessage(Tone.ERROR) { result.message })
-        is SettingResult.Ask -> ask(result.question, result.key)
+        is SettingResult.Ask -> {
+            ask(result.question, result.key)
+            viewModelScope.launch { rows.during { _asking.first { it == null } } }
+        }
     }
 
     private companion object {

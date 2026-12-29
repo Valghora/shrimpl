@@ -281,6 +281,9 @@
     <string name="app_unknown">This version of Shrimpl can\'t open this app</string>
     <string name="backend_missing">This version of Shrimpl can\'t install or uninstall apps</string>
     <string name="plugin_no_answer">%1$s doesn\'t answer.</string>
+    <string name="plugin_ended">%1$s stopped. Try again.</string>
+    <string name="plugin_key_unreadable">%1$s can\'t read its signing key. Import a copy of the key on its page.</string>
+    <string name="plugin_wrong_key">%1$s signed this app with another key than it said, so it couldn\'t update it later.</string>
     <string name="plugin_gone">%1$s isn\'t installed any more.</string>
     <string name="plugin_not_allowed">Shrimpl isn\'t allowed to use %1$s.</string>
     <string name="plugin_needs_newer">%1$s needs a newer Shrimpl.</string>

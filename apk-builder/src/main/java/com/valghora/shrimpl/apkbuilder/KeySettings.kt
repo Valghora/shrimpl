@@ -117,7 +117,8 @@ class KeySettings(
 
     /** The user agreed to replace the key that apps are signed with. */
     override suspend fun press(key: String): SettingResult {
-        val its = pending ?: return SettingResult.Failed(text(R.string.signing_not_saved))
+        // This process began after the question.
+        val its = pending ?: return SettingResult.Failed(text(R.string.signing_import_again))
         pending = null
         return take(its)
     }

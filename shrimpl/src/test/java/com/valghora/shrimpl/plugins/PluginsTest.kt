@@ -2,20 +2,25 @@ package com.valghora.shrimpl.plugins
 
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.Signature
+import android.content.pm.SigningInfo
 import android.net.Uri
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.BothStores
 import com.valghora.shrimpl.backend.Away
+import com.valghora.shrimpl.backend.SigningKeyCheck
 import com.valghora.shrimpl.core.backend.AppContents
 import com.valghora.shrimpl.core.backend.AppResult
 import com.valghora.shrimpl.core.backend.BackendWork
 import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.core.backend.WorkObserver
+import com.valghora.shrimpl.core.backend.fingerprintOf
 import com.valghora.shrimpl.core.icons.IconSet
+import com.valghora.shrimpl.plugin.AppMaker
+import com.valghora.shrimpl.plugin.MakerInfo
 import com.valghora.shrimpl.plugin.Offered
-import com.valghora.shrimpl.plugin.OpenerInfo
 import com.valghora.shrimpl.plugin.PluginClient
 import com.valghora.shrimpl.plugin.PluginError
 import com.valghora.shrimpl.plugin.PluginException
@@ -25,7 +30,6 @@ import com.valghora.shrimpl.plugin.PluginSetting
 import com.valghora.shrimpl.plugin.PluginSettings
 import com.valghora.shrimpl.plugin.SettingResult
 import com.valghora.shrimpl.plugin.SiteJob
-import com.valghora.shrimpl.plugin.SiteOpener
 import com.valghora.shrimpl.ui.TestApps
 import java.io.File
 import java.io.IOException
@@ -55,15 +59,20 @@ import org.robolectric.Shadows.shadowOf
 @Category(BothStores::class)
 class PluginsTest {
     companion object {
-        var signer: String? = "aa"
+        var signer: String? = key("aa")
+
+        var unreadable = false
+
+        /** A certificate's SHA-256 that is one pair of digits over and over. */
+        fun key(pair: String) = pair.repeat(32)
 
         /** What the plugin does with its work. */
         var work: suspend (SiteJob) -> Unit = {}
     }
 
     class TestPlugin : PluginService() {
-        override val siteOpener = object : SiteOpener {
-            override suspend fun info() = OpenerInfo(makesApps = true, settings = emptySet(), signer = signer)
+        override val maker = object : AppMaker {
+            override suspend fun info() = MakerInfo(emptySet(), version = 1, signer = signer.takeIf { !unreadable }, keyUnreadable = unreadable)
             override suspend fun work(job: SiteJob) = Companion.work(job)
         }
 
@@ -77,7 +86,7 @@ class PluginsTest {
     private val service = Robolectric.setupService(TestPlugin::class.java)
     private val container = AppContainer(TestApps.app)
     private val backends = container.backends
-    private val sites = Offered("open-sites", 1, needed = true)
+    private val sites = Offered("make-apps", 1, needed = true)
     private val more = Offered("menu-item", 1, needed = false)
     private val first = PluginManifest(ComponentName("org.example", "Service"), "Example", "1", setOf("aa".repeat(32)), api = 1, abilities = listOf(sites), uid = 1)
     private var device = listOf(first)
@@ -97,7 +106,8 @@ class PluginsTest {
 
     @After
     fun tearDown() {
-        signer = "aa"
+        signer = key("aa")
+        unreadable = false
         work = {}
     }
 
@@ -176,11 +186,11 @@ class PluginsTest {
         runBlocking { plugins.allow(first) }
         // Nothing can be written over a folder that holds something.
         val inTheWay = File(TestApps.app.noBackupFilesDir, "plugins.json.new").apply { resolve("x").mkdirs() }
-        signer = "bb"
+        signer = key("bb")
         device = listOf(first.copy(updatedAt = 1), first.copy(service = ComponentName("org.other", "Service")))
         refresh()
         assertEquals(listOf(PluginState.ALLOWED, PluginState.NEW) to listOf("org.example"), state())
-        assertEquals("BB", backends.plugins.single().key?.fingerprint())
+        assertEquals(fingerprintOf(key("bb")), backends.plugins.single().key?.fingerprint())
         assertThrows(IOException::class.java) { runBlocking { plugins.allow(device.last()) } }
         assertThrows(IOException::class.java) { runBlocking { plugins.disallow("org.example") } }
         assertEquals(listOf(PluginState.ALLOWED, PluginState.NEW) to listOf("org.example"), state())
@@ -250,13 +260,27 @@ class PluginsTest {
         calls = 0
         refresh()
         assertEquals(0 to 0, calls to newKeys)
-        signer = "cc"
+        signer = key("cc")
         device = listOf(first.copy(versionName = "2", updatedAt = 1, abilities = listOf(sites, more)))
         refresh()
         assertEquals(1, newKeys)
-        runBlocking { plugins.settings("org.example").press("dd") }
+        runBlocking { plugins.settings("org.example").press(key("dd")) }
         assertEquals("a key that its page gave it", 2, newKeys)
-        assertEquals("DD", backends.plugins.single().key?.fingerprint())
+        assertEquals(fingerprintOf(key("dd")), backends.plugins.single().key?.fingerprint())
+    }
+
+    /** R5.4: a key that can't be read isn't a missing one, so no app needs Fix for it. */
+    @Test
+    fun aDamagedKeyIsNoMissingKey() {
+        runBlocking { plugins.allow(first) }
+        fun key() = backends.plugins.single().key?.check()
+        assertEquals(SigningKeyCheck.Read(fingerprintOf(key("aa"))), key())
+        unreadable = true
+        runBlocking { plugins.settings("org.example").press(key("aa")) }
+        assertEquals(SigningKeyCheck.Unknown to 1, key() to newKeys)
+        unreadable = false
+        runBlocking { plugins.settings("org.example").press(key("aa")) }
+        assertEquals("the copy was imported", SigningKeyCheck.Read(fingerprintOf(key("aa"))) to 2, key() to newKeys)
     }
 
     /** The same version again is another app: what it knew, its key above all, is gone. So it is once the user clears its storage. */
@@ -275,7 +299,7 @@ class PluginsTest {
         assertEquals("it is asked each time", 0, calls)
 
         plugins.start(TestApps.app)
-        signer = "bb"
+        signer = key("bb")
         TestApps.app.sendBroadcast(Intent(Intent.ACTION_PACKAGE_DATA_CLEARED, Uri.parse("package:org.example")))
         shadowOf(Looper.getMainLooper()).idle()
         runBlocking { withTimeout(10.seconds) { while (newKeys < 2) delay(10) } }
@@ -286,7 +310,7 @@ class PluginsTest {
     fun askingForMoreWaitsForTheUser() {
         val allowed = AllowedPlugin("org.example", "aa".repeat(32), "Example", askedAt = 0, emptySet())
         assertEquals(PluginState.ASKS_FOR_MORE, PluginState.of(first, allowed) { true })
-        assertEquals("what Shrimpl doesn't know isn't asked for", PluginState.ALLOWED, PluginState.of(first.copy(abilities = listOf(sites, more)), allowed.copy(abilities = setOf("open-sites"))) { true })
+        assertEquals("what Shrimpl doesn't know isn't asked for", PluginState.ALLOWED, PluginState.of(first.copy(abilities = listOf(sites, more)), allowed.copy(abilities = setOf("make-apps"))) { true })
         assertEquals("the key comes first", PluginState.OTHER_KEY, PluginState.of(first.copy(api = 2), allowed) { false })
         assertEquals(listOf(PluginState.ALLOWED), PluginState.entries.filter { it.isUsed })
     }
@@ -322,7 +346,7 @@ class PluginsTest {
     @Test
     fun siteNamesEndWithThePermission() {
         val store = AllowedPlugins(TestApps.app)
-        fun allow(name: String) = store.save(AllowedPlugin(name, "aa", name, askedAt = 0, setOf("open-sites")))
+        fun allow(name: String) = store.save(AllowedPlugin(name, "aa", name, askedAt = 0, setOf("make-apps")))
         allow("a")
         allow("b")
         val name = store.siteName("a", "mail")
@@ -382,7 +406,7 @@ class PluginsTest {
     @Test
     fun aFoundAppIsThePluginsThatSignedIt() {
         TestApps.save()
-        TestApps.installApk(TestApps.example.profile, number = 3)
+        TestApps.installApk(TestApps.example.profile, number = 3, signer = SigningInfo().also { shadowOf(it).setSignatures(arrayOf(Signature(byteArrayOf(1, 2, 3)))) })
         fun found() = requireNotNull(container.recovery.recover("example")).record
         assertTrue(found().unverified)
         signer = found().signerFingerprint.replace(":", "").lowercase()

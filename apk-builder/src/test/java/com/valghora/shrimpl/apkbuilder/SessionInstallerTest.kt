@@ -124,7 +124,7 @@ class SessionInstallerTest {
     fun aPluginOpensNoQuestionItself() {
         val session = SessionInstaller(app, opensQuestions = false)
         packages.setCanRequestPackageInstalls(false)
-        assertFalse(session.needsUnknownSources())
+        assertTrue("it is known before an uninstall (R11.7)", session.needsUnknownSources())
         val asked = InstallStatusReceiver.register("$PACKAGE asks", WORK, opens = false)
         askUser(asked.id)
         assertEquals(WORK, session.questions.value.single().work)

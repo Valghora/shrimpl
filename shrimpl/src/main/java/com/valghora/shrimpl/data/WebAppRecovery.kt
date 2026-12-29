@@ -68,7 +68,7 @@ class WebAppRecovery(
 
     /**
      * Gives the apps in the list whose backend isn't there to the one that has taken its place (R17.10): the included one that does
-     * the same, the plugin of that name, which the user has allowed with another key since, or whatever signs with the key that signed them.
+     * the same, the plugin of that name, which the user has allowed with another key since, or whatever has shown that it signs with the key that signed them.
      */
     suspend fun adopt() = withContext(Dispatchers.IO) {
         store.records.value.filter { !backends.has(it.backend) }.forEach { record ->
@@ -95,7 +95,7 @@ class WebAppRecovery(
 
     /** [record], just read, as the app of the backend that signs like it, or for one of another key, of the one that would build it again. */
     private fun owned(record: WebAppRecord): WebAppRecord {
-        val owner = backends.signing(record.signerFingerprint)
+        val owner = backends.signing(record.signerFingerprint, settles = true)
         return record.copy(unverified = owner == null, backend = (owner ?: backends.builder)?.ref ?: record.backend)
     }
 

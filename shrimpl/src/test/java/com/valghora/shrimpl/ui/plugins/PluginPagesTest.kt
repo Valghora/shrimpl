@@ -18,7 +18,7 @@ import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.BothStores
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.plugin.Offered
-import com.valghora.shrimpl.plugin.OpenerInfo
+import com.valghora.shrimpl.plugin.MakerInfo
 import com.valghora.shrimpl.plugin.PluginClient
 import com.valghora.shrimpl.plugin.PluginError
 import com.valghora.shrimpl.plugin.PluginException
@@ -31,7 +31,7 @@ import com.valghora.shrimpl.plugin.Section
 import com.valghora.shrimpl.plugin.SettingKind
 import com.valghora.shrimpl.plugin.SettingResult
 import com.valghora.shrimpl.plugin.SiteJob
-import com.valghora.shrimpl.plugin.SiteOpener
+import com.valghora.shrimpl.plugin.AppMaker
 import com.valghora.shrimpl.plugins.IncludedPlugin
 import com.valghora.shrimpl.plugins.Plugins
 import com.valghora.shrimpl.ui.TestApps
@@ -83,8 +83,8 @@ class PluginPagesTest {
 
     class TestPlugin : PluginService() {
         override val settings = TestSettings()
-        override val siteOpener = object : SiteOpener {
-            override suspend fun info() = OpenerInfo(makesApps = true, settings = emptySet(), signer = "aa")
+        override val maker = object : AppMaker {
+            override suspend fun info() = MakerInfo(emptySet(), version = 1, signer = "aa".repeat(32))
             override suspend fun work(job: SiteJob) = Unit
         }
     }
@@ -92,7 +92,7 @@ class PluginPagesTest {
     private val service = Robolectric.setupService(TestPlugin::class.java)
     private val plugin = PluginManifest(
         ComponentName("org.example", "Service"), "Example", "1.2", setOf("7c419e02b65d18f3" + "00".repeat(22) + "a920"), api = 1,
-        abilities = listOf(Offered("open-sites", 1, needed = true)), uid = 1,
+        abilities = listOf(Offered("make-apps", 1, needed = true)), uid = 1,
     )
     private var device = listOf(plugin)
     private var answers = true

@@ -57,7 +57,7 @@ sealed interface SettingKind {
     /** Opens a page of the plugin's own; Shrimpl says whose it is. */
     data class Page(val opens: PendingIntent) : SettingKind
 
-    /** A card at the top of the page with the title as its text, for what needs the user's attention. Its button [label] selects the row [selects]. */
+    /** A card at the top of the page with the title as its text, for what needs the user's attention. Its button [label] selects the row [selects], a button, a file or a page. */
     data class Card(val label: String? = null, val selects: String? = null) : SettingKind
 
     companion object {
@@ -89,6 +89,7 @@ sealed interface SettingResult {
 /**
  * The settings of a plugin. Shrimpl reads [list] again after each change. Passwords and files go straight through Shrimpl, which keeps
  * neither. None of these is called on the main thread.
+ * Each row needs a key of its own and a title, and a choice one of its values; otherwise the call fails and says which row it is.
  */
 interface PluginSettings {
     suspend fun list(): List<PluginSetting>

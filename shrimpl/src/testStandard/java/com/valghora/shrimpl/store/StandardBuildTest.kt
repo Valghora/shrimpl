@@ -111,7 +111,7 @@ class StandardBuildTest {
     @Test
     fun theBuilderAppIsNotNeeded() {
         val service = ComponentName("com.valghora.shrimpl.plugin.apk", "Service")
-        val its = PluginManifest(service, "APK builder", "1.0.0", setOf("aa"), api = 1, abilities = listOf(Offered("open-sites", 1, needed = true)), uid = 1)
+        val its = PluginManifest(service, "APK builder", "1.0.0", setOf("aa"), api = 1, abilities = listOf(Offered("make-apps", 1, needed = true)), uid = 1)
         val backends = app.container.backends
         val plugins = Plugins(app, backends, CoroutineScope(Dispatchers.Default), {}, { _, _ -> error("it is called") }, { listOf(its) }, { _, _, _ -> true })
         runBlocking {

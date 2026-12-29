@@ -3,6 +3,7 @@ package com.valghora.shrimpl.plugin
 import android.app.PendingIntent
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -24,7 +25,6 @@ internal const val PROGRESS = "progress"
 internal const val CANCEL = "cancel"
 internal const val UNFINISHED = "unfinished"
 internal const val ACKNOWLEDGE = "acknowledge"
-internal const val OPEN = "open"
 internal const val SETTINGS = "settings"
 internal const val SET = "set"
 internal const val PRESS = "press"
@@ -93,11 +93,32 @@ internal fun json(vararg values: Pair<String, Any?>) = JSONObject().apply { valu
 
 internal fun JSONObject.text(name: String): String? = opt(name) as? String
 
-/** [text] as Shrimpl shows a plugin's words: plain, on one line, of a bounded length, and in the order it was written. */
-internal fun shown(text: String) = text.filter { it !in REORDERING }.map { if (it.isISOControl()) ' ' else it }.joinToString("").trim().take(PluginApi.MAX_TEXT)
+/**
+ * [text] as Shrimpl shows a plugin's words: plain, on one line, of a bounded length, and in the order it was written. Characters that can't be seen are left
+ * out, also those that turn around the text after them, but for the two joiners that some scripts and emoji need.
+ */
+internal fun shown(text: String): String = buildString {
+    text.codePoints().forEach { char ->
+        when (Character.getType(char).toByte()) {
+            Character.CONTROL, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR -> append(' ')
+            Character.FORMAT -> if (char == NON_JOINER || char == JOINER) appendCodePoint(char)
+            else -> appendCodePoint(char)
+        }
+    }
+}.trim().take(PluginApi.MAX_TEXT)
 
-/** Characters that turn around the text after them, also Shrimpl's own, so that a name could read as another one. */
-private const val REORDERING = "\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069"
+/** The name [label] of the app [packageName] as [shown], short enough for a title; its package when nothing of it can be seen. */
+internal fun shownName(label: String, packageName: String): String {
+    val name = shown(label)
+    if (name.codePoints().allMatch { it in BLANK || Character.isWhitespace(it) || Character.getType(it).toByte() == Character.FORMAT }) return packageName
+    return if (name.length <= PluginApi.MAX_NAME) name else name.take(PluginApi.MAX_NAME).trimEnd { it.isHighSurrogate() || it.isWhitespace() } + "\u2026"
+}
+
+private const val NON_JOINER = 0x200C
+private const val JOINER = 0x200D
+
+/** Letters and symbols without a shape: the Hangul fillers and the empty Braille cell. */
+private val BLANK = setOf(0x115F, 0x1160, 0x3164, 0xFFA0, 0x2800)
 
 internal fun JSONArray.texts() = List(length()) { opt(it) }.filterIsInstance<String>()
 
@@ -118,7 +139,7 @@ internal fun writeWork(id: String, sites: List<Site>, out: OutputStream) = ZipOu
     val list = sites.map {
         json(
             "id" to it.id, "action" to it.action.key, "name" to it.name, "address" to it.address, "settings" to JSONObject(it.settings.json()),
-            "package" to it.app?.packageName, "version" to it.app?.version,
+            "package" to it.app.packageName, "version" to it.app.version,
         )
     }
     file(WORK, json("id" to id, "sites" to JSONArray(list)).toString().toByteArray())
@@ -178,7 +199,7 @@ private fun site(site: JSONObject, files: Map<String, ByteArray>): Site {
         name = site.getString("name"),
         address = site.getString("address"),
         settings = SiteSettings(site.optJSONObject("settings") ?: JSONObject()),
-        app = site.text("package")?.let { SiteApp(it, site.getInt("version")) },
+        app = SiteApp(site.getString("package"), site.getInt("version")),
         icon = if (background != null && foreground != null && monochrome != null && notification != null) SiteIcon(background, foreground, monochrome, notification) else null,
         files = files.filterKeys { it.startsWith("$FILES/") }.mapKeys { it.key.removePrefix("$FILES/") },
     )
@@ -192,7 +213,7 @@ data class SiteProgress(val id: String, val step: SiteStep, val result: SiteResu
 internal fun SiteProgress.json() = json("id" to id, "step" to step.key).also { json ->
     when (val result = result) {
         null -> Unit
-        is SiteResult.Done -> json.put("result", "done").put("madeWith", result.madeWith).apply { result.signer?.let { put("signer", it) } }
+        is SiteResult.Done -> json.put("result", "done").putOpt("madeWith", result.madeWith)
         SiteResult.Cancelled -> json.put("result", "cancelled")
         SiteResult.NeedsPermission -> json.put("result", "needs-permission")
         SiteResult.Interrupted -> json.put("result", "interrupted")
@@ -206,7 +227,7 @@ internal fun siteProgress(json: JSONObject) = SiteProgress(
     SiteStep.of(json.text("step")),
     when (json.text("result")) {
         null -> null
-        "done" -> SiteResult.Done(json.text("signer"), json.optInt("madeWith"))
+        "done" -> SiteResult.Done(if (json.has("madeWith")) json.getInt("madeWith") else null)
         "cancelled" -> SiteResult.Cancelled
         "needs-permission" -> SiteResult.NeedsPermission
         "failed" -> SiteResult.Failed(shown(json.text("why").orEmpty()), json.optBoolean("otherKey"))
@@ -214,24 +235,29 @@ internal fun siteProgress(json: JSONObject) = SiteProgress(
     },
 )
 
-internal fun OpenerInfo.json() = json(
-    "makesApps" to makesApps, "settings" to JSONArray(settings.map { it.key }), "localNetwork" to localNetwork, "version" to version, "asks" to asks,
-    "signer" to signer, "keyCopied" to keyCopied,
+internal fun PluginInfo.json() = json(Ability.MAKE_APPS.key to maker?.json())
+
+internal fun pluginInfo(json: JSONObject) = PluginInfo(json.optJSONObject(Ability.MAKE_APPS.key)?.let(::makerInfo))
+
+internal fun MakerInfo.json() = json(
+    "settings" to JSONArray(settings.map { it.key }), "version" to version, "signer" to signer, "keyCopied" to keyCopied, "keyUnreadable" to keyUnreadable,
+    "localNetwork" to localNetwork, "asks" to asks,
 )
 
-internal fun openerInfo(json: JSONObject) = OpenerInfo(
-    makesApps = json.getBoolean("makesApps"),
+internal fun makerInfo(json: JSONObject) = MakerInfo(
     settings = json.optJSONArray("settings")?.texts().orEmpty().mapNotNullTo(mutableSetOf()) { key -> SiteSetting.entries.firstOrNull { it.key == key } },
-    localNetwork = json.optBoolean("localNetwork", true),
-    version = json.optInt("version"),
-    asks = json.optBoolean("asks", true),
+    version = json.getInt("version"),
     signer = json.text("signer"),
     keyCopied = json.optBoolean("keyCopied", true),
+    keyUnreadable = json.optBoolean("keyUnreadable"),
+    localNetwork = json.optBoolean("localNetwork", true),
+    asks = json.optBoolean("asks", true),
 )
 
 // ----- Settings -----
 
 internal fun settingsMessage(list: List<PluginSetting>): Message {
+    checkRows(list)
     val intents = mutableMapOf<String, PendingIntent>()
     val rows = list.map { setting ->
         json(
@@ -254,25 +280,58 @@ internal fun settingsMessage(list: List<PluginSetting>): Message {
     return Message(json("settings" to JSONArray(rows)), intents = intents)
 }
 
+/** Throws for a row that Shrimpl couldn't show, with a text for the plugin's author, who meets it in the first test. */
+private fun checkRows(list: List<PluginSetting>) {
+    val keys = mutableSetOf<String>()
+    list.forEach { row ->
+        fun check(right: Boolean, what: String) = require(right) { "The setting \"${row.key}\" $what." }
+        check(row.key.isNotBlank(), "(\"${row.title}\") has no key")
+        check(keys.add(row.key), "is there twice: each needs a key of its own")
+        check(row.title.isNotBlank(), "has no title")
+        when (val kind = row.kind) {
+            is SettingKind.Choice -> check(kind.options.any { it.first == kind.value }, "has the value \"${kind.value}\", which isn't one of its options")
+            is SettingKind.Card -> {
+                check((kind.label == null) == (kind.selects == null), "needs both a label and what it selects, or neither")
+                val selected = list.firstOrNull { it.key == kind.selects }?.kind
+                check(
+                    kind.selects == null || selected is SettingKind.Button || selected is SettingKind.SaveFile || selected is SettingKind.OpenFile || selected is SettingKind.Page,
+                    "selects \"${kind.selects}\", which is no button, file or page on it",
+                )
+            }
+            else -> Unit
+        }
+    }
+}
+
+/** The rows in [message]. One that can't be read is left out, and the log says which. */
 internal fun settings(message: Message): List<PluginSetting> = reading {
     message.json.getJSONArray("settings").objects().take(MAX_SETTINGS).mapNotNull { row ->
-        val key = row.getString("key")
-        val kind = when (row.text("kind")) {
-            "switch" -> SettingKind.Switch(row.getBoolean("on"))
-            "choice" -> SettingKind.Choice(row.getString("value"), row.getJSONArray("options").objects().map { it.getString("value") to shown(it.getString("name")) })
-            "note" -> SettingKind.Note(row.text("copy"), row.text("copyLabel")?.let(::shown))
-            "button" -> SettingKind.Button(shown(row.getString("label")), row.optJSONObject("question")?.let(::question))
-            "save-file" -> SettingKind.SaveFile(shown(row.getString("fileName")), row.text("type") ?: SettingKind.ANY_FILE, row.optJSONObject("password")?.let(::password))
-            "open-file" -> SettingKind.OpenFile(row.getJSONArray("types").texts(), row.optJSONObject("password")?.let(::password))
-            "page" -> message.intents[key]?.let(SettingKind::Page)
-            "card" -> SettingKind.Card(row.text("label")?.let(::shown), row.text("selects"))
-            else -> null
-        } ?: return@mapNotNull null
-        val section = row.optJSONObject("section")?.let { its ->
-            Section(shown(its.getString("title")), SectionIcon.entries.firstOrNull { it.key == its.text("icon") } ?: SectionIcon.GENERAL)
+        try {
+            setting(row, message.intents)
+        } catch (e: JSONException) {
+            Log.w(PluginApi.TAG, "The setting \"${row.text("key")}\" is left out: ${e.message}")
+            null
         }
-        PluginSetting(key, shown(row.getString("title")), kind, row.text("detail")?.let(::shown), section, row.optBoolean("enabled", true))
     }.distinctBy { it.key }
+}
+
+private fun setting(row: JSONObject, intents: Map<String, PendingIntent>): PluginSetting? {
+    val key = row.getString("key")
+    val kind = when (row.text("kind")) {
+        "switch" -> SettingKind.Switch(row.getBoolean("on"))
+        "choice" -> SettingKind.Choice(row.getString("value"), row.getJSONArray("options").objects().map { it.getString("value") to shown(it.getString("name")) })
+        "note" -> SettingKind.Note(row.text("copy"), row.text("copyLabel")?.let(::shown))
+        "button" -> SettingKind.Button(shown(row.getString("label")), row.optJSONObject("question")?.let(::question))
+        "save-file" -> SettingKind.SaveFile(shown(row.getString("fileName")), row.text("type") ?: SettingKind.ANY_FILE, row.optJSONObject("password")?.let(::password))
+        "open-file" -> SettingKind.OpenFile(row.getJSONArray("types").texts(), row.optJSONObject("password")?.let(::password))
+        "page" -> intents[key]?.let(SettingKind::Page)
+        "card" -> SettingKind.Card(row.text("label")?.let(::shown), row.text("selects"))
+        else -> null
+    } ?: return null
+    val section = row.optJSONObject("section")?.let { its ->
+        Section(shown(its.getString("title")), SectionIcon.entries.firstOrNull { it.key == its.text("icon") } ?: SectionIcon.GENERAL)
+    }
+    return PluginSetting(key, shown(row.getString("title")), kind, row.text("detail")?.let(::shown), section, row.optBoolean("enabled", true))
 }
 
 private fun Question.json() = json("title" to title, "text" to text, "action" to action)

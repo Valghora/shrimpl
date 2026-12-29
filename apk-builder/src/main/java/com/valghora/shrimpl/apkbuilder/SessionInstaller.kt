@@ -48,7 +48,7 @@ class SessionInstaller(
     override suspend fun availability() = Availability.AVAILABLE
 
     /** Never without a window to explain it in: Android's own question then says what is missing, and leads to its setting. */
-    override fun needsUnknownSources() = opensQuestions && !context.packageManager.canRequestPackageInstalls()
+    override fun needsUnknownSources() = !context.packageManager.canRequestPackageInstalls()
 
     /** Where an install ends whose waiter is gone ([install]). */
     private val leftBehind = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -70,7 +70,8 @@ class SessionInstaller(
      * goes on without its waiter, whose screen is gone then: Cancel comes through [cancel] (R11.13).
      */
     override suspend fun install(apk: File, work: String?, onSession: suspend (Int) -> Unit): InstallResult {
-        if (needsUnknownSources()) return InstallResult.NeedsUnknownSources
+        // Without its own explanation, Android's question asks for the permission too.
+        if (opensQuestions && needsUnknownSources()) return InstallResult.NeedsUnknownSources
         val installer = sessions
         var sessionId = NO_SESSION
         try {

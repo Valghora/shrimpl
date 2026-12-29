@@ -68,12 +68,12 @@ internal fun StopDialog(plugin: InstalledPlugin, onStop: () -> Unit, onDismiss: 
 
 /** What a plugin with the [ability] can do and gets, for the question whether to allow it. */
 private fun doing(ability: String): Int? = when (ability) {
-    Ability.OPEN_SITES.key -> R.string.plugin_allow_sites
+    Ability.MAKE_APPS.key -> R.string.plugin_allow_sites
     else -> null
 }
 
 /** The same in a few words, for the plugin's page. */
-internal fun purpose(plugin: InstalledPlugin): Int? = R.string.plugin_makes_apps.takeIf { plugin.manifest.has(Ability.OPEN_SITES) }
+internal fun purpose(plugin: InstalledPlugin): Int? = R.string.plugin_makes_apps.takeIf { plugin.manifest.has(Ability.MAKE_APPS) }
 
 /** What the state of [plugin] is called in a row. */
 internal fun stateText(plugin: InstalledPlugin): Int = when (plugin.state) {

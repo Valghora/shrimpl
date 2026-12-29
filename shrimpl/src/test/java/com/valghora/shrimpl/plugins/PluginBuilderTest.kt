@@ -24,19 +24,20 @@ import com.valghora.shrimpl.core.backend.RemoveResult
 import com.valghora.shrimpl.core.backend.SavedApp
 import com.valghora.shrimpl.core.backend.SavedBuild
 import com.valghora.shrimpl.core.backend.WorkObserver
+import com.valghora.shrimpl.core.backend.fingerprintOf
 import com.valghora.shrimpl.core.icons.IconSet
 import com.valghora.shrimpl.core.profile.SiteSettingsJson
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
+import com.valghora.shrimpl.plugin.AppMaker
 import com.valghora.shrimpl.plugin.IShrimplPlugin
-import com.valghora.shrimpl.plugin.OpenerInfo
+import com.valghora.shrimpl.plugin.MakerInfo
 import com.valghora.shrimpl.plugin.PluginClient
 import com.valghora.shrimpl.plugin.PluginService
 import com.valghora.shrimpl.plugin.Site
 import com.valghora.shrimpl.plugin.SiteAction
 import com.valghora.shrimpl.plugin.SiteApp
 import com.valghora.shrimpl.plugin.SiteJob
-import com.valghora.shrimpl.plugin.SiteOpener
 import com.valghora.shrimpl.plugin.SiteResult
 import com.valghora.shrimpl.plugin.SiteSetting
 import com.valghora.shrimpl.plugin.SiteSettings
@@ -81,12 +82,19 @@ class PluginBuilderTest {
     companion object {
         /** What the plugin does with its work. */
         var work: suspend (SiteJob) -> Unit = {}
+
+        val certificate = byteArrayOf(1, 2, 3)
+
+        /** The certificate it says it signs with. */
+        var signer = sha256(certificate)
+
+        fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).toHexString()
     }
 
     class TestPlugin : PluginService() {
-        override val siteOpener = object : SiteOpener {
-            override suspend fun info() = OpenerInfo(makesApps = true, settings = setOf(SiteSetting.CAMERA), version = 7)
-            override suspend fun prepare() = OpenerInfo(makesApps = true, settings = setOf(SiteSetting.CAMERA), version = 7, signer = "ab".repeat(32))
+        override val maker = object : AppMaker {
+            override suspend fun info() = MakerInfo(setOf(SiteSetting.CAMERA), version = 7, signer = null)
+            override suspend fun prepare() = MakerInfo(setOf(SiteSetting.CAMERA), version = 7, signer = signer)
             override suspend fun work(job: SiteJob) = Companion.work(job)
         }
     }
@@ -98,8 +106,8 @@ class PluginBuilderTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val service = Robolectric.setupService(TestPlugin::class.java)
     private val record = TestApps.example
-    private val certificate = byteArrayOf(1, 2, 3)
-    private val said = mutableListOf<AllowedPlugin.Opener>()
+    private val said = mutableListOf<AllowedPlugin.Maker>()
+    private val proved = mutableListOf<String>()
 
     /** The calls that find the plugin's process gone from now on. */
     private val gone = AtomicInteger()
@@ -112,11 +120,11 @@ class PluginBuilderTest {
         }
     }
 
-    private fun builder(packageName: String = app.packageName, patience: Duration = 30.seconds): PluginBuilder {
-        val opener = AllowedPlugin.Opener(makesApps = true, settings = setOf("camera"), localNetwork = false, version = 7, asks = true, signer = null, keyCopied = true)
+    private fun builder(packageName: String = app.packageName, patience: Duration = 30.seconds, signer: String? = null, proven: Boolean = false): PluginBuilder {
+        val maker = AllowedPlugin.Maker(setOf("camera"), version = 7, signer = signer, keyCopied = true, keyUnreadable = false, localNetwork = false, asks = true)
         val link = PluginLink { connections.incrementAndGet().let { PluginClient(connection()) } }
-        val its = AllowedPlugin(packageName, "cc", "Builder", askedAt = 0, setOf("open-sites"), opener)
-        return PluginBuilder(app, its.ref, { its }, link, { "site-$it" }, said::add, {}, scope, patience)
+        val its = AllowedPlugin(packageName, "cc", "Builder", askedAt = 0, setOf("make-apps"), maker, provenSigner = signer.takeIf { proven })
+        return PluginBuilder(app, its.ref, { said.lastOrNull()?.let { its.copy(maker = it) } ?: its }, link, { "site-$it" }, said::add, proved::add, {}, scope, patience)
     }
 
     private val plugin = builder()
@@ -128,6 +136,7 @@ class PluginBuilderTest {
     fun tearDown() {
         scope.cancel()
         work = {}
+        signer = sha256(certificate)
         release.complete(Unit)
     }
 
@@ -178,8 +187,8 @@ class PluginBuilderTest {
         val got = CompletableDeferred<SiteJob>()
         work = { job ->
             got.complete(job)
-            install(requireNotNull(job.sites[0].app).version)
-            job.ended(job.sites[0], SiteResult.Done(signer = "what it says", madeWith = 8))
+            install(job.sites[0].app.version)
+            job.ended(job.sites[0], SiteResult.Done(madeWith = 8))
         }
         val controller = BuildController(container, scope)
         val sign = IconRecord.glyph("""<svg viewBox="0 0 24 24"><path d="M2 2h20v20H2z"/></svg>""".toByteArray(), "Test")
@@ -192,20 +201,19 @@ class PluginBuilderTest {
             Thread.sleep(10)
         }
         val site = soon { got.await() }.sites[0]
-        assertEquals(listOf("site-example", SiteAction.MAKE, "Example", "https://example.example/", record.packageName), listOf(site.id, site.action, site.name, site.address, site.app?.packageName))
+        assertEquals(listOf("site-example", SiteAction.MAKE, "Example", "https://example.example/", record.packageName), listOf(site.id, site.action, site.name, site.address, site.app.packageName))
         assertEquals(record.profile, SiteSettingsJson.decode(site.settings.json(), site.name, "example", site.address))
         assertTrue("${site.files.keys}", "icons.json" in site.files)
         val listed = requireNotNull(container.store.get("example"))
-        val device = MessageDigest.getInstance("SHA-256").digest(certificate).joinToString(":") { "%02X".format(it) }
-        assertEquals(listOf(plugin.ref, 8, device), listOf(listed.backend, listed.templateVersion, listed.signerFingerprint))
-        assertEquals("ab".repeat(32), said.last().signer)
+        assertEquals(listOf(plugin.ref, 8, fingerprintOf(signer)), listOf(listed.backend, listed.templateVersion, listed.signerFingerprint))
+        assertEquals(listOf(signer), proved)
     }
 
     /** What the user chose waits in the build sheet, which a plugin that can't be reached is a reason to say. */
     @Test
     fun aBuildWithoutItsPluginSaysWhatIsKept() {
         gone.set(Int.MAX_VALUE)
-        val why = app.getString(R.string.plugin_gone, "Builder")
+        val why = app.getString(R.string.plugin_ended, "Builder")
         assertEquals(AppResult.Failed(app.getString(R.string.build_choices_saved, why)), run().end)
     }
 
@@ -295,6 +303,54 @@ class PluginBuilderTest {
         assertEquals(2, connections.get())
         gone.set(100)
         assertTrue("it is gone for good", run(Heard(number = 6)).end is AppResult.Failed)
+    }
+
+    /** R17.3: all apps of a plugin have the key it names; one with another would need Fix at once, and after each Fix again. */
+    @Test
+    fun anAppWithAnotherKeyThanNamedFails() {
+        signer = "ab".repeat(32)
+        said += AllowedPlugin.Maker(emptySet(), version = 7, signer = signer, keyCopied = true, keyUnreadable = false, localNetwork = false, asks = true)
+        work = { job ->
+            install(5)
+            job.ended(job.sites[0], SiteResult.Done())
+        }
+        assertEquals(AppResult.Failed(app.getString(R.string.plugin_wrong_key, "Builder")), run().end)
+        assertEquals(emptyList<String>(), proved)
+        signer = sha256(certificate)
+        said += said.last().copy(signer = signer)
+        assertEquals("without a version of its own it has the plugin's", AppResult.Installed(7, fingerprintOf(signer)), run().end)
+        assertEquals(listOf(signer), proved)
+    }
+
+    /** R17.10: anybody can read a certificate from an app and name it, so apps go over only to a plugin that has shown that it is its own. */
+    @Test
+    fun namingACertificateIsntHavingIt() {
+        val backends = AppContainer(app).backends
+        val its = fingerprintOf(signer)
+        val claims = builder("org.claims", signer = signer)
+        backends.plug(listOf(claims))
+        assertEquals("for an app that is new here nothing speaks against it", null to claims, backends.signing(its) to backends.signing(its, settles = true))
+        backends.plug(listOf(claims, builder("org.too", signer = signer)))
+        assertNull(backends.signing(its, settles = true))
+        val proven = builder("org.proven", signer = signer, proven = true)
+        backends.plug(listOf(claims, proven))
+        assertEquals(proven, backends.signing(its))
+    }
+
+    /** R17.4: Android doesn't say what a plugin's question opens, so each step opens one by itself, and the user any other. */
+    @Test
+    fun onlyTheFirstQuestionOfAStepOpensByItself() {
+        work = { job ->
+            job.step(job.sites[0], SiteStep.INSTALLING)
+            repeat(3) {
+                job.ask(job.sites[0], PendingIntent.getActivity(service, it, Intent("ask $it").setPackage(service.packageName), PendingIntent.FLAG_IMMUTABLE))
+                delay(700)
+            }
+            job.ended(job.sites[0], SiteResult.Cancelled)
+        }
+        run()
+        assertEquals("ask 0", shadowOf(app).nextStartedActivity?.action)
+        assertNull(shadowOf(app).nextStartedActivity)
     }
 
     /** R11.7: the old copy goes first, which is said once it is gone, also when the build fails then. */

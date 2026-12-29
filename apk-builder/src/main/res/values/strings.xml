@@ -17,6 +17,7 @@
     <string name="restore_replace_title">Replace the signing key?</string>
     <string name="restore_replace_text">Your apps were signed with the current key. After replacing it they can\'t be updated until they are uninstalled and created again.</string>
     <string name="restore_replace_unreadable">The current key can\'t be read, so it can\'t update any app. After replacing it, only apps signed with the imported key can be updated.</string>
+    <string name="signing_import_again">The signing key wasn\'t replaced. Import it again.</string>
     <string name="signing_saved">Signing key saved</string>
     <string name="signing_restored">Signing key restored</string>
     <string name="signing_replaced">Signing key restored. Select Fix for apps signed with the old one.</string>

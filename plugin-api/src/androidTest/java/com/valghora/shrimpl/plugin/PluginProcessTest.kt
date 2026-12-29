@@ -20,8 +20,8 @@ import kotlin.time.Duration.Companion.seconds
 
 /** The plugin of [PluginProcessTest], which does what each site's name says. */
 class ProcessPlugin : PluginService() {
-    override val siteOpener = object : SiteOpener {
-        override suspend fun info() = OpenerInfo(makesApps = false, settings = setOf(SiteSetting.CAMERA))
+    override val maker = object : AppMaker {
+        override suspend fun info() = MakerInfo(setOf(SiteSetting.CAMERA), version = 1, signer = null)
 
         override suspend fun work(job: SiteJob) = job.sites.forEach { site ->
             when (site.name) {
@@ -29,7 +29,7 @@ class ProcessPlugin : PluginService() {
                 "slow" -> delay(5.seconds)
             }
             // What arrived, so that the test can compare it.
-            job.ended(site, SiteResult.Done(signer = site.icon?.background?.size?.toString(), madeWith = Process.myPid()))
+            job.ended(site, SiteResult.Done(madeWith = site.icon?.background?.size))
         }
     }
 }
@@ -43,7 +43,7 @@ class PluginProcessTest {
     private val work = UUID.randomUUID().toString()
 
     private fun site(id: String, name: String, icon: SiteIcon? = null) =
-        Site(id, SiteAction.MAKE, name, "https://$id.example/", SiteSettings.of("""{"camera":true}"""), null, icon, emptyMap())
+        Site(id, SiteAction.MAKE, name, "https://$id.example/", SiteSettings.of("""{"camera":true}"""), SiteApp("app.$id", 1), icon, emptyMap())
 
     private suspend fun PluginClient.over(): Map<String, SiteResult?> = withTimeout(30.seconds) {
         while (true) {
@@ -58,8 +58,8 @@ class PluginProcessTest {
     fun itsManifestSaysWhatItCanDo() {
         val found = context.packageManager.queryIntentServices(Intent(PluginApi.ACTION).setPackage(context.packageName), PackageManager.ResolveInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
         val plugin = requireNotNull(PluginManifest.read(context, found.single().serviceInfo))
-        assertEquals(listOf(service, "Test plugin", 1, false, true), with(plugin) { listOf(service, name, api, isTooNew, has(Ability.OPEN_SITES)) })
-        assertEquals(listOf(Offered("open-sites", 1, true), Offered("something-else", 3, false)), plugin.abilities)
+        assertEquals(listOf(service, "Test plugin", 1, false, true), with(plugin) { listOf(service, name, api, isTooNew, has(Ability.MAKE_APPS)) })
+        assertEquals(listOf(Offered("make-apps", 1, true), Offered("something-else", 3, false)), plugin.abilities)
         // The certificate as a plugin's own check has it.
         assertTrue(context.packageManager.hasSigningCertificate(context.packageName, plugin.certificates.single().hexToByteArray(), PackageManager.CERT_INPUT_SHA256))
     }
@@ -70,9 +70,7 @@ class PluginProcessTest {
         val icon = ByteArray(100_000).let { SiteIcon(it, it, it, it) }
         PluginClient.connect(context, service).use { plugin ->
             plugin.start(work, List(50) { site("s$it", "fine", icon) })
-            val results = plugin.over().values.map { it as SiteResult.Done }
-            assertEquals(List(50) { "100000" }, results.map { it.signer })
-            assertTrue(results.none { it.madeWith == Process.myPid() })
+            assertEquals(List(50) { 100_000 }, plugin.over().values.map { (it as SiteResult.Done).madeWith })
             plugin.acknowledge(work)
         }
     }

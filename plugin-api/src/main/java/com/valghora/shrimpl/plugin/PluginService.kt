@@ -15,12 +15,12 @@ import org.json.JSONArray
 
 /**
  * The service Shrimpl talks to, for a plugin app to extend, and all there is between the two (docs/SHRIMPL_SPEC.md R17.1). An author says what the plugin can do with
- * [siteOpener] and [settings], and lists it in the XML that [PluginApi.META_DATA] names ([PluginManifest]). Who calls, sizes,
+ * [maker] and [settings], and lists it in the XML that [PluginApi.META_DATA] names ([PluginManifest]). Who calls, sizes,
  * versions, and keeping what became of the work until Shrimpl has heard of it are taken care of here.
  */
 abstract class PluginService : Service() {
-    /** For a plugin with [Ability.OPEN_SITES]. The same object each time. */
-    open val siteOpener: SiteOpener? get() = null
+    /** For a plugin with [Ability.MAKE_APPS]. The same object each time. */
+    open val maker: AppMaker? get() = null
 
     /** What the plugin's page in Shrimpl has; null for none. */
     open val settings: PluginSettings? get() = null
@@ -51,18 +51,17 @@ abstract class PluginService : Service() {
     final override fun onBind(intent: Intent?): IBinder = binder
 
     private fun answer(method: String, message: Message, caller: String): Message = when (method) {
-        ABOUT -> Message(runBlocking { opener().info() }.json())
-        PREPARE -> Message(runBlocking { opener().prepare() }.json())
+        ABOUT -> Message(runBlocking { PluginInfo(maker?.info()) }.json())
+        PREPARE -> Message(runBlocking { maker().prepare() }.json())
         START -> message.file.use { file ->
             val (id, sites) = readWork(ParcelFileDescriptor.AutoCloseInputStream(file ?: throw PluginException(PluginError.BAD_REQUEST, "No work was sent.")))
-            jobs().start(id, sites, caller, opener())
+            jobs().start(id, sites, caller, maker())
             Message()
         }
         PROGRESS -> jobs().progress(caller, message.json.getString("id"))
         CANCEL -> Message().also { jobs().cancel(caller, message.json.getString("id")) }
         UNFINISHED -> Message(json("ids" to JSONArray(jobs().unfinished(caller))))
         ACKNOWLEDGE -> Message().also { jobs().acknowledge(caller, message.json.getString("id")) }
-        OPEN -> Message(intents = listOfNotNull(runBlocking { opener().open(message.json.getString("id")) }).associateBy { OPEN })
         SETTINGS -> settingsMessage(runBlocking { settings?.list().orEmpty() })
         SET -> change { it.set(message.json.getString("key"), message.json.getString("value")) }
         PRESS -> change { it.press(message.json.getString("key")) }
@@ -71,7 +70,7 @@ abstract class PluginService : Service() {
         else -> throw PluginException(PluginError.UNKNOWN_CALL, method)
     }
 
-    private fun opener() = siteOpener ?: throw PluginException(PluginError.UNKNOWN_CALL, "This plugin opens no sites.")
+    private fun maker() = maker ?: throw PluginException(PluginError.UNKNOWN_CALL, "This plugin makes no apps.")
 
     private fun jobs() = Jobs.of(this)
 

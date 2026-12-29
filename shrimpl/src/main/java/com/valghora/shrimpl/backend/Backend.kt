@@ -191,6 +191,9 @@ interface BackendKey {
     /** Whether the user is known to have a copy of it, so that nothing reminds them to make one (R5.3). */
     val isCopied: Boolean
 
+    /** Whether an app on the device showed that [fingerprint] is true. A certificate can be read from any app, so anybody can name it. */
+    val isProven: Boolean get() = true
+
     /** The app that keeps it, and with which it goes. */
     val keptBy: Wording
 
@@ -277,8 +280,14 @@ class Backends(
     /** What builds the apps of [ref], or a stand-in that fails every piece of work, for one that isn't there or builds nothing. */
     fun builder(ref: BackendRef): BuildingBackend = of(ref) as? BuildingBackend ?: missingBuilder(ref)
 
-    /** The builder that signs with the certificate [fingerprint] now, or null. Slow: off the main thread. */
-    fun signing(fingerprint: String): BuildingBackend? = all.filterIsInstance<BuildingBackend>().firstOrNull { it.key.check() == SigningKeyCheck.Read(fingerprint) }
+    /**
+     * The builder that signs with the certificate [fingerprint] now, or null. One that only says so counts where that [settles] it and no other one
+     * does. Slow: off the main thread.
+     */
+    fun signing(fingerprint: String, settles: Boolean = false): BuildingBackend? {
+        val its = all.filterIsInstance<BuildingBackend>().filter { it.key.check() == SigningKeyCheck.Read(fingerprint) }
+        return its.firstOrNull { it.key.isProven } ?: its.singleOrNull()?.takeIf { settles }
+    }
 
     /** What is known of the key of each backend that has one. Slow: off the main thread. */
     fun keys(): Map<BackendRef, SigningKeyCheck> = all.mapNotNull { backend -> backend.key?.let { backend.ref to it.check() } }.toMap()

@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.ui.plugins
 
+import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -130,6 +131,7 @@ internal fun PluginAppPage(plugin: InstalledPlugin, list: PluginsViewModel, onBa
 /** The settings of the plugin [name], in the order it gives them, and what they ask. [packageName] is null for one that is part of Shrimpl. */
 @Composable
 private fun PluginSettings(model: PluginPageViewModel, packageName: String?, name: String) {
+    val context = LocalContext.current
     val list by model.list.collectAsStateWithLifecycle()
     val silent by model.silent.collectAsStateWithLifecycle()
     val asking by model.asking.collectAsStateWithLifecycle()
@@ -146,7 +148,7 @@ private fun PluginSettings(model: PluginPageViewModel, packageName: String?, nam
     list.forEach { row ->
         val card = row.kind as? SettingKind.Card ?: return@forEach
         val selects = list.firstOrNull { it.key == card.selects }
-        PageCard(row.title, card.label?.let { label -> selects?.let { label to { select(it, model, files) } } })
+        PageCard(row.title, card.label?.let { label -> selects?.let { label to { select(it, model, files, context, packageName) } } })
     }
     list.filter { it.kind !is SettingKind.Card }.inSections().forEach { (section, rows) ->
         val items = @Composable { rows.forEach { PluginRow(it, model, files, packageName, name) } }
@@ -188,17 +190,17 @@ private fun PluginRow(row: PluginSetting, model: PluginPageViewModel, files: Fil
             SettingsItem(
                 row.title, summary = row.detail, enabled = row.enabled,
                 trailing = {
-                    StatusButton(kind.label, listOf(kind.label), working == row.key, row.title, badge.container, badge.content, { select(row, model, files) }, row.enabled)
+                    StatusButton(kind.label, listOf(kind.label), working == row.key, row.title, badge.container, badge.content, { select(row, model, files, context, packageName) }, row.enabled)
                 },
             )
         }
-        is SettingKind.SaveFile, is SettingKind.OpenFile -> NavigationItem(row.title, { select(row, model, files) }, summary = row.detail, enabled = row.enabled)
+        is SettingKind.SaveFile, is SettingKind.OpenFile -> NavigationItem(row.title, { select(row, model, files, context, packageName) }, summary = row.detail, enabled = row.enabled)
         is SettingKind.Page -> {
             // One of its own pages, or none: Shrimpl says whose it is, so it has to be.
-            val opens = kind.opens.takeIf { packageName != null && it.isActivityOf(packageName) }
+            val opens = kind.of(packageName)
             SettingsItem(
                 row.title, summary = row.detail ?: stringResource(R.string.plugin_opens_page, name), enabled = row.enabled && opens != null,
-                onClick = { opens?.openFrom(context) },
+                onClick = { select(row, model, files, context, packageName) },
                 trailing = { Icon(Symbols.OpenInNew, contentDescription = null) },
             )
         }
@@ -207,11 +209,15 @@ private fun PluginRow(row: PluginSetting, model: PluginPageViewModel, files: Fil
 }
 
 /** Does what selecting [row] does, also from a card. */
-private fun select(row: PluginSetting, model: PluginPageViewModel, files: FileRows) = when (row.kind) {
+private fun select(row: PluginSetting, model: PluginPageViewModel, files: FileRows, context: Context, packageName: String?) = when (val kind = row.kind) {
     is SettingKind.Button -> model.press(row)
     is SettingKind.SaveFile, is SettingKind.OpenFile -> files.select(row)
+    is SettingKind.Page -> kind.of(packageName)?.openFrom(context)
     else -> Unit
 }
+
+/** What opens the page, if the plugin [packageName] made that. */
+private fun SettingKind.Page.of(packageName: String?): PendingIntent? = opens.takeIf { packageName != null && it.isActivityOf(packageName) }
 
 /** Rows beside each other that have the same section, in their order. */
 private fun List<PluginSetting>.inSections(): List<Pair<Section?, List<PluginSetting>>> {

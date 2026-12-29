@@ -1545,7 +1545,7 @@ app" and an installed one a "native app".
 
 ## R17 Plugins
 
-A plugin is an app of its own that does something for Shrimpl, such as opening sites in its own way. Its author writes it with the library
+A plugin is an app of its own that does something for Shrimpl, such as making an app for each site. Its author writes it with the library
 `:plugin-api`, which has nothing of Shrimpl's in it. This section is the connection between the two.
 
 - R17.1 A plugin works only through this connection: it gets the sites Shrimpl gives it and nothing else of Shrimpl's, neither the list of
@@ -1555,21 +1555,28 @@ A plugin is an app of its own that does something for Shrimpl, such as opening s
   the plugin's abilities. Each ability has a version of its own.
   - Shrimpl can't use a plugin that is written for a newer connection, or needs an ability or a version of one that Shrimpl doesn't know. An
     ability that isn't needed is left out instead.
-  - Abilities: `open-sites`.
-- R17.3 With `open-sites` a plugin makes a site ready to open, brings it in line with changed settings, and removes it. It says whether it makes
-  apps, which settings it follows, whether a site can be on the local network, whether Android asks about each, and which version makes them.
-  - A site comes with a name made up for it and this plugin, its name, address, icon, and settings, each by a name that keeps its meaning. When the plugin makes
-    apps, it also comes with the package, the version code and the files the app has to have.
+  - Each ability answers for itself, so a plugin can have any of them alone, and one it gets with an update needs the user's permission (R17.7). Shrimpl
+    never asks for something of a later version of an ability than the plugin names.
+  - Abilities: `make-apps`.
+  - Why a plugin's manifest can't be used is in the log, and a plugin's own tests fail with it.
+- R17.3 With `make-apps` a plugin makes an app on the device for a site, brings it in line with changed settings, and removes it. It says which settings it
+  follows, whether a site can be on the local network, whether Android asks about each, and which version makes them. A result without a version has that one.
+  - A site comes with a name made up for it and this plugin, its name, address, icon, and settings, each by a name that keeps its meaning,
+    and with the package, the version code and the files the app has to have.
   - Before the first of some work it is asked to get ready, such as to make its key, and says which one it signs with.
+  - One key signs all apps of a plugin. An app with another certificate than the plugin named ends its build with an error, as Shrimpl would offer Fix
+    for it for ever. A key that can't be read is said to be there, so that no app needs Fix for it.
   - An older side ignores a setting, step or field that it doesn't know. A result it doesn't know counts as interrupted.
 - R17.4 Work has a name that Shrimpl chooses, so asking twice starts it once. Shrimpl asks how it goes; the plugin never calls Shrimpl.
   - The plugin writes down how each site's work ended and keeps it until Shrimpl says that it has heard of it. Work that was cut short
     because the plugin's process ended says so, and isn't taken up again by itself.
-  - What Android asks for a site is an activity of the plugin's that Shrimpl opens, since only the app the user sees may open one.
+  - What Android asks for a site is an activity that the plugin names and Shrimpl opens, since only the app the user sees may open one. Android tells
+    which app named it, not what it opens, so each step of the work opens one by itself, and any other waits for the user (R6.5).
   - The plugin learns which Shrimpl gave it the work, by its package as Android names it, since both versions can be on the device. Each sees and ends
     only its own work.
   - Each call has a time limit, and the work, each file and the number of sites have a largest size. What can't be read is an error with a code of its
-    own, never a crash. A plugin's texts are cut to a length and one line, without characters that turn around the text after them.
+    own, never a crash. A plugin's texts are cut to a length and one line, without characters that can't be seen or turn around the text after them. Its name
+    is short, and its package stands in for a name with nothing to see.
 - R17.5 A plugin answers only a Shrimpl it knows, by package and certificate as Android gives them for the caller, and never by what the caller says.
   A plugin's debug build also answers debug builds of Shrimpl, whose certificate is that of whoever built them.
 - R17.6 A plugin describes its settings as rows of a few kinds, which Shrimpl draws as its own: switch, choice, note, button, a file to save or to
@@ -1577,7 +1584,9 @@ A plugin is an app of its own that does something for Shrimpl, such as opening s
   section's title with one of Shrimpl's section icons, and be greyed out. Files and passwords go through Shrimpl, which keeps neither.
   - A button, or what came of a change, can ask a question first, which Shrimpl shows as its own. What came of a change is a message (R1.7).
   - A change is asked for once: when the plugin goes in the middle of it, Shrimpl says so and doesn't try it again.
-  - A plugin's own page opens only when it is an activity of that plugin's.
+  - A plugin's own page opens only when that plugin named it. Android doesn't tell whether the activity is its own.
+  - The plugin fails with the name of a row that is wrong, so its author meets that first. Where Shrimpl can't read a row, it leaves out only that one.
+  - The plugin's process is kept while the user answers a question of its own.
 - R17.7 Shrimpl calls no plugin before the user has allowed it. What is allowed is the plugin with the certificate it had then, for the abilities it
   asked for then. One that had no time to answer before Shrimpl's process ended is asked again at the next start.
   - Another app under its name isn't the plugin, and isn't called: Shrimpl looks before and after it connects. One that wants to do more isn't used either, until the user allows that too.
@@ -1592,7 +1601,8 @@ A plugin is an app of its own that does something for Shrimpl, such as opening s
   one app at a time, and opens what Android asks while a window of Shrimpl's shows.
   - Whether an app is installed, which build it is and who signed it is what the device says, never what the plugin says.
   - A build that outlives Shrimpl's process is found again under the app's ID and its number (R11.13).
-  - A plugin that Android doesn't let install apps ends the build with a text that says so: the setting is the plugin's, not Shrimpl's (R6.3).
+  - A plugin that Android doesn't let install apps ends the build with a text that says so: the setting is the plugin's, not Shrimpl's (R6.3). Fix looks
+    for that before it uninstalls anything (R11.7).
   - After a change on the plugin's page Shrimpl asks it again what it can do, so that a key imported there counts at once.
 - R17.9 Plugins has a page of its own, which opens from an icon in the top bar of Settings, before Backup or restore. The icon has a dot while a plugin
   needs the user's permission, and its name says how many do ("Plugins, 1 needs your permission").
@@ -1625,7 +1635,8 @@ A plugin is an app of its own that does something for Shrimpl, such as opening s
   - What needs a build waits as after a restore (R11.12), its icon too, and the app is Rebuild ready once the plugin is back.
   - Shrimpl keeps the name of a plugin that was allowed once, for these texts.
   - An app whose plugin, or whose builder, isn't there goes over to the one that has taken its place: the plugin with that package, once the user has allowed it with
-    another key, or a builder that signs with the key the app was signed with. It is Fix required (R11.7) if that has another key.
+    another key, or a builder that signs with the key the app was signed with. It is Fix required (R11.7) if that has another key. A certificate can be
+    read from any app, so a plugin that only names it doesn't count until an app it made has it.
 - R17.11 The standard build doesn't use the APK builder that is an app of its own, as it has the same one (R12.8). It never calls it, offers no card for it, and doesn't ask the user
   to allow it. Its page has the switch "Allowed", which is off and can't be changed, and App info to uninstall it.
   - An app that it made, as in a backup from the Google Play build, belongs to the included one, and is Fix required (R11.7) if that has another key.

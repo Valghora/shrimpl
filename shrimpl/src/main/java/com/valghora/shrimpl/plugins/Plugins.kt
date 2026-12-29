@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.util.Log
 import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.backend.Backends
+import com.valghora.shrimpl.plugin.Ability
 import com.valghora.shrimpl.plugin.PluginApi
 import com.valghora.shrimpl.plugin.PluginClient
 import com.valghora.shrimpl.plugin.PluginError
@@ -59,7 +60,7 @@ class Plugins(
     context: Context,
     private val backends: Backends,
     private val scope: CoroutineScope,
-    /** Called when a plugin signs with another key than before, as every app is signed with the current key or another by that. */
+    /** Called when a plugin signs with another key than before, or something else is known of its key: every app is signed with the current key or another by that. */
     private val onNewKey: () -> Unit,
     private val connect: suspend (Context, ComponentName) -> PluginClient = { from, service -> PluginClient.connect(from, service) },
     private val find: (Context) -> List<PluginManifest> = ::pluginsOn,
@@ -142,7 +143,7 @@ class Plugins(
             before = allowed.known().firstOrNull { it.packageName == plugin.packageName }
             val certificate = plugin.certificates.first()
             val sites = before?.takeIf { it.certificate == certificate }?.siteNames.orEmpty()
-            allowed.save(AllowedPlugin(plugin.packageName, certificate, plugin.name, askedAt = null, plugin.known(), before?.opener, sites))
+            allowed.save(AllowedPlugin(plugin.packageName, certificate, plugin.name, askedAt = null, plugin.known(), before?.maker, before?.takeIf { it.certificate == certificate }?.provenSigner, sites))
         }
         try {
             says(plugin)
@@ -180,16 +181,25 @@ class Plugins(
     }
 
     private suspend fun says(plugin: PluginManifest) {
-        val info = link(plugin.packageName).call { it.about() }
+        val maker = link(plugin.packageName).call { it.about() }.maker
+        if (plugin.has(Ability.MAKE_APPS) && maker == null) throw PluginException(PluginError.FAILED, "It names ${Ability.MAKE_APPS.key} and says nothing about that.")
         allowed.update(plugin.packageName) { it.copy(name = plugin.name, askedAt = plugin.updatedAt) }
-        heard(plugin.packageName, AllowedPlugin.Opener(info))
+        maker?.let { heard(plugin.packageName, AllowedPlugin.Maker(it)) }
     }
 
-    private fun heard(packageName: String, opener: AllowedPlugin.Opener) {
-        val before = allowed.of(packageName)?.opener
-        if (before == opener) return
-        allowed.update(packageName) { it.copy(opener = opener) }
-        if (before != null && before.signer != opener.signer) onNewKey()
+    private fun heard(packageName: String, said: AllowedPlugin.Maker) {
+        val before = allowed.of(packageName)?.maker
+        val maker = if (said.keyUnreadable) said.copy(signer = before?.signer) else said
+        if (before == maker) return
+        allowed.update(packageName) { it.copy(maker = maker) }
+        if (before != null && (before.signer != maker.signer || before.keyUnreadable != maker.keyUnreadable)) onNewKey()
+    }
+
+    /** An app of [packageName]'s has the certificate [signer] that it named, so its word on other apps with it counts too. */
+    private fun proved(packageName: String, signer: String) {
+        if (allowed.of(packageName)?.provenSigner == signer) return
+        allowed.update(packageName) { it.copy(provenSigner = signer) }
+        onNewKey()
     }
 
     private fun look() {
@@ -204,7 +214,7 @@ class Plugins(
         }
         allowed.forgetStopped(found.mapTo(mutableSetOf()) { it.packageName })
         _installed.value = found
-        val next = found.filter { it.state.isUsed }.mapNotNull { allowed.of(it.packageName) }.filter { it.opener?.makesApps == true }
+        val next = found.filter { it.state.isUsed }.mapNotNull { allowed.of(it.packageName) }.filter { it.maker != null && Ability.MAKE_APPS.key in it.abilities }
             .map { its -> builders.firstOrNull { it.ref == its.ref } ?: builder(its) }
         val away = away(found)
         if (next != builders || away != this.away) backends.plug(next, away)
@@ -243,8 +253,8 @@ class Plugins(
         val packageName = its.packageName
         var last = its
         return PluginBuilder(
-            context, its.ref, { allowed.of(packageName)?.takeIf { it.ref == its.ref && it.opener != null }?.also { last = it } ?: last }, link(packageName),
-            { allowed.siteName(packageName, it) }, { heard(packageName, it) }, shown = { screens.first { it > 0 } }, scope,
+            context, its.ref, { allowed.of(packageName)?.takeIf { it.ref == its.ref && it.maker != null }?.also { last = it } ?: last }, link(packageName),
+            { allowed.siteName(packageName, it) }, { heard(packageName, it) }, { proved(packageName, it) }, shown = { screens.first { it > 0 } }, scope,
         )
     }
 

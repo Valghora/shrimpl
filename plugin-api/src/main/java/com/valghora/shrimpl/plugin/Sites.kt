@@ -3,6 +3,7 @@ package com.valghora.shrimpl.plugin
 import android.app.PendingIntent
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.cert.Certificate
 
 /**
  * One setting of a site (docs/SHRIMPL_SPEC.md R17.3), by the [key] both sides know it by. What a value looks like never changes: a setting that
@@ -103,7 +104,7 @@ enum class SiteAction(internal val key: String) {
 
 /**
  * A site Shrimpl wants something done for. [id] is a name Shrimpl made up for this site and this plugin alone, so that two plugins can't
- * find out that they have the same user. [files] by path: a plugin that makes apps puts them in the app's `assets/shrimpl/`, where Shrimpl finds
+ * find out that they have the same user. [files] by path go in the app's `assets/shrimpl/`, where Shrimpl finds
  * them again. [icon] has the layers of an adaptive icon as PNG. For [SiteAction.REMOVE] only [id] and [app] are sure to be right.
  */
 class Site(
@@ -112,8 +113,8 @@ class Site(
     val name: String,
     val address: String,
     val settings: SiteSettings,
-    /** For a plugin that makes apps: what the app has to be, so that Shrimpl can tell on the device that it is there. */
-    val app: SiteApp?,
+    /** What the app has to be, so that Shrimpl can tell on the device that it is there. */
+    val app: SiteApp,
     val icon: SiteIcon?,
     val files: Map<String, ByteArray>,
 )
@@ -141,8 +142,8 @@ enum class SiteStep(internal val key: String) {
 
 /** How the work on a site ended. */
 sealed interface SiteResult {
-    /** Ready. [signer]: the SHA-256 of the certificate the app is signed with, for a plugin that makes apps. [madeWith]: the version of what made it. */
-    data class Done(val signer: String? = null, val madeWith: Int = 0) : SiteResult
+    /** Ready. [madeWith]: the version of what made it, when that isn't [MakerInfo.version]. */
+    data class Done(val madeWith: Int? = null) : SiteResult
 
     /** The user turned it down. */
     data object Cancelled : SiteResult
@@ -157,7 +158,7 @@ sealed interface SiteResult {
     data object Interrupted : SiteResult
 }
 
-/** One piece of work, which can be for many sites: what [SiteOpener.work] gets, and how it says how it goes. All can be called from any thread. */
+/** One piece of work, which can be for many sites: what [AppMaker.work] gets, and how it says how it goes. All can be called from any thread. */
 interface SiteJob {
     /** Chosen by the [caller], so another one can have work with the same. */
     val id: String
@@ -174,38 +175,55 @@ interface SiteJob {
      */
     fun ask(site: Site, question: PendingIntent?)
 
-    /** The work on [site] ended. A site without a result when [SiteOpener.work] returns has failed. */
+    /** The work on [site] ended. A site without a result when [AppMaker.work] returns has failed. */
     fun ended(site: Site, result: SiteResult)
 }
 
-/** What a plugin that opens sites says about itself. */
-class OpenerInfo(
-    /** Whether each site becomes an app on the device, rather than a window of the plugin's. */
-    val makesApps: Boolean,
-    /** The settings it follows; Shrimpl greys the others out. */
-    val settings: Set<SiteSetting>,
-    /** Whether it can open a site on the user's local network. */
-    val localNetwork: Boolean = true,
-    /** The version of what makes the sites ready; a site made with a lower one has an update. */
-    val version: Int = 0,
-    /** Whether Android asks the user about each site it makes or removes. */
-    val asks: Boolean = makesApps,
-    /** The SHA-256 of the certificate its apps are signed with; null before there is a key, or without one. */
-    val signer: String? = null,
-    /** Whether the user has a copy of that key. */
-    val keyCopied: Boolean = true,
+/** What a plugin says about itself: a part for each [Ability] it has. */
+class PluginInfo(
+    /** For [Ability.MAKE_APPS]. */
+    val maker: MakerInfo? = null,
 )
 
-/** The ability [Ability.OPEN_SITES] (docs/SHRIMPL_SPEC.md R17.3). */
-interface SiteOpener {
-    suspend fun info(): OpenerInfo
+/** What a plugin that makes apps says about that. */
+class MakerInfo(
+    /** The settings it follows; Shrimpl greys the others out. */
+    val settings: Set<SiteSetting>,
+    /** The version of what makes the apps; an app made with a lower one has an update. */
+    val version: Int,
+    /**
+     * The certificate its apps are signed with, as [signerOf] has it; null before there is a key. All apps of a plugin have the same one: Shrimpl
+     * compares it with each app that was made, and can update none that has another.
+     */
+    val signer: String?,
+    /** Whether the user has a copy of that key. */
+    val keyCopied: Boolean = true,
+    /** There is a key, but it can't be read. [signer] is null then, and the apps wait until the user imports a copy. */
+    val keyUnreadable: Boolean = false,
+    /** Whether it can make an app for a site on the user's local network. */
+    val localNetwork: Boolean = true,
+    /** Whether Android asks the user about each app it installs or uninstalls. */
+    val asks: Boolean = true,
+) {
+    init {
+        require(signer == null || SIGNER.matches(signer)) { "signer has to be the certificate's SHA-256 in 64 lower-case hexadecimal digits, as signerOf() gives it: $signer" }
+    }
+
+    companion object {
+        private val SIGNER = Regex("[0-9a-f]{64}")
+
+        /** [certificate] as [signer] names it. */
+        fun signerOf(certificate: Certificate): String = PluginManifest.sha256(certificate.encoded)
+    }
+}
+
+/** The ability [Ability.MAKE_APPS] (docs/SHRIMPL_SPEC.md R17.3). */
+interface AppMaker {
+    suspend fun info(): MakerInfo
 
     /** Called before the first of some work: makes what [info] still lacks, such as the key, which may take a while. */
-    suspend fun prepare(): OpenerInfo = info()
+    suspend fun prepare(): MakerInfo = info()
 
     /** Does [job], and returns when nothing more happens. Cancelling the coroutine means that the user selected Cancel. */
     suspend fun work(job: SiteJob)
-
-    /** What opens the site [id] that this plugin made ready; null for one that isn't there. Never asked of a plugin that makes apps: Shrimpl opens those itself. */
-    suspend fun open(id: String): PendingIntent? = null
 }

@@ -33,10 +33,20 @@ internal class PluginLink(private val connect: suspend () -> PluginClient) {
         try {
             work(first)
         } catch (e: PluginException) {
-            if (e.error != PluginError.GONE) throw e
+            if (e.error != PluginError.STOPPED) throw e
             lock.withLock { if (client === first) close() }
             work(connected())
         }
+    }
+
+    /** Keeps the plugin's process while [until] waits, for what it only keeps in memory; without the plugin it just waits. */
+    suspend fun hold(until: suspend () -> Unit) = use {
+        try {
+            connected()
+        } catch (_: PluginException) {
+            // The next call says so.
+        }
+        until()
     }
 
     /** One call that is never made twice; throws [PluginException]. */

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.content.res.Resources
+import android.util.Log
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 import java.io.IOException
@@ -19,7 +20,7 @@ data class Offered(val key: String, val version: Int, val needed: Boolean)
  *
  * ```xml
  * <shrimpl-plugin api="1">
- *     <ability name="open-sites" version="1" needed="true" />
+ *     <ability name="make-apps" version="1" needed="true" />
  * </shrimpl-plugin>
  * ```
  */
@@ -47,29 +48,36 @@ data class PluginManifest(
     private fun Offered.isKnown() = Ability.entries.any { it.key == key && version <= it.version }
 
     companion object {
-        /** What [service] says, which has the action [PluginApi.ACTION]; null when it isn't a plugin or can't be read. Off the main thread. */
-        fun read(context: Context, service: ServiceInfo): PluginManifest? = read(context.packageManager, service)
+        /** What [service] says, which has the action [PluginApi.ACTION]; null when it isn't a plugin or can't be read, and the log says why. Off the main thread. */
+        fun read(context: Context, service: ServiceInfo): PluginManifest? = try {
+            describe(context.packageManager, service).also { if (it.certificates.isEmpty()) throw XmlPullParserException("Android names no certificate for it") }
+        } catch (e: PackageManager.NameNotFoundException) {
+            noPlugin(service, e)
+        } catch (e: XmlPullParserException) {
+            noPlugin(service, e)
+        } catch (e: IOException) {
+            noPlugin(service, e)
+        } catch (e: Resources.NotFoundException) {
+            noPlugin(service, e)
+        }
 
-        private fun read(packages: PackageManager, service: ServiceInfo): PluginManifest? = try {
+        private fun noPlugin(service: ServiceInfo, why: Exception): PluginManifest? {
+            Log.w(PluginApi.TAG, "${service.packageName}/${service.name} can't be used as a plugin: ${why.message}")
+            return null
+        }
+
+        /** [read], which throws what is wrong. A test's app can have no certificates. */
+        internal fun describe(packages: PackageManager, service: ServiceInfo): PluginManifest {
             val info = packages.getPackageInfo(service.packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
             val certificates = info.signingInfo?.apkContentsSigners.orEmpty().map { sha256(it.toByteArray()) }.toSet()
-            // Another app's service that isn't exported can't be bound, so it is no plugin.
-            val xml = if (service.exported) service.loadXmlMetaData(packages, PluginApi.META_DATA) else null
-            xml?.use { parser ->
-                val (api, abilities) = parse(parser)
-                PluginManifest(
-                    ComponentName(service.packageName, service.name), shown(service.applicationInfo.loadLabel(packages).toString()), info.versionName.orEmpty(),
-                    certificates, api, abilities, service.applicationInfo.uid, info.lastUpdateTime,
-                )
-            }?.takeIf { it.certificates.isNotEmpty() }
-        } catch (_: PackageManager.NameNotFoundException) {
-            null
-        } catch (_: XmlPullParserException) {
-            null
-        } catch (_: IOException) {
-            null
-        } catch (_: Resources.NotFoundException) {
-            null
+            if (!service.exported) throw XmlPullParserException("the service isn't exported, so Shrimpl can't connect to it")
+            val xml = service.loadXmlMetaData(packages, PluginApi.META_DATA)
+                ?: throw XmlPullParserException("the service has no <meta-data android:name=\"${PluginApi.META_DATA}\"> that names an XML resource")
+            val (api, abilities) = xml.use(::parse)
+            return PluginManifest(
+                ComponentName(service.packageName, service.name), shownName(service.applicationInfo.loadLabel(packages).toString(), service.packageName), shown(info.versionName.orEmpty()),
+                certificates, api, abilities, service.applicationInfo.uid, info.lastUpdateTime,
+            )
         }
 
         private fun parse(parser: XmlPullParser): Pair<Int, List<Offered>> {
@@ -85,7 +93,7 @@ data class PluginManifest(
                     }
                 }
             }
-            return (api ?: throw XmlPullParserException("No <shrimpl-plugin api>")) to abilities
+            return (api ?: throw XmlPullParserException("its XML has no <shrimpl-plugin> with a number as api")) to abilities
         }
 
         internal fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).toHexString()

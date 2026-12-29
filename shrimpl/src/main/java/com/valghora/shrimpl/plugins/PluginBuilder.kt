@@ -8,6 +8,7 @@ import com.valghora.shrimpl.backend.BackendCard
 import com.valghora.shrimpl.backend.BackendKey
 import com.valghora.shrimpl.backend.BuildingBackend
 import com.valghora.shrimpl.backend.CardIcon
+import com.valghora.shrimpl.backend.KeyUnreadableException
 import com.valghora.shrimpl.backend.Wording
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.apk.WebAppApk
@@ -68,7 +69,9 @@ internal class PluginBuilder(
     private val link: PluginLink,
     private val siteName: (appId: String) -> String,
     /** Keeps what the plugin says about itself. */
-    private val heard: (AllowedPlugin.Opener) -> Unit,
+    private val heard: (AllowedPlugin.Maker) -> Unit,
+    /** Called with the certificate that an app it made has on the device, which is the one it named. */
+    private val proved: (signer: String) -> Unit,
     /** Returns once a window of Shrimpl's shows: Android may freeze the plugin otherwise, and ends a frozen app that gets a call. */
     private val shown: suspend () -> Unit,
     private val scope: CoroutineScope,
@@ -78,7 +81,7 @@ internal class PluginBuilder(
     private val context = context.applicationContext
     private val packageName = ref.id
     private val name get() = now().name
-    private val opener get() = requireNotNull(now().opener)
+    private val maker get() = requireNotNull(now().maker)
 
     /** What is known of the work under way, by its id. */
     private val underway = MutableStateFlow(emptyMap<String, Underway>())
@@ -93,18 +96,23 @@ internal class PluginBuilder(
     private data class Underway(val job: String, val question: PendingIntent? = null, val agreed: Boolean = false, val installing: Boolean = false)
 
     override val card = BackendCard({ it.getString(R.string.open_as_native) }, { it.getString(R.string.open_as_plugin_detail, name) }, CardIcon.DEVICE)
-    override val asksEachTime: Boolean get() = opener.asks
-    override val templateVersion: Int get() = opener.version
-    override val opensLocalNetwork: Boolean get() = opener.localNetwork
+    override val asksEachTime: Boolean get() = maker.asks
+    override val templateVersion: Int get() = maker.version
+    override val opensLocalNetwork: Boolean get() = maker.localNetwork
     override val note: Wording = { it.getString(R.string.build_by_plugin, name) }
     override val key = object : BackendKey {
-        override val isCopied get() = opener.keyCopied
+        override val isCopied get() = maker.keyCopied
         override val keptBy: Wording = { name }
 
-        override fun fingerprint(): String? = opener.signer?.let(::fingerprintOf)
+        override val isProven get() = now().let { it.provenSigner != null && it.provenSigner == it.maker?.signer }
+
+        override fun fingerprint(): String? {
+            if (maker.keyUnreadable) throw KeyUnreadableException(IOException("$packageName can't read its key"))
+            return maker.signer?.let(::fingerprintOf)
+        }
     }
 
-    override fun supports(option: AppOption): Boolean = opener.settings.containsAll(SiteSettingsJson.names(option))
+    override fun supports(option: AppOption): Boolean = maker.settings.containsAll(SiteSettingsJson.names(option))
 
     override fun asking(workId: String): Flow<Boolean> = underway.map { it[workId]?.question != null }.distinctUntilChanged()
 
@@ -117,11 +125,12 @@ internal class PluginBuilder(
     /** Throws an IOException when the plugin doesn't say, which ends the build with that. */
     override fun signerForBuild(): String = runBlocking {
         val said = try {
-            AllowedPlugin.Opener(link.call { it.prepare() })
+            AllowedPlugin.Maker(link.call { it.prepare() })
         } catch (e: PluginException) {
             throw IOException(whyNotBuilt(e), e)
         }
         heard(said)
+        if (said.keyUnreadable) throw IOException(context.getString(R.string.plugin_key_unreadable, name))
         said.signer?.let(::fingerprintOf) ?: throw IOException(context.getString(R.string.plugin_failed, name))
     }
 
@@ -192,6 +201,7 @@ internal class PluginBuilder(
     /** Asks how the [job] goes until it has ended, or nobody waits for it any more: it's [over], or Cancel has waited for [patience]. */
     private suspend fun await(workId: String, job: String, onStep: suspend (SiteStep) -> Unit): SiteResult? {
         var before = Underway(job)
+        val opened = mutableSetOf<SiteStep>()
         var cancelled: TimeMark? = null
         while (true) {
             shown()
@@ -212,7 +222,8 @@ internal class PluginBuilder(
             if (cancelled?.hasPassedNow() == true) return null
             underway.update { it + (workId to next) }
             onStep(site.step)
-            if (question != null && question != before.question) show(question)
+            // Android doesn't say what a question opens, so a plugin can put one in the user's way only once for each step (R17.4).
+            if (question != null && question != before.question && opened.add(site.step)) show(question)
             before = next
             // Each step shows for a moment at least (R3.4).
             withTimeoutOrNull(ASK_AGAIN) { over.first { it } }
@@ -231,7 +242,13 @@ internal class PluginBuilder(
     /** What became of the app [packageName], of which [number] was built: the device has the last word. */
     private suspend fun result(packageName: String, number: Int, said: SiteResult?): AppResult {
         val there = withContext(Dispatchers.IO) { InstalledApps.build(context, packageName) }
-        if (there?.versionCode == number.toLong()) return AppResult.Installed((said as? SiteResult.Done)?.madeWith ?: opener.version, there.signer)
+        if (there?.versionCode == number.toLong()) {
+            val named = maker.signer
+            // Shrimpl would take the app for one that has to be replaced, at each build again (R17.3).
+            if (named != null && fingerprintOf(named) != there.signer) return AppResult.Failed(context.getString(R.string.plugin_wrong_key, name))
+            named?.let(proved)
+            return AppResult.Installed((said as? SiteResult.Done)?.madeWith ?: maker.version, there.signer)
+        }
         return when (said) {
             SiteResult.Cancelled -> AppResult.Cancelled
             // The permission is the plugin's, so nothing Shrimpl can open would give it.
