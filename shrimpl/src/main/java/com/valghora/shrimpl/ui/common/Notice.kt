@@ -31,35 +31,28 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.discovery.Note
 
 /**
- * Status colors (the design standard, color.md, "Status"). Info follows the Material theme (the secondary container, like
- * tonal buttons), since it carries no urgency. The others are fixed [Shades], so a warning reads as one
- * whatever the wallpaper.
+ * Status colors (the design standard, color.md, "Status"). Info follows the Material theme, since it carries no urgency.
+ * The others are fixed [Shades], so a warning reads as one whatever the wallpaper.
  *
- * In a light theme, a card and a [badge] are the same pastel with a deep shade on it. In a dark theme a card is
- * muted, so that its width doesn't glare, and a badge is bright, so that it is found in spite of its size.
+ * On a notice or a message ([ToneCard]) only the icon has them. A [badge] is a pastel with a deep shade on it in a light
+ * theme, and bright in a dark one, so that it is found in spite of its size.
  *
- * Invariant: whatever stands on a card or a badge in these [Shades] has at least 7:1 contrast there, Material's
- * high-contrast target, since they don't follow the system's contrast setting. They don't follow the wallpaper
- * either (ToneTest.everyStatusShadeMeetsTheHighContrastTarget).
+ * Invariant: whatever has these [Shades] on a card or a badge has at least 7:1 contrast there, Material's high-contrast
+ * target, since they don't follow the system's contrast setting. They don't follow the wallpaper
+ * either (ToneTest.everyStatusKeepsItsHighContrastColorsOnEveryWallpaper).
  */
 enum class Tone(private val shades: Shades?) {
     INFO(null),
-    CAUTION(Shades(pastel = Color(0xFFFFF1BF), deep = Color(0xFF664A00), muted = Color(0xFF3F2E04), bright = Color(0xFFEEC061), darkest = Color(0xFF332300))),
-    ERROR(Shades(pastel = Color(0xFFFFDAD6), deep = Color(0xFF8C1D18), muted = Color(0xFF4C2521), bright = Color(0xFFFFB4AA), darkest = Color(0xFF540002))),
-    SUCCESS(Shades(pastel = Color(0xFFD4F5DC), deep = Color(0xFF0F5223), muted = Color(0xFF1A361E), bright = Color(0xFF94D699), darkest = Color(0xFF002D0E))),
+    CAUTION(Shades(pastel = Color(0xFFFFF1BF), deep = Color(0xFF664A00), onCard = Color(0xFF5C4300), bright = Color(0xFFEEC061), darkest = Color(0xFF332300))),
+    ERROR(Shades(pastel = Color(0xFFFFDAD6), deep = Color(0xFF8C1D18), onCard = Color(0xFF8C1D18), bright = Color(0xFFFFB4AA), darkest = Color(0xFF540002))),
+    SUCCESS(Shades(pastel = Color(0xFFD4F5DC), deep = Color(0xFF0F5223), onCard = Color(0xFF0F5223), bright = Color(0xFF94D699), darkest = Color(0xFF002D0E))),
 
     /** Shrimpl's own update, found or on its way (R14.3). */
-    UPDATE(Shades(pastel = Color(0xFFD6E3FF), deep = Color(0xFF0B3D7A), muted = Color(0xFF20304C), bright = Color(0xFFAAC7FF), darkest = Color(0xFF002551))),
+    UPDATE(Shades(pastel = Color(0xFFD6E3FF), deep = Color(0xFF0B3D7A), onCard = Color(0xFF0B3D7A), bright = Color(0xFFAAC7FF), darkest = Color(0xFF002551))),
     ;
 
-    /** The background of a card, a notice or a message. */
-    val container: Color @Composable get() = shades?.let { if (isDarkTheme()) it.muted else it.pastel } ?: MaterialTheme.colorScheme.secondaryContainer
-
-    /** Text on [container]. */
-    val content: Color @Composable get() = shades?.let { if (isDarkTheme()) it.pastel else it.deep } ?: MaterialTheme.colorScheme.onSecondaryContainer
-
-    /** The icon and the buttons on [container]. */
-    val accent: Color @Composable get() = shades?.let { if (isDarkTheme()) it.bright else it.deep } ?: MaterialTheme.colorScheme.onSecondaryContainer
+    /** The icon on a card, whose background is the theme's highest surface container. */
+    val icon: Color @Composable get() = shades?.let { if (isDarkTheme()) it.bright else it.onCard } ?: MaterialTheme.colorScheme.onSurfaceVariant
 
     /** Something small that shows the status: a home badge, a button, a step's mark. */
     val badge: BadgeColors
@@ -70,8 +63,8 @@ enum class Tone(private val shades: Shades?) {
     val text: Color @Composable get() = shades?.let { if (isDarkTheme()) it.pastel else it.deep } ?: MaterialTheme.colorScheme.secondary
 }
 
-/** One status's hue from light to dark: [pastel], [bright], [deep], [muted] and [darkest]. [Tone] says where each goes. */
-private class Shades(val pastel: Color, val deep: Color, val muted: Color, val bright: Color, val darkest: Color)
+/** One status's hue from light to dark: [pastel], [bright], [deep], [onCard] and [darkest]. [Tone] says where each goes. */
+private class Shades(val pastel: Color, val deep: Color, val onCard: Color, val bright: Color, val darkest: Color)
 
 /** Whether the app is showing its dark theme (set in Settings or by the system). */
 @Composable

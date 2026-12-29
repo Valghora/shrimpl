@@ -29,7 +29,6 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.ListPopupWindow
-import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
@@ -753,22 +752,6 @@ internal object OptionRows {
             contentDescription = label
             tooltipText = label
         }
-
-    /**
-     * Gives a text [button] on a colored card the card's [color] for it, and what shows under a pointer,
-     * a press and keyboard focus with it: the theme's primary, Material's color for those, hardly shows there.
-     */
-    fun colorButton(button: MaterialButton, @ColorInt color: Int) {
-        button.setTextColor(color)
-        val usual = button.rippleColor ?: return
-        val states = arrayOf(
-            intArrayOf(android.R.attr.state_pressed),
-            intArrayOf(android.R.attr.state_focused),
-            intArrayOf(android.R.attr.state_hovered),
-            intArrayOf(),
-        )
-        button.rippleColor = ColorStateList(states, IntArray(states.size) { ColorUtils.setAlphaComponent(color, Color.alpha(usual.getColorForState(states[it], color))) })
-    }
 
     /**
      * A text in the theme's [appearance] (an attribute), in the color of Shrimpl's titles, or the variant one when

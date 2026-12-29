@@ -245,8 +245,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     - what worked but leaves the user something to do stays the same way: a restored signing key
       while apps are signed with the old one (R5.2), and restored settings while an app needs Fix
       (R11.12).
-  - These buttons, as every button on a notice (R3.3), have the color of the card's icon, and so does
-    their background under a pointer, a press or keyboard focus (`ToneCard`).
+  - The card, as a notice's (R3.3), is neutral: the theme's highest surface container, with buttons in its primary color.
+    Only the icon has the color of what the message is about (`ToneCard`; the design standard, color.md, "Status").
   - Any of them goes when swiped left or right, as a notice does (R3.3), which selects none of its
     buttons, and screen readers can dismiss it. It fades as it comes and goes, and where something is
     below or above it, as in the custom icon picker, that slides into its place.

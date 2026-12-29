@@ -19,7 +19,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.shape.MaterialShapeDrawable
 
 /**
- * What a [AppMessage] is about, which sets its icon and colors: Shrimpl's Success and Error, or the theme's
+ * What a [AppMessage] is about, which sets its icon and the icon's color: Shrimpl's for Success and Error, or the theme's
  * (the design standard, color.md, "Status").
  */
 enum class MessageTone(@param:DrawableRes val icon: Int) {
@@ -170,54 +170,48 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
 
     /** The card of [message], with [words] for its text. */
     private fun card(message: AppMessage, words: TextView): View {
-        val colors = colors(message.tone)
         val icon = ImageView(context).apply {
             setImageResource(message.tone.icon)
-            imageTintList = ColorStateList.valueOf(colors.accent)
+            imageTintList = ColorStateList.valueOf(iconColor(message.tone))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        words.setTextColor(colors.content)
+        words.setTextColor(OptionRows.color(context, com.google.android.material.R.attr.colorOnSurface))
         val buttons = message.buttons.map { label ->
             MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
                 setText(label)
                 // As wide as its label and padding, so every label ends the same distance from the card's end.
                 minWidth = 0
                 minimumWidth = 0
-                OptionRows.colorButton(this, colors.accent)
                 setOnClickListener { end(message, byButton = label == message.action) }
             }
         }
-        return MessageCard(colors.container, icon, words, buttons)
+        return MessageCard(icon, words, buttons)
     }
 
-    /** A message's background, its text, and its icon and button. */
-    private class Colors(@param:ColorInt val container: Int, @param:ColorInt val content: Int, @param:ColorInt val accent: Int)
-
-    /** The colors of [tone] in the light or dark theme: Shrimpl's for Success and Error, the theme's own for Info (docs/DESIGN.md). */
-    private fun colors(tone: MessageTone): Colors {
+    /** The icon of [tone] in the light or dark theme: Shrimpl's for Success and Error, the theme's own for Info (docs/DESIGN.md). */
+    @ColorInt
+    private fun iconColor(tone: MessageTone): Int {
         val light = OptionRows.isLight(context)
         return when (tone) {
             MessageTone.SUCCESS -> if (light) SUCCESS_LIGHT else SUCCESS_DARK
             MessageTone.ERROR -> if (light) ERROR_LIGHT else ERROR_DARK
-            MessageTone.INFO -> {
-                val on = OptionRows.color(context, com.google.android.material.R.attr.colorOnSecondaryContainer)
-                Colors(OptionRows.color(context, com.google.android.material.R.attr.colorSecondaryContainer), on, on)
-            }
+            MessageTone.INFO -> OptionRows.color(context, com.google.android.material.R.attr.colorOnSurfaceVariant)
         }
     }
 
     /**
-     * A message's card in the color [container], laid out as Shrimpl's notices and messages are (docs/SHRIMPL_SPEC.md
+     * A message's card in the theme's highest surface container, laid out as Shrimpl's notices and messages are (docs/SHRIMPL_SPEC.md
      * R3.3): one button beside [words] that take at most [MAX_LINES_BESIDE] lines there, else under them, as two are in
      * a row. Two that don't fit a row stack, the last on top. The last label ends where the card's corner begins to curve.
      */
     private inner class MessageCard(
-        @ColorInt container: Int,
         private val icon: View,
         private val words: TextView,
         private val buttons: List<View>,
     ) : ViewGroup(context) {
-        private val shape = MaterialShapeDrawable().apply { fillColor = ColorStateList.valueOf(container) }
+        private val shape = MaterialShapeDrawable().apply {
+            fillColor = ColorStateList.valueOf(OptionRows.color(context, com.google.android.material.R.attr.colorSurfaceContainerHighest))
+        }
 
         /** Whether the button, if any, is beside [words] rather than under them. */
         private var beside = true
@@ -302,10 +296,10 @@ class MessageHost(private val context: Context, private val maxWidthDp: Int? = n
         const val MAX_WIDTH_DP = 600
         private const val TEXT_MS = 4_000
         private const val WITH_ACTION_MS = 10_000
-        private val SUCCESS_LIGHT = Colors("#D4F5DC".toColorInt(), "#0F5223".toColorInt(), "#0F5223".toColorInt())
-        private val SUCCESS_DARK = Colors("#1A361E".toColorInt(), "#D4F5DC".toColorInt(), "#94D699".toColorInt())
-        private val ERROR_LIGHT = Colors("#FFDAD6".toColorInt(), "#8C1D18".toColorInt(), "#8C1D18".toColorInt())
-        private val ERROR_DARK = Colors("#4C2521".toColorInt(), "#FFDAD6".toColorInt(), "#FFB4AA".toColorInt())
+        private val SUCCESS_LIGHT = "#0F5223".toColorInt()
+        private val SUCCESS_DARK = "#94D699".toColorInt()
+        private val ERROR_LIGHT = "#8C1D18".toColorInt()
+        private val ERROR_DARK = "#FFB4AA".toColorInt()
 
         private val UNBOUNDED = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
 

@@ -55,10 +55,8 @@ export function parts({light = false} = {}) {
     return light ? {back: s.pastel, front: s.deep} : {back: s.bright, front: s.darkest};
   };
   const tint = (tone) => { const s = shades(tone); return s ? (light ? s.deep : s.pastel) : role('secondary'); };
-  const colored = /shades\?\.let \{ if \(isDarkTheme\(\)\) it\.muted/.test(notice);
   const card = (tone) => {
     const s = shades(tone);
-    if (colored) return s ? {back: light ? s.pastel : s.muted, text: light ? s.deep : s.pastel, icon: light ? s.deep : s.bright, button: light ? s.deep : s.bright} : {back: tonal.back, text: tonal.front, icon: tonal.front, button: tonal.front};
     return {back: role('surfaceContainerHighest'), text: role('onSurface'), icon: s ? (light ? s.onCard : s.bright) : role('onSurfaceVariant'), button: role('primary')};
   };
 

@@ -8,7 +8,7 @@ nothing else. They are the standard's values in one place: change a value there,
 | `DesignSizes.kt` | `Space` (the scale) and `Sizes` (everything with a role) |
 | `DesignShapes.kt` | the corners by role, `inGroup` for groups of items, Material's shapes |
 | `DesignTheme.kt` | `DesignTheme` with wallpaper colors, or the fallback palette in light and dark |
-| `StatusColors.kt` | `Status`, with the colors of its card, badge and words |
+| `StatusColors.kt` | `Status`, with the colors of its icon on a card, its badge and its words |
 | `StatusIcons.kt` | the four status icons |
 | `WindowSize.kt` | S, M, L and XL, and whether a popup or a sheet shows |
 | `DesignLayout.kt` | `LargeTitleBar`, `pageColumn`, `pageBarPadding`, `SheetOrPopup` |
