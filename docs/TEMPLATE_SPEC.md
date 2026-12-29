@@ -145,8 +145,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - It fades as it comes and goes, rather than jumping (`Unfolding`), at once with the system's Remove animations.
   - When its button goes with the keyboard focus on it, the focus goes back to the page, which stays where it was
     scrolled to, not to the first link or control. The same goes as the "Hide this?" bar (T5.10) or full-screen video (T6.13) goes.
-  - Its buttons are in the color of the card's icon, as is their background under a pointer, a
-    press or keyboard focus. They are where Shrimpl's are (docs/SHRIMPL_SPEC.md R3.3): one beside a text
+  - Only its icon has the color of what it is about. The card is the theme's highest surface container, and its buttons
+    have the theme's primary color. They are where Shrimpl's are (docs/SHRIMPL_SPEC.md R3.3): one beside a text
     that takes at most two lines there, else in a row under it, its label ending 28 dp from the
     card's end either way. One that stays and has a button that acts has Dismiss before it, both under the text.
   - Screen readers hear it as it appears (a polite live region), an error with "Error" before it, as only

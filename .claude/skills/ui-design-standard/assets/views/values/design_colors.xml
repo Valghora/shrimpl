@@ -35,30 +35,22 @@
     <color name="design_outline">#72787E</color>
     <color name="design_outline_variant">#C2C7CE</color>
 
-    <color name="design_caution_card">#FFF1BF</color>
-    <color name="design_caution_card_text">#664A00</color>
-    <color name="design_caution_card_accent">#664A00</color>
+    <color name="design_caution_on_card">#5C4300</color>
     <color name="design_caution_badge">#FFF1BF</color>
     <color name="design_caution_on_badge">#664A00</color>
     <color name="design_caution_on_surface">#664A00</color>
 
-    <color name="design_error_card">#FFDAD6</color>
-    <color name="design_error_card_text">#8C1D18</color>
-    <color name="design_error_card_accent">#8C1D18</color>
+    <color name="design_error_on_card">#8C1D18</color>
     <color name="design_error_badge">#FFDAD6</color>
     <color name="design_error_on_badge">#8C1D18</color>
     <color name="design_error_on_surface">#8C1D18</color>
 
-    <color name="design_success_card">#D4F5DC</color>
-    <color name="design_success_card_text">#0F5223</color>
-    <color name="design_success_card_accent">#0F5223</color>
+    <color name="design_success_on_card">#0F5223</color>
     <color name="design_success_badge">#D4F5DC</color>
     <color name="design_success_on_badge">#0F5223</color>
     <color name="design_success_on_surface">#0F5223</color>
 
-    <color name="design_update_card">#D6E3FF</color>
-    <color name="design_update_card_text">#0B3D7A</color>
-    <color name="design_update_card_accent">#0B3D7A</color>
+    <color name="design_update_on_card">#0B3D7A</color>
     <color name="design_update_badge">#D6E3FF</color>
     <color name="design_update_on_badge">#0B3D7A</color>
     <color name="design_update_on_surface">#0B3D7A</color>

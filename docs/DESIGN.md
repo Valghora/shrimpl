@@ -403,17 +403,17 @@ Colors of statuses, in the standard's order of shades:
 
 | Standard | Value | In the code |
 |---|---|---|
-| `Caution` | `#FFF1BF` `#664A00` `#3F2E04` `#EEC061` `#332300` | `CAUTION` in `Notice.kt` |
-| `Error` | `#FFDAD6` `#8C1D18` `#4C2521` `#FFB4AA` `#540002` | `ERROR` in `Notice.kt` |
-| `Success` | `#D4F5DC` `#0F5223` `#1A361E` `#94D699` `#002D0E` | `SUCCESS` in `Notice.kt` |
-| `Update` | `#D6E3FF` `#0B3D7A` `#20304C` `#AAC7FF` `#002551` | `UPDATE` in `Notice.kt` |
+| `Caution` | `#FFF1BF` `#664A00` `#5C4300` `#EEC061` `#332300` | `CAUTION` in `Notice.kt` |
+| `Error` | `#FFDAD6` `#8C1D18` `#8C1D18` `#FFB4AA` `#540002` | `ERROR` in `Notice.kt` |
+| `Success` | `#D4F5DC` `#0F5223` `#0F5223` `#94D699` `#002D0E` | `SUCCESS` in `Notice.kt` |
+| `Update` | `#D6E3FF` `#0B3D7A` `#0B3D7A` `#AAC7FF` `#002551` | `UPDATE` in `Notice.kt` |
 
 | Shrimpl only | Value | In the code |
 |---|---|---|
-| Success card in a web app, light: background, text, icon | `#D4F5DC` `#0F5223` `#0F5223` | `SUCCESS_LIGHT` in `runtime/MessageCard.kt` |
-| Success card in a web app, dark | `#1A361E` `#D4F5DC` `#94D699` | `SUCCESS_DARK` in `runtime/MessageCard.kt` |
-| Error card in a web app, light: background, text, icon | `#FFDAD6` `#8C1D18` `#8C1D18` | `ERROR_LIGHT` in `runtime/MessageCard.kt` |
-| Error card in a web app, dark | `#4C2521` `#FFDAD6` `#FFB4AA` | `ERROR_DARK` in `runtime/MessageCard.kt` |
+| Icon of a Success message in a web app, light | `#0F5223` | `SUCCESS_LIGHT` in `runtime/MessageCard.kt` |
+| The same, dark | `#94D699` | `SUCCESS_DARK` in `runtime/MessageCard.kt` |
+| Icon of an Error message in a web app, light | `#8C1D18` | `ERROR_LIGHT` in `runtime/MessageCard.kt` |
+| The same, dark | `#FFB4AA` | `ERROR_DARK` in `runtime/MessageCard.kt` |
 | Squares behind an icon without a background, darker | `#3C4043` | `CHECKER_DARK` in `AppIconPicker.kt` |
 | The same, lighter | `#5F6368` | `CHECKER_LIGHT` in `AppIconPicker.kt` |
 | Cover over a page until it is dark | `#181A1B` | without a name, in the page's script in `DarkTheme.kt` |

@@ -2,7 +2,6 @@ package com.valghora.shrimpl.runtime
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -12,7 +11,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.AttrRes
 import androidx.annotation.ColorInt
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
@@ -163,22 +161,6 @@ object OptionRows {
     }
 
     // ----- Shared parts -----
-
-    /**
-     * Gives a text [button] on a colored card the card's [color] for it, and what shows under a pointer,
-     * a press and keyboard focus with it: the theme's primary, Material's color for those, hardly shows there.
-     */
-    fun colorButton(button: MaterialButton, @ColorInt color: Int) {
-        button.setTextColor(color)
-        val usual = button.rippleColor ?: return
-        val states = arrayOf(
-            intArrayOf(android.R.attr.state_pressed),
-            intArrayOf(android.R.attr.state_focused),
-            intArrayOf(android.R.attr.state_hovered),
-            intArrayOf(),
-        )
-        button.rippleColor = ColorStateList(states, IntArray(states.size) { ColorUtils.setAlphaComponent(color, Color.alpha(usual.getColorForState(states[it], color))) })
-    }
 
     /**
      * A text in the theme's [appearance] (an attribute), in the color of Shrimpl's titles, or the variant one when

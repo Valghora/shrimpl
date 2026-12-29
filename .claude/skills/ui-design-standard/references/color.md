@@ -29,7 +29,7 @@ a shadow, makes an item stand out. Only menus and the main button have a shadow.
 | Bottom sheets and popups | `surfaceContainer` |
 | In a sheet or popup: cards, rows, groups | `surfaceContainerHigh` |
 | Small dialogs | `surfaceContainerHigh` (Material's) |
-| In a dialog: text fields, rows. In a sheet: the open one of several cards | `surfaceContainerHighest` |
+| In a dialog: text fields, rows. In a sheet: the open one of several cards. Anywhere: a notice or message | `surfaceContainerHighest` |
 | Menus | `surfaceContainerHigh`, with a shadow of 8 |
 
 - Rows of a list on a page have no background of their own. A tile has one.
@@ -69,23 +69,26 @@ to Error.
 | Info | good to know | an "i" in a circle |
 | Update | a newer version of the app itself | an "i" in a circle |
 
-| Status | Pastel | Deep | Muted | Bright | Darkest |
+| Status | Pastel | Deep | On a card | Bright | Darkest |
 |---|---|---|---|---|---|
-| Caution | `#FFF1BF` | `#664A00` | `#3F2E04` | `#EEC061` | `#332300` |
-| Error | `#FFDAD6` | `#8C1D18` | `#4C2521` | `#FFB4AA` | `#540002` |
-| Success | `#D4F5DC` | `#0F5223` | `#1A361E` | `#94D699` | `#002D0E` |
-| Update | `#D6E3FF` | `#0B3D7A` | `#20304C` | `#AAC7FF` | `#002551` |
+| Caution | `#FFF1BF` | `#664A00` | `#5C4300` | `#EEC061` | `#332300` |
+| Error | `#FFDAD6` | `#8C1D18` | `#8C1D18` | `#FFB4AA` | `#540002` |
+| Success | `#D4F5DC` | `#0F5223` | `#0F5223` | `#94D699` | `#002D0E` |
+| Update | `#D6E3FF` | `#0B3D7A` | `#0B3D7A` | `#AAC7FF` | `#002551` |
 
 | Where | Light | Dark | Info |
 |---|---|---|---|
-| Card (a notice or message): background | pastel | muted | `secondaryContainer` |
-| Card: text | deep | pastel | `onSecondaryContainer` |
-| Card: icon and buttons | deep | bright | `onSecondaryContainer` |
+| Card (a notice or message): icon | on a card | bright | `onSurfaceVariant` |
 | Badge, status button: background | pastel | bright | `secondaryContainer` |
 | Badge, status button: symbol | deep | darkest | `onSecondaryContainer` |
 | Words and icons on an ordinary surface | deep | pastel | `secondary` |
 
-- In dark a card is muted so its width doesn't glare. A badge is bright because it is small and has to be found.
+- **A card is neutral, whatever its status:** `surfaceContainerHighest`, its text `onSurface`, its buttons `primary` as text buttons
+  everywhere. Only the icon has the status's color. Several cards on one page then stay calm, and their buttons look like all the others.
+- Never a card in `secondaryContainer` or another role with much of the wallpaper's color: on a red wallpaper every card would look
+  like an error, on a yellow one like a warning.
+- "On a card" is deep, but for Caution, which is a little darker there: deep has less than 7:1 on a light card.
+- A badge is bright in dark because it is small and has to be found.
 - An error under a field or setting, the check of a finished step and the icon of a result are "on an ordinary
   surface".
 - A finished step is Success green, not `primary`.
@@ -153,7 +156,8 @@ project takes colors of its own.
 |---|---|---|
 | Text on anything | 4.5:1 | Fixed |
 | Icons, edges and marks that carry meaning, text from 24 (or 18.66 bold) | 3:1 | Fixed |
-| Everything on a status card or badge | 7:1. Those colors follow neither the wallpaper nor the system's contrast setting, so nothing else would raise it | Fixed |
+| Status colors on a card or badge, and a card's text | 7:1 at the system's usual contrast. The status colors follow neither the wallpaper nor the system's contrast setting, so nothing else would raise it. With that setting raised a card's background moves toward them, and its icon keeps 5:1 | Fixed |
+| Buttons on a card | 4.5:1, as `primary` has on it. The system's contrast setting raises it | Fixed |
 | What is off | no limit (WCAG) | |
 
 Test the status colors with a unit test over every pair in both themes. Material's roles keep 4.5:1 between a color and

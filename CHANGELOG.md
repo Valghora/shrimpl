@@ -32,7 +32,7 @@
 ### Changed
 
 - The signing key is on the page of the APK Builder, under Plugins at the top of Settings. <!-- standard -->
-- Short messages have a new look with a color and an icon that show whether something worked.
+- Short messages have a new look with an icon whose color shows whether something worked.
 - Short messages in your apps match Shrimpl's. Update your apps to get this. <!-- standard -->
 - A message that says something failed stays until you select Dismiss.
 - What waits for you is at the top of the page or of its section, and what goes by itself is at the bottom.
@@ -49,10 +49,10 @@
 - The icon of notices that ask for caution has rounded corners.
 - Many of Shrimpl's icons have Material's current shapes.
 - Many icons in your apps have Material's current shapes. Update your apps to get this. <!-- standard -->
-- The notice of a new Shrimpl on My Apps is blue, as in Settings. <!-- standard -->
+- The notice of a new Shrimpl on My Apps has a blue icon, as in Settings. <!-- standard -->
 - Update all and Fix all show your apps in one list with how far each one is. <!-- standard -->
 - An app you update or install shows with its icon once it is done. <!-- standard -->
-- Notices are dark in the dark theme.
+- Notices are neutral cards in the light and dark theme, and only the color of their icon says what they are about.
 - Status badges and buttons have stronger colors in the dark theme.
 - Messages and notices say the same in fewer words.
 - A notice with two buttons has Dismiss first and both together at its end.

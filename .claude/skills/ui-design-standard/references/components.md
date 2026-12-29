@@ -322,7 +322,7 @@ longer, or two buttons       ( (i)  Version 2 is available                      
 
 - One button stands beside a text of at most two lines. One button of a longer text, and two of any, stand under it.
 - Buttons that don't fit beside each other stack, the one that acts first.
-- Paragraphs in a notice are 8 apart. Text is Body Medium, buttons Label Large, both in the card's colors (`color.md`).
+- Paragraphs in a notice are 8 apart. Text is Body Medium, buttons Label Large. Only the icon has the status's color (`color.md`).
 - **A notice** is the first thing on its page, or under the heading of the section it is about, as wide as the column, 12 over and under. It
   has Dismiss, and stays away until what it says is new again.
 - **A message that stays** takes a notice's place, over the notices that are there. The page scrolls to it once, as it comes.

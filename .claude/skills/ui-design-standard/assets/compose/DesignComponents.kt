@@ -241,20 +241,19 @@ fun StatusCard(
     twoPanes: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val style = MaterialTheme.typography.bodyMedium
     val labelLine = MaterialTheme.typography.labelLarge.lineHeight
     val measurer = rememberTextMeasurer()
     Layout(
         contents = listOf(
-            { Icon(icon, iconLabel, Modifier.size(Sizes.icon), status.cardAccent) },
-            { Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, status.cardText, style = style) },
+            { Icon(icon, iconLabel, Modifier.size(Sizes.icon), status.onCard) },
+            { Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, scheme.onSurface, style = style) },
             {
-                buttons.forEach { (label, onClick) ->
-                    TextButton(onClick, colors = ButtonDefaults.textButtonColors(contentColor = status.cardAccent)) { Text(label) }
-                }
+                buttons.forEach { (label, onClick) -> TextButton(onClick) { Text(label) } }
             },
-            { Box(Modifier.background(status.card, DesignShapes.Pill)) },
-            { Box(Modifier.background(status.card, DesignShapes.Card)) },
+            { Box(Modifier.background(scheme.surfaceContainerHighest, DesignShapes.Pill)) },
+            { Box(Modifier.background(scheme.surfaceContainerHighest, DesignShapes.Card)) },
         ),
         modifier = modifier.fillMaxWidth(),
     ) { (iconSlot, textSlot, buttonSlot, pill, card), constraints ->

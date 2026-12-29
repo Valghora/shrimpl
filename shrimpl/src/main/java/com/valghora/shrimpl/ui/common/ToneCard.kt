@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,8 +20,9 @@ import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.ui.theme.AppShapes
 
 /**
- * The card of a notice (docs/SHRIMPL_SPEC.md R3.3) or a message (R1.7), in the colors of [tone]: [icon], [text], and
- * [buttons], each a label and what it does, the last of them the action where there are two.
+ * The card of a notice (docs/SHRIMPL_SPEC.md R3.3) or a message (R1.7): [icon] in the color of [tone], [text], and
+ * [buttons], each a label and what it does, the last of them the action where there are two. All but the icon has the
+ * theme's colors, so that several cards on a page stay calm.
  *
  * One button stands beside a one-paragraph text that takes at most two lines there. Two buttons, or a longer text,
  * put the buttons in a row of their own under it, together at the end; where two don't fit on one line, as with large
@@ -42,7 +42,8 @@ internal fun ToneCard(
     modifier: Modifier = Modifier,
     textModifier: Modifier = Modifier,
 ) {
-    val color = tone.content
+    val container = MaterialTheme.colorScheme.surfaceContainerHighest
+    val color = MaterialTheme.colorScheme.onSurface
     val style = MaterialTheme.typography.bodyMedium
     val labelLine = MaterialTheme.typography.labelLarge.lineHeight
     val measurer = rememberTextMeasurer()
@@ -51,16 +52,16 @@ internal fun ToneCard(
     val paragraphs = text.split("\n\n")
     Layout(
         contents = listOf(
-            { Icon(icon, contentDescription = iconLabel, tint = tone.accent, modifier = Modifier.size(ICON_SIZE)) },
+            { Icon(icon, contentDescription = iconLabel, tint = tone.icon, modifier = Modifier.size(ICON_SIZE)) },
             {
                 Column(verticalArrangement = Arrangement.spacedBy(PARAGRAPH_GAP)) {
                     paragraphs.forEach { Text(it, style = style, color = color, modifier = textModifier) }
                 }
             },
-            { buttons.forEach { (label, onClick) -> ToneButton(label, tone, onClick) } },
+            { buttons.forEach { (label, onClick) -> TextButton(onClick) { Text(label, style = MaterialTheme.typography.labelLarge) } } },
             // Both backgrounds are composed; layout draws the one for the card's shape, decided there.
-            { Box(Modifier.background(tone.container, AppShapes.NoticeOneLine)) },
-            { Box(Modifier.background(tone.container, AppShapes.Notice)) },
+            { Box(Modifier.background(container, AppShapes.NoticeOneLine)) },
+            { Box(Modifier.background(container, AppShapes.Notice)) },
         ),
         modifier = modifier.fillMaxWidth(),
     ) { (iconSlot, textSlot, buttonSlot, pillSlot, roundedSlot), constraints ->
@@ -115,17 +116,6 @@ internal fun ToneCard(
                 }
             }
         }
-    }
-}
-
-/**
- * A text button on a card of [tone]. The color is the button's own, not only its label's, so what shows
- * under a pointer, a press and keyboard focus has it too: the theme's primary hardly shows on some of them.
- */
-@Composable
-private fun ToneButton(label: String, tone: Tone, onClick: () -> Unit) {
-    TextButton(onClick = onClick, colors = ButtonDefaults.textButtonColors(contentColor = tone.accent)) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
     }
 }
 
