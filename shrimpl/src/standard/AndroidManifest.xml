@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What only the standard build has (docs/SHRIMPL_SPEC.md R12.8): the APK builder's and
+<!-- What only the standard build has (docs/SHRIMPL_SPEC.md R12.8): the APK Builder's and
      Shevery's installs, Shrimpl's own updates, and sites at home. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 

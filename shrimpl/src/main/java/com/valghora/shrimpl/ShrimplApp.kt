@@ -95,6 +95,12 @@ class AppContainer(context: Context) {
 
     /** The plugins that are part of this Shrimpl (R17.9). */
     val includedPlugins: List<IncludedPlugin> = parts.included
+
+    /** The name of the plugin [ref], also of one that is part of Shrimpl, or null for what isn't a plugin or isn't known any more. */
+    fun pluginName(ref: BackendRef): String? {
+        val name = ref.packageName ?: return includedPlugins.firstOrNull { it.id == ref.id }?.name?.invoke(appContext.resources)
+        return plugins.installed.value.firstOrNull { it.packageName == name }?.manifest?.name ?: backends.away[name]?.name
+    }
     val directApps = DirectApps(store, backends, scope, WebAppStore(context, "becoming"), ::isInstalled)
     val work = WorkLog(appContext, store, backends, scope, onNewApp = { if (backends.of(it).key?.isCopied == false) settings.askForBackup() })
     val discovery = SiteDiscovery(context, Store.brands, Store.searchesLocalNetwork)

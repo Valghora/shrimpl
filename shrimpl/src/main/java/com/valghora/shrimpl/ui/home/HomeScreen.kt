@@ -534,7 +534,11 @@ private fun roomOver(vararg others: NoticePresence<*>): Dp = animateDpAsState(if
 @Composable
 private fun awayText(its: AwayApps) = pluralStringResource(
     when (its.away.why) {
-        Away.Why.GONE -> if (its.away.keyCopied) R.plurals.plugin_gone_notice else R.plurals.plugin_gone_notice_no_copy
+        Away.Why.GONE -> when {
+            its.away.keyCopied -> R.plurals.plugin_gone_notice
+            its.canBuild -> R.plurals.plugin_gone_notice_instead
+            else -> R.plurals.plugin_gone_notice_no_copy
+        }
         Away.Why.NOT_ALLOWED, Away.Why.STOPPED -> R.plurals.plugin_not_allowed_notice
         Away.Why.TOO_NEW -> R.plurals.plugin_needs_newer_notice
     },

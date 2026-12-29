@@ -19,7 +19,7 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /**
- * The APK builder's page under Plugins (docs/SHRIMPL_SPEC.md R5.2, R5.4): its signing key, and the export and import of it. The same rows
+ * The APK Builder's page under Plugins (docs/SHRIMPL_SPEC.md R5.2, R5.4): its signing key, and the export and import of it. The same rows
  * whether the builder is part of Shrimpl or an app of its own, so whoever holds it gives what differs. A failure is a fixed sentence, and its reason goes to the log.
  */
 class KeySettings(

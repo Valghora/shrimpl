@@ -15,7 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-/** Discovery's network (docs/SHRIMPL_SPEC.md R9.4) against a server with a certificate, which the APK builder's signing keys make. */
+/** Discovery's network (docs/SHRIMPL_SPEC.md R9.4) against a server with a certificate, which the APK Builder's signing keys make. */
 class NetworkCertificateTest {
     /** A server at home, whose certificate no authority signed. */
     private val server: SSLServerSocket = run {

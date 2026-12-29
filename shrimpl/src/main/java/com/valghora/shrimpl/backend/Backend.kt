@@ -326,7 +326,7 @@ private data class MissingBackend(override val ref: BackendRef, private val why:
 }
 
 /**
- * Stands in for a builder this Shrimpl can't use, such as the APK builder in a store's build without it (R12.8) or a plugin that is [away]: work asked
+ * Stands in for a builder this Shrimpl can't use, such as the APK Builder in a store's build without it (R12.8) or a plugin that is [away]: work asked
  * of it ends with [missing]'s text.
  */
 private data class MissingBuilder(override val ref: BackendRef, override val away: Away?, private val missing: (Wording?) -> String) : BuildingBackend {

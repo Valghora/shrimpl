@@ -20,6 +20,7 @@ import com.valghora.shrimpl.build.BuildController
 import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Tone
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.DiscardedChanges
 import com.valghora.shrimpl.core.records.SiteColors
 import com.valghora.shrimpl.core.records.WebAppDraft
@@ -72,6 +73,10 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
 
     /** Why the plugin that made the app can't be used, if it can't (R17.10). */
     val away: StateFlow<Away?> = combine(_record, container.backends.changes) { record, _ -> record?.let { container.backends.of(it).away } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** What can build the app from now on where the plugin that made it was uninstalled (R17.10); null for any other app, or where nothing can. */
+    val instead: StateFlow<BuildingBackend?> = combine(away, container.backends.changes) { away, _ -> container.backends.builder.takeIf { away?.why == Away.Why.GONE } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** The site is on the local network, which rules out a window of Shrimpl's (R16.7). */
@@ -222,6 +227,9 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         /** An app in a window of Shrimpl's is to be installed, which the page asks about first. */
         TO_INSTALLED,
 
+        /** An installed app is to be built by something else, with another key, which the page asks about first. */
+        TO_BUILDER,
+
         /** Anything else: a rebuild, which the page asks about first. */
         REBUILD,
     }
@@ -241,7 +249,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         val backend = chosen(draft, record)
         if (!backend.opensLocalNetwork && atHome.value) return SaveKind.INVALID
         val toWindow = backend is DirectBackend
-        if (draft.backend != record.backend) return if (toWindow) SaveKind.TO_WINDOW else SaveKind.TO_INSTALLED
+        if (draft.backend != record.backend) return if (toWindow) SaveKind.TO_WINDOW else if (isDirect(record)) SaveKind.TO_INSTALLED else SaveKind.TO_BUILDER
         if (toWindow) return SaveKind.LIVE
         val sameIcon = draft.icons == record.iconOptions && draft.newImages.isEmpty()
         // R4.6: nothing can build it now, so what needs a build waits for one.
@@ -340,7 +348,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
 
     /**
      * Saves by building the next version and installing it over the current one (R2.3), or for an app
-     * signed with another key by fixing it with the changes (R11.7); false on form errors. An app in a window of Shrimpl's is
+     * signed with another key, or that gets another builder, by fixing it with the changes (R11.7); false on form errors. An app in a window of Shrimpl's is
      * installed by it, and its window goes once that has worked.
      */
     fun save(): Boolean {
@@ -354,8 +362,17 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
             BuildRequest(latest.form.result().profile ?: profile, latest.icons, latest.newImages, existing = now)
         }
         saving = true
-        if (_otherKey.value) build.startFix(listOf(order)) else build.start(order)
+        val another = saveKind() == SaveKind.TO_BUILDER && _installed.value != false
+        if (_otherKey.value || another) build.startFix(listOf(order)) else build.start(order)
         return true
+    }
+
+    /** Has [builder] build the app from now on, with its saved settings ([instead]). An installed copy goes first, as [builder] can't update it. */
+    fun buildWith(builder: BackendRef) {
+        val record = _record.value ?: return
+        saving = false
+        val order = BuildOrder.again(record, builder)
+        if (_installed.value != false) build.startFix(listOf(order)) else build.start(order)
     }
 
     /** Fix (R11.7): uninstalls the app, then builds its saved settings with the current key. */

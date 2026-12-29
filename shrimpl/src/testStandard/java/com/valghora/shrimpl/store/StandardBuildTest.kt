@@ -74,7 +74,7 @@ class StandardBuildTest {
     }
 
     /**
-     * R17.9: the APK builder can't be removed, and its key is on its page. What asks for the page opens it over the Plugins page, so
+     * R17.9: the APK Builder can't be removed, and its key is on its page. What asks for the page opens it over the Plugins page, so
      * Back goes the way the user would have come.
      */
     @Test
@@ -107,11 +107,11 @@ class StandardBuildTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText(string(R.string.no_file_picker)).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    /** R17.11: the APK builder that is an app of its own is never called here, and an app of its is the included one's. */
+    /** R17.11: the APK Builder that is an app of its own is never called here, and an app of its is the included one's. */
     @Test
     fun theBuilderAppIsNotNeeded() {
         val service = ComponentName("com.valghora.shrimpl.plugin.apk", "Service")
-        val its = PluginManifest(service, "APK builder", "1.0.0", setOf("aa"), api = 1, abilities = listOf(Offered("make-apps", 1, needed = true)), uid = 1)
+        val its = PluginManifest(service, "APK Builder", "1.0.0", setOf("aa"), api = 1, abilities = listOf(Offered("make-apps", 1, needed = true)), uid = 1)
         val backends = app.container.backends
         val plugins = Plugins(app, backends, CoroutineScope(Dispatchers.Default), {}, { emptySet() }, { _, _ -> error("it is called") }, { listOf(its) }, { _, _, _ -> true })
         runBlocking {

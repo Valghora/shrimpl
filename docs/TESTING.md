@@ -49,7 +49,7 @@ Writing an emulator test:
   the template asked for and what it did with the answer.
 - **The connection to a plugin.** `PluginProcessTest` (`plugin-api` `androidTest`) has a plugin in a process of its own, which ends or is frozen
   halfway, on Android 16 and 17. `ONLY_TESTS`: `plugin-api:com.valghora.shrimpl.plugin.PluginProcessTest`, or `sites` with those below.
-  The Play version with the real APK builder, whose apps it makes, updates, fixes and uninstalls, is tested in the plugins' own repository, by a script
+  The Play version with the real APK Builder, whose apps it makes, updates, fixes and uninstalls, is tested in the plugins' own repository, by a script
   that drives both from outside and ends either process.
 - **Several sites in one app.** `TwoSitesTest` (`webapp-runtime` `androidTest`) tests what sites keep from each other, in an
   app of its own: `TestSiteActivity`, with a WebView profile for each site. Both sites are at the same address, so that
@@ -167,7 +167,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 
 - The standard build runs all of them (`testStandardDebugUnitTest`). The Google Play build (R12.8) has the same code but for
   what `StoreFeatures` adds, so `testPlayDebugUnitTest` runs only the shared tests marked `BothStores`. A test whose
-  outcome could differ there gets that mark; one that uses the APK builder or another part of the standard build is
+  outcome could differ there gets that mark; one that uses the APK Builder or another part of the standard build is
   in `testStandard`, and one that only needs the signing key, an app to show Fix, or an install method is marked `NeedsBuilder`, which Play never runs. With `-Pshrimpl.allPlayTests=true`
   Play runs all the others, as the Android workflow does.
 - Each also runs its own tests, in `shrimpl/src/testStandard` (builds, installs, the signing key, Shevery, root and

@@ -16,7 +16,7 @@ import com.valghora.shrimpl.data.InstalledApps
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * The APK builder included in Shrimpl (docs/SHRIMPL_SPEC.md R4.6), installing with the [preferred] method, which is
+ * The APK Builder included in Shrimpl (docs/SHRIMPL_SPEC.md R4.6), installing with the [preferred] method, which is
  * the one chosen in Settings (R6.2). Invariant: outside this package, `store` and the standard build's own source set,
  * nothing in Shrimpl names a class of the builder's; `scripts/check_rules.sh` checks it.
  */

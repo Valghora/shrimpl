@@ -12,7 +12,7 @@ import com.valghora.shrimpl.plugins.IncludedPlugin
 import com.valghora.shrimpl.update.Updates
 
 /**
- * The standard build (docs/SHRIMPL_SPEC.md R12.8): the APK builder with every install method, Shrimpl's own updates,
+ * The standard build (docs/SHRIMPL_SPEC.md R12.8): the APK Builder with every install method, Shrimpl's own updates,
  * Brand icons and the search of sites on the local network.
  */
 object Store : StoreFeatures {

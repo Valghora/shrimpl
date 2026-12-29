@@ -19,9 +19,7 @@ import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.icons.IconImages
 import com.valghora.shrimpl.icons.RecordIcon
 import com.valghora.shrimpl.plugin.shownName
-import com.valghora.shrimpl.plugins.PluginState
 import com.valghora.shrimpl.store.Store
-import com.valghora.shrimpl.ui.common.siteOf
 import com.valghora.shrimpl.ui.home.signedWithOtherKey
 
 /**
@@ -36,12 +34,8 @@ class RestoredApp(
     val images: Map<String, ByteArray>? = null,
     /** Its app isn't on the device: the user has to sign in again. */
     val isNew: Boolean = false,
-    /** The site it opens now and the one in the file, when those are two. */
-    val move: BackupStep.Move? = null,
     /** The plugin that makes it, which can't be used now; null for one that is there. */
     val away: BackupStep.Needs? = null,
-    /** It was an app of the device's, and opens in a window here, as nothing in this Shrimpl can install it. */
-    val opensInWindow: Boolean = false,
     /** What only the user can do in My Apps before its installed copy can change; null where nothing is in the way. */
     val first: First? = null,
     /** Whether this Shrimpl can build it now. */
@@ -56,17 +50,17 @@ class RestoredApp(
         MIGRATE,
     }
 
-    /** The plugin it waits for before it is on the device. */
+    /** The plugin that a restore can't add it without. */
     val needs: BackupStep.Needs? get() = away.takeIf { isNew }
+
+    /** Whether it is new and a build makes it. */
+    val isBuilt get() = builds && isNew
 
     /** Whether a restore needs a build, to install the app or for what waits in it. */
     val needsBuild get() = builds && (isNew || record.waits)
 
     /** Whether none of what is restored reaches the installed app before Migrate: it takes settings only from the Shrimpl that built it. */
     val needsMigrate get() = first == First.MIGRATE
-
-    /** The site a new app opens, which nothing on this device says yet. */
-    val site: String? get() = siteOf(record.wanted.startUrl).takeIf { isNew }
 }
 
 /**
@@ -127,7 +121,7 @@ class BackupApps(private val container: AppContainer) {
      * it counts: given to another builder, the app would have to be uninstalled. Null where nothing here is or was its builder.
      */
     private fun found(app: AppBackup): EmbeddedRecord.Recovered? {
-        val plugin = maker(app)?.ref?.takeIf { it.plugin != null && backends.current(app.backend).plugin != null }
+        val plugin = maker(app).ref.takeIf { it.plugin != null && backends.current(app.backend).plugin != null }
         if (backends.builder == null && plugin == null) return null
         val found = container.recovery.recover(app.appId) ?: return null
         return if (found.record.unverified && plugin != null) found.copy(record = found.record.copy(backend = plugin)) else found
@@ -153,40 +147,42 @@ class BackupApps(private val container: AppContainer) {
         }
         val now = installed?.otherShrimpl?.record?.takeIf { first == RestoredApp.First.MIGRATE }?.let(record::caughtUp) ?: record
         val restored = restored(now, settings) ?: return null
-        val (from, to) = now.profile.startUrl to restored.wanted.startUrl
-        if (from != to && !canOpen(restored)) return null
+        if (now.profile.startUrl != restored.wanted.startUrl && !canOpen(restored)) return null
         val isNew = installed == null && backends.of(record).installsApps
         val away = if (backends.has(record.backend)) null else needs(record.backend, settings)
         if (isNew && away == null && !backends.has(record.backend)) return null
-        val move = BackupStep.Move(siteOf(from), siteOf(to)).takeIf { it.from != it.to }
-        return RestoredApp(settings, restored, installed?.icon ?: drawn(record, images), images, isNew, move, away, first = first, builds = builds(record) && backends.has(record.backend))
+        return RestoredApp(settings, restored, installed?.icon ?: drawn(record, images), images, isNew, away, first = first, builds = builds(record) && backends.has(record.backend))
     }
 
-    /** The plugin [ref] that isn't there, by the name it has on this device or had in the file of [settings]; null for what isn't a plugin. */
+    /**
+     * The plugin [ref] that isn't there, by the name it has on this device or had in the file of [settings]; null for what isn't a plugin. The APK
+     * builder of another Shrimpl is one here (R12.8).
+     */
     private fun needs(ref: BackendRef, settings: AppBackup): BackupStep.Needs? {
+        if (ref == BackendRef.APK_BUILDER) return BackupStep.Needs(ref, settings.pluginName?.let { shownName(it, "") }?.ifEmpty { null })
         val packageName = ref.plugin ?: return null
         val installed = container.plugins.installed.value.firstOrNull { it.packageName == packageName }
         val name = installed?.manifest?.name ?: backends.away[packageName]?.name ?: shownName(settings.pluginName.orEmpty(), packageName)
-        return BackupStep.Needs(ref, name, isInstalled = installed != null, tooNew = installed?.state == PluginState.TOO_NEW)
+        return BackupStep.Needs(ref, name)
     }
 
     /**
      * What makes a new app with [settings] here: the backend in the file, or a plugin of its name that the user has allowed with another key. One
-     * of a plugin that isn't there waits for it. What the APK builder in another Shrimpl made goes to a plugin that makes apps, or opens in a
-     * window where nothing makes any.
+     * of a plugin that isn't there needs it. What the APK Builder in another Shrimpl made goes to a plugin that makes apps, and needs one where
+     * there is none.
      */
-    private fun maker(settings: AppBackup): Backend? {
+    private fun maker(settings: AppBackup): Backend {
         val ref = backends.current(settings.backend)
         return backends.all.firstOrNull { it.ref == ref }
             ?: ref.plugin?.let { name -> backends.plugins.firstOrNull { it.ref.packageName == name } ?: backends.of(ref) }
             ?: backends.builder
-            ?: backends.all.firstOrNull { it is DirectBackend }
+            ?: backends.of(ref)
     }
 
     /** A new app with [settings], of its [maker]. Null as in [known]. */
     private suspend fun new(settings: AppBackup): RestoredApp? {
         val profile = settings.newApp() ?: return null
-        val backend = maker(settings) ?: return null
+        val backend = maker(settings)
         val needs = if (backends.has(backend.ref)) null else needs(backend.ref, settings)
         val icon = settings.icon?.restored(profile.name, brands = Store.brands != null, picture = ::picture)
         val icons = icon?.icons ?: IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter(IconOptions.letterFor(profile.name)))
@@ -197,7 +193,7 @@ class BackupApps(private val container: AppContainer) {
         val images = icon?.images.orEmpty()
         return RestoredApp(
             settings, (backend as? DirectBackend)?.prepared(record) ?: record, drawn(record, images), images, isNew = true, away = needs,
-            opensInWindow = !backend.installsApps && settings.backend != backend.ref, builds = builds(record) && needs == null,
+            builds = builds(record) && needs == null,
         )
     }
 

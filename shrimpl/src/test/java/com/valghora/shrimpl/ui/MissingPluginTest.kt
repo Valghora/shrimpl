@@ -17,9 +17,13 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.backend.BackendCard
+import com.valghora.shrimpl.backend.BuildingBackend
 import com.valghora.shrimpl.backend.CardIcon
 import com.valghora.shrimpl.backend.DirectBackend
 import com.valghora.shrimpl.backend.SavedAs
+import com.valghora.shrimpl.core.backend.AppResult
+import com.valghora.shrimpl.core.backend.BackendWork
+import com.valghora.shrimpl.core.backend.WorkObserver
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
@@ -74,13 +78,17 @@ class MissingPluginTest {
         }
     }
 
+    /** What says how to go on where something else can build the apps: the standard build's own builder, but nothing in the Google Play one. */
+    private val builds get() = container.backends.builder != null
+    private val shrimpl = string(R.string.app_name)
+
     @Test
     fun myAppsAndThePageSayWhatIsMissing() {
         save()
         plugAway(Away.Why.GONE)
         ActivityScenario.launch(ShrimplActivity::class.java).use {
             // What to do depends on whether the user can bring the key back too.
-            compose.waitUntil(10_000) { shown(TestApps.app.resources.getQuantityString(R.plurals.plugin_gone_notice_no_copy, 1, 1, "Builder")) }
+            compose.waitUntil(10_000) { shown(TestApps.app.resources.getQuantityString(if (builds) R.plurals.plugin_gone_notice_instead else R.plurals.plugin_gone_notice_no_copy, 1, 1, "Builder")) }
             plugAway(Away.Why.GONE, keyCopied = true)
             val notice = TestApps.app.resources.getQuantityString(R.plurals.plugin_gone_notice, 1, 1, "Builder")
             compose.waitUntil(10_000) { shown(notice) }
@@ -98,8 +106,20 @@ class MissingPluginTest {
             compose.onNodeWithText(string(R.string.action_uninstall)).assertExists()
             compose.onNodeWithText(string(R.string.action_edit)).performClick()
             compose.waitUntil(10_000) { shown(string(R.string.section_general)) }
+            val text = if (builds) string(R.string.edit_plugin_gone_instead, "Builder", shrimpl) else string(R.string.edit_plugin_gone, "Builder")
+            compose.waitUntil(5_000) { shown(text) }
+            assertFalse("it is installed", shown(string(R.string.edit_not_installed)))
             compose.openCategory(R.string.section_general)
-            compose.waitUntil(5_000) { shown(string(R.string.edit_plugin_gone, "Builder")) }
+            compose.waitUntil(5_000) { shown(text) }
+            val instead = string(R.string.action_build_with, shrimpl)
+            assertEquals(builds, shown(instead))
+            if (builds) {
+                compose.onNodeWithText(instead).performClick()
+                compose.waitUntil(5_000) { shown(string(R.string.change_builder_title, "Example", shrimpl)) }
+                compose.onNodeWithText(string(R.string.change_builder_text, shrimpl)).assertExists()
+                compose.onNodeWithText(string(R.string.action_cancel)).performClick()
+                compose.waitUntil(5_000) { !shown(string(R.string.change_builder_title, "Example", shrimpl)) }
+            }
             // The app keeps its own card, and can have it back after another was selected.
             val own = hasText(string(R.string.open_as_missing_detail, "Builder")) and hasClickAction()
             compose.onNode(own).assertIsSelected()
@@ -143,6 +163,43 @@ class MissingPluginTest {
         await("the change") { record().iconWaits }
         assertEquals(listOf("Example", "Changed", icons), record().let { listOf(it.profile.name, it.wanted.name, it.iconOptions) })
         assertTrue(record().waits)
+    }
+
+    /** Another builder has another key, so an installed app goes first, whether the notice or a card on General picked it. */
+    @Test
+    fun anotherBuilderUninstallsTheAppFirst() {
+        save()
+        val other = Other(BackendRef("plugin", "org.other", packageName = "org.other", certificate = "bb"))
+        container.backends.plug(listOf(other), mapOf("org.example" to Away("org.example", "Builder", Away.Why.GONE)))
+        fun page(id: String) = EditViewModel(container, id).also { model ->
+            model.refresh()
+            await("the page") { model.draft.value != null && model.installed.value != null && model.instead.value != null }
+        }
+        fun asked(id: String, build: EditViewModel.() -> Unit): Boolean {
+            other.asked = null
+            page(id).build()
+            await("the work for $id") { other.asked != null }
+            return requireNotNull(other.asked).apps.single().removeFirst
+        }
+        assertEquals("installed", true, asked("example") { buildWith(other.ref) })
+        assertEquals("not installed", false, asked("squoosh") { buildWith(other.ref) })
+        assertEquals("from its card", true, asked("example") {
+            update(requireNotNull(draft.value).copy(backend = other.ref))
+            assertEquals(EditViewModel.SaveKind.TO_BUILDER, saveKind())
+            assertTrue(save())
+        })
+        assertEquals("nothing came of it", ref, record().backend)
+    }
+
+    private inner class Other(override val ref: BackendRef) : BuildingBackend by container.backends.builder(ref) {
+        @Volatile
+        var asked: BackendWork? = null
+        override val away: Away? = null
+
+        override suspend fun run(work: BackendWork, observer: WorkObserver) {
+            asked = work
+            work.apps.indices.forEach { observer.ended(it, AppResult.Cancelled) }
+        }
     }
 
     /** An app goes on with the plugin that has taken the place of its own, and keeps the key it was signed with. */

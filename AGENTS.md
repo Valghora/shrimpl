@@ -1,7 +1,7 @@
 # Shrimpl
 
 Shrimpl (`:shrimpl`, Compose) builds, signs and installs web apps on the device from a bundled
-template (`:template`, whose window is the library `:webapp-runtime`, AndroidX Views + WebView), using pure-JVM logic in `:core` and `:core-apk` (which makes the APKs). `:plugin-api` is what plugin apps and Shrimpl share (R17). `:apk-builder` is the APK builder as a library,
+template (`:template`, whose window is the library `:webapp-runtime`, AndroidX Views + WebView), using pure-JVM logic in `:core` and `:core-apk` (which makes the APKs). `:plugin-api` is what plugin apps and Shrimpl share (R17). `:apk-builder` is the APK Builder as a library,
 which Shrimpl's pages reach only through its `Backend` interface (R4.6), and which only the `standard` build has: the `play` build never installs apps (R12.8). It works on every
 form factor; its primary users are on Googlebooks (Android laptops, not Chromebooks).
 

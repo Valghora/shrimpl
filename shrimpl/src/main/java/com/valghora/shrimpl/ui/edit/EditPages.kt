@@ -81,6 +81,7 @@ internal fun CategoriesPage(
     title: String,
     settings: AppSettings,
     notes: List<Notice>,
+    noteAction: Pair<String, () -> Unit>?,
     messages: MessageState,
     toSearch: Boolean,
     onAtSearch: () -> Unit,
@@ -118,7 +119,7 @@ internal fun CategoriesPage(
     val page = Modifier.onFocusChanged { hasFocus = it.hasFocus }.then(escEndsSearch)
     FormPage(title, if (searching && !LocalInPane.current) endSearch else onBack, onClose, page, actions = actions) {
         // With the 8 dp the search brings itself, 12 dp under a note.
-        Notes(notes, messages, under = 4.dp)
+        Notes(notes, messages, under = 4.dp, noteAction)
         SearchField(query, field, onChange = { query = it }, onClear = clear)
         if (searching) {
             val context = LocalContext.current
@@ -139,13 +140,14 @@ internal fun CategoryPage(
     group: AppOptionGroup,
     settings: AppSettings,
     notes: List<Notice>,
+    noteAction: Pair<String, () -> Unit>?,
     messages: MessageState,
     onBack: () -> Unit,
     onClose: () -> Unit,
 ) {
     FormPage(stringResource(group.title), onBack, onClose) {
         if (group == AppOptionGroup.GENERAL) {
-            Notes(notes, messages, under = 4.dp)
+            Notes(notes, messages, under = 4.dp, noteAction)
             settings.OpensAsCards(Modifier.padding(top = 8.dp, bottom = 16.dp))
         }
         CategorySettings(group, settings, titled = false)

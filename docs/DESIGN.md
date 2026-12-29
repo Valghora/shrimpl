@@ -64,6 +64,7 @@ Under 480 tall all of them are sheets.
 | Uninstall | asks, with "Keep in app list" | Cancel, Uninstall | R2.2 | `UninstallDialog` in `UninstallDialog.kt` |
 | Remove a web app in a window of Shrimpl's | asks | Cancel, Remove | R2.2 | `ConfirmDialog` in `UninstallDialog.kt` |
 | Save after another way to open was picked | asks | Cancel, Change | R2.3 | `ConfirmDialog` in `UninstallDialog.kt` |
+| Build with something else, where the app's plugin was uninstalled | asks | Cancel, Change | R17.10 | `ConfirmDialog` in `UninstallDialog.kt` |
 | Rebuild after changes | asks | Cancel, Rebuild | R2.3 | `EditScreen` in `EditScreen.kt` |
 | Update all with the System method | asks | Cancel, Update all | R2.4 | `UpdateAllDialog` in `HomeScreen.kt` |
 | Migrate apps of another Shrimpl's | asks | Cancel, Migrate | R11.14 | `ConfirmDialog` in `UninstallDialog.kt` |
@@ -143,7 +144,8 @@ The standard's options (the skill's `references/components.md`, "Options"), and 
 | Categories that open a page: an app's settings | items of a group, joined | no |
 | Theme, Badge theme, Method, Site layout, Header color, Ad blocking and the like | a setting with a menu | a check in the menu |
 | App icon, a web app's icon | pictures with a ring | the ring |
-| Apps to back up or restore | a list to check off, joined | checkboxes |
+| Apps to back up | a list to check off, joined, under Select all | checkboxes |
+| Apps to restore | the same in categories that fold | checkboxes, a dash on a category with only some selected |
 
 ### Badge themes
 
@@ -191,9 +193,15 @@ The Badge theme setting (R2.5) changes badges and status buttons, never notices 
 
 ### The list of a restore
 
-Groups in this order, each with a title only where there is more than what is on the device: what waits for a plugin, what changes to a web app,
-what is on this device, what is new on it (the first is the owner's, from the pictures, the order of the others Derived). The first two have a text that
-says what the user can do, or what is different here (R11.12).
+Folded categories in this order: Already installed, Pending creation, Requires plugin (R11.12). All of this is the owner's, from the pictures, unless it says Derived.
+
+- **A category** is an item with a chevron at the start, a title with its number of apps, a text that says what happens, and a checkbox for all its apps. Its apps are
+  joined to it as they unfold, and have only their icon, name and checkbox. Categories are 8 apart. There is no Select all over them.
+- **Selecting the item folds or unfolds it,** and only the checkbox selects. Opening one doesn't close another. One that is alone is open (Derived).
+- **The chevron is centered in the 32 of an app's icon,** so titles and names start at the same place.
+- **Requires plugin has the Caution icon** in place of the checkbox. The text keeps its usual color, as the icon says enough.
+- **What nothing can be done with** isn't in the button's number, and with nothing else there is only Close.
+- **Apps come and go at once** as a category unfolds, as rows do everywhere (Derived).
 
 ### Settings that are greyed out
 
@@ -208,7 +216,7 @@ All other text follows the skill's `references/wording.md`.
 - **"App"** on screen is an app Shrimpl builds (R1.6).
 - **"Quick Settings"** is a web app's own sheet, with both words capitalized: it is a name, as My Apps is. The item that opens it in the context menus is "Settings". "All settings" there and "Settings" in
   Shrimpl are other places. Set by the owner.
-- **"Plugin", never "addon":** an app of its own that does something for Shrimpl, or the APK builder in it. "Addon" is Stremio's word for its own
+- **"Plugin", never "addon":** an app of its own that does something for Shrimpl, or the APK Builder in it. "Addon" is Stremio's word for its own
   extensions. Set by the owner.
 - **"Signing key", never "certificate":** the key that signs web apps. A certificate is a website's.
 - **The change log** follows the wording rules too, "select" and few commas included, as Shrimpl shows it after an
@@ -354,6 +362,10 @@ Shrimpl's own values:
 | Shrimpl only | Value | In the code |
 |---|---|---|
 | Corners where items meet | 4 | `ItemInnerRadius` in `theme/Shapes.kt`; `INNER_RADIUS_DP` in `OptionRows.kt` |
+| Space at the sides of an item in the list of apps to back up or restore | 20 | `ROW_SIDE` in `BackupPage.kt` |
+| Between the parts of such an item | 16 | `ROW_GAP` in `BackupPage.kt` |
+| An app's icon in it | 32 | `APP_ICON` in `BackupPage.kt` |
+| How much further a category's checkbox reaches than an app's, as it is a target of 48 of its own | 12 | `CHECK_INSET` in `BackupPage.kt` |
 | List of apps to back up or restore, as a popup | 520 | `LIST_POPUP_HEIGHT` in `BackupPage.kt` |
 | Every other step of a backup, as a popup, at least | 393 | `STEP_POPUP_HEIGHT` in `BackupPage.kt` |
 | Columns of rows on My Apps, at least | 360 | `MIN_CELL_WIDTH` in `HomeScreen.kt` |

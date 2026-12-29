@@ -134,7 +134,8 @@ Without a status button the text ends 16 before "more".
   by Back or by opening another. Both say "Changes discarded", with Undo. **Default.**
 - A setting that depends on another always shows. While it can't be used it is at 38 %, and its description says what to
   change: "Turn on Sync to use this". **Fixed.**
-- Nothing is collapsed, and there are no nested groups. A page that is too long gets categories, each a page of its own.
+- Nothing is collapsed, and there are no nested groups. The exception is a list where several of many are picked and what happens to them differs: it may
+  have folded categories, each an item with a chevron at the start, its number of things, what happens to them, and a checkbox for all of them. A page that is too long gets categories, each a page of its own.
   They are items with an icon of 24 in `primary` before the title, and a chevron. Beside their settings they are separate cards
   ([Options](#options)). **Default.**
 - A value that is wrong stays, with the error under the description, in Body Medium and the Error color for surfaces. A status button's

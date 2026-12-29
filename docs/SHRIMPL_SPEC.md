@@ -545,7 +545,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     alone, as a heading. General has a person, Icon an image, Page a page, Blocking a block sign,
     Menu a menu, Permissions a shield, Power a bolt, Window a browser window; in Settings,
     Appearance has a palette, Behavior tune sliders, Installation a download arrow and About an info
-    circle. The signing key's section on the APK builder's page (R5.4) has a key.
+    circle. The signing key's section on the APK Builder's page (R5.4) has a key.
   - Each item shows its value (summary, switch, menu value or color swatch); text, color, domain and
     window size values open dialogs. Nothing is collapsed. A text, domain or window size item ends
     in a chevron.
@@ -670,7 +670,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   - When Android refuses the install because the installed copy is signed with another key (every
     install method passes on the code `INSTALL_FAILED_UPDATE_INCOMPATIBLE`), the failure reads "Can't
     update this app" and explains, in place of Android's message, that a different Shrimpl install
-    created the app: import that signing key on the APK builder's page (R5.2), or select Fix (R11.7) to uninstall
+    created the app: import that signing key on the APK Builder's page (R5.2), or select Fix (R11.7) to uninstall
     and rebuild it, keeping its settings but not its site data. Fix shows only when Shrimpl has the
     app's record; without it the text says to uninstall the app and create it again. Try again isn't
     offered, since it would fail the same way. For an app that a plugin made, the text names the plugin's key and the plugin's page instead.
@@ -704,7 +704,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   (Android app, the web app around it) and `:shrimpl` (Android app, the manager). Both apps
   depend on `:core`. `:webapp-runtime` names neither app and declares no activity. `:apk-builder` depends on `:core-apk`, which makes the APKs, and bundles the
   template's release APK (R8.1); neither depends on `:shrimpl`, and `:core` on none of them, so that a
-  Shrimpl without the APK builder has none of it, and another app can hold it.
+  Shrimpl without the APK Builder has none of it, and another app can hold it.
   *Outside code:* `settings.gradle.kts` and each module's build file.
 - R4.2 `:core` and `:core-apk` MUST NOT import `android.*`, `androidx.*` or `com.google.android.*`. `:core-apk` holds
   `ManifestPatcher`, `WebAppBuilder` and `SigningKeys` (R5, R8). `:core` holds:
@@ -728,7 +728,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
 - R4.5 The minimum, target and compile SDK are named in one place, `gradle/libs.versions.toml`, which every
   Android module reads, so they always change together.
   *Outside code:* `gradle/libs.versions.toml`; checked by `scripts/check_rules.sh`.
-- R4.6 A backend is a way to have web apps. The APK builder (`:apk-builder`), included in the standard build
+- R4.6 A backend is a way to have web apps. The APK Builder (`:apk-builder`), included in the standard build
   (R12.8), makes installed apps; Shrimpl's own windows (R16) are another.
   - Shrimpl's pages, and its records, know only the `Backend` interface, and never ask which backend it is, so another one needs no
     change to them. It opens an app, has the card that offers it (R3.3), says which settings its apps can have, whether they are apps on
@@ -753,7 +753,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   - A backend may ask for an app before the one before it has ended. For each it asks first and says how it ended
     last, once.
   - A web app's record names its backend (R11.1), which builds it again and uninstalls it. One saved before
-    there were backends belongs to the included APK builder.
+    there were backends belongs to the included APK Builder.
   - `:apk-builder` names nothing of Shrimpl's: the installers of R6 that need a store's permission (Shizuku,
     Root) are passed to it, and so is who may answer the apps it builds (R11.9).
 - R4.7 Shrimpl's own work, such as following installs, scheduling checks and keeping the block lists, starts in its main
@@ -764,7 +764,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
 - R5.1 On first use Shrimpl generates one RSA 3072 key with a self-signed certificate (CN=Shrimpl
   apps; an older key keeps its own, CN=Shrimpl web apps), stored as PKCS12 in app-private
   storage; the file's random password is encrypted with an AES key in the Android Keystore.
-- R5.2 The key's settings are on the APK builder's page under Plugins (R17.9), where it is the same whether the builder is part of Shrimpl or a
+- R5.2 The key's settings are on the APK Builder's page under Plugins (R17.9), where it is the same whether the builder is part of Shrimpl or a
   plugin app. "Export…" writes the PKCS12 through the Storage Access Framework, protected by a
   password the user types twice (at least 8 characters). "Import…" replaces the key after
   its password. Password fields hide what is typed, briefly showing each character only when the
@@ -776,7 +776,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   that keeps the key (R17.9), and "Not now". It names what the key would go with: Shrimpl, or the plugin that keeps it. So it does after one that Android installed without Shrimpl (R11.13), or that was in the list but never built, as a
   restore leaves it (R11.12). It comes once: a window that
   opens shows it again only as long as nobody has answered or closed it, as when Shrimpl ended before that.
-- R5.4 The APK builder's page shows the start and the end of the signing key's SHA-256 fingerprint (its certificate's), with a button that copies all of it. On screen
+- R5.4 The APK Builder's page shows the start and the end of the signing key's SHA-256 fingerprint (its certificate's), with a button that copies all of it. On screen
   the key and its certificate are both "signing key".
 
 ## R6 Install methods
@@ -1018,7 +1018,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     and reinstalled like any app that isn't installed (R2.2).
   - Home shows a Caution notice explaining both ways out (import the signing key's backup, R5.2, or
     Fix, keeping the settings but not the site data), with Dismiss (or a swipe) and Open settings,
-    which opens the APK builder's page (R3.3, R17.9). Dismiss hides it for the apps it covered; another such app shows it again.
+    which opens the APK Builder's page (R3.3, R17.9). Dismiss hides it for the apps it covered; another such app shows it again.
   - Only installed apps count for the notice and Fix all.
   - Where the record doesn't say what the app was signed with, the installed app does.
   - Importing a key beside the list shows at once which apps it signed. Right before an uninstall the builder compares the keys
@@ -1080,8 +1080,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     app for This app to mean. This app skips the list: a backup goes straight to the file picker,
     named after the app, and a restore goes on to "Restore <name>", or says "This app
     isn't in this file". With no file picked it asks again.
-  - Under those two cards an Info card says what to do before moving to another Shrimpl version on this device: update all apps, back
-    them up and export the signing key, which a backup doesn't hold. The Google Play build, which has no signing key, leaves it out.
+  - Under the cards that ask what to back up, an Info card says what to do before moving to a different version of Shrimpl: update all apps, back
+    them up here and export the APK Builder's signing key, without which sign-in data is lost. A restore has none, nor has the Google Play build, which has no signing key.
   - **Shrimpl** has no list either. A backup goes straight to the file picker, and "Shrimpl settings
     backed up" says so (R1.7). A restore applies as soon as the file is picked, as
     nothing needs a rebuild, and says "Shrimpl settings restored".
@@ -1117,27 +1117,26 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     opens, and a message (R1.7) says how many apps were backed up.
   - **Restore** opens the file picker first, then lists the apps the file has valid settings for,
     with Cancel and Next. With none it says "No app in this file can be restored", and has Close.
-    - Those that aren't on this device come last, by name, under "New on this device": "You'll need to sign in to these again". The
-      others are then under "On this device". New ones are added: an app that is in My Apps but not installed is changed as any other, and one that isn't gets
+    - They are in up to three categories, each with its number of apps, what a restore does with them, and a checkbox for all of its apps: "Already installed (3)", which
+      it updates, "Pending creation (2)", which it builds or, where nothing is built for them, adds, both selected at first, and "Requires plugin (1)". A category is folded
+      until it is selected, and unfolds to its apps, by name. Unfolding one leaves the others as they are. One that is alone is open from the start.
+    - An app that is in My Apps but not installed is changed as any other. One that isn't there gets
       a record with the file's settings, icon (a letter where that can't be used) and plugins' texts.
-    - What made the app makes it here too. One made by a plugin that can't be used here (R17.10) is added as what it was, and waits for the plugin. Those apps come
-      first in the list, under "Needs APK builder" with the plugin's name, and what the user can do: install the plugin and allow it, allow it, or update
-      Shrimpl. The name is the plugin's own if it is installed, or else the one in the file. The message at the end says how many wait: "4 apps
-      restored. 2 need APK builder." A plugin of the same package that is allowed with another key takes them at once.
-    - Where this Shrimpl has no APK builder, as the Google Play build (R12.8), a plugin that makes apps takes that builder's apps. Without one they open
-      in a window of Shrimpl's (R16), and come under "Change to web apps", after those that wait, with a text that says so. An app of something else that
+    - What made the app makes it here too, and a restore never makes an app something else. One that isn't on this device and was made by a plugin that can't be used here (R17.10) is
+      under "Requires plugin", a category for each plugin, with the plugin's name: "These apps require the APK Builder plugin. No action will be taken." Those have a Caution icon
+      in place of the checkbox, and nothing is done with them; the user restores the file again once the plugin is there. The name is the plugin's own if it is installed, or else the one in the file, which also names the
+      builder that is part of the standard build. The message at the end says how many were left out: "4 apps
+      restored. 2 need APK Builder." With nothing else in the file the list has only Close. A plugin of the same package that is allowed with another key takes them at once.
+    - Where this Shrimpl has no APK Builder, as the Google Play build (R12.8), a plugin that makes apps takes that builder's apps. Without one they require a plugin. An app of something else that
       this Shrimpl doesn't know is left out: "Update Shrimpl to restore Figma." No shortcut is asked for (R16.8), as there may be many; the app's menu has Add shortcut.
     - An installed app that isn't in My Apps, as after Shrimpl's data was cleared, is read from its APK first (R11.6) and is on this device like any
       other, also while the plugin that made it can't be used: unless a builder here has its key, it belongs to the plugin the file names, and it is updated like
       any other once that is allowed. An app that is being made right now (R11.2) is left out, as are web apps where none opens (R16.4), which the message says.
-    - An app that would open another site than now, by host and port, says which in a second line: "New address: figma.example.com", also when
-      it is in My Apps and not installed. Any other app that isn't on this device has the site it opens there, "linear.app". On its
-      own page, with no list, the next step says "Figma will open figma.example.com instead of www.figma.com."
     - "Restore 4 apps" has two rows: Import ("Rebuild or install apps later in My Apps") and Rebuild
       ("Rebuilds and installs apps if needed"). For the one app of an edit page they say "If needed, rebuild later in My Apps" and "App will
       automatically be rebuilt if needed".
     - The Google Play build has nothing to rebuild (R12.8), so the list has Restore in place of Next, which restores the apps at once, and one app
-      from its own page is restored as soon as the file is picked, unless its address changes: then the step with that sentence has Cancel and Restore.
+      from its own page is restored as soon as the file is picked.
     - Import saves each app's live settings to its record, which the app takes the next time it asks (R11.10), and
       keeps the rest there as changes that wait for a rebuild, in place of any that waited. My Apps then offers to rebuild
       the app (R2.2), and its next build has them, whatever it is for. They wait no more once a build with them is installed.
@@ -1202,7 +1201,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     of it that finishes later isn't in the list then. Saved
     builds that are damaged are deleted. One that is whole but can't be read, as another version's, stays for 30 days, and one that
     only can't be opened at the moment stays.
-- R11.14 Apps of another Shrimpl, such as the Google Play build beside this one, or a debug build, in a build with the APK builder.
+- R11.14 Apps of another Shrimpl, such as the Google Play build beside this one, or a debug build, in a build with the APK Builder.
   Each app says which Shrimpl built it (`assets/shrimpl/builder.json`, R11.9), and only that one can change its settings and answers it.
   - An installed app in the list that names another Shrimpl is in the state Another Shrimpl's (R2.2), whatever else is so of it. Update all, Fix all
     and a restore's Rebuild leave it out. It has no Edit in its menu, and where its page is open all the same, Save never saves
@@ -1238,7 +1237,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   comment and document checks (new lines measured against the branch it comes from, R12.5), then a
   Build job (skipped for a commit whose files already passed Build, as develop's after a merge of a
   branch that passed, and for a change to documentation only, docs/ and Markdown) that tests
-  `:core` and `:core-apk` with coverage, the APK builder, the web apps' library, the template and both of Shrimpl's store builds (R12.8), lints both libraries' and both apps'
+  `:core` and `:core-apk` with coverage, the APK Builder, the web apps' library, the template and both of Shrimpl's store builds (R12.8), lints both libraries' and both apps'
   release variants (each of Shrimpl's) to 0 errors, builds the template's release APK and Shrimpl's
   two debug APKs, and checks them all for R0 and 16 KB page alignment (`scripts/check_page_alignment.sh`).
   Shrimpl's release APK is built by the Release workflow (R12.6), not here. Test and
@@ -1323,7 +1322,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   dimension (docs/STORES.md): `standard`, for GitHub, Obtainium and F-Droid, and `play`, for Google
   Play. Each is an app of its own, `com.valghora.shrimpl` and `com.valghora.shrimpl.play`, with its own
   signing key, so both fit on one device and neither updates the other. They share the version.
-  - `standard` adds, in its own source set: the APK builder (R4.6) with every install method (R6.1), their
+  - `standard` adds, in its own source set: the APK Builder (R4.6) with every install method (R6.1), their
     permissions, Shevery's library and provider, the template, and the settings of the install method and
     the signing key; Shrimpl's own updates (R14) with the update notification; Brand icons
     (R10.1); the search of sites on the local network with its permission (R9.4); and the query that sees every
@@ -1332,7 +1331,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - `play` adds the permissions of a site in a window for camera, microphone and approximate location (R16.5), as it can't
     install an app that has them. Of the rest it adds nothing, since Play allows no app that installs others or updates itself. No text of its names an
     APK, GitHub, F-Droid, Obtainium, Shizuku or Root, and neither text nor code asks to let Shrimpl install apps
-    (`InstallHelp`). The texts about the signing key and Fix stay, though nothing shows them, for an APK builder that is an
+    (`InstallHelp`). The texts about the signing key and Fix stay, though nothing shows them, for an APK Builder that is an
     app of its own. Settings has an Installation section only while a plugin makes apps, with Find installed apps alone (R11.6),
     no plugin comes with it (R17.9), and About shows only "Shrimpl <version> for
     Google Play", since both can be on one device under one name and icon. Home never shows an update notice. It sees browsers, icon packs and, by their label
@@ -1598,7 +1597,7 @@ A plugin is an app of its own that does something for Shrimpl, such as making an
   open, with a password or without, a page of the plugin's own, and a card for what needs the user's attention, over the rows of the section of
   the row its button selects, or at the top of the page. Rows can stand under a section's title with one of Shrimpl's section icons, and be greyed
   out. Files and passwords go through Shrimpl, which keeps neither.
-  - A question, also one for a password, says first whose it is: "From APK builder (com.example.builder)". That of a plugin that is part of Shrimpl doesn't.
+  - A question, also one for a password, says first whose it is: "From APK Builder (com.example.builder)". That of a plugin that is part of Shrimpl doesn't.
     The question for a password can name what comes of it, such as Import. Without that its button is Continue.
   - A button, or what came of a change, can ask a question first, which Shrimpl shows as its own. What came of a change is a message (R1.7), which goes where that row's card would when it stays.
   - A change is asked for once: when the plugin goes in the middle of it, Shrimpl says so and doesn't try it again.
@@ -1617,7 +1616,7 @@ A plugin is an app of its own that does something for Shrimpl, such as making an
   - With full storage, what a plugin says counts until Shrimpl's process ends. Allowing one or taking that back fails then, and says why.
   - Shrimpl looks for plugins when it starts and whenever an app on the device changes, and asks one again what it can do
     once it was updated, installed again or lost its data. So Fix shows (R11.7) when a signing key went with it.
-- R17.8 A plugin that makes apps builds and installs them as the APK builder does, for the same pages and with the same steps (R3.4). Shrimpl gives it
+- R17.8 A plugin that makes apps builds and installs them as the APK Builder does, for the same pages and with the same steps (R3.4). Shrimpl gives it
   one app at a time, and opens what Android asks while a window of Shrimpl's shows.
   - Whether an app is installed, which build it is and who signed it is what the device says, never what the plugin says.
   - A build that outlives Shrimpl's process is found again under the app's ID and its number (R11.13).
@@ -1628,7 +1627,7 @@ A plugin is an app of its own that does something for Shrimpl, such as making an
   - After a change on the plugin's page Shrimpl asks it again what it can do, so that a key imported there counts at once.
 - R17.9 Plugins has a page of its own, which opens from an icon in the top bar of Settings, before Backup or restore. The icon has a dot while a plugin
   needs the user's permission, and its name says how many do ("Plugins, 1 needs your permission").
-  - It lists the plugins that are part of Shrimpl ("Included with Shrimpl"), which is the APK builder in the standard build and none in Google Play's
+  - It lists the plugins that are part of Shrimpl ("Included with Shrimpl"), which is the APK Builder in the standard build and none in Google Play's
     (R12.8), then those on the device. Each says how it stands, with a button for what the user can do:
 
     | It says | Button |
@@ -1652,17 +1651,21 @@ A plugin is an app of its own that does something for Shrimpl, such as making an
   - They are in the state Plugin unavailable (R2.2), over every state but Another Shrimpl's. Nothing that would need the plugin is offered. Uninstall opens
     Android's App info of the app, where the user can uninstall it, as Shrimpl can't without the plugin.
   - A notice in My Apps (R3.3) says which plugin is missing, how many of its installed apps can't be updated and until when. For one that was uninstalled it says
-    how to go on: install it again, and import the copy of its signing key, or without a copy select Fix. For one that isn't allowed
+    how to go on: install it again, and import the copy of its signing key; without a copy, install it again or, where something else can build the apps, use that in the app's settings. For one that isn't allowed
     it has Open settings, which opens the plugin's page. Dismiss hides it until the plugin was back. There is none for a plugin the user has stopped.
-  - General in the app's settings (R2.3) says that settings that need a rebuild wait, above the cards of R3.3. There the app keeps its card, "Native app",
+  - The categories and General of the app's settings (R2.3) have a Caution notice that says so: settings that need a rebuild wait. Where the plugin was uninstalled and something else can build
+    the app, Shrimpl or another plugin, the notice has "Build with Shrimpl", with its name. It asks "Build Example with Shrimpl?" first, then Cancel or Change. An app that is installed has
+    another key, so Android asks to uninstall it before the new one is installed, as Fix does (R11.7), and the question says so. The saved settings are built; changes that aren't saved
+    stay on the page. Saving with the card of another builder does the same with the changes. Until the new app is installed the old plugin stays the app's.
+  - In General, under the notice, the app keeps its card, "Native app",
     "Made by <plugin>", which no other app is offered. Changing it to a web app says that the user has to uninstall it first, and opens App info.
   - What needs a build waits as after a restore (R11.12), its icon too, and the app is Rebuild ready once the plugin is back.
-  - Shrimpl keeps the name of a plugin that was allowed once, or that restored apps need (R11.12), for these texts, for as long as an app in the list is
+  - Shrimpl keeps the name of a plugin that was allowed once, or that an app found again in a restore needs (R11.12), for these texts, for as long as an app in the list is
     that plugin's.
   - An app whose plugin, or whose builder, isn't there goes over to the one that has taken its place: the plugin with that package, once the user has allowed it with
     another key, or a builder that signs with the key the app was signed with. It is Fix required (R11.7) if that has another key. A certificate can be
     read from any app, so a plugin that only names it doesn't count until an app it made has it.
-- R17.11 The standard build doesn't use the APK builder that is an app of its own, as it has the same one (R12.8). It never calls it, offers no card for it, and doesn't ask the user
+- R17.11 The standard build doesn't use the APK Builder that is an app of its own, as it has the same one (R12.8). It never calls it, offers no card for it, and doesn't ask the user
   to allow it. Its page has the switch "Allowed", which is off and can't be changed, and App info to uninstall it.
   - An app that it made, as in a backup from the Google Play build, belongs to the included one, and is Fix required (R11.7) if that has another key.
 

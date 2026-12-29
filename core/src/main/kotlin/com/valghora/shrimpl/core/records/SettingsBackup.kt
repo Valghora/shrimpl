@@ -28,9 +28,9 @@ data class AppBackup(
     val rebuild: RebuildChanges = RebuildChanges(),
     /** Null in a file from before backups had icons. */
     val icon: IconBackup? = null,
-    /** What made the app (R4.6). A file names none for one that the APK builder installed, as those from before there was a choice. */
+    /** What made the app (R4.6). A file names none for one that the APK Builder installed, as those from before there was a choice. */
     val backend: BackendRef = BackendRef.APK_BUILDER,
-    /** The name of the plugin that [backend] is, for a device that doesn't have it; anything can stand here. */
+    /** The name of the plugin that [backend] is, also of one that is part of a Shrimpl, for a device that doesn't have it; anything can stand here. */
     val pluginName: String? = null,
     /** What plugins keep about the app ([WebAppRecord.plugins]). */
     val plugins: Map<String, String> = emptyMap(),

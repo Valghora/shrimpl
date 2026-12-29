@@ -50,7 +50,7 @@ import org.w3c.dom.Element
 
 /**
  * docs/SHRIMPL_SPEC.md R12.8: what the Google Play build must not contain. Play allows no app that installs others or
- * updates itself, so it has no APK builder, no install permission and no updater, and nothing it shows names them.
+ * updates itself, so it has no APK Builder, no install permission and no updater, and nothing it shows names them.
  * `scripts/check_play_bundle.py` looks for the same in the bundle that is uploaded.
  */
 @Config(qualifiers = "w420dp-h900dp")

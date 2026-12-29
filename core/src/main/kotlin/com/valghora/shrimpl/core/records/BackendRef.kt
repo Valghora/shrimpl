@@ -31,7 +31,7 @@ data class BackendRef(
         /** The [kind] of an app of its own that the user has allowed. */
         const val PLUGIN = "plugin"
 
-        /** The APK builder in Shrimpl, which made every app whose record names no backend. */
+        /** The APK Builder in Shrimpl, which made every app whose record names no backend. */
         val APK_BUILDER = BackendRef(INCLUDED, "apk-builder")
 
         /** Shrimpl itself, which opens a site in a window of its own with nothing installed (R16.1). */

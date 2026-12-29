@@ -24,7 +24,7 @@
     <!-- Update all asks first with the system installer (R2.4). -->
     <string name="update_all_text">Android will ask you for permission to perform each update. To update your apps without prompts, switch your installation method to Shizuku or Root via Settings.</string>
 
-    <!-- The card of the APK builder, where the user picks how an app opens (R3.3). -->
+    <!-- The card of the APK Builder, where the user picks how an app opens (R3.3). -->
     <string name="open_as_native_detail">Builds and installs a standalone APK on your device (recommended).</string>
 
     <!-- Searching a site on the local network (R9.4). -->
@@ -46,11 +46,11 @@
     <string name="access_success">Success</string>
     <string name="action_request_access">Request</string>
 
-    <!-- The first step of Backup or restore (R11.12) -->
-    <string name="backup_before_moving">Before you move to another Shrimpl version on this device:\n1. Update all apps\n2. Back them up\n3. Export the signing key under Plugins\n\nA backup doesn\'t contain the signing key. Without it you\'ll need to sign in to your apps again.</string>
+    <!-- Under what to back up (R11.12) -->
+    <string name="backup_before_moving">If you\'re migrating to a different version of Shrimpl:\n1. Ensure all apps are updated\n2. Perform a backup of them here\n3. Export the APK Builder plugin\'s signing key\n\nIf you do not back up APK Builder\'s signing key, sign-in data will be lost.</string>
 
     <!-- The name of the plugin that is part of this Shrimpl (docs/SHRIMPL_SPEC.md R17.9) -->
-    <string name="plugin_apk_builder">APK builder</string>
+    <string name="plugin_apk_builder">APK Builder</string>
 
     <!-- Settings, About: update checks (R14.2, R14.3, R14.8) -->
     <string name="action_check">Check</string>

@@ -3,7 +3,7 @@
 #
 #   scripts/check_rules.sh                 fail on suppressions (rule 3), lint baselines and disabled
 #                                          checks (rule 3), Android in :core or :core-apk (rule 4),
-#                                          SDK levels a module names itself, the APK builder's classes
+#                                          SDK levels a module names itself, the APK Builder's classes
 #                                          in Shrimpl's pages, workflows that aren't
 #                                          valid YAML and shellcheck warnings
 #   scripts/check_rules.sh --diff <base>   also fail when a template change since <base> doesn't raise
@@ -92,7 +92,7 @@ platform="android-$(catalog sdkCompile).$(catalog sdkCompileMinor)"
 grep -qx "PLATFORM=\"$platform\"" scripts/setup_android_sdk.sh ||
   problem "scripts/setup_android_sdk.sh doesn't install $platform, the platform gradle/libs.versions.toml compiles for"
 
-# 5. Shrimpl's pages and records reach the APK builder only through the Backend interface (docs/SHRIMPL_SPEC.md R4.6).
+# 5. Shrimpl's pages and records reach the APK Builder only through the Backend interface (docs/SHRIMPL_SPEC.md R4.6).
 # Only the standard build has it (R12.8), so nothing outside its source set may name a class that leads to it, and there
 # only what makes, installs and updates may. A member that leads to it needs no import, so it is named too. A comment may
 # speak of any of them.
@@ -102,7 +102,7 @@ comment='^[^:]*:[0-9]+: *(\*|/\*|//)'
 git grep -nE "$names|$members" -- 'shrimpl/src/main' 'shrimpl/src/play' 'shrimpl/src/standard' \
   ':!shrimpl/src/*/assets/*' ':!shrimpl/src/*/keepRules/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/backend/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/store/*' \
   ':!shrimpl/src/standard/java/com/valghora/shrimpl/install/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/update/*' | grep -vE "$comment" | while read -r hit; do
-  echo "check_rules: the APK builder outside the standard build's backend/, store/, install/ and update/ (docs/SHRIMPL_SPEC.md R4.6): $hit"
+  echo "check_rules: the APK Builder outside the standard build's backend/, store/, install/ and update/ (docs/SHRIMPL_SPEC.md R4.6): $hit"
 done | grep . && fail=1
 
 # What Shrimpl does knows nothing of its pages, which use it: work goes on without one, and in a process without any.

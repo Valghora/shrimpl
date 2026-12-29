@@ -75,7 +75,7 @@ android {
         }
     }
 
-    // R12.8: one app, built for each store. standard (GitHub, Obtainium, F-Droid) adds the APK builder with every
+    // R12.8: one app, built for each store. standard (GitHub, Obtainium, F-Droid) adds the APK Builder with every
     // install method and Shrimpl's own updates in src/standard; play leaves them out, since Google Play's policy allows
     // no app that installs others or updates itself. Each has an app ID and a signing key of its own, so both fit on one
     // device and neither can replace the other.
@@ -211,7 +211,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
-    // The APK builder, with its install permissions and the template, and Shevery installs (R6.1) are in the standard build
+    // The APK Builder, with its install permissions and the template, and Shevery installs (R6.1) are in the standard build
     // only (R12.8).
     "standardImplementation"(project(":apk-builder"))
     "standardImplementation"(libs.shevery.api)

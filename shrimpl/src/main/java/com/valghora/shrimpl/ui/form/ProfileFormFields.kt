@@ -258,7 +258,7 @@ private fun Setting(option: AppOption, settings: AppSettings) {
  * Chrome, or Open in browser when Chrome isn't installed; one of the page's [messages] says when there is no browser.
  */
 @Composable
-internal fun Notes(notes: List<Notice>, messages: MessageState, under: Dp = 0.dp) {
+internal fun Notes(notes: List<Notice>, messages: MessageState, under: Dp = 0.dp, action: Pair<String, () -> Unit>? = null) {
     var dismissed by rememberSaveable(notes, stateSaver = NoticeSetSaver) { mutableStateOf(emptySet<Notice>()) }
     val context = LocalContext.current
     val chrome = remember(context) { Browser.hasChrome(context) }
@@ -282,7 +282,7 @@ internal fun Notes(notes: List<Notice>, messages: MessageState, under: Dp = 0.dp
                         messages.clearError()
                         if (!Browser.open(context, it, chrome)) messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.no_browser) })
                     }
-                },
+                } ?: action,
             )
         }
     }

@@ -97,7 +97,7 @@ class InterruptedBuildsTest {
             await("the question") { shown(R.string.backup_prompt_title) }
             assertTrue("nothing went wrong", !shown(R.string.build_title_failed))
             click(R.string.action_back_up_now)
-            await("the APK builder's page") { shown(R.string.plugin_included_about) && !shown(R.string.backup_prompt_title) }
+            await("the APK Builder's page") { shown(R.string.plugin_included_about) && !shown(R.string.backup_prompt_title) }
         }
     }
 

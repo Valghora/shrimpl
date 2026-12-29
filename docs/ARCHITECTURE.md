@@ -30,7 +30,7 @@ flowchart LR
   BI{{"<b>Backend interface</b>"}}
   subgraph B["What makes web apps work"]
     direction TB
-    AB["<b>APK builder</b> (:apk-builder, :core-apk)<br/>standard version only<br/>template, signing key, installers"]
+    AB["<b>APK Builder</b> (:apk-builder, :core-apk)<br/>standard version only<br/>template, signing key, installers"]
     SW["<b>Shrimpl's own windows</b> (:sites process)<br/>nothing is installed"]
     PL["<b>Plugin apps</b> (:plugin-api)<br/>separate apps the user installs and allows"]
     AB ~~~ SW ~~~ PL
@@ -59,7 +59,7 @@ A backend is a way to have web apps. Shrimpl's pages ask it what it can do and n
 
 | | Builds (`BuildingBackend`) | Has nothing to build (`DirectBackend`) |
 |---|---|---|
-| Example | The APK builder, a plugin that makes apps | Shrimpl's own windows |
+| Example | The APK Builder, a plugin that makes apps | Shrimpl's own windows |
 | Making or changing an app | A piece of work that `BuildController` follows and the build sheet shows | `DirectApps` saves the record, then tells the backend |
 | Removing an app | Android uninstalls it | The backend removes its data with the record |
 
@@ -75,7 +75,7 @@ The pages (`ui`) use what builds, stores, installs and updates, and none of that
 |---|---|---|
 | `:core` | The rules, as plain Kotlin that knows nothing of Android: the settings of a web app, records, backups, discovery, ad blocking, icons, zoom and layout. At least 95 % of its lines are tested. | nothing of ours |
 | `:core-apk` | Makes an APK from the template: rewrites the manifest, swaps settings and icons, signs, verifies. Plain Kotlin too, with the same test coverage. | `:core` |
-| `:apk-builder` | The APK builder as an Android library. It holds the template and the signing key, and installs and uninstalls through Android. It knows nothing of Shrimpl, so the plugin app can use the same code. Its settings are those of a plugin (`KeySettings`), so both have the same page. | `:core`, `:core-apk`, `:plugin-api` |
+| `:apk-builder` | The APK Builder as an Android library. It holds the template and the signing key, and installs and uninstalls through Android. It knows nothing of Shrimpl, so the plugin app can use the same code. Its settings are those of a plugin (`KeySettings`), so both have the same page. | `:core`, `:core-apk`, `:plugin-api` |
 | `:webapp-runtime` | The window of a web app: the WebView, messages, Quick Settings, downloads, files and permissions. It can show several sites in one app and keeps them apart. | `:core` |
 | `:plugin-api` | What a plugin app and Shrimpl share: the types, the connection and its rules (docs/SHRIMPL_SPEC.md R17). A plugin's author needs only this. In Shrimpl, the package `plugins` finds them (`Plugins`), builds through one (`PluginBuilder`) and reads its settings (`PluginRows`), which `ui/plugins` draws. | nothing of ours |
 | `:template` | The empty web app: a thin shell around `:webapp-runtime`. It has no native code and names no site. | `:core`, `:webapp-runtime` |
@@ -88,11 +88,11 @@ Both come from one branch and share almost all code. Each has a `Store` object t
 | | Standard (GitHub, Obtainium, F-Droid) | Google Play |
 |---|---|---|
 | App ID | `com.valghora.shrimpl` | `com.valghora.shrimpl.play` |
-| APK builder, signing key and install methods | Yes | No |
+| APK Builder, signing key and install methods | Yes | No |
 | Shrimpl's own updates | Yes | No, Google Play updates it |
 | Brand icons and search on the home network | Yes | No |
 
-The Play version isn't published. Its web apps open in windows of Shrimpl's own. With the APK builder as a plugin app it can have installed ones too.
+The Play version isn't published. Its web apps open in windows of Shrimpl's own. With the APK Builder as a plugin app it can have installed ones too.
 
 ## What happens when
 
@@ -100,7 +100,7 @@ The Play version isn't published. Its web apps open in windows of Shrimpl's own.
 1. `SiteDiscovery` loads the page and its manifest, then opens it in a hidden WebView. The rules in `:core` turn what it found into a name, icon, colors and settings.
 2. The user changes what they like and selects Create.
 3. `BuildController` writes the build down in `WorkLog`, so that it survives if Android ends Shrimpl, and gives it to the backend.
-4. The APK builder patches the template, signs it with the user's key and checks the result.
+4. The APK Builder patches the template, signs it with the user's key and checks the result.
 5. Android, Shizuku or Root installs it.
 6. `WebAppStore` saves the app's record.
 
@@ -136,7 +136,7 @@ The Play version isn't published. Its web apps open in windows of Shrimpl's own.
 | The keys of removed web apps whose data is still to go | Storage that is never backed up, `removed-sites/` |
 | What each window keeps for itself, such as its zoom and what the site was allowed | Settings files named by the app's key |
 | Which plugins the user allowed, what they said last, and the name each gives a site | Storage that is never backed up, `plugins.json` |
-| A plugin's own work, and the APK builder app's signing key | In that app alone, in storage that is never backed up, `shrimpl-plugin/work/` and `signing/` |
+| A plugin's own work, and the APK Builder app's signing key | In that app alone, in storage that is never backed up, `shrimpl-plugin/work/` and `signing/` |
 | Shrimpl's own settings | A settings file of Shrimpl's |
 
 ## Boundaries that must hold
@@ -153,7 +153,7 @@ The Play version isn't published. Its web apps open in windows of Shrimpl's own.
 
 ## What the plugin plan changes
 
-- **Now:** plugins that make apps. The first is the APK builder for the Play version, a thin app around `:apk-builder` in a repository of its own that has
+- **Now:** plugins that make apps. The first is the APK Builder for the Play version, a thin app around `:apk-builder` in a repository of its own that has
   this one as a submodule.
 - **Next:** plugins that add something to a web app's menu, a guide and an example for authors, and the library where others can get it.
 - **Later:** plugins that work alongside one site, and possibly one that shows sites with Firefox's engine.

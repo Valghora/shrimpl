@@ -287,7 +287,7 @@
     <string name="plugin_ended">%1$s stopped. Try again.</string>
     <string name="plugin_key_unreadable">%1$s can\'t read its signing key. Import a copy of the key on its page.</string>
     <string name="plugin_wrong_key">%1$s signed this app with another key than it said, so it couldn\'t update it later.</string>
-    <string name="plugin_gone">%1$s isn\'t installed any more.</string>
+    <string name="plugin_gone">The %1$s plugin isn\'t on this device.</string>
     <string name="plugin_not_allowed">Shrimpl isn\'t allowed to use %1$s.</string>
     <string name="plugin_needs_newer">%1$s needs a newer Shrimpl.</string>
     <string name="plugin_failed">%1$s couldn\'t do this.</string>
@@ -296,14 +296,18 @@
     <string name="open_as_missing_detail">Made by %1$s</string>
     <string name="build_by_plugin">%1$s is working on it. It may pause while Shrimpl is in the background.</string>
     <string name="build_choices_saved">%1$s Your choices are saved until you close this.</string>
-    <!-- The first when the user has a copy of the plugin's signing key, the second when not. -->
+    <!-- The first when the user has a copy of the plugin's signing key, the others when not: something else can build the apps, or nothing can. -->
     <plurals name="plugin_gone_notice">
-        <item quantity="one">%2$s was uninstalled, so its app can\'t be updated. Install it again and import your copy of its signing key.</item>
-        <item quantity="other">%2$s was uninstalled, so its %1$d apps can\'t be updated. Install it again and import your copy of its signing key.</item>
+        <item quantity="one">The %2$s plugin was uninstalled, so its app can\'t be updated. Install it again and import your copy of its signing key.</item>
+        <item quantity="other">The %2$s plugin was uninstalled, so its %1$d apps can\'t be updated. Install it again and import your copy of its signing key.</item>
+    </plurals>
+    <plurals name="plugin_gone_notice_instead">
+        <item quantity="one">The %2$s plugin was uninstalled, so its app can\'t be updated. Install it again or use another plugin in the app\'s settings.</item>
+        <item quantity="other">The %2$s plugin was uninstalled, so its %1$d apps can\'t be updated. Install it again or use another plugin in each app\'s settings.</item>
     </plurals>
     <plurals name="plugin_gone_notice_no_copy">
-        <item quantity="one">%2$s was uninstalled, so its app can\'t be updated. Install it again and select Fix on the app, where you\'ll need to sign in again.</item>
-        <item quantity="other">%2$s was uninstalled, so its %1$d apps can\'t be updated. Install it again and select Fix on each app, where you\'ll need to sign in again.</item>
+        <item quantity="one">The %2$s plugin was uninstalled, so its app can\'t be updated. Install it again.</item>
+        <item quantity="other">The %2$s plugin was uninstalled, so its %1$d apps can\'t be updated. Install it again.</item>
     </plurals>
     <plurals name="plugin_not_allowed_notice">
         <item quantity="one">Shrimpl isn\'t allowed to use %2$s. Its app still opens, but Shrimpl can\'t update it until you allow %2$s.</item>
@@ -314,9 +318,16 @@
         <item quantity="other">%2$s needs a newer Shrimpl. Its %1$d apps still open, but Shrimpl can\'t update them until Shrimpl is updated.</item>
     </plurals>
     <!-- What the button of one app says: %2$s is on the device, or was added by a restore and isn't. -->
-    <string name="plugin_gone_app">%1$s was uninstalled, so %2$s can\'t be updated</string>
-    <string name="plugin_gone_install">Install %1$s and allow it under Plugins to install %2$s</string>
-    <string name="edit_plugin_gone">%1$s isn\'t on this device. Settings that need a rebuild wait until it\'s installed again.</string>
+    <string name="plugin_gone_app">The %1$s plugin was uninstalled, so %2$s can\'t be updated</string>
+    <string name="plugin_gone_install">Install the %1$s plugin and allow it under Plugins to install %2$s</string>
+    <string name="edit_plugin_gone">This app was made with the %1$s plugin, which isn\'t installed. Install the plugin again to change settings that need a rebuild.</string>
+    <!-- %2$s is what can build the app as well: Shrimpl or another plugin. -->
+    <string name="edit_plugin_gone_instead">This app was made with the %1$s plugin, which isn\'t installed. Install the plugin again, or let %2$s build the app from now on.</string>
+    <string name="action_build_with">Build with %1$s</string>
+    <string name="change_builder_title">Build %1$s with %2$s?</string>
+    <!-- The first when the app is on the device, the second when not. -->
+    <string name="change_builder_text">%1$s uses a different signing key, so Android will ask you to uninstall the app first. You\'ll need to sign in to it again. Its name, icon and settings stay.</string>
+    <string name="change_builder_text_new">%1$s will install the app. Its name, icon and settings stay.</string>
     <string name="edit_plugin_not_allowed">Shrimpl isn\'t allowed to use %1$s. Settings that need a rebuild wait until you allow it.</string>
     <string name="edit_plugin_needs_newer">%1$s needs a newer Shrimpl. Settings that need a rebuild wait until Shrimpl is updated.</string>
     <string name="change_to_web_missing">Shrimpl can\'t uninstall the native app without %1$s. Uninstall it in Android\'s settings, then save again.</string>
@@ -348,23 +359,19 @@
     <string name="backup_save_count">Backup (%1$d)</string>
     <string name="backup_next">Next (%1$d)</string>
     <string name="backup_restore_selected">Restore (%1$d)</string>
-    <!-- Over the apps of a backup that this device has, and those it doesn't. -->
-    <string name="backup_here">On this device</string>
-    <string name="backup_new">New on this device</string>
-    <string name="backup_new_detail">You\'ll need to sign in to these again</string>
-    <string name="backup_new_windows">These open in their own windows. You\'ll need to sign in to them again.</string>
-    <!-- Over the apps of a backup that wait for the plugin %1$s: it isn't on the device, isn't allowed, or needs a newer Shrimpl. -->
-    <string name="backup_needs">Needs %1$s</string>
-    <string name="backup_needs_detail">Install %1$s and allow it under Plugins to add these to your device. You\'ll need to sign in to them again.</string>
-    <string name="backup_needs_allowing">Allow %1$s under Plugins to add these to your device. You\'ll need to sign in to them again.</string>
-    <string name="backup_needs_newer">Update Shrimpl to add these to your device with %1$s. You\'ll need to sign in to them again.</string>
-    <!-- Over the native apps of a backup that this Shrimpl can only open in windows (R12.8). -->
-    <string name="backup_to_windows">Change to web apps</string>
-    <string name="backup_to_windows_detail">This version of Shrimpl can\'t install apps, so these open in their own windows. You\'ll need to sign in to them again.</string>
-    <!-- %1$s is the site an app opens once it is restored, such as example.com. -->
-    <string name="backup_new_address">New address: %1$s</string>
-    <!-- %1$s is the app, %2$s the site it opens once it is restored, and %3$s the one it opens now. -->
-    <string name="backup_moves">%1$s will open %2$s instead of %3$s.</string>
+    <!-- The apps of a backup, by what a restore does with them; %1$d is how many there are. -->
+    <string name="backup_here">Already installed (%1$d)</string>
+    <string name="backup_here_detail">These apps already exist on your device and will be updated with the backup\'s settings.</string>
+    <string name="backup_new">Pending creation (%1$d)</string>
+    <string name="backup_new_detail">These apps will be newly built with the backup\'s settings, but sign-in data is not included.</string>
+    <!-- Where nothing is built for any of them. -->
+    <string name="backup_new_added">These apps will be added with the backup\'s settings, but sign-in data is not included.</string>
+    <string name="backup_needs">Requires plugin (%1$d)</string>
+    <!-- %1$s is the plugin's name. The second is for a file that doesn't name it. -->
+    <string name="backup_needs_detail">These apps require the %1$s plugin. No action will be taken.</string>
+    <string name="backup_needs_some">These apps require a plugin that makes apps. No action will be taken.</string>
+    <!-- What a screen reader calls the checkbox beside one of these titles. -->
+    <string name="backup_select_category">Select all: %1$s</string>
     <string name="backup_restore_named">Restore %1$s</string>
     <plurals name="backup_restore_count">
         <item quantity="one">Restore %1$d app</item>
@@ -436,6 +443,10 @@
     <plurals name="backup_restored_plugin">
         <item quantity="one">%1$d needs %2$s.</item>
         <item quantity="other">%1$d need %2$s.</item>
+    </plurals>
+    <plurals name="backup_restored_some_plugin">
+        <item quantity="one">%1$d needs a plugin.</item>
+        <item quantity="other">%1$d need a plugin.</item>
     </plurals>
     <plurals name="backup_unread">
         <item quantity="one">%1$d app in this file couldn\'t be read</item>

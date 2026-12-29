@@ -198,49 +198,54 @@ class BackupViewModelTest {
             moved("squoosh", "elsewhere.invalid"),
             newApp("router", BackendRef.SITE_WINDOW, host = "192.168.1.1"),
         )
-        assertEquals(listOf("squoosh" to BackupStep.Move("squoosh.example", "elsewhere.invalid")), listed.map { it.appId to it.move })
+        assertEquals(listOf("squoosh"), listed.map { it.appId })
     }
 
-    /** An app the file has and this device doesn't is added, as what made it, or in a window where nothing builds. No launcher is asked for a shortcut. */
+    /** An app the file has and this device doesn't is added, as what made it. What nothing here can install isn't made a web app. No launcher is asked for a shortcut. */
     @Test
     fun anAppThatIsMissingIsAdded() {
         app.container.siteWindowBackend.keepsSitesApart = { true }
         val builds = app.container.backends.builder != null
         val listed = openRestore(newApp("notes", BackendRef.SITE_WINDOW), newApp("chat", BackendRef.APK_BUILDER), AppBackup("example"), AppBackup("nowhere"))
         assertEquals(listOf("example" to false, "chat" to true, "notes" to true), listed.map { it.appId to it.isNew })
-        assertEquals("only the one that was an app of the device's", listOf("chat").filterNot { builds }, listed.filter { it.opensInWindow }.map { it.appId })
+        assertEquals("what is built", listOf(false, builds, false), listed.map { it.isBuilt })
+        assertEquals(mapOf("example" to null, "chat" to BackupStep.Needs(BackendRef.APK_BUILDER, null).takeUnless { builds }, "notes" to null), listed.associate { it.appId to it.needs })
         import()
-        assertEquals(app.resources.getQuantityString(R.plurals.backup_restored, 3, 3), messageText())
-        val (notes, chat) = record("notes") to record("chat")
-        assertEquals(BackendRef.SITE_WINDOW to if (builds) BackendRef.APK_BUILDER else BackendRef.SITE_WINDOW, notes.backend to chat.backend)
-        assertEquals(listOf(false, builds), listOf(notes, chat).map { it.windowKey == null })
+        val restored = if (builds) 3 else 2
+        val rest = if (builds) "" else ". ${app.resources.getQuantityString(R.plurals.backup_restored_some_plugin, 1, 1)}"
+        assertEquals(app.resources.getQuantityString(R.plurals.backup_restored, restored, restored) + rest, messageText())
+        assertEquals(BackendRef.APK_BUILDER.takeIf { builds }, app.container.store.get("chat")?.backend)
+        val notes = record("notes")
+        assertEquals(BackendRef.SITE_WINDOW, notes.backend)
+        assertNotNull("its data is kept apart", notes.windowKey)
         assertEquals("New notes" to mapOf("a" to "b"), notes.profile.name to notes.plugins)
         assertEquals("a shortcut was asked for", emptyList<Any>(), app.getSystemService(ShortcutManager::class.java).pinnedShortcuts)
     }
 
-    /** One that a plugin made waits for that plugin as the native app it was, and the end says once what is missing. A debug build of it will do. */
+    /** One that a plugin made stays in the file while that plugin can't be used, and the end says what is missing. A debug build of it will do. */
     @Test
-    fun anAppWaitsForThePluginThatMadeIt() {
+    fun anAppNeedsThePluginThatMadeIt() {
         app.container.siteWindowBackend.keepsSitesApart = { true }
         val ref = BackendRef("plugin", "org.example", packageName = "org.example", certificate = "aa")
         val chat = newApp("chat", ref).copy(pluginName = "Builder\u202E")
         val listed = openRestore(chat, newApp("notes", BackendRef.SITE_WINDOW), AppBackup("example"))
-        val needs = BackupStep.Needs(ref, "Builder", isInstalled = false, tooNew = false)
-        assertEquals(mapOf("example" to null, "chat" to needs, "notes" to null), listed.associate { it.appId to it.needs })
+        assertEquals(mapOf("example" to null, "chat" to BackupStep.Needs(ref, "Builder"), "notes" to null), listed.associate { it.appId to it.needs })
+        assertEquals("what is selected", setOf("example", "notes"), (model.steps.value.last() as BackupStep.Apps).selected)
         import()
-        assertEquals("${app.resources.getQuantityString(R.plurals.backup_restored, 3, 3)}. ${app.resources.getQuantityString(R.plurals.backup_restored_plugin, 1, 1, "Builder")}", messageText())
+        assertEquals("${app.resources.getQuantityString(R.plurals.backup_restored, 2, 2)}. ${app.resources.getQuantityString(R.plurals.backup_restored_plugin, 1, 1, "Builder")}", messageText())
         assertTrue(requireNotNull(model.messages.current).stays)
-        val its = app.container.backends.of(record("chat"))
-        assertEquals(Triple(ref, "Builder" to Away.Why.GONE, true), Triple(its.ref, its.away?.let { it.name to it.why }, its.installsApps))
+        assertNull("it was added", app.container.store.get("chat"))
+        model.messages.current?.let(model.messages::dismiss)
 
-        // Its name goes into the next backup too, and the app to the plugin once that is there.
+        openRestore(chat)
+        assertFalse("there is nothing to restore", (model.steps.value.last() as BackupStep.Apps).canCarryOn)
+
+        // It goes to the plugin once that is there.
         val other = ref.copy(certificate = "bb")
         app.container.backends.plug(listOf(Plugged(other)))
-        model.messages.current?.let(model.messages::dismiss)
-        val later = openRestore(chat.copy(appId = "mail"))
-        assertEquals(listOf(null to false), later.map { it.needs to it.opensInWindow })
+        assertEquals(listOf(null), openRestore(chat).map { it.needs })
         import()
-        assertEquals(other, record("mail").backend)
+        assertEquals(other, record("chat").backend)
     }
 
     /** An app that its plugin made and that is still installed is that app, with its sign-ins, whether the plugin is allowed before the restore or after. */
@@ -270,14 +275,14 @@ class BackupViewModelTest {
 
     private fun signedBy(vararg certificate: Byte) = SigningInfo().also { shadowOf(it).setSignatures(arrayOf(Signature(certificate))) }
 
-    /** R12.8: a plugin that makes apps takes those of the APK builder that this Shrimpl doesn't have, which would be web apps without it. */
+    /** R12.8: a plugin that makes apps takes those of the APK Builder that this Shrimpl doesn't have, which need one. */
     @Test
     fun aPluginTakesTheAppsOfTheMissingBuilder() {
         if (app.container.backends.builder != null) return
         app.container.siteWindowBackend.keepsSitesApart = { true }
         val ref = BackendRef("plugin", "org.example", packageName = "org.example", certificate = "aa")
         app.container.backends.plug(listOf(Plugged(ref)))
-        assertEquals(listOf(false), openRestore(newApp("chat", BackendRef.APK_BUILDER)).map { it.opensInWindow })
+        assertEquals(listOf(null), openRestore(newApp("chat", BackendRef.APK_BUILDER)).map { it.needs })
         import()
         assertEquals(ref, record("chat").backend)
     }
@@ -311,25 +316,19 @@ class BackupViewModelTest {
         assertEquals("${app.resources.getQuantityString(R.plurals.backup_restored, 1, 1)}. ${TestApps.string(R.string.web_apps_unsupported)}", messageText())
     }
 
-    /** With no list and nothing to build, only a new address is worth a question. */
+    /** With no list and nothing to build there is no question. */
     @Test
     fun oneAppAsksWhereThereIsSomethingToAsk() {
-        val builds = app.container.backends.builder != null
-        fun restore(startUrl: String?) {
-            val change = AppBackup("example", LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(startUrl = startUrl, internalDomains = listOf("example.example", "moved.invalid")))
-            shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(SettingsBackup.write(listOf(change)).toByteArray()) }
-            model.start(appId = "example")
-            model.choose(restore = true)
-            model.chooseWhich(BackupOf.THIS_APP)
-            model.picked(file)
-            await("the end") { model.messages.current != null || model.steps.value.lastOrNull() is BackupStep.Restore }
-        }
-        restore("https://moved.invalid/")
-        val step = model.steps.value.last() as BackupStep.Restore
-        assertEquals(builds to BackupStep.Move("example.example", "moved.invalid"), step.builds to step.app?.move)
-        restore("https://example.example/start")
-        assertEquals(builds, model.steps.value.lastOrNull() is BackupStep.Restore)
-        if (!builds) assertEquals(DarkMode.DARK, record("example").profile.darkMode)
+        val change = AppBackup("example", LiveChanges(darkMode = DarkMode.DARK))
+        shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(SettingsBackup.write(listOf(change)).toByteArray()) }
+        model.start(appId = "example")
+        model.choose(restore = true)
+        model.chooseWhich(BackupOf.THIS_APP)
+        model.picked(file)
+        await("the end") { model.messages.current != null || model.steps.value.lastOrNull() is BackupStep.Restore }
+        val asks = app.container.backends.builder != null
+        assertEquals(BackupStep.Restore(1, "Example").takeIf { asks }, model.steps.value.lastOrNull())
+        assertEquals(if (asks) DarkMode.LIGHT else DarkMode.DARK, record("example").profile.darkMode)
     }
 
     @Test
@@ -364,19 +363,6 @@ class BackupViewModelTest {
         model.restore(rebuild = true)
         await("the question") { model.steps.value.last() is BackupStep.Rebuild }
         assertEquals(BackupStep.Rebuild(count = 1, installs = 0, needFix = 0, asks = true, needMigrate = 1), model.steps.value.last())
-    }
-
-    /** R11.12: one that is in the list and not installed can open another site after the restore, too. */
-    @Test
-    @Category(NeedsBuilder::class)
-    fun anAppThatIsntInstalledSaysItsNewAddress() {
-        shadowOf(app.packageManager).deletePackage(TestApps.squoosh.packageName)
-        val moved = AppBackup("squoosh", rebuild = RebuildChanges(startUrl = "https://moved.invalid/login", internalDomains = listOf("moved.invalid")))
-        val apps = openRestore(moved, newApp("notes", BackendRef.APK_BUILDER))
-        assertEquals(
-            setOf(Triple("squoosh", BackupStep.Move("squoosh.example", "moved.invalid"), "moved.invalid"), Triple("notes", null, "notes.invalid")),
-            apps.map { Triple(it.appId, it.move, it.site) }.toSet(),
-        )
     }
 
     /** A new app has to be installed, which Import leaves to My Apps and Rebuild asks about. */

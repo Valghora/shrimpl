@@ -1,7 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // Builds web apps from the template on the device (docs/SHRIMPL_SPEC.md R4, R8): pure JVM, apart from :core so that
-// a Shrimpl without the APK builder has none of it.
+// a Shrimpl without the APK Builder has none of it.
 plugins {
     alias(libs.plugins.kotlin.jvm)
     jacoco

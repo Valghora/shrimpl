@@ -16,7 +16,7 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A plugin that is part of Shrimpl (docs/SHRIMPL_SPEC.md R17.9), such as the APK builder: its [id], its [name] and its [settings]. */
+/** A plugin that is part of Shrimpl (docs/SHRIMPL_SPEC.md R17.9), such as the APK Builder: its [id], its [name] and its [settings]. */
 class IncludedPlugin(val id: String, val name: Wording, val settings: PluginSettings)
 
 /**

@@ -155,7 +155,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             otherShrimpls = others,
             states = states,
             away = away.mapKeys { it.key.appId },
-            awayNotices = away.filterKeys { it.packageName in installed }.values.filter { it.why != Away.Why.STOPPED }.groupingBy { it }.eachCount().map { (away, apps) -> AwayApps(away, apps) },
+            awayNotices = away.filterKeys { it.packageName in installed }.values.filter { it.why != Away.Why.STOPPED }.groupingBy { it }.eachCount().map { (away, apps) -> AwayApps(away, apps, container.backends.builder != null) },
             outdated = records.filter { states[it.appId] == AppState.UPDATE },
             looked = look.packages,
             windows = windows,
@@ -365,8 +365,8 @@ data class HomeApps(
         records.filter { it.appId in windows || it.packageName in looked }.partition(::isThere)
 }
 
-/** A plugin that can't be used, and how many of its [apps] are installed. */
-data class AwayApps(val away: Away, val apps: Int)
+/** A plugin that can't be used, how many of its [apps] are installed, and whether something else [canBuild] them. */
+data class AwayApps(val away: Away, val apps: Int, val canBuild: Boolean)
 
 /** The [packages] Android was asked about, the [installed] ones among them by package name, and the other [shrimpls] on the device that built any. */
 private data class Look(

@@ -29,7 +29,7 @@ and F-Droid, and `play`. A "no" in the Play column is code, texts, manifest entr
 | The template APK in assets (R7) | yes | no | Play's policy on an app that carries other APKs may apply. |
 | Shevery and Root install methods (R6.1) | yes | no | Silent installs through ADB or superuser fall under Play's device and network abuse policy. |
 | Self-updater (R14) | yes | no | Play forbids an app updating itself from anywhere but Play. F-Droid allows it with the user's consent: checks are off until the user picks an interval, pre-releases count only once the user turns them on, and each offer names GitHub. |
-| Searching a site on the local network, ACCESS_LOCAL_NETWORK (R9.4) | yes | no | From 25 August 2027 Play allows the permission only where an app's core function needs it, with a declaration in the Play Console. An app for a site at home needs the APK builder anyway. |
+| Searching a site on the local network, ACCESS_LOCAL_NETWORK (R9.4) | yes | no | From 25 August 2027 Play allows the permission only where an app's core function needs it, with a declaration in the Play Console. An app for a site at home needs the APK Builder anyway. |
 | Seeing every app with a launcher icon (R2.2) | yes | no | Play counts it as the user's list of apps. The Play build sees web apps by the label they all have (docs/TEMPLATE_SPEC.md T4.6), beside browsers and icon packs. |
 | Brand icons from simple-icons (R10.1) | yes | no | They are other companies' logos, which Play's impersonation and intellectual property policies are about. The website's own icon and the user's own picture stay. |
 | Changelog notes about any of these (R14.7) | yes | no | Play's build names no other store and no other way to install. |

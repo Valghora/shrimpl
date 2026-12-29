@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The APK builder's page under Plugins: its signing key and the backup of it (docs/SHRIMPL_SPEC.md R5.2, R5.4) -->
+    <!-- The APK Builder's page under Plugins: its signing key and the backup of it (docs/SHRIMPL_SPEC.md R5.2, R5.4) -->
     <string name="settings_signing">Signing</string>
     <string name="signing_key">Signing key</string>
     <string name="signing_none">Add a site to generate your signing key, or import an existing one.</string>
-    <string name="signing_no_copy">The signing key has no copy. If APK builder is uninstalled, you\'ll need to sign in to all its apps again.</string>
+    <string name="signing_no_copy">The signing key has no copy. If APK Builder is uninstalled, you\'ll need to sign in to all its apps again.</string>
     <string name="action_copy_fingerprint">Copy fingerprint</string>
     <string name="action_export">Export</string>
     <string name="action_export_key">Export…</string>

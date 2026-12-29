@@ -13,7 +13,7 @@
 - Migrate apps that a different Shrimpl version on this device created. <!-- standard -->
 - Add installed apps that are missing from My Apps with Find installed apps in Settings. <!-- standard -->
 - Add installed apps that are missing from My Apps with Find installed apps in Settings while a plugin makes apps. <!-- play -->
-- Restoring a backup shows the address of new apps, and which apps would open another one than before.
+- See what restoring a backup will do with your apps, which are grouped by what happens to them.
 - Back up and restore Shrimpl's own settings with the same button.
 - Restored settings that need a rebuild wait until you select Rebuild on the app in My Apps. <!-- standard -->
 - Discard unsaved changes on an app's edit page with a button beside Save, or bring them back with Undo, also after leaving the page.
@@ -21,7 +21,8 @@
 - Try again after Shrimpl closed during a build, with nothing you chose lost. <!-- standard -->
 - Turn on Pre-release builds in Settings to have update checks include them. <!-- standard -->
 - See in My Apps which apps wait for a plugin that is missing or not allowed.
-- Restored apps that a plugin made wait for that plugin and say how to get it.
+- Let Shrimpl build an app when the plugin that made it was uninstalled. <!-- standard -->
+- Let another plugin make an app when the one that made it was uninstalled. <!-- play -->
 - Allow plugins, separate apps that do something for Shrimpl, with the new Plugins button at the top of Settings.
 - Press Ctrl+F to search an app's settings on its edit page and Ctrl+S to save them.
 - Press Enter in a dialog to select Okay.
@@ -30,7 +31,7 @@
 
 ### Changed
 
-- The signing key is on the page of the APK builder, under Plugins at the top of Settings. <!-- standard -->
+- The signing key is on the page of the APK Builder, under Plugins at the top of Settings. <!-- standard -->
 - Short messages have a new look with a color and an icon that show whether something worked.
 - Short messages in your apps match Shrimpl's. Update your apps to get this. <!-- standard -->
 - A message that says something failed stays until you select Dismiss.
