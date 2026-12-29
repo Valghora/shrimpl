@@ -13,6 +13,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.core.AdBlocking
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Before
 import org.junit.Assert.assertEquals
@@ -45,6 +47,9 @@ class AdBlockingTest {
     @Before
     @After
     fun forgetTheListAndTheFilter() {
+        // A filter the test before left building would come back after it was cleared.
+        val builder = AdBlocker::class.java.getDeclaredField("io").apply { isAccessible = true }.get(null) as ExecutorService
+        builder.submit {}.get(60, TimeUnit.SECONDS)
         dir.deleteRecursively()
         for (name in listOf("engine", "hidingScript")) {
             AdBlocker::class.java.getDeclaredField(name).apply { isAccessible = true }.set(null, null)

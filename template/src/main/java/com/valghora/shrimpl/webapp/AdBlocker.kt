@@ -156,9 +156,9 @@ object AdBlocker {
             return
         }
         if (!force && engine != null && builtFor == lists) return
+        val started = SystemClock.elapsedRealtime()
         val texts = lists.mapNotNull { list -> listFile(context, list).takeIf { it.exists() }?.readText() }
         if (texts.isEmpty()) return
-        val started = SystemClock.elapsedRealtime()
         val parsed = ParsedFilters.parse(*texts.toTypedArray())
         engine = parsed.network
         builtFor = lists
