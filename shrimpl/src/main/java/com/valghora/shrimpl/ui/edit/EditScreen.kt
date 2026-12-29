@@ -75,6 +75,7 @@ import com.valghora.shrimpl.ui.common.showAppInfo
 import com.valghora.shrimpl.ui.common.windowMenu
 import com.valghora.shrimpl.ui.form.categoriesWithErrors
 import com.valghora.shrimpl.ui.form.rememberAppSettings
+import com.valghora.shrimpl.ui.form.title
 import com.valghora.shrimpl.ui.rememberPageMotion
 import kotlinx.serialization.Serializable
 
@@ -116,6 +117,7 @@ fun EditScreen(
     var confirmChange by rememberSaveable { mutableStateOf(false) }
     var confirmInstead by rememberSaveable { mutableStateOf(false) }
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
+    val updatedBy by model.updatedBy.collectAsStateWithLifecycle()
     val instead by model.instead.collectAsStateWithLifecycle()
     val away by model.away.collectAsStateWithLifecycle()
     val atHome by model.atHome.collectAsStateWithLifecycle()
@@ -332,7 +334,7 @@ fun EditScreen(
     }
     val builder = context.container.backends.of(form.backend) as? BuildingBackend
     if (confirmChange && builder != null && !model.isDirect(current)) {
-        BuildWithDialog(builder, current.profile.name, installed != false, onConfirm = {
+        BuildWithDialog(builder, current.profile.name, installed != false, builder.ref in updatedBy, model.lost(), onConfirm = {
             confirmChange = false
             if (!model.save()) model.messages.show(AppMessage.fixFirst())
         }, onDismiss = { confirmChange = false })
@@ -342,7 +344,9 @@ fun EditScreen(
         val missing = away?.name?.takeIf { toWindow && installed != false }
         ConfirmDialog(
             title = stringResource(if (toWindow) R.string.change_to_web_title else R.string.change_to_native_title, current.profile.name),
-            text = if (toWindow) changeToWebText(model.lost(), asks = installed != false, missing) else stringResource(R.string.change_to_native_text),
+            text = if (toWindow) changeToWebText(model.lost(), asks = installed != false, missing) else listOfNotNull(
+                stringResource(R.string.change_to_native_text), builder?.let { lostWithText(it, model.lost()) },
+            ).joinToString("\n\n"),
             action = stringResource(if (missing != null) R.string.action_open_settings else R.string.action_change),
             onConfirm = {
                 confirmChange = false
@@ -352,7 +356,7 @@ fun EditScreen(
         )
     }
     instead?.takeIf { confirmInstead }?.let {
-        BuildWithDialog(it, current.profile.name, installed != false, onConfirm = {
+        BuildWithDialog(it, current.profile.name, installed != false, it.ref in updatedBy, model.lostWith(it), onConfirm = {
             confirmInstead = false
             model.buildWith(it.ref)
         }, onDismiss = { confirmInstead = false })
@@ -389,13 +393,19 @@ private fun SaveButtons(onDiscard: () -> Unit, onSave: () -> Unit, modifier: Mod
     }
 }
 
-/** Asks before [builder] builds the app [name] in place of what did (R17.10), which an [installed] copy doesn't survive. */
+/**
+ * Asks before [builder] builds the app [name] in place of what did (R17.10). An [installed] copy survives that only if [sameKey]: it has the
+ * builder's own. [lost] are its settings that this one doesn't follow.
+ */
 @Composable
-private fun BuildWithDialog(builder: BuildingBackend, name: String, installed: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun BuildWithDialog(
+    builder: BuildingBackend, name: String, installed: Boolean, sameKey: Boolean, lost: List<AppOption>, onConfirm: () -> Unit, onDismiss: () -> Unit,
+) {
     val its = nameOf(builder)
+    val change = if (!installed) R.string.change_builder_text_new else if (sameKey) R.string.change_builder_text_same_key else R.string.change_builder_text
     ConfirmDialog(
         title = stringResource(R.string.change_builder_title, name, its),
-        text = stringResource(if (installed) R.string.change_builder_text else R.string.change_builder_text_new, its),
+        text = listOfNotNull(stringResource(change, its), lostWithText(builder, lost)).joinToString("\n\n"),
         action = stringResource(R.string.action_change),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
@@ -423,22 +433,18 @@ private fun awayNote(away: Away, instead: BuildingBackend?) = if (instead != nul
  */
 @Composable
 private fun changeToWebText(lost: List<AppOption>, asks: Boolean, missing: String?): String {
-    val names = lost.map { stringResource(it.lostLabel) }
-    val locale = LocalConfiguration.current.locales[0]
     return listOfNotNull(
         stringResource(R.string.change_to_web_text),
-        if (names.isEmpty()) null else stringResource(R.string.change_to_web_lost, ListFormatter.getInstance(locale).format(names)),
+        if (lost.isEmpty()) null else stringResource(R.string.change_to_web_lost, listed(lost)),
         if (missing != null) stringResource(R.string.change_to_web_missing, missing) else if (asks) stringResource(R.string.change_to_web_asks) else null,
     ).joinToString("\n\n")
 }
 
-/** What the page calls a setting of [EditViewModel.lost]. */
-private val AppOption.lostLabel: Int
-    get() = when (this) {
-        AppOption.CAMERA -> R.string.field_camera
-        AppOption.MICROPHONE -> R.string.field_microphone
-        AppOption.LOCATION -> R.string.field_location
-        AppOption.STAY_CONNECTED -> R.string.field_stay_connected
-        AppOption.MIN_WINDOW -> R.string.field_window_min
-        else -> error("$this works everywhere")
-    }
+/** That [builder] doesn't follow the settings [lost]; null when there are none. */
+@Composable
+private fun lostWithText(builder: BuildingBackend, lost: List<AppOption>): String? =
+    if (lost.isEmpty()) null else stringResource(R.string.change_builder_lost, nameOf(builder), listed(lost))
+
+/** The names of [settings] on the page, as the user's language lists them. */
+@Composable
+private fun listed(settings: List<AppOption>): String = ListFormatter.getInstance(LocalConfiguration.current.locales[0]).format(settings.map { stringResource(it.title) })

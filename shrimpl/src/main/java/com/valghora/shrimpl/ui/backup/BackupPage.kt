@@ -74,6 +74,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.core.records.SettingsBackup
 import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.common.BUTTON_FADE
@@ -377,12 +378,20 @@ private fun categoriesOf(apps: List<BackupStep.App>): List<Category> {
     val (waiting, others) = apps.partition { it.needs != null }
     val (new, here) = others.partition { it.isNew }
     val own = listOf(
-        Category("here", R.string.backup_here, stringResource(R.string.backup_here_detail), here),
+        Category("here", R.string.backup_here, stringResource(if (here.any { it.waits }) R.string.backup_here_detail_waits else R.string.backup_here_detail), here),
         // In the Google Play build they are all windows, and nothing is built for those.
         Category("new", R.string.backup_new, stringResource(if (new.any { it.isBuilt }) R.string.backup_new_detail else R.string.backup_new_added), new),
     )
-    return own.filter { it.apps.isNotEmpty() } + waiting.groupBy { it.needs?.name }.map { (plugin, apps) ->
-        val detail = if (plugin == null) stringResource(R.string.backup_needs_some) else stringResource(R.string.backup_needs_detail, plugin)
+    return own.filter { it.apps.isNotEmpty() } + waiting.groupBy { it.needs?.name to it.needs?.why }.map { (what, apps) ->
+        val (plugin, why) = what
+        val detail = if (plugin == null) stringResource(R.string.backup_needs_some) else stringResource(
+            when (why) {
+                Away.Why.NOT_ALLOWED, Away.Why.STOPPED -> R.string.backup_needs_allow
+                Away.Why.TOO_NEW -> R.string.backup_needs_newer
+                Away.Why.GONE, null -> R.string.backup_needs_install
+            },
+            plugin,
+        )
         Category("needs $plugin", R.string.backup_needs, detail, apps, restored = false)
     }
 }

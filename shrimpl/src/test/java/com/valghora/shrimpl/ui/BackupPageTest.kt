@@ -482,7 +482,7 @@ class BackupPageTest {
         val titles = listOf(R.string.backup_here to 2, R.string.backup_new to 1, R.string.backup_needs to 1)
         val tops = titles.map { (title, count) -> compose.onNode(category(title, count)).assert(hasStateDescription(string(R.string.state_collapsed))).fetchSemanticsNode().positionInRoot.y }
         assertEquals(tops.sorted(), tops)
-        listOf(string(R.string.backup_here_detail), string(R.string.backup_new_added), string(R.string.backup_needs_detail, "Builder")).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        listOf(string(R.string.backup_here_detail), string(R.string.backup_new_added), string(R.string.backup_needs_install, "Builder")).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         compose.onNode(hasText("Waits")).assertDoesNotExist()
         compose.onNode(categoryBox(R.string.backup_needs, 1)).assertDoesNotExist()
 
@@ -593,16 +593,18 @@ class BackupPageTest {
         val gap = height(string(R.string.backup_or_restore)) - cancel().bottom
         click(string(R.string.backup_title))
         await(string(R.string.backup_apps))
+        val before = height(string(R.string.backup_apps))
+        assertEquals(stepSheetHeight, before, 1f)
         click(string(R.string.backup_apps))
         await(string(R.string.backup_save_count, 21))
         assertEquals(FULL_SHEET, height(string(R.string.backup_select_all)), 0.5f)
         val atList = cancel().bottom
         midway({ compose.onNode(hasContentDescription(string(R.string.action_back)) and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))).performClick() }) {
             val between = height(string(R.string.backup_select_all))
-            assertTrue("the height jumps to $between", between > stepSheetHeight + 10 && between < FULL_SHEET - 10)
+            assertTrue("the height jumps to $between", between > before + 10 && between < FULL_SHEET - 10)
             assertEquals("Cancel left the bottom", atList, cancel().bottom, 1f)
         }
-        assertEquals(stepSheetHeight, height(string(R.string.backup_apps)), 1f)
+        assertEquals(before, height(string(R.string.backup_apps)), 0.5f)
         assertEquals(gap, height(string(R.string.backup_apps)) - cancel().bottom, 1f)
     }
 
@@ -801,7 +803,7 @@ class BackupPageTest {
     fun aListsSheetIsAsTallAsTheOtherStepsAndGrowsToTheTop() {
         open(restore = false)
         await(string(R.string.backup_select_all))
-        assertEquals("one app", stepSheetHeight, height(string(R.string.backup_select_all)), 1f)
+        assertEquals("one app", shortListHeight, height(string(R.string.backup_select_all)), 1f)
         scenario?.close()
         install(20)
         open(restore = false)
@@ -831,7 +833,10 @@ class BackupPageTest {
         const val MIDWAY_MS = 100L
 
         /** Every step but the list from Settings, in a sheet and in a popup (docs/WINDOW_SIZES.md), which the note makes taller. */
-        val stepSheetHeight = if (Store.beforeMoving == null) 337f else 530f
+        val stepSheetHeight = if (Store.beforeMoving == null) 340f else 530f
+
+        /** The list with one app: as tall as those, or where nothing is said of moving what it takes itself. */
+        val shortListHeight = if (Store.beforeMoving == null) 348f else stepSheetHeight
         val stepPopupHeight = if (Store.beforeMoving == null) STEP_POPUP_HEIGHT.value else 486f
 
         /** The same from an app's page, whose question has a third row. */

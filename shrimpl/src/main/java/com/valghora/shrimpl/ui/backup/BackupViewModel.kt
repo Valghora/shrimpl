@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.backend.Wording
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.core.records.AppBackup
@@ -74,7 +75,7 @@ sealed interface BackupStep {
     /** There is no app to select: none is installed, or with [restore] none of those in the file. */
     data class Nothing(val restore: Boolean) : BackupStep
 
-    /** An app in the list: one on this device, or one that [isNew] on it, which a build makes if it [isBuilt], and which can't be restored without what it [needs]. */
+    /** An app in the list: one on this device, or one that [isNew] on it, which a build makes if it [isBuilt], which can't be restored without what it [needs], and whose rebuild [waits] for its plugin. */
     data class App(
         val appId: String,
         val name: String,
@@ -82,10 +83,11 @@ sealed interface BackupStep {
         val isNew: Boolean = false,
         val isBuilt: Boolean = false,
         val needs: Needs? = null,
+        val waits: Boolean = false,
     )
 
-    /** The plugin that an app needs and that can't be used now, or any that makes apps, by its [name] where the file or this device has one. */
-    data class Needs(val ref: BackendRef, val name: String?)
+    /** The plugin that an app needs and that can't be used now, or any that makes apps, by its [name] where the file or this device has one, and [why] it can't. */
+    data class Needs(val ref: BackendRef, val name: String?, val why: Away.Why)
 }
 
 /** Whose settings to back up or restore: the app's whose page it was opened from, several apps', or Shrimpl's own. */
@@ -294,7 +296,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
             val only = if (onlyOne) page.orEmpty() else null
             val (file, found) = withContext(Dispatchers.IO) {
                 val file = from?.let { known.of(it.apps, only) }
-                file to (file?.apps?.map { BackupStep.App(it.record.appId, it.record.profile.name, it.icon, it.isNew, it.isBuilt, it.needs) } ?: known.onDevice(only))
+                file to (file?.apps?.map { BackupStep.App(it.record.appId, it.record.profile.name, it.icon, it.isNew, it.isBuilt, it.needs, waits = it.away != null && it.needs == null) } ?: known.onDevice(only))
             }
             val left = file?.left.orEmpty()
             if (found.isEmpty() && left.isNotEmpty()) return@launch fail { left.inOne(it) }

@@ -209,7 +209,7 @@ class BackupViewModelTest {
         val listed = openRestore(newApp("notes", BackendRef.SITE_WINDOW), newApp("chat", BackendRef.APK_BUILDER), AppBackup("example"), AppBackup("nowhere"))
         assertEquals(listOf("example" to false, "chat" to true, "notes" to true), listed.map { it.appId to it.isNew })
         assertEquals("what is built", listOf(false, builds, false), listed.map { it.isBuilt })
-        assertEquals(mapOf("example" to null, "chat" to BackupStep.Needs(BackendRef.APK_BUILDER, null).takeUnless { builds }, "notes" to null), listed.associate { it.appId to it.needs })
+        assertEquals(mapOf("example" to null, "chat" to BackupStep.Needs(BackendRef.APK_BUILDER, null, Away.Why.GONE).takeUnless { builds }, "notes" to null), listed.associate { it.appId to it.needs })
         import()
         val restored = if (builds) 3 else 2
         val rest = if (builds) "" else ". ${app.resources.getQuantityString(R.plurals.backup_restored_some_plugin, 1, 1)}"
@@ -229,13 +229,23 @@ class BackupViewModelTest {
         val ref = BackendRef("plugin", "org.example", packageName = "org.example", certificate = "aa")
         val chat = newApp("chat", ref).copy(pluginName = "Builder\u202E")
         val listed = openRestore(chat, newApp("notes", BackendRef.SITE_WINDOW), AppBackup("example"))
-        assertEquals(mapOf("example" to null, "chat" to BackupStep.Needs(ref, "Builder"), "notes" to null), listed.associate { it.appId to it.needs })
+        assertEquals(mapOf("example" to null, "chat" to BackupStep.Needs(ref, "Builder", Away.Why.GONE), "notes" to null), listed.associate { it.appId to it.needs })
         assertEquals("what is selected", setOf("example", "notes"), (model.steps.value.last() as BackupStep.Apps).selected)
         import()
         assertEquals("${app.resources.getQuantityString(R.plurals.backup_restored, 2, 2)}. ${app.resources.getQuantityString(R.plurals.backup_restored_plugin, 1, 1, "Builder")}", messageText())
         assertTrue(requireNotNull(model.messages.current).stays)
         assertNull("it was added", app.container.store.get("chat"))
         model.messages.current?.let(model.messages::dismiss)
+
+        // The list says what is in the way: the user hasn't allowed it, or it needs a newer Shrimpl.
+        Away.Why.entries.forEach { why ->
+            app.container.backends.plug(emptyList(), mapOf("org.example" to Away("org.example", "Builder", why)))
+            assertEquals(why, openRestore(chat).single().needs?.why)
+        }
+        // One that is here takes the settings now, and what needs a build once the plugin is back.
+        runBlocking { app.container.store.save(record("example").copy(backend = ref), emptyMap()) }
+        assertEquals(listOf(true), openRestore(AppBackup("example")).map { it.waits })
+        app.container.backends.plug(emptyList())
 
         openRestore(chat)
         assertFalse("there is nothing to restore", (model.steps.value.last() as BackupStep.Apps).canCarryOn)

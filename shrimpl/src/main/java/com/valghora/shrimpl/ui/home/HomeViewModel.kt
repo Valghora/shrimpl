@@ -254,7 +254,12 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     fun sayAway(record: WebAppRecord, away: Away) =
         messages.show(
             AppMessage(Tone.INFO) {
-                it.getString(if (record.packageName in apps.value.installed) R.string.plugin_gone_app else R.string.plugin_gone_install, away.name, record.profile.name)
+                val text = when {
+                    record.packageName in apps.value.installed -> R.string.plugin_gone_app
+                    container.backends.builder != null -> R.string.plugin_gone_install_instead
+                    else -> R.string.plugin_gone_install
+                }
+                it.getString(text, away.name, record.profile.name)
             },
         )
 

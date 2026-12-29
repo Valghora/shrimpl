@@ -4,6 +4,7 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.backend.Backend
 import com.valghora.shrimpl.backend.DirectBackend
 import com.valghora.shrimpl.backend.SigningKeyCheck
@@ -18,7 +19,10 @@ import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.icons.IconImages
 import com.valghora.shrimpl.icons.RecordIcon
+import com.valghora.shrimpl.plugin.Ability
 import com.valghora.shrimpl.plugin.shownName
+import com.valghora.shrimpl.plugins.InstalledPlugin
+import com.valghora.shrimpl.plugins.PluginState
 import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.home.signedWithOtherKey
 
@@ -159,11 +163,22 @@ class BackupApps(private val container: AppContainer) {
      * builder of another Shrimpl is one here (R12.8).
      */
     private fun needs(ref: BackendRef, settings: AppBackup): BackupStep.Needs? {
-        if (ref == BackendRef.APK_BUILDER) return BackupStep.Needs(ref, settings.pluginName?.let { shownName(it, "") }?.ifEmpty { null })
+        if (ref == BackendRef.APK_BUILDER) {
+            val name = settings.pluginName?.let { shownName(it, "") }?.ifEmpty { null }
+            // It can be here as a plugin that waits to be allowed, and what this Shrimpl knows it by is its name.
+            return BackupStep.Needs(ref, name, why(container.plugins.installed.value.firstOrNull { it.manifest.name == name && it.manifest.has(Ability.MAKE_APPS) }))
+        }
         val packageName = ref.plugin ?: return null
         val installed = container.plugins.installed.value.firstOrNull { it.packageName == packageName }
         val name = installed?.manifest?.name ?: backends.away[packageName]?.name ?: shownName(settings.pluginName.orEmpty(), packageName)
-        return BackupStep.Needs(ref, name)
+        return BackupStep.Needs(ref, name, backends.away[packageName]?.why ?: why(installed))
+    }
+
+    /** Why the plugin [installed] can't be used, one that the user was never asked about too; null for one that isn't on the device. */
+    private fun why(installed: InstalledPlugin?) = when (installed?.state) {
+        null -> Away.Why.GONE
+        PluginState.TOO_NEW -> Away.Why.TOO_NEW
+        else -> Away.Why.NOT_ALLOWED
     }
 
     /**

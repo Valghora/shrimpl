@@ -1123,7 +1123,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     - An app that is in My Apps but not installed is changed as any other. One that isn't there gets
       a record with the file's settings, icon (a letter where that can't be used) and plugins' texts.
     - What made the app makes it here too, and a restore never makes an app something else. One that isn't on this device and was made by a plugin that can't be used here (R17.10) is
-      under "Requires plugin", a category for each plugin, with the plugin's name: "These apps require the APK Builder plugin. No action will be taken." Those have a Caution icon
+      under "Requires plugin", a category for each plugin, with the plugin's name: and what to do first: "These apps require the APK Builder plugin. Install it, then restore this file
+      again.", or "Allow it under Plugins", or update Shrimpl when the plugin needs a newer one. Those have a Caution icon
       in place of the checkbox, and nothing is done with them; the user restores the file again once the plugin is there. The name is the plugin's own if it is installed, or else the one in the file, which also names the
       builder that is part of the standard build. The message at the end says how many were left out: "4 apps
       restored. 2 need APK Builder." With nothing else in the file the list has only Close. A plugin of the same package that is allowed with another key takes them at once.
@@ -1131,7 +1132,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
       this Shrimpl doesn't know is left out: "Update Shrimpl to restore Figma." No shortcut is asked for (R16.8), as there may be many; the app's menu has Add shortcut.
     - An installed app that isn't in My Apps, as after Shrimpl's data was cleared, is read from its APK first (R11.6) and is on this device like any
       other, also while the plugin that made it can't be used: unless a builder here has its key, it belongs to the plugin the file names, and it is updated like
-      any other once that is allowed. An app that is being made right now (R11.2) is left out, as are web apps where none opens (R16.4), which the message says.
+      any other once that is allowed. "Already installed" says then that settings that need a rebuild wait until the plugin is available. An app that is being made right now (R11.2) is left out, as are web apps where none opens (R16.4), which the message says.
     - "Restore 4 apps" has two rows: Import ("Rebuild or install apps later in My Apps") and Rebuild
       ("Rebuilds and installs apps if needed"). For the one app of an edit page they say "If needed, rebuild later in My Apps" and "App will
       automatically be rebuilt if needed".
@@ -1563,19 +1564,22 @@ A plugin is an app of its own that does something for Shrimpl, such as making an
   `com.valghora.shrimpl.action.PLUGIN`, whose `com.valghora.shrimpl.plugin` metadata names an XML file with the version of the connection and
   the plugin's abilities. Each ability has a version of its own.
   - Shrimpl can't use a plugin that is written for a newer connection, or needs an ability or a version of one that Shrimpl doesn't know. An
-    ability that isn't needed is left out instead.
+    ability that isn't needed is left out instead. Of the XML for a newer connection only that version is read, so it can have another form, and the
+    plugin still shows as one that needs a newer Shrimpl.
   - Each ability answers for itself, so a plugin can have any of them alone, and one it gets with an update needs the user's permission (R17.7). Shrimpl
     never asks for something of a later version of an ability than the plugin names.
   - Abilities: `make-apps`.
   - Why a plugin's manifest can't be used is in the log, and a plugin's own tests fail with it. That is so for a value in the XML that isn't a number,
     or isn't true or false, too, and in the tests for an ability that the library doesn't know.
 - R17.3 With `make-apps` a plugin makes an app on the device for a site, brings it in line with changed settings, and removes it. It says which settings it
-  follows, whether a site can be on the local network, whether Android asks about each, and which version makes them. A result without a version has that one.
+  follows, whether a site can be on the local network, whether Android asks about each, which version makes them, and whether the user has a copy of its key, all
+  without a default: one that doesn't say so counts as not copied (R5.3). A result without a version has the version it named.
   - A site comes with a name made up for it and this plugin, its name, address, icon, and settings, each by a name that keeps its meaning,
     and with the package, the version code and the files the app has to have.
   - The app needs an activity that the launcher shows, as Shrimpl opens it by that, and one with the action `com.valghora.shrimpl.action.WEB_APP`
     (docs/TEMPLATE_SPEC.md T4.6), without which Google Play's build doesn't see it (R12.8). The library can check an app that a plugin made for all of this
-    in the plugin's tests (`PluginTester.checkApp`).
+    in the plugin's tests, and for the key it is signed with (`PluginTester.checkApp`). It doesn't look into the files.
+  - An app that Shrimpl wants replaced and that has the plugin's own key is updated and not removed, so the user stays signed in.
   - Before a plugin removes an app to make it again it looks whether Android lets it install apps, as nothing would be left of the app otherwise (R11.7).
   - Before the first of some work it is asked to get ready, such as to make its key, and says which one it signs with.
   - One key signs all apps of a plugin. An app with another certificate than the plugin named ends its build with an error, as Shrimpl would offer Fix
@@ -1651,11 +1655,13 @@ A plugin is an app of its own that does something for Shrimpl, such as making an
   - They are in the state Plugin unavailable (R2.2), over every state but Another Shrimpl's. Nothing that would need the plugin is offered. Uninstall opens
     Android's App info of the app, where the user can uninstall it, as Shrimpl can't without the plugin.
   - A notice in My Apps (R3.3) says which plugin is missing, how many of its installed apps can't be updated and until when. For one that was uninstalled it says
-    how to go on: install it again, and import the copy of its signing key; without a copy, install it again or, where something else can build the apps, use that in the app's settings. For one that isn't allowed
+    how to go on: install it again, and import the copy of its signing key; without a copy, use something else that can build the apps, if there is any, in the app's settings, or install the plugin again, whose new key means Fix. For one that isn't allowed
     it has Open settings, which opens the plugin's page. Dismiss hides it until the plugin was back. There is none for a plugin the user has stopped.
   - The categories and General of the app's settings (R2.3) have a Caution notice that says so: settings that need a rebuild wait. Where the plugin was uninstalled and something else can build
-    the app, Shrimpl or another plugin, the notice has "Build with Shrimpl", with its name. It asks "Build Example with Shrimpl?" first, then Cancel or Change. An app that is installed has
-    another key, so Android asks to uninstall it before the new one is installed, as Fix does (R11.7), and the question says so. The saved settings are built; changes that aren't saved
+    the app, Shrimpl or another plugin, the notice has "Build with Shrimpl", with its name. It asks "Build Example with Shrimpl?" first, then Cancel or Change. An app that is installed usually has
+    another key, so Android asks to uninstall it before the new one is installed, as Fix does (R11.7), and the question says so. One that has the key of what is to build it, as after an
+    import of that key, is updated, and the question says that the user stays signed in. The question also lists the settings in use that this one doesn't follow, as the one before a web
+    app becomes a native one does. What can't open the local network isn't offered for a site there. The saved settings are built; changes that aren't saved
     stay on the page. Saving with the card of another builder does the same with the changes. Until the new app is installed the old plugin stays the app's.
   - In General, under the notice, the app keeps its card, "Native app",
     "Made by <plugin>", which no other app is offered. Changing it to a web app says that the user has to uninstall it first, and opens App info.

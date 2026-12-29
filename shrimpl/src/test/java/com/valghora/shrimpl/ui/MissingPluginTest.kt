@@ -1,6 +1,8 @@
 package com.valghora.shrimpl.ui
 
 import android.content.Context
+import android.content.pm.Signature
+import android.content.pm.SigningInfo
 import android.os.Looper
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -17,10 +19,13 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.backend.BackendCard
+import com.valghora.shrimpl.backend.BackendKey
 import com.valghora.shrimpl.backend.BuildingBackend
 import com.valghora.shrimpl.backend.CardIcon
 import com.valghora.shrimpl.backend.DirectBackend
 import com.valghora.shrimpl.backend.SavedAs
+import com.valghora.shrimpl.backend.Wording
+import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.backend.AppResult
 import com.valghora.shrimpl.core.backend.BackendWork
 import com.valghora.shrimpl.core.backend.WorkObserver
@@ -36,6 +41,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -98,7 +104,7 @@ class MissingPluginTest {
             compose.onNodeWithContentDescription(string(R.string.action_plugin_app, "Example")).performClick()
             compose.waitUntil(5_000) { shown(string(R.string.plugin_gone_app, "Builder", "Example")) }
             compose.onNodeWithContentDescription(string(R.string.action_plugin_app, "Squoosh")).performClick()
-            compose.waitUntil(5_000) { shown(string(R.string.plugin_gone_install, "Builder", "Squoosh")) }
+            compose.waitUntil(5_000) { shown(string(if (builds) R.string.plugin_gone_install_instead else R.string.plugin_gone_install, "Builder", "Squoosh")) }
 
             // Nothing that would need the plugin is offered.
             compose.onNodeWithContentDescription(string(R.string.action_app_options, "Example")).performClick()
@@ -189,12 +195,67 @@ class MissingPluginTest {
             assertTrue(save())
         })
         assertEquals("nothing came of it", ref, record().backend)
+
+        // One that has the app's own key, as after an import, updates it, and the user stays signed in.
+        TestApps.install(TestApps.example, signer = SigningInfo().also { shadowOf(it).setSignatures(arrayOf(Signature(byteArrayOf(1)))) })
+        other.signer = requireNotNull(container.installedBuild(TestApps.example.packageName)).signer
+        fun EditViewModel.checked() = await("the key") { other.ref in updatedBy.value }
+        assertEquals("the app's key", false, asked("example") {
+            checked()
+            buildWith(other.ref)
+        })
+        assertEquals("the app's key, from its card", false, asked("example") {
+            checked()
+            update(requireNotNull(draft.value).copy(backend = other.ref))
+            assertTrue(save())
+        })
+    }
+
+    /** What is offered instead can open the address and is asked for only once the plugin is gone, and the question names what it leaves out. */
+    @Test
+    fun whatIsOfferedInsteadFits() {
+        save()
+        val hasOwn = builds
+        val other = Other(BackendRef("plugin", "org.other", packageName = "org.other", certificate = "bb"))
+        fun plug(why: Away.Why) = container.backends.plug(listOf(other), mapOf("org.example" to Away("org.example", "Builder", why)))
+        val profile = TestApps.example.profile.copy(allowCamera = true, allowLocation = true)
+        runBlocking { container.store.save(record().copy(profile = profile), emptyMap()) }
+        val model = EditViewModel(container, "example")
+        plug(Away.Why.GONE)
+        await("something else") { model.instead.value != null }
+        // The one Shrimpl has itself comes first, and follows everything.
+        assertEquals(if (hasOwn) BackendRef.APK_BUILDER else other.ref, model.instead.value?.ref)
+        assertEquals(listOf(AppOption.CAMERA, AppOption.LOCATION), model.lostWith(other))
+        model.update(requireNotNull(model.draft.value).copy(backend = other.ref))
+        assertEquals("from its card", listOf(AppOption.CAMERA, AppOption.LOCATION), model.lost())
+        listOf(Away.Why.NOT_ALLOWED, Away.Why.STOPPED, Away.Why.TOO_NEW).forEach { why ->
+            plug(why)
+            await("$why") { model.away.value?.why == why }
+            shadowOf(Looper.getMainLooper()).idle()
+            assertNull("the plugin can come back: $why", model.instead.value)
+        }
+
+        runBlocking { container.store.save(record().copy(profile = profile.copy(startUrl = "https://192.168.1.1/", internalDomains = listOf("192.168.1.1"))), emptyMap()) }
+        plug(Away.Why.GONE)
+        val router = EditViewModel(container, "example")
+        await("the address") { router.atHome.value && router.away.value != null }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("it can't open the local network", hasOwn, router.instead.value != null)
     }
 
     private inner class Other(override val ref: BackendRef) : BuildingBackend by container.backends.builder(ref) {
         @Volatile
         var asked: BackendWork? = null
+        var signer: String? = null
         override val away: Away? = null
+        override val opensLocalNetwork = false
+        override val key = object : BackendKey {
+            override fun fingerprint() = signer
+            override val isCopied = true
+            override val keptBy: Wording = { "Other" }
+        }
+
+        override fun supports(option: AppOption) = option != AppOption.CAMERA && option != AppOption.LOCATION
 
         override suspend fun run(work: BackendWork, observer: WorkObserver) {
             asked = work

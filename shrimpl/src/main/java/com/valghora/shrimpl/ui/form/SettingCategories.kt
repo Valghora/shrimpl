@@ -51,6 +51,10 @@ internal fun findSettings(context: Context, query: String, shows: (AppOption) ->
     }
     .filterValues { it.isNotEmpty() }
 
+/** What the pages call the setting. */
+internal val AppOption.title: Int get() = words().first()
+
+/** What a search finds it by, its [title] first. */
 private fun AppOption.words(): List<Int> = when (this) {
     AppOption.NAME -> listOf(R.string.field_name)
     AppOption.ADDRESS -> listOf(R.string.field_start_url)
