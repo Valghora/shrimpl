@@ -254,7 +254,7 @@ internal fun makerInfo(json: JSONObject) = MakerInfo(
     settings = json.optJSONArray("settings")?.texts().orEmpty().mapNotNullTo(mutableSetOf()) { key -> SiteSetting.entries.firstOrNull { it.key == key } },
     version = json.getInt("version"),
     signer = json.text("signer"),
-    keyCopied = json.optBoolean("keyCopied", true),
+    keyCopied = json.optBoolean("keyCopied"),
     keyUnreadable = json.optBoolean("keyUnreadable"),
     localNetwork = json.optBoolean("localNetwork", true),
     asks = json.optBoolean("asks", true),

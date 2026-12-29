@@ -14,11 +14,12 @@ import java.util.zip.ZipFile
  * An app that a plugin made, as its APK says (docs/SHRIMPL_SPEC.md R17.3), for [PluginTester.checkApp]. Android tells nothing of the intent filters of
  * an app that isn't installed, so they are read from its manifest.
  */
-internal class MadeApp private constructor(private val packageName: String, private val version: Long, private val filters: List<Filter>) {
+internal class MadeApp private constructor(private val packageName: String, private val version: Long, private val signers: Set<String>, private val filters: List<Filter>) {
     /** An intent filter of an activity, which other apps can see when it is [exported]. */
     private class Filter(val exported: Boolean, val actions: MutableSet<String> = mutableSetOf(), val categories: MutableSet<String> = mutableSetOf())
 
-    fun check(site: Site, apk: File) {
+    /** Throws when Shrimpl couldn't use the app for [site]; [signer] is the certificate that the plugin names ([MakerInfo.signer]). */
+    fun check(site: Site, apk: File, signer: String?) {
         check(packageName == site.app.packageName) { "Its package is $packageName and has to be ${site.app.packageName}, or Shrimpl doesn't find it." }
         check(version == site.app.version.toLong()) { "Its version code is $version and has to be ${site.app.version}, or Shrimpl takes it for another build." }
         check(filters.any { it.exported && Intent.ACTION_MAIN in it.actions && Intent.CATEGORY_LAUNCHER in it.categories }) {
@@ -27,6 +28,8 @@ internal class MadeApp private constructor(private val packageName: String, priv
         check(filters.any { it.exported && PluginApi.WEB_APP in it.actions }) {
             "It has no exported activity with an intent filter for ${PluginApi.WEB_APP}, so the Shrimpl from Google Play can't see it."
         }
+        checkNotNull(signer) { "The plugin made an app and names no signer, so Shrimpl can't tell whose it is." }
+        check(signers == setOf(signer)) { "It has the certificates $signers and has to have $signer, the signer the plugin names, or its build ends with an error." }
         val missing = ZipFile(apk).use { zip -> site.files.keys.filter { zip.getEntry("assets/shrimpl/$it") == null } }
         check(missing.isEmpty()) { "It has no $missing in assets/shrimpl/, where Shrimpl looks for them." }
     }
@@ -43,7 +46,7 @@ internal class MadeApp private constructor(private val packageName: String, priv
                 publicSourceDir = apk.path
             }
             val filters = packages.getResourcesForApplication(app).assets.manifest(info.packageName).use(::filters)
-            return MadeApp(info.packageName, info.longVersionCode, filters)
+            return MadeApp(info.packageName, info.longVersionCode, ApkSigners.of(apk), filters)
         }
 
         /** The manifest of [packageName]. Android's own files have one too, and come first. */

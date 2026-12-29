@@ -1,6 +1,10 @@
 package com.valghora.shrimpl.plugin
 
 import android.util.Xml
+import com.android.apksig.ApkSigner
+import com.android.apksig.KeyConfig
+import com.valghora.shrimpl.core.build.SigningKeys
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -18,7 +22,14 @@ import java.util.zip.ZipOutputStream
 /** What an author learns from the first test (docs/SHRIMPL_SPEC.md R17.2, R17.3). The app looked at is the one these tests run in. */
 @RunWith(RobolectricTestRunner::class)
 class PluginTesterTest {
-    class Plugin : PluginService()
+    class Plugin : PluginService() {
+        var signer: String? = MakerInfo.signerOf(KEY.certificate)
+        override val maker = object : AppMaker {
+            override suspend fun info() = MakerInfo(emptySet(), version = 1, signer, keyCopied = true, localNetwork = true, asks = true)
+
+            override suspend fun work(job: SiteJob) = Unit
+        }
+    }
 
     private val service = Robolectric.setupService(Plugin::class.java)
     private val tester = PluginTester(service)
@@ -26,7 +37,9 @@ class PluginTesterTest {
         .getProperty("android_resource_apk").let(::File)
 
     /** Another app than this one, whose manifest says [to] in place of [from], which is as long, with [files] for the site. */
-    private fun app(from: String = "none", to: String = "none", files: List<String> = listOf("icons.json")): File = File.createTempFile("made", ".apk", service.cacheDir).also { made ->
+    private fun app(from: String = "none", to: String = "none", files: List<String> = listOf("icons.json")): File = signed(unsigned(from, to, files))
+
+    private fun unsigned(from: String, to: String, files: List<String>) = File.createTempFile("made", ".apk", service.cacheDir).also { made ->
         ZipFile(apk).use { zip ->
             ZipOutputStream(made.outputStream()).use { out ->
                 // A letter for each byte, whether the manifest has its texts in UTF-8 or in UTF-16.
@@ -43,10 +56,15 @@ class PluginTesterTest {
         }
     }
 
+    private fun signed(apk: File) = File.createTempFile("signed", ".apk", service.cacheDir).also {
+        val signer = ApkSigner.SignerConfig.Builder("test", KeyConfig.Jca(KEY.privateKey), listOf(KEY.certificate)).build()
+        ApkSigner.Builder(listOf(signer)).setInputApk(apk).setOutputApk(it).setV1SigningEnabled(false).build().sign()
+    }
+
     private fun why(apk: File, version: Int = 0, packageName: String = MADE): String {
         val site = Site("s", SiteAction.MAKE, "", "", SiteSettings.of("{}"), SiteApp(packageName, version), null, mapOf("icons.json" to byteArrayOf()))
         return try {
-            tester.checkApp(apk, site).let { "" }
+            runBlocking { tester.checkApp(apk, site) }.let { "" }
         } catch (e: IllegalStateException) {
             e.message.orEmpty()
         }
@@ -62,6 +80,9 @@ class PluginTesterTest {
             "org.example" to why(app(), packageName = "org.example"),
             "version code" to why(app(), version = 5),
             "icons.json" to why(app(files = emptyList())),
+            "the signer the plugin names" to app().let { service.signer = "ab".repeat(32); why(it).also { service.signer = MakerInfo.signerOf(KEY.certificate) } },
+            "certificates []" to why(unsigned("none", "none", listOf("icons.json"))),
+            "names no signer" to app().let { service.signer = null; why(it) },
         )
         cases.forEach { (what, said) -> assertTrue("$what: $said", what in said) }
     }
@@ -78,6 +99,8 @@ class PluginTesterTest {
             "without a name" to ability("nane=\"a\""),
             "api=\"x\"" to "<shrimpl-plugin api=\"x\"/>",
         )
+        // One written for a later connection can have another form there; it is too new, and not broken.
+        assertEquals(2 to emptyList<Offered>(), read("<shrimpl-plugin api=\"2\"><ability key=\"a\" version=\"1.5\"/></shrimpl-plugin>"))
         cases.forEach { (what, xml) ->
             val said = assertThrows(what, XmlPullParserException::class.java) { read(xml) }.message.orEmpty()
             assertTrue("$what: $said", what in said)
@@ -85,6 +108,8 @@ class PluginTesterTest {
     }
 
     private companion object {
+        val KEY = SigningKeys.generate()
+
         /** As long as the package of these tests. */
         const val MADE = "com.valghora.shrimpl.plugin.made"
     }

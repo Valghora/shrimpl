@@ -98,7 +98,7 @@ class PluginPagesTest {
             )
         }
         override val maker = object : AppMaker {
-            override suspend fun info() = MakerInfo(emptySet(), version = 1, signer = "aa".repeat(32))
+            override suspend fun info() = MakerInfo(emptySet(), version = 1, signer = "aa".repeat(32), keyCopied = true, localNetwork = true, asks = true)
             override suspend fun work(job: SiteJob) = Unit
         }
     }

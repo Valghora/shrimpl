@@ -76,7 +76,7 @@ class PluginsTest {
 
     class TestPlugin : PluginService() {
         override val maker = object : AppMaker {
-            override suspend fun info() = MakerInfo(emptySet(), version = 1, signer = signer.takeIf { !unreadable }, keyCopied = true, keyUnreadable = unreadable)
+            override suspend fun info() = MakerInfo(emptySet(), version = 1, signer = signer.takeIf { !unreadable }, keyCopied = true, localNetwork = true, asks = true, keyUnreadable = unreadable)
             override suspend fun work(job: SiteJob) = Companion.work(job)
         }
 

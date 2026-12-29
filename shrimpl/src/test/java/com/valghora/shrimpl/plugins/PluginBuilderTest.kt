@@ -94,8 +94,8 @@ class PluginBuilderTest {
 
     class TestPlugin : PluginService() {
         override val maker = object : AppMaker {
-            override suspend fun info() = MakerInfo(setOf(SiteSetting.CAMERA), version = 7, signer = null)
-            override suspend fun prepare() = MakerInfo(setOf(SiteSetting.CAMERA), version = 7, signer = signer)
+            override suspend fun info() = MakerInfo(setOf(SiteSetting.CAMERA), version = 7, signer = null, keyCopied = true, localNetwork = true, asks = true)
+            override suspend fun prepare() = MakerInfo(setOf(SiteSetting.CAMERA), version = 7, signer = signer, keyCopied = true, localNetwork = true, asks = true)
             override suspend fun work(job: SiteJob) = Companion.work(job)
         }
     }

@@ -16,6 +16,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -47,7 +48,7 @@ class PluginServiceTest {
     class TestPlugin : PluginService() {
         override val callers = listOf(known)
         override val maker = object : AppMaker {
-            override suspend fun info() = MakerInfo(setOf(SiteSetting.CAMERA), version = 4, signer = SIGNER, keyCopied = false, localNetwork = false)
+            override suspend fun info() = MakerInfo(setOf(SiteSetting.CAMERA), version = 4, signer = SIGNER, keyCopied = false, localNetwork = false, asks = true)
             override suspend fun work(job: SiteJob) = Companion.work(job)
         }
         override val settings = object : PluginSettings {
@@ -118,6 +119,8 @@ class PluginServiceTest {
         assertArrayEquals(byteArrayOf(5, 6), one.files["record/icons.json"])
         val info = requireNotNull(shrimpl.about().maker)
         assertEquals(listOf(setOf(SiteSetting.CAMERA), 4, SIGNER, false, false, false, true), with(info) { listOf(settings, version, signer, keyCopied, keyUnreadable, localNetwork, asks) })
+        // R5.3: a plugin that doesn't say it isn't taken to have a copy, or nothing would ever ask for one.
+        assertFalse(makerInfo(JSONObject("{\"version\": 1}")).keyCopied)
     }
 
     @Test
@@ -319,7 +322,7 @@ class PluginServiceTest {
     @Test
     fun aCertificateIsNamedInOneWay() {
         listOf("AA:BB", SIGNER.uppercase(), "", "aa").forEach { signer ->
-            assertThrows(signer, IllegalArgumentException::class.java) { MakerInfo(emptySet(), version = 1, signer = signer) }
+            assertThrows(signer, IllegalArgumentException::class.java) { MakerInfo(emptySet(), version = 1, signer = signer, keyCopied = true, localNetwork = true, asks = true) }
         }
     }
 

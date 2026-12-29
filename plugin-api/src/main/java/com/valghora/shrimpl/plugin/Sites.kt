@@ -96,8 +96,8 @@ enum class SiteAction(internal val key: String) {
     MAKE("make"),
 
     /**
-     * The same, after removing what is there with all of the site's data: it can't be brought in line. The plugin looks first whether Android lets it
-     * install apps, and ends with [SiteResult.NeedsPermission] otherwise: what was removed and can't be installed again leaves the user with nothing.
+     * The same, after removing what is there with all of the site's data: it can't be brought in line. An app that is signed with the plugin's own key
+     * can be, so it is updated instead, and the user stays signed in. Before it removes one, the plugin looks whether Android lets it install apps, and ends with [SiteResult.NeedsPermission] otherwise: what was removed and can't be installed again leaves the user with nothing.
      */
     REPLACE("replace"),
 
@@ -200,14 +200,14 @@ class MakerInfo(
      * compares it with each app that was made, and can update none that has another.
      */
     val signer: String?,
-    /** Whether the user has a copy of that key. */
-    val keyCopied: Boolean = true,
+    /** Whether the user has a copy of that key. Shrimpl asks for one while they don't, as without it every app has to be replaced once the plugin was uninstalled. */
+    val keyCopied: Boolean,
+    /** Whether it can make an app for a site on the user's local network. */
+    val localNetwork: Boolean,
+    /** Whether Android asks the user about each app it installs or uninstalls. */
+    val asks: Boolean,
     /** There is a key, but it can't be read. [signer] is null then, and the apps wait until the user imports a copy. */
     val keyUnreadable: Boolean = false,
-    /** Whether it can make an app for a site on the user's local network. */
-    val localNetwork: Boolean = true,
-    /** Whether Android asks the user about each app it installs or uninstalls. */
-    val asks: Boolean = true,
 ) {
     init {
         require(signer == null || SIGNER.matches(signer)) { "signer has to be the certificate's SHA-256 in 64 lower-case hexadecimal digits, as signerOf() gives it: $signer" }

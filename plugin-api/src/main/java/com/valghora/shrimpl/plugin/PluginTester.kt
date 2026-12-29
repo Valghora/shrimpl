@@ -29,10 +29,11 @@ class PluginTester(private val service: PluginService, limit: Duration = 30.seco
     }
 
     /**
-     * Checks the APK of the app that the plugin made for [site] for what Shrimpl needs of it ([Site], [PluginApi.WEB_APP]). Throws with a text that says
-     * what is missing.
+     * Checks the APK of the app that the plugin made for [site] for what Shrimpl needs of it ([Site], [PluginApi.WEB_APP]), and that it is signed with the
+     * key the plugin names. Throws with a text that says what is missing. Of [Site.files] it sees only that they are there: what is in them, and whether
+     * Android installs the app, takes a test of its own.
      */
-    fun checkApp(apk: File, site: Site) = MadeApp.read(service, apk).check(site, apk)
+    suspend fun checkApp(apk: File, site: Site) = MadeApp.read(service, apk).check(site, apk, client.about().maker?.signer)
 
     private fun <T> List<T>.named(name: T.() -> String) = joinToString(transform = name)
 

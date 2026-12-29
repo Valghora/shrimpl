@@ -45,6 +45,9 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    // Signs the app that a test checks; the library itself uses nothing of ours.
+    testImplementation(project(":core-apk"))
+    testImplementation(libs.apksig)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
 }

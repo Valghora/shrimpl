@@ -81,7 +81,10 @@ data class PluginManifest(
             )
         }
 
-        /** The version of the connection and the abilities in the XML of a plugin. Throws for a value that isn't one, which would otherwise count as another. */
+        /**
+         * The version of the connection and the abilities in the XML of a plugin. Throws for a value that isn't one, which would otherwise count as another.
+         * Of a later version it reads no more than that, as the rest can have a form that only its Shrimpl knows.
+         */
         internal fun parse(parser: XmlPullParser): Pair<Int, List<Offered>> {
             var api: Int? = null
             val abilities = mutableListOf<Offered>()
@@ -91,7 +94,7 @@ data class PluginManifest(
             while (parser.next() != XmlPullParser.END_DOCUMENT) {
                 if (parser.eventType != XmlPullParser.START_TAG) continue
                 when (parser.name) {
-                    "shrimpl-plugin" -> api = number("api")
+                    "shrimpl-plugin" -> api = number("api")?.also { if (it > PluginApi.VERSION) return it to emptyList() }
                     "ability" -> {
                         val key = value("name") ?: throw XmlPullParserException("its XML has an <ability> without a name")
                         val needed = value("needed")?.let { it.toBooleanStrictOrNull() ?: wrong("needed", "true or false") } ?: true
