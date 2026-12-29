@@ -86,6 +86,7 @@
 
 ### Fixed
 
+- The first page after an app starts has its ads blocked too. Update your apps to get this.
 - An app whose site is on your local network works on Android 17 once you allow nearby devices for it. Update your apps to get this.
 - Shrimpl can search for a website on your local network on Android 17 once you allow nearby devices for it.
 - Searching for a website with Enter no longer opens the tooltip of a button in the app list.

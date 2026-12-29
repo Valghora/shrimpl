@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -19,7 +20,9 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -28,13 +31,20 @@ import org.json.JSONObject
  * each list its settings use ([FilterList.forSettings]), copied
  * from the Shrimpl that built it when Shrimpl has a newer one (docs/SHRIMPL_SPEC.md R15.3), and the
  * filter built from them. One per process, shared by every window; the filter is built off the main
- * thread, and until it exists nothing is blocked.
+ * thread, and what the first page asks for waits for it, up to [MOST_WAIT_MS].
  */
 object AdBlocker {
     private val io = Executors.newSingleThreadExecutor()
 
     @Volatile
     private var engine: FilterEngine? = null
+
+    /** The first filter while it is being built; null before that and once it is done. */
+    @Volatile
+    private var firstBuild: FirstBuild? = null
+
+    /** [done] opens when the filter exists or can't be built; nobody waits after [until], by the clock that counts from the device's start. */
+    private class FirstBuild(val done: CountDownLatch, val until: Long)
 
     /** The element-hiding script for the app's site (T6.20), or null when nothing is hidden. */
     @Volatile
@@ -80,7 +90,26 @@ object AdBlocker {
     /** Builds the filter from the app's own copies for the profile's settings, when it isn't built yet. */
     fun start(context: Context) {
         val app = context.applicationContext
-        io.execute { rebuildIfNeeded(app, force = false) }
+        if (engine != null || firstBuild != null || !blocking()) return io.execute { rebuildIfNeeded(app, force = false) }
+        val first = FirstBuild(CountDownLatch(1), SystemClock.elapsedRealtime() + MOST_WAIT_MS)
+        firstBuild = first
+        io.execute {
+            try {
+                rebuildIfNeeded(app, force = false)
+            } finally {
+                firstBuild = null
+                first.done.countDown()
+            }
+        }
+    }
+
+    /**
+     * Holds a request back while the first filter is built, so that the page of a cold start has no ads either. WebView
+     * asks one request at a time, on a thread of its own, so the page shows meanwhile but gets its scripts and images later.
+     */
+    private fun awaitFirstBuild() {
+        val first = firstBuild ?: return
+        first.done.await(first.until - SystemClock.elapsedRealtime(), TimeUnit.MILLISECONDS)
     }
 
     /**
@@ -107,6 +136,7 @@ object AdBlocker {
      */
     fun intercept(request: WebResourceRequest, controller: DesktopSessionController, pageHost: String): WebResourceResponse? {
         if (request.isForMainFrame) return null
+        awaitFirstBuild()
         val filter = engine?.takeIf { blocking() } ?: return null
         // WebView has parsed the URL already: its parts go on as they are.
         val uri = request.url
@@ -128,11 +158,12 @@ object AdBlocker {
         if (!force && engine != null && builtFor == lists) return
         val texts = lists.mapNotNull { list -> listFile(context, list).takeIf { it.exists() }?.readText() }
         if (texts.isEmpty()) return
+        val started = SystemClock.elapsedRealtime()
         val parsed = ParsedFilters.parse(*texts.toTypedArray())
         engine = parsed.network
         builtFor = lists
         publish(hidingScript(parsed.hiding))
-        Log.i(WebApp.profile.appId, "Ad blocking: ${engine?.ruleCount} rules from ${lists.joinToString { it.id }}")
+        Log.i(WebApp.profile.appId, "Ad blocking: ${engine?.ruleCount} rules from ${lists.joinToString { it.id }} in ${SystemClock.elapsedRealtime() - started} ms")
     }
 
     private fun publish(script: String?) {
@@ -169,6 +200,9 @@ object AdBlocker {
     }
 
     /** The largest list copied from Shrimpl, the most Shrimpl stores itself (R15.2). */
+    /** Longer than the filter takes on a slow device, so that a page never seems stuck. */
+    private const val MOST_WAIT_MS = 5_000L
+
     private const val MAX_LIST_BYTES = 20L * 1024 * 1024
 
     private const val HIDING_SCRIPT = """

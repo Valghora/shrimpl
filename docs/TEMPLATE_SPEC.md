@@ -645,7 +645,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     live-settings answer (T5.9) names a newer version (docs/SHRIMPL_SPEC.md R15.3), no more than a
     day ahead of the device's clock and no larger than 20 MB (an own copy from further ahead counts as
     none). The filter is
-    built off the main thread; until it exists nothing is blocked. Without Shrimpl the copy stays.
+    built off the main thread, and what the first page asks for waits for it, 5 seconds at most, so that page has no ads
+    either; the page's own document never waits. Without a copy nothing waits or is blocked. Without Shrimpl the copy stays.
   - Changing the level in App options reloads the page, so it loads as the new level allows.
 - T6.20 Ad popups and element hiding, with T6.19's lists and level.
   - A window the page opens (T6.6) whose address a `$popup` rule names never shows and never
