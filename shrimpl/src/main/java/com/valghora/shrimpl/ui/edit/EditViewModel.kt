@@ -3,6 +3,7 @@ package com.valghora.shrimpl.ui.edit
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.backend.Backend
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.backend.RemoveResult
@@ -15,8 +16,8 @@ import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.ui.common.AppMessage
-import com.valghora.shrimpl.ui.common.BuildController
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildController
+import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.core.records.DiscardedChanges
@@ -68,6 +69,10 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
      * first, then build it with the current key. False until checked.
      */
     val otherKey: StateFlow<Boolean> = _otherKey.asStateFlow()
+
+    /** Why the plugin that made the app can't be used, if it can't (R17.10). */
+    val away: StateFlow<Away?> = combine(_record, container.backends.changes) { record, _ -> record?.let { container.backends.of(it).away } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** The site is on the local network, which rules out a window of Shrimpl's (R16.7). */
     val atHome: StateFlow<Boolean> = container.discovery.atHome(_draft, viewModelScope)
@@ -128,7 +133,10 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         _record.value = saved
         val before = draftOf(shown)
         val now = draftOf(saved)
-        _draft.value = if (draft == null || draft == before) now else draft.copy(form = draft.form.withChanges(before.form, now.form))
+        _draft.value = when {
+            draft == null || draft == before -> now
+            else -> draft.copy(form = draft.form.withChanges(before.form, now.form), backend = if (draft.backend == before.backend) now.backend else draft.backend)
+        }
     }
 
     /** A stored icon image, by file name. */
@@ -237,7 +245,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         if (toWindow) return SaveKind.LIVE
         val sameIcon = draft.icons == record.iconOptions && draft.newImages.isEmpty()
         // R4.6: nothing can build it now, so what needs a build waits for one.
-        if (!container.backends.has(record.backend) && sameIcon) return SaveKind.LIVE
+        if (!container.backends.has(record.backend)) return SaveKind.LIVE
         val live = sameIcon && _installed.value == true && !_otherKey.value && !otherShrimpls && !record.needsBuild(profile)
         return if (live) SaveKind.LIVE else SaveKind.REBUILD
     }
@@ -273,7 +281,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
             keep {
                 container.directApps.forget(appId)
                 if (isDirect(record)) saveDirect(draft, record)
-                else container.store.update(appId) { it.saved(profile, shown = record).copy(updatedAt = System.currentTimeMillis()) }
+                else container.store.update(appId, draft.newImages) { it.saved(profile, shown = record).withIcons(draft.icons).copy(updatedAt = System.currentTimeMillis()) }
             }
         }
     }

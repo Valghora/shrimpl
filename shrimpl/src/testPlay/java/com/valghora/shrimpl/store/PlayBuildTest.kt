@@ -5,7 +5,10 @@ import android.content.pm.PackageManager
 import android.os.Looper
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.valghora.shrimpl.BothStores
 import com.valghora.shrimpl.BuildConfig
@@ -17,14 +20,19 @@ import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.data.restoreShrimpl
 import com.valghora.shrimpl.data.shrimplBackup
 import com.valghora.shrimpl.discovery.SearchFailure
+import com.valghora.shrimpl.plugins.AllowedPlugin
+import com.valghora.shrimpl.plugins.PluginBuilder
+import com.valghora.shrimpl.plugins.PluginLink
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.TestApps.string
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.home.HomeViewModel
 import com.valghora.shrimpl.ui.settings.SettingsScreen
 import java.io.File
 import java.util.Properties
 import javax.xml.parsers.DocumentBuilderFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -101,7 +109,7 @@ class PlayBuildTest {
         )
     }
 
-    /** It asks Android for browsers, icon packs and web apps, never for every app with a launcher icon. */
+    /** It asks Android for browsers, icon packs, web apps and plugins, never for every app with a launcher icon. */
     @Test
     fun itSeesOnlyTheAppsItNeeds() {
         val config = Properties().apply { load(requireNotNull(ClassLoader.getSystemResourceAsStream("com/android/tools/test_config.properties"))) }
@@ -113,7 +121,7 @@ class PlayBuildTest {
             // AndroidX Test adds these to the build under test.
             .filterNot { it.startsWith("androidx.test.") || it == "com.google.android.apps.common.testing.services" }
         assertEquals(
-            setOf("com.android.chrome", "org.adw.launcher.icons.ACTION_PICK_ICON", "com.valghora.shrimpl.action.WEB_APP"),
+            setOf("com.android.chrome", "org.adw.launcher.icons.ACTION_PICK_ICON", "com.valghora.shrimpl.action.WEB_APP", "com.valghora.shrimpl.action.PLUGIN"),
             asked.toSet(),
         )
     }
@@ -192,6 +200,31 @@ class PlayBuildTest {
         compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
         compose.onNodeWithText(string(R.string.update_current, BuildConfig.VERSION_NAME)).performScrollTo().assertExists()
         compose.onNodeWithText(string(R.string.about_select_for_changelog)).assertExists()
+    }
+
+    /** R17.9: this build comes with no plugin, and says where they come from. */
+    @Test
+    fun thePluginsPageIsEmpty() {
+        compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
+        compose.onNodeWithContentDescription(string(R.string.plugins_title)).performClick()
+        compose.onNodeWithText(string(R.string.plugins_none_text)).assertExists()
+    }
+
+    /** R11.6, R12.8: Find installed apps is offered while a plugin makes apps, and then alone in its section. */
+    @Test
+    fun installedAppsAreFoundForAPlugin() {
+        compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
+        compose.onNodeWithText(string(R.string.settings_install)).assertDoesNotExist()
+        val maker = AllowedPlugin.Maker(emptySet(), version = 1, signer = null, keyCopied = true, keyUnreadable = false, localNetwork = false, asks = true)
+        val its = AllowedPlugin("org.example", "aa", "Example", askedAt = 0, setOf("make-apps"), maker)
+        val link = PluginLink { error("it is called") }
+        app.container.backends.plug(listOf(PluginBuilder(app, its.ref, { its }, link, { it }, {}, {}, {}, CoroutineScope(Dispatchers.Default))))
+        compose.onNodeWithText(string(R.string.settings_install)).performScrollTo().assertExists()
+        compose.onNodeWithText(string(R.string.action_find)).performScrollTo().performClick()
+        val none = string(R.string.find_apps_none)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(none).fetchSemanticsNodes().isNotEmpty() }
+        app.container.backends.plug(emptyList())
+        compose.onNodeWithText(string(R.string.find_apps)).assertDoesNotExist()
     }
 
     private fun await(condition: () -> Boolean) {

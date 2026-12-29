@@ -70,6 +70,7 @@ kotlin {
 dependencies {
     api(project(":core"))
     api(project(":core-apk"))
+    api(project(":plugin-api"))
     api(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

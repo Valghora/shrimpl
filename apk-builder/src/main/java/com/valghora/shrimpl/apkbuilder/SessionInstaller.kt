@@ -37,9 +37,17 @@ import kotlinx.coroutines.withTimeoutOrNull
  * It asks for USER_ACTION_NOT_REQUIRED, yet Android still asks the user to confirm updates as well as first
  * installs (R2.4).
  */
-class SessionInstaller(private val context: Context) : Installer {
+class SessionInstaller(
+    private val context: Context,
+    /**
+     * Whether this app shows Android's questions itself. A plugin has no window, and Android lets none but the app in front open one, so
+     * whoever has it work opens what is in [questions] (R17.4).
+     */
+    private val opensQuestions: Boolean = true,
+) : Installer {
     override suspend fun availability() = Availability.AVAILABLE
 
+    /** Never without a window to explain it in: Android's own question then says what is missing, and leads to its setting. */
     override fun needsUnknownSources() = !context.packageManager.canRequestPackageInstalls()
 
     /** Where an install ends whose waiter is gone ([install]). */
@@ -62,7 +70,8 @@ class SessionInstaller(private val context: Context) : Installer {
      * goes on without its waiter, whose screen is gone then: Cancel comes through [cancel] (R11.13).
      */
     override suspend fun install(apk: File, work: String?, onSession: suspend (Int) -> Unit): InstallResult {
-        if (needsUnknownSources()) return InstallResult.NeedsUnknownSources
+        // Without its own explanation, Android's question asks for the permission too.
+        if (opensQuestions && needsUnknownSources()) return InstallResult.NeedsUnknownSources
         val installer = sessions
         var sessionId = NO_SESSION
         try {
@@ -82,7 +91,7 @@ class SessionInstaller(private val context: Context) : Installer {
                     // Before Android has it: this process can end right after.
                     onSession(sessionId)
                     val id = sessionRequest(sessionId)
-                    InstallStatusReceiver.register(id, work).also { session.commit(InstallStatusReceiver.sender(context, id)) }
+                    InstallStatusReceiver.register(id, work, opensQuestions).also { session.commit(InstallStatusReceiver.sender(context, id)) }
                 }
             }
             return underway(sessionId, asked, work) { answer(asked, INSTALL_ANSWER_MS) { isInstalled(apk) } }
@@ -116,7 +125,7 @@ class SessionInstaller(private val context: Context) : Installer {
      * Invariant: it can be cancelled ([cancelUnderway]) from the moment this is called, so nothing suspends before that.
      */
     suspend fun goOn(sessionId: Int, work: String): InstallResult? {
-        val asked = InstallStatusReceiver.register(sessionRequest(sessionId), work)
+        val asked = InstallStatusReceiver.register(sessionRequest(sessionId), work, opensQuestions)
         try {
             _agreed.update { it + work }
             val result = underway(sessionId, asked, work) {
@@ -268,7 +277,7 @@ class SessionInstaller(private val context: Context) : Installer {
 
     /** Uninstalls [packageName] (R2.2); a package the system refuses comes back as [InstallResult.Failure]. */
     override suspend fun uninstall(packageName: String, work: String?): InstallResult {
-        val asked = InstallStatusReceiver.register("uninstall ${UUID.randomUUID()}", work)
+        val asked = InstallStatusReceiver.register("uninstall ${UUID.randomUUID()}", work, opensQuestions)
         try {
             sessions.uninstall(packageName, InstallStatusReceiver.sender(context, asked.id))
         } catch (e: RuntimeException) {
@@ -295,9 +304,9 @@ data class Question(val id: String, val sessionId: Int, val screen: Intent, val 
 /**
  * An install or uninstall the system was asked for, for [work] if any: what came of it, and that the user [cancelled] it before that. [id]
  * is one no earlier process used, or Android's late answer to that one would be taken for this one's: an install's
- * names its session, an uninstall's is made up.
+ * names its session, an uninstall's is made up. [opens]: Android's question about it opens by itself.
  */
-class Asked(val id: String, val work: String?) {
+class Asked(val id: String, val work: String?, val opens: Boolean = true) {
     val result = CompletableDeferred<InstallResult>()
     val cancelled = CompletableDeferred<Unit>()
 }
@@ -342,7 +351,7 @@ class InstallStatusReceiver : BroadcastReceiver() {
                     val asked = pending[id]?.takeIf { it.cancelled.isActive } ?: return
                     val question = Question(id, intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, NO_SESSION), Intent(confirm), asked.work)
                     _waiting.update { others -> others.filter { it.id != id } + question }
-                    open(context, question)
+                    if (asked.opens) open(context, question)
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> finish(id, InstallResult.Success)
@@ -410,7 +419,8 @@ class InstallStatusReceiver : BroadcastReceiver() {
         }
 
         /** Waits for the answer to [id]; asked for before Android is, as the answer can come at once. */
-        fun register(id: String, work: String? = null): Asked = Asked(id, work).also { synchronized(unheard) { pending[id] = it } }
+        fun register(id: String, work: String? = null, opens: Boolean = true): Asked =
+            Asked(id, work, opens).also { synchronized(unheard) { pending[id] = it } }
 
         /**
          * Mutable: the installer adds the status extras to this explicit intent. Its data is what tells it from the

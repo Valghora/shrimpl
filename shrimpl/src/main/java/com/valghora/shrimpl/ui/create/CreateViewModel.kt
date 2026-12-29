@@ -14,7 +14,7 @@ import com.valghora.shrimpl.discovery.SearchFailure
 import com.valghora.shrimpl.discovery.SiteDiscovery
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BackupReminder
-import com.valghora.shrimpl.ui.common.BuildController
+import com.valghora.shrimpl.build.BuildController
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.core.MinDuration

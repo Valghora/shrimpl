@@ -29,6 +29,8 @@ import com.valghora.shrimpl.data.WebAppRecovery
 import com.valghora.shrimpl.data.WebAppStore
 import com.valghora.shrimpl.data.ChangelogNotes
 import com.valghora.shrimpl.discovery.SiteDiscovery
+import com.valghora.shrimpl.plugins.IncludedPlugin
+import com.valghora.shrimpl.plugins.Plugins
 import com.valghora.shrimpl.sites.SiteWindows
 import com.valghora.shrimpl.sites.SitesProcess
 import com.valghora.shrimpl.sites.WindowsWatch
@@ -42,8 +44,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 /** Shrimpl's long-lived objects, created once with the application. */
@@ -79,22 +83,32 @@ class AppContainer(context: Context) {
     val settings = AppSettings(context)
     val launcherIcons = LauncherIcons(context)
     val store = WebAppStore(context)
-    private val parts = Store.parts(context, settings)
+    private val parts = Store.parts(context, settings, hasApps = { store.records.value.any { it.backend == BackendRef.APK_BUILDER } }, onNewKey = ::keyWasReplaced)
     val installMethods: InstallMethods = parts.installMethods
     private val siteWindows = SiteWindows(context)
     val windowsWatch = WindowsWatch(context, store, siteWindows, scope)
     val siteWindowBackend = SiteWindowBackend(context, siteWindows, Store.sitePermissions, scope)
-    val backends = Backends(listOfNotNull(parts.builder, siteWindowBackend), { it.getString(R.string.app_unknown) }) { appContext.getString(R.string.backend_missing) }
+    val backends = Backends(listOfNotNull(parts.builder, siteWindowBackend), { it.getString(R.string.app_unknown) }, parts.replaced) { why ->
+        why?.invoke(appContext.resources) ?: appContext.getString(R.string.backend_missing)
+    }
+    val plugins = Plugins(appContext, backends, scope, onNewKey = ::keyWasReplaced)
+
+    /** The plugins that are part of this Shrimpl (R17.9). */
+    val includedPlugins: List<IncludedPlugin> = parts.included
     val directApps = DirectApps(store, backends, scope, WebAppStore(context, "becoming"), ::isInstalled)
-    val work = WorkLog(appContext, store, backends, scope, onNewApp = settings::askForBackup)
+    val work = WorkLog(appContext, store, backends, scope, onNewApp = { if (backends.of(it).key?.isCopied == false) settings.askForBackup() })
     val discovery = SiteDiscovery(context, Store.brands, Store.searchesLocalNetwork)
-    val recovery = WebAppRecovery(context, store, settings, work::newIds) { keyFingerprint(BackendRef.APK_BUILDER) }
+    val recovery = WebAppRecovery(context, store, settings, work::newIds, backends)
 
     /**
      * The fingerprint of the key that the backend [of] signs with; null when it has none yet or can't read it (R5.1). Slow
      * the first time: call off the main thread.
      */
-    fun keyFingerprint(of: BackendRef): String? = (backends.of(of).key?.check() as? SigningKeyCheck.Read)?.fingerprint
+    fun keyFingerprint(of: BackendRef): String? {
+        // A web app can start Shrimpl's process with its question.
+        if (!backends.has(of)) runBlocking { plugins.ready() }
+        return (backends.of(of).key?.check() as? SigningKeyCheck.Read)?.fingerprint
+    }
 
     private val _keyReplaced = MutableStateFlow(0)
 
@@ -137,8 +151,14 @@ class AppContainer(context: Context) {
             addDataScheme("package")
         }
         appContext.registerReceiver(installed, added, Context.RECEIVER_NOT_EXPORTED)
-        scope.launch { work.recover() }
-        scope.launch { directApps.finishReplacing() }
+        scope.launch {
+            // The work, and the app that is to be replaced, can be a plugin's.
+            plugins.ready()
+            launch { work.recover() }
+            directApps.finishReplacing()
+            // A plugin that comes, or a key that is imported, can be the one that some apps in the list wait for.
+            merge(backends.changes, keyReplaced).collect { recovery.adopt() }
+        }
     }
 
     /**
@@ -194,6 +214,7 @@ class ShrimplApp : Application(), Configuration.Provider {
         if (getProcessName() != packageName) return
         container.recoverWork()
         container.windowsWatch.start(this)
+        container.plugins.start(this)
         container.scheduleUpdateChecks()
         container.watchFilterLists()
     }

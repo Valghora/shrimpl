@@ -96,8 +96,8 @@ class ApkBuilder(
 
     /**
      * Uninstalls [packageName]; one that is gone already counts as uninstalled, as Android would refuse to do it again.
-     * The install's permission comes first: asked for only once the app is uninstalled, one that isn't given would
-     * leave it so.
+     * The install's permission comes first, also where Android itself would ask for it with the install: one that isn't given
+     * would leave the app uninstalled.
      */
     private suspend fun remove(packageName: String, installer: Installer, work: String): InstallResult = when {
         !withContext(Dispatchers.IO) { isInstalled(packageName) } -> InstallResult.Success

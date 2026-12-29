@@ -105,6 +105,12 @@ git grep -nE "$names|$members" -- 'shrimpl/src/main' 'shrimpl/src/play' 'shrimpl
   echo "check_rules: the APK builder outside the standard build's backend/, store/, install/ and update/ (docs/SHRIMPL_SPEC.md R4.6): $hit"
 done | grep . && fail=1
 
+# What Shrimpl does knows nothing of its pages, which use it: work goes on without one, and in a process without any.
+git grep -nE '^import com\.valghora\.shrimpl\.ui\.' -- 'shrimpl/src/*/java/com/valghora/shrimpl/'{backend,build,data,install,plugins,store,update} \
+  ':!shrimpl/src/test*' ':!shrimpl/src/androidTest*' | while read -r hit; do
+  echo "check_rules: a page used outside ui/ (docs/ARCHITECTURE.md): $hit"
+done | grep . && fail=1
+
 # A check whose tool is missing is skipped with a note on a developer's machine, but fails in CI, whose
 # runners have every tool: a check that silently stops running looks the same as one that passes.
 missing_tool() {
@@ -171,7 +177,7 @@ if [ "$lint" = true ]; then
   allowed="$(sed -n '/^### Allowed lint warnings/,/^#/p' docs/BUILD_NOTES.md |
     sed -nE 's/^\| `(:[a-z-]+)` \| `([A-Za-z0-9]+)` \|.*/\1 \2/p')"
   [ -n "$allowed" ] || problem "no \"Allowed lint warnings\" table in docs/BUILD_NOTES.md"
-  reports=(apk-builder/build/reports/lint-results-*.xml webapp-runtime/build/reports/lint-results-*.xml template/build/reports/lint-results-*.xml shrimpl/build/reports/lint-results-*.xml)
+  reports=(plugin-api/build/reports/lint-results-*.xml apk-builder/build/reports/lint-results-*.xml webapp-runtime/build/reports/lint-results-*.xml template/build/reports/lint-results-*.xml shrimpl/build/reports/lint-results-*.xml)
   found=0
   for report in "${reports[@]}"; do
     [ -f "$report" ] || continue

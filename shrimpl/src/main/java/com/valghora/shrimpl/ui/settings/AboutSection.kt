@@ -12,7 +12,6 @@ import androidx.compose.ui.semantics.Role
 import com.valghora.shrimpl.BuildConfig
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.data.ChangelogNotes
-import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.common.ChangelogSheet
 import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.SettingsSection
@@ -30,7 +29,7 @@ fun AboutSection() {
         ChangelogSheet(releases, BuildConfig.VERSION_NAME) { changelog = false }
     }
     SettingsSection(stringResource(R.string.settings_about), R.drawable.ic_section_about) {
-        Store.AboutItems(onChangelog = { changelog = true })
+        StoreSettings.About(onChangelog = { changelog = true })
     }
 }
 

@@ -187,6 +187,8 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    // The connection to plugins (docs/SHRIMPL_SPEC.md R17).
+    implementation(project(":plugin-api"))
     // The window of a web app, for those that Shrimpl shows itself (docs/SHRIMPL_SPEC.md R16.4).
     implementation(project(":webapp-runtime"))
     implementation(libs.androidx.core.ktx)

@@ -1,5 +1,10 @@
 package com.valghora.shrimpl.ui.common
 
+import com.valghora.shrimpl.build.BuildState
+import com.valghora.shrimpl.build.BuildKind
+import com.valghora.shrimpl.build.Batch
+import com.valghora.shrimpl.build.BatchApp
+import com.valghora.shrimpl.build.BuildActions
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -43,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -217,6 +223,9 @@ private fun buildTitle(state: BuildState): String = when (state) {
 /** What shows between the title and the buttons: the stages, the apps, or what came of the build. */
 @Composable
 private fun BuildDetail(state: BuildState, waiting: Boolean) {
+    // The rows of a sheet stand further out than its text.
+    val besideRows = Modifier.padding(horizontal = if (showsPopups()) 0.dp else 8.dp)
+    (state as? BuildState.Running)?.note?.let { Explanation(it(LocalResources.current), if (state.batch != null) besideRows else Modifier) }
     when (state) {
         is BuildState.Running -> if (state.batch != null) {
             BatchList(state.batch, building = state, waiting)
@@ -234,9 +243,8 @@ private fun BuildDetail(state: BuildState, waiting: Boolean) {
         }
         is BuildState.Done -> SettingsGroup { AppRow(state.record.profile.name, state.record.packageName) { ResultIcon(Tone.SUCCESS) } }
         is BuildState.BatchDone -> {
-            // The rows of a sheet stand further out than its text.
             if (state.offerSystemInstaller) Store.installHelp?.let { help ->
-                Explanation(stringResource(help.methodStoppedForList), Modifier.padding(horizontal = if (showsPopups()) 0.dp else 8.dp))
+                Explanation(stringResource(help.methodStoppedForList), besideRows)
             }
             BatchList(state.batch, building = null, waiting = false)
         }

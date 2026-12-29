@@ -34,7 +34,7 @@ class TileNameTest {
         TestApps.save()
         TestApps.app.container.settings.setHomeLayout(HomeLayout.TILES)
         compose.setContent {
-            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onEdit = {}) }
+            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onPlugin = {}, onEdit = {}) }
         }
         compose.awaitInstalledState()
         val density = Density(TestApps.app)

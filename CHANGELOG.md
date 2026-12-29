@@ -12,6 +12,7 @@
 - Restoring a backup also adds the apps this device doesn't have, with their icons.
 - Migrate apps that a different Shrimpl version on this device created. <!-- standard -->
 - Add installed apps that are missing from My Apps with Find installed apps in Settings. <!-- standard -->
+- Add installed apps that are missing from My Apps with Find installed apps in Settings while a plugin makes apps. <!-- play -->
 - Restoring a backup shows the address of new apps, and which apps would open another one than before.
 - Back up and restore Shrimpl's own settings with the same button.
 - Restored settings that need a rebuild wait until you select Rebuild on the app in My Apps. <!-- standard -->
@@ -19,6 +20,8 @@
 - Try again after Update all or Fix all builds only the apps that are left. <!-- standard -->
 - Try again after Shrimpl closed during a build, with nothing you chose lost. <!-- standard -->
 - Turn on Pre-release builds in Settings to have update checks include them. <!-- standard -->
+- See in My Apps which apps wait for a plugin that is missing or not allowed.
+- Allow plugins, separate apps that do something for Shrimpl, with the new Plugins button at the top of Settings.
 - Press Ctrl+F to search an app's settings on its edit page and Ctrl+S to save them.
 - Press Enter in a dialog to select Okay.
 - Press the Menu key or Shift+F10 on an app in My Apps to open its menu.
@@ -26,6 +29,7 @@
 
 ### Changed
 
+- The signing key is on the page of the APK builder, under Plugins at the top of Settings. <!-- standard -->
 - Short messages have a new look with a color and an icon that show whether something worked.
 - Short messages in your apps match Shrimpl's. Update your apps to get this. <!-- standard -->
 - A message that says something failed stays until you select Dismiss.
@@ -89,6 +93,8 @@
 ### Fixed
 
 - Fix no longer uninstalls an app whose signing key you just imported. <!-- standard -->
+- An import of a signing key that is cut short no longer loses the current one. <!-- standard -->
+- Import a copy of the signing key when the current one can't be read. <!-- standard -->
 - Selecting Open after an app is installed or updated closes the message, so it no longer waits for you in Shrimpl. <!-- standard -->
 - A file one of your apps is saving stays whole when you open another window of that app. Update your apps to get this. <!-- standard -->
 - An app you closed while the screen was off no longer opens with its page partly frozen. Update your apps to get this. <!-- standard -->

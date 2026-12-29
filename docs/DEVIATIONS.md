@@ -102,6 +102,12 @@ meets is in docs/SHRIMPL_SPEC.md R1.1 and docs/TEMPLATE_SPEC.md T3 to T6.
 |---|---|---|
 | One application ID and signing key in every store, so that an install from any of them updates from the others | The Play build is `com.valghora.shrimpl.play`, with a key of its own (docs/SHRIMPL_SPEC.md R12.8). | The two builds do different work: the standard one builds and installs apps, and Play's can't. An update from one to the other would take away what the user had, and Play's build doesn't need the owner's key. Both fit on one device. |
 
+### android-permissions-security
+
+| Guidance | What this project does | Why |
+|---|---|---|
+| Guard a service for other apps with a `signature` permission | A plugin's service has no permission; it checks each caller's package and certificate (docs/SHRIMPL_SPEC.md R17.5). | Plugins are signed with their authors' keys, not with Shrimpl's, so a `signature` permission would keep Shrimpl out. |
+
 ## From the accessibility reference
 
 Drjacky's reference behind the accessibility skill (`.claude/references/claude-android-ninja/`).

@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.ui.common
 
-import androidx.annotation.DrawableRes
+import com.valghora.shrimpl.R
+import com.valghora.shrimpl.backend.CardIcon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,7 +37,7 @@ fun OptionCards(modifier: Modifier = Modifier, cards: @Composable () -> Unit) =
  * name and a check. One that isn't [enabled] says in [detail] why it can't be selected.
  */
 @Composable
-fun OptionCard(name: String, detail: String, @DrawableRes icon: Int, selected: Boolean, onSelect: () -> Unit, enabled: Boolean = true) {
+fun OptionCard(name: String, detail: String, icon: CardIcon, selected: Boolean, onSelect: () -> Unit, enabled: Boolean = true) {
     val colors = MaterialTheme.colorScheme
     val content = if (selected) colors.onPrimaryContainer else colors.onSurface
     Row(
@@ -51,7 +52,7 @@ fun OptionCard(name: String, detail: String, @DrawableRes icon: Int, selected: B
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = if (selected) content else colors.primary)
+        Icon(painterResource(if (icon == CardIcon.DEVICE) R.drawable.ic_section_install else R.drawable.ic_section_window), contentDescription = null, tint = if (selected) content else colors.primary)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = if (selected) FontWeight.Bold else null, color = content)
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = if (selected) content else colors.onSurfaceVariant)

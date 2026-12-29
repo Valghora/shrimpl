@@ -9,7 +9,7 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.BuildSheet
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -3,8 +3,8 @@ package com.valghora.shrimpl
 import com.valghora.shrimpl.apkbuilder.ApkBuilder
 import com.valghora.shrimpl.backend.ApkBackend
 import com.valghora.shrimpl.build.BuildOrder
-import com.valghora.shrimpl.ui.common.BuildController
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildController
+import com.valghora.shrimpl.build.BuildState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

@@ -30,9 +30,8 @@ class ZoomTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val context = instrumentation.targetContext
 
-    /** Every test starts at 100 %: the zoom is kept across launches, and a failed test may leave one. */
     /**
-     * Each test starts at 100 % and with the profile's own layout: a Site layout choice another test left
+     * Each test starts at 100 %, as the zoom is kept across launches, and with the profile's own layout: a Site layout choice another test left
      * (AppOptionsTest) would otherwise override it, and the overview test would get the window-width layout.
      */
     @Before

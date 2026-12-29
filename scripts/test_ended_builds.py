@@ -138,12 +138,25 @@ def end_process():
     wait_until("Shrimpl's process to end", lambda: pid() != before, 20)
 
 
+def enter_address(address):
+    """Types [address] and looks for its site. A busy emulator can repeat a key, so what the field has is checked."""
+    def entered(nodes):
+        field = next(((text, center) for text, package, center, kind in nodes if package == SHRIMPL and kind.endswith("EditText")), None)
+        if not field or field[0] == address:
+            return bool(field)
+        tap(field[1])
+        shell("input keycombination KEYCODE_CTRL_LEFT KEYCODE_A")
+        shell(f"input text {address}")
+        return False
+
+    wait_for("the address to be entered", entered)
+    shell("input keyevent KEYCODE_ENTER")
+
+
 def create(name):
     """Creates an app for an address that doesn't exist, as far as Android's question."""
     tap_on("New app")
-    tap(wait_for("the address field", lambda nodes: next((c for _, p, c, kind in nodes if p == SHRIMPL and kind.endswith("EditText")), None)))
-    shell(f"input text {name}.invalid")
-    shell("input keyevent KEYCODE_ENTER")
+    enter_address(f"{name}.invalid")
     tap_on("Continue")
     tap_on("Create")
     wait_for("Android's question", button("Install", INSTALLER), 180)

@@ -48,7 +48,7 @@ class HomeListTest {
     fun setUp() {
         TestApps.save()
         compose.setContent {
-            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onEdit = {}) }
+            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onPlugin = {}, onEdit = {}) }
         }
         compose.awaitHome()
     }

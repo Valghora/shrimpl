@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -146,6 +148,41 @@ fun Modifier.atContentEnd(paneWidth: Dp): Modifier {
     val inPane = LocalInPane.current
     val side = formColumn(paneWidth, inPane)?.start ?: if (inPane) FULL_WIDTH_MARGIN else onePaneMargin(paneWidth)
     return padding(end = (side - SCAFFOLD_BUTTON_MARGIN).coerceAtLeast(0.dp))
+}
+
+/**
+ * One of the pages that slide within a [PageScaffold], from which its buttons and messages float over each of them: a settings column
+ * ([FormColumnLayout]) under its [title]. [onBack] and [onClose] are those of [PageTopBar].
+ */
+@Composable
+fun FormPage(
+    title: String,
+    onBack: (() -> Unit)?,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    lastIconHalfWidth: Dp = MORE_ICON_HALF_WIDTH,
+    fades: Boolean = true,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) = BarredPage(title, onBack, onClose, lastIconHalfWidth, actions) { padding, scroll ->
+    FormColumnLayout(Modifier.padding(padding).then(modifier), scroll, fades = fades, content = content)
+}
+
+/** [FormPage] with any [content], which gets the space of the bar over it, and what its bar collapses with. */
+@Composable
+fun BarredPage(
+    title: String,
+    onBack: (() -> Unit)?,
+    onClose: () -> Unit,
+    lastIconHalfWidth: Dp = MORE_ICON_HALF_WIDTH,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable (PaddingValues, ScrollState) -> Unit,
+) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val paneWidth = maxWidth
+    val scroll = rememberScrollState()
+    Scaffold(topBar = { PageTopBar(title, paneWidth, onBack, onClose, scroll = scroll, lastIconHalfWidth = lastIconHalfWidth, actions = actions) }) { padding ->
+        content(padding.withoutBottom(), scroll)
+    }
 }
 
 /** The space Material's scaffold leaves beside a floating button. */

@@ -52,7 +52,7 @@ class WorkLog(
     private val backends: Backends,
     private val scope: CoroutineScope,
     /** Called when a new web app is saved to the list, however Shrimpl learned that it is installed. */
-    private val onNewApp: () -> Unit,
+    private val onNewApp: (WebAppRecord) -> Unit,
 ) {
     private val root = File(context.noBackupFilesDir, "work")
 
@@ -116,7 +116,7 @@ class WorkLog(
         replaced()
         val record = saved ?: build.installed(null, now).also { store.save(it, images) }
         // One that was listed without ever being built, as a restore leaves it (R11.12), is as new as one just made.
-        if (build.before?.signerFingerprint.isNullOrEmpty()) onNewApp()
+        if (build.before?.signerFingerprint.isNullOrEmpty()) onNewApp(record)
         return record
     }
 

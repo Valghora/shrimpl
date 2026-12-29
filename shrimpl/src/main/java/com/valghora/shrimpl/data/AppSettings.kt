@@ -134,14 +134,26 @@ class AppSettings(context: Context) {
         _keyNoticeDismissed.value = appIds
     }
 
+    private val _pluginNoticeDismissed = MutableStateFlow(prefs.getStringSet(KEY_PLUGIN_NOTICE_DISMISSED, null).orEmpty().toSet())
+
+    /** The plugins, by package name, whose notice in My Apps (R17.10) was dismissed. */
+    val pluginNoticeDismissed: StateFlow<Set<String>> = _pluginNoticeDismissed.asStateFlow()
+
+    /** Hides the notice of [plugins], and of no others: one that was back since is worth another. */
+    fun setPluginNoticeDismissed(plugins: Set<String>) {
+        if (plugins == _pluginNoticeDismissed.value) return
+        prefs.edit { putStringSet(KEY_PLUGIN_NOTICE_DISMISSED, plugins) }
+        _pluginNoticeDismissed.value = plugins
+    }
+
     private val _backupDue = MutableStateFlow(prefs.getBoolean(KEY_PROMPT_DUE, false))
 
     /** Shrimpl has made its first web app, and the user hasn't answered yet whether to back up the signing key (R5.3). */
     val backupDue: StateFlow<Boolean> = _backupDue.asStateFlow()
 
-    /** A new web app is in the list: asks for a backup of the key, unless there is one or the user has answered before. */
+    /** A new web app is in the list, signed with a key that has no copy: asks for one, unless the user has answered before. */
     fun askForBackup() {
-        if (keyBackedUp.value || prefs.getBoolean(KEY_PROMPT_SHOWN, false)) return
+        if (prefs.getBoolean(KEY_PROMPT_SHOWN, false)) return
         setBackupDue(true)
     }
 
@@ -235,6 +247,7 @@ class AppSettings(context: Context) {
         const val KEY_PROMPT_DUE = "backup_prompt_due"
         const val KEY_RECOVERY_DONE = "recovery_done"
         const val KEY_KEY_NOTICE_DISMISSED = "key_notice_dismissed"
+        const val KEY_PLUGIN_NOTICE_DISMISSED = "plugin_notice_dismissed"
         const val KEY_MIGRATE_NOTICE_DISMISSED = "migrate_notice_dismissed"
     }
 }

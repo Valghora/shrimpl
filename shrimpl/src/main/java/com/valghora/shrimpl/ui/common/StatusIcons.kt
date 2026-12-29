@@ -36,6 +36,17 @@ val RebuildIcon: ImageVector = weightedIcon(
 /** Material's "swap_horiz", as heavy as the others: the app changes over to this Shrimpl (R11.14). */
 val MigrateIcon: ImageVector = weightedIcon("Migrate", "M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z")
 
+/** Material's "extension", which stands for Plugins: the plugin that made the app can't be used (R17.10). Solid as the wrench is, it needs no outline. */
+val PluginIcon: ImageVector = ImageVector.Builder("Plugin", 24.dp, 24.dp, 24f, 24f)
+    .addPath(
+        PathParser().parsePathString(
+            "M20.5,11H19V7c0,-1.1 -0.9,-2 -2,-2h-4V3.5C13,2.12 11.88,1 10.5,1S8,2.12 8,3.5V5H4c-1.1,0 -1.99,0.9 -1.99,2v3.8H3.5c1.49,0 2.7,1.21 2.7,2.7s-1.21,2.7 -2.7,2.7" +
+                "H2V20c0,1.1 0.9,2 2,2h3.8v-1.5c0,-1.49 1.21,-2.7 2.7,-2.7 1.49,0 2.7,1.21 2.7,2.7V22H17c1.1,0 2,-0.9 2,-2v-4h1.5c1.38,0 2.5,-1.12 2.5,-2.5S21.88,11 20.5,11z",
+        ).toNodes(),
+        fill = SolidColor(Color.Black),
+    )
+    .build()
+
 private fun weightedIcon(name: String, path: String): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
     .addPath(
         PathParser().parsePathString(path).toNodes(),

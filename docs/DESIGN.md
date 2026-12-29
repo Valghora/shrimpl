@@ -37,9 +37,11 @@ page, sheet, popup, dialog or menu that has no row here, and when a row names on
 | Nothing open | the empty page pane | none | New app, in the middle | "Select an app to edit it", or with no apps what Shrimpl is for | R1.1 | in the same place as My Apps |
 | Create app: address | page | none | Cancel while it searches, then Continue | no back arrow | R3.1, R3.2 | `CreateKey` in `ShrimplNavigation.kt` |
 | Create app: configuration | page under a page | none | Create | back arrow | R3.3, R3.4 | the same |
-| An app's settings: categories | page | Backup or restore, "more" | Discard, Save, once something changed | no back arrow | R2.3 | `EditKey` in `ShrimplNavigation.kt` |
-| An app's settings: one category | page under a page | none | the same | back arrow | R2.3 | the same |
-| Settings | page | Backup or restore | none, all applies at once | no back arrow | R2.5 | `SettingsKey` in `ShrimplNavigation.kt` |
+| An app's settings: categories | page | Backup or restore, "more" | Discard, Save, once something changed | no back arrow | R2.3 | `EditKey` in `ShrimplNavigation.kt`, `CategoriesKey` in `EditScreen.kt` |
+| An app's settings: one category | page under a page | none | the same | back arrow | R2.3 | `CategoryKey` in `EditScreen.kt` |
+| Settings | page | Plugins, Backup or restore | none, all applies at once | no back arrow | R2.5 | `SettingsKey` in `ShrimplNavigation.kt`, `SettingsListKey` in `SettingsScreen.kt` |
+| Plugins | page under Settings | none | none, each plugin has a button of its own where it needs the user | back arrow | R17.9 | `PluginsKey` in `SettingsScreen.kt` |
+| A plugin's page | page under Plugins | none | none, all applies at once | back arrow | R17.9 | `PluginKey` in `SettingsScreen.kt` |
 
 ## Sheets and popups in Shrimpl
 
@@ -66,8 +68,10 @@ Under 480 tall all of them are sheets.
 | Update all with the System method | asks | Cancel, Update all | R2.4 | `UpdateAllDialog` in `HomeScreen.kt` |
 | Migrate apps of another Shrimpl's | asks | Cancel, Migrate | R11.14 | `ConfirmDialog` in `UninstallDialog.kt` |
 | Rebuild of apps found after a reinstall | asks | Cancel, Rebuild | R11.6 | `RecoveredAppsConfirmation` in `RecoveredAppsConfirmation.kt` |
-| Password of a signing key backup | asks for a value, before a longer step | Cancel, Continue | R5 | `PasswordDialog` in `SigningSettings.kt` |
-| Replace the signing key? | asks | Cancel, Replace key | R5 | `SigningSection` in `SigningSettings.kt` |
+| Allow a plugin, or allow it more | asks, with what it can do and who made it | Cancel, Allow | R17.7 | `AllowDialog` in `PluginQuestions.kt` |
+| Stop using a plugin | asks | Cancel, Stop | R17.9 | `ConfirmDialog` in `UninstallDialog.kt` |
+| Password of a plugin's file, such as the signing key's backup | asks for a value, before a longer step | Cancel, Continue | R5, R17.6 | `PasswordDialog` in `PasswordDialog.kt` |
+| A plugin's own question, such as "Replace the signing key?" | asks | Cancel, and the verb the plugin gives | R17.6 | `ConfirmDialog` in `UninstallDialog.kt` |
 | Back up your signing key, after the first app | offers | Not now, Back up now | R5 | `BackupReminderDialog` in `BackupReminder.kt` |
 | A text value, domains, window size | edits, 560 wide | Cancel, Okay | R3.3 | `TextDialog` in `SettingsItems.kt`; `DomainsDialog` in `DomainsDialog.kt`; `SizeDialog` in `ProfileFormFields.kt` |
 | Color | edits: Hues, Grid and Slider as option buttons | Cancel, Okay | R10.1 | `ColorDialog` in `ColorDialog.kt` |
@@ -115,6 +119,7 @@ One at a time. The first that applies wins.
 | State | Symbol | Status | What fixes it |
 |---|---|---|---|
 | Built by a different Shrimpl version | arrows to both sides ("swap_horiz") | Info | Migrate |
+| Plugin missing (R17.10) | puzzle piece | Caution | allow, update or install the plugin |
 | Fix required | wrench | Error | Fix |
 | Not installed | arrow circling to the start ("replay") | Caution. Icon and name at 65 %, last in the list | Reinstall |
 | Update ready | arrow up | Success | Update |
@@ -159,6 +164,24 @@ The Badge theme setting (R2.5) changes badges and status buttons, never notices 
 - **Another Shrimpl's app** (R11.14) is Info, with Material's "swap_horiz" (the owner's). Nothing is wrong with it, so it opens as any other.
 - **The mark of an app update** in the Changelog is a ring of 10, its line 2 (R14.7).
 
+### Plugins
+
+- **The icon is a puzzle piece in the top bar of Settings, before Backup or restore,** and always there. It has a dot of 8 in `primary` with a
+  ring of 2 cut out around it while a plugin needs the user's permission. Its tooltip and spoken name say so in words. Set by the owner.
+- **A plugin's settings look like Shrimpl's.** The plugin gives the texts and picks from Shrimpl's kinds of rows and section icons. It can't
+  choose a color, a size or a component (Derived).
+- **What needs the user is a status button** in the Info colors on the plugin's row: Allow, Review or Try again. Set by the owner.
+- **An app whose plugin can't be used** (R17.10) has the puzzle piece of Plugins, filled, as its row button and tile badge, of the size, shape and colors of
+  every other one (the owner's). It is Caution and not Error, as the app still opens (the owner's). The button opens the plugin's page, or an Info message
+  when the plugin isn't on the device (Derived).
+- **Where cards pick how an app opens, those that install it come first,** whichever is selected (the owner's, from the pictures of Create). A missing
+  plugin's card stays for its own apps alone, and can be selected again (Derived).
+- **What a plugin does is said in the build sheet** in one gray line under the title, not in a notice: nothing is wrong (the owner's).
+- **A plugin that Shrimpl has no need for** says so in its row, "Not needed, as Shrimpl already includes it", and has no button there (the owner's).
+- **A plugin the user has stopped gives the icon no dot,** as they have answered already (Derived).
+- **A row that opens the plugin's own page, or Android's App info, ends in "open in new"** instead of a chevron, as it leaves Shrimpl. The row
+  says whose page it is, unless the plugin describes it (the icon at App info is the owner's, the rest Derived).
+
 ### Settings that are greyed out
 
 An item that turns on or off, such as Custom header color, eases to its new height when what it says takes more or fewer lines (the owner's),
@@ -172,6 +195,8 @@ All other text follows the skill's `references/wording.md`.
 - **"App"** on screen is an app Shrimpl builds (R1.6).
 - **"Quick Settings"** is a web app's own sheet, with both words capitalized: it is a name, as My Apps is. The item that opens it in the context menus is "Settings". "All settings" there and "Settings" in
   Shrimpl are other places. Set by the owner.
+- **"Plugin", never "addon":** an app of its own that does something for Shrimpl, or the APK builder in it. "Addon" is Stremio's word for its own
+  extensions. Set by the owner.
 - **"Signing key", never "certificate":** the key that signs web apps. A certificate is a website's.
 - **The change log** follows the wording rules too, "select" and few commas included, as Shrimpl shows it after an
   update (R14.7).
@@ -330,6 +355,10 @@ Shrimpl's own values:
 | A control that is off | 0.38 | `DISABLED_ALPHA` in `SettingsItems.kt` |
 | Selected or hovered row | 0.08 | `HOVER_ALPHA` in `HomeScreen.kt` |
 | App icon in Settings | 40 | `APP_ICON_PREVIEW` in `SettingsScreen.kt` |
+| Dot on the Plugins icon | 8 | `DOT` in `PluginsPage.kt` |
+| Space around that dot | 2 | `DOT_RING` in `PluginsPage.kt` |
+| What the icon and its dot are drawn in | 32 | `DOTTED` in `PluginsPage.kt` |
+| From its corner to the dot | 3 | `DOT_INSET` in `PluginsPage.kt` |
 | Handle of the color picker | 28 | `HANDLE` in `ColorDialog.kt` |
 | Least text of its tabs | 11 | `MIN_TAB_TEXT` in `ColorDialog.kt` |
 | Over and under the handle of a sheet in web apps, as Material has it in Shrimpl's | 22 | `HANDLE_ROOM_DP` in `AppOptionsPanel.kt` |

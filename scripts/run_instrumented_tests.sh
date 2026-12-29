@@ -8,7 +8,7 @@
 # than a red one.
 set -uo pipefail
 
-modules=(webapp-runtime template shrimpl)
+modules=(webapp-runtime plugin-api template shrimpl)
 # ONLY_TESTS=module:class runs that one module, filtered to that class (or class#method), for trying a test.
 filter=()
 runner_arg() { filter+=("-Pandroid.testInstrumentationRunnerArguments.$1=$2"); }
@@ -16,7 +16,7 @@ case "${PART:-}" in
   # AndroidJUnitRunner divides the tests itself, by each test's name, so a new test always lands in one of the halves.
   web-apps-[12]) modules=(template); runner_arg numShards 2; runner_arg shardIndex $((${PART##*-} - 1)) ;;
   shrimpl) modules=(shrimpl) ;;
-  sites-*) modules=(webapp-runtime) ;;
+  sites-*) modules=(webapp-runtime plugin-api) ;;
   "" | chosen) ;;
   *) echo "::error::unknown part $PART"; exit 64 ;;
 esac

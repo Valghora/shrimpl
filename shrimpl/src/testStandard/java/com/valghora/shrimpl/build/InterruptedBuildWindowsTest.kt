@@ -4,8 +4,6 @@ import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.ui.TestApps
-import com.valghora.shrimpl.ui.common.BuildController
-import com.valghora.shrimpl.ui.common.BuildState
 import com.valghora.shrimpl.ui.installBuild
 import com.valghora.shrimpl.ui.interrupted.InterruptedViewModel
 import java.io.File

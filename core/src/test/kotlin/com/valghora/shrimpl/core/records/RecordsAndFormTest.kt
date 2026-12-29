@@ -36,6 +36,18 @@ class RecordsAndFormTest {
 
     // ----- Records -----
 
+    /** R17.10: an icon that nothing could build waits, over a restart too, until a build has it or the app needs none. */
+    @Test
+    fun aChangedIconWaitsForTheNextBuild() {
+        val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100, backend = BackendRef.APK_BUILDER)
+        assertFalse(record.withIcons(record.iconOptions).waits)
+        val icons = IconOptions.of(null, IconRecord.letter('x'))
+        val changed = WebAppRecord.decode(WebAppRecord.encode(record.withIcons(icons)))
+        assertEquals(true to icons, changed.waits to changed.iconOptions)
+        assertFalse(changed.installed(profile, icons, 2, 1, "AA", 200).waits)
+        assertFalse(changed.inWindow(profile, icons, "key", 200).waits)
+    }
+
     @Test
     fun siteColorsAreKeptForReset() {
         val found = SiteColors(iconBackground = "#5865F2", header = "#FFFFFF")

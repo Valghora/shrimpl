@@ -9,6 +9,7 @@ import android.graphics.Canvas
 import android.graphics.Rect
 import android.util.Log
 import androidx.core.graphics.createBitmap
+import com.valghora.shrimpl.backend.Backends
 import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.records.EmbeddedRecord
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -22,15 +23,15 @@ import kotlinx.coroutines.withContext
  * Lists the web apps a previous install of Shrimpl, or another Shrimpl, built (docs/SHRIMPL_SPEC.md R11.6). Uninstalling
  * Shrimpl deletes its records, but each web app's APK carries its profile and icon options; on the
  * first start without records, every installed `com.valghora.shrimpl.app.*` package gets its record back.
- * Any app can take that package name, so a record whose APK isn't signed with [currentKey] (Shrimpl's
- * key's fingerprint, or null) is kept [WebAppRecord.unverified] until Shrimpl builds it.
+ * An app belongs to the backend that signs with its key. Any app can take that package name, so one whose key none
+ * of the [backends] has is kept [WebAppRecord.unverified] until Shrimpl builds it.
  */
 class WebAppRecovery(
     private val context: Context,
     private val store: WebAppStore,
     private val settings: AppSettings,
     private val making: suspend () -> Set<String>,
-    private val currentKey: () -> String?,
+    private val backends: Backends,
 ) {
     /** Runs once: only when Shrimpl has no records yet, so apps the user removed from the list stay removed. */
     suspend fun runOnce() = withContext(Dispatchers.IO) {
@@ -65,15 +66,37 @@ class WebAppRecovery(
         recover(record.appId)?.let { installed -> store.update(record.appId, installed.images) { it.caughtUp(installed.record) } }
     }
 
+    /**
+     * Gives the apps in the list whose backend isn't there to the one that has taken its place (R17.10): the included one that does
+     * the same, the plugin of that name, which the user has allowed with another key since, or whatever has shown that it signs with the key that signed them.
+     */
+    suspend fun adopt() = withContext(Dispatchers.IO) {
+        store.records.value.filter { !backends.has(it.backend) }.forEach { record ->
+            val plugin = record.backend.packageName?.let { name -> backends.plugins.firstOrNull { it.ref.packageName == name } }
+            val by = backends.current(record.backend).takeIf(backends::has) ?: plugin?.ref ?: record.signerFingerprint.ifEmpty { null }?.let(backends::signing)?.ref ?: return@forEach
+            try {
+                store.update(record.appId) { if (it.backend == record.backend) it.copy(backend = by) else it }
+            } catch (e: IOException) {
+                Log.w(TAG, "Can't save ${record.appId}: ${e.message}")
+            }
+        }
+    }
+
     /** What the installed web app [appId] says of itself, for the list; null when it isn't installed or can't be read. Off the main thread. */
     fun recover(appId: String): EmbeddedRecord.Recovered? {
         val name = WebAppApk.packageNameFor(appId)
         return try {
             val info = context.packageManager.getPackageInfo(name, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
-            read(info, ::drawnIcon)?.let { recovered -> recovered.copy(record = recovered.record.let { it.copy(unverified = it.signerFingerprint != currentKey()) }) }
+            read(info, ::drawnIcon)?.let { recovered -> recovered.copy(record = owned(recovered.record)) }
         } catch (_: PackageManager.NameNotFoundException) {
             null
         }
+    }
+
+    /** [record], just read, as the app of the backend that signs like it, or for one of another key, of the one that would build it again. */
+    private fun owned(record: WebAppRecord): WebAppRecord {
+        val owner = backends.signing(record.signerFingerprint, settles = true)
+        return record.copy(unverified = owner == null, backend = (owner ?: backends.builder)?.ref ?: record.backend)
     }
 
     /**

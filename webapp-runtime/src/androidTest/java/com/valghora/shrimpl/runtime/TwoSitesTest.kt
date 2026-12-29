@@ -236,6 +236,8 @@ class TwoSitesTest {
     @Test
     fun aSettingChangedInOneSiteStaysThere() {
         bringToFront(mail)
+        // Android gives a window the keyboard a little after it is in front, and drops a key press in between.
+        awaitUntil("mail's window to have the keyboard") { window(mail)?.hasWindowFocus() == true }
         val before = SessionPrefs(context, mail).load()
         val plus = { action: Int -> KeyEvent(0, 0, action, KeyEvent.KEYCODE_EQUALS, 0, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON) }
         instrumentation.sendKeySync(plus(KeyEvent.ACTION_DOWN))

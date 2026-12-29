@@ -69,7 +69,7 @@ class UpdatesTest {
     private fun settings() = compose.setContent { MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
 
     private fun home() = compose.setContent {
-        MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onEdit = {}) }
+        MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onPlugin = {}, onEdit = {}) }
     }
 
     private fun shows(text: String) = compose.onNodeWithText(text, substring = true).performScrollTo().assertExists()

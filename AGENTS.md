@@ -1,7 +1,7 @@
 # Shrimpl
 
 Shrimpl (`:shrimpl`, Compose) builds, signs and installs web apps on the device from a bundled
-template (`:template`, whose window is the library `:webapp-runtime`, AndroidX Views + WebView), using pure-JVM logic in `:core` and `:core-apk` (which makes the APKs). `:apk-builder` is the APK builder as a library,
+template (`:template`, whose window is the library `:webapp-runtime`, AndroidX Views + WebView), using pure-JVM logic in `:core` and `:core-apk` (which makes the APKs). `:plugin-api` is what plugin apps and Shrimpl share (R17). `:apk-builder` is the APK builder as a library,
 which Shrimpl's pages reach only through its `Backend` interface (R4.6), and which only the `standard` build has: the `play` build never installs apps (R12.8). It works on every
 form factor; its primary users are on Googlebooks (Android laptops, not Chromebooks).
 
@@ -103,10 +103,10 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
 
 ```bash
 git fetch -q origin develop
-./gradlew $GRADLE_FLAGS --console=plain :core:check :core-apk:check :apk-builder:testDebugUnitTest \
+./gradlew $GRADLE_FLAGS --console=plain :core:check :core-apk:check :plugin-api:testDebugUnitTest :plugin-api:lintRelease :apk-builder:testDebugUnitTest \
   :apk-builder:lintRelease :webapp-runtime:lintRelease :template:testDebugUnitTest :template:lintRelease \
   :template:assembleRelease :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest \
-  :webapp-runtime:compileDebugAndroidTestKotlin :template:compileDebugAndroidTestKotlin :shrimpl:compileStandardDebugAndroidTestKotlin \
+  :webapp-runtime:compileDebugAndroidTestKotlin :plugin-api:compileDebugAndroidTestKotlin :template:compileDebugAndroidTestKotlin :shrimpl:compileStandardDebugAndroidTestKotlin \
   :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug \
   :shrimpl:bundlePlayRelease
 scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk
@@ -177,7 +177,9 @@ already passed on.
      before then. The Emulator workflow isn't required here; dispatch it by hand only to try a test.
      A branch that changes Gradle files, dependency versions or the F-Droid recipe also needs the
      F-Droid workflow (R12.7) green: `.../workflows/fdroid.yml/dispatches -f ref=<branch>`.
-  3. After the merge, offer to delete the merged branch, and any stale copy of it under another name;
+  3. A branch that changes `:plugin-api` or `:apk-builder` also needs the checks of `Valghora/shrimpl-plugins` on its last commit: move that
+     repository's submodule to it and run `scripts/verify.sh` there, and its Emulator workflow if what they do has changed.
+  4. After the merge, offer to delete the merged branch, and any stale copy of it under another name;
      on a yes, delete each with `git push origin --delete <branch>`. The pre-push hook lets only a
      branch develop holds all of go.
 - **A merge to main is a release,** only when the owner says so: follow `docs/RELEASING.md`. Nobody

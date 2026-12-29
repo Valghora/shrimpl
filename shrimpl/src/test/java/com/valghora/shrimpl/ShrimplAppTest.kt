@@ -35,7 +35,7 @@ class ShrimplAppTest {
         assertSame(container, app.container)
     }
 
-    /** R4.7: another process of the app leaves Shrimpl's work alone, such as following installs; the main one does it. */
+    /** R4.7: another process of the app leaves Shrimpl's work alone, such as following installs (R11.13) and plugins (R17.7); the main one does it. */
     @Test
     fun onlyTheMainProcessDoesShrimplsWork() {
         fun followers() = shadowOf(running).registeredReceivers.count { it.intentFilter.hasAction(Intent.ACTION_PACKAGE_ADDED) }
@@ -45,6 +45,6 @@ class ShrimplAppTest {
         assertEquals("another process follows installs", before, followers())
         ShadowApplication.setProcessName(running.packageName)
         starting().onCreate()
-        assertEquals("the main process doesn't", before + 1, followers())
+        assertEquals("the main process doesn't", before + 2, followers())
     }
 }

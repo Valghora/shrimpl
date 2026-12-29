@@ -549,7 +549,7 @@ internal const val DISABLED_ALPHA = 0.38f
 /**
  * A row's status button (R6.2, R14.3): as wide as the widest of [labels], whichever it shows, so it never
  * changes size between states; [label] in the middle, or a spinner while [busy], when it is disabled and
- * reads as [busyDescription] to screen readers.
+ * reads as [busyDescription] to screen readers. One that isn't [enabled] is dimmed by its row.
  */
 @Composable
 fun StatusButton(
@@ -560,10 +560,11 @@ fun StatusButton(
     container: Color,
     content: Color,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
     Button(
         onClick = onClick,
-        enabled = !busy,
+        enabled = enabled && !busy,
         shape = AppShapes.Control,
         colors = ButtonDefaults.buttonColors(
             containerColor = container,

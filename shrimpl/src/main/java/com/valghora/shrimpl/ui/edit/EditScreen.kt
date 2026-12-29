@@ -38,6 +38,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.backend.DirectBackend
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.AppOption
@@ -68,6 +69,7 @@ import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.BackupButton
 import com.valghora.shrimpl.ui.common.TooltipIconButton
 import com.valghora.shrimpl.ui.common.dataLater
+import com.valghora.shrimpl.ui.common.showAppInfo
 import com.valghora.shrimpl.ui.common.windowMenu
 import com.valghora.shrimpl.ui.form.categoriesWithErrors
 import com.valghora.shrimpl.ui.form.rememberAppSettings
@@ -111,6 +113,7 @@ fun EditScreen(
     var confirmRebuild by rememberSaveable { mutableStateOf(false) }
     var confirmChange by rememberSaveable { mutableStateOf(false) }
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
+    val away by model.away.collectAsStateWithLifecycle()
     val atHome by model.atHome.collectAsStateWithLifecycle()
     val takesShortcuts by model.takesShortcuts.collectAsStateWithLifecycle()
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -242,7 +245,7 @@ fun EditScreen(
                 entry<CategoriesKey> {
                     CategoriesPage(
                         title = record?.profile?.name.orEmpty(),
-                        settings = rememberAppSettings(draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt }, onShowAll = showAll, atHome = atHome),
+                        settings = rememberAppSettings(draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt }, onShowAll = showAll, atHome = atHome, own = current.backend),
                         notes = when {
                             installed == false -> listOf(Notice(Notice.Kind.INFO, stringResource(R.string.edit_not_installed)))
                             // R11.7: saving uninstalls the app first, which clears its site data.
@@ -266,13 +269,13 @@ fun EditScreen(
                             }
                             // R2.3: the home menu without Edit, and without Update: this page saves a rebuild
                             // instead. Until the install is checked it offers Rebuild and Remove.
-                            val state = installed?.let { AppState.of(otherKey, it, updateAvailable = false, waiting = current.waiting != null) } ?: AppState.NONE
+                            val state = installed?.let { AppState.of(otherKey, it, updateAvailable = false, waiting = current.waits, away = away != null) } ?: AppState.NONE
                             val window = model.isDirect(current)
                             val doing = AppActions(
                                 open = { model.open(context) },
                                 edit = null,
                                 rebuild = model::rebuild,
-                                uninstall = { confirmUninstall = true },
+                                uninstall = { if (away != null) context.showAppInfo(current.packageName) else confirmUninstall = true },
                                 fix = model::fix,
                                 remove = { if (window) confirmRemove = true else model.remove(leave, onLater) },
                             )
@@ -291,8 +294,10 @@ fun EditScreen(
                 entry<CategoryKey> { key ->
                     CategoryPage(
                         group = key.group,
+                        notes = listOfNotNull(away?.let { Notice(Notice.Kind.CAUTION, awayNote(it)) }),
+                        messages = model.messages,
                         settings = rememberAppSettings(
-                            draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt }, onShowAll = showAll, atHome = atHome,
+                            draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt }, onShowAll = showAll, atHome = atHome, own = current.backend,
                         ),
                         onBack = { pages.removeLastOrNull() },
                         onClose = currentOnClose,
@@ -318,13 +323,15 @@ fun EditScreen(
     }
     if (confirmChange) {
         val toWindow = context.container.backends.of(form.backend) is DirectBackend
+        // R17.10: the user has to uninstall it first.
+        val missing = away?.name?.takeIf { toWindow && installed != false }
         ConfirmDialog(
             title = stringResource(if (toWindow) R.string.change_to_web_title else R.string.change_to_native_title, current.profile.name),
-            text = if (toWindow) changeToWebText(model.lost(), asks = installed != false) else stringResource(R.string.change_to_native_text),
-            action = stringResource(R.string.action_change),
+            text = if (toWindow) changeToWebText(model.lost(), asks = installed != false, missing) else stringResource(R.string.change_to_native_text),
+            action = stringResource(if (missing != null) R.string.action_open_settings else R.string.action_change),
             onConfirm = {
                 confirmChange = false
-                if (toWindow) model.changeToWindow() else if (!model.save()) model.messages.show(AppMessage.fixFirst())
+                if (missing != null) context.showAppInfo(current.packageName) else if (toWindow) model.changeToWindow() else if (!model.save()) model.messages.show(AppMessage.fixFirst())
             },
             onDismiss = { confirmChange = false },
         )
@@ -361,15 +368,29 @@ private fun SaveButtons(onDiscard: () -> Unit, onSave: () -> Unit, modifier: Mod
     }
 }
 
-/** What becomes of an installed app that is to open in a window (R2.3), a paragraph each: [lost] are its settings that a window can't have. */
+/** What the page of an app says whose plugin can't be used (R17.10). */
 @Composable
-private fun changeToWebText(lost: List<AppOption>, asks: Boolean): String {
+private fun awayNote(away: Away) = stringResource(
+    when (away.why) {
+        Away.Why.GONE -> R.string.edit_plugin_gone
+        Away.Why.NOT_ALLOWED, Away.Why.STOPPED -> R.string.edit_plugin_not_allowed
+        Away.Why.TOO_NEW -> R.string.edit_plugin_needs_newer
+    },
+    away.name,
+)
+
+/**
+ * What becomes of an installed app that is to open in a window (R2.3), a paragraph each: [lost] are its settings that a window can't have. The
+ * plugin [missing], if any, would have to uninstall it.
+ */
+@Composable
+private fun changeToWebText(lost: List<AppOption>, asks: Boolean, missing: String?): String {
     val names = lost.map { stringResource(it.lostLabel) }
     val locale = LocalConfiguration.current.locales[0]
     return listOfNotNull(
         stringResource(R.string.change_to_web_text),
         if (names.isEmpty()) null else stringResource(R.string.change_to_web_lost, ListFormatter.getInstance(locale).format(names)),
-        if (asks) stringResource(R.string.change_to_web_asks) else null,
+        if (missing != null) stringResource(R.string.change_to_web_missing, missing) else if (asks) stringResource(R.string.change_to_web_asks) else null,
     ).joinToString("\n\n")
 }
 

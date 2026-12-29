@@ -90,14 +90,14 @@ class InterruptedBuildsTest {
 
     /** R5.3: Android installed the first app without Shrimpl, which still asks for a backup of its key. */
     @Test
-    fun theBackupQuestionOpensSettings() = FakeKeystore.use {
+    fun theBackupQuestionOpensTheKeysPage() = FakeKeystore.use {
         interrupted()
         TestApps.installBuild(WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "", now = 0, backend = BackendRef.APK_BUILDER), 1)
         open {
             await("the question") { shown(R.string.backup_prompt_title) }
             assertTrue("nothing went wrong", !shown(R.string.build_title_failed))
             click(R.string.action_back_up_now)
-            await("Settings") { shown(R.string.settings_title) && !shown(R.string.backup_prompt_title) }
+            await("the APK builder's page") { shown(R.string.plugin_included_about) && !shown(R.string.backup_prompt_title) }
         }
     }
 

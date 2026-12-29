@@ -48,7 +48,7 @@ class RestoredApp(
     }
 
     /** Whether a restore needs a build, to install the app or for what waits in it. */
-    val needsBuild get() = builds && (isNew || record.waiting != null)
+    val needsBuild get() = builds && (isNew || record.waits)
 
     /** Whether none of what is restored reaches the installed app before Migrate: it takes settings only from the Shrimpl that built it. */
     val needsMigrate get() = first == First.MIGRATE
@@ -135,7 +135,7 @@ class BackupApps(private val container: AppContainer) {
     /** A new app with [settings], of the backend in the file or, when that isn't there, of the first that builds nothing. Null as in [known]. */
     private suspend fun new(settings: AppBackup): RestoredApp? {
         val profile = settings.newApp() ?: return null
-        val backend = backends.all.firstOrNull { it.ref == settings.backend } ?: backends.all.firstOrNull { it is DirectBackend } ?: return null
+        val backend = backends.all.firstOrNull { it.ref == settings.backend?.let(backends::current) } ?: backends.all.firstOrNull { it is DirectBackend } ?: return null
         val icon = settings.icon?.restored(profile.name, brands = Store.brands != null, picture = ::picture)
         val icons = icon?.icons ?: IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter(IconOptions.letterFor(profile.name)))
         val record = WebAppRecord.create(

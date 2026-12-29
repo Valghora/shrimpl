@@ -32,7 +32,7 @@ import com.valghora.shrimpl.ui.backup.BackupOf
 import com.valghora.shrimpl.ui.backup.BackupStep
 import com.valghora.shrimpl.ui.backup.BackupViewModel
 import com.valghora.shrimpl.ui.common.AppState
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.edit.EditViewModel
 import com.valghora.shrimpl.ui.home.HomeViewModel
 import java.io.ByteArrayInputStream

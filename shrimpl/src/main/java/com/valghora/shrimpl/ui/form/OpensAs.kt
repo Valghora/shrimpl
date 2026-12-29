@@ -25,11 +25,11 @@ import kotlinx.coroutines.flow.stateIn
 
 /**
  * How an app opens (docs/SHRIMPL_SPEC.md R3.3): with which backend. [atHome]: its address is on the local network, which not
- * each of them can open (R16.7).
+ * each of them can open (R16.7). [own]: what the saved app opens with, which it can keep although nothing new can have it (R17.10).
  */
-internal class OpensAs(private val backends: Backends, private val chosen: BackendRef, private val atHome: Boolean) {
-    /** What the user can pick from, which is something only when there is more than one. */
-    private val offered = backends.all.filter { it.card != null }
+internal class OpensAs(private val backends: Backends, private val chosen: BackendRef, private val atHome: Boolean, own: BackendRef = chosen) {
+    /** What the user can pick from, those that install an app first. It is something only when there is more than one. */
+    private val offered = (backends.all + listOfNotNull(backends.of(own).takeIf { it.away != null })).filter { it.card != null }.sortedByDescending { it.installsApps }
     private val backend = backends.of(chosen)
 
     /** Whether [option] has a place on the page: the app can have it, or could if it opened another way. */

@@ -1,0 +1,169 @@
+package com.valghora.shrimpl.ui
+
+import android.content.Context
+import android.os.Looper
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ActivityScenario
+import com.valghora.shrimpl.BothStores
+import com.valghora.shrimpl.R
+import com.valghora.shrimpl.ShrimplActivity
+import com.valghora.shrimpl.backend.Away
+import com.valghora.shrimpl.backend.BackendCard
+import com.valghora.shrimpl.backend.CardIcon
+import com.valghora.shrimpl.backend.DirectBackend
+import com.valghora.shrimpl.backend.SavedAs
+import com.valghora.shrimpl.core.records.BackendRef
+import com.valghora.shrimpl.core.records.IconOptions
+import com.valghora.shrimpl.core.records.IconRecord
+import com.valghora.shrimpl.core.records.WebAppRecord
+import com.valghora.shrimpl.ui.TestApps.openCategory
+import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.edit.EditViewModel
+import com.valghora.shrimpl.ui.home.HomeViewModel
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.experimental.categories.Category
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** R17.10: the apps of a plugin that was uninstalled, or that Shrimpl can't use, still open and wait for it. */
+@Config(qualifiers = "w420dp-h900dp")
+@RunWith(RobolectricTestRunner::class)
+@Category(BothStores::class)
+class MissingPluginTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val container get() = TestApps.app.container
+    private val ref = BackendRef("plugin", "org.example", packageName = "org.example", certificate = "aa")
+
+    private fun plugAway(why: Away.Why) = container.backends.plug(emptyList(), mapOf("org.example" to Away("org.example", "Builder", why)))
+
+    /** Two apps of the plugin, of which Example is installed. */
+    private fun save() {
+        runBlocking { listOf(TestApps.example, TestApps.squoosh).forEach { container.store.save(it.copy(backend = ref), emptyMap()) } }
+        TestApps.install(TestApps.example)
+    }
+
+    private fun record() = requireNotNull(container.store.get("example"))
+
+    private fun shown(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun await(what: String, done: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 20_000
+        while (!done()) {
+            assertTrue("waited for $what", System.currentTimeMillis() < deadline)
+            shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.MILLISECONDS)
+            Thread.sleep(10)
+        }
+    }
+
+    @Test
+    fun myAppsAndThePageSayWhatIsMissing() {
+        save()
+        plugAway(Away.Why.GONE)
+        ActivityScenario.launch(ShrimplActivity::class.java).use {
+            val notice = TestApps.app.resources.getQuantityString(R.plurals.plugin_gone_notice, 1, 1, "Builder")
+            compose.waitUntil(10_000) { shown(notice) }
+            compose.onNode(hasText("Example") and hasStateDescription(string(R.string.status_plugin))).assertExists()
+            compose.onNodeWithText(string(R.string.action_dismiss)).performClick()
+            compose.waitUntil(5_000) { !shown(notice) }
+            compose.onNodeWithContentDescription(string(R.string.action_plugin_app, "Example")).performClick()
+            compose.waitUntil(5_000) { shown(string(R.string.plugin_gone_app, "Builder", "Example")) }
+
+            // Nothing that would need the plugin is offered.
+            compose.onNodeWithContentDescription(string(R.string.action_app_options, "Example")).performClick()
+            listOf(R.string.action_reinstall, R.string.action_rebuild, R.string.action_update).forEach { compose.onNodeWithText(string(it)).assertDoesNotExist() }
+            compose.onNodeWithText(string(R.string.action_uninstall)).assertExists()
+            compose.onNodeWithText(string(R.string.action_edit)).performClick()
+            compose.waitUntil(10_000) { shown(string(R.string.section_general)) }
+            compose.openCategory(R.string.section_general)
+            compose.waitUntil(5_000) { shown(string(R.string.edit_plugin_gone, "Builder")) }
+            // The app keeps its own card, and can have it back after another was selected.
+            val own = hasText(string(R.string.open_as_missing_detail, "Builder")) and hasClickAction()
+            compose.onNode(own).assertIsSelected()
+            compose.onNode(hasText(string(R.string.open_as_web_detail)) and hasClickAction()).performClick()
+            compose.onNode(own).performClick()
+            compose.onNode(own).assertIsSelected()
+        }
+    }
+
+    /** One that is on the device can be allowed there; one that the user stopped is no news. */
+    @Test
+    fun theNoticeFitsTheReason() {
+        save()
+        val home = HomeViewModel(container)
+        fun notices(why: Away.Why): List<String> {
+            plugAway(why)
+            home.refresh()
+            await("$why") { home.apps.value.away["example"]?.why == why && home.apps.value.ready }
+            return home.apps.value.awayNotices.map { "${it.away.why} ${it.apps}" }
+        }
+        assertEquals(listOf("NOT_ALLOWED 1"), notices(Away.Why.NOT_ALLOWED))
+        assertEquals(emptyList<String>(), notices(Away.Why.STOPPED))
+        home.dismissPluginNotice(Away("org.example", "Builder", Away.Why.GONE))
+        assertEquals("kept over a restart, before the plugins are known", setOf("org.example"), HomeViewModel(container).pluginNoticeDismissed.value)
+        container.backends.plug(listOf(Back(ref)))
+        await("the plugin") { home.pluginNoticeDismissed.value.isEmpty() }
+    }
+
+    /** What needs a build is kept until the plugin is back, the icon too, and the last build's look stays with the app until then. */
+    @Test
+    fun whatNeedsABuildWaits() {
+        save()
+        plugAway(Away.Why.GONE)
+        val model = EditViewModel(container, "example")
+        await("the page") { model.draft.value != null }
+        val draft = requireNotNull(model.draft.value)
+        val icons = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('Z'))
+        model.update(draft.copy(form = draft.form.copy(name = "Changed"), icons = icons))
+        assertEquals(EditViewModel.SaveKind.LIVE, model.saveKind())
+        model.saveLive()
+        await("the change") { record().iconWaits }
+        assertEquals(listOf("Example", "Changed", icons), record().let { listOf(it.profile.name, it.wanted.name, it.iconOptions) })
+        assertTrue(record().waits)
+    }
+
+    /** An app goes on with the plugin that has taken the place of its own, and keeps the key it was signed with. */
+    @Test
+    fun aPluginThatIsBackTakesItsAppsOver() {
+        save()
+        container.backends.plug(emptyList())
+        runBlocking { container.recovery.adopt() }
+        assertEquals("nothing has taken its place", ref, record().backend)
+        val back = ref.copy(certificate = "bb")
+        container.backends.plug(listOf(Back(back)))
+        runBlocking { container.recovery.adopt() }
+        assertEquals(back to "AA:BB", record().let { it.backend to it.signerFingerprint })
+        assertFalse(record().waits)
+    }
+
+    private class Back(override val ref: BackendRef) : DirectBackend {
+        override val installsApps = true
+        override val card = BackendCard({ "Native app" }, { "Installed by Builder" }, CardIcon.DEVICE)
+
+        override fun open(context: Context, record: WebAppRecord) = true
+
+        override suspend fun saved(record: WebAppRecord, how: SavedAs) = Unit
+
+        override suspend fun remove(record: WebAppRecord, forget: suspend () -> Unit): Boolean {
+            forget()
+            return true
+        }
+    }
+}

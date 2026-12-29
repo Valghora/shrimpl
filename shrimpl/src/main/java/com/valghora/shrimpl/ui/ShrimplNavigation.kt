@@ -29,6 +29,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.backend.Backends
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.ui.common.CenteredEmptyState
 import com.valghora.shrimpl.ui.common.EmptyStateText
@@ -43,6 +44,7 @@ import com.valghora.shrimpl.ui.create.CreateScreen
 import com.valghora.shrimpl.ui.edit.EditScreen
 import com.valghora.shrimpl.ui.home.HomeScreen
 import com.valghora.shrimpl.ui.settings.SettingsScreen
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.serialization.Serializable
@@ -64,9 +66,17 @@ data class EditKey(val appId: String, val request: String? = null) : NavKey
 @Serializable
 data object CreateKey : NavKey
 
-/** Shrimpl's own settings. */
+/** Shrimpl's own settings, or the page of [plugin] under them (R17.9). [request]: a value of its own for each time something asks for that page. */
 @Serializable
-data object SettingsKey : NavKey
+data class SettingsKey(val plugin: String? = null, val request: String? = null) : NavKey {
+    companion object {
+        /** The page of [plugin]. */
+        fun of(plugin: String) = SettingsKey(plugin, UUID.randomUUID().toString())
+
+        /** The page of the plugin whose signing key has no copy, where it is exported (R5.3); the settings themselves if there is none. */
+        fun toBackUp(backends: Backends): SettingsKey = backends.toBackUp?.let { of(it.ref.id) } ?: SettingsKey()
+    }
+}
 
 /**
  * Navigation 3 with Material's list-detail scene strategy (adaptive skill step 4): "My Apps" is
@@ -144,7 +154,8 @@ fun ShrimplNavigation(pages: Flow<NavKey>, onBackup: (appId: String?) -> Unit) {
                         // settings; the empty detail pane and the configuration page have their own.
                         showCreateButton = !twoPane || detail is EditKey || detail is SettingsKey,
                         onCreate = { show(CreateKey) },
-                        onSettings = { show(SettingsKey) },
+                        onSettings = { show(SettingsKey()) },
+                        onPlugin = { show(SettingsKey.of(it)) },
                         onEdit = { appId -> show(EditKey(appId)) },
                     )
                 }
@@ -168,14 +179,14 @@ fun ShrimplNavigation(pages: Flow<NavKey>, onBackup: (appId: String?) -> Unit) {
                         onClose = close,
                         onBackUpKey = {
                             backStack.remove(CreateKey)
-                            show(SettingsKey)
+                            show(SettingsKey.toBackUp(container.backends))
                         },
                     )
                 }
             }
-            entry<SettingsKey>(metadata = detailPane) {
+            entry<SettingsKey>(clazzContentKey = { "settings" }, metadata = { detailPane }) { key ->
                 detailCard {
-                    SettingsScreen(onBack = before(SettingsKey), onClose = close, onBackup = { onBackup(null) })
+                    SettingsScreen(onBack = before(key), onClose = close, onBackup = { onBackup(null) }, key.plugin, key.request)
                 }
             }
         },
@@ -186,13 +197,15 @@ fun ShrimplNavigation(pages: Flow<NavKey>, onBackup: (appId: String?) -> Unit) {
  * Shows [key] in the detail pane. With two panes ([replace]) it takes the place of whatever the
  * detail pane showed, so the list is always one Back away; with one pane it is pushed, unless it is
  * already on top. An app's page open under another one, which Settings opened over with one pane, comes to the
- * top as it is: opened twice, it would take two Backs to leave.
+ * top as it is: opened twice, it would take two Backs to leave. Settings that are open stay on the page they show, unless [key] asks for one.
  */
 private fun NavBackStack<NavKey>.showDetail(key: NavKey, replace: Boolean) {
     val top = lastOrNull()
     if (key is EditKey) removeAll { it != top && it is EditKey && it.appId == key.appId }
+    if (key is SettingsKey) removeAll { it != top && it is SettingsKey }
     when {
         top == key -> Unit
+        top is SettingsKey && key is SettingsKey -> if (key.request != null) set(lastIndex, key)
         replace && top != null && top != HomeKey -> set(lastIndex, key)
         top is EditKey && key is EditKey -> set(lastIndex, key)
         else -> add(key)

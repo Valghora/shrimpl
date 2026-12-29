@@ -17,7 +17,7 @@ import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildState
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 import org.junit.After

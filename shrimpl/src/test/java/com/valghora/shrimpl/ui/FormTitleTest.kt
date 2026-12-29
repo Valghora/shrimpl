@@ -65,7 +65,6 @@ class FormTitleTest {
 
     private fun SemanticsNode.left() = boundsInRoot.left / density
 
-    /** The settings page's title: the topmost "Squoosh" right of [after] dp. */
     /** Where a section label starts: its 24 dp icon, 10 dp before the title's text (R3.3). */
     private fun sectionStart(label: Int) = compose.onNodeWithText(string(label)).fetchSemanticsNode().left() - 34f
 

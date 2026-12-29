@@ -45,7 +45,7 @@ class BackendsTest {
         val heard = mutableListOf<String>()
         override val ref = BackendRef("plugin", "org.example.windows", packageName = "org.example.windows", certificate = "AA")
         override val installsApps = false
-        override val card = BackendCard({ "Example window" }, { "Opens in Example" }, R.drawable.ic_section_window)
+        override val card = BackendCard({ "Example window" }, { "Opens in Example" }, CardIcon.WINDOW)
 
         override fun open(context: Context, record: WebAppRecord) = heard.add("open ${record.profile.name}")
 
@@ -60,7 +60,7 @@ class BackendsTest {
         }
     }
 
-    private val other = Other().also(container.backends::add)
+    private val other = Other().also { container.backends.plug(listOf(it)) }
     private val messages = MessageState()
 
     private fun await(what: String, done: () -> Boolean) {

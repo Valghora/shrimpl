@@ -32,7 +32,7 @@ import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.SettingsBackup
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildState
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After

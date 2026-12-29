@@ -103,13 +103,13 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.profile.resolvedIconForeground
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.core.windows.ClosedWindows
 import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.HomeLayout
-import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.sites.ClosedApps
 import com.valghora.shrimpl.sites.ClosedWindowsNotification
@@ -130,7 +130,7 @@ import com.valghora.shrimpl.ui.common.AppState
 import com.valghora.shrimpl.ui.common.appMenu
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.RecoveredAppsConfirmation
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.common.COLLAPSE_DISTANCE
 import com.valghora.shrimpl.ui.common.LocalBadgeTheme
 import com.valghora.shrimpl.ui.common.CenteredEmptyState
@@ -153,6 +153,7 @@ import com.valghora.shrimpl.ui.common.asHeading
 import com.valghora.shrimpl.ui.common.badgeColors
 import com.valghora.shrimpl.ui.common.isMediumWidth
 import com.valghora.shrimpl.ui.common.windowMenu
+import com.valghora.shrimpl.ui.common.showAppInfo
 import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.icons.AdaptiveIcon
 import com.valghora.shrimpl.ui.icons.rememberIconLayers
@@ -161,7 +162,8 @@ import com.valghora.shrimpl.ui.theme.AppShapes
 /**
  * "My Apps" (docs/SHRIMPL_SPEC.md R2), the list pane of the list-detail layout. The list flows
  * into columns on wide windows (adaptive skill step 5), and each web app has a context menu on
- * right-click or long press (Tier 2 Context_Menus).
+ * right-click or long press (Tier 2 Context_Menus). [onPlugin] opens the page of a
+ * plugin, such as the one where the signing key is imported (R5.2).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -170,6 +172,7 @@ fun HomeScreen(
     showCreateButton: Boolean,
     onCreate: () -> Unit,
     onSettings: () -> Unit,
+    onPlugin: (String) -> Unit,
     onEdit: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -185,7 +188,6 @@ fun HomeScreen(
     val updates by model.updates.collectAsStateWithLifecycle()
     val hapticFeedback by model.hapticFeedback.collectAsStateWithLifecycle()
     val badgeTheme by model.badgeTheme.collectAsStateWithLifecycle()
-    val method by model.installMethod.collectAsStateWithLifecycle()
     val layout by model.layout.collectAsStateWithLifecycle()
     val tiles = layout == HomeLayout.TILES
     val installed = apps.installed
@@ -199,6 +201,9 @@ fun HomeScreen(
     // R11.7: the notice shows until dismissed, and again when another such app turns up.
     val keyNoticeDismissed by model.keyNoticeDismissed.collectAsStateWithLifecycle()
     val keyNotice = rememberNoticePresence(otherKey.takeIf { !keyNoticeDismissed.containsAll(it) })
+    // R17.10: one plugin at a time, as there is hardly ever more than one.
+    val pluginNoticeDismissed by model.pluginNoticeDismissed.collectAsStateWithLifecycle()
+    val pluginNotice = rememberNoticePresence(apps.awayNotices.firstOrNull { it.away.packageName !in pluginNoticeDismissed })
     // R14.4: a newer Shrimpl release, until dismissed.
     val updateNotice = rememberNoticePresence(updates.notice)
     val closed by model.closed.collectAsStateWithLifecycle()
@@ -265,7 +270,7 @@ fun HomeScreen(
                     updateAll = outdated.size >= 2,
                     showCreateButton = showCreateButton,
                     onFixAll = { model.fix(toFix) },
-                    onUpdateAll = { if (method == InstallMethod.SESSION) confirmUpdateAll = true else model.updateAll(outdated) },
+                    onUpdateAll = { if (model.asksForEach(outdated)) confirmUpdateAll = true else model.updateAll(outdated) },
                     onCreate = onCreate,
                 )
             },
@@ -310,7 +315,7 @@ fun HomeScreen(
                     tiles = tiles,
                     present = present,
                     absent = absent,
-                    notice = if (closedNotice.shown != null) CLOSED_NOTICE else if (updateNotice.shown != null) UPDATE_NOTICE else if (migrateNotice.shown != null) MIGRATE_NOTICE else OTHER_KEY_NOTICE.takeIf { keyNotice.shown != null },
+                    notice = if (closedNotice.shown != null) CLOSED_NOTICE else if (updateNotice.shown != null) UPDATE_NOTICE else if (migrateNotice.shown != null) MIGRATE_NOTICE else if (pluginNotice.shown != null) PLUGIN_NOTICE else OTHER_KEY_NOTICE.takeIf { keyNotice.shown != null },
                     notices = { spacing ->
                         if (closedNotice.shown != null) {
                             item(key = CLOSED_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = CLOSED_NOTICE) {
@@ -337,16 +342,29 @@ fun HomeScreen(
                                 )
                             }
                         }
+                        // R17.10: apps of a plugin that can't be used.
+                        pluginNotice.shown?.let { its ->
+                            item(key = PLUGIN_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = PLUGIN_NOTICE) {
+                                val over by animateDpAsState(if (closedNotice.holds || updateNotice.holds || migrateNotice.holds) 0.dp else NOTICE_MARGIN - LIST_TOP)
+                                NoticeCard(
+                                    Notice(Notice.Kind.CAUTION, awayText(its)),
+                                    pluginNotice,
+                                    onDismiss = { model.dismissPluginNotice(its.away) },
+                                    modifier = Modifier.padding(spacing).padding(top = over, bottom = NOTICE_MARGIN),
+                                    action = if (its.away.why == Away.Why.NOT_ALLOWED) stringResource(R.string.action_open_settings) to { onPlugin(its.away.packageName) } else null,
+                                )
+                            }
+                        }
                         // R11.6, R11.7: apps from a previous install, signed with a key Shrimpl no longer has.
                         if (keyNotice.shown != null) {
                             item(key = OTHER_KEY_NOTICE, span = { GridItemSpan(maxLineSpan) }, contentType = OTHER_KEY_NOTICE) {
-                                val over by animateDpAsState(if (closedNotice.holds || updateNotice.holds || migrateNotice.holds) 0.dp else NOTICE_MARGIN - LIST_TOP)
+                                val over by animateDpAsState(if (closedNotice.holds || updateNotice.holds || migrateNotice.holds || pluginNotice.holds) 0.dp else NOTICE_MARGIN - LIST_TOP)
                                 NoticeCard(
                                     Notice(Notice.Kind.CAUTION, stringResource(R.string.other_key_notice)),
                                     keyNotice,
                                     onDismiss = { model.dismissKeyNotice(otherKey) },
                                     modifier = Modifier.padding(spacing).padding(top = over, bottom = NOTICE_MARGIN),
-                                    action = stringResource(R.string.action_open_settings) to onSettings,
+                                    action = stringResource(R.string.action_open_settings) to { toFix.firstOrNull()?.let { onPlugin(it.backend.id) } },
                                 )
                             }
                         }
@@ -354,6 +372,7 @@ fun HomeScreen(
                 ) { record ->
                     val app = installed[record.packageName]
                     val window = record.appId in apps.windows
+                    val away = apps.away[record.appId]
                     AppItem(
                         tile = tiles,
                         record = record,
@@ -372,9 +391,11 @@ fun HomeScreen(
                             open = { if (apps.isThere(record)) model.open(context, record) else onEdit(record.appId) },
                             edit = { onEdit(record.appId) },
                             rebuild = { model.rebuild(record) },
-                            uninstall = { confirmUninstall = record.appId },
+                            // R17.10: only Android can uninstall it now.
+                            uninstall = { if (away != null) context.showAppInfo(record.packageName) else confirmUninstall = record.appId },
                             fix = { model.fix(listOf(record)) },
                             migrate = { confirmMigrate = model.toMigrate(apps.otherShrimpls.filter { it.record.appId == record.appId }) },
+                            plugin = { if (away?.why == Away.Why.GONE) model.sayAway(record, away) else away?.let { onPlugin(it.packageName) } },
                             remove = { if (window) confirmRemove = record.appId else model.remove(record) },
                         ),
                     )
@@ -384,7 +405,7 @@ fun HomeScreen(
     }
 
     confirmMigrate?.let { ids -> apps.otherShrimpls.filter { it.record.appId in ids } }?.takeIf { it.isNotEmpty() }?.let { others ->
-        MigrateDialog(others, asks = method == InstallMethod.SESSION, onConfirm = {
+        MigrateDialog(others, asks = model.asksForEach(others.map { it.record }), onConfirm = {
             confirmMigrate = null
             model.migrate(others)
         }, onDismiss = { confirmMigrate = null })
@@ -491,6 +512,17 @@ private fun HomeGrid(
     }
 }
 
+/** What the notice of a plugin that can't be used says (R17.10). */
+@Composable
+private fun awayText(its: AwayApps) = pluralStringResource(
+    when (its.away.why) {
+        Away.Why.GONE -> R.plurals.plugin_gone_notice
+        Away.Why.NOT_ALLOWED, Away.Why.STOPPED -> R.plurals.plugin_not_allowed_notice
+        Away.Why.TOO_NEW -> R.plurals.plugin_needs_newer_notice
+    },
+    its.apps, its.apps, its.away.name,
+)
+
 /** The system installer asks for each app, so Update all says so first and can be cancelled (R2.4). */
 @Composable
 private fun UpdateAllDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
@@ -589,10 +621,10 @@ private fun AppItem(
     val haptic = LocalHapticFeedback.current
     val vibrate = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
     // A tap opens or edits the app, as chosen in Settings (R2.5), or with Resolve on tap does its
-    // pending action (Migrate, Fix, Update or Reinstall). Otherwise an uninstalled app, or one signed with another
+    // pending action (Migrate, Fix, Update or Reinstall), which one whose plugin is away has none of. Otherwise an uninstalled app, or one signed with another
     // key, does nothing on a tap, so it offers no tap to accessibility services either, and another Shrimpl's
     // app only opens, as it can't be edited here.
-    val resolve = state.takeIf { resolveOnTap && it != AppState.NONE && (there || it == AppState.REINSTALL) }
+    val resolve = state.takeIf { resolveOnTap && it.menuLabel != null && (there || it == AppState.REINSTALL) }
     val onTap = when {
         resolve != null -> actions.pending(resolve)
         state == AppState.FIX || !there -> null
@@ -757,7 +789,8 @@ private fun Modifier.appGestures(
 /**
  * A tile in the theme's container color (R2.6): the icon (56 dp) and the name. A badge on the icon
  * marks an app that needs something (R2.2's colors): two arrows in the theme's color (another Shrimpl's, R11.14), a red
- * wrench (signed with another key, R11.7), a green up arrow (a template update, R11.4) or a yellow replay (not installed); accessibility services
+ * wrench (signed with another key, R11.7), a green up arrow (a template update, R11.4), a yellow puzzle piece (its
+ * plugin can't be used, R17.10) or a yellow replay (not installed); accessibility services
  * hear it as the tile's state.
  */
 @Composable
@@ -903,6 +936,7 @@ private fun closedText(closed: ClosedApps): String {
 private const val CLOSED_NOTICE = "closed-notice"
 private const val MIGRATE_NOTICE = "migrate-notice"
 private const val OTHER_KEY_NOTICE = "other-key-notice"
+private const val PLUGIN_NOTICE = "plugin-notice"
 private const val UPDATE_NOTICE = "update-notice"
 private const val NOT_INSTALLED_LABEL = "not-installed-label"
 
@@ -930,7 +964,7 @@ private fun Modifier.greyedOut(): Modifier = drawWithContent {
 
 /**
  * A small icon-only row button (R2.2): 48 x 32 dp in a full 48 dp touch target, with a tooltip naming the
- * action, in its status's colors: Fix in red, Reinstall in yellow, Update and Rebuild in green, Migrate in the theme's.
+ * action, in its status's colors: Fix in red, Reinstall and a missing plugin in yellow, Update and Rebuild in green, Migrate in the theme's.
  * The symbol and colors are [state]'s, as on a tile's badge ([StatusBadge]), so a state looks the same
  * in both layouts. [state] is never [AppState.NONE].
  */
