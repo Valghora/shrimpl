@@ -32,6 +32,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** The plugin [packageName] isn't the one that the user was asked about any more. */
+class PluginChanged(packageName: String) : IOException("$packageName has changed")
+
 /**
  * A plugin on the device ([manifest]) and whether Shrimpl uses it. [silent]: it didn't answer when it was last asked. [stopped]: the user took
  * back what they had allowed, so nothing calls attention to it. [more]: the abilities the user
@@ -126,14 +129,17 @@ class Plugins(
     /** The settings of the plugin [packageName], for its page. */
     fun settings(packageName: String): PluginRows = PluginAppRows(context, link(packageName)) { check(packageName) }
 
-    /** The user allows [plugin] what it asks for. Throws [PluginException] when it doesn't answer, or an IOException, and allows nothing then. Leaving the page doesn't stop it. */
+    /**
+     * The user allows [plugin] what it asks for. Throws [PluginException] when it doesn't answer, [PluginChanged], or an IOException when that can't
+     * be written down, and allows nothing then. Leaving the page doesn't stop it.
+     */
     suspend fun allow(plugin: PluginManifest) = withContext(Dispatchers.IO + NonCancellable) {
         // What the user saw has to be what is there: it can have been replaced while the question was open.
         val now = find(context).firstOrNull { it.packageName == plugin.packageName }
-        if (now == null || now.certificates != plugin.certificates || now.abilities != plugin.abilities) throw IOException("${plugin.packageName} has changed")
+        if (now == null || now.certificates != plugin.certificates || now.abilities != plugin.abilities) throw PluginChanged(plugin.packageName)
         var before: AllowedPlugin? = null
         lock.withLock {
-            before = allowed.of(plugin.packageName)
+            before = allowed.known().firstOrNull { it.packageName == plugin.packageName }
             val certificate = plugin.certificates.first()
             val sites = before?.takeIf { it.certificate == certificate }?.siteNames.orEmpty()
             allowed.save(AllowedPlugin(plugin.packageName, certificate, plugin.name, askedAt = null, plugin.known(), before?.opener, sites))
@@ -142,18 +148,18 @@ class Plugins(
             says(plugin)
             lock.withLock { silent -= plugin.packageName }
         } catch (e: PluginException) {
-            lock.withLock { before?.let(allowed::save) ?: allowed.remove(plugin.packageName) }
+            lock.withLock { allowed.restore(plugin.packageName, before) }
             throw e
         } finally {
             lock.withLock { look() }
         }
     }
 
-    /** The user takes back that [packageName] may work for Shrimpl: its work ends, and the names of its sites with it. */
+    /** The user takes back that [packageName] may work for Shrimpl: its work ends, and the names of its sites with it. Throws an IOException, with nothing changed. */
     suspend fun disallow(packageName: String) = withContext(Dispatchers.IO + NonCancellable) {
         lock.withLock {
-            builders.firstOrNull { it.ref.id == packageName }?.end()
             allowed.stop(packageName)
+            builders.firstOrNull { it.ref.id == packageName }?.end()
             look()
         }
     }

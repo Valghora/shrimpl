@@ -106,6 +106,9 @@ class PluginClient private constructor(private val plugin: IShrimplPlugin, priva
                 throw PluginException(PluginError.GONE, cause = e)
             } catch (e: RemoteException) {
                 throw PluginException(PluginError.FAILED, e.message, e)
+            } catch (e: RuntimeException) {
+                // Android passes on some of what the other side throws, such as an IllegalStateException.
+                throw PluginException(PluginError.FAILED, e.message, e)
             }
         }
         return try {

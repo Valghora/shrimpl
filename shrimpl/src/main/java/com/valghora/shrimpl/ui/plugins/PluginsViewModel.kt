@@ -7,6 +7,7 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.plugin.PluginException
 import com.valghora.shrimpl.plugins.IncludedPlugin
 import com.valghora.shrimpl.plugins.InstalledPlugin
+import com.valghora.shrimpl.plugins.PluginChanged
 import com.valghora.shrimpl.plugins.PluginRows
 import com.valghora.shrimpl.plugins.Plugins
 import com.valghora.shrimpl.plugins.sentence
@@ -53,12 +54,20 @@ class PluginsViewModel(val included: List<IncludedPlugin>, private val plugins: 
             messages.show(AppMessage(Tone.ERROR, text = e.sentence(plugin.manifest.name)))
         } catch (e: IOException) {
             Log.w(TAG, "${plugin.packageName}: ${e.message}")
-            messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.plugin_changed, plugin.manifest.name) })
+            messages.show(AppMessage(Tone.ERROR) { it.getString(if (e is PluginChanged) R.string.plugin_changed else R.string.plugin_allow_failed, plugin.manifest.name) })
         }
     }
 
     /** The user takes back what they allowed. */
-    fun stop(plugin: InstalledPlugin) = working(plugin) { plugins.disallow(plugin.packageName) }
+    fun stop(plugin: InstalledPlugin) = working(plugin) {
+        messages.clearError()
+        try {
+            plugins.disallow(plugin.packageName)
+        } catch (e: IOException) {
+            Log.w(TAG, "${plugin.packageName}: ${e.message}")
+            messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.plugin_stop_failed, plugin.manifest.name) })
+        }
+    }
 
     /** Asks a [plugin] that didn't answer once more. */
     fun tryAgain(plugin: InstalledPlugin) = working(plugin) { plugins.check(plugin.packageName) }

@@ -123,21 +123,26 @@ internal class AllowedPlugins(context: Context) {
 
     /** Puts [plugin] in the place of the one with its name. Throws an IOException, with nothing changed. */
     @Synchronized
-    fun save(plugin: AllowedPlugin) = write(all().filter { it.packageName != plugin.packageName } + plugin)
+    fun save(plugin: AllowedPlugin) = write(having(plugin))
 
-    /** Changes the plugin [packageName], if it is allowed. */
+    private fun having(plugin: AllowedPlugin) = all().filter { it.packageName != plugin.packageName } + plugin
+
+    /** Changes the plugin [packageName], if it is allowed, as [keep] does. */
     @Synchronized
     fun update(packageName: String, change: (AllowedPlugin) -> AllowedPlugin) {
         val now = of(packageName) ?: return
         val next = change(now)
-        if (next != now) save(next)
+        if (next != now) keep(having(next))
     }
 
-    /** With the names its sites had, so that what it kept says nothing any more (R17.3). */
+    /** Puts [before] back as what is known of [packageName], or nothing, as [keep] does. */
     @Synchronized
-    fun remove(packageName: String) = write(all().filter { it.packageName != packageName })
+    fun restore(packageName: String, before: AllowedPlugin?) = keep(before?.let(::having) ?: all().filter { it.packageName != packageName })
 
-    /** Takes back what the user allowed [packageName], as [remove] does, and remembers that. */
+    /**
+     * Takes back what the user allowed [packageName], with the names its sites had, so that what it kept says nothing any more (R17.3), and
+     * remembers that. Throws an IOException, with nothing changed.
+     */
     @Synchronized
     fun stop(packageName: String) {
         val plugin = of(packageName) ?: return
@@ -148,7 +153,7 @@ internal class AllowedPlugins(context: Context) {
     @Synchronized
     fun forgetStopped(there: Set<String>) {
         if (all().none { it.stopped && it.packageName !in there }) return
-        write(all().map { if (it.stopped && it.packageName !in there) it.copy(stopped = false, left = true) else it })
+        keep(all().map { if (it.stopped && it.packageName !in there) it.copy(stopped = false, left = true) else it })
     }
 
     /** The name of the site [appId] for the plugin [packageName], a new one the first time. */
@@ -156,7 +161,7 @@ internal class AllowedPlugins(context: Context) {
     fun siteName(packageName: String, appId: String): String {
         val plugin = of(packageName)
         return plugin?.siteNames?.get(appId) ?: UUID.randomUUID().toString().also { name ->
-            if (plugin != null) save(plugin.copy(siteNames = plugin.siteNames + (appId to name)))
+            if (plugin != null) keep(having(plugin.copy(siteNames = plugin.siteNames + (appId to name))))
         }
     }
 
@@ -168,6 +173,19 @@ internal class AllowedPlugins(context: Context) {
         // The user allows them again, which is the safe side.
         Log.w(TAG, "Can't read the allowed plugins: ${e.message}")
         emptyList()
+    } catch (e: IOException) {
+        Log.w(TAG, "Can't read the allowed plugins: ${e.message}")
+        emptyList()
+    }
+
+    /** What nobody waits for: with full storage it counts until Shrimpl's process ends, and the next one finds out again. */
+    private fun keep(next: List<AllowedPlugin>) {
+        try {
+            write(next)
+        } catch (e: IOException) {
+            Log.w(TAG, "Can't write the allowed plugins: ${e.message}")
+            plugins = next
+        }
     }
 
     private fun write(next: List<AllowedPlugin>) {

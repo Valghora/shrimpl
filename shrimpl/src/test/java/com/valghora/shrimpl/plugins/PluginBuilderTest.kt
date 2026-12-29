@@ -45,10 +45,13 @@ import com.valghora.shrimpl.ui.TestApps
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -57,6 +60,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -108,19 +112,23 @@ class PluginBuilderTest {
         }
     }
 
-    private fun builder(packageName: String = app.packageName): PluginBuilder {
+    private fun builder(packageName: String = app.packageName, patience: Duration = 30.seconds): PluginBuilder {
         val opener = AllowedPlugin.Opener(makesApps = true, settings = setOf("camera"), localNetwork = false, version = 7, asks = true, signer = null, keyCopied = true)
         val link = PluginLink { connections.incrementAndGet().let { PluginClient(connection()) } }
         val its = AllowedPlugin(packageName, "cc", "Builder", askedAt = 0, setOf("open-sites"), opener)
-        return PluginBuilder(app, its.ref, { its }, link, { "site-$it" }, said::add, {}, scope)
+        return PluginBuilder(app, its.ref, { its }, link, { "site-$it" }, said::add, {}, scope, patience)
     }
 
     private val plugin = builder()
+
+    /** Lets work go that doesn't stop when it is told to; the next test's would wait for it. */
+    private val release = CompletableDeferred<Unit>()
 
     @After
     fun tearDown() {
         scope.cancel()
         work = {}
+        release.complete(Unit)
     }
 
     private fun install(number: Int) =
@@ -367,6 +375,61 @@ class PluginBuilderTest {
             job.ended(job.sites[0], SiteResult.Done(madeWith = 7))
         }
         assertTrue(run().end is AppResult.Installed)
+    }
+
+    /** R17.7: a plugin that doesn't stop is left alone once the user takes back what they allowed it, and opens nothing any more. */
+    @Test
+    fun aPluginThatDoesntStopIsLeftAtOnce() {
+        val began = CompletableDeferred<Unit>()
+        val asks = CompletableDeferred<Unit>()
+        work = { job ->
+            withContext(NonCancellable) {
+                began.complete(Unit)
+                asks.await()
+                job.ask(job.sites[0], question(service))
+                release.await()
+            }
+        }
+        val heard = Heard()
+        soon {
+            val running = async(Dispatchers.Default) { plugin.run(BackendWork("run", listOf(BackendWork.App(record.packageName, false))), heard) }
+            began.await()
+            delay(300)
+            val ending = async(Dispatchers.Default) { plugin.end() }
+            asks.complete(Unit)
+            withTimeout(2.seconds) { running.await() }
+            release.complete(Unit)
+            ending.await()
+        }
+        assertEquals(AppResult.Cancelled, heard.end)
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    /** Cancel waits for a plugin that doesn't stop for a while only, but for as long as Android's question can still be answered. */
+    @Test
+    fun cancelDoesntWaitForeverForAPlugin() {
+        val answered = CompletableDeferred<Unit>()
+        work = { job ->
+            withContext(NonCancellable) {
+                job.step(job.sites[0], SiteStep.INSTALLING)
+                job.ask(job.sites[0], question(service))
+                answered.await()
+                job.ask(job.sites[0], null)
+                release.await()
+            }
+        }
+        val impatient = builder(patience = 300.milliseconds)
+        val heard = Heard()
+        soon {
+            val running = async(Dispatchers.Default) { impatient.run(BackendWork("run", listOf(BackendWork.App(record.packageName, false))), heard) }
+            impatient.asking("run").first { it }
+            assertTrue(impatient.cancel("run"))
+            delay(1_200)
+            assertTrue("Android still asks", running.isActive)
+            answered.complete(Unit)
+            withTimeout(3.seconds) { running.await() }
+        }
+        assertEquals(AppResult.Cancelled, heard.end)
     }
 
     @Test

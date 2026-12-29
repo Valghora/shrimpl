@@ -75,15 +75,18 @@ internal class Message(
     }
 }
 
-/** Turns what goes wrong while reading what the other side wrote into one error. */
+/** Turns what goes wrong while reading what the other side wrote, which can be anything, into one error. */
 internal fun <T> reading(read: () -> T): T = try {
     read()
 } catch (e: JSONException) {
     throw PluginException(PluginError.BAD_REQUEST, e.message, e)
 } catch (e: ZipException) {
     throw PluginException(PluginError.BAD_REQUEST, e.message, e)
-} catch (e: android.os.BadParcelableException) {
+} catch (e: RuntimeException) {
     throw PluginException(PluginError.BAD_REQUEST, e.message, e)
+} catch (e: StackOverflowError) {
+    // Reading JSON calls itself for each level.
+    throw PluginException(PluginError.BAD_REQUEST, "It is nested too deep.", e)
 }
 
 internal fun json(vararg values: Pair<String, Any?>) = JSONObject().apply { values.forEach { (name, value) -> if (value != null) put(name, value) } }

@@ -2,6 +2,7 @@ package com.valghora.shrimpl.plugin
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.Bundle
 import android.os.IBinder
 import android.os.IInterface
 import android.os.ParcelFileDescriptor
@@ -270,11 +271,25 @@ class PluginServiceTest {
         assertEquals(PluginError.BAD_REQUEST, assertThrows(PluginException::class.java) { settings(Message(JSONObject("""{"settings":[{"kind":"switch","key":1}]}"""))) }.error)
     }
 
+    /** R17.4: a plugin that isn't written with this library can throw over the connection or answer with anything. */
+    @Test
+    fun aPluginThatBreaksTheRulesOnlyFails() {
+        fun answering(answer: () -> Bundle) = PluginClient(
+            object : IShrimplPlugin.Stub() {
+                override fun call(method: String?, args: Bundle?) = answer()
+            },
+            5.seconds,
+        )
+        fails(PluginError.FAILED) { answering { error("broken") }.about() }
+        val deep = Bundle().apply { putString("json", "{\"sites\":" + "[".repeat(200_000)) }
+        fails(PluginError.BAD_REQUEST) { answering { deep }.progress("w-1") }
+    }
+
     @Test
     fun aPluginThatHangsIsLeftWaiting() {
         val never = CompletableDeferred<Unit>()
         val hanging = object : IShrimplPlugin.Stub() {
-            override fun call(method: String?, args: android.os.Bundle?) = runBlocking { never.await() }.let { Message().bundle() }
+            override fun call(method: String?, args: Bundle?) = runBlocking { never.await() }.let { Message().bundle() }
         }
         try {
             fails(PluginError.NO_ANSWER) { PluginClient(hanging, 50.milliseconds).about() }

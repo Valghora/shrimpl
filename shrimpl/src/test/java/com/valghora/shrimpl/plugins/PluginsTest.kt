@@ -27,6 +27,7 @@ import com.valghora.shrimpl.plugin.SettingResult
 import com.valghora.shrimpl.plugin.SiteJob
 import com.valghora.shrimpl.plugin.SiteOpener
 import com.valghora.shrimpl.ui.TestApps
+import java.io.File
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
@@ -157,6 +158,36 @@ class PluginsTest {
         assertThrows(IOException::class.java) { runBlocking { plugins.allow(first) } }
         refresh()
         assertEquals(listOf(PluginState.NEW) to emptyList<String>(), state())
+    }
+
+    /** R17.10: a plugin the user stopped stays known, so that its apps still say what they miss. */
+    @Test
+    fun aStoppedOneThatDoesntAnswerStaysStopped() {
+        runBlocking { plugins.allow(first) }
+        runBlocking { plugins.disallow("org.example") }
+        answers = false
+        assertThrows(PluginException::class.java) { runBlocking { plugins.allow(first) } }
+        assertEquals(mapOf("org.example" to Away.Why.STOPPED), backends.away.mapValues { it.value.why })
+    }
+
+    /** With full storage, what a plugin says counts until Shrimpl's process ends, and only what the user does fails. */
+    @Test
+    fun fullStorageStopsNothingByItself() {
+        runBlocking { plugins.allow(first) }
+        // Nothing can be written over a folder that holds something.
+        val inTheWay = File(TestApps.app.noBackupFilesDir, "plugins.json.new").apply { resolve("x").mkdirs() }
+        signer = "bb"
+        device = listOf(first.copy(updatedAt = 1), first.copy(service = ComponentName("org.other", "Service")))
+        refresh()
+        assertEquals(listOf(PluginState.ALLOWED, PluginState.NEW) to listOf("org.example"), state())
+        assertEquals("BB", backends.plugins.single().key?.fingerprint())
+        assertThrows(IOException::class.java) { runBlocking { plugins.allow(device.last()) } }
+        assertThrows(IOException::class.java) { runBlocking { plugins.disallow("org.example") } }
+        assertEquals(listOf(PluginState.ALLOWED, PluginState.NEW) to listOf("org.example"), state())
+        inTheWay.deleteRecursively()
+        calls = 0
+        runBlocking { plugins().refresh() }
+        assertEquals("the next process asks once more", 1, calls)
     }
 
     @Test
@@ -297,7 +328,7 @@ class PluginsTest {
         val name = store.siteName("a", "mail")
         assertEquals(name, AllowedPlugins(TestApps.app).siteName("a", "mail"))
         assertNotEquals(name, store.siteName("b", "mail"))
-        store.remove("a")
+        store.stop("a")
         allow("a")
         assertNotEquals(name, store.siteName("a", "mail"))
     }
