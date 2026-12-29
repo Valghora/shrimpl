@@ -244,7 +244,8 @@ class BuildBatchTest {
         )
         withTimeout(60_000) { build.state.first { (it as? BuildState.Running)?.waitingForUser == true } }
         repeat(2) { build.cancel() }
-        assertEquals(true, build.await<BuildState.Running>().cancelling)
+        // The state on screen follows the run's own on another thread, so it can still be the one from before.
+        withTimeout(20_000) { build.state.first { (it as? BuildState.Running)?.cancelling == true } }
         InstallStatusReceiver.finish(id, InstallResult.Success)
         assertEquals("a build the record must know of", 2, build.end<BuildState.Done>().record.buildNumber)
     }
