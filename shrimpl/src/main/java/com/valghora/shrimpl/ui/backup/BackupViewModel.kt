@@ -480,7 +480,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
     private suspend fun save(app: RestoredApp): WebAppRecord? {
         container.directApps.forget(app.record.appId)
         if (app.needsMigrate) container.recovery.catchUp(app.record)
-        app.needs?.let { container.plugins.needed(it.ref, it.name) }
+        app.away?.let { container.plugins.needed(it.ref, it.name) }
         val at = System.currentTimeMillis()
         var changed = true
         val record = container.store.update(app.record.appId) { now -> known.restored(now, app.settings)?.copy(updatedAt = at) ?: now.also { changed = false } }

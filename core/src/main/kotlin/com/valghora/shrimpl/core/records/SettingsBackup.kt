@@ -192,7 +192,7 @@ object SettingsBackup {
             header.version > VERSION -> Result.TooNew
             else -> try {
                 val content = json.decodeFromString(Content.serializer(), file)
-                if (content.apps == null && content.shrimpl == null) Result.NotABackup else Result.Read(content.apps.orEmpty(), content.shrimpl)
+                if (content.apps == null && content.shrimpl == null) Result.NotABackup else read(content.apps.orEmpty(), content.shrimpl)
             } catch (_: SerializationException) {
                 oneByOne(file)
             }
@@ -205,7 +205,13 @@ object SettingsBackup {
     private fun oneByOne(file: String): Result {
         val texts = JsonParts.of(file, "apps") ?: return Result.NotABackup
         val apps = texts.map { decoded(AppBackup.serializer(), it) ?: decoded(WithoutIcon.serializer(), it)?.app() }
-        return Result.Read(apps.filterNotNull(), unread = apps.count { it == null })
+        return read(apps, shrimpl = null)
+    }
+
+    /** An app whose plugin can't be one, by its package, can't be read either: Shrimpl would name that to the user. */
+    private fun read(apps: List<AppBackup?>, shrimpl: ShrimplBackup?): Result {
+        val read = apps.filter { it?.backend?.isPossible == true }.filterNotNull()
+        return Result.Read(read, shrimpl, unread = apps.size - read.size)
     }
 
     private fun <T> decoded(kind: DeserializationStrategy<T>, text: String): T? = try {

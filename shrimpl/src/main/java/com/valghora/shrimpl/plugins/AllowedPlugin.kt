@@ -153,6 +153,12 @@ internal class AllowedPlugins(context: Context) {
         keep(all().map { if (it.stopped && it.packageName !in there) it.copy(stopped = false, left = true) else it })
     }
 
+    /** Forgets the plugins that aren't allowed any more, or never were, but for those that are [needed]. */
+    @Synchronized
+    fun forgetLeft(needed: Set<String>) {
+        if (all().any { it.left && it.packageName !in needed }) keep(all().filter { !it.left || it.packageName in needed })
+    }
+
     /** The name of the site [appId] for the plugin [packageName], a new one the first time. */
     @Synchronized
     fun siteName(packageName: String, appId: String): String {

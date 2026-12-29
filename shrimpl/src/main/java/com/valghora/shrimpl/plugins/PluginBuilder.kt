@@ -38,6 +38,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -77,6 +78,8 @@ internal class PluginBuilder(
     private val scope: CoroutineScope,
     /** How long Cancel waits for a plugin that doesn't stop. */
     private val patience: Duration = 30.seconds,
+    /** The same while what Android asks can still be answered: nobody can tell whether a plugin only forgot to take its question back. */
+    private val longest: Duration = 10.minutes,
 ) : BuildingBackend {
     private val context = context.applicationContext
     private val packageName = ref.id
@@ -89,8 +92,11 @@ internal class PluginBuilder(
     /** The work the user has cancelled while Android was asked: it stops there, whatever came of it. */
     private val stopping: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    /** The user has taken back what they allowed the plugin: nothing waits for it any more, and nothing it names is opened. */
-    private val over = MutableStateFlow(false)
+    /** The plugin can't be used any more: nothing waits for it then, and nothing it names is opened. */
+    private val over = MutableStateFlow<Over?>(null)
+
+    /** [why] the plugin can't be used, or null when the user has taken back what they allowed it, which cancels its work. */
+    private class Over(val why: Wording?)
 
     /** The plugin's [job], what it has Android ask ([question]), and whether the user has agreed to the install. */
     private data class Underway(val job: String, val question: PendingIntent? = null, val agreed: Boolean = false, val installing: Boolean = false)
@@ -119,7 +125,7 @@ internal class PluginBuilder(
     override fun agreed(workId: String): Flow<Boolean> = underway.map { it[workId]?.agreed == true }.distinctUntilChanged()
 
     override fun showQuestion(workId: String) {
-        if (!over.value) underway.value[workId]?.question?.let(::show)
+        if (over.value == null) underway.value[workId]?.question?.let(::show)
     }
 
     /** Throws an IOException when the plugin doesn't say, which ends the build with that. */
@@ -127,7 +133,7 @@ internal class PluginBuilder(
         val said = try {
             AllowedPlugin.Maker(link.call { it.prepare() })
         } catch (e: PluginException) {
-            throw IOException(whyNotBuilt(e), e)
+            throw IOException(notBuilt(e.sentence(name)), e)
         }
         heard(said)
         if (said.keyUnreadable) throw IOException(context.getString(R.string.plugin_key_unreadable, name))
@@ -159,7 +165,7 @@ internal class PluginBuilder(
             return AppResult.Failed(e.message ?: "Reading or writing failed")
         }
         var removing = removeFirst
-        val result = follow(work.id, jobOf(contents.profile.appId, contents.buildNumber), site, ::whyNotBuilt) { step ->
+        val result = follow(work.id, jobOf(contents.profile.appId, contents.buildNumber), site, ::notBuilt) { step ->
             if (removing && step != SiteStep.WORKING && step != SiteStep.REMOVING && !isInstalled(packageName)) {
                 removing = false
                 observer.removed(i)
@@ -181,32 +187,34 @@ internal class PluginBuilder(
         )
     }
 
-    /** Has the plugin do [site] as its [job], and returns how that ended; null when nobody knows. [why] words a plugin that failed. */
-    private suspend fun follow(workId: String, job: String, site: Site, why: (PluginException) -> String, onStep: suspend (SiteStep) -> Unit): SiteResult? = try {
+    /** Has the plugin do [site] as its [job], and returns how that ended; null when nobody knows. [words] says why the plugin failed. */
+    private suspend fun follow(workId: String, job: String, site: Site, words: (Wording) -> String, onStep: suspend (SiteStep) -> Unit): SiteResult? = try {
         underway.update { it + (workId to Underway(job)) }
         // What is left of an earlier try with the same number has ended, or it couldn't be tried again.
         link.call { it.acknowledge(job) }
-        if (over.value) return SiteResult.Cancelled
+        over.value?.let { return it.result(words) }
         link.call { it.start(job, listOf(site)) }
-        await(workId, job, onStep) ?: SiteResult.Cancelled.takeIf { workId in stopping }
+        await(workId, job, onStep) ?: over.value?.result(words) ?: SiteResult.Cancelled.takeIf { workId in stopping }
     } catch (e: CancellationException) {
         withContext(NonCancellable) { stop(job) }
         throw e
     } catch (e: PluginException) {
         Log.w(TAG, "${packageName}: ${e.message}")
         // Gone or silent, it can have installed the app all the same.
-        if (workId in stopping) SiteResult.Cancelled else SiteResult.Failed(why(e))
+        if (workId in stopping) SiteResult.Cancelled else SiteResult.Failed(words(e.sentence(name)))
     }
 
-    /** Asks how the [job] goes until it has ended, or nobody waits for it any more: it's [over], or Cancel has waited for [patience]. */
+    /** Asks how the [job] goes until it has ended, or nobody waits for it any more: it's [over], or Cancel has waited for [patience] or [longest]. */
     private suspend fun await(workId: String, job: String, onStep: suspend (SiteStep) -> Unit): SiteResult? {
         var before = Underway(job)
         val opened = mutableSetOf<SiteStep>()
         var cancelled: TimeMark? = null
+        // Since when nothing but the plugin itself keeps it from stopping.
+        var idle: TimeMark? = null
         while (true) {
             shown()
             val progress = link.call { it.progress(job) }
-            if (over.value) return null
+            if (over.value != null) return null
             val site = progress.sites.singleOrNull() ?: return null
             val result = site.result
             if (result != null) {
@@ -217,16 +225,19 @@ internal class PluginBuilder(
             val question = progress.questions[site.id]?.takeIf { it.isActivityOf(packageName) }
             val installing = site.step == SiteStep.INSTALLING
             val next = Underway(job, question, agreed = installing && question == null && (before.question != null || before.agreed), installing = installing)
-            // Android's question can still be answered, and then the app is there.
-            if (workId !in stopping || question != null) cancelled = null else if (cancelled == null) cancelled = TimeSource.Monotonic.markNow() + patience
-            if (cancelled?.hasPassedNow() == true) return null
+            if (workId in stopping) {
+                if (cancelled == null) cancelled = TimeSource.Monotonic.markNow() + longest
+                // Android's question can still be answered, and then the app is there.
+                if (question != null) idle = null else if (idle == null) idle = TimeSource.Monotonic.markNow() + patience
+                if (cancelled.hasPassedNow() || idle?.hasPassedNow() == true) return null
+            }
             underway.update { it + (workId to next) }
             onStep(site.step)
             // Android doesn't say what a question opens, so a plugin can put one in the user's way only once for each step (R17.4).
             if (question != null && question != before.question && opened.add(site.step)) show(question)
             before = next
             // Each step shows for a moment at least (R3.4).
-            withTimeoutOrNull(ASK_AGAIN) { over.first { it } }
+            withTimeoutOrNull(ASK_AGAIN) { over.first { it != null } }
         }
     }
 
@@ -271,13 +282,14 @@ internal class PluginBuilder(
         return true
     }
 
-    /** Ends all of its work: the user doesn't allow the plugin any more, or it can't be used now. */
-    suspend fun end() {
+    /** Ends all of its work, and each app that waits says [why] the plugin can't be used now. Without one the user has taken it back, and cancelled it all by that. */
+    suspend fun end(why: Wording? = null) {
+        if (over.value != null) return
         val all = underway.value
         // The connection stays open meanwhile: a new one is refused once the plugin isn't allowed.
         link.use {
-            stopping += all.keys
-            over.value = true
+            if (why == null) stopping += all.keys
+            over.value = Over(why)
             withTimeoutOrNull(STOP) { all.values.forEach { stop(it.job) } }
         }
     }
@@ -287,7 +299,7 @@ internal class PluginBuilder(
         val work = UUID.randomUUID().toString()
         val site = Site(siteName(appId), SiteAction.REMOVE, name = "", address = "", SiteSettings.of("{}"), SiteApp(packageName, version = 0), icon = null, files = emptyMap())
         val result = try {
-            link.use { follow(work, work, site, ::why) {} }
+            link.use { follow(work, work, site, { it(context.resources) }) {} }
         } finally {
             underway.update { it - work }
         }
@@ -332,10 +344,10 @@ internal class PluginBuilder(
 
     private fun show(question: PendingIntent) = question.openFrom(context)
 
-    private fun why(e: PluginException) = e.sentence(name)(context.resources)
+    private fun Over.result(words: (Wording) -> String) = why?.let { SiteResult.Failed(words(it)) } ?: SiteResult.Cancelled
 
     /** For the build sheet, where Try again goes on with what the user chose. */
-    private fun whyNotBuilt(e: PluginException) = context.getString(R.string.build_choices_saved, why(e))
+    private fun notBuilt(why: Wording) = context.getString(R.string.build_choices_saved, why(context.resources))
 
     private companion object {
         const val TAG = "PluginBuilder"

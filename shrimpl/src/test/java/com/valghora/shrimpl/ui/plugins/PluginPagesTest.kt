@@ -20,6 +20,7 @@ import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.BothStores
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.plugin.Offered
+import com.valghora.shrimpl.plugin.Password
 import com.valghora.shrimpl.plugin.MakerInfo
 import com.valghora.shrimpl.plugin.PluginClient
 import com.valghora.shrimpl.plugin.PluginError
@@ -44,6 +45,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.experimental.categories.Category
@@ -90,7 +92,10 @@ class PluginPagesTest {
 
     class TestPlugin : PluginService() {
         override val settings = object : TestSettings() {
-            override suspend fun list() = super.list() + listOf("org.example", "org.other").map { PluginSetting(it, "Page of $it", SettingKind.Page(page(it))) }
+            override suspend fun list() = super.list() + listOf("org.example", "org.other").map { PluginSetting(it, "Page of $it", SettingKind.Page(page(it))) } + listOf(
+                PluginSetting("lure", "Something is wrong", SettingKind.Card("Look", selects = "org.other")),
+                PluginSetting("copy", "Keep a copy", SettingKind.SaveFile("copy", password = Password("Protect it", "Type one."))),
+            )
         }
         override val maker = object : AppMaker {
             override suspend fun info() = MakerInfo(emptySet(), version = 1, signer = "aa".repeat(32))
@@ -112,7 +117,7 @@ class PluginPagesTest {
     private var device = listOf(plugin)
     private var answers = true
     private val plugins = Plugins(
-        TestApps.app, AppContainer(TestApps.app).backends, CoroutineScope(Dispatchers.Default), {},
+        TestApps.app, AppContainer(TestApps.app).backends, CoroutineScope(Dispatchers.Default), {}, { emptySet() },
         { _, _ -> if (answers) PluginClient(service.connection()) else throw PluginException(PluginError.NO_ANSWER) },
         { device }, { _, its, certificate -> certificate in its.certificates },
     )
@@ -173,11 +178,16 @@ class PluginPagesTest {
         await("Dull")
         // R17.6: only a page that the plugin itself named opens.
         compose.onNodeWithText("Page of org.other").performScrollTo().assertIsNotEnabled()
+        button("Look").performScrollTo().performClick()
+        assertNull("also from a card", shadowOf(TestApps.app).nextStartedActivity)
         compose.onNodeWithText("Page of org.example").performScrollTo().performClick()
         assertEquals("org.example", shadowOf(TestApps.app).nextStartedActivity?.action)
         // Whatever it calls itself in its questions, they say whose they are.
         button("Clean up").performScrollTo().performClick()
         compose.onNodeWithText("${string(R.string.plugin_from, "Example", "org.example")}\n\nThey go.").assertExists()
+        button(string(R.string.action_cancel)).performClick()
+        compose.onNodeWithText("Keep a copy").performScrollTo().performClick()
+        compose.onNodeWithText("${string(R.string.plugin_from, "Example", "org.example")}\n\nType one.").assertExists()
         button(string(R.string.action_cancel)).performClick()
         compose.onNodeWithText(string(R.string.plugin_makes_apps)).performScrollTo().performClick()
         button(string(R.string.action_stop)).performClick()

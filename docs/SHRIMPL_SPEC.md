@@ -1020,6 +1020,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     Fix, keeping the settings but not the site data), with Dismiss (or a swipe) and Open settings,
     which opens the APK builder's page (R3.3, R17.9). Dismiss hides it for the apps it covered; another such app shows it again.
   - Only installed apps count for the notice and Fix all.
+  - Where the record doesn't say what the app was signed with, the installed app does.
   - Importing a key beside the list shows at once which apps it signed. Right before an uninstall the builder compares the keys
     again, so Fix never uninstalls an app that can be updated.
 - R11.8 Versions. Shrimpl (`shrimpl.appVersion`) and the template (`shrimpl.templateVersion`) each
@@ -1106,8 +1107,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   - A file comes from anywhere: at most 8 MB are read, anything but a backup says "This file isn't a
     settings backup", a later format "Update Shrimpl to use this file", and each app's
     settings are checked as the edit page checks them. A setting the file doesn't have stays as it
-    is, as does one with a choice this version doesn't know. An app whose settings can't be read, as those of a later version, is left
-    out and counted in the message, "3 apps restored. 1 app in this file couldn't be read", and one whose icon
+    is, as does one with a choice this version doesn't know. An app whose settings can't be read, as those of a later version, or
+    whose plugin has a package that Android would give no app, is left out and counted in the message, "3 apps restored. 1 app in this file couldn't be read", and one whose icon
     can't comes back without it.
   - One file picker opens at a time. With no app to pick files with, a message says "No app can
     pick files".
@@ -1127,7 +1128,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
       in a window of Shrimpl's (R16), and come under "Change to web apps", after those that wait, with a text that says so. An app of something else that
       this Shrimpl doesn't know is left out: "Update Shrimpl to restore Figma." No shortcut is asked for (R16.8), as there may be many; the app's menu has Add shortcut.
     - An installed app that isn't in My Apps, as after Shrimpl's data was cleared, is read from its APK first (R11.6) and is on this device like any
-      other. An app that is being made right now (R11.2) is left out, as are web apps where none opens (R16.4), which the message says.
+      other, also while the plugin that made it can't be used: unless a builder here has its key, it belongs to the plugin the file names, and it is updated like
+      any other once that is allowed. An app that is being made right now (R11.2) is left out, as are web apps where none opens (R16.4), which the message says.
     - An app that would open another site than now, by host and port, says which in a second line: "New address: figma.example.com", also when
       it is in My Apps and not installed. Any other app that isn't on this device has the site it opens there, "linear.app". On its
       own page, with no list, the next step says "Figma will open figma.example.com instead of www.figma.com."
@@ -1566,18 +1568,23 @@ A plugin is an app of its own that does something for Shrimpl, such as making an
   - Each ability answers for itself, so a plugin can have any of them alone, and one it gets with an update needs the user's permission (R17.7). Shrimpl
     never asks for something of a later version of an ability than the plugin names.
   - Abilities: `make-apps`.
-  - Why a plugin's manifest can't be used is in the log, and a plugin's own tests fail with it.
+  - Why a plugin's manifest can't be used is in the log, and a plugin's own tests fail with it. That is so for a value in the XML that isn't a number,
+    or isn't true or false, too, and in the tests for an ability that the library doesn't know.
 - R17.3 With `make-apps` a plugin makes an app on the device for a site, brings it in line with changed settings, and removes it. It says which settings it
   follows, whether a site can be on the local network, whether Android asks about each, and which version makes them. A result without a version has that one.
   - A site comes with a name made up for it and this plugin, its name, address, icon, and settings, each by a name that keeps its meaning,
     and with the package, the version code and the files the app has to have.
+  - The app needs an activity that the launcher shows, as Shrimpl opens it by that, and one with the action `com.valghora.shrimpl.action.WEB_APP`
+    (docs/TEMPLATE_SPEC.md T4.6), without which Google Play's build doesn't see it (R12.8). The library can check an app that a plugin made for all of this
+    in the plugin's tests (`PluginTester.checkApp`).
+  - Before a plugin removes an app to make it again it looks whether Android lets it install apps, as nothing would be left of the app otherwise (R11.7).
   - Before the first of some work it is asked to get ready, such as to make its key, and says which one it signs with.
   - One key signs all apps of a plugin. An app with another certificate than the plugin named ends its build with an error, as Shrimpl would offer Fix
     for it for ever. A key that can't be read is said to be there, so that no app needs Fix for it.
   - An older side ignores a setting, step or field that it doesn't know. A result it doesn't know counts as interrupted.
 - R17.4 Work has a name that Shrimpl chooses, so asking twice starts it once. Shrimpl asks how it goes; the plugin never calls Shrimpl.
   - The plugin writes down how each site's work ended and keeps it until Shrimpl says that it has heard of it. Work that was cut short
-    because the plugin's process ended says so, and isn't taken up again by itself.
+    because the plugin's process ended says so, and isn't taken up again by itself. An error in the plugin's code ends only the work, as failed.
   - What Android asks for a site is an activity that the plugin names and Shrimpl opens, since only the app the user sees may open one. Android tells
     which app named it, not what it opens, so each step of the work opens one by itself, and any other waits for the user (R6.5).
   - The plugin learns which Shrimpl gave it the work, by its package as Android names it, since both versions can be on the device. Each sees and ends
@@ -1601,6 +1608,8 @@ A plugin is an app of its own that does something for Shrimpl, such as making an
 - R17.7 Shrimpl calls no plugin before the user has allowed it. What is allowed is the plugin with the certificate it had then, for the abilities it
   asked for then. One that had no time to answer before Shrimpl's process ended is asked again at the next start.
   - Another app under its name isn't the plugin, and isn't called: Shrimpl looks before and after it connects. One that wants to do more isn't used either, until the user allows that too.
+  - One that can't be used any more, as after an update that wants more or needs a newer Shrimpl, gets no more work: what it has ends, and each app that is
+    left says why.
   - The question says what the plugin can do and what it gets, its package, the start and end of its certificate's fingerprint, and which app installed
     it, as far as Android tells: the name of an app that came with the device, or the name and the package of any other. For one that was allowed before, it says what is new.
   - When the user takes it back, its work ends and the names of its sites are forgotten. Shrimpl waits for nothing of it any more and opens nothing it
@@ -1614,6 +1623,8 @@ A plugin is an app of its own that does something for Shrimpl, such as making an
   - A build that outlives Shrimpl's process is found again under the app's ID and its number (R11.13).
   - A plugin that Android doesn't let install apps ends the build with a text that says so: the setting is the plugin's, not Shrimpl's (R6.3). Fix looks
     for that before it uninstalls anything (R11.7).
+  - Cancel waits for a plugin that doesn't stop for half a minute, and for ten minutes while Android's question is open, which can still be answered. Then the
+    device says what became of the app.
   - After a change on the plugin's page Shrimpl asks it again what it can do, so that a key imported there counts at once.
 - R17.9 Plugins has a page of its own, which opens from an icon in the top bar of Settings, before Backup or restore. The icon has a dot while a plugin
   needs the user's permission, and its name says how many do ("Plugins, 1 needs your permission").
@@ -1646,7 +1657,8 @@ A plugin is an app of its own that does something for Shrimpl, such as making an
   - General in the app's settings (R2.3) says that settings that need a rebuild wait, above the cards of R3.3. There the app keeps its card, "Native app",
     "Made by <plugin>", which no other app is offered. Changing it to a web app says that the user has to uninstall it first, and opens App info.
   - What needs a build waits as after a restore (R11.12), its icon too, and the app is Rebuild ready once the plugin is back.
-  - Shrimpl keeps the name of a plugin that was allowed once, or that restored apps need (R11.12), for these texts.
+  - Shrimpl keeps the name of a plugin that was allowed once, or that restored apps need (R11.12), for these texts, for as long as an app in the list is
+    that plugin's.
   - An app whose plugin, or whose builder, isn't there goes over to the one that has taken its place: the plugin with that package, once the user has allowed it with
     another key, or a builder that signs with the key the app was signed with. It is Fix required (R11.7) if that has another key. A certificate can be
     read from any app, so a plugin that only names it doesn't count until an app it made has it.

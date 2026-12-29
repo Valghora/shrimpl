@@ -1,6 +1,8 @@
 package com.valghora.shrimpl.ui.backup
 
 import android.content.pm.ShortcutManager
+import android.content.pm.Signature
+import android.content.pm.SigningInfo
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -12,7 +14,10 @@ import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.backend.Away
+import com.valghora.shrimpl.backend.BackendKey
 import com.valghora.shrimpl.backend.BuildingBackend
+import com.valghora.shrimpl.backend.SigningKeyCheck
+import com.valghora.shrimpl.backend.Wording
 import com.valghora.shrimpl.core.records.AppBackup
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
@@ -22,6 +27,7 @@ import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.SettingsBackup
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.common.Tone
+import com.valghora.shrimpl.ui.home.signedWithOtherKey
 import com.valghora.shrimpl.ui.sign
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -31,6 +37,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -236,6 +243,33 @@ class BackupViewModelTest {
         assertEquals(other, record("mail").backend)
     }
 
+    /** An app that its plugin made and that is still installed is that app, with its sign-ins, whether the plugin is allowed before the restore or after. */
+    @Test
+    fun anInstalledAppOfAPluginIsntNew() {
+        val ref = BackendRef("plugin", "org.example", packageName = "org.example", certificate = "aa")
+        TestApps.installApk(TestApps.example.profile.copy(name = "Chat", appId = "chat"), number = 7, signer = signedBy(1, 2, 3))
+        val signer = requireNotNull(app.container.recovery.recover("chat")).record.signerFingerprint
+        val other = ref.copy(id = "org.other", packageName = "org.other")
+        for ((order, before) in listOf("allowed first" to listOf(ref), "allowed later" to emptyList(), "another one is allowed" to listOf(other))) {
+            app.container.backends.plug(before.map { Plugged(it, signer.takeIf { _ -> it == ref } ?: "CC") })
+            val chat = newApp("chat", ref).copy(pluginName = "Builder")
+            assertEquals(order, listOf(false), openRestore(chat).map { it.isNew })
+            import()
+            if (before.isEmpty()) assertEquals(order, "Builder", app.container.backends.of(record("chat")).away?.name)
+            app.container.backends.plug(listOf(Plugged(ref, signer)))
+            runBlocking { app.container.recovery.adopt() }
+            assertEquals(order, Triple(ref, 7, signer), record("chat").let { Triple(it.backend, it.buildNumber, it.signerFingerprint) })
+            assertTrue("$order: its key is the plugin's", record("chat").trusted(signer))
+            assertFalse("$order: Fix would remove its sign-ins", signedWithOtherKey(record("chat"), app.container.backends.keys()[ref], installed = signer))
+            model.messages.current?.let(model.messages::dismiss)
+            runBlocking { app.container.store.delete("chat") }
+        }
+        val unknown = TestApps.example.copy(signerFingerprint = "")
+        assertEquals("what is installed counts where the record says nothing", false to true, SigningKeyCheck.Read(signer).let { signedWithOtherKey(unknown, it, signer) to signedWithOtherKey(unknown, it, "CC") })
+    }
+
+    private fun signedBy(vararg certificate: Byte) = SigningInfo().also { shadowOf(it).setSignatures(arrayOf(Signature(certificate))) }
+
     /** R12.8: a plugin that makes apps takes those of the APK builder that this Shrimpl doesn't have, which would be web apps without it. */
     @Test
     fun aPluginTakesTheAppsOfTheMissingBuilder() {
@@ -258,8 +292,14 @@ class BackupViewModelTest {
     }
 
     /** A builder that is there, as a plugin that the user has allowed. */
-    private inner class Plugged(override val ref: BackendRef) : BuildingBackend by app.container.backends.builder(ref) {
+    private inner class Plugged(override val ref: BackendRef, signer: String? = null) : BuildingBackend by app.container.backends.builder(ref) {
         override val away: Away? = null
+        override val key = object : BackendKey {
+            override val isCopied = true
+            override val keptBy: Wording = { "Builder" }
+
+            override fun fingerprint() = signer
+        }
     }
 
     /** R16.4: what this device can't open isn't added, and the message says why. */

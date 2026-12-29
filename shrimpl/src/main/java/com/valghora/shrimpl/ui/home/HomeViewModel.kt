@@ -169,7 +169,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      * is left out, since any build installs fresh with the current key.
      */
     private fun otherKey(records: List<WebAppRecord>, installed: Map<String, InstalledApp>, keys: Map<BackendRef, SigningKeyCheck>): Set<String> =
-        records.filter { it.packageName in installed && signedWithOtherKey(it, keys[it.backend]) }.mapTo(mutableSetOf()) { it.appId }
+        records.filter { it.packageName in installed && signedWithOtherKey(it, keys[it.backend], installed.getValue(it.packageName).signer) }.mapTo(mutableSetOf()) { it.appId }
 
     /**
      * The [installed] apps that another Shrimpl built (R11.14), those of [shrimpls] still on the device. What Android says of their signer
@@ -185,7 +185,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         val its = app.otherShrimpl?.record
         OtherShrimplsApp(
             record,
-            otherKey = signedWithOtherKey(record.copy(signerFingerprint = app.signer), keys[record.backend]),
+            otherKey = signedWithOtherKey(record.copy(signerFingerprint = app.signer), keys[record.backend], app.signer),
             changed = record.updatedAt > app.lastUpdated,
             site = siteOf((its?.let(record::caughtUp) ?: record).wanted.startUrl),
             readable = its != null,
@@ -380,7 +380,8 @@ private const val TAG = "Shrimpl"
 
 /**
  * [record] was last signed with a key other than [current], its backend's (R11.7), which isn't known while that key isn't
- * read; R13: an app tagged cert behaves as if it were. Whether it is installed is the caller's to check.
+ * read. Where the record doesn't say, the certificate of the [installed] copy counts, as Fix removes that one with all of
+ * its data. R13: an app tagged cert behaves as if it were. Whether it is installed is the caller's to check.
  */
-fun signedWithOtherKey(record: WebAppRecord, current: SigningKeyCheck?): Boolean =
-    current is SigningKeyCheck.Read && record.signerFingerprint != current.fingerprint || TestTag.CERT in TestMode.tags(record.profile.name)
+fun signedWithOtherKey(record: WebAppRecord, current: SigningKeyCheck?, installed: String): Boolean =
+    current is SigningKeyCheck.Read && record.signerFingerprint.ifEmpty { installed } != current.fingerprint || TestTag.CERT in TestMode.tags(record.profile.name)

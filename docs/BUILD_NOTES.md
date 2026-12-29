@@ -66,6 +66,9 @@ verification metadata ("Dependency verification").
   it to `Valghora/shrimpl` ("This repository moved" on every push is expected).
 - **Library sources.** The Maven sources jars of some AndroidX KMP libraries lack `androidMain`;
   inspect the AAR's `classes.jar` with `javap` instead.
+- **2026-12-29** Android tells no intent filters of an app that isn't installed. `getPackageArchiveInfo` and then `getResourcesForApplication`, with the
+  APK as `sourceDir` and `publicSourceDir`, open its binary manifest (`openXmlResourceParser` with each cookie, as Android's own files have one too), on a
+  device and in Robolectric. For an APK with the test's own package Robolectric answers with the test's resources instead.
 
 ## Platform findings
 

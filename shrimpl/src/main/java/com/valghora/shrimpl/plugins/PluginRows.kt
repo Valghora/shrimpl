@@ -92,6 +92,8 @@ internal fun PluginException.sentence(name: String): Wording = {
             PluginError.NO_ANSWER -> R.string.plugin_no_answer
             PluginError.STOPPED -> R.string.plugin_ended
             PluginError.GONE -> R.string.plugin_gone
+            PluginError.NOT_ALLOWED -> R.string.plugin_not_allowed
+            PluginError.TOO_NEW -> R.string.plugin_needs_newer
             else -> R.string.plugin_failed
         },
         name,

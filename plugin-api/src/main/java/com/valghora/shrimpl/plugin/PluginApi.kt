@@ -13,6 +13,12 @@ object PluginApi {
     /** The service's `<meta-data>` that names its description, an XML resource ([PluginManifest]). */
     const val META_DATA = "com.valghora.shrimpl.plugin"
 
+    /**
+     * The intent action that marks an app as a site's (docs/SHRIMPL_SPEC.md R17.3): an activity of each app a plugin makes has an intent filter with it,
+     * and no category. The Shrimpl from Google Play sees only apps that have it. Nothing starts it.
+     */
+    const val WEB_APP = "com.valghora.shrimpl.action.WEB_APP"
+
     /** The most sites one piece of work can have. */
     const val MAX_SITES = 1_000
 
@@ -51,6 +57,8 @@ enum class PluginError(val code: String, val sentence: String) {
     STOPPED("stopped", "The plugin's process ended."),
     /** There is no such plugin on the device. */
     GONE("gone", "The plugin is gone."),
+    /** The user hasn't allowed it, or not all that it asks for by now. */
+    NOT_ALLOWED("not-allowed", "The plugin isn't allowed."),
     ;
 
     companion object {

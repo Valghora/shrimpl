@@ -65,7 +65,11 @@ class PluginServiceTest {
             )
 
             override suspend fun set(key: String, value: String) = if (value == "bad") SettingResult.Failed("No") else SettingResult.Done().also { saved = key to value }
-            override suspend fun press(key: String) = if (key == "yes") SettingResult.Nothing("Nothing to do") else error("broken")
+            override suspend fun press(key: String) = when (key) {
+                "yes" -> SettingResult.Nothing("Nothing to do")
+                "todo" -> TODO()
+                else -> error("broken")
+            }
             override suspend fun save(key: String, file: OutputStream, password: CharArray?) =
                 SettingResult.Done("Saved", toDo = true).also { file.write("$key ${password?.concatToString()}".toByteArray()) }
             override suspend fun open(key: String, file: InputStream, password: CharArray?) =
@@ -295,6 +299,9 @@ class PluginServiceTest {
             "options" to why(note.copy(kind = SettingKind.Choice("x", listOf("a" to "A")))),
             "selects" to why(note, note.copy(key = "c", kind = SettingKind.Card("Go", "n"))),
             "needs both" to why(note.copy(kind = SettingKind.Card("Go"))),
+            "no activity" to why(note.copy(kind = SettingKind.Page(PendingIntent.getService(app, 1, Intent("page").setPackage(app.packageName), PendingIntent.FLAG_IMMUTABLE)))),
+            "needs a title" to why(note.copy(kind = SettingKind.Button("Go", Question("", "Text", "Go")))),
+            "password needs a title" to why(note.copy(kind = SettingKind.OpenFile(password = Password(" ", "Text")))),
         )
         cases.forEach { (what, said) -> assertTrue("$what: $said", what in said) }
     }
@@ -314,6 +321,16 @@ class PluginServiceTest {
         listOf("AA:BB", SIGNER.uppercase(), "", "aa").forEach { signer ->
             assertThrows(signer, IllegalArgumentException::class.java) { MakerInfo(emptySet(), version = 1, signer = signer) }
         }
+    }
+
+    /** What code that is still to be written throws is an Error and no Exception, as is a lack of memory. */
+    @Test
+    fun anErrorFailsAsWell() = runBlocking {
+        work = { TODO() }
+        shrimpl.start("w-1", listOf(site("one")))
+        val end = results(over("w-1"))["one"]
+        assertTrue("$end", (end as? SiteResult.Failed)?.why.orEmpty().contains("NotImplementedError"))
+        fails(PluginError.FAILED) { shrimpl.press("todo") }
     }
 
     /** With full storage the end of the work still arrives, and doesn't end the plugin's process. */

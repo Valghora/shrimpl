@@ -157,8 +157,8 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
                 return@launch
             }
             val (found, otherKey) = withContext(Dispatchers.IO) {
-                val found = container.isInstalled(record.packageName)
-                found to (found && signedWithOtherKey(record, container.backends.of(record).key?.check()))
+                val build = container.installedBuild(record.packageName)
+                (build != null) to (build != null && signedWithOtherKey(record, container.backends.of(record).key?.check(), build.signer))
             }
             otherShrimpls = withContext(Dispatchers.IO) { container.isOtherShrimpls(record) }
             _installed.value = found

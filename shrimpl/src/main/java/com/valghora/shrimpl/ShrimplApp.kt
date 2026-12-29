@@ -91,7 +91,7 @@ class AppContainer(context: Context) {
     val backends = Backends(listOfNotNull(parts.builder, siteWindowBackend), { it.getString(R.string.app_unknown) }, parts.replaced) { why ->
         why?.invoke(appContext.resources) ?: appContext.getString(R.string.backend_missing)
     }
-    val plugins = Plugins(appContext, backends, scope, onNewKey = ::keyWasReplaced)
+    val plugins = Plugins(appContext, backends, scope, onNewKey = ::keyWasReplaced, inUse = { store.records.value.mapNotNullTo(mutableSetOf()) { it.backend.plugin } })
 
     /** The plugins that are part of this Shrimpl (R17.9). */
     val includedPlugins: List<IncludedPlugin> = parts.included

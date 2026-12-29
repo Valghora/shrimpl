@@ -296,6 +296,7 @@ private fun checkRows(list: List<PluginSetting>) {
         check(row.title.isNotBlank(), "has no title")
         when (val kind = row.kind) {
             is SettingKind.Choice -> check(kind.options.any { it.first == kind.value }, "has the value \"${kind.value}\", which isn't one of its options")
+            is SettingKind.Page -> check(kind.opens.isActivity, "opens something that is no activity")
             is SettingKind.Card -> {
                 check((kind.label == null) == (kind.selects == null), "needs both a label and what it selects, or neither")
                 val selected = list.firstOrNull { it.key == kind.selects }?.kind
@@ -340,11 +341,17 @@ private fun setting(row: JSONObject, intents: Map<String, PendingIntent>): Plugi
     return PluginSetting(key, shown(row.getString("title")), kind, row.text("detail")?.let(::shown), section, row.optBoolean("enabled", true))
 }
 
-private fun Question.json() = json("title" to title, "text" to text, "action" to action)
+private fun Question.json(): JSONObject {
+    require(title.isNotBlank() && action.isNotBlank()) { "A question needs a title and an action: $this" }
+    return json("title" to title, "text" to text, "action" to action)
+}
 
 private fun question(json: JSONObject) = Question(shown(json.getString("title")), shownParagraphs(json.getString("text")), shown(json.getString("action")))
 
-private fun Password.json() = json("title" to title, "text" to text, "atLeast" to atLeast, "action" to action)
+private fun Password.json(): JSONObject {
+    require(title.isNotBlank()) { "A question for a password needs a title: $this" }
+    return json("title" to title, "text" to text, "atLeast" to atLeast, "action" to action)
+}
 
 private fun password(json: JSONObject) = Password(
     shown(json.getString("title")), shownParagraphs(json.getString("text")), json.optInt("atLeast", 1).coerceIn(1, MAX_PASSWORD), json.text("action")?.let(::shown),

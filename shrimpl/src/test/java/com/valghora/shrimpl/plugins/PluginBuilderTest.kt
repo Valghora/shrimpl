@@ -48,6 +48,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -120,11 +121,11 @@ class PluginBuilderTest {
         }
     }
 
-    private fun builder(packageName: String = app.packageName, patience: Duration = 30.seconds, signer: String? = null, proven: Boolean = false): PluginBuilder {
+    private fun builder(packageName: String = app.packageName, patience: Duration = 30.seconds, longest: Duration = 10.minutes, signer: String? = null, proven: Boolean = false): PluginBuilder {
         val maker = AllowedPlugin.Maker(setOf("camera"), version = 7, signer = signer, keyCopied = true, keyUnreadable = false, localNetwork = false, asks = true)
         val link = PluginLink { connections.incrementAndGet().let { PluginClient(connection()) } }
         val its = AllowedPlugin(packageName, "cc", "Builder", askedAt = 0, setOf("make-apps"), maker, provenSigner = signer.takeIf { proven })
-        return PluginBuilder(app, its.ref, { said.lastOrNull()?.let { its.copy(maker = it) } ?: its }, link, { "site-$it" }, said::add, proved::add, {}, scope, patience)
+        return PluginBuilder(app, its.ref, { said.lastOrNull()?.let { its.copy(maker = it) } ?: its }, link, { "site-$it" }, said::add, proved::add, {}, scope, patience, longest)
     }
 
     private val plugin = builder()
@@ -461,7 +462,7 @@ class PluginBuilderTest {
         assertNull(shadowOf(app).nextStartedActivity)
     }
 
-    /** Cancel waits for a plugin that doesn't stop for a while only, but for as long as Android's question can still be answered. */
+    /** Cancel waits for a plugin that doesn't stop for a while only, and longer while Android's question can still be answered, but not for ever. */
     @Test
     fun cancelDoesntWaitForeverForAPlugin() {
         val answered = CompletableDeferred<Unit>()
@@ -486,6 +487,23 @@ class PluginBuilderTest {
             withTimeout(3.seconds) { running.await() }
         }
         assertEquals(AppResult.Cancelled, heard.end)
+
+        work = { job ->
+            withContext(NonCancellable) {
+                job.step(job.sites[0], SiteStep.INSTALLING)
+                job.ask(job.sites[0], question(service))
+                release.await()
+            }
+        }
+        val waits = builder(longest = 600.milliseconds)
+        val left = Heard(number = 6)
+        soon {
+            val running = async(Dispatchers.Default) { waits.run(BackendWork("again", listOf(BackendWork.App(record.packageName, false))), left) }
+            waits.asking("again").first { it }
+            assertTrue(waits.cancel("again"))
+            withTimeout(5.seconds) { running.await() }
+        }
+        assertEquals("it never took its question back", AppResult.Cancelled, left.end)
     }
 
     @Test

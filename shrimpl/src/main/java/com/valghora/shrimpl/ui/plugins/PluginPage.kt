@@ -223,7 +223,7 @@ private fun PluginRow(row: PluginSetting, model: PluginPageViewModel, files: Fil
         }
         is SettingKind.SaveFile, is SettingKind.OpenFile -> NavigationItem(row.title, { select(row, model, files, context, packageName) }, summary = row.detail, enabled = row.enabled)
         is SettingKind.Page -> {
-            // One of its own pages, or none: Shrimpl says whose it is, so it has to be.
+            // One that this plugin named, or none. Android doesn't tell whether the page is its own.
             val opens = kind.of(packageName)
             SettingsItem(
                 row.title, summary = row.detail ?: stringResource(R.string.plugin_opens_page, name), enabled = row.enabled && opens != null,
