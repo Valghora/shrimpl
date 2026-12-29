@@ -199,10 +199,10 @@ object AdBlocker {
             .replace("\$SITES", siteJson.toString())
     }
 
-    /** The largest list copied from Shrimpl, the most Shrimpl stores itself (R15.2). */
-    /** Longer than the filter takes on a slow device, so that a page never seems stuck. */
+    /** Longer than the filter usually takes, and short enough that a page never seems stuck. */
     private const val MOST_WAIT_MS = 5_000L
 
+    /** The largest list copied from Shrimpl, the most Shrimpl stores itself (R15.2). */
     private const val MAX_LIST_BYTES = 20L * 1024 * 1024
 
     private const val HIDING_SCRIPT = """

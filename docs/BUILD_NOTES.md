@@ -173,7 +173,7 @@ verification metadata ("Dependency verification").
 - **A regular expression per line is slow at a cold start** (2026-12-29): a web app reads about 140,000 filter list lines
   before its first page may load the rest (T6.19). On the CI emulator that took about 14 s in the debug build, and 2.9 s once
   the tests nearly every line goes through read characters instead (`core/src/main/kotlin/com/valghora/shrimpl/core/adblock/LineShapes.kt`).
-  Real devices weren't measured; the log line "Ad blocking: ... rules ... in ... ms" gives the time.
+  An emulator busy with other things once took 10.5 s, so that its first page had its ads. Real devices weren't measured; the log line "Ad blocking: ... rules ... in ... ms" gives the time.
 
 ## Compose stability
 
