@@ -57,9 +57,9 @@ class PluginServiceTest {
                 PluginSetting("s", "Switch", SettingKind.Switch(on = true), detail = "Line\none", section = section),
                 PluginSetting("c", "Choice", SettingKind.Choice("b", listOf("a" to "A", "b" to "B")), section = section, enabled = false),
                 PluginSetting("n", "Note", SettingKind.Note(copy = "whole", copyLabel = "Copy all")),
-                PluginSetting("b", "Button", SettingKind.Button("Clear", Question("Clear it?", "It goes", "Clear"))),
+                PluginSetting("b", "Button", SettingKind.Button("Clear", Question("Clear it?", "It goes\n\nFor good", "Clear"))),
                 PluginSetting("w", "Export", SettingKind.SaveFile("key.p12", "application/x-pkcs12", Password("Password", "Type it", 8))),
-                PluginSetting("r", "Import", SettingKind.OpenFile(listOf("text/plain"), Password("Password", "Type it"))),
+                PluginSetting("r", "Import", SettingKind.OpenFile(listOf("text/plain"), Password("Password", "Type it", action = "Import"))),
                 PluginSetting("i", "No copy", SettingKind.Card("Export", "w")),
                 PluginSetting("p", "Page", SettingKind.Page(question(this@TestPlugin))),
             )

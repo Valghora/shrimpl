@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -65,6 +66,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.util.lerp
@@ -195,7 +197,8 @@ private val LAST_SHAPE = itemShape(top = false, bottom = true)
  * One item: [title], an optional [summary] (and an error or hint below it), and [trailing] at the end.
  * Clickable when [onClick] is set; dimmed when not [enabled]. [summaryColor] colors the summary, for a
  * status (R14.3). [container]: the item's own color, one tone over what it sits on (the design
- * standard, color.md, "Surfaces"). Its height eases when it is greyed out or no longer is ([easesAsEnabled]).
+ * standard, color.md, "Surfaces"). Its height eases when it is greyed out or no longer is ([easesAsEnabled]). [button]: a [StatusButton] at the
+ * end in place of [trailing], or in a line of its own under the text when it takes more than half the item's width (docs/DESIGN.md).
  */
 @Composable
 fun SettingsItem(
@@ -214,6 +217,7 @@ fun SettingsItem(
     container: Color = MaterialTheme.colorScheme.surfaceContainer,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    button: (@Composable () -> Unit)? = null,
 ) {
     val wrapLine = LocalWrapLine.current
     val key = remember { Any() }
@@ -253,21 +257,25 @@ fun SettingsItem(
                 placeable.place(0, 0)
             }
         }
-        Column(textColumn, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-            summary?.takeIf(String::isNotEmpty)?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = summaryColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            when {
-                error != null -> Text(error, style = MaterialTheme.typography.bodyMedium, color = errorColor)
-                hint != null -> Text(
-                    stringResource(R.string.hint_discovered, hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.tertiary,
-                )
+        val texts = @Composable { modifier: Modifier ->
+            Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                summary?.takeIf(String::isNotEmpty)?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = summaryColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                when {
+                    error != null -> Text(error, style = MaterialTheme.typography.bodyMedium, color = errorColor)
+                    hint != null -> Text(
+                        stringResource(R.string.hint_discovered, hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                }
             }
         }
+        if (button != null) return@Row TextAndButton(texts, button, wrapLine, key)
+        texts(textColumn)
         trailing?.let {
             Box(
                 Modifier.onSizeChanged { size ->
@@ -278,6 +286,32 @@ fun SettingsItem(
         }
     }
 }
+
+/**
+ * An item's [texts] and the [button] after them, beside them or under them ([SettingsItem]). A button beside the text counts for where the texts of the
+ * section wrap.
+ */
+@Composable
+private fun RowScope.TextAndButton(texts: @Composable (Modifier) -> Unit, button: @Composable () -> Unit, wrapLine: WrapLine?, key: Any) {
+    var beside by remember { mutableIntStateOf(0) }
+    Layout(contents = listOf({ texts(Modifier) }, button), modifier = Modifier.weight(1f)) { (text, buttons), constraints ->
+        val width = constraints.maxWidth
+        val end = buttons.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val under = end.width > width / 2
+        beside = if (under) 0 else end.width
+        val room = if (under) 0 else maxOf(wrapLine?.widest ?: 0, end.width) + TEXT_GAP.roundToPx()
+        val start = text.first().measure(Constraints(maxWidth = (width - room).coerceAtLeast(0)))
+        val height = if (under) start.height + BUTTON_UNDER.roundToPx() + end.height else maxOf(start.height, end.height)
+        layout(width, height) {
+            start.placeRelative(0, if (under) 0 else (height - start.height) / 2)
+            end.placeRelative(width - end.width, if (under) height - end.height else (height - end.height) / 2)
+        }
+    }
+    if (wrapLine != null) LaunchedEffect(wrapLine, beside) { wrapLine.report(key, beside) }
+}
+
+/** Between an item's text and a button that is under it. */
+private val BUTTON_UNDER = 12.dp
 
 /**
  * Eases an item from the height it has to its new one as [enabled] turns (docs/SHRIMPL_SPEC.md R3.3), since a greyed-out
@@ -405,6 +439,7 @@ fun NavigationItem(
     title: String,
     onClick: () -> Unit,
     summary: String? = null,
+    detail: String? = null,
     error: String? = null,
     enabled: Boolean = true,
     @DrawableRes icon: Int? = null,
@@ -412,6 +447,7 @@ fun NavigationItem(
     SettingsItem(
         title = title,
         summary = summary,
+        detail = detail,
         error = error,
         enabled = enabled,
         onClick = onClick,

@@ -252,7 +252,11 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     /** What the button of [record], an app of the plugin of [away], says when that isn't on the device. */
     fun sayAway(record: WebAppRecord, away: Away) =
-        messages.show(AppMessage(Tone.INFO) { it.getString(R.string.plugin_gone_app, away.name, record.profile.name) })
+        messages.show(
+            AppMessage(Tone.INFO) {
+                it.getString(if (record.packageName in apps.value.installed) R.string.plugin_gone_app else R.string.plugin_gone_install, away.name, record.profile.name)
+            },
+        )
 
     /** The apps the notice of another Shrimpl's apps was dismissed for (R11.14). */
     val migrateNoticeDismissed: StateFlow<Set<String>> = container.settings.migrateNoticeDismissed

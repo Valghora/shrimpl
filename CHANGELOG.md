@@ -21,6 +21,7 @@
 - Try again after Shrimpl closed during a build, with nothing you chose lost. <!-- standard -->
 - Turn on Pre-release builds in Settings to have update checks include them. <!-- standard -->
 - See in My Apps which apps wait for a plugin that is missing or not allowed.
+- Restored apps that a plugin made wait for that plugin and say how to get it.
 - Allow plugins, separate apps that do something for Shrimpl, with the new Plugins button at the top of Settings.
 - Press Ctrl+F to search an app's settings on its edit page and Ctrl+S to save them.
 - Press Enter in a dialog to select Okay.

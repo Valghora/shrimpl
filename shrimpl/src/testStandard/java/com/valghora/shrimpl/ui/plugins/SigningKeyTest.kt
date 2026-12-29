@@ -63,7 +63,7 @@ class SigningKeyTest {
 
     /** The page in another process, which reads the key again. */
     private fun nextPage() = PluginPageViewModel(
-        "apk-builder", IncludedRows(app, KeySettings(app, SigningKeyStore(app), hasApps = { false }, hasCopy = null, onCopied = {}, onReplaced = {})), { "APK builder" }, messages,
+        "apk-builder", IncludedRows(app, KeySettings(app, SigningKeyStore(app), hasApps = { false }, hasCopy = { true }, onCopied = {}, onReplaced = {})), { "APK builder" }, messages,
     )
 
     private fun reads(bytes: ByteArray) = shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(bytes) }
@@ -109,6 +109,14 @@ class SigningKeyTest {
         await("another key") { home.apps.value.states["example"] == AppState.FIX }
         model.open(KeySettings.IMPORT, file, password())
         await("the question") { model.asking.value != null }
+        val asked = { requireNotNull(model.asking.value).question.text }
+        assertEquals(string(R.string.restore_replace_text), asked())
+        // Another key without a copy would be lost, and the question says so.
+        model.answer(yes = false)
+        app.container.settings.setKeyBackedUp(false)
+        model.open(KeySettings.IMPORT, file, password())
+        await("the question") { model.asking.value != null }
+        assertEquals("${string(R.string.restore_replace_text)}\n\n${string(R.string.restore_replace_no_copy)}", asked())
         said { answer(yes = true) }
         await("its own key") { home.apps.value.states["example"] == AppState.UPDATE }
     }

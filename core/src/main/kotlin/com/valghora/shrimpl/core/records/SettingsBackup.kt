@@ -30,6 +30,8 @@ data class AppBackup(
     val icon: IconBackup? = null,
     /** What made the app (R4.6). A file names none for one that the APK builder installed, as those from before there was a choice. */
     val backend: BackendRef = BackendRef.APK_BUILDER,
+    /** The name of the plugin that [backend] is, for a device that doesn't have it; anything can stand here. */
+    val pluginName: String? = null,
     /** What plugins keep about the app ([WebAppRecord.plugins]). */
     val plugins: Map<String, String> = emptyMap(),
 ) {
@@ -123,9 +125,10 @@ object SettingsBackup {
         val live: LiveChanges = LiveChanges(),
         val rebuild: RebuildChanges = RebuildChanges(),
         val backend: BackendRef = BackendRef.APK_BUILDER,
+        val pluginName: String? = null,
         val plugins: Map<String, String> = emptyMap(),
     ) {
-        fun app() = AppBackup(appId, live, rebuild, backend = backend, plugins = plugins)
+        fun app() = AppBackup(appId, live, rebuild, backend = backend, pluginName = pluginName, plugins = plugins)
     }
 
     private val json = Json {

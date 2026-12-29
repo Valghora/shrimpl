@@ -175,12 +175,26 @@ class PluginPagesTest {
         compose.onNodeWithText("Page of org.other").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Page of org.example").performScrollTo().performClick()
         assertEquals("org.example", shadowOf(TestApps.app).nextStartedActivity?.action)
+        // Whatever it calls itself in its questions, they say whose they are.
+        button("Clean up").performScrollTo().performClick()
+        compose.onNodeWithText("${string(R.string.plugin_from, "Example", "org.example")}\n\nThey go.").assertExists()
+        button(string(R.string.action_cancel)).performClick()
         compose.onNodeWithText(string(R.string.plugin_makes_apps)).performScrollTo().performClick()
         button(string(R.string.action_stop)).performClick()
         compose.waitUntil(10_000) {
             compose.waitForIdle()
             plugins.installed.value.single().stopped
         }
+    }
+
+    /** R17.9: two plugins of one name are told apart by their packages. */
+    @Test
+    fun aNameThatTwoHaveShowsThePackages() {
+        device = listOf(plugin, plugin.copy(service = ComponentName("org.other", "Service"), name = "example"), plugin.copy(service = ComponentName("org.third", "Service"), name = "Third"))
+        runBlocking { plugins.refresh() }
+        show { PluginsPage(PluginsViewModel(emptyList(), plugins), onOpen = {}, onBack = {}, onClose = {}) }
+        listOf("org.example", "org.other").forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onNodeWithText("org.third").assertDoesNotExist()
     }
 
     /** R17.7: each state says what the user can do, in words. */

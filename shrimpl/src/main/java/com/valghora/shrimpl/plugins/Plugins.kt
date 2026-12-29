@@ -7,17 +7,20 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.util.Log
 import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.backend.Backends
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.plugin.Ability
 import com.valghora.shrimpl.plugin.PluginApi
 import com.valghora.shrimpl.plugin.PluginClient
 import com.valghora.shrimpl.plugin.PluginError
 import com.valghora.shrimpl.plugin.PluginException
 import com.valghora.shrimpl.plugin.PluginManifest
+import com.valghora.shrimpl.plugin.shownName
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -165,6 +168,19 @@ class Plugins(
         }
     }
 
+    /**
+     * An app that a restore added needs the plugin [ref], which this device may never have had: remembers it by [name], so that its apps say what
+     * they wait for (R11.12).
+     */
+    suspend fun needed(ref: BackendRef, name: String) = withContext(Dispatchers.IO) {
+        val packageName = ref.plugin ?: return@withContext
+        lock.withLock {
+            if (allowed.known().any { it.packageName == packageName }) return@withLock
+            allowed.restore(packageName, AllowedPlugin(packageName, ref.certificate.orEmpty(), name, askedAt = null, abilities = emptySet(), left = true))
+            look()
+        }
+    }
+
     /** Asks an allowed [plugin] what it can do now; without an answer the last one counts. */
     private suspend fun ask(plugin: PluginManifest) {
         val answers = try {
@@ -233,15 +249,22 @@ class Plugins(
             here.stopped -> Away.Why.STOPPED
             else -> Away.Why.NOT_ALLOWED
         }
-        its.packageName to Away(its.packageName, here?.manifest?.name ?: its.name, why)
+        its.packageName to Away(its.packageName, here?.manifest?.name ?: its.name, why, keyCopied = its.maker?.keyCopied == true)
     }.toMap()
 
-    /** The name of the app that installed [packageName], or its package name where this Shrimpl can't see that app. */
+    /**
+     * The name of the app that installed [packageName], or its package name where this Shrimpl can't see that app. Any app can call itself what it
+     * likes, so one that didn't come with the device has its package behind its name.
+     */
     private fun installerOf(packageName: String): String? = try {
         val source = context.packageManager.getInstallSourceInfo(packageName)
         val installer = source.installingPackageName ?: source.initiatingPackageName
         try {
-            installer?.let { context.packageManager.run { getApplicationLabel(getApplicationInfo(it, 0)).toString() } }
+            installer?.let { its ->
+                val app = context.packageManager.getApplicationInfo(its, 0)
+                val name = shownName(context.packageManager.getApplicationLabel(app).toString(), its)
+                if (name == its || app.flags and ApplicationInfo.FLAG_SYSTEM != 0) name else "$name ($its)"
+            }
         } catch (_: PackageManager.NameNotFoundException) {
             installer
         }

@@ -14,9 +14,15 @@ data class BackendRef(
     val packageName: String? = null,
     val certificate: String? = null,
 ) {
+    /** Its package if it is a plugin (R17.1); null for any other kind, also one of a later version. */
+    val plugin: String? get() = packageName.takeIf { kind == PLUGIN }
+
     companion object {
         /** The [kind] of one whose code is part of Shrimpl. */
         const val INCLUDED = "included"
+
+        /** The [kind] of an app of its own that the user has allowed. */
+        const val PLUGIN = "plugin"
 
         /** The APK builder in Shrimpl, which made every app whose record names no backend. */
         val APK_BUILDER = BackendRef(INCLUDED, "apk-builder")

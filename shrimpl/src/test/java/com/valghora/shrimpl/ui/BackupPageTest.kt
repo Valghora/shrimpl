@@ -32,6 +32,7 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.records.AppBackup
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.SettingsBackup
@@ -455,7 +456,7 @@ class BackupPageTest {
     /** The button under the list of a restore, with [count] apps selected. */
     private fun fromList(count: Int) = string(if (builds) R.string.backup_next else R.string.backup_restore_selected, count)
 
-    /** The list says which apps are new here and which would open another site; unchecking a new one leaves it out. */
+    /** The list says which apps need a plugin, which are new here and which would open another site; unchecking one leaves it out. */
     @Test
     fun theListTellsNewAppsAndNewAddressesFromTheRest() {
         app.container.siteWindowBackend.keepsSitesApart = { true }
@@ -466,16 +467,25 @@ class BackupPageTest {
         }
         val before = store.get(TestApps.squoosh.appId)
         val moved = RebuildChanges(startUrl = "https://moved.example/", internalDomains = listOf("moved.example"))
-        restoreFrom(SettingsBackup.write(listOf(AppBackup(TestApps.example.appId, rebuild = moved), TestApps.squoosh.backup { null })))
-        await(fromList(2))
+        val waits = AppBackup(
+            "waits", rebuild = RebuildChanges(name = "Waits", startUrl = "https://waits.example/", internalDomains = listOf("waits.example")),
+            backend = BackendRef("plugin", "org.example", "org.example", "aa"), pluginName = "Builder",
+        )
+        restoreFrom(SettingsBackup.write(listOf(AppBackup(TestApps.example.appId, rebuild = moved), TestApps.squoosh.backup { null }, waits)))
+        await(fromList(3))
         val top = { text: String -> compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y }
+        compose.onNodeWithText(string(R.string.backup_needs_detail, "Builder")).assertIsDisplayed()
         val rows = listOf("Example", "Squoosh").map { compose.onNode(hasText(it) and isToggleable()).fetchSemanticsNode() }
-        val inOrder = listOf(top(string(R.string.backup_here)), rows[0].positionInRoot.y, top(string(R.string.backup_new)), top(string(if (builds) R.string.backup_new_detail else R.string.backup_new_windows)), rows[1].positionInRoot.y)
+        val here = listOf(top(string(R.string.backup_here)), rows[0].positionInRoot.y)
+        // Without a builder an app of the device's opens in a window here, which comes before what is as it was.
+        val (title, detail) = if (builds) R.string.backup_new to R.string.backup_new_detail else R.string.backup_to_windows to R.string.backup_to_windows_detail
+        val new = listOf(top(string(title)), top(string(detail)), rows[1].positionInRoot.y)
+        val inOrder = listOf(top(string(R.string.backup_needs, "Builder")), top("Waits")) + if (builds) here + new else new + here
         assertEquals(inOrder.sorted(), inOrder)
         compose.onNode(hasText("Example") and hasText(string(R.string.backup_new_address, "moved.example"))).assertIsDisplayed()
         compose.onNode(hasText("Squoosh") and hasText("squoosh.example")).assertIsDisplayed()
         assertEquals(listOf(72f, 72f), rows.map { it.size.height / it.layoutInfo.density.density })
-        compose.onNode(hasText("Squoosh") and isToggleable()).performClick()
+        listOf("Squoosh", "Waits").forEach { compose.onNode(hasText(it) and isToggleable()).performClick() }
         click(fromList(1))
         if (builds) {
             await(string(R.string.backup_import))

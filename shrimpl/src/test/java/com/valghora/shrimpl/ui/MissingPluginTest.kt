@@ -52,7 +52,8 @@ class MissingPluginTest {
     private val container get() = TestApps.app.container
     private val ref = BackendRef("plugin", "org.example", packageName = "org.example", certificate = "aa")
 
-    private fun plugAway(why: Away.Why) = container.backends.plug(emptyList(), mapOf("org.example" to Away("org.example", "Builder", why)))
+    private fun plugAway(why: Away.Why, keyCopied: Boolean = false) =
+        container.backends.plug(emptyList(), mapOf("org.example" to Away("org.example", "Builder", why, keyCopied)))
 
     /** Two apps of the plugin, of which Example is installed. */
     private fun save() {
@@ -78,6 +79,9 @@ class MissingPluginTest {
         save()
         plugAway(Away.Why.GONE)
         ActivityScenario.launch(ShrimplActivity::class.java).use {
+            // What to do depends on whether the user can bring the key back too.
+            compose.waitUntil(10_000) { shown(TestApps.app.resources.getQuantityString(R.plurals.plugin_gone_notice_no_copy, 1, 1, "Builder")) }
+            plugAway(Away.Why.GONE, keyCopied = true)
             val notice = TestApps.app.resources.getQuantityString(R.plurals.plugin_gone_notice, 1, 1, "Builder")
             compose.waitUntil(10_000) { shown(notice) }
             compose.onNode(hasText("Example") and hasStateDescription(string(R.string.status_plugin))).assertExists()
@@ -85,6 +89,8 @@ class MissingPluginTest {
             compose.waitUntil(5_000) { !shown(notice) }
             compose.onNodeWithContentDescription(string(R.string.action_plugin_app, "Example")).performClick()
             compose.waitUntil(5_000) { shown(string(R.string.plugin_gone_app, "Builder", "Example")) }
+            compose.onNodeWithContentDescription(string(R.string.action_plugin_app, "Squoosh")).performClick()
+            compose.waitUntil(5_000) { shown(string(R.string.plugin_gone_install, "Builder", "Squoosh")) }
 
             // Nothing that would need the plugin is offered.
             compose.onNodeWithContentDescription(string(R.string.action_app_options, "Example")).performClick()

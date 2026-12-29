@@ -2,6 +2,8 @@ package com.valghora.shrimpl.plugins
 
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.content.pm.Signature
 import android.content.pm.SigningInfo
 import android.net.Uri
@@ -72,7 +74,7 @@ class PluginsTest {
 
     class TestPlugin : PluginService() {
         override val maker = object : AppMaker {
-            override suspend fun info() = MakerInfo(emptySet(), version = 1, signer = signer.takeIf { !unreadable }, keyUnreadable = unreadable)
+            override suspend fun info() = MakerInfo(emptySet(), version = 1, signer = signer.takeIf { !unreadable }, keyCopied = true, keyUnreadable = unreadable)
             override suspend fun work(job: SiteJob) = Companion.work(job)
         }
 
@@ -237,6 +239,29 @@ class PluginsTest {
         assertEquals(0, calls)
     }
 
+    /** R17.7: an app can call itself what it likes, so one that didn't come with the device has its package behind its name. */
+    @Test
+    fun whoInstalledItIsSaid() {
+        val packages = shadowOf(TestApps.app.packageManager)
+        fun from(store: String, name: String, system: Boolean): String? {
+            packages.installPackage(PackageInfo().apply {
+                packageName = store
+                applicationInfo = ApplicationInfo().apply {
+                    packageName = store
+                    nonLocalizedLabel = name
+                    flags = if (system) ApplicationInfo.FLAG_SYSTEM else 0
+                }
+            })
+            packages.installPackage(PackageInfo().apply { packageName = "org.example" })
+            packages.setInstallSourceInfo("org.example", store, store)
+            refresh()
+            return plugins.installed.value.single().installedFrom
+        }
+        assertEquals("Store", from("com.example.store", "Store", system = true))
+        assertEquals("Store (org.evil)", from("org.evil", "Store", system = false))
+        assertEquals("org.evil", from("org.evil", "\u200B", system = false))
+    }
+
     /** R17.10: why its apps have no builder, which nobody asks about a plugin that was never allowed. */
     @Test
     fun whatIsMissingIsKnown() {
@@ -258,6 +283,7 @@ class PluginsTest {
         device = emptyList()
         refresh()
         assertEquals("its name stays", mapOf("org.example" to (Away.Why.GONE to "Example")), away())
+        assertEquals("and that its key was copied", true, backends.away.getValue("org.example").keyCopied)
         device = listOf(first)
         refresh()
         assertEquals("it can ask again", mapOf("org.example" to (Away.Why.NOT_ALLOWED to "Example")), away())

@@ -29,7 +29,7 @@ object Store : StoreFeatures {
         val installers = Installers(context, settings)
         val builder = ApkBackend(context, installers, settings.keyBackedUp::value)
         // No card for a key without a copy: Shrimpl asks once by itself (R5.3).
-        val key = KeySettings(context, builder.builder.keys, hasApps, hasCopy = null, onCopied = { settings.setKeyBackedUp(true) }, onNewKey)
+        val key = KeySettings(context, builder.builder.keys, hasApps, hasCopy = settings.keyBackedUp::value, onCopied = { settings.setKeyBackedUp(true) }, onNewKey, asksForCopy = false)
         return StoreParts(
             builder = builder,
             included = listOf(IncludedPlugin(builder.ref.id, { it.getString(R.string.plugin_apk_builder) }, key)),

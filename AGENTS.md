@@ -178,7 +178,7 @@ already passed on.
      A branch that changes Gradle files, dependency versions or the F-Droid recipe also needs the
      F-Droid workflow (R12.7) green: `.../workflows/fdroid.yml/dispatches -f ref=<branch>`.
   3. A branch that changes `:plugin-api` or `:apk-builder` also needs the checks of `Valghora/shrimpl-plugins` on its last commit: move that
-     repository's submodule to it and run `scripts/verify.sh` there, and its Emulator workflow if what they do has changed.
+     repository's submodule to it and run the checks its own AGENTS.md names, and its Emulator workflow if what they do has changed.
   4. After the merge, offer to delete the merged branch, and any stale copy of it under another name;
      on a yes, delete each with `git push origin --delete <branch>`. The pre-push hook lets only a
      branch develop holds all of go.

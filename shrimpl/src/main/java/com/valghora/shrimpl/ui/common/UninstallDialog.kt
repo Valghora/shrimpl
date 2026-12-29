@@ -28,12 +28,12 @@ fun RemoveDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) = C
     stringResource(R.string.remove_title, name), stringResource(R.string.remove_text), stringResource(R.string.action_remove), onConfirm, onDismiss,
 )
 
-/** A question with [title] and [text]: Cancel, or [action]. */
+/** A question with [title] and [text]: Cancel, or [action]. [from]: who asks it, when that isn't Shrimpl. */
 @Composable
-fun ConfirmDialog(title: String, text: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit) = AlertDialog(
+fun ConfirmDialog(title: String, text: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit, from: String? = null) = AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(title) },
-    text = { DialogBody { Text(text) } },
+    text = { DialogBody { Text(listOfNotNull(from, text).joinToString("\n\n")) } },
     confirmButton = { TextButton(onClick = onConfirm) { Text(action) } },
     dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
 )

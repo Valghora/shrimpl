@@ -70,7 +70,7 @@ Under 480 tall all of them are sheets.
 | Rebuild of apps found after a reinstall | asks | Cancel, Rebuild | R11.6 | `RecoveredAppsConfirmation` in `RecoveredAppsConfirmation.kt` |
 | Allow a plugin, or allow it more | asks, with what it can do and who made it | Cancel, Allow | R17.7 | `AllowDialog` in `PluginQuestions.kt` |
 | Stop using a plugin | asks | Cancel, Stop | R17.9 | `ConfirmDialog` in `UninstallDialog.kt` |
-| Password of a plugin's file, such as the signing key's backup | asks for a value, before a longer step | Cancel, Continue | R5, R17.6 | `PasswordDialog` in `PasswordDialog.kt` |
+| Password of a plugin's file, such as the signing key's backup | asks for a value, before a longer step | Cancel, and Continue or the verb the plugin gives | R5, R17.6 | `PasswordDialog` in `PasswordDialog.kt` |
 | A plugin's own question, such as "Replace the signing key?" | asks | Cancel, and the verb the plugin gives | R17.6 | `ConfirmDialog` in `UninstallDialog.kt` |
 | Back up your signing key, after the first app | offers | Not now, Back up now | R5 | `BackupReminderDialog` in `BackupReminder.kt` |
 | A text value, domains, window size | edits, 560 wide | Cancel, Okay | R3.3 | `TextDialog` in `SettingsItems.kt`; `DomainsDialog` in `DomainsDialog.kt`; `SizeDialog` in `ProfileFormFields.kt` |
@@ -119,7 +119,7 @@ One at a time. The first that applies wins.
 | State | Symbol | Status | What fixes it |
 |---|---|---|---|
 | Built by a different Shrimpl version | arrows to both sides ("swap_horiz") | Info | Migrate |
-| Plugin missing (R17.10) | puzzle piece | Caution | allow, update or install the plugin |
+| Plugin unavailable (R17.10) | puzzle piece | Caution | allow, update or install the plugin |
 | Fix required | wrench | Error | Fix |
 | Not installed | arrow circling to the start ("replay") | Caution. Icon and name at 65 %, last in the list | Reinstall |
 | Update ready | arrow up | Success | Update |
@@ -174,6 +174,10 @@ The Badge theme setting (R2.5) changes badges and status buttons, never notices 
   Without one it is at the top of the page. What came of a row stands there too (Derived, from the owner's rule for notices and messages).
 - **A message that stays is over the notices of My Apps,** as it is the newest (Derived).
 - **What needs the user is a status button** in the Info colors on the plugin's row: Allow, Review or Try again. Set by the owner.
+- **A button too long for its row goes under the text,** at the end, 12 under it, once it takes more than half of the row's width (the owner's, from the
+  pictures; the half is Derived). This goes for a button in any setting, as a plugin can write what it likes on its own.
+- **A question a plugin asks says whose it is** in its first line, with the package, as a plugin can call itself anything (the owner's, from the pictures).
+- **Plugins with the same name show their packages** as the row's text, and how they stand under it (the owner's, from the pictures).
 - **An app whose plugin can't be used** (R17.10) has the puzzle piece of Plugins, filled, as its row button and tile badge, of the size, shape and colors of
   every other one (the owner's). It is Caution and not Error, as the app still opens (the owner's). The button opens the plugin's page, or an Info message
   when the plugin isn't on the device (Derived).
@@ -184,6 +188,12 @@ The Badge theme setting (R2.5) changes badges and status buttons, never notices 
 - **A plugin the user has stopped gives the icon no dot,** as they have answered already (Derived).
 - **A row that opens the plugin's own page, or Android's App info, ends in "open in new"** instead of a chevron, as it leaves Shrimpl. The row
   says whose page it is, unless the plugin describes it (the icon at App info is the owner's, the rest Derived).
+
+### The list of a restore
+
+Groups in this order, each with a title only where there is more than what is on the device: what waits for a plugin, what changes to a web app,
+what is on this device, what is new on it (the first is the owner's, from the pictures, the order of the others Derived). The first two have a text that
+says what the user can do, or what is different here (R11.12).
 
 ### Settings that are greyed out
 
@@ -352,6 +362,7 @@ Shrimpl's own values:
 | Over the first app on My Apps | 8 | `LIST_TOP` in `HomeScreen.kt` |
 | Over and under a notice or a message that stays | 12 | `NOTICE_MARGIN` in `FormColumn.kt` |
 | Under one on My Apps and over the first setting, where the next row has a gap of its own | 4 | `NOTICE_UNDER` in `FormColumn.kt` |
+| Between a setting's text and a button that goes under it | 12 | `BUTTON_UNDER` in `SettingsItems.kt` |
 | Kept in sight over a message that the page scrolls to, for the heading of its section | 60 | `HEADING_ROOM` in `common/MessageCard.kt` |
 | Beside the text of an empty page | 32 | `EMPTY_SIDE` in `NewWebAppButton.kt` |
 | Between that text and its button | 24 | `EMPTY_GAP` in `NewWebAppButton.kt` |

@@ -24,7 +24,7 @@ object PluginApi {
     const val MAX_TEXT = 500
 
     /** The longest name of a plugin that Shrimpl shows, which is part of many texts. */
-    const val MAX_NAME = 50
+    const val MAX_NAME = 30
 
     internal const val TAG = "ShrimplPlugin"
 }

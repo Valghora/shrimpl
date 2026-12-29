@@ -14,6 +14,7 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.backend.Wording
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.core.records.AppBackup
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.SettingsBackup
 import com.valghora.shrimpl.core.records.ShrimplBackup
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -73,7 +74,10 @@ sealed interface BackupStep {
     /** There is no app to select: none is installed, or with [restore] none of those in the file. */
     data class Nothing(val restore: Boolean) : BackupStep
 
-    /** An app in the list, which a restore can [move]: one on this device, or one that [isNew] on it, with the [site] it opens. */
+    /**
+     * An app in the list, which a restore can [move]: one on this device, or one that [isNew] on it, with the [site] it opens. A new one can wait
+     * for the plugin that it [needs], and one that was an app of the device's can be one that [opensInWindow] here.
+     */
     data class App(
         val appId: String,
         val name: String,
@@ -81,7 +85,12 @@ sealed interface BackupStep {
         val isNew: Boolean = false,
         val move: Move? = null,
         val site: String? = null,
+        val needs: Needs? = null,
+        val opensInWindow: Boolean = false,
     )
+
+    /** The plugin [ref], called [name], that an app needs and that can't be used now: it isn't on the device, isn't allowed, or is [tooNew]. */
+    data class Needs(val ref: BackendRef, val name: String, val isInstalled: Boolean, val tooNew: Boolean)
 
     /** An app opens the site [to] once it is restored, and not [from]. */
     data class Move(val from: String, val to: String)
@@ -290,7 +299,7 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
             val only = if (onlyOne) page.orEmpty() else null
             val (file, found) = withContext(Dispatchers.IO) {
                 val file = from?.let { known.of(it.apps, only) }
-                file to (file?.apps?.map { BackupStep.App(it.record.appId, it.record.profile.name, it.icon, it.isNew, it.move, it.site) } ?: known.onDevice(only))
+                file to (file?.apps?.map { BackupStep.App(it.record.appId, it.record.profile.name, it.icon, it.isNew, it.move, it.site, it.needs, it.opensInWindow) } ?: known.onDevice(only))
             }
             val left = file?.left.orEmpty()
             if (found.isEmpty() && left.isNotEmpty()) return@launch fail { left.inOne(it) }
@@ -392,7 +401,14 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
     }
 
     /** What the file says of [record]'s app, its icon included. */
-    private fun backedUp(record: WebAppRecord): AppBackup = record.backup { image ->
+    private fun backedUp(record: WebAppRecord): AppBackup = withIcon(record).copy(pluginName = pluginName(record.backend))
+
+    /** The name of the plugin [ref], or null for what is part of Shrimpl. */
+    private fun pluginName(ref: BackendRef): String? = ref.packageName?.let { name ->
+        container.plugins.installed.value.firstOrNull { it.packageName == name }?.manifest?.name ?: container.backends.away[name]?.name
+    }
+
+    private fun withIcon(record: WebAppRecord): AppBackup = record.backup { image ->
         try {
             IconImages.forBackup(container.store.image(record.appId, image))
         } catch (e: IOException) {
@@ -433,9 +449,16 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
                 messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.backup_restore_stopped, records.size, chosen.size) })
                 return@launch
             }
+            val restored: Wording = { it.getQuantityString(R.plurals.backup_restored, records.size, records.size) }
+            val waiting = chosen.filter { it.record.appId in records }.mapNotNull { it.needs }.groupingBy { it }.eachCount().map { (plugin, count) ->
+                val wording: Wording = { it.getQuantityString(R.plurals.backup_restored_plugin, count, count, plugin.name) }
+                wording
+            }
             val builds = ready.mapNotNull { records[it.record.appId] }
             if (builds.isNotEmpty()) {
-                if (left.isNotEmpty()) messages.show(AppMessage(Tone.INFO, stays = true) { left.inOne(it) })
+                if (waiting.isNotEmpty()) {
+                    messages.show(AppMessage(Tone.SUCCESS, stays = true) { (listOf(restored) + left + waiting).inOne(it) })
+                } else if (left.isNotEmpty()) messages.show(AppMessage(Tone.INFO, stays = true) { left.inOne(it) })
                 build.startAll(builds.map { BuildOrder.again(it) })
                 return@launch
             }
@@ -445,18 +468,19 @@ class BackupViewModel(private val container: AppContainer, private val files: Co
                 val wording: Wording = { it.getQuantityString(text, count, count) }
                 wording
             }
-            val restored: Wording = { it.getQuantityString(R.plurals.backup_restored, records.size, records.size) }
-            messages.show(AppMessage(Tone.SUCCESS, stays = needs.isNotEmpty() || left.isNotEmpty()) { (listOf(restored) + left + needs).inOne(it) })
+            val toDo = left + waiting + needs
+            messages.show(AppMessage(Tone.SUCCESS, stays = toDo.isNotEmpty()) { (listOf(restored) + toDo).inOne(it) })
         }
     }
 
-    /** These sentences in one message. */
-    private fun List<Wording>.inOne(resources: Resources) = joinToString(". ") { it(resources) }
+    /** These sentences in one message, of which some end with a period of their own. */
+    private fun List<Wording>.inOne(resources: Resources) = map { it(resources) }.let { all -> (all.dropLast(1).map { it.removeSuffix(".") } + all.last()).joinToString(". ") }
 
     /** Saves [app] as the restore makes it, of its record as it is by now, and tells its backend; null when it left the list meanwhile. */
     private suspend fun save(app: RestoredApp): WebAppRecord? {
         container.directApps.forget(app.record.appId)
         if (app.needsMigrate) container.recovery.catchUp(app.record)
+        app.needs?.let { container.plugins.needed(it.ref, it.name) }
         val at = System.currentTimeMillis()
         var changed = true
         val record = container.store.update(app.record.appId) { now -> known.restored(now, app.settings)?.copy(updatedAt = at) ?: now.also { changed = false } }

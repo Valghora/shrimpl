@@ -147,7 +147,9 @@ private fun PluginSettings(model: PluginPageViewModel, packageName: String?, nam
         model.refresh()
         onPauseOrDispose {}
     }
-    val files = rememberFileRows(model)
+    // R17.6: a plugin gives the words of its questions, so they say whose they are.
+    val from = packageName?.let { stringResource(R.string.plugin_from, name, it) }
+    val files = rememberFileRows(model, from)
     val (cards, settings) = list.partition { it.kind is SettingKind.Card }
     // R1.7: what is about a row that shows stands over the rows of its section, and all else on top.
     val shown = if (silent) emptySet() else settings.mapTo(mutableSetOf()) { it.key }
@@ -185,7 +187,7 @@ private fun PluginSettings(model: PluginPageViewModel, packageName: String?, nam
     }
     files.Dialogs(list)
     asking?.let { (question) ->
-        ConfirmDialog(question.title, question.text, question.action, onConfirm = { model.answer(yes = true) }, onDismiss = { model.answer(yes = false) })
+        ConfirmDialog(question.title, question.text, question.action, onConfirm = { model.answer(yes = true) }, onDismiss = { model.answer(yes = false) }, from)
     }
 }
 
@@ -214,7 +216,7 @@ private fun PluginRow(row: PluginSetting, model: PluginPageViewModel, files: Fil
             val badge = Tone.INFO.badge
             SettingsItem(
                 row.title, summary = row.detail, enabled = row.enabled,
-                trailing = {
+                button = {
                     StatusButton(kind.label, listOf(kind.label), working == row.key, row.title, badge.container, badge.content, { select(row, model, files, context, packageName) }, row.enabled)
                 },
             )
@@ -271,7 +273,7 @@ private val SectionIcon.drawable: Int
 private class FileRows(val select: (PluginSetting) -> Unit, val Dialogs: @Composable (List<PluginSetting>) -> Unit)
 
 @Composable
-private fun rememberFileRows(model: PluginPageViewModel): FileRows {
+private fun rememberFileRows(model: PluginPageViewModel, from: String?): FileRows {
     // The row whose password is asked for, or whose file is picked, and the file to open once its password is typed.
     var row by rememberSaveable { mutableStateOf<String?>(null) }
     var asksPassword by rememberSaveable { mutableStateOf(false) }
@@ -324,7 +326,7 @@ private fun rememberFileRows(model: PluginPageViewModel): FileRows {
         }
         if (asksPassword && kind is SettingKind.SaveFile && kind.password != null) {
             PasswordDialog(
-                requireNotNull(kind.password), isNew = true, model,
+                requireNotNull(kind.password), isNew = true, from, model,
                 onDone = { password ->
                     asksPassword = false
                     model.holdPassword(password)
@@ -336,7 +338,7 @@ private fun rememberFileRows(model: PluginPageViewModel): FileRows {
         val picked = file
         if (asksPassword && picked != null && kind is SettingKind.OpenFile && kind.password != null) {
             PasswordDialog(
-                requireNotNull(kind.password), isNew = false, model,
+                requireNotNull(kind.password), isNew = false, from, model,
                 onDone = { password ->
                     row?.let { model.open(it, picked, password) }
                     close()

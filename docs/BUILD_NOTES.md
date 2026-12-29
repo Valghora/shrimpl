@@ -33,6 +33,7 @@ verification metadata ("Dependency verification").
 | `:shrimpl` | `SetJavaScriptEnabled` | The hidden discovery WebView must run page scripts, and `@SuppressLint` is allowed only in the template (AGENTS.md rule 3). |
 | `:shrimpl` | `ExportedContentProvider` | `AppOptionsProvider` is exported by design and checks each caller's UID and signer; `InitializationProvider` is a false positive (the merged manifest has `exported="false"`); `SheveryProvider` (standard only) is the Shevery library's. |
 | `:shrimpl` | `UnusedResources` | Play only: `ic_stat_shrimpl` is used by the standard flavor's update notifications. |
+| `:plugin-api` | `QueryPermissionsNeeded` | `PluginTester` looks for the service in its own package, which every app sees; a `<queries>` in the library would go into every plugin. |
 
 ## Toolchain findings
 

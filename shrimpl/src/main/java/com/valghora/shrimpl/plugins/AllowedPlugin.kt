@@ -21,8 +21,8 @@ import kotlinx.serialization.json.Json
  * What the user has allowed (docs/SHRIMPL_SPEC.md R17.7): the plugin [packageName] with the certificate it had then, for the [abilities] it
  * asked for then. [maker] is what it last said about making apps, so that Shrimpl's pages needn't wait for it. [provenSigner] is the
  * certificate that an app it made had on the device, where that is the one it named. [siteNames] by app ID. One that is
- * [stopped] was taken back, and is only remembered so that nothing asks the user for it again. One that was uninstalled after that ([left]) is remembered
- * for its name, which its apps show.
+ * [stopped] was taken back, and is only remembered so that nothing asks the user for it again. One that was uninstalled after that ([left]), or that
+ * apps from a backup need ([Plugins.needed]), is remembered for its name, which its apps show.
  */
 @Serializable
 data class AllowedPlugin(
@@ -41,7 +41,7 @@ data class AllowedPlugin(
     val stopped: Boolean = false,
     val left: Boolean = false,
 ) {
-    val ref get() = BackendRef(KIND, packageName, packageName, certificate)
+    val ref get() = BackendRef(BackendRef.PLUGIN, packageName, packageName, certificate)
 
     /** [MakerInfo], to be kept. While the key can't be read, [signer] is the last one it had. */
     @Serializable
@@ -56,11 +56,6 @@ data class AllowedPlugin(
     ) {
         constructor(info: MakerInfo) :
             this(info.settings.mapTo(mutableSetOf(), SiteSetting::key), info.version, info.signer, info.keyCopied, info.keyUnreadable, info.localNetwork, info.asks)
-    }
-
-    companion object {
-        /** [BackendRef.kind] of a plugin. */
-        const val KIND = "plugin"
     }
 }
 
@@ -117,7 +112,7 @@ internal class AllowedPlugins(context: Context) {
     /** What the user allowed of [packageName], or null. */
     fun of(packageName: String) = all().firstOrNull { it.packageName == packageName && !it.stopped && !it.left }
 
-    /** All that were ever allowed, those [AllowedPlugin.stopped] and [AllowedPlugin.left] too. */
+    /** All that Shrimpl remembers, those [AllowedPlugin.stopped] and [AllowedPlugin.left] too. */
     fun known(): List<AllowedPlugin> = all()
 
     /** Whether the user took back what they had allowed [packageName]. */
@@ -148,7 +143,7 @@ internal class AllowedPlugins(context: Context) {
     @Synchronized
     fun stop(packageName: String) {
         val plugin = of(packageName) ?: return
-        save(AllowedPlugin(packageName, plugin.certificate, plugin.name, plugin.askedAt, abilities = emptySet(), stopped = true))
+        save(plugin.copy(abilities = emptySet(), provenSigner = null, siteNames = emptyMap(), stopped = true))
     }
 
     /** The plugins that were stopped and aren't [there] any more can ask the user again once they are. */

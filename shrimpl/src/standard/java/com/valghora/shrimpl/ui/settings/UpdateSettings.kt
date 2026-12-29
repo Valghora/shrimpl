@@ -103,7 +103,7 @@ private fun VersionItem(status: UpdateStatus, onCheck: () -> Unit, onUpdate: () 
         detail = stringResource(R.string.about_select_for_changelog),
         role = Role.Button,
         onClick = onChangelog,
-        trailing = {
+        button = {
             StatusButton(
                 label = when {
                     tone == Tone.ERROR -> retry

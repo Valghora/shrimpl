@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.ui.common
 
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.build.BuildKind
 import com.valghora.shrimpl.build.Batch
@@ -254,6 +255,7 @@ private fun BuildDetail(state: BuildState, waiting: Boolean) {
             val detail = when {
                 state.interrupted -> stringResource(R.string.build_interrupted)
                 !state.otherKey -> state.message
+                state.plugin != null -> stringResource(if (state.canFix) R.string.build_other_key_plugin else R.string.build_other_key_plugin_no_fix, keeperOf(state.plugin))
                 state.canFix -> stringResource(R.string.build_other_key_detail)
                 else -> stringResource(R.string.build_other_key_detail_no_fix)
             }
@@ -263,6 +265,10 @@ private fun BuildDetail(state: BuildState, waiting: Boolean) {
         }
     }
 }
+
+/** The name of the plugin that keeps the key of [backend]. */
+@Composable
+private fun keeperOf(backend: BackendRef): String = LocalContext.current.container.backends.builder(backend).key.keptBy(LocalResources.current)
 
 /**
  * Every app of [batch] and what has come of it, one list from the first build to the end, so its height stays. The

@@ -349,8 +349,19 @@ private fun AppList(step: BackupStep.Apps, model: BackupViewModel, scroll: Scrol
                     stringResource(R.string.backup_select_all),
                     Modifier.clip(groupShape(0, 1)).triStateToggleable(state, role = Role.Checkbox, onClick = toggleAll),
                 ) { TriStateCheckbox(state, onClick = null) }
-                val (new, here) = step.apps.partition { it.isNew }
-                if (new.isEmpty()) {
+                val (own, waiting) = step.apps.partition { it.needs == null }
+                val (windows, others) = own.partition { it.opensInWindow }
+                val (new, here) = others.partition { it.isNew }
+                // What this device can't have as it was comes first, as the user may want to leave it out.
+                waiting.groupBy { it.needs }.forEach { (plugin, apps) ->
+                    if (plugin != null) GroupTitle(stringResource(R.string.backup_needs, plugin.name), stringResource(plugin.wayOut, plugin.name))
+                    CheckGroup(apps, step.selected, model)
+                }
+                if (windows.isNotEmpty()) {
+                    GroupTitle(stringResource(R.string.backup_to_windows), stringResource(R.string.backup_to_windows_detail))
+                    CheckGroup(windows, step.selected, model)
+                }
+                if (here.size == step.apps.size) {
                     Spacer(Modifier.height(12.dp))
                 } else if (here.isNotEmpty()) {
                     GroupTitle(stringResource(R.string.backup_here))
@@ -364,6 +375,14 @@ private fun AppList(step: BackupStep.Apps, model: BackupViewModel, scroll: Scrol
         }
     }
 }
+
+/** What the user can do to have the plugin. */
+private val BackupStep.Needs.wayOut
+    get() = when {
+        tooNew -> R.string.backup_needs_newer
+        isInstalled -> R.string.backup_needs_allowing
+        else -> R.string.backup_needs_detail
+    }
 
 /** The title of a group of the list, and [detail] about its apps. */
 @Composable

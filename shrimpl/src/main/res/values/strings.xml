@@ -277,6 +277,9 @@
     <string name="build_title_other_key">Can\'t update this app</string>
     <string name="build_other_key_detail">This app was created by a different Shrimpl install, with a signing key that differs from your current one, so Android won\'t update it.\n\nIf you have a backup of that key, import it in Settings and try again. If you don\'t, select Fix to uninstall and rebuild the app. Your app\'s settings will be preserved, but not its site data.</string>
     <string name="build_other_key_detail_no_fix">This app was created by a different Shrimpl install, with a signing key that differs from your current one, so Android won\'t update it.\n\nIf you have a backup of that key, import it in Settings and try again. If you don\'t, uninstall the app and create it again.</string>
+    <!-- The same for an app that the plugin %1$s made. -->
+    <string name="build_other_key_plugin">This app was signed with a different key than the one %1$s has now, so Android won\'t update it.\n\nIf you have a backup of that key, import it on %1$s\'s page under Plugins and try again. If you don\'t, select Fix to uninstall and rebuild the app. Your app\'s settings will be preserved, but not its site data.</string>
+    <string name="build_other_key_plugin_no_fix">This app was signed with a different key than the one %1$s has now, so Android won\'t update it.\n\nIf you have a backup of that key, import it on %1$s\'s page under Plugins and try again. If you don\'t, uninstall the app and create it again.</string>
     <!-- Nothing in this Shrimpl can make or install this app (R12.8). -->
     <string name="app_unknown">This version of Shrimpl can\'t open this app</string>
     <string name="backend_missing">This version of Shrimpl can\'t install or uninstall apps</string>
@@ -293,9 +296,14 @@
     <string name="open_as_missing_detail">Made by %1$s</string>
     <string name="build_by_plugin">%1$s is working on it. It may pause while Shrimpl is in the background.</string>
     <string name="build_choices_saved">%1$s Your choices are saved until you close this.</string>
+    <!-- The first when the user has a copy of the plugin's signing key, the second when not. -->
     <plurals name="plugin_gone_notice">
-        <item quantity="one">%2$s isn\'t on this device any more. Its app still opens, but Shrimpl can\'t update it until %2$s is installed again.</item>
-        <item quantity="other">%2$s isn\'t on this device any more. Its %1$d apps still open, but Shrimpl can\'t update them until it\'s installed again.</item>
+        <item quantity="one">%2$s was uninstalled, so its app can\'t be updated. Install it again and import your copy of its signing key.</item>
+        <item quantity="other">%2$s was uninstalled, so its %1$d apps can\'t be updated. Install it again and import your copy of its signing key.</item>
+    </plurals>
+    <plurals name="plugin_gone_notice_no_copy">
+        <item quantity="one">%2$s was uninstalled, so its app can\'t be updated. Install it again and select Fix on the app, where you\'ll need to sign in again.</item>
+        <item quantity="other">%2$s was uninstalled, so its %1$d apps can\'t be updated. Install it again and select Fix on each app, where you\'ll need to sign in again.</item>
     </plurals>
     <plurals name="plugin_not_allowed_notice">
         <item quantity="one">Shrimpl isn\'t allowed to use %2$s. Its app still opens, but Shrimpl can\'t update it until you allow %2$s.</item>
@@ -305,7 +313,9 @@
         <item quantity="one">%2$s needs a newer Shrimpl. Its app still opens, but Shrimpl can\'t update it until Shrimpl is updated.</item>
         <item quantity="other">%2$s needs a newer Shrimpl. Its %1$d apps still open, but Shrimpl can\'t update them until Shrimpl is updated.</item>
     </plurals>
-    <string name="plugin_gone_app">%1$s isn\'t on this device any more. Shrimpl can\'t update %2$s until it\'s installed again.</string>
+    <!-- What the button of one app says: %2$s is on the device, or was added by a restore and isn't. -->
+    <string name="plugin_gone_app">%1$s was uninstalled, so %2$s can\'t be updated</string>
+    <string name="plugin_gone_install">Install %1$s and allow it under Plugins to install %2$s</string>
     <string name="edit_plugin_gone">%1$s isn\'t on this device. Settings that need a rebuild wait until it\'s installed again.</string>
     <string name="edit_plugin_not_allowed">Shrimpl isn\'t allowed to use %1$s. Settings that need a rebuild wait until you allow it.</string>
     <string name="edit_plugin_needs_newer">%1$s needs a newer Shrimpl. Settings that need a rebuild wait until Shrimpl is updated.</string>
@@ -343,6 +353,14 @@
     <string name="backup_new">New on this device</string>
     <string name="backup_new_detail">You\'ll need to sign in to these again</string>
     <string name="backup_new_windows">These open in their own windows. You\'ll need to sign in to them again.</string>
+    <!-- Over the apps of a backup that wait for the plugin %1$s: it isn't on the device, isn't allowed, or needs a newer Shrimpl. -->
+    <string name="backup_needs">Needs %1$s</string>
+    <string name="backup_needs_detail">Install %1$s and allow it under Plugins to add these to your device. You\'ll need to sign in to them again.</string>
+    <string name="backup_needs_allowing">Allow %1$s under Plugins to add these to your device. You\'ll need to sign in to them again.</string>
+    <string name="backup_needs_newer">Update Shrimpl to add these to your device with %1$s. You\'ll need to sign in to them again.</string>
+    <!-- Over the native apps of a backup that this Shrimpl can only open in windows (R12.8). -->
+    <string name="backup_to_windows">Change to web apps</string>
+    <string name="backup_to_windows_detail">This version of Shrimpl can\'t install apps, so these open in their own windows. You\'ll need to sign in to them again.</string>
     <!-- %1$s is the site an app opens once it is restored, such as example.com. -->
     <string name="backup_new_address">New address: %1$s</string>
     <!-- %1$s is the app, %2$s the site it opens once it is restored, and %3$s the one it opens now. -->
@@ -414,6 +432,11 @@
         <item quantity="one">%1$d needs Fix first.</item>
         <item quantity="other">%1$d need Fix first.</item>
     </plurals>
+    <!-- %2$s is the plugin. -->
+    <plurals name="backup_restored_plugin">
+        <item quantity="one">%1$d needs %2$s.</item>
+        <item quantity="other">%1$d need %2$s.</item>
+    </plurals>
     <plurals name="backup_unread">
         <item quantity="one">%1$d app in this file couldn\'t be read</item>
         <item quantity="other">%1$d apps in this file couldn\'t be read</item>
@@ -469,6 +492,8 @@
     <string name="plugin_until_allowed">Until you allow it, Shrimpl doesn\'t use this plugin.</string>
     <string name="plugin_other_key_title">Allow the new %1$s?</string>
     <string name="plugin_other_key_text">It\'s signed with a different key than the one you allowed, so it may come from someone else.</string>
+    <!-- First in a question that the plugin %1$s with the package %2$s asks. -->
+    <string name="plugin_from">From %1$s (%2$s)</string>
     <string name="plugin_package">Package</string>
     <string name="plugin_signed_with">Signed with</string>
     <string name="plugin_installed_from">Installed from</string>
@@ -645,7 +670,7 @@
     <string name="status_fix_required">Fix required</string>
     <string name="status_update_ready">Update ready</string>
     <string name="status_migrate">Created by a different Shrimpl version</string>
-    <string name="status_plugin">Plugin missing</string>
+    <string name="status_plugin">Plugin unavailable</string>
     <string name="status_rebuild_ready">Rebuild ready</string>
     <!-- The Google sign-in notice on the Create app page (R3.3); two sentences, so it ends with a period. -->
     <string name="google_sign_in_notice">Google blocks signing in from web apps. To use your account, install the site from Chrome\'s menu.</string>

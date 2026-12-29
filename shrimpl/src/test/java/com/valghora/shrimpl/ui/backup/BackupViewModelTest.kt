@@ -11,6 +11,8 @@ import com.valghora.shrimpl.BothStores
 import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.DarkMode
+import com.valghora.shrimpl.backend.Away
+import com.valghora.shrimpl.backend.BuildingBackend
 import com.valghora.shrimpl.core.records.AppBackup
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
@@ -199,6 +201,7 @@ class BackupViewModelTest {
         val builds = app.container.backends.builder != null
         val listed = openRestore(newApp("notes", BackendRef.SITE_WINDOW), newApp("chat", BackendRef.APK_BUILDER), AppBackup("example"), AppBackup("nowhere"))
         assertEquals(listOf("example" to false, "chat" to true, "notes" to true), listed.map { it.appId to it.isNew })
+        assertEquals("only the one that was an app of the device's", listOf("chat").filterNot { builds }, listed.filter { it.opensInWindow }.map { it.appId })
         import()
         assertEquals(app.resources.getQuantityString(R.plurals.backup_restored, 3, 3), messageText())
         val (notes, chat) = record("notes") to record("chat")
@@ -206,6 +209,57 @@ class BackupViewModelTest {
         assertEquals(listOf(false, builds), listOf(notes, chat).map { it.windowKey == null })
         assertEquals("New notes" to mapOf("a" to "b"), notes.profile.name to notes.plugins)
         assertEquals("a shortcut was asked for", emptyList<Any>(), app.getSystemService(ShortcutManager::class.java).pinnedShortcuts)
+    }
+
+    /** One that a plugin made waits for that plugin as the native app it was, and the end says once what is missing. A debug build of it will do. */
+    @Test
+    fun anAppWaitsForThePluginThatMadeIt() {
+        app.container.siteWindowBackend.keepsSitesApart = { true }
+        val ref = BackendRef("plugin", "org.example", packageName = "org.example", certificate = "aa")
+        val chat = newApp("chat", ref).copy(pluginName = "Builder\u202E")
+        val listed = openRestore(chat, newApp("notes", BackendRef.SITE_WINDOW), AppBackup("example"))
+        val needs = BackupStep.Needs(ref, "Builder", isInstalled = false, tooNew = false)
+        assertEquals(mapOf("example" to null, "chat" to needs, "notes" to null), listed.associate { it.appId to it.needs })
+        import()
+        assertEquals("${app.resources.getQuantityString(R.plurals.backup_restored, 3, 3)}. ${app.resources.getQuantityString(R.plurals.backup_restored_plugin, 1, 1, "Builder")}", messageText())
+        assertTrue(requireNotNull(model.messages.current).stays)
+        val its = app.container.backends.of(record("chat"))
+        assertEquals(Triple(ref, "Builder" to Away.Why.GONE, true), Triple(its.ref, its.away?.let { it.name to it.why }, its.installsApps))
+
+        // Its name goes into the next backup too, and the app to the plugin once that is there.
+        val other = ref.copy(certificate = "bb")
+        app.container.backends.plug(listOf(Plugged(other)))
+        model.messages.current?.let(model.messages::dismiss)
+        val later = openRestore(chat.copy(appId = "mail"))
+        assertEquals(listOf(null to false), later.map { it.needs to it.opensInWindow })
+        import()
+        assertEquals(other, record("mail").backend)
+    }
+
+    /** R12.8: a plugin that makes apps takes those of the APK builder that this Shrimpl doesn't have, which would be web apps without it. */
+    @Test
+    fun aPluginTakesTheAppsOfTheMissingBuilder() {
+        if (app.container.backends.builder != null) return
+        app.container.siteWindowBackend.keepsSitesApart = { true }
+        val ref = BackendRef("plugin", "org.example", packageName = "org.example", certificate = "aa")
+        app.container.backends.plug(listOf(Plugged(ref)))
+        assertEquals(listOf(false), openRestore(newApp("chat", BackendRef.APK_BUILDER)).map { it.opensInWindow })
+        import()
+        assertEquals(ref, record("chat").backend)
+    }
+
+    /** What only a later Shrimpl can have isn't turned into something else. */
+    @Test
+    fun anAppOfSomethingUnknownIsLeftOut() {
+        openRestore(AppBackup("example"), newApp("chat", BackendRef("included", "hologram")))
+        import()
+        assertEquals("${app.resources.getQuantityString(R.plurals.backup_restored, 1, 1)}. ${app.resources.getQuantityString(R.plurals.backup_unreadable_apps, 1, "New chat")}", messageText())
+        assertNull(app.container.store.get("chat"))
+    }
+
+    /** A builder that is there, as a plugin that the user has allowed. */
+    private inner class Plugged(override val ref: BackendRef) : BuildingBackend by app.container.backends.builder(ref) {
+        override val away: Away? = null
     }
 
     /** R16.4: what this device can't open isn't added, and the message says why. */
