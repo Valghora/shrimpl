@@ -26,7 +26,7 @@ import org.junit.Assume.assumeTrue
 
 /**
  * Answers every https address WebView opens with one small page under [key]'s certificate, which no authority signed:
- * one ending in `.svg` with a picture, and one ending in [NOTHING] with no content, as a download leaves the page there.
+ * one ending in `.svg` with a picture, one ending in [WITH_AD] with a page of an ad and a picture, and one ending in [NOTHING] with no content, as a download leaves the page there.
  * It is WebView's proxy, so neither the hosts nor a network need to exist.
  */
 class SelfSignedSites : AutoCloseable {
@@ -90,6 +90,7 @@ class SelfSignedSites : AutoCloseable {
             asked += path
             val (status, type, body) = when {
                 path.endsWith(NOTHING) -> Triple("204 No Content", "text/html", "")
+                path.endsWith(WITH_AD) -> Triple("200 OK", "text/html", "<!doctype html><img src=\"$AD\"><img src=\"$PICTURE\">")
                 path.endsWith(".svg") -> Triple("200 OK", "image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"/>")
                 else -> Triple("200 OK", "text/html", "<!doctype html><title>site</title><p id=\"site\">self-signed</p>")
             }
@@ -124,6 +125,9 @@ class SelfSignedSites : AutoCloseable {
 
     companion object {
         const val NOTHING = "/nothing"
+        const val WITH_AD = "/with-ad"
+        const val AD = "/ads/banner.svg"
+        const val PICTURE = "/content/picture.svg"
         private const val TAG = "SelfSignedSites"
 
         private fun newKey() = SigningKeys.generate()
