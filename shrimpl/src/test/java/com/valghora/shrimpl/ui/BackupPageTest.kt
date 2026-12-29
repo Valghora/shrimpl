@@ -49,7 +49,6 @@ import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.backup.LIST_POPUP_HEIGHT
-import com.valghora.shrimpl.ui.backup.LIST_SHEET_HEIGHT
 import com.valghora.shrimpl.ui.backup.STEP_POPUP_HEIGHT
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -564,11 +563,11 @@ class BackupPageTest {
         await(string(R.string.backup_apps))
         click(string(R.string.backup_apps))
         await(string(R.string.backup_save_count, 21))
-        assertEquals(LIST_SHEET_HEIGHT.value, height(string(R.string.backup_select_all)), 0.5f)
+        assertEquals(FULL_SHEET, height(string(R.string.backup_select_all)), 0.5f)
         val atList = cancel().bottom
         midway({ compose.onNode(hasContentDescription(string(R.string.action_back)) and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))).performClick() }) {
             val between = height(string(R.string.backup_select_all))
-            assertTrue("the height jumps to $between", between > stepSheetHeight + 10 && between < LIST_SHEET_HEIGHT.value - 10)
+            assertTrue("the height jumps to $between", between > stepSheetHeight + 10 && between < FULL_SHEET - 10)
             assertEquals("Cancel left the bottom", atList, cancel().bottom, 1f)
         }
         assertEquals(stepSheetHeight, height(string(R.string.backup_apps)), 1f)
@@ -763,7 +762,7 @@ class BackupPageTest {
     }
 
     @Test
-    fun aListsSheetIsAsTallAsTheOtherStepsAndGrowsToItsMost() {
+    fun aListsSheetIsAsTallAsTheOtherStepsAndGrowsToTheTop() {
         open(restore = false)
         await(string(R.string.backup_select_all))
         assertEquals("one app", stepSheetHeight, height(string(R.string.backup_select_all)), 1f)
@@ -771,7 +770,7 @@ class BackupPageTest {
         install(20)
         open(restore = false)
         await(string(R.string.backup_save_count, 21))
-        assertEquals(LIST_SHEET_HEIGHT.value, height(string(R.string.backup_select_all)), 0.5f)
+        assertEquals(FULL_SHEET, height(string(R.string.backup_select_all)), 0.5f)
     }
 
     @Test
@@ -788,6 +787,9 @@ class BackupPageTest {
 
     private companion object {
         const val TIMEOUT_MS = 10_000L
+
+        /** A sheet that fills the window of these tests, which has no bar at the top, but for the 24 dp over it. */
+        const val FULL_SHEET = 867f
 
         /** About a third of the way through the spring. */
         const val MIDWAY_MS = 100L

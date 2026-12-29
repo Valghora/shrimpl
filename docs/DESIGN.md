@@ -354,8 +354,7 @@ Shrimpl's own values:
 | Shrimpl only | Value | In the code |
 |---|---|---|
 | Corners where items meet | 4 | `ItemInnerRadius` in `theme/Shapes.kt`; `INNER_RADIUS_DP` in `OptionRows.kt` |
-| List of apps to back up or restore: sheet, at most | 600 | `LIST_SHEET_HEIGHT` in `BackupPage.kt` |
-| The same as a popup | 520 | `LIST_POPUP_HEIGHT` in `BackupPage.kt` |
+| List of apps to back up or restore, as a popup | 520 | `LIST_POPUP_HEIGHT` in `BackupPage.kt` |
 | Every other step of a backup, as a popup, at least | 393 | `STEP_POPUP_HEIGHT` in `BackupPage.kt` |
 | Columns of rows on My Apps, at least | 360 | `MIN_CELL_WIDTH` in `HomeScreen.kt` |
 | Between tiles | 8 | `GRID_GAP` in `HomeScreen.kt` |

@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -125,8 +126,8 @@ fun BackupPage(model: BackupViewModel) {
 
 /**
  * The last of [steps] in a bottom sheet, or a popup where the window shows two panes (R1.1, R1.3). Every step
- * is as tall as the tallest and the buttons, but for the list of apps: it is that tall at least in a sheet, up
- * to [LIST_SHEET_HEIGHT], and [LIST_POPUP_HEIGHT] in a popup (docs/WINDOW_SIZES.md).
+ * is as tall as the tallest and the buttons, but for the list of apps: it is that tall at least in a sheet, and with
+ * enough apps as tall as a sheet gets, and [LIST_POPUP_HEIGHT] in a popup (docs/WINDOW_SIZES.md).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -178,6 +179,7 @@ private fun StepPages(
     val heights = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
     val sizes = remember(heights) { SizeTransform { _, _ -> heights } }
     val color = sheetColor()
+    val window = LocalWindowInfo.current
     val style = if (popup) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge
     UnderButtons(buttons = { StepButtons(steps.last(), model, onCancel, popup, leave) }) { buttons ->
         NavDisplay(
@@ -194,7 +196,7 @@ private fun StepPages(
                     latest.find { it.page == page }?.let { shown[0] = it }
                     val step = shown[0] ?: return@NavEntry
                     // The color hides the step underneath, also below this one while the height still eases to it.
-                    val solid = Modifier.fillMaxWidth().drawBehind { drawRect(color, size = size.copy(height = size.height + LIST_SHEET_HEIGHT.toPx())) }
+                    val solid = Modifier.fillMaxWidth().drawBehind { drawRect(color, size = size.copy(height = size.height + window.containerSize.height)) }
                     val choices: @Composable (BackupStep, Modifier) -> Unit = { step, modifier ->
                         val side = if (popup) POPUP_SIDE else SHEET_SIDE
                         FadingColumn(
@@ -333,7 +335,7 @@ private fun AppList(step: BackupStep.Apps, model: BackupViewModel, scroll: Scrol
     val selected = step.selected.size
     Column(
         modifier
-            .then(if (popup) Modifier.height(LIST_POPUP_HEIGHT).padding(top = POPUP_TOP) else Modifier.heightIn(max = LIST_SHEET_HEIGHT - HANDLE_HEIGHT))
+            .then(if (popup) Modifier.height(LIST_POPUP_HEIGHT).padding(top = POPUP_TOP) else Modifier)
             .padding(horizontal = if (popup) POPUP_SIDE else SHEET_SIDE),
     ) {
         TitleRow(title(step), style, popup, onBack = { model.back() })
@@ -611,12 +613,6 @@ private val POPUP_TOP = 16.dp
 
 /** The title starts 24 dp in from the edge of both. */
 private val SHEET_TITLE_INSET = 8.dp
-
-/** Material's drag handle with its padding, over what a sheet holds. */
-private val HANDLE_HEIGHT = 48.dp
-
-/** The tallest the list of apps gets in a bottom sheet, its handle included. */
-internal val LIST_SHEET_HEIGHT = 600.dp
 
 /** The list's popup, which keeps one height whatever is in it. */
 internal val LIST_POPUP_HEIGHT = 520.dp
