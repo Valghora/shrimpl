@@ -13,7 +13,7 @@
 - Migrate apps that a different Shrimpl version on this device created. <!-- standard -->
 - Add installed apps that are missing from My Apps with Find installed apps in Settings. <!-- standard -->
 - Add installed apps that are missing from My Apps with Find installed apps in Settings while a plugin makes apps. <!-- play -->
-- Restoring a backup shows the address of new apps, and which apps would open another one than before.
+- See what restoring a backup will do with your apps, which are grouped by what happens to them.
 - Back up and restore Shrimpl's own settings with the same button.
 - Restored settings that need a rebuild wait until you select Rebuild on the app in My Apps. <!-- standard -->
 - Discard unsaved changes on an app's edit page with a button beside Save, or bring them back with Undo, also after leaving the page.
@@ -21,6 +21,8 @@
 - Try again after Shrimpl closed during a build, with nothing you chose lost. <!-- standard -->
 - Turn on Pre-release builds in Settings to have update checks include them. <!-- standard -->
 - See in My Apps which apps wait for a plugin that is missing or not allowed.
+- Let Shrimpl build an app when the plugin that made it was uninstalled. <!-- standard -->
+- Let another plugin make an app when the one that made it was uninstalled. <!-- play -->
 - Allow plugins, separate apps that do something for Shrimpl, with the new Plugins button at the top of Settings.
 - Press Ctrl+F to search an app's settings on its edit page and Ctrl+S to save them.
 - Press Enter in a dialog to select Okay.
@@ -29,10 +31,11 @@
 
 ### Changed
 
-- The signing key is on the page of the APK builder, under Plugins at the top of Settings. <!-- standard -->
-- Short messages have a new look with a color and an icon that show whether something worked.
+- The signing key is on the page of the APK Builder, under Plugins at the top of Settings. <!-- standard -->
+- Short messages have a new look with an icon whose color shows whether something worked.
 - Short messages in your apps match Shrimpl's. Update your apps to get this. <!-- standard -->
 - A message that says something failed stays until you select Dismiss.
+- What waits for you is at the top of the page or of its section, and what goes by itself is at the bottom.
 - Swipe any message left or right to dismiss it.
 - Swipe any message in your apps left or right to dismiss it. Update your apps to get this. <!-- standard -->
 - Messages and notices come and go smoothly.
@@ -46,16 +49,17 @@
 - The icon of notices that ask for caution has rounded corners.
 - Many of Shrimpl's icons have Material's current shapes.
 - Many icons in your apps have Material's current shapes. Update your apps to get this. <!-- standard -->
-- The notice of a new Shrimpl on My Apps is blue, as in Settings. <!-- standard -->
+- The notice of a new Shrimpl on My Apps has a blue icon, as in Settings. <!-- standard -->
 - Update all and Fix all show your apps in one list with how far each one is. <!-- standard -->
 - An app you update or install shows with its icon once it is done. <!-- standard -->
-- Notices are dark in the dark theme.
+- Notices are neutral cards in the light and dark theme, and only the color of their icon says what they are about.
 - Status badges and buttons have stronger colors in the dark theme.
 - Messages and notices say the same in fewer words.
 - A notice with two buttons has Dismiss first and both together at its end.
 - The notification of a new Shrimpl goes away once you dismiss or start the update. <!-- standard -->
 - An app always shows Shrimpl's context menu, and the setting for it is gone. Update your apps to get this. <!-- standard -->
 - The permissions on an app's edit page say what they do.
+- Apps ask for the camera, microphone, location and notifications again after you change their address. Update your apps to get this. <!-- standard -->
 - Editing an app's name, address, domains and window sizes has a new look.
 - Header color changes reach an app without a rebuild. Update your apps to get this. <!-- standard -->
 - Right-click or long-press anywhere in an app to get a menu with Settings. Update your apps to get this. <!-- standard -->
@@ -118,6 +122,7 @@
 - Shrimpl no longer closes when a device has no app to pick files with.
 - Very large photos and website icons take much less memory, and ones that would take too much are refused.
 - Shrimpl no longer closes when a restored signing key can't be saved. <!-- standard -->
+- "Webpage not available" and pages without a background of their own can be read when the device or the header is dark. Update your apps to get this. <!-- standard -->
 - An app's own Settings, menus and messages turn dark or light with the device while the app is open. Update your apps to get this. <!-- standard -->
 - Screen readers say when a message is about an error.
 - Screen readers say when a message in one of your apps is about an error. Update your apps to get this. <!-- standard -->

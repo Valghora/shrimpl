@@ -40,7 +40,7 @@ CLASSES = {"WIDTH_DP_MEDIUM": "600", "WIDTH_DP_EXPANDED": "840", "WIDTH_DP_LARGE
 SIZE = re.compile(r"""(?<![\w.])(?P<kotlin>\d+(?:\.\d+)?)f?\.(?P<unit>dp|sp)\b|\b\w+_(?:DP|SP)\s*(?::\s*\w+\s*)?=\s*(?P<constant>\d+(?:\.\d+)?)f?\b(?!\s*[-+*/.])
                       |\bdp\((?:\w+,\s*)?(?P<call>\d+(?:\.\d+)?)f?\)
                       |[">](?P<xml>\d+(?:\.\d+)?)(?P<xmlunit>dp|dip|sp)["<]""", re.X)
-COLOR_COLUMNS = {"Light", "Dark", "Pastel", "Deep", "Muted", "Bright", "Darkest"}
+COLOR_COLUMNS = {"Light", "Dark", "Pastel", "Deep", "On a card", "Bright", "Darkest"}
 
 problems, checked, unchecked = [], 0, 0
 # What the tables have: sizes, colors, and the constants a row of the project's document names, as (path, name).
@@ -128,9 +128,9 @@ def check_skill():
                 elif header[:2] == ["Status", "Pastel"]:
                     colors = [value_of(c) for c in cells[1:6]]
                     standard[name] = " ".join(colors)
-                    pastel, deep, muted, bright, darkest = colors
+                    pastel, deep, on_card, bright, darkest = colors
                     key = name.lower()
-                    for role, light, dark in (("card", pastel, muted), ("card_text", deep, pastel), ("card_accent", deep, bright),
+                    for role, light, dark in (("on_card", on_card, bright),
                                               ("badge", pastel, bright), ("on_badge", deep, darkest), ("on_surface", deep, pastel)):
                         same(where, f"{name} {role}", light, ("values", resource(views, f"{key}_{role}")))
                         same(where, f"{name} {role}", dark, ("values-night", resource(night, f"{key}_{role}")))

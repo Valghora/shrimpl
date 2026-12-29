@@ -28,8 +28,10 @@ data class AppBackup(
     val rebuild: RebuildChanges = RebuildChanges(),
     /** Null in a file from before backups had icons. */
     val icon: IconBackup? = null,
-    /** What made the app (R4.6). A file names none for one that the APK builder installed, as those from before there was a choice. */
+    /** What made the app (R4.6). A file names none for one that the APK Builder installed, as those from before there was a choice. */
     val backend: BackendRef = BackendRef.APK_BUILDER,
+    /** The name of the plugin that [backend] is, also of one that is part of a Shrimpl, for a device that doesn't have it; anything can stand here. */
+    val pluginName: String? = null,
     /** What plugins keep about the app ([WebAppRecord.plugins]). */
     val plugins: Map<String, String> = emptyMap(),
 ) {
@@ -123,9 +125,10 @@ object SettingsBackup {
         val live: LiveChanges = LiveChanges(),
         val rebuild: RebuildChanges = RebuildChanges(),
         val backend: BackendRef = BackendRef.APK_BUILDER,
+        val pluginName: String? = null,
         val plugins: Map<String, String> = emptyMap(),
     ) {
-        fun app() = AppBackup(appId, live, rebuild, backend = backend, plugins = plugins)
+        fun app() = AppBackup(appId, live, rebuild, backend = backend, pluginName = pluginName, plugins = plugins)
     }
 
     private val json = Json {
@@ -189,7 +192,7 @@ object SettingsBackup {
             header.version > VERSION -> Result.TooNew
             else -> try {
                 val content = json.decodeFromString(Content.serializer(), file)
-                if (content.apps == null && content.shrimpl == null) Result.NotABackup else Result.Read(content.apps.orEmpty(), content.shrimpl)
+                if (content.apps == null && content.shrimpl == null) Result.NotABackup else read(content.apps.orEmpty(), content.shrimpl)
             } catch (_: SerializationException) {
                 oneByOne(file)
             }
@@ -202,7 +205,13 @@ object SettingsBackup {
     private fun oneByOne(file: String): Result {
         val texts = JsonParts.of(file, "apps") ?: return Result.NotABackup
         val apps = texts.map { decoded(AppBackup.serializer(), it) ?: decoded(WithoutIcon.serializer(), it)?.app() }
-        return Result.Read(apps.filterNotNull(), unread = apps.count { it == null })
+        return read(apps, shrimpl = null)
+    }
+
+    /** An app whose plugin can't be one, by its package, can't be read either: Shrimpl would name that to the user. */
+    private fun read(apps: List<AppBackup?>, shrimpl: ShrimplBackup?): Result {
+        val read = apps.filter { it?.backend?.isPossible == true }.filterNotNull()
+        return Result.Read(read, shrimpl, unread = apps.size - read.size)
     }
 
     private fun <T> decoded(kind: DeserializationStrategy<T>, text: String): T? = try {

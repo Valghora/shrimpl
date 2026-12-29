@@ -81,8 +81,8 @@ interface SiteHost {
 
     /**
      * Whether the user has yet to allow this site [permission], which [mayUse] offers it. An app with several sites holds
-     * Android's permission for all of them, so it asks for each; an app that is one site leaves that to Android. As quick
-     * to answer as [mayUse].
+     * Android's permission for all of them, so it asks for each; an app that is one site leaves that to Android until it
+     * gets another address ([AddressPermissions]). As quick to answer as [mayUse].
      */
     fun asksFirst(permission: String): Boolean = false
 

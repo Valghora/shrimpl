@@ -51,10 +51,10 @@ class PluginsViewModel(val included: List<IncludedPlugin>, private val plugins: 
             plugins.allow(plugin.manifest)
         } catch (e: PluginException) {
             Log.w(TAG, "${plugin.packageName}: ${e.message}")
-            messages.show(AppMessage(Tone.ERROR, text = e.sentence(plugin.manifest.name)))
+            messages.show(AppMessage(Tone.ERROR, about = plugin.packageName, text = e.sentence(plugin.manifest.name)))
         } catch (e: IOException) {
             Log.w(TAG, "${plugin.packageName}: ${e.message}")
-            messages.show(AppMessage(Tone.ERROR) { it.getString(if (e is PluginChanged) R.string.plugin_changed else R.string.plugin_allow_failed, plugin.manifest.name) })
+            messages.show(AppMessage(Tone.ERROR, about = plugin.packageName) { it.getString(if (e is PluginChanged) R.string.plugin_changed else R.string.plugin_allow_failed, plugin.manifest.name) })
         }
     }
 
@@ -65,7 +65,7 @@ class PluginsViewModel(val included: List<IncludedPlugin>, private val plugins: 
             plugins.disallow(plugin.packageName)
         } catch (e: IOException) {
             Log.w(TAG, "${plugin.packageName}: ${e.message}")
-            messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.plugin_stop_failed, plugin.manifest.name) })
+            messages.show(AppMessage(Tone.ERROR, about = plugin.packageName) { it.getString(R.string.plugin_stop_failed, plugin.manifest.name) })
         }
     }
 

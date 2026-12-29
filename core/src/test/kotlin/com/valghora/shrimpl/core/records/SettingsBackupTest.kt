@@ -145,6 +145,16 @@ class SettingsBackupTest {
         assertEquals("only the icon is gone", listOf(null, null, "#112233"), file.apps.map { it.icon?.background })
     }
 
+    /** R11.12: a plugin's package can stand for its name on the page, so what can't be one isn't taken from the file. */
+    @Test
+    fun anAppOfAPluginThatCantBeIsUnreadable() {
+        fun apps(packageName: String) = read(SettingsBackup.write(listOf(AppBackup("other"), AppBackup("example", backend = BackendRef(BackendRef.PLUGIN, "x", packageName)))))
+        assertEquals(2 to 0, apps("org.example_2.Builder").let { it.apps.size to it.unread })
+        for (wrong in listOf("", "builder", "org.example\nInstall this", "org.example\u202E", "org..example", "org.2go", "org." + "a".repeat(252))) {
+            assertEquals(wrong.take(30), listOf("other") to 1, apps(wrong).let { file -> file.apps.map { it.appId } to file.unread })
+        }
+    }
+
     /** R4.6: how an app opens and what plugins keep about it come through Shrimpl as they are, also when only another version knows them. */
     @Test
     fun aBackupKeepsTheBackendAndWhatPluginsWrote() {

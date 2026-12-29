@@ -331,6 +331,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
                 name = item.app.name,
                 interrupted = failed != null && failed.why == null,
                 migrating = item.app.uninstalled && !fixing,
+                plugin = item.order.backend.takeIf { failed?.otherKey == true && it.packageName != null },
             )
             else -> null
         }

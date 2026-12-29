@@ -19,7 +19,7 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /**
- * The APK builder's page under Plugins (docs/SHRIMPL_SPEC.md R5.2, R5.4): its signing key, and the export and import of it. The same rows
+ * The APK Builder's page under Plugins (docs/SHRIMPL_SPEC.md R5.2, R5.4): its signing key, and the export and import of it. The same rows
  * whether the builder is part of Shrimpl or an app of its own, so whoever holds it gives what differs. A failure is a fixed sentence, and its reason goes to the log.
  */
 class KeySettings(
@@ -27,12 +27,14 @@ class KeySettings(
     private val keys: SigningKeyStore,
     /** Whether apps are signed with the key, so that the user is asked before another replaces it. */
     private val hasApps: () -> Boolean,
-    /** Whether the page asks for a copy while there is none; null where something else does. */
-    private val hasCopy: (() -> Boolean)?,
+    /** Whether the user is known to have a copy of the key. */
+    private val hasCopy: () -> Boolean,
     /** The user has a copy of the key now. */
     private val onCopied: () -> Unit,
     /** Another key signs from now on. */
     private val onReplaced: () -> Unit,
+    /** Whether the page asks for a copy while there is none, and not something else. */
+    private val asksForCopy: Boolean = true,
 ) : PluginSettings {
     private val resources = context.applicationContext.resources
 
@@ -57,10 +59,10 @@ class KeySettings(
             detail = fingerprint?.let(::shortFingerprint) ?: text(if (damaged) R.string.signing_unreadable else R.string.signing_none), section,
         )
         val export = SettingKind.SaveFile("shrimpl-signing-key.p12", PKCS12, Password(text(R.string.export_title), text(R.string.export_text), MIN_KEY_PASSWORD))
-        val import = SettingKind.OpenFile(listOf(PKCS12, SettingKind.ANY_FILE), Password(text(R.string.restore_title), text(R.string.restore_text)))
+        val import = SettingKind.OpenFile(listOf(PKCS12, SettingKind.ANY_FILE), Password(text(R.string.restore_title), text(R.string.restore_text), action = text(R.string.action_import)))
         return listOfNotNull(
             PluginSetting(CARD, text(R.string.signing_no_copy), SettingKind.Card(text(R.string.action_export), selects = EXPORT))
-                .takeIf { fingerprint != null && hasCopy?.invoke() == false },
+                .takeIf { asksForCopy && fingerprint != null && !hasCopy() },
             key,
             PluginSetting(EXPORT, text(R.string.action_export_key), export, section = section, enabled = fingerprint != null),
             PluginSetting(IMPORT, text(R.string.action_restore_key), import, section = section),
@@ -100,19 +102,22 @@ class KeySettings(
             keys.current()
         } catch (e: SigningKeyException) {
             Log.w(TAG, "The signing key: ${e.message}")
-            return replacing(Pending(backup, restored), R.string.restore_replace_unreadable)
+            return replacing(Pending(backup, restored), text(R.string.restore_replace_unreadable))
         }
         return when {
             current?.fingerprint == backup.fingerprint -> SettingResult.Nothing(text(R.string.signing_same)).also { onCopied() }
             // The apps are for the user to uninstall.
-            current != null && hasApps() -> replacing(Pending(backup, SettingResult.Done(text(R.string.signing_replaced), toDo = true)), R.string.restore_replace_text)
+            current != null && hasApps() -> {
+                val why = listOfNotNull(text(R.string.restore_replace_text), text(R.string.restore_replace_no_copy).takeUnless { hasCopy() })
+                replacing(Pending(backup, SettingResult.Done(text(R.string.signing_replaced), toDo = true)), why.joinToString("\n\n"))
+            }
             else -> take(Pending(backup, restored))
         }
     }
 
-    private fun replacing(its: Pending, why: Int): SettingResult {
+    private fun replacing(its: Pending, why: String): SettingResult {
         pending = its
-        return SettingResult.Ask(Question(text(R.string.restore_replace_title), text(why), text(R.string.action_replace_key)), REPLACE)
+        return SettingResult.Ask(Question(text(R.string.restore_replace_title), why, text(R.string.action_replace_key)), REPLACE)
     }
 
     /** The user agreed to replace the key that apps are signed with. */

@@ -37,14 +37,14 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 
-/** What the APK builder's page says of saving and restoring the signing key (docs/SHRIMPL_SPEC.md R5.2): a fixed sentence for each. */
+/** What the APK Builder's page says of saving and restoring the signing key (docs/SHRIMPL_SPEC.md R5.2): a fixed sentence for each. */
 @RunWith(RobolectricTestRunner::class)
 class SigningKeyTest {
     private val app get() = TestApps.app
     private val file = Uri.parse("content://documents/key")
     private val builder by lazy { app.container.includedPlugins.single() }
     private val messages = MessageState()
-    private val model by lazy { PluginPageViewModel(IncludedRows(app, builder.settings), { "APK builder" }, messages) }
+    private val model by lazy { PluginPageViewModel("apk-builder", IncludedRows(app, builder.settings), { "APK Builder" }, messages) }
 
     private fun password(text: String = "correct horse") = text.toCharArray()
 
@@ -63,7 +63,7 @@ class SigningKeyTest {
 
     /** The page in another process, which reads the key again. */
     private fun nextPage() = PluginPageViewModel(
-        IncludedRows(app, KeySettings(app, SigningKeyStore(app), hasApps = { false }, hasCopy = null, onCopied = {}, onReplaced = {})), { "APK builder" }, messages,
+        "apk-builder", IncludedRows(app, KeySettings(app, SigningKeyStore(app), hasApps = { false }, hasCopy = { true }, onCopied = {}, onReplaced = {})), { "APK Builder" }, messages,
     )
 
     private fun reads(bytes: ByteArray) = shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(bytes) }
@@ -109,6 +109,14 @@ class SigningKeyTest {
         await("another key") { home.apps.value.states["example"] == AppState.FIX }
         model.open(KeySettings.IMPORT, file, password())
         await("the question") { model.asking.value != null }
+        val asked = { requireNotNull(model.asking.value).question.text }
+        assertEquals(string(R.string.restore_replace_text), asked())
+        // Another key without a copy would be lost, and the question says so.
+        model.answer(yes = false)
+        app.container.settings.setKeyBackedUp(false)
+        model.open(KeySettings.IMPORT, file, password())
+        await("the question") { model.asking.value != null }
+        assertEquals("${string(R.string.restore_replace_text)}\n\n${string(R.string.restore_replace_no_copy)}", asked())
         said { answer(yes = true) }
         await("its own key") { home.apps.value.states["example"] == AppState.UPDATE }
     }

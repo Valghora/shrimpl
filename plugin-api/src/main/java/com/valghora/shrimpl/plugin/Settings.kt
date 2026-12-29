@@ -57,7 +57,10 @@ sealed interface SettingKind {
     /** Opens a page of the plugin's own; Shrimpl says whose it is. */
     data class Page(val opens: PendingIntent) : SettingKind
 
-    /** A card at the top of the page with the title as its text, for what needs the user's attention. Its button [label] selects the row [selects], a button, a file or a page. */
+    /**
+     * A card with the title as its text, for what needs the user's attention. Its button [label] selects the row [selects], a button, a file or a
+     * page, and the card stands over the rows of that one's section, or at the top of the page without one.
+     */
     data class Card(val label: String? = null, val selects: String? = null) : SettingKind
 
     companion object {
@@ -65,11 +68,14 @@ sealed interface SettingKind {
     }
 }
 
-/** What Shrimpl asks before something is done: [title] asks it, [text] says what it means, and the button [action] does it. */
+/** What Shrimpl asks before something is done: [title] asks it, [text] says what it means, and the button [action] does it. A blank line in [text] starts a paragraph. */
 data class Question(val title: String, val text: String, val action: String)
 
-/** The dialog in which Shrimpl asks for a password, of at least [atLeast] characters where it is a new one. */
-data class Password(val title: String, val text: String, val atLeast: Int = 1)
+/**
+ * The dialog in which Shrimpl asks for a password, of at least [atLeast] characters where it is a new one. [action]: the verb on its button, for
+ * a password that is all that is left to ask; without one it says Continue. A blank line in [text] starts a paragraph.
+ */
+data class Password(val title: String, val text: String, val atLeast: Int = 1, val action: String? = null)
 
 /** What came of a change to a setting. */
 sealed interface SettingResult {

@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.ui.common
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
@@ -49,11 +50,19 @@ class MessageCardTest {
         ShrimplTheme(ThemeSetting.DARK) {
             CompositionLocalProvider(LocalMessages provides shared) {
                 Column {
-                    MessageHost(own, remember { PageFocus() })
-                    if (panes) CompositionLocalProvider(LocalInPane provides true) { MessageHost(MessageState(), remember { PageFocus() }) }
+                    Places(own)
+                    if (panes) CompositionLocalProvider(LocalInPane provides true) { Places(remember { MessageState() }) }
                 }
             }
         }
+    }
+
+    /** Both places a page has for a message. */
+    @Composable
+    private fun Places(own: MessageState) {
+        val messages = rememberPageMessages(own, remember { PageFocus() })
+        CompositionLocalProvider(LocalPageMessages provides messages) { StayingMessage { it == null } }
+        MessageHost(messages)
     }
 
     private fun count(text: String, count: Int) = compose.onAllNodesWithText(text).assertCountEquals(count)

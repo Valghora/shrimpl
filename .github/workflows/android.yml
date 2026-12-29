@@ -168,7 +168,7 @@ jobs:
       - name: Plugin library
         run: ./gradlew --console=plain :plugin-api:testDebugUnitTest :plugin-api:lintRelease
 
-      - name: APK builder
+      - name: APK Builder
         run: >-
           ./gradlew --console=plain :apk-builder:testDebugUnitTest :apk-builder:lintRelease
           -x :template:lintVitalRelease

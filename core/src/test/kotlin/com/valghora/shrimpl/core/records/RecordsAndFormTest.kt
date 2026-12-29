@@ -80,7 +80,7 @@ class RecordsAndFormTest {
         assertEquals(editing, editing.withChanges(saved, saved))
     }
 
-    /** R4.6: a record from before there were other backends names none, and its app is the included APK builder's. */
+    /** R4.6: a record from before there were other backends names none, and its app is the included APK Builder's. */
     @Test
     fun aRecordWithoutABackendIsTheApkBuilders() {
         val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100, backend = BackendRef.APK_BUILDER)

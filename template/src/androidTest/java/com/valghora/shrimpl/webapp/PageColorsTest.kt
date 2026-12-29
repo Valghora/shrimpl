@@ -1,33 +1,55 @@
 package com.valghora.shrimpl.webapp
 
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.records.LiveSettings
 import com.valghora.shrimpl.runtime.SettingsLink
 import com.valghora.shrimpl.runtime.SiteActivity
+import java.net.InetAddress
+import java.net.ServerSocket
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
  * The Dynamic header (docs/TEMPLATE_SPEC.md T3.3) on a phone-sized window: the status bar takes the
- * color the page shows at its top, read from a screenshot of the bar.
+ * color the page shows at its top, read from a screenshot of the bar. A page without a background is on white,
+ * where its black text can be read, whatever the header's color.
  */
 @RunWith(AndroidJUnit4::class)
 class PageColorsTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
-    /** The status bar's color, beside the clock and clear of a centred camera cutout. */
-    private fun statusBarColor(): Int {
+    private fun colorAt(place: (Bitmap) -> Pair<Int, Int>): Int {
         val shot = instrumentation.uiAutomation.takeScreenshot()
         return try {
-            shot.getPixel(shot.width / 4, 2)
+            place(shot).let { (x, y) -> shot.getPixel(x, y) }
         } finally {
             shot.recycle()
+        }
+    }
+
+    /** The status bar's color, beside the clock and clear of a centred camera cutout. */
+    private fun statusBarColor(): Int = colorAt { it.width / 4 to 2 }
+
+    /** What is behind a short page, well below its text. */
+    private fun behindThePage(): Int = colorAt { it.width / 2 to it.height * 2 / 3 }
+
+    /** Leaves a picture of the screen for the Emulator workflow, also when [check] fails. */
+    private fun keepingPicture(name: String, check: () -> Unit) {
+        try {
+            check()
+        } finally {
+            val device = UiDevice.getInstance(instrumentation)
+            device.executeShellCommand("mkdir -p /data/local/tmp/evidence")
+            device.executeShellCommand("screencap -p /data/local/tmp/evidence/$name.png")
         }
     }
 
@@ -52,6 +74,63 @@ class PageColorsTest {
             }
         }
     }
+
+    /** Nothing answers at the start page's address, so WebView shows its own error page, in black without a background. */
+    @Test
+    fun theErrorPageIsOnWhiteUnderADarkTheme() = withDeviceTheme(dark = true) {
+        withProfile(WebApp.profile.copy(headerMode = HeaderMode.SYSTEM, startUrl = "https://localhost:1/")) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                answerPermissionPrompt("^allow$", 5_000)
+                val page = PageDriver(scenario)
+                page.awaitJs("document.body !== null && document.body.innerText.includes('localhost:1')", "the error page", 30_000)
+                keepingPicture("error-page-dark") {
+                    awaitUntil("the error page to be on white", 10_000) { near(behindThePage(), Color.WHITE) }
+                    // The header still takes the device's theme as it changes, and the page stays on white.
+                    setDeviceTheme(false)
+                    awaitDeviceTheme(scenario, dark = false)
+                    setDeviceTheme(true)
+                    awaitDeviceTheme(scenario, dark = true)
+                    SystemClock.sleep(1_000)
+                    assertTrue("the page took the header's color", near(behindThePage(), Color.WHITE))
+                    assertFalse("the header isn't dark", near(statusBarColor(), Color.WHITE))
+                }
+            }
+        }
+    }
+
+    /** The start page's address takes the connection and never answers, so no page shows. */
+    @Test
+    fun theWindowHasTheHeadersColorUntilAPageShows() = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { silent ->
+        val profile = WebApp.profile.copy(headerMode = HeaderMode.CUSTOM, headerColor = "#7A1020", startUrl = "https://127.0.0.1:${silent.localPort}/")
+        withProfile(profile) {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                answerPermissionPrompt("^allow$", 5_000)
+                silent.soTimeout = 30_000
+                silent.accept().use {
+                    awaitUntil("the empty window to have the header's color", 10_000) { near(behindThePage(), Color.rgb(0x7A, 0x10, 0x20)) }
+                    SystemClock.sleep(1_000)
+                    assertTrue("the empty window lost the header's color", near(behindThePage(), Color.rgb(0x7A, 0x10, 0x20)))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aPageWithoutABackgroundIsOnWhiteAndADarkOneOnWebViewsDark() =
+        withProfile(WebApp.profile.copy(headerMode = HeaderMode.CUSTOM, headerColor = "#7A1020")) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                answerPermissionPrompt("^allow$", 5_000)
+                val page = PageDriver(scenario)
+                page.loadTestPage()
+                keepingPicture("no-background") {
+                    awaitUntil("the page to be on white", 10_000) { near(behindThePage(), Color.WHITE) }
+                }
+                page.loadTestPage("<style>:root { color-scheme: dark }</style>")
+                keepingPicture("no-background-dark-scheme") {
+                    awaitUntil("the page to be on WebView's dark color", 10_000) { Color.luminance(behindThePage()) < 0.05f && !near(behindThePage(), Color.rgb(0x7A, 0x10, 0x20)) }
+                }
+            }
+        }
 
     /** T5.9: Header color is a live setting, so Dynamic saved in Shrimpl colors the bar with the page's color at once. */
     @Test

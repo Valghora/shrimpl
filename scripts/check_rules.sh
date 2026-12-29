@@ -3,11 +3,12 @@
 #
 #   scripts/check_rules.sh                 fail on suppressions (rule 3), lint baselines and disabled
 #                                          checks (rule 3), Android in :core or :core-apk (rule 4),
-#                                          SDK levels a module names itself, the APK builder's classes
+#                                          SDK levels a module names itself, the APK Builder's classes
 #                                          in Shrimpl's pages, workflows that aren't
 #                                          valid YAML and shellcheck warnings
 #   scripts/check_rules.sh --diff <base>   also fail when a template change since <base> doesn't raise
-#                                          both versions, or a version rises by more than one step (rule 6)
+#                                          both versions, or a version other than the next step that the
+#                                          owner didn't name (rule 6)
 #   scripts/check_rules.sh --lint          also fail on a lint warning that docs/BUILD_NOTES.md doesn't
 #                                          allow (run after the lint tasks of AGENTS.md "Verify")
 #
@@ -92,7 +93,7 @@ platform="android-$(catalog sdkCompile).$(catalog sdkCompileMinor)"
 grep -qx "PLATFORM=\"$platform\"" scripts/setup_android_sdk.sh ||
   problem "scripts/setup_android_sdk.sh doesn't install $platform, the platform gradle/libs.versions.toml compiles for"
 
-# 5. Shrimpl's pages and records reach the APK builder only through the Backend interface (docs/SHRIMPL_SPEC.md R4.6).
+# 5. Shrimpl's pages and records reach the APK Builder only through the Backend interface (docs/SHRIMPL_SPEC.md R4.6).
 # Only the standard build has it (R12.8), so nothing outside its source set may name a class that leads to it, and there
 # only what makes, installs and updates may. A member that leads to it needs no import, so it is named too. A comment may
 # speak of any of them.
@@ -102,7 +103,7 @@ comment='^[^:]*:[0-9]+: *(\*|/\*|//)'
 git grep -nE "$names|$members" -- 'shrimpl/src/main' 'shrimpl/src/play' 'shrimpl/src/standard' \
   ':!shrimpl/src/*/assets/*' ':!shrimpl/src/*/keepRules/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/backend/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/store/*' \
   ':!shrimpl/src/standard/java/com/valghora/shrimpl/install/*' ':!shrimpl/src/standard/java/com/valghora/shrimpl/update/*' | grep -vE "$comment" | while read -r hit; do
-  echo "check_rules: the APK builder outside the standard build's backend/, store/, install/ and update/ (docs/SHRIMPL_SPEC.md R4.6): $hit"
+  echo "check_rules: the APK Builder outside the standard build's backend/, store/, install/ and update/ (docs/SHRIMPL_SPEC.md R4.6): $hit"
 done | grep . && fail=1
 
 # What Shrimpl does knows nothing of its pages, which use it: work goes on without one, and in a process without any.
@@ -138,7 +139,8 @@ else
   missing_tool shellcheck "the shell scripts"
 fi
 
-# 8. Rule 6, with --diff: a template change raises both versions; a raised version rises by one step.
+# 8. Rule 6, with --diff: a template change raises both versions; a version rises by one step,
+# or is the one the owner named (shrimpl.namedVersion).
 version_at() { git show "$1:gradle.properties" | sed -n "s/^shrimpl\.$2=//p"; }
 version_here() { sed -n "s/^shrimpl\.$1=//p" gradle.properties; }
 # The next version: the last part up by one, carrying at 9 (1.1.9, then 1.2.0).
@@ -156,8 +158,11 @@ if [ -n "$base" ]; then
   for key in appVersion templateVersion; do
     old="$(version_at "$base" "$key")"
     new="$(version_here "$key")"
-    if [ "$old" != "$new" ] && [ "$new" != "$(next_version "$old")" ] && [ "${new%%.*}" = "${old%%.*}" ]; then
-      problem "shrimpl.$key goes from $old to $new; a branch raises it once, by one step, to $(next_version "$old") (AGENTS.md rule 6)"
+    named=""
+    [ "$key" = appVersion ] && named="$(version_here namedVersion)"
+    if [ "$old" != "$new" ] && [ "$new" != "$(next_version "$old")" ] && [ "$new" != "$named" ] &&
+      [ "${new%%.*}" = "${old%%.*}" ]; then
+      problem "shrimpl.$key goes from $old to $new; a branch raises it once, by one step, to $(next_version "$old"), or to a version the owner named (AGENTS.md rule 6)"
     fi
     if [ -n "$template_changed" ] && [ "$old" = "$new" ]; then
       problem "the template changed ($(head -1 <<<"$template_changed")...) but shrimpl.$key is still $old (AGENTS.md rules 5 and 6)"

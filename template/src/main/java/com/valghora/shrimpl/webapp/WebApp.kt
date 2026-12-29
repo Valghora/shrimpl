@@ -19,7 +19,10 @@ class WebApp : Application() {
     override fun onCreate() {
         super.onCreate()
         builder = loadBuilder(this)
-        session = sessionOf(this, loadProfile(this), builder)
+        val profile = loadProfile(this)
+        val host = InstalledApp(this, profile.appId, builder)
+        session = sessionOf(this, profile, builder, host)
+        host.startsAt(session.startHost)
         // Without this, menus, dialogs and the App options panel use Material's baseline purple, not the
         // wallpaper colors Shrimpl and the header already use.
         DynamicColors.applyToActivitiesIfAvailable(this)
@@ -44,8 +47,8 @@ class WebApp : Application() {
         val profile: Profile get() = session.profile
 
         /** The app as the site of [profile]. */
-        internal fun sessionOf(app: Context, profile: Profile, builder: BuilderIdentity?) =
-            SiteSession(app, profile, InstalledApp(app, profile.appId, builder))
+        internal fun sessionOf(app: Context, profile: Profile, builder: BuilderIdentity?, host: InstalledApp = InstalledApp(app, profile.appId, builder)) =
+            SiteSession(app, profile, host)
 
         private fun loadBuilder(context: Context): BuilderIdentity? = try {
             context.assets.open(BUILDER_ASSET).bufferedReader().use { BuilderIdentity.decode(it.readText()) }

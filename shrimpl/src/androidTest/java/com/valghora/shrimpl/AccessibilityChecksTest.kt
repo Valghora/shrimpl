@@ -90,7 +90,7 @@ class AccessibilityChecksTest {
         compose.onRoot().tryPerformAccessibilityChecks()
     }
 
-    /** R17.9: the Plugins page, and the APK builder's with the key. */
+    /** R17.9: the Plugins page, and the APK Builder's with the key. */
     @Test
     fun pluginPages() {
         waitForApps()

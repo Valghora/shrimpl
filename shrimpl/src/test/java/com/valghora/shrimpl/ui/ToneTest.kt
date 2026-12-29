@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.ui
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -24,47 +25,46 @@ class ToneTest {
     @get:Rule
     val compose = createComposeRule()
 
-    /** What a card shows, in the order of the design standard's table (color.md, "Status"), then a badge and status text elsewhere. */
-    private data class Colors(val card: Color, val content: Color, val accent: Color, val badge: BadgeColors, val text: Color)
+    /** The icon on a card, then a badge and status text elsewhere, as in the design standard (color.md, "Status"). */
+    private data class Colors(val icon: Color, val badge: BadgeColors, val text: Color)
 
     private val light = mapOf(
-        Tone.CAUTION to pastel(0xFFFFF1BF, 0xFF664A00),
-        Tone.ERROR to pastel(0xFFFFDAD6, 0xFF8C1D18),
-        Tone.SUCCESS to pastel(0xFFD4F5DC, 0xFF0F5223),
-        Tone.UPDATE to pastel(0xFFD6E3FF, 0xFF0B3D7A),
+        Tone.CAUTION to light(0xFFFFF1BF, 0xFF664A00, onCard = 0xFF5C4300),
+        Tone.ERROR to light(0xFFFFDAD6, 0xFF8C1D18),
+        Tone.SUCCESS to light(0xFFD4F5DC, 0xFF0F5223),
+        Tone.UPDATE to light(0xFFD6E3FF, 0xFF0B3D7A),
     )
 
     private val dark = mapOf(
-        Tone.CAUTION to muted(0xFF3F2E04, 0xFFFFF1BF, 0xFFEEC061, 0xFF332300),
-        Tone.ERROR to muted(0xFF4C2521, 0xFFFFDAD6, 0xFFFFB4AA, 0xFF540002),
-        Tone.SUCCESS to muted(0xFF1A361E, 0xFFD4F5DC, 0xFF94D699, 0xFF002D0E),
-        Tone.UPDATE to muted(0xFF20304C, 0xFFD6E3FF, 0xFFAAC7FF, 0xFF002551),
+        Tone.CAUTION to dark(0xFFFFF1BF, 0xFFEEC061, 0xFF332300),
+        Tone.ERROR to dark(0xFFFFDAD6, 0xFFFFB4AA, 0xFF540002),
+        Tone.SUCCESS to dark(0xFFD4F5DC, 0xFF94D699, 0xFF002D0E),
+        Tone.UPDATE to dark(0xFFD6E3FF, 0xFFAAC7FF, 0xFF002551),
     )
 
-    private fun pastel(card: Long, deep: Long) = Colors(Color(card), Color(deep), Color(deep), BadgeColors(Color(card), Color(deep)), Color(deep))
+    private fun light(pastel: Long, deep: Long, onCard: Long = deep) = Colors(Color(onCard), BadgeColors(Color(pastel), Color(deep)), Color(deep))
 
-    private fun muted(card: Long, text: Long, bright: Long, darkest: Long) =
-        Colors(Color(card), Color(text), Color(bright), BadgeColors(Color(bright), Color(darkest)), Color(text))
+    private fun dark(pastel: Long, bright: Long, darkest: Long) = Colors(Color(bright), BadgeColors(Color(bright), Color(darkest)), Color(pastel))
 
     @Test
     fun everyStatusKeepsItsHighContrastColorsOnEveryWallpaper() {
-        val seen = mutableListOf<Triple<Boolean, Tone, Colors>>()
+        val seen = mutableListOf<Triple<ColorScheme, Tone, Colors>>()
         compose.setContent {
             for (primary in listOf(Color(0xFF6750A4), Color(0xFF1B6EF3), Color(0xFF386A20), Color(0xFFB3261E))) {
                 for (isDark in listOf(false, true)) {
                     MaterialTheme(colorScheme = if (isDark) darkColorScheme(primary = primary) else lightColorScheme(primary = primary)) {
-                        light.keys.forEach { seen += Triple(isDark, it, Colors(it.container, it.content, it.accent, it.badge, it.text)) }
+                        light.keys.forEach { seen += Triple(MaterialTheme.colorScheme, it, Colors(it.icon, it.badge, it.text)) }
                     }
                 }
             }
         }
         compose.waitForIdle()
         assertTrue("not every theme was read", seen.size >= 32)
-        seen.forEach { (isDark, tone, colors) ->
+        seen.forEach { (scheme, tone, colors) ->
+            val isDark = scheme.surface.luminance() < 0.5f
             assertEquals("$tone, dark: $isDark", (if (isDark) dark else light).getValue(tone), colors)
             val pairs = mapOf(
-                "text" to contrast(colors.content, colors.card),
-                "icon and buttons" to contrast(colors.accent, colors.card),
+                "icon" to contrast(colors.icon, scheme.surfaceContainerHighest),
                 "badge" to contrast(colors.badge.content, colors.badge.container),
             )
             pairs.forEach { (what, ratio) -> assertTrue("$tone's $what is $ratio:1, dark: $isDark", ratio >= 7f) }

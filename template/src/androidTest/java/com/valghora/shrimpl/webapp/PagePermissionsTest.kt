@@ -62,8 +62,16 @@ class PagePermissionsTest {
     }
 
     private fun PageDriver.locate(): String {
+        askForLocation()
+        return location()
+    }
+
+    private fun PageDriver.askForLocation() {
         js("window.__loc = undefined; navigator.geolocation.getCurrentPosition(" +
             "() => { window.__loc = 'position'; }, e => { window.__loc = 'error:' + e.code; }, { timeout: 8000 }); 0")
+    }
+
+    private fun PageDriver.location(): String {
         awaitJs("window.__loc !== undefined", "the page's location request to be answered", 20_000)
         return js("window.__loc")
     }
@@ -84,6 +92,33 @@ class PagePermissionsTest {
                 val page = PageDriver(scenario).also { it.loadTestPage() }
                 assertNotEquals("a profile that allows location was turned down", "error:1", page.locate())
             }
+        }
+    }
+
+    /** An update can give the app another site, for which the user is asked again, once: a refusal stays until the next build. */
+    @Test
+    fun anotherAddressIsAskedForAgain() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS)
+            .forEach { automation.grantRuntimePermission(context.packageName, it) }
+        try {
+            withProfile(profileAllowingEverything()) {
+                val app = WebApp.session.host as InstalledApp
+                app.startsAt("before.example")
+                app.startsAt(WebApp.session.startHost)
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    assertTrue("notifications weren't asked for", awaitText(context.getString(R.string.site_permission_title_notifications)))
+                    tapText(context.getString(R.string.site_action_allow))
+                    val page = PageDriver(scenario).also { it.loadTestPage() }
+                    page.askForLocation()
+                    assertTrue("location wasn't asked for", awaitText(context.getString(R.string.site_permission_title_location)))
+                    tapText(context.getString(R.string.site_action_dont_allow))
+                    assertEquals("error:1", page.location())
+                    assertEquals("the next request asked again", "error:1", page.locate())
+                }
+            }
+        } finally {
+            forgetSession()
         }
     }
 }

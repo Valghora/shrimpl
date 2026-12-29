@@ -107,8 +107,14 @@ internal fun shown(text: String): String = buildString {
     }
 }.trim().take(PluginApi.MAX_TEXT)
 
-/** The name [label] of the app [packageName] as [shown], short enough for a title; its package when nothing of it can be seen. */
-internal fun shownName(label: String, packageName: String): String {
+/** [text] as [shown], but for the blank lines between its first [MAX_PARAGRAPHS] paragraphs. */
+internal fun shownParagraphs(text: String): String =
+    text.split("\n\n").map(::shown).filter(String::isNotEmpty).take(MAX_PARAGRAPHS).joinToString("\n\n").take(PluginApi.MAX_TEXT)
+
+private const val MAX_PARAGRAPHS = 4
+
+/** The name [label] of the app [packageName] as Shrimpl shows a plugin's: on one line, short enough for a title, and its package when nothing of it can be seen. */
+fun shownName(label: String, packageName: String): String {
     val name = shown(label)
     if (name.codePoints().allMatch { it in BLANK || Character.isWhitespace(it) || Character.getType(it).toByte() == Character.FORMAT }) return packageName
     return if (name.length <= PluginApi.MAX_NAME) name else name.take(PluginApi.MAX_NAME).trimEnd { it.isHighSurrogate() || it.isWhitespace() } + "\u2026"
@@ -248,7 +254,7 @@ internal fun makerInfo(json: JSONObject) = MakerInfo(
     settings = json.optJSONArray("settings")?.texts().orEmpty().mapNotNullTo(mutableSetOf()) { key -> SiteSetting.entries.firstOrNull { it.key == key } },
     version = json.getInt("version"),
     signer = json.text("signer"),
-    keyCopied = json.optBoolean("keyCopied", true),
+    keyCopied = json.optBoolean("keyCopied"),
     keyUnreadable = json.optBoolean("keyUnreadable"),
     localNetwork = json.optBoolean("localNetwork", true),
     asks = json.optBoolean("asks", true),
@@ -290,6 +296,7 @@ private fun checkRows(list: List<PluginSetting>) {
         check(row.title.isNotBlank(), "has no title")
         when (val kind = row.kind) {
             is SettingKind.Choice -> check(kind.options.any { it.first == kind.value }, "has the value \"${kind.value}\", which isn't one of its options")
+            is SettingKind.Page -> check(kind.opens.isActivity, "opens something that is no activity")
             is SettingKind.Card -> {
                 check((kind.label == null) == (kind.selects == null), "needs both a label and what it selects, or neither")
                 val selected = list.firstOrNull { it.key == kind.selects }?.kind
@@ -334,13 +341,21 @@ private fun setting(row: JSONObject, intents: Map<String, PendingIntent>): Plugi
     return PluginSetting(key, shown(row.getString("title")), kind, row.text("detail")?.let(::shown), section, row.optBoolean("enabled", true))
 }
 
-private fun Question.json() = json("title" to title, "text" to text, "action" to action)
+private fun Question.json(): JSONObject {
+    require(title.isNotBlank() && action.isNotBlank()) { "A question needs a title and an action: $this" }
+    return json("title" to title, "text" to text, "action" to action)
+}
 
-private fun question(json: JSONObject) = Question(shown(json.getString("title")), shown(json.getString("text")), shown(json.getString("action")))
+private fun question(json: JSONObject) = Question(shown(json.getString("title")), shownParagraphs(json.getString("text")), shown(json.getString("action")))
 
-private fun Password.json() = json("title" to title, "text" to text, "atLeast" to atLeast)
+private fun Password.json(): JSONObject {
+    require(title.isNotBlank()) { "A question for a password needs a title: $this" }
+    return json("title" to title, "text" to text, "atLeast" to atLeast, "action" to action)
+}
 
-private fun password(json: JSONObject) = Password(shown(json.getString("title")), shown(json.getString("text")), json.optInt("atLeast", 1).coerceIn(1, MAX_PASSWORD))
+private fun password(json: JSONObject) = Password(
+    shown(json.getString("title")), shownParagraphs(json.getString("text")), json.optInt("atLeast", 1).coerceIn(1, MAX_PASSWORD), json.text("action")?.let(::shown),
+)
 
 internal fun SettingResult.json() = when (this) {
     is SettingResult.Done -> json("result" to "done", "message" to message, "toDo" to toDo)

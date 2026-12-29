@@ -78,7 +78,7 @@ private fun AccessItem(title: Int, detail: Int?, failed: Int, state: StateFlow<I
             InstallSettingsViewModel.Access.GRANTED -> null
         },
         summaryColor = if (access == InstallSettingsViewModel.Access.FAILED) Tone.ERROR.text else null,
-        trailing = {
+        button = {
             StatusButton(
                 label = when (access) {
                     InstallSettingsViewModel.Access.GRANTED -> success

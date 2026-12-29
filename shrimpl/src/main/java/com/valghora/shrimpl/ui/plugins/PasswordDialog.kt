@@ -20,10 +20,11 @@ import com.valghora.shrimpl.ui.common.DialogBody
 
 /**
  * Asks for the [password] of a plugin's file (docs/SHRIMPL_SPEC.md R5.2, R17.6); one that [isNew], twice. The typed text lives in [model], so it
- * survives rotation and resizing without being written to saved state. The array is the caller's to clear.
+ * survives rotation and resizing without being written to saved state. The array is the caller's to clear. [from]: whose dialog it is, for a
+ * plugin that is an app.
  */
 @Composable
-internal fun PasswordDialog(password: Password, isNew: Boolean, model: PluginPageViewModel, onDone: (CharArray) -> Unit, onDismiss: () -> Unit) {
+internal fun PasswordDialog(password: Password, isNew: Boolean, from: String?, model: PluginPageViewModel, onDone: (CharArray) -> Unit, onDismiss: () -> Unit) {
     DisposableEffect(Unit) { onDispose(model::clearPasswordDrafts) }
     val repeat = model.passwordRepeat.takeIf { isNew }
     val usable = isUsable(model.password.text, repeat?.text, password.atLeast)
@@ -33,11 +34,11 @@ internal fun PasswordDialog(password: Password, isNew: Boolean, model: PluginPag
         title = { Text(password.title) },
         text = {
             DialogBody(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(password.text)
+                Text(listOfNotNull(from, password.text).joinToString("\n\n"))
                 PasswordFields(model.password, repeat, password.atLeast, onDone = { if (usable) done() })
             }
         },
-        confirmButton = { TextButton(onClick = done, enabled = usable) { Text(stringResource(R.string.action_continue)) } },
+        confirmButton = { TextButton(onClick = done, enabled = usable) { Text(password.action ?: stringResource(R.string.action_continue)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

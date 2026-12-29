@@ -1,21 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The APK builder's page under Plugins: its signing key and the backup of it (docs/SHRIMPL_SPEC.md R5.2, R5.4) -->
+    <!-- The APK Builder's page under Plugins: its signing key and the backup of it (docs/SHRIMPL_SPEC.md R5.2, R5.4) -->
     <string name="settings_signing">Signing</string>
     <string name="signing_key">Signing key</string>
     <string name="signing_none">Add a site to generate your signing key, or import an existing one.</string>
-    <string name="signing_no_copy">The signing key has no copy. If APK builder is uninstalled, you\'ll need to sign in to all its apps again.</string>
+    <string name="signing_no_copy">The signing key has no copy. If APK Builder is uninstalled, you\'ll need to sign in to all its apps again.</string>
     <string name="action_copy_fingerprint">Copy fingerprint</string>
     <string name="action_export">Export</string>
     <string name="action_export_key">Export…</string>
     <string name="action_restore_key">Import…</string>
-    <string name="action_replace_key">Replace key</string>
+    <string name="action_replace_key">Replace</string>
+    <string name="action_import">Import</string>
     <string name="export_title">Signing key password</string>
     <string name="export_text">Protect your signing key with a password. You\'ll need this password if you want to restore the key later.</string>
     <string name="restore_title">Import signing key</string>
     <string name="restore_text">Enter the signing key\'s password</string>
     <string name="restore_replace_title">Replace the signing key?</string>
     <string name="restore_replace_text">Your apps were signed with the current key. After replacing it they can\'t be updated until they are uninstalled and created again.</string>
+    <!-- A paragraph after restore_replace_text. -->
+    <string name="restore_replace_no_copy">The current key has no copy and will be deleted. To keep it, select Cancel and export it first.</string>
     <string name="restore_replace_unreadable">The current key can\'t be read, so it can\'t update any app. After replacing it, only apps signed with the imported key can be updated.</string>
     <string name="signing_import_again">The signing key wasn\'t replaced. Import it again.</string>
     <string name="signing_saved">Signing key saved</string>

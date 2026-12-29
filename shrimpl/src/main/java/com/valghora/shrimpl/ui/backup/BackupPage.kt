@@ -12,6 +12,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.triStateToggleable
@@ -44,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,11 +55,15 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
@@ -67,6 +74,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.core.records.SettingsBackup
 import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.common.BUTTON_FADE
@@ -91,6 +99,8 @@ import com.valghora.shrimpl.ui.common.asHeading
 import com.valghora.shrimpl.ui.common.buttonFade
 import com.valghora.shrimpl.ui.common.groupShape
 import com.valghora.shrimpl.ui.common.launch
+import com.valghora.shrimpl.ui.common.CautionIcon
+import com.valghora.shrimpl.ui.common.StringListSaver
 import com.valghora.shrimpl.ui.common.rememberAskForNotifications
 import com.valghora.shrimpl.ui.common.rememberFullSheetState
 import com.valghora.shrimpl.ui.common.sheetColor
@@ -125,8 +135,8 @@ fun BackupPage(model: BackupViewModel) {
 
 /**
  * The last of [steps] in a bottom sheet, or a popup where the window shows two panes (R1.1, R1.3). Every step
- * is as tall as the tallest and the buttons, but for the list of apps: it is that tall at least in a sheet, up
- * to [LIST_SHEET_HEIGHT], and [LIST_POPUP_HEIGHT] in a popup (docs/WINDOW_SIZES.md).
+ * is as tall as the tallest and the buttons, but for the list of apps: it is that tall at least in a sheet, and with
+ * enough apps as tall as a sheet gets, and [LIST_POPUP_HEIGHT] in a popup (docs/WINDOW_SIZES.md).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -178,6 +188,7 @@ private fun StepPages(
     val heights = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
     val sizes = remember(heights) { SizeTransform { _, _ -> heights } }
     val color = sheetColor()
+    val window = LocalWindowInfo.current
     val style = if (popup) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge
     UnderButtons(buttons = { StepButtons(steps.last(), model, onCancel, popup, leave) }) { buttons ->
         NavDisplay(
@@ -194,7 +205,7 @@ private fun StepPages(
                     latest.find { it.page == page }?.let { shown[0] = it }
                     val step = shown[0] ?: return@NavEntry
                     // The color hides the step underneath, also below this one while the height still eases to it.
-                    val solid = Modifier.fillMaxWidth().drawBehind { drawRect(color, size = size.copy(height = size.height + LIST_SHEET_HEIGHT.toPx())) }
+                    val solid = Modifier.fillMaxWidth().drawBehind { drawRect(color, size = size.copy(height = size.height + window.containerSize.height)) }
                     val choices: @Composable (BackupStep, Modifier) -> Unit = { step, modifier ->
                         val side = if (popup) POPUP_SIDE else SHEET_SIDE
                         FadingColumn(
@@ -248,7 +259,7 @@ private fun UnderButtons(buttons: @Composable () -> Unit, content: @Composable (
 @Composable
 private fun StepButtons(step: BackupStep, model: BackupViewModel, onCancel: () -> Unit, popup: Boolean, leave: (then: () -> Unit) -> Unit) {
     val main = when (step) {
-        is BackupStep.Apps -> stringResource(
+        is BackupStep.Apps -> if (!step.canCarryOn) null else stringResource(
             when {
                 !step.restore -> R.string.backup_save_count
                 step.builds -> R.string.backup_next
@@ -256,7 +267,6 @@ private fun StepButtons(step: BackupStep, model: BackupViewModel, onCancel: () -
             },
             step.selected.size,
         )
-        is BackupStep.Restore -> if (step.builds) null else stringResource(R.string.backup_restore_title)
         is BackupStep.Rebuild -> stringResource(if (step.count == 0) R.string.action_install else R.string.action_rebuild)
         else -> null
     }
@@ -272,7 +282,7 @@ private fun StepButtons(step: BackupStep, model: BackupViewModel, onCancel: () -
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextButton(onClick = onCancel) { Text(stringResource(if (step is BackupStep.Nothing) R.string.action_close else R.string.action_cancel)) }
+        TextButton(onClick = onCancel) { Text(stringResource(if (step is BackupStep.Nothing || step is BackupStep.Apps && !step.canCarryOn) R.string.action_close else R.string.action_cancel)) }
         // It comes in from the end edge as the steps do, moving Cancel along rather than over it.
         AnimatedVisibility(
             main != null,
@@ -287,7 +297,6 @@ private fun StepButtons(step: BackupStep, model: BackupViewModel, onCancel: () -
                             step.builds -> model.next()
                             else -> leave(model::next)
                         }
-                        is BackupStep.Restore -> leave { model.restore(rebuild = false) }
                         is BackupStep.Rebuild -> leave(model::confirmRebuild)
                         else -> Unit
                     }
@@ -302,7 +311,7 @@ private fun title(step: BackupStep): String = when (step) {
     is BackupStep.Start -> stringResource(R.string.backup_or_restore)
     is BackupStep.Which -> stringResource(if (step.restore) R.string.backup_restore_title else R.string.backup_title)
     is BackupStep.Apps -> stringResource(if (step.restore) R.string.backup_restore_title else R.string.backup_title)
-    is BackupStep.Restore -> step.app?.let { stringResource(R.string.backup_restore_named, it.name) } ?: pluralStringResource(R.plurals.backup_restore_count, step.count, step.count)
+    is BackupStep.Restore -> step.name?.let { stringResource(R.string.backup_restore_named, it) } ?: pluralStringResource(R.plurals.backup_restore_count, step.count, step.count)
     is BackupStep.Rebuild -> when {
         step.installs == 0 -> pluralStringResource(R.plurals.backup_rebuild_count, step.count, step.count)
         step.count == 0 -> pluralStringResource(R.plurals.backup_install_count, step.installs, step.installs)
@@ -327,102 +336,161 @@ private fun TitleRow(text: String, style: TextStyle, popup: Boolean, onBack: (()
 
 // ----- The list of apps -----
 
-/** The apps to choose from under Select all, which fade out under the buttons (R1.3), [clearance] tall with their fade. */
+/** The apps to back up under Select all, or the [Categories] of a restore, which fade out under the buttons (R1.3), [clearance] tall with their fade. */
 @Composable
 private fun AppList(step: BackupStep.Apps, model: BackupViewModel, scroll: ScrollState, style: TextStyle, popup: Boolean, clearance: Dp, modifier: Modifier) {
-    val selected = step.selected.size
     Column(
         modifier
-            .then(if (popup) Modifier.height(LIST_POPUP_HEIGHT).padding(top = POPUP_TOP) else Modifier.heightIn(max = LIST_SHEET_HEIGHT - HANDLE_HEIGHT))
+            .then(if (popup) Modifier.height(LIST_POPUP_HEIGHT).padding(top = POPUP_TOP) else Modifier)
             .padding(horizontal = if (popup) POPUP_SIDE else SHEET_SIDE),
     ) {
         TitleRow(title(step), style, popup, onBack = { model.back() })
         ScrollsClearOf(clearance) {
             Column(Modifier.weight(1f, fill = false).padding(top = 8.dp).clip(LIST_SHAPE).verticalScroll(scroll).padding(bottom = clearance)) {
-                val state = when (selected) {
-                    0 -> ToggleableState.Off
-                    step.apps.size -> ToggleableState.On
-                    else -> ToggleableState.Indeterminate
-                }
-                val toggleAll = { model.select(if (state == ToggleableState.On) emptySet() else step.apps.mapTo(mutableSetOf()) { it.appId }) }
-                CheckRow(
-                    stringResource(R.string.backup_select_all),
-                    Modifier.clip(groupShape(0, 1)).triStateToggleable(state, role = Role.Checkbox, onClick = toggleAll),
-                ) { TriStateCheckbox(state, onClick = null) }
-                val (new, here) = step.apps.partition { it.isNew }
-                if (new.isEmpty()) {
+                if (step.restore) {
+                    Categories(step, model)
+                } else {
+                    val state = checked(step.apps, step.selected)
+                    CheckRow(
+                        stringResource(R.string.backup_select_all),
+                        Modifier.clip(groupShape(0, 1)).triStateToggleable(state, role = Role.Checkbox) { model.selectAll(step.apps, state != ToggleableState.On) },
+                    ) { TriStateCheckbox(state, onClick = null) }
                     Spacer(Modifier.height(12.dp))
-                } else if (here.isNotEmpty()) {
-                    GroupTitle(stringResource(R.string.backup_here))
-                }
-                CheckGroup(here, step.selected, model)
-                if (new.isNotEmpty()) {
-                    GroupTitle(stringResource(R.string.backup_new), stringResource(if (step.builds) R.string.backup_new_detail else R.string.backup_new_windows))
-                    CheckGroup(new, step.selected, model)
+                    CheckGroup(step.apps, step.selected, model)
                 }
             }
         }
     }
 }
 
-/** The title of a group of the list, and [detail] about its apps. */
+/** Whether all of [apps] are [selected], some or none. */
+private fun checked(apps: List<BackupStep.App>, selected: Set<String>): ToggleableState = when (apps.count { it.appId in selected }) {
+    0 -> ToggleableState.Off
+    apps.size -> ToggleableState.On
+    else -> ToggleableState.Indeterminate
+}
+
+/** Some apps of a restore by what becomes of them: [title], [detail], and whether they are to be [restored]. */
+private class Category(val key: String, val title: Int, val detail: String, val apps: List<BackupStep.App>, val restored: Boolean = true)
+
 @Composable
-private fun GroupTitle(text: String, detail: String? = null) {
-    Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp)) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.asHeading())
-        detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+private fun categoriesOf(apps: List<BackupStep.App>): List<Category> {
+    val (waiting, others) = apps.partition { it.needs != null }
+    val (new, here) = others.partition { it.isNew }
+    val own = listOf(
+        Category("here", R.string.backup_here, stringResource(if (here.any { it.waits }) R.string.backup_here_detail_waits else R.string.backup_here_detail), here),
+        // In the Google Play build they are all windows, and nothing is built for those.
+        Category("new", R.string.backup_new, stringResource(if (new.any { it.isBuilt }) R.string.backup_new_detail else R.string.backup_new_added), new),
+    )
+    return own.filter { it.apps.isNotEmpty() } + waiting.groupBy { it.needs?.name to it.needs?.why }.map { (what, apps) ->
+        val (plugin, why) = what
+        val detail = if (plugin == null) stringResource(R.string.backup_needs_some) else stringResource(
+            when (why) {
+                Away.Why.NOT_ALLOWED, Away.Why.STOPPED -> R.string.backup_needs_allow
+                Away.Why.TOO_NEW -> R.string.backup_needs_newer
+                Away.Why.GONE, null -> R.string.backup_needs_install
+            },
+            plugin,
+        )
+        Category("needs $plugin", R.string.backup_needs, detail, apps, restored = false)
+    }
+}
+
+/** The apps of a restore in [Category]s, each of which unfolds to its apps by itself. One that is alone is open from the start. */
+@Composable
+private fun Categories(step: BackupStep.Apps, model: BackupViewModel) {
+    val categories = categoriesOf(step.apps)
+    var open by rememberSaveable(stateSaver = StringListSaver) { mutableStateOf(categories.map { it.key }.takeIf { it.size == 1 }.orEmpty()) }
+    Column(verticalArrangement = Arrangement.spacedBy(OPTION_GAP)) {
+        categories.forEach { category ->
+            val isOpen = category.key in open
+            Column(verticalArrangement = Arrangement.spacedBy(ITEM_GAP)) {
+                CategoryRow(category, isOpen, step.selected, model) { open = if (isOpen) open - category.key else open + category.key }
+                if (isOpen) CheckRows(category.apps, step.selected, model.takeIf { category.restored }, before = 1)
+            }
+        }
+    }
+}
+
+/** The row that folds and unfolds [category], with a checkbox of its own for all its apps, or a Caution icon where nothing is done with them. */
+@Composable
+private fun CategoryRow(category: Category, isOpen: Boolean, selected: Set<String>, model: BackupViewModel, onToggle: () -> Unit) {
+    val state = stringResource(if (isOpen) R.string.state_expanded else R.string.state_collapsed)
+    val title = stringResource(category.title, category.apps.size)
+    Row(
+        Modifier
+            .clip(groupShape(0, if (isOpen) category.apps.size + 1 else 1))
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(role = Role.Button, onClick = onToggle)
+            .semantics { stateDescription = state }
+            .heightIn(min = 72.dp)
+            .padding(start = ROW_SIDE, end = ROW_SIDE - CHECK_INSET, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // As wide as an app's icon, so the title starts where their names do.
+        Box(Modifier.width(APP_ICON), contentAlignment = Alignment.Center) {
+            Icon(if (isOpen) Symbols.KeyboardArrowUp else Symbols.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Column(Modifier.weight(1f).padding(start = ROW_GAP, end = ROW_GAP - CHECK_INSET)) {
+            Text(title, Modifier.asHeading(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(category.detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (category.restored) {
+            val all = stringResource(R.string.backup_select_category, title)
+            val checked = checked(category.apps, selected)
+            TriStateCheckbox(checked, onClick = { model.selectAll(category.apps, checked != ToggleableState.On) }, Modifier.semantics { contentDescription = all })
+        } else {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(CautionIcon, contentDescription = stringResource(R.string.notice_caution), tint = Tone.CAUTION.text)
+            }
+        }
     }
 }
 
 /** A row for each of [apps], in one group. */
 @Composable
-private fun CheckGroup(apps: List<BackupStep.App>, selected: Set<String>, model: BackupViewModel) {
-    Column(verticalArrangement = Arrangement.spacedBy(ITEM_GAP)) {
-        apps.forEachIndexed { index, app ->
-            val checked = app.appId in selected
-            CheckRow(
-                app.name,
-                Modifier.clip(groupShape(index, apps.size)).toggleable(checked, role = Role.Checkbox) { model.select(if (it) selected + app.appId else selected - app.appId) },
-                detail = app.move?.let { stringResource(R.string.backup_new_address, it.to) } ?: app.site,
-                leading = { Image(remember(app.icon) { app.icon.asImageBitmap() }, contentDescription = null, modifier = Modifier.size(32.dp)) },
-            ) { Checkbox(checked, onCheckedChange = null) }
-        }
-    }
+private fun CheckGroup(apps: List<BackupStep.App>, selected: Set<String>, model: BackupViewModel) =
+    Column(verticalArrangement = Arrangement.spacedBy(ITEM_GAP)) { CheckRows(apps, selected, model, before = 0) }
+
+/** The rows of [apps], after [before] others of their group. Without a [model] there is nothing to check. */
+@Composable
+private fun CheckRows(apps: List<BackupStep.App>, selected: Set<String>, model: BackupViewModel?, before: Int) = apps.forEachIndexed { index, app ->
+    val checked = app.appId in selected
+    val shape = Modifier.clip(groupShape(index + before, apps.size + before))
+    CheckRow(
+        app.name,
+        if (model == null) shape else shape.toggleable(checked, role = Role.Checkbox) { model.select(if (it) selected + app.appId else selected - app.appId) },
+        leading = { Image(remember(app.icon) { app.icon.asImageBitmap() }, contentDescription = null, modifier = Modifier.size(APP_ICON)) },
+    ) { if (model != null) Checkbox(checked, onCheckedChange = null) }
 }
 
-/**
- * A row that [modifier] makes one checkbox, for people and screen readers alike: 72 dp tall like a setting with a [detail], and 56 dp
- * with its one line (docs/DEVIATIONS.md).
- */
+/** A row of one line, 56 dp tall (docs/DEVIATIONS.md), that [modifier] makes one checkbox, for people and screen readers alike. */
 @Composable
-private fun CheckRow(text: String, modifier: Modifier, detail: String? = null, leading: @Composable (() -> Unit)? = null, checkbox: @Composable () -> Unit) {
+private fun CheckRow(text: String, modifier: Modifier, leading: @Composable (() -> Unit)? = null, checkbox: @Composable () -> Unit) {
     Row(
         modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .heightIn(min = if (detail == null) 56.dp else 72.dp)
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .heightIn(min = 56.dp)
+            .padding(horizontal = ROW_SIDE, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(ROW_GAP),
     ) {
         leading?.invoke()
-        Column(Modifier.weight(1f)) {
-            Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-            detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
         checkbox()
     }
 }
 
 // ----- The other steps -----
 
-/** [step] at the height of the tallest: the first with its note where there is one, else three rows, or two with descriptions in larger text. */
+/** [step] at the height of the tallest: whose settings to back up, with the note where there is one, or two rows with descriptions in larger text. */
 @Composable
 private fun Steps(step: BackupStep, model: BackupViewModel, style: TextStyle, popup: Boolean, leave: (then: () -> Unit) -> Unit) {
     OneHeight(
         reference = {
-            StartStep(model, style, popup)
-            WhichStep(BackupStep.Which(restore = false, fromApp = true), model, style, popup, leave)
+            WhichStep(BackupStep.Which(restore = false, model.fromApp), model, style, popup, leave)
             RestoreStep(BackupStep.Restore(1), model, style, popup, leave)
         },
     ) {
@@ -453,58 +521,51 @@ private fun rebuildText(step: BackupStep.Rebuild): String = listOfNotNull(
     if (step.needMigrate > 0) pluralStringResource(R.plurals.backup_needs_migrate, step.needMigrate, step.needMigrate) else null,
 ).joinToString("\n\n")
 
-/** Backup or Restore, over what to do before moving to another Shrimpl, where that takes something. */
+/** Backup or Restore. */
 @Composable
-private fun StartStep(model: BackupViewModel, style: TextStyle, popup: Boolean) {
-    TitledStep(BackupStep.Start, onBack = null, style, popup) {
+private fun StartStep(model: BackupViewModel, style: TextStyle, popup: Boolean) = ChoiceStep(BackupStep.Start, onBack = null, style, popup) {
+    Choice(R.drawable.ic_backup_save, R.string.backup_title, opens = true) { model.choose(restore = false) }
+    Choice(R.drawable.ic_backup_restore, R.string.backup_restore_title, opens = true) { model.choose(restore = true) }
+}
+
+/**
+ * Whose settings: "This app" only where there is one, and then "Multiple apps" beside it. A backup says under them what to do before moving to
+ * another Shrimpl, where that takes something.
+ */
+@Composable
+private fun WhichStep(step: BackupStep.Which, model: BackupViewModel, style: TextStyle, popup: Boolean, leave: (then: () -> Unit) -> Unit) {
+    val choices = BackupOf.entries.filter { step.fromApp || it != BackupOf.THIS_APP }
+    TitledStep(step, onBack = { model.back() }, style, popup) {
         Choices {
-            Choice(R.drawable.ic_backup_save, R.string.backup_title, opens = true) { model.choose(restore = false) }
-            Choice(R.drawable.ic_backup_restore, R.string.backup_restore_title, opens = true) { model.choose(restore = true) }
+            choices.forEach { of ->
+                val (icon, title) = when (of) {
+                    BackupOf.THIS_APP -> R.drawable.ic_section_window to R.string.backup_this_app
+                    BackupOf.APPS -> R.drawable.ic_backup_apps to if (step.fromApp) R.string.backup_multiple_apps else R.string.backup_apps
+                    BackupOf.SHRIMPL -> R.drawable.ic_stat_shrimpl to R.string.backup_shrimpl
+                }
+                Choice(icon, title, opens = true) {
+                    // Where the file picker is next, a sheet slides away first; where the list is, it stays.
+                    if (of == BackupOf.APPS && !step.restore) model.chooseWhich(of) else leave { model.chooseWhich(of) }
+                }
+            }
         }
-        Store.beforeMoving?.let {
+        Store.beforeMoving?.takeIf { !step.restore }?.let {
             Spacer(Modifier.height(16.dp))
             ToneCard(Tone.INFO, Symbols.Info, stringResource(R.string.notice_info), stringResource(it), buttons = emptyList())
         }
     }
 }
 
-/** Whose settings: "This app" only where there is one, and then "Multiple apps" beside it. */
-@Composable
-private fun WhichStep(step: BackupStep.Which, model: BackupViewModel, style: TextStyle, popup: Boolean, leave: (then: () -> Unit) -> Unit) {
-    val choices = BackupOf.entries.filter { step.fromApp || it != BackupOf.THIS_APP }
-    ChoiceStep(step, onBack = { model.back() }, style, popup) {
-        choices.forEach { of ->
-            val (icon, title) = when (of) {
-                BackupOf.THIS_APP -> R.drawable.ic_section_window to R.string.backup_this_app
-                BackupOf.APPS -> R.drawable.ic_backup_apps to if (step.fromApp) R.string.backup_multiple_apps else R.string.backup_apps
-                BackupOf.SHRIMPL -> R.drawable.ic_stat_shrimpl to R.string.backup_shrimpl
-            }
-            Choice(icon, title, opens = true) {
-                // Where the file picker is next, a sheet slides away first; where the list is, it stays.
-                if (of == BackupOf.APPS && !step.restore) model.chooseWhich(of) else leave { model.chooseWhich(of) }
-            }
-        }
-    }
-}
-
 @Composable
 private fun RestoreStep(step: BackupStep.Restore, model: BackupViewModel, style: TextStyle, popup: Boolean, leave: (then: () -> Unit) -> Unit) {
-    val one = step.app != null
-    TitledStep(step, onBack = { model.back() }, style, popup) {
-        step.app?.move?.let { move ->
-            StepText(stringResource(R.string.backup_moves, step.app.name, move.to, move.from), popup)
-            Spacer(Modifier.height(12.dp))
+    val one = step.name != null
+    ChoiceStep(step, onBack = { model.back() }, style, popup) {
+        Choice(R.drawable.ic_backup_import, R.string.backup_import, if (one) R.string.backup_import_detail_one else R.string.backup_import_detail) {
+            leave { model.restore(rebuild = false) }
         }
-        if (step.builds) {
-            Choices {
-                Choice(R.drawable.ic_backup_import, R.string.backup_import, if (one) R.string.backup_import_detail_one else R.string.backup_import_detail) {
-                    leave { model.restore(rebuild = false) }
-                }
-                // It may ask next, so the sheet stays.
-                Choice(R.drawable.ic_backup_rebuild, R.string.action_rebuild, if (one) R.string.backup_rebuild_detail_one else R.string.backup_rebuild_detail) {
-                    model.restore(rebuild = true)
-                }
-            }
+        // It may ask next, so the sheet stays.
+        Choice(R.drawable.ic_backup_rebuild, R.string.action_rebuild, if (one) R.string.backup_rebuild_detail_one else R.string.backup_rebuild_detail) {
+            model.restore(rebuild = true)
         }
     }
 }
@@ -590,14 +651,16 @@ private val SHEET_SIDE = 16.dp
 /** The space over the title in a popup; a sheet has its handle there. */
 private val POPUP_TOP = 16.dp
 
+/** An item of the list: the space at its sides, between its parts, and its app's icon. */
+private val ROW_SIDE = 20.dp
+private val ROW_GAP = 16.dp
+private val APP_ICON = 32.dp
+
+/** How much further a checkbox that is a target of its own reaches on each side than one that is part of its row. */
+private val CHECK_INSET = 12.dp
+
 /** The title starts 24 dp in from the edge of both. */
 private val SHEET_TITLE_INSET = 8.dp
-
-/** Material's drag handle with its padding, over what a sheet holds. */
-private val HANDLE_HEIGHT = 48.dp
-
-/** The tallest the list of apps gets in a bottom sheet, its handle included. */
-internal val LIST_SHEET_HEIGHT = 600.dp
 
 /** The list's popup, which keeps one height whatever is in it. */
 internal val LIST_POPUP_HEIGHT = 520.dp

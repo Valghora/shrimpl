@@ -1,4 +1,4 @@
-// The APK builder (docs/SHRIMPL_SPEC.md R4.1, R4.6): :core-apk on a device, with the signing key, the bundled template
+// The APK Builder (docs/SHRIMPL_SPEC.md R4.1, R4.6): :core-apk on a device, with the signing key, the bundled template
 // and the system installer. Shrimpl includes it; it names nothing of Shrimpl's, so a plugin app can hold it too.
 plugins {
     alias(libs.plugins.android.library)

@@ -95,7 +95,10 @@ enum class SiteAction(internal val key: String) {
     /** Make it ready to open, or bring what is there in line with the settings. */
     MAKE("make"),
 
-    /** The same, after removing what is there with all of the site's data: it can't be brought in line. */
+    /**
+     * The same, after removing what is there with all of the site's data: it can't be brought in line. An app that is signed with the plugin's own key
+     * can be, so it is updated instead, and the user stays signed in. Before it removes one, the plugin looks whether Android lets it install apps, and ends with [SiteResult.NeedsPermission] otherwise: what was removed and can't be installed again leaves the user with nothing.
+     */
     REPLACE("replace"),
 
     /** Remove it with all of its data. */
@@ -105,7 +108,8 @@ enum class SiteAction(internal val key: String) {
 /**
  * A site Shrimpl wants something done for. [id] is a name Shrimpl made up for this site and this plugin alone, so that two plugins can't
  * find out that they have the same user. [files] by path go in the app's `assets/shrimpl/`, where Shrimpl finds
- * them again. [icon] has the layers of an adaptive icon as PNG. For [SiteAction.REMOVE] only [id] and [app] are sure to be right.
+ * them again. An app also needs an activity that the launcher shows, or Shrimpl can't open it, and one that is exported with the action
+ * [PluginApi.WEB_APP], or the Shrimpl from Google Play can't see it; [PluginTester.checkApp] looks for both. [icon] has the layers of an adaptive icon as PNG. For [SiteAction.REMOVE] only [id] and [app] are sure to be right.
  */
 class Site(
     val id: String,
@@ -119,7 +123,7 @@ class Site(
     val files: Map<String, ByteArray>,
 )
 
-/** The package an app has to have and the version code its new version has to have. */
+/** The package an app has to have and the version code its new version has to have. The rest that it needs is with [Site]. */
 class SiteApp(val packageName: String, val version: Int)
 
 /** The layers of a site's icon, each a PNG; [notification] is white on nothing. */
@@ -196,14 +200,14 @@ class MakerInfo(
      * compares it with each app that was made, and can update none that has another.
      */
     val signer: String?,
-    /** Whether the user has a copy of that key. */
-    val keyCopied: Boolean = true,
+    /** Whether the user has a copy of that key. Shrimpl asks for one while they don't, as without it every app has to be replaced once the plugin was uninstalled. */
+    val keyCopied: Boolean,
+    /** Whether it can make an app for a site on the user's local network. */
+    val localNetwork: Boolean,
+    /** Whether Android asks the user about each app it installs or uninstalls. */
+    val asks: Boolean,
     /** There is a key, but it can't be read. [signer] is null then, and the apps wait until the user imports a copy. */
     val keyUnreadable: Boolean = false,
-    /** Whether it can make an app for a site on the user's local network. */
-    val localNetwork: Boolean = true,
-    /** Whether Android asks the user about each app it installs or uninstalls. */
-    val asks: Boolean = true,
 ) {
     init {
         require(signer == null || SIGNER.matches(signer)) { "signer has to be the certificate's SHA-256 in 64 lower-case hexadecimal digits, as signerOf() gives it: $signer" }

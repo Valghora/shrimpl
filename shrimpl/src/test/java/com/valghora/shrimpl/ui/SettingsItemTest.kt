@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -79,6 +80,25 @@ class SettingsItemTest {
         // Lines end on whole words, so each ends within a word of the line, not short of it.
         assertTrue("the user agent description uses the room up to the line", right(agent) > line - 40f)
         assertTrue("so does the battery saver one, which has more room beside its own switch", right(battery) > line - 40f)
+    }
+
+    /** A button too long to stand beside the text goes under it, and leaves the texts of the section their room. */
+    @Test
+    fun aLongButtonGoesUnderItsText() {
+        compose.setContent {
+            MaterialTheme {
+                SettingsSection("Data", R.drawable.ic_section_page, Modifier.width(400.dp)) {
+                    SettingsItem("Saved data", summary = "12 MB", button = { Spacer(Modifier.size(240.dp, 40.dp).testTag("long")) })
+                    SettingsItem("Cache", summary = agent.trim(), button = { Spacer(Modifier.size(80.dp, 40.dp).testTag("short")) })
+                }
+            }
+        }
+        val bounds = { tag: String -> compose.onNodeWithTag(tag).getUnclippedBoundsInRoot() }
+        val text = { text: String -> compose.onNodeWithText(text).getUnclippedBoundsInRoot() }
+        assertEquals("12 under the text, at the end", (text("12 MB").bottom + 12.dp) to 380.dp, bounds("long").let { it.top to it.right })
+        assertEquals(380.dp, bounds("short").right)
+        assertTrue("it is beside its text", bounds("short").top < text(agent.trim()).bottom)
+        assertTrue("the text has the room up to its own button", text(agent.trim()).right > bounds("short").left - 64.dp)
     }
 
     /** A greyed-out item says what it needs, which can take another height than its value; the ones under it move along. */

@@ -13,7 +13,7 @@ import com.valghora.shrimpl.update.SelfUpdates
 /**
  * What a store's build adds to Shrimpl (docs/SHRIMPL_SPEC.md R12.8). Each flavor's source set has an
  * object `com.valghora.shrimpl.store.Store` implementing it: the standard build (GitHub, Obtainium,
- * F-Droid) adds the APK builder, its own updates, Brand icons and the search of sites at home; the Google Play build
+ * F-Droid) adds the APK Builder, its own updates, Brand icons and the search of sites at home; the Google Play build
  * has none of them. A class or text of these belongs to the standard build's source set, so that the Play build
  * doesn't contain it.
  */
@@ -34,12 +34,12 @@ interface StoreFeatures {
     val installHelp: InstallHelp?
 
     /**
-     * Makes the parts of the container that only some builds have, once. [hasApps]: whether the included APK builder has made apps, and
+     * Makes the parts of the container that only some builds have, once. [hasApps]: whether the included APK Builder has made apps, and
      * [onNewKey] is called when they are signed with another key from now on.
      */
     fun parts(context: Context, settings: AppSettings, hasApps: () -> Boolean, onNewKey: () -> Unit): StoreParts
 
-    /** What to do before moving to another Shrimpl, which the backup page says first (R11.12); null in a build whose apps need no key to move. */
+    /** What to do before moving to another Shrimpl, which a backup says under what to back up (R11.12); null in a build whose apps need no key to move. */
     @get:StringRes
     val beforeMoving: Int?
 }
@@ -73,7 +73,7 @@ interface InstallHelp {
     fun openSettings(context: Context)
 }
 
-/** What [StoreFeatures.parts] makes: the APK builder ([builder], R4.6) as a plugin that is [included] (R17.9), the plugins that do the same, by package name
+/** What [StoreFeatures.parts] makes: the APK Builder ([builder], R4.6) as a plugin that is [included] (R17.9), the plugins that do the same, by package name
  * with what stands in for them ([replaced], R17.11), its [installMethods], and Shrimpl's own [updates] (R14). */
 class StoreParts(
     val builder: BuildingBackend? = null,

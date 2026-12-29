@@ -155,7 +155,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             otherShrimpls = others,
             states = states,
             away = away.mapKeys { it.key.appId },
-            awayNotices = away.filterKeys { it.packageName in installed }.values.filter { it.why != Away.Why.STOPPED }.groupingBy { it }.eachCount().map { (away, apps) -> AwayApps(away, apps) },
+            awayNotices = away.filterKeys { it.packageName in installed }.values.filter { it.why != Away.Why.STOPPED }.groupingBy { it }.eachCount().map { (away, apps) -> AwayApps(away, apps, container.backends.builder != null) },
             outdated = records.filter { states[it.appId] == AppState.UPDATE },
             looked = look.packages,
             windows = windows,
@@ -169,7 +169,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      * is left out, since any build installs fresh with the current key.
      */
     private fun otherKey(records: List<WebAppRecord>, installed: Map<String, InstalledApp>, keys: Map<BackendRef, SigningKeyCheck>): Set<String> =
-        records.filter { it.packageName in installed && signedWithOtherKey(it, keys[it.backend]) }.mapTo(mutableSetOf()) { it.appId }
+        records.filter { it.packageName in installed && signedWithOtherKey(it, keys[it.backend], installed.getValue(it.packageName).signer) }.mapTo(mutableSetOf()) { it.appId }
 
     /**
      * The [installed] apps that another Shrimpl built (R11.14), those of [shrimpls] still on the device. What Android says of their signer
@@ -185,7 +185,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         val its = app.otherShrimpl?.record
         OtherShrimplsApp(
             record,
-            otherKey = signedWithOtherKey(record.copy(signerFingerprint = app.signer), keys[record.backend]),
+            otherKey = signedWithOtherKey(record.copy(signerFingerprint = app.signer), keys[record.backend], app.signer),
             changed = record.updatedAt > app.lastUpdated,
             site = siteOf((its?.let(record::caughtUp) ?: record).wanted.startUrl),
             readable = its != null,
@@ -252,7 +252,16 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     /** What the button of [record], an app of the plugin of [away], says when that isn't on the device. */
     fun sayAway(record: WebAppRecord, away: Away) =
-        messages.show(AppMessage(Tone.INFO) { it.getString(R.string.plugin_gone_app, away.name, record.profile.name) })
+        messages.show(
+            AppMessage(Tone.INFO) {
+                val text = when {
+                    record.packageName in apps.value.installed -> R.string.plugin_gone_app
+                    container.backends.builder != null -> R.string.plugin_gone_install_instead
+                    else -> R.string.plugin_gone_install
+                }
+                it.getString(text, away.name, record.profile.name)
+            },
+        )
 
     /** The apps the notice of another Shrimpl's apps was dismissed for (R11.14). */
     val migrateNoticeDismissed: StateFlow<Set<String>> = container.settings.migrateNoticeDismissed
@@ -361,8 +370,8 @@ data class HomeApps(
         records.filter { it.appId in windows || it.packageName in looked }.partition(::isThere)
 }
 
-/** A plugin that can't be used, and how many of its [apps] are installed. */
-data class AwayApps(val away: Away, val apps: Int)
+/** A plugin that can't be used, how many of its [apps] are installed, and whether something else [canBuild] them. */
+data class AwayApps(val away: Away, val apps: Int, val canBuild: Boolean)
 
 /** The [packages] Android was asked about, the [installed] ones among them by package name, and the other [shrimpls] on the device that built any. */
 private data class Look(
@@ -376,7 +385,8 @@ private const val TAG = "Shrimpl"
 
 /**
  * [record] was last signed with a key other than [current], its backend's (R11.7), which isn't known while that key isn't
- * read; R13: an app tagged cert behaves as if it were. Whether it is installed is the caller's to check.
+ * read. Where the record doesn't say, the certificate of the [installed] copy counts, as Fix removes that one with all of
+ * its data. R13: an app tagged cert behaves as if it were. Whether it is installed is the caller's to check.
  */
-fun signedWithOtherKey(record: WebAppRecord, current: SigningKeyCheck?): Boolean =
-    current is SigningKeyCheck.Read && record.signerFingerprint != current.fingerprint || TestTag.CERT in TestMode.tags(record.profile.name)
+fun signedWithOtherKey(record: WebAppRecord, current: SigningKeyCheck?, installed: String): Boolean =
+    current is SigningKeyCheck.Read && record.signerFingerprint.ifEmpty { installed } != current.fingerprint || TestTag.CERT in TestMode.tags(record.profile.name)

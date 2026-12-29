@@ -60,8 +60,11 @@ class BackendCard(val name: Wording, val detail: Wording, val icon: CardIcon)
 /** What a [BackendCard] can show. A value, as the backend can be in another app. */
 enum class CardIcon { DEVICE, WINDOW }
 
-/** The plugin [name], which made apps that are in the list, can't be used now ([why], docs/SHRIMPL_SPEC.md R17.10). */
-data class Away(val packageName: String, val name: String, val why: Why) {
+/**
+ * The plugin [name], which made apps that are in the list, can't be used now ([why], docs/SHRIMPL_SPEC.md R17.10). [keyCopied]: the user has a copy
+ * of the key it signed them with, as far as it said.
+ */
+data class Away(val packageName: String, val name: String, val why: Why, val keyCopied: Boolean = false) {
     enum class Why {
         /** It isn't on the device. */
         GONE,
@@ -275,7 +278,7 @@ class Backends(
 
     /** The backend [ref], or a stand-in when this Shrimpl doesn't have it. */
     fun of(ref: BackendRef): Backend =
-        all.firstOrNull { it.ref == ref } ?: if (ref == BackendRef.APK_BUILDER || awayOf(ref) != null) missingBuilder(ref) else MissingBackend(ref, unknown)
+        all.firstOrNull { it.ref == ref } ?: if (ref == BackendRef.APK_BUILDER || ref.plugin != null) missingBuilder(ref) else MissingBackend(ref, unknown)
 
     /** What builds the apps of [ref], or a stand-in that fails every piece of work, for one that isn't there or builds nothing. */
     fun builder(ref: BackendRef): BuildingBackend = of(ref) as? BuildingBackend ?: missingBuilder(ref)
@@ -323,7 +326,7 @@ private data class MissingBackend(override val ref: BackendRef, private val why:
 }
 
 /**
- * Stands in for a builder this Shrimpl can't use, such as the APK builder in a store's build without it (R12.8) or a plugin that is [away]: work asked
+ * Stands in for a builder this Shrimpl can't use, such as the APK Builder in a store's build without it (R12.8) or a plugin that is [away]: work asked
  * of it ends with [missing]'s text.
  */
 private data class MissingBuilder(override val ref: BackendRef, override val away: Away?, private val missing: (Wording?) -> String) : BuildingBackend {

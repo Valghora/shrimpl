@@ -40,7 +40,8 @@ internal class Jobs(context: Context) {
                 null
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Also an Error, such as a lack of memory or of code that is still to be written, which would end the process and look as if the user had cancelled.
                 PluginException(PluginError.FAILED, "${e.javaClass.simpleName}: ${e.message}", e).logged().message
             }
             work.close { SiteResult.Failed(why ?: "The plugin didn't say how it ended.") }

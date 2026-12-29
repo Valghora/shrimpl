@@ -20,6 +20,7 @@ import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.BothStores
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.plugin.Offered
+import com.valghora.shrimpl.plugin.Password
 import com.valghora.shrimpl.plugin.MakerInfo
 import com.valghora.shrimpl.plugin.PluginClient
 import com.valghora.shrimpl.plugin.PluginError
@@ -44,6 +45,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.experimental.categories.Category
@@ -65,6 +67,7 @@ class PluginPagesTest {
     open class TestSettings : PluginSettings {
         val calls = mutableListOf<String>()
         private var on = false
+        var fails = false
 
         override suspend fun list(): List<PluginSetting> {
             val section = Section("Things")
@@ -81,15 +84,21 @@ class PluginPagesTest {
             return SettingResult.Done()
         }
 
-        override suspend fun press(key: String): SettingResult = SettingResult.Nothing("Nothing is old").also { calls += key }
+        override suspend fun press(key: String): SettingResult {
+            calls += key
+            return if (fails) SettingResult.Failed("Too old") else SettingResult.Nothing("Nothing is old")
+        }
     }
 
     class TestPlugin : PluginService() {
         override val settings = object : TestSettings() {
-            override suspend fun list() = super.list() + listOf("org.example", "org.other").map { PluginSetting(it, "Page of $it", SettingKind.Page(page(it))) }
+            override suspend fun list() = super.list() + listOf("org.example", "org.other").map { PluginSetting(it, "Page of $it", SettingKind.Page(page(it))) } + listOf(
+                PluginSetting("lure", "Something is wrong", SettingKind.Card("Look", selects = "org.other")),
+                PluginSetting("copy", "Keep a copy", SettingKind.SaveFile("copy", password = Password("Protect it", "Type one."))),
+            )
         }
         override val maker = object : AppMaker {
-            override suspend fun info() = MakerInfo(emptySet(), version = 1, signer = "aa".repeat(32))
+            override suspend fun info() = MakerInfo(emptySet(), version = 1, signer = "aa".repeat(32), keyCopied = true, localNetwork = true, asks = true)
             override suspend fun work(job: SiteJob) = Unit
         }
     }
@@ -108,7 +117,7 @@ class PluginPagesTest {
     private var device = listOf(plugin)
     private var answers = true
     private val plugins = Plugins(
-        TestApps.app, AppContainer(TestApps.app).backends, CoroutineScope(Dispatchers.Default), {},
+        TestApps.app, AppContainer(TestApps.app).backends, CoroutineScope(Dispatchers.Default), {}, { emptySet() },
         { _, _ -> if (answers) PluginClient(service.connection()) else throw PluginException(PluginError.NO_ANSWER) },
         { device }, { _, its, certificate -> certificate in its.certificates },
     )
@@ -136,6 +145,14 @@ class PluginPagesTest {
         button("Yes, clean").performClick()
         await("Nothing is old")
         assertEquals(listOf("clean"), settings.calls)
+        // R1.7: what stays is under the heading of the section it is about, over its rows, as the card is.
+        fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+        settings.fails = true
+        button("Clean").performClick()
+        button("Yes, clean").performClick()
+        await("Too old")
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(listOf("Things", "Too old", "Clean up soon", "Shiny"), listOf("Shiny", "Clean up soon", "Too old", "Things").sortedBy(::top))
     }
 
     /** R17.7: nothing works before the user has read what it can do and who made it, and all of it ends when they stop it. */
@@ -161,14 +178,33 @@ class PluginPagesTest {
         await("Dull")
         // R17.6: only a page that the plugin itself named opens.
         compose.onNodeWithText("Page of org.other").performScrollTo().assertIsNotEnabled()
+        button("Look").performScrollTo().performClick()
+        assertNull("also from a card", shadowOf(TestApps.app).nextStartedActivity)
         compose.onNodeWithText("Page of org.example").performScrollTo().performClick()
         assertEquals("org.example", shadowOf(TestApps.app).nextStartedActivity?.action)
+        // Whatever it calls itself in its questions, they say whose they are.
+        button("Clean up").performScrollTo().performClick()
+        compose.onNodeWithText("${string(R.string.plugin_from, "Example", "org.example")}\n\nThey go.").assertExists()
+        button(string(R.string.action_cancel)).performClick()
+        compose.onNodeWithText("Keep a copy").performScrollTo().performClick()
+        compose.onNodeWithText("${string(R.string.plugin_from, "Example", "org.example")}\n\nType one.").assertExists()
+        button(string(R.string.action_cancel)).performClick()
         compose.onNodeWithText(string(R.string.plugin_makes_apps)).performScrollTo().performClick()
         button(string(R.string.action_stop)).performClick()
         compose.waitUntil(10_000) {
             compose.waitForIdle()
             plugins.installed.value.single().stopped
         }
+    }
+
+    /** R17.9: two plugins of one name are told apart by their packages. */
+    @Test
+    fun aNameThatTwoHaveShowsThePackages() {
+        device = listOf(plugin, plugin.copy(service = ComponentName("org.other", "Service"), name = "example"), plugin.copy(service = ComponentName("org.third", "Service"), name = "Third"))
+        runBlocking { plugins.refresh() }
+        show { PluginsPage(PluginsViewModel(emptyList(), plugins), onOpen = {}, onBack = {}, onClose = {}) }
+        listOf("org.example", "org.other").forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onNodeWithText("org.third").assertDoesNotExist()
     }
 
     /** R17.7: each state says what the user can do, in words. */

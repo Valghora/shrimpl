@@ -43,7 +43,7 @@ abstract class PluginService : Service() {
             Message.failure(e.logged())
         } catch (e: CancellationException) {
             Message.failure(PluginException(PluginError.FAILED, e.message, e).logged())
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Message.failure(PluginException(PluginError.FAILED, "${e.javaClass.simpleName}: ${e.message}", e).logged())
         }
     }

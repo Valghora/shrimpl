@@ -212,6 +212,12 @@ abstract class SiteActivity : AppCompatActivity() {
     /** The page's top and bottom edge colors, once the Dynamic header's script reported them. */
     private var pageColors: Pair<Int, Int>? = null
 
+    /**
+     * A page has shown, so the WebView's background is white from now on, for pages without one of their own
+     * (T3.3). A load that brought no page doesn't count.
+     */
+    private var pageShown = false
+
     /** Cross-fades the bars to new page colors. */
     private var barsAnimator: ValueAnimator? = null
     private val popups = mutableListOf<Popup>()
@@ -607,7 +613,8 @@ abstract class SiteActivity : AppCompatActivity() {
         barsBackground.top = top
         barsBackground.bottom = bottom
         barsBackground.invalidateSelf()
-        webView.setBackgroundColor(color)
+        // A page without a background has black text, which a dark header color would hide.
+        webView.setBackgroundColor(if (pageShown) android.graphics.Color.WHITE else color)
         tintLoadingBar()
 
         val mask = WindowInsetsController.APPEARANCE_TRANSPARENT_CAPTION_BAR_BACKGROUND or
@@ -921,6 +928,10 @@ abstract class SiteActivity : AppCompatActivity() {
         }
 
         override fun onPageCommitVisible(view: WebView, url: String?) {
+            if (!pageShown) {
+                pageShown = true
+                view.setBackgroundColor(android.graphics.Color.WHITE)
+            }
             // T5.12: the reloaded page shows; the loading bar carries on with the rest.
             pullLayout.isRefreshing = false
         }
@@ -1381,8 +1392,8 @@ abstract class SiteActivity : AppCompatActivity() {
         if (forSite.isNotEmpty()) {
             val labels = PermissionLabels.of(forSite)
             permissionQuestion = askForSite(forSite, labels.icon, getString(labels.title), getString(labels.wants, host), finish) {
-                // Android may have given it to the app already, for another site.
-                val left = missing.filterNot(::isGranted)
+                // Android may have given it to the app already, for another site, and approximate location is enough.
+                val left = missing.filterNot { isGranted(it) || it in LOCATION_PERMISSIONS && hasLocationPermission() }
                 if (left.isEmpty()) finish() else requestForPage(host, left, launch, finish)
             }
             return

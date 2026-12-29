@@ -1,7 +1,7 @@
 # Shrimpl
 
 Shrimpl (`:shrimpl`, Compose) builds, signs and installs web apps on the device from a bundled
-template (`:template`, whose window is the library `:webapp-runtime`, AndroidX Views + WebView), using pure-JVM logic in `:core` and `:core-apk` (which makes the APKs). `:plugin-api` is what plugin apps and Shrimpl share (R17). `:apk-builder` is the APK builder as a library,
+template (`:template`, whose window is the library `:webapp-runtime`, AndroidX Views + WebView), using pure-JVM logic in `:core` and `:core-apk` (which makes the APKs). `:plugin-api` is what plugin apps and Shrimpl share (R17). `:apk-builder` is the APK Builder as a library,
 which Shrimpl's pages reach only through its `Backend` interface (R4.6), and which only the `standard` build has: the `play` build never installs apps (R12.8). It works on every
 form factor; its primary users are on Googlebooks (Android laptops, not Chromebooks).
 
@@ -74,8 +74,9 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
 6. **Versions (R11.8).** A branch raises the version of each APK it changes once, by one step in its
    last part (1.1.9, then 1.2.0), however many commits it takes; a template change raises
    `shrimpl.templateVersion` and `shrimpl.appVersion`; `shrimpl.appVersionCode` follows
-   `shrimpl.appVersion` (1.2.0 is 120). A new major version only on the owner's explicit
-   instruction; past x.9.9, ask.
+   `shrimpl.appVersion` (1.2.0 is 120). Only the owner names another version for Shrimpl, a new major
+   version included: write it as `shrimpl.namedVersion` in `gradle.properties` as well, and never on
+   your own. Past x.9.9, ask.
 7. **SDK checks.** minSdk is 36 (Android 16), so never guard APIs at or below 36; an API from 37 needs
    an `SDK_INT` check and a fallback. Each androidx.webkit call sits
    directly inside its own nested `WebViewFeature.isFeatureSupported` check.
@@ -178,7 +179,7 @@ already passed on.
      A branch that changes Gradle files, dependency versions or the F-Droid recipe also needs the
      F-Droid workflow (R12.7) green: `.../workflows/fdroid.yml/dispatches -f ref=<branch>`.
   3. A branch that changes `:plugin-api` or `:apk-builder` also needs the checks of `Valghora/shrimpl-plugins` on its last commit: move that
-     repository's submodule to it and run `scripts/verify.sh` there, and its Emulator workflow if what they do has changed.
+     repository's submodule to it and run the checks its own AGENTS.md names, and its Emulator workflow if what they do has changed.
   4. After the merge, offer to delete the merged branch, and any stale copy of it under another name;
      on a yes, delete each with `git push origin --delete <branch>`. The pre-push hook lets only a
      branch develop holds all of go.
@@ -188,7 +189,9 @@ already passed on.
   push the branch (no workflow run), and send `shrimpl-standard-debug.apk`, built after deleting
   `shrimpl/build/outputs/apk/standard/debug/` (docs/BUILD_NOTES.md, "Debug APK size"); the Play
   build (R12.8) only when the owner asks for it.
-- **Mockups.** Every mockup of a screen shows it in both the light and the dark theme, side by side.
+- **Mockups.** A mockup shows the dark theme only, unless the owner asks for the light one too. It goes through the
+  ui-design-standard skill's review checklist before it is sent, each time it changes. What a still picture can't show (the
+  checklist's lines on resizing, menus, keyboard, screen readers and animations) is checked on the finished screen, in light and dark.
 - **Push back** before following an owner instruction that goes starkly against a standard (Android's
   adaptive and large-screen guidance, Material, accessibility such as WCAG, the vendored skills): say
   which standard, what it costs users, and the closest option that meets both; then do what the owner

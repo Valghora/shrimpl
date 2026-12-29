@@ -16,6 +16,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -47,7 +48,7 @@ class PluginServiceTest {
     class TestPlugin : PluginService() {
         override val callers = listOf(known)
         override val maker = object : AppMaker {
-            override suspend fun info() = MakerInfo(setOf(SiteSetting.CAMERA), version = 4, signer = SIGNER, keyCopied = false, localNetwork = false)
+            override suspend fun info() = MakerInfo(setOf(SiteSetting.CAMERA), version = 4, signer = SIGNER, keyCopied = false, localNetwork = false, asks = true)
             override suspend fun work(job: SiteJob) = Companion.work(job)
         }
         override val settings = object : PluginSettings {
@@ -57,15 +58,19 @@ class PluginServiceTest {
                 PluginSetting("s", "Switch", SettingKind.Switch(on = true), detail = "Line\none", section = section),
                 PluginSetting("c", "Choice", SettingKind.Choice("b", listOf("a" to "A", "b" to "B")), section = section, enabled = false),
                 PluginSetting("n", "Note", SettingKind.Note(copy = "whole", copyLabel = "Copy all")),
-                PluginSetting("b", "Button", SettingKind.Button("Clear", Question("Clear it?", "It goes", "Clear"))),
+                PluginSetting("b", "Button", SettingKind.Button("Clear", Question("Clear it?", "It goes\n\nFor good", "Clear"))),
                 PluginSetting("w", "Export", SettingKind.SaveFile("key.p12", "application/x-pkcs12", Password("Password", "Type it", 8))),
-                PluginSetting("r", "Import", SettingKind.OpenFile(listOf("text/plain"), Password("Password", "Type it"))),
+                PluginSetting("r", "Import", SettingKind.OpenFile(listOf("text/plain"), Password("Password", "Type it", action = "Import"))),
                 PluginSetting("i", "No copy", SettingKind.Card("Export", "w")),
                 PluginSetting("p", "Page", SettingKind.Page(question(this@TestPlugin))),
             )
 
             override suspend fun set(key: String, value: String) = if (value == "bad") SettingResult.Failed("No") else SettingResult.Done().also { saved = key to value }
-            override suspend fun press(key: String) = if (key == "yes") SettingResult.Nothing("Nothing to do") else error("broken")
+            override suspend fun press(key: String) = when (key) {
+                "yes" -> SettingResult.Nothing("Nothing to do")
+                "todo" -> TODO()
+                else -> error("broken")
+            }
             override suspend fun save(key: String, file: OutputStream, password: CharArray?) =
                 SettingResult.Done("Saved", toDo = true).also { file.write("$key ${password?.concatToString()}".toByteArray()) }
             override suspend fun open(key: String, file: InputStream, password: CharArray?) =
@@ -114,6 +119,8 @@ class PluginServiceTest {
         assertArrayEquals(byteArrayOf(5, 6), one.files["record/icons.json"])
         val info = requireNotNull(shrimpl.about().maker)
         assertEquals(listOf(setOf(SiteSetting.CAMERA), 4, SIGNER, false, false, false, true), with(info) { listOf(settings, version, signer, keyCopied, keyUnreadable, localNetwork, asks) })
+        // R5.3: a plugin that doesn't say it isn't taken to have a copy, or nothing would ever ask for one.
+        assertFalse(makerInfo(JSONObject("{\"version\": 1}")).keyCopied)
     }
 
     @Test
@@ -295,6 +302,9 @@ class PluginServiceTest {
             "options" to why(note.copy(kind = SettingKind.Choice("x", listOf("a" to "A")))),
             "selects" to why(note, note.copy(key = "c", kind = SettingKind.Card("Go", "n"))),
             "needs both" to why(note.copy(kind = SettingKind.Card("Go"))),
+            "no activity" to why(note.copy(kind = SettingKind.Page(PendingIntent.getService(app, 1, Intent("page").setPackage(app.packageName), PendingIntent.FLAG_IMMUTABLE)))),
+            "needs a title" to why(note.copy(kind = SettingKind.Button("Go", Question("", "Text", "Go")))),
+            "password needs a title" to why(note.copy(kind = SettingKind.OpenFile(password = Password(" ", "Text")))),
         )
         cases.forEach { (what, said) -> assertTrue("$what: $said", what in said) }
     }
@@ -312,8 +322,18 @@ class PluginServiceTest {
     @Test
     fun aCertificateIsNamedInOneWay() {
         listOf("AA:BB", SIGNER.uppercase(), "", "aa").forEach { signer ->
-            assertThrows(signer, IllegalArgumentException::class.java) { MakerInfo(emptySet(), version = 1, signer = signer) }
+            assertThrows(signer, IllegalArgumentException::class.java) { MakerInfo(emptySet(), version = 1, signer = signer, keyCopied = true, localNetwork = true, asks = true) }
         }
+    }
+
+    /** What code that is still to be written throws is an Error and no Exception, as is a lack of memory. */
+    @Test
+    fun anErrorFailsAsWell() = runBlocking {
+        work = { TODO() }
+        shrimpl.start("w-1", listOf(site("one")))
+        val end = results(over("w-1"))["one"]
+        assertTrue("$end", (end as? SiteResult.Failed)?.why.orEmpty().contains("NotImplementedError"))
+        fails(PluginError.FAILED) { shrimpl.press("todo") }
     }
 
     /** With full storage the end of the work still arrives, and doesn't end the plugin's process. */

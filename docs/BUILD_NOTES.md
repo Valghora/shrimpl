@@ -33,6 +33,7 @@ verification metadata ("Dependency verification").
 | `:shrimpl` | `SetJavaScriptEnabled` | The hidden discovery WebView must run page scripts, and `@SuppressLint` is allowed only in the template (AGENTS.md rule 3). |
 | `:shrimpl` | `ExportedContentProvider` | `AppOptionsProvider` is exported by design and checks each caller's UID and signer; `InitializationProvider` is a false positive (the merged manifest has `exported="false"`); `SheveryProvider` (standard only) is the Shevery library's. |
 | `:shrimpl` | `UnusedResources` | Play only: `ic_stat_shrimpl` is used by the standard flavor's update notifications. |
+| `:plugin-api` | `QueryPermissionsNeeded` | `PluginTester` looks for the service in its own package, which every app sees; a `<queries>` in the library would go into every plugin. |
 
 ## Toolchain findings
 
@@ -65,6 +66,9 @@ verification metadata ("Dependency verification").
   it to `Valghora/shrimpl` ("This repository moved" on every push is expected).
 - **Library sources.** The Maven sources jars of some AndroidX KMP libraries lack `androidMain`;
   inspect the AAR's `classes.jar` with `javap` instead.
+- **2026-12-29** Android tells no intent filters of an app that isn't installed. `getPackageArchiveInfo` and then `getResourcesForApplication`, with the
+  APK as `sourceDir` and `publicSourceDir`, open its binary manifest (`openXmlResourceParser` with each cookie, as Android's own files have one too), on a
+  device and in Robolectric. For an APK with the test's own package Robolectric answers with the test's resources instead.
 
 ## Platform findings
 

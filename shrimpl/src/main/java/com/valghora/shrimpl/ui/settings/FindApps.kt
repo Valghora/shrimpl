@@ -32,7 +32,7 @@ fun FindAppsItem(messages: MessageState) {
     SettingsItem(
         title,
         summary = stringResource(R.string.find_apps_detail),
-        trailing = {
+        button = {
             StatusButton(
                 find, listOf(find), busy = finding, busyDescription = title, container = Tone.INFO.badge.container, content = Tone.INFO.badge.content,
                 onClick = { model.findApps(messages) },

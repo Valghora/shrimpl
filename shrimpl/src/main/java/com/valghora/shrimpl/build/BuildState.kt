@@ -2,6 +2,7 @@ package com.valghora.shrimpl.build
 
 import com.valghora.shrimpl.backend.Wording
 import com.valghora.shrimpl.core.backend.BuildStage
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.WebAppRecord
 
 /** What the build sheet shows (docs/SHRIMPL_SPEC.md R3.4). */
@@ -62,6 +63,8 @@ sealed interface BuildState {
         val interrupted: Boolean = false,
         /** It was a Migrate (R11.14) that uninstalled the app, not a Fix. */
         val migrating: Boolean = false,
+        /** The plugin whose key it is about, with [otherKey]; null for the builder in Shrimpl. */
+        val plugin: BackendRef? = null,
     ) : BuildState
 }
 

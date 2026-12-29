@@ -12,7 +12,10 @@ import java.io.IOException
 import java.security.MessageDigest
 
 /** One thing a plugin says it can do: [key] and [version] of an [Ability]. Shrimpl uses the plugin without it unless it is [needed]. */
-data class Offered(val key: String, val version: Int, val needed: Boolean)
+data class Offered(val key: String, val version: Int, val needed: Boolean) {
+    /** Whether this version of the library has it. */
+    internal fun isKnown() = Ability.entries.any { it.key == key && version <= it.version }
+}
 
 /**
  * What an installed plugin says about itself without any of its code running (docs/SHRIMPL_SPEC.md R17.2): Shrimpl can list it, refuse it and
@@ -44,8 +47,6 @@ data class PluginManifest(
 
     /** Whether it has [ability] in a version this Shrimpl knows. */
     fun has(ability: Ability) = abilities.any { it.key == ability.key && it.isKnown() }
-
-    private fun Offered.isKnown() = Ability.entries.any { it.key == key && version <= it.version }
 
     companion object {
         /** What [service] says, which has the action [PluginApi.ACTION]; null when it isn't a plugin or can't be read, and the log says why. Off the main thread. */
@@ -80,16 +81,24 @@ data class PluginManifest(
             )
         }
 
-        private fun parse(parser: XmlPullParser): Pair<Int, List<Offered>> {
+        /**
+         * The version of the connection and the abilities in the XML of a plugin. Throws for a value that isn't one, which would otherwise count as another.
+         * Of a later version it reads no more than that, as the rest can have a form that only its Shrimpl knows.
+         */
+        internal fun parse(parser: XmlPullParser): Pair<Int, List<Offered>> {
             var api: Int? = null
             val abilities = mutableListOf<Offered>()
-            fun number(name: String) = parser.getAttributeValue(null, name)?.toIntOrNull()
+            fun value(name: String): String? = parser.getAttributeValue(null, name)
+            fun wrong(name: String, has: String): Nothing = throw XmlPullParserException("its XML has $name=\"${value(name)}\" in <${parser.name}>, which has to be $has")
+            fun number(name: String) = value(name)?.let { it.toIntOrNull() ?: wrong(name, "a number") }
             while (parser.next() != XmlPullParser.END_DOCUMENT) {
                 if (parser.eventType != XmlPullParser.START_TAG) continue
                 when (parser.name) {
-                    "shrimpl-plugin" -> api = number("api")
-                    "ability" -> parser.getAttributeValue(null, "name")?.let {
-                        abilities += Offered(it, number("version") ?: 1, needed = parser.getAttributeValue(null, "needed") != "false")
+                    "shrimpl-plugin" -> api = number("api")?.also { if (it > PluginApi.VERSION) return it to emptyList() }
+                    "ability" -> {
+                        val key = value("name") ?: throw XmlPullParserException("its XML has an <ability> without a name")
+                        val needed = value("needed")?.let { it.toBooleanStrictOrNull() ?: wrong("needed", "true or false") } ?: true
+                        abilities += Offered(key, number("version") ?: 1, needed)
                     }
                 }
             }

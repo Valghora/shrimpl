@@ -88,12 +88,13 @@ internal fun PluginsPage(model: PluginsViewModel, onOpen: (id: String) -> Unit, 
         }
     } else {
         val resources = LocalResources.current
-        FormPage(title, onBack, onClose) {
+        FormPage(title, onBack, onClose, about = { about -> about == null || installed.any { it.packageName == about } }) {
             SettingsGroup(Modifier.padding(top = 8.dp)) {
                 model.included.forEach { plugin -> NavigationItem(plugin.name(resources), { onOpen(plugin.id) }, summary = stringResource(R.string.plugin_included)) }
+                val names = (model.included.map { it.name(resources) } + installed.map { it.manifest.name }).groupingBy { it.lowercase() }.eachCount()
                 installed.forEach { plugin ->
                     PluginItem(
-                        plugin, busy = plugin.packageName in busy, onOpen = { onOpen(plugin.packageName) },
+                        plugin, showsPackage = names.getValue(plugin.manifest.name.lowercase()) > 1, busy = plugin.packageName in busy, onOpen = { onOpen(plugin.packageName) },
                         onAnswer = { if (plugin.silent) model.tryAgain(plugin) else asking = plugin.packageName },
                     )
                 }
@@ -118,9 +119,12 @@ internal fun PluginsPage(model: PluginsViewModel, onOpen: (id: String) -> Unit, 
     }
 }
 
-/** One plugin on the device: [onAnswer] is for one that waits for the user or doesn't answer; any other opens its page. */
+/**
+ * One plugin on the device: [onAnswer] is for one that waits for the user or doesn't answer; any other opens its page. One whose name another has
+ * too [showsPackage].
+ */
 @Composable
-private fun PluginItem(plugin: InstalledPlugin, busy: Boolean, onOpen: () -> Unit, onAnswer: () -> Unit) {
+private fun PluginItem(plugin: InstalledPlugin, showsPackage: Boolean, busy: Boolean, onOpen: () -> Unit, onAnswer: () -> Unit) {
     val state = stringResource(stateText(plugin))
     val verb = when (plugin.state) {
         PluginState.NEW -> R.string.action_allow
@@ -128,13 +132,15 @@ private fun PluginItem(plugin: InstalledPlugin, busy: Boolean, onOpen: () -> Uni
         PluginState.ALLOWED -> R.string.action_try_again.takeIf { plugin.silent }
         PluginState.TOO_NEW, PluginState.INCLUDED -> null
     }?.let { stringResource(it) }
+    val (summary, detail) = if (showsPackage) plugin.packageName to state else state to null
     if (verb == null) {
-        NavigationItem(plugin.manifest.name, onOpen, summary = state)
+        NavigationItem(plugin.manifest.name, onOpen, summary = summary, detail = detail)
     } else {
         SettingsItem(
             plugin.manifest.name,
-            summary = state,
-            trailing = { StatusButton(verb, listOf(verb), busy, state, Tone.INFO.badge.container, Tone.INFO.badge.content, onAnswer) },
+            summary = summary,
+            detail = detail,
+            button = { StatusButton(verb, listOf(verb), busy, state, Tone.INFO.badge.container, Tone.INFO.badge.content, onAnswer) },
         )
     }
 }

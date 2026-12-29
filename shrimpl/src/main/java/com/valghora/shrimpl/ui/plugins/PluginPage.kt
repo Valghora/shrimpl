@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -42,6 +43,9 @@ import com.valghora.shrimpl.ui.common.CautionIcon
 import com.valghora.shrimpl.ui.common.ConfirmDialog
 import com.valghora.shrimpl.ui.common.DropdownItem
 import com.valghora.shrimpl.ui.common.FormPage
+import com.valghora.shrimpl.ui.common.NOTICE_MARGIN
+import com.valghora.shrimpl.ui.common.NOTICE_UNDER
+import com.valghora.shrimpl.ui.common.StayingMessage
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.NavigationItem
 import com.valghora.shrimpl.ui.common.SettingsGroup
@@ -61,7 +65,7 @@ import com.valghora.shrimpl.ui.common.launch
 internal fun IncludedPluginPage(plugin: IncludedPlugin, messages: MessageState, onBack: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val name = plugin.name(LocalResources.current)
-    val model = viewModel(key = "plugin-${plugin.id}") { PluginPageViewModel(IncludedRows(context, plugin.settings), { name }, messages) }
+    val model = viewModel(key = "plugin-${plugin.id}") { PluginPageViewModel(plugin.id, IncludedRows(context, plugin.settings), { name }, messages) }
     FormPage(name, onBack, onClose) {
         PluginSettings(model, packageName = null, name)
         SettingsSection(stringResource(R.string.settings_about), R.drawable.ic_section_about) {
@@ -83,10 +87,13 @@ internal fun PluginAppPage(plugin: InstalledPlugin, list: PluginsViewModel, onBa
     var stopping by rememberSaveable { mutableStateOf(false) }
     FormPage(name, onBack, onClose) {
         if (plugin.state.isUsed) {
-            val model = viewModel(key = "plugin-${plugin.packageName}") { PluginPageViewModel(list.settings(plugin), { name }, list.messages) }
+            val model = viewModel(key = "plugin-${plugin.packageName}") { PluginPageViewModel(plugin.packageName, list.settings(plugin), { name }, list.messages) }
             PluginSettings(model, plugin.packageName, name)
         }
-        SettingsSection(stringResource(R.string.plugin_access), R.drawable.ic_section_permissions) {
+        SettingsSection(
+            stringResource(R.string.plugin_access), R.drawable.ic_section_permissions,
+            notices = { StayingMessage(Modifier.padding(bottom = NOTICE_MARGIN)) { it == plugin.packageName } },
+        ) {
             SwitchItem(
                 stringResource(R.string.plugin_allowed),
                 checked = plugin.state.isUsed,
@@ -140,34 +147,54 @@ private fun PluginSettings(model: PluginPageViewModel, packageName: String?, nam
         model.refresh()
         onPauseOrDispose {}
     }
-    val files = rememberFileRows(model)
+    // R17.6: a plugin gives the words of its questions, so they say whose they are.
+    val from = packageName?.let { stringResource(R.string.plugin_from, name, it) }
+    val files = rememberFileRows(model, from)
+    val (cards, settings) = list.partition { it.kind is SettingKind.Card }
+    // R1.7: what is about a row that shows stands over the rows of its section, and all else on top.
+    val shown = if (silent) emptySet() else settings.mapTo(mutableSetOf()) { it.key }
+    val top = Modifier.padding(top = NOTICE_MARGIN, bottom = NOTICE_UNDER)
+    if (silent || list.isNotEmpty()) StayingMessage(top) { it is RowOf && it.plugin == model.plugin && it.key !in shown }
     if (silent) {
-        PageCard(stringResource(R.string.plugin_no_answer, name), stringResource(R.string.action_try_again) to model::refresh)
+        PageCard(stringResource(R.string.plugin_no_answer, name), stringResource(R.string.action_try_again) to model::refresh, top)
         return
     }
-    list.forEach { row ->
-        val card = row.kind as? SettingKind.Card ?: return@forEach
-        val selects = list.firstOrNull { it.key == card.selects }
-        PageCard(row.title, card.label?.let { label -> selects?.let { label to { select(it, model, files, context, packageName) } } })
+    val pageCards = @Composable { of: (String?) -> Boolean, modifier: Modifier ->
+        cards.forEach { row ->
+            val card = row.kind as SettingKind.Card
+            if (!of(card.selects)) return@forEach
+            val selects = settings.firstOrNull { it.key == card.selects }
+            PageCard(row.title, card.label?.let { label -> selects?.let { label to { select(it, model, files, context, packageName) } } }, modifier)
+        }
     }
-    list.filter { it.kind !is SettingKind.Card }.inSections().forEach { (section, rows) ->
+    pageCards({ it !in shown }, top)
+    settings.inSections().forEach { (section, rows) ->
         val items = @Composable { rows.forEach { PluginRow(it, model, files, packageName, name) } }
+        val keys = rows.map { it.key }
+        val notices = @Composable {
+            val under = Modifier.padding(bottom = NOTICE_MARGIN)
+            StayingMessage(under) { it is RowOf && it.plugin == model.plugin && it.key in keys }
+            pageCards({ it in keys }, under)
+        }
         if (section != null) {
-            SettingsSection(section.title, section.icon.drawable, content = items)
+            SettingsSection(section.title, section.icon.drawable, notices = notices, content = items)
         } else {
-            SettingsGroup(Modifier.padding(top = 16.dp), items)
+            Column(Modifier.padding(top = 16.dp)) {
+                notices()
+                SettingsGroup(content = items)
+            }
         }
     }
     files.Dialogs(list)
     asking?.let { (question) ->
-        ConfirmDialog(question.title, question.text, question.action, onConfirm = { model.answer(yes = true) }, onDismiss = { model.answer(yes = false) })
+        ConfirmDialog(question.title, question.text, question.action, onConfirm = { model.answer(yes = true) }, onDismiss = { model.answer(yes = false) }, from)
     }
 }
 
-/** What needs the user's attention, at the top of a plugin's page. */
+/** What needs the user's attention on a plugin's page. */
 @Composable
-private fun PageCard(text: String, button: Pair<String, () -> Unit>?) =
-    ToneCard(Tone.CAUTION, CautionIcon, stringResource(R.string.notice_caution), text, listOfNotNull(button), Modifier.padding(top = 16.dp))
+private fun PageCard(text: String, button: Pair<String, () -> Unit>?, modifier: Modifier) =
+    ToneCard(Tone.CAUTION, CautionIcon, stringResource(R.string.notice_caution), text, listOfNotNull(button), modifier)
 
 /** One [row] of a plugin's, as Shrimpl draws its own. */
 @Composable
@@ -189,14 +216,14 @@ private fun PluginRow(row: PluginSetting, model: PluginPageViewModel, files: Fil
             val badge = Tone.INFO.badge
             SettingsItem(
                 row.title, summary = row.detail, enabled = row.enabled,
-                trailing = {
+                button = {
                     StatusButton(kind.label, listOf(kind.label), working == row.key, row.title, badge.container, badge.content, { select(row, model, files, context, packageName) }, row.enabled)
                 },
             )
         }
         is SettingKind.SaveFile, is SettingKind.OpenFile -> NavigationItem(row.title, { select(row, model, files, context, packageName) }, summary = row.detail, enabled = row.enabled)
         is SettingKind.Page -> {
-            // One of its own pages, or none: Shrimpl says whose it is, so it has to be.
+            // One that this plugin named, or none. Android doesn't tell whether the page is its own.
             val opens = kind.of(packageName)
             SettingsItem(
                 row.title, summary = row.detail ?: stringResource(R.string.plugin_opens_page, name), enabled = row.enabled && opens != null,
@@ -246,7 +273,7 @@ private val SectionIcon.drawable: Int
 private class FileRows(val select: (PluginSetting) -> Unit, val Dialogs: @Composable (List<PluginSetting>) -> Unit)
 
 @Composable
-private fun rememberFileRows(model: PluginPageViewModel): FileRows {
+private fun rememberFileRows(model: PluginPageViewModel, from: String?): FileRows {
     // The row whose password is asked for, or whose file is picked, and the file to open once its password is typed.
     var row by rememberSaveable { mutableStateOf<String?>(null) }
     var asksPassword by rememberSaveable { mutableStateOf(false) }
@@ -273,7 +300,8 @@ private fun rememberFileRows(model: PluginPageViewModel): FileRows {
             }
         }
     }
-    val pick: (SettingKind.SaveFile) -> Unit = { toSave.launch(it.fileName to it.type, onNoApp = model::noPicker) }
+    val noPicker = { model.noPicker(row.orEmpty()) }
+    val pick: (SettingKind.SaveFile) -> Unit = { toSave.launch(it.fileName to it.type, onNoApp = noPicker) }
     return FileRows(
         select = { selected ->
             row = selected.key
@@ -284,7 +312,7 @@ private fun rememberFileRows(model: PluginPageViewModel): FileRows {
                 }
                 is SettingKind.OpenFile -> {
                     protects = kind.password != null
-                    toOpen.launch(kind.types.toTypedArray(), onNoApp = model::noPicker)
+                    toOpen.launch(kind.types.toTypedArray(), onNoApp = noPicker)
                 }
                 else -> Unit
             }
@@ -298,7 +326,7 @@ private fun rememberFileRows(model: PluginPageViewModel): FileRows {
         }
         if (asksPassword && kind is SettingKind.SaveFile && kind.password != null) {
             PasswordDialog(
-                requireNotNull(kind.password), isNew = true, model,
+                requireNotNull(kind.password), isNew = true, from, model,
                 onDone = { password ->
                     asksPassword = false
                     model.holdPassword(password)
@@ -310,7 +338,7 @@ private fun rememberFileRows(model: PluginPageViewModel): FileRows {
         val picked = file
         if (asksPassword && picked != null && kind is SettingKind.OpenFile && kind.password != null) {
             PasswordDialog(
-                requireNotNull(kind.password), isNew = false, model,
+                requireNotNull(kind.password), isNew = false, from, model,
                 onDone = { password ->
                     row?.let { model.open(it, picked, password) }
                     close()

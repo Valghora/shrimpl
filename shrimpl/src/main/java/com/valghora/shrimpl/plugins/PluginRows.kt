@@ -16,7 +16,7 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A plugin that is part of Shrimpl (docs/SHRIMPL_SPEC.md R17.9), such as the APK builder: its [id], its [name] and its [settings]. */
+/** A plugin that is part of Shrimpl (docs/SHRIMPL_SPEC.md R17.9), such as the APK Builder: its [id], its [name] and its [settings]. */
 class IncludedPlugin(val id: String, val name: Wording, val settings: PluginSettings)
 
 /**
@@ -92,6 +92,8 @@ internal fun PluginException.sentence(name: String): Wording = {
             PluginError.NO_ANSWER -> R.string.plugin_no_answer
             PluginError.STOPPED -> R.string.plugin_ended
             PluginError.GONE -> R.string.plugin_gone
+            PluginError.NOT_ALLOWED -> R.string.plugin_not_allowed
+            PluginError.TOO_NEW -> R.string.plugin_needs_newer
             else -> R.string.plugin_failed
         },
         name,

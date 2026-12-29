@@ -12,6 +12,7 @@ import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.PageTimers
 import com.valghora.shrimpl.core.records.SiteColors
 import com.valghora.shrimpl.core.records.WebAppRecord
+import com.valghora.shrimpl.runtime.AddressPermissions
 import com.valghora.shrimpl.runtime.AskedPermissions
 import com.valghora.shrimpl.runtime.BlockLists
 import com.valghora.shrimpl.runtime.SharedBySites
@@ -130,6 +131,30 @@ class WindowBackendTest {
         assertFalse("the same site", host.asksFirst(permission))
         host.take(at("https://elsewhere.example/"))
         assertTrue("another site has it", host.asksFirst(permission))
+    }
+
+    /**
+     * T6.5: an installed app whose update has another address asks for what it was allowed. One from before this was kept, or that stays where it is, doesn't.
+     * A refusal holds until the next build.
+     */
+    @Test
+    fun anInstalledAppAsksAgainAtAnotherAddress() {
+        val camera = Manifest.permission.CAMERA
+        val location = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        val prefs = app.getSharedPreferences("example_session", 0)
+        var build = 1L
+        fun started(host: String) = AddressPermissions(prefs) { build }.also { its -> its.startsAt(host) { it == camera || it == location.last() } }
+        assertFalse("the first start", started("example.example").asks(camera))
+        assertFalse("the same address", started("example.example").asks(camera))
+        val moved = started("elsewhere.example")
+        assertEquals("both kinds of location, and nothing Android asks for itself", listOf(camera) + location, (listOf(camera) + location + Manifest.permission.RECORD_AUDIO).filter(moved::asks))
+        moved.allow(location)
+        moved.refuse(listOf(camera))
+        val later = started("elsewhere.example")
+        assertEquals(listOf(true, false), listOf(camera, location.first()).map(later::isRefused))
+        assertFalse(later.asks(location.first()))
+        build = 2
+        assertEquals("the next build asks", true to false, later.asks(camera) to later.isRefused(camera))
     }
 
     /** R16.9: what the user closed isn't offered after a crash. */

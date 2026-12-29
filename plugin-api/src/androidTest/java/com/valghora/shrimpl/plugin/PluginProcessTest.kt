@@ -21,7 +21,7 @@ import kotlin.time.Duration.Companion.seconds
 /** The plugin of [PluginProcessTest], which does what each site's name says. */
 class ProcessPlugin : PluginService() {
     override val maker = object : AppMaker {
-        override suspend fun info() = MakerInfo(setOf(SiteSetting.CAMERA), version = 1, signer = null)
+        override suspend fun info() = MakerInfo(setOf(SiteSetting.CAMERA), version = 1, signer = null, keyCopied = true, localNetwork = true, asks = true)
 
         override suspend fun work(job: SiteJob) = job.sites.forEach { site ->
             when (site.name) {

@@ -5,6 +5,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.valghora.shrimpl.container
+import com.valghora.shrimpl.core.records.BackendRef
+import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.apkbuilder.InstallResult
 import com.valghora.shrimpl.ui.TestApps.string
@@ -55,6 +58,14 @@ class BuildOtherKeyTest {
         assertFalse(shown(string(R.string.action_try_again)))
         compose.onNodeWithText(string(R.string.action_fix)).performClick()
         assertEquals(listOf(FakeBuildActions.FIX), actions.pressed)
+    }
+
+    /** An app of a plugin is signed with the plugin's key, which its page has and Shrimpl's settings don't. */
+    @Test
+    fun thePluginsKeyIsNamedAsIts() {
+        TestApps.app.container.backends.plug(emptyList(), mapOf("org.example" to Away("org.example", "Builder", Away.Why.GONE)))
+        sheet(BuildState.Failed(MESSAGE, otherKey = true, canFix = true, plugin = BackendRef("plugin", "org.example", "org.example", "aa")))
+        assertTrue(shown(string(R.string.build_other_key_plugin, "Builder")))
     }
 
     @Test

@@ -119,8 +119,11 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     windows, and pages that haven't reported, use the System color.
 
   The caption bar is transparent with icon contrast matching the header; the task description
-  (label `profile.name`, primary and background color) and the WebView background use the header
-  color. Night-mode changes re-apply all of this without recreating the activity.
+  (label `profile.name`, primary and background color) use the header color, and so does the WebView's background
+  until the first page shows, so the window doesn't flash white. From then on it is white, as in a browser: a page
+  without a background of its own, such as WebView's error page or a text file, has black text whatever the
+  theme, the header color and Dark mode (T6.21) are. A page that asks for a dark `color-scheme` gets WebView's dark
+  one. Night-mode changes re-apply all of this without recreating the activity.
 - T3.4 Every user-visible string is a resource and every resource is used (zero UnusedResources).
   Labels that name the app (task description, notification channel, the site's shortcut group) use
   `profile.name`.
@@ -142,8 +145,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - It fades as it comes and goes, rather than jumping (`Unfolding`), at once with the system's Remove animations.
   - When its button goes with the keyboard focus on it, the focus goes back to the page, which stays where it was
     scrolled to, not to the first link or control. The same goes as the "Hide this?" bar (T5.10) or full-screen video (T6.13) goes.
-  - Its buttons are in the color of the card's icon, as is their background under a pointer, a
-    press or keyboard focus. They are where Shrimpl's are (docs/SHRIMPL_SPEC.md R3.3): one beside a text
+  - Only its icon has the color of what it is about. The card is the theme's highest surface container, and its buttons
+    have the theme's primary color. They are where Shrimpl's are (docs/SHRIMPL_SPEC.md R3.3): one beside a text
     that takes at most two lines there, else in a row under it, its label ending 28 dp from the
     card's end either way. One that stays and has a button that acts has Dismiss before it, both under the text.
   - Screen readers hear it as it appears (a polite live region), an error with "Error" before it, as only
@@ -179,8 +182,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_MULTIPLE_TASK` at the start URL. Otherwise `singleTask`.
 - T4.6 A label for web apps: `MainActivity` has an intent filter with the action
   `com.valghora.shrimpl.action.WEB_APP` and no category. Nothing starts it. With it a Shrimpl that may
-  not see every app with a launcher icon can still ask Android for web apps alone. Shrimpl finds them by
-  their launcher icon for now (docs/SHRIMPL_SPEC.md R2.2, R11.6), since older ones don't have the label.
+  not see every app with a launcher icon can still ask Android for web apps alone, as Google Play's build
+  does (docs/SHRIMPL_SPEC.md R12.8). The standard build finds them by their launcher icon (R2.2, R11.6), since
+  older ones don't have the label.
   *Outside code:* `template/src/main/AndroidManifest.xml`.
 
 ## T5 Input
@@ -438,6 +442,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     3. once Android no longer asks (a second "Don't allow"), the page is turned down and a message (T3.5)
        says so ("Camera and microphone are off") with Settings, which opens the app's info
        page. It shows once per window for each permission.
+  - Android allows the app, not its site, which an update can change. The app keeps the host of the start page (`AddressPermissions`), and once it starts with another one
+    it asks again for each of camera, microphone, location and notifications that it has, as an app with several sites does (T1.4): when the page wants it, and for notifications
+    when the window opens. Don't allow holds until the next build, as any choice in the app (T5.8). An app that never kept a host, as before this was built, keeps the one it has
+    now without a question. The local network isn't asked for again: once Android allows it, WebView opens such addresses without asking the app.
   - The app remembers which permissions it asked for, since Android can't tell "never asked" from
     "Don't allow" twice; a permission seen granted is forgotten, so a later revoke asks again.
 - T6.6 Routing through T2a. Main frame: INTERNAL, OAUTH and PASSTHROUGH load in place; EXTERNAL

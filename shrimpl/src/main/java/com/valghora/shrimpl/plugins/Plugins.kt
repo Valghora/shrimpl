@@ -7,17 +7,20 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.util.Log
 import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.backend.Backends
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.plugin.Ability
 import com.valghora.shrimpl.plugin.PluginApi
 import com.valghora.shrimpl.plugin.PluginClient
 import com.valghora.shrimpl.plugin.PluginError
 import com.valghora.shrimpl.plugin.PluginException
 import com.valghora.shrimpl.plugin.PluginManifest
+import com.valghora.shrimpl.plugin.shownName
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +65,8 @@ class Plugins(
     private val scope: CoroutineScope,
     /** Called when a plugin signs with another key than before, or something else is known of its key: every app is signed with the current key or another by that. */
     private val onNewKey: () -> Unit,
+    /** The packages of the plugins that the apps in the list belong to. */
+    private val inUse: () -> Set<String>,
     private val connect: suspend (Context, ComponentName) -> PluginClient = { from, service -> PluginClient.connect(from, service) },
     private val find: (Context) -> List<PluginManifest> = ::pluginsOn,
     /** Whether the plugin's app has this certificate, also as one that it replaced properly. */
@@ -165,6 +170,19 @@ class Plugins(
         }
     }
 
+    /**
+     * An app that a restore added needs the plugin [ref], which this device may never have had: remembers it by [name], so that its apps say what
+     * they wait for (R11.12). It is forgotten once no app needs it, as Shrimpl starts.
+     */
+    suspend fun needed(ref: BackendRef, name: String) = withContext(Dispatchers.IO) {
+        val packageName = ref.plugin ?: return@withContext
+        lock.withLock {
+            if (allowed.known().any { it.packageName == packageName }) return@withLock
+            allowed.restore(packageName, AllowedPlugin(packageName, ref.certificate.orEmpty(), name, askedAt = null, abilities = emptySet(), left = true))
+            look()
+        }
+    }
+
     /** Asks an allowed [plugin] what it can do now; without an answer the last one counts. */
     private suspend fun ask(plugin: PluginManifest) {
         val answers = try {
@@ -202,7 +220,8 @@ class Plugins(
         onNewKey()
     }
 
-    private fun look() {
+    /** Finds out what is on the device and can be used. The work of a plugin that can't be any more ends, with the apps that still wait. */
+    private suspend fun look() {
         val found = find(context).map { plugin ->
             val its = allowed.of(plugin.packageName)
             val included = plugin.packageName in backends.replaced
@@ -212,15 +231,19 @@ class Plugins(
                 more = if (state == PluginState.OTHER_KEY) plugin.known() else plugin.known() - its?.abilities.orEmpty(), installedFrom = installerOf(plugin.packageName),
             )
         }
+        // Only as Shrimpl starts: a restore remembers a plugin before it lists the plugin's apps.
+        if (!looked) allowed.forgetLeft(inUse())
         allowed.forgetStopped(found.mapTo(mutableSetOf()) { it.packageName })
         _installed.value = found
         val next = found.filter { it.state.isUsed }.mapNotNull { allowed.of(it.packageName) }.filter { it.maker != null && Ability.MAKE_APPS.key in it.abilities }
             .map { its -> builders.firstOrNull { it.ref == its.ref } ?: builder(its) }
         val away = away(found)
+        val dropped = builders - next.toSet()
         if (next != builders || away != this.away) backends.plug(next, away)
         builders = next
         this.away = away
         looked = true
+        dropped.forEach { it.end(away[it.ref.id]?.sentence) }
     }
 
     /** The plugins that the user has allowed at some time and that can't be used now, by package name (R17.10). */
@@ -233,15 +256,22 @@ class Plugins(
             here.stopped -> Away.Why.STOPPED
             else -> Away.Why.NOT_ALLOWED
         }
-        its.packageName to Away(its.packageName, here?.manifest?.name ?: its.name, why)
+        its.packageName to Away(its.packageName, here?.manifest?.name ?: its.name, why, keyCopied = its.maker?.keyCopied == true)
     }.toMap()
 
-    /** The name of the app that installed [packageName], or its package name where this Shrimpl can't see that app. */
+    /**
+     * The name of the app that installed [packageName], or its package name where this Shrimpl can't see that app. Any app can call itself what it
+     * likes, so one that didn't come with the device has its package behind its name.
+     */
     private fun installerOf(packageName: String): String? = try {
         val source = context.packageManager.getInstallSourceInfo(packageName)
         val installer = source.installingPackageName ?: source.initiatingPackageName
         try {
-            installer?.let { context.packageManager.run { getApplicationLabel(getApplicationInfo(it, 0)).toString() } }
+            installer?.let { its ->
+                val app = context.packageManager.getApplicationInfo(its, 0)
+                val name = shownName(context.packageManager.getApplicationLabel(app).toString(), its)
+                if (name == its || app.flags and ApplicationInfo.FLAG_SYSTEM != 0) name else "$name ($its)"
+            }
         } catch (_: PackageManager.NameNotFoundException) {
             installer
         }
@@ -273,12 +303,14 @@ class Plugins(
         }
     }
 
-    /** The plugin [packageName] as it is installed now; throws unless the user has allowed this one, and not another app of its name. */
+    /** The plugin [packageName] as it is installed now; throws unless the user has allowed this one, not another app of its name, and all that it asks for. */
     private fun thatIsAllowed(packageName: String): PluginManifest {
-        val plugin = find(context).firstOrNull { it.packageName == packageName }
-        val its = allowed.of(packageName)
-        if (plugin == null || its == null || !hasCertificate(context, plugin, its.certificate)) throw PluginException(PluginError.GONE)
-        return plugin
+        val plugin = find(context).firstOrNull { it.packageName == packageName } ?: throw PluginException(PluginError.GONE)
+        return when (PluginState.of(plugin, allowed.of(packageName)) { hasCertificate(context, plugin, it) }) {
+            PluginState.ALLOWED -> plugin
+            PluginState.TOO_NEW -> throw PluginException(PluginError.TOO_NEW)
+            else -> throw PluginException(PluginError.NOT_ALLOWED)
+        }
     }
 
     private inner class Screens : Application.ActivityLifecycleCallbacks {

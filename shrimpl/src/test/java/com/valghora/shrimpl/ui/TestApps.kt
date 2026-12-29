@@ -145,7 +145,7 @@ internal object TestApps {
 
     /**
      * Home reads the installed apps and the signing key off the main thread; waits until Example shows as installed
-     * before a test checks anything: with its Fix button, or in a build without the APK builder, which has no key to
+     * before a test checks anything: with its Fix button, or in a build without the APK Builder, which has no key to
      * compare (R12.8), as soon as it is in the list.
      */
     fun ComposeTestRule.awaitHome() = awaitExample(hasContentDescription(string(R.string.action_fix_app, "Example")))

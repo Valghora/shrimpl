@@ -2,6 +2,8 @@ package com.valghora.shrimpl.plugins
 
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.content.pm.Signature
 import android.content.pm.SigningInfo
 import android.net.Uri
@@ -9,6 +11,7 @@ import android.os.Looper
 import androidx.activity.ComponentActivity
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.BothStores
+import com.valghora.shrimpl.R
 import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.backend.SigningKeyCheck
 import com.valghora.shrimpl.core.backend.AppContents
@@ -18,6 +21,7 @@ import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.core.backend.WorkObserver
 import com.valghora.shrimpl.core.backend.fingerprintOf
 import com.valghora.shrimpl.core.icons.IconSet
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.plugin.AppMaker
 import com.valghora.shrimpl.plugin.MakerInfo
 import com.valghora.shrimpl.plugin.Offered
@@ -72,7 +76,7 @@ class PluginsTest {
 
     class TestPlugin : PluginService() {
         override val maker = object : AppMaker {
-            override suspend fun info() = MakerInfo(emptySet(), version = 1, signer = signer.takeIf { !unreadable }, keyUnreadable = unreadable)
+            override suspend fun info() = MakerInfo(emptySet(), version = 1, signer = signer.takeIf { !unreadable }, keyCopied = true, localNetwork = true, asks = true, keyUnreadable = unreadable)
             override suspend fun work(job: SiteJob) = Companion.work(job)
         }
 
@@ -94,10 +98,12 @@ class PluginsTest {
     private var answers = true
     private var whileConnecting = {}
     private var newKeys = 0
+    private var begun = 0
+    private var inUse = setOf("org.example")
     private val plugins = plugins()
 
     private fun plugins() = Plugins(
-        TestApps.app, backends, CoroutineScope(Dispatchers.Default), { newKeys++ }, { _, _ ->
+        TestApps.app, backends, CoroutineScope(Dispatchers.Default), { newKeys++ }, { inUse }, { _, _ ->
             calls++
             whileConnecting()
             if (answers) PluginClient(service.connection()) else throw PluginException(PluginError.NO_ANSWER)
@@ -237,6 +243,44 @@ class PluginsTest {
         assertEquals(0, calls)
     }
 
+    /** R17.7: an app can call itself what it likes, so one that didn't come with the device has its package behind its name. */
+    @Test
+    fun whoInstalledItIsSaid() {
+        val packages = shadowOf(TestApps.app.packageManager)
+        fun from(store: String, name: String, system: Boolean): String? {
+            packages.installPackage(PackageInfo().apply {
+                packageName = store
+                applicationInfo = ApplicationInfo().apply {
+                    packageName = store
+                    nonLocalizedLabel = name
+                    flags = if (system) ApplicationInfo.FLAG_SYSTEM else 0
+                }
+            })
+            packages.installPackage(PackageInfo().apply { packageName = "org.example" })
+            packages.setInstallSourceInfo("org.example", store, store)
+            refresh()
+            return plugins.installed.value.single().installedFrom
+        }
+        assertEquals("Store", from("com.example.store", "Store", system = true))
+        assertEquals("Store (org.evil)", from("org.evil", "Store", system = false))
+        assertEquals("org.evil", from("org.evil", "\u200B", system = false))
+    }
+
+    /** R11.12: the name that a backup gave a plugin is kept for as long as an app in the list needs it. */
+    @Test
+    fun whatNoAppNeedsIsForgotten() {
+        device = emptyList()
+        val ref = BackendRef("plugin", "org.example", "org.example", "aa")
+        fun kept() = AllowedPlugins(TestApps.app).known().map { it.name }
+        runBlocking { plugins.needed(ref, "Builder") }
+        assertEquals("Builder", backends.away["org.example"]?.name)
+        runBlocking { plugins().ready() }
+        assertEquals("the next start", listOf("Builder"), kept())
+        inUse = emptySet()
+        runBlocking { plugins().ready() }
+        assertEquals(emptyList<String>(), kept())
+    }
+
     /** R17.10: why its apps have no builder, which nobody asks about a plugin that was never allowed. */
     @Test
     fun whatIsMissingIsKnown() {
@@ -258,6 +302,7 @@ class PluginsTest {
         device = emptyList()
         refresh()
         assertEquals("its name stays", mapOf("org.example" to (Away.Why.GONE to "Example")), away())
+        assertEquals("and that its key was copied", true, backends.away.getValue("org.example").keyCopied)
         device = listOf(first)
         refresh()
         assertEquals("it can ask again", mapOf("org.example" to (Away.Why.NOT_ALLOWED to "Example")), away())
@@ -370,9 +415,29 @@ class PluginsTest {
     /** Taking it back ends its work, which Android could otherwise still ask about, and starts none of the apps that wait. */
     @Test
     fun takingItBackEndsIt() {
+        assertEquals(listOf<AppResult>(AppResult.Cancelled), resultsWhen { plugins.disallow("org.example") })
+        assertEquals(listOf(PluginState.NEW) to emptyList<String>(), state())
+    }
+
+    /** An update that Shrimpl can't use ends the work too, and each app says why. */
+    @Test
+    fun oneThatCantBeUsedAnyMoreGetsNoMoreApps() {
+        val results = resultsWhen {
+            device = listOf(first.copy(api = 2, updatedAt = 1))
+            plugins.refresh()
+        }
+        val why = TestApps.string(R.string.build_choices_saved, TestApps.string(R.string.plugin_needs_newer, "Example"))
+        assertEquals(List(2) { AppResult.Failed(why) }, results)
+        assertEquals("it got the first alone", 1, begun)
+        assertEquals(listOf(PluginState.TOO_NEW) to emptyList<String>(), state())
+    }
+
+    /** How the two apps of some work end when [happens] while the plugin has the first. */
+    private fun resultsWhen(happens: suspend () -> Unit): List<AppResult> {
         val began = CompletableDeferred<Unit>()
         val ended = CompletableDeferred<Unit>()
         work = {
+            begun++
             began.complete(Unit)
             try {
                 awaitCancellation()
@@ -403,13 +468,12 @@ class PluginsTest {
                 val apps = List(2) { BackendWork.App("${TestApps.example.packageName}$it", removeFirst = false) }
                 val running = async(Dispatchers.Default) { builder.run(BackendWork("run", apps), observer) }
                 began.await()
-                plugins.disallow("org.example")
+                happens()
                 ended.await()
                 running.await()
             }
         }
-        assertEquals(listOf<AppResult>(AppResult.Cancelled), results)
-        assertEquals(listOf(PluginState.NEW) to emptyList<String>(), state())
+        return results
     }
 
     /** What was found on the device is the plugin's whose key it has, and unverified with another key (R11.6). */

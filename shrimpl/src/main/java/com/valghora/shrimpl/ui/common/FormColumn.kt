@@ -52,7 +52,8 @@ import com.valghora.shrimpl.R
  * is shared with the page's [PageTopBar], which collapses as the page scrolls. It goes in a [PageScaffold]: the last
  * section ends [bottom] above the navigation bar, or higher where the page's buttons and their fade are, or a message, and
  * keyboard focus stays clear of them (R1.3). In a low page the buttons come after the last section instead of floating. A
- * page that never has buttons doesn't fade ([fades]).
+ * page that never has buttons doesn't fade ([fades]). A message that stays comes first (R1.7), if what it is about is this page as a
+ * whole ([about]) and not a section of it, which has its own place for one.
  */
 @Composable
 fun FormColumnLayout(
@@ -60,6 +61,7 @@ fun FormColumnLayout(
     scrollState: ScrollState = rememberScrollState(),
     bottom: Dp = 32.dp,
     fades: Boolean = true,
+    about: (Any?) -> Boolean = { it == null },
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val inPane = LocalInPane.current
@@ -81,7 +83,10 @@ fun FormColumnLayout(
                 val buttons = room.buttons
                 Column(if (buttons == null) sections.endsAbove(room, maxOf(fade, bottom + room.inset)) else sections) {
                     // Only the page itself is under the button, not a row in it that scrolls sideways.
-                    CompositionLocalProvider(LocalBringIntoViewSpec provides usual) { content() }
+                    CompositionLocalProvider(LocalBringIntoViewSpec provides usual) {
+                        StayingMessage(Modifier.padding(top = NOTICE_MARGIN, bottom = NOTICE_UNDER), bring = { scrollState.animateScrollTo(0) }, holds = about)
+                        content()
+                    }
                 }
                 if (buttons != null) {
                     // As far from the edges as the scaffold has a floating one.
@@ -97,6 +102,12 @@ fun FormColumnLayout(
         }
     }
 }
+
+/** Over a notice or a message on a page, and under one that has another or a list under it. */
+val NOTICE_MARGIN = 12.dp
+
+/** Under one, before what brings at least 8 dp of its own. */
+val NOTICE_UNDER = 4.dp
 
 /**
  * The widest the settings grow beside the list (R3.5): a description beside a value then runs about 70
@@ -152,7 +163,7 @@ fun Modifier.atContentEnd(paneWidth: Dp): Modifier {
 
 /**
  * One of the pages that slide within a [PageScaffold], from which its buttons and messages float over each of them: a settings column
- * ([FormColumnLayout]) under its [title]. [onBack] and [onClose] are those of [PageTopBar].
+ * ([FormColumnLayout], which says what [about] is) under its [title]. [onBack] and [onClose] are those of [PageTopBar].
  */
 @Composable
 fun FormPage(
@@ -162,10 +173,11 @@ fun FormPage(
     modifier: Modifier = Modifier,
     lastIconHalfWidth: Dp = MORE_ICON_HALF_WIDTH,
     fades: Boolean = true,
+    about: (Any?) -> Boolean = { it == null },
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) = BarredPage(title, onBack, onClose, lastIconHalfWidth, actions) { padding, scroll ->
-    FormColumnLayout(Modifier.padding(padding).then(modifier), scroll, fades = fades, content = content)
+    FormColumnLayout(Modifier.padding(padding).then(modifier), scroll, fades = fades, about = about, content = content)
 }
 
 /** [FormPage] with any [content], which gets the space of the bar over it, and what its bar collapses with. */
