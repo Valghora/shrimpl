@@ -119,8 +119,11 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     windows, and pages that haven't reported, use the System color.
 
   The caption bar is transparent with icon contrast matching the header; the task description
-  (label `profile.name`, primary and background color) and the WebView background use the header
-  color. Night-mode changes re-apply all of this without recreating the activity.
+  (label `profile.name`, primary and background color) use the header color, and so does the WebView's background
+  until the first page shows, so the window doesn't flash white. From then on it is white, as in a browser: a page
+  without a background of its own, such as WebView's error page or a text file, has black text whatever the
+  theme, the header color and Dark mode (T6.21) are. A page that asks for a dark `color-scheme` gets WebView's dark
+  one. Night-mode changes re-apply all of this without recreating the activity.
 - T3.4 Every user-visible string is a resource and every resource is used (zero UnusedResources).
   Labels that name the app (task description, notification channel, the site's shortcut group) use
   `profile.name`.
