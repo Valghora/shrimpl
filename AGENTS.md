@@ -70,8 +70,9 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
 6. **Versions (R11.8).** A branch raises the version of each APK it changes once, by one step in its
    last part (1.1.9, then 1.2.0), however many commits it takes; a template change raises
    `shrimpl.templateVersion` and `shrimpl.appVersion`; `shrimpl.appVersionCode` follows
-   `shrimpl.appVersion` (1.2.0 is 120). A new major version only on the owner's explicit
-   instruction; past x.9.9, ask.
+   `shrimpl.appVersion` (1.2.0 is 120). Only the owner names another version for Shrimpl, a new major
+   version included: write it as `shrimpl.namedVersion` in `gradle.properties` as well, and never on
+   your own. Past x.9.9, ask.
 7. **SDK checks.** minSdk is 36 (Android 16), so never guard APIs at or below 36; an API from 37 needs
    an `SDK_INT` check and a fallback. Each androidx.webkit call sits
    directly inside its own nested `WebViewFeature.isFeatureSupported` check.
