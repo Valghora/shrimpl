@@ -1392,8 +1392,8 @@ abstract class SiteActivity : AppCompatActivity() {
         if (forSite.isNotEmpty()) {
             val labels = PermissionLabels.of(forSite)
             permissionQuestion = askForSite(forSite, labels.icon, getString(labels.title), getString(labels.wants, host), finish) {
-                // Android may have given it to the app already, for another site.
-                val left = missing.filterNot(::isGranted)
+                // Android may have given it to the app already, for another site, and approximate location is enough.
+                val left = missing.filterNot { isGranted(it) || it in LOCATION_PERMISSIONS && hasLocationPermission() }
                 if (left.isEmpty()) finish() else requestForPage(host, left, launch, finish)
             }
             return

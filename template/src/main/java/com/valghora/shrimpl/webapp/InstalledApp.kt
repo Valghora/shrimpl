@@ -2,15 +2,18 @@ package com.valghora.shrimpl.webapp
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.webkit.CookieManager
 import android.webkit.ServiceWorkerController
 import android.webkit.WebView
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.valghora.shrimpl.core.PageTimers
 import com.valghora.shrimpl.core.records.BuilderIdentity
+import com.valghora.shrimpl.runtime.AddressPermissions
 import com.valghora.shrimpl.runtime.AskedPermissions
 import com.valghora.shrimpl.runtime.BlockLists
 import com.valghora.shrimpl.runtime.SharedBySites
@@ -27,13 +30,19 @@ import java.io.File
 class InstalledApp(private val context: Context, appId: String, private val builder: BuilderIdentity?) : SiteHost {
     override val key: String? = null
 
-    override val build: Long get() = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+    /** Read once, as an update ends the process: [mayUse] needs it at once. */
+    override val build: Long by lazy { context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode }
 
     override val storage: SiteStorage = AppStorage
 
     private val lists = CopiedLists(context)
 
     override val shared = SharedBySites(BlockLists(lists.folder), pageTimers, AskedPermissions(context.sitePrefs(appId)))
+
+    private val permissions = AddressPermissions(context.sitePrefs(appId)) { build }
+
+    /** The process starts, with the site at [host]. One that the app didn't have before is asked for again (T6.5). */
+    fun startsAt(host: String) = permissions.startsAt(host) { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
     override fun settingsLink(session: SiteSession) = AppOptionsSender(session, builder, lists)
 
@@ -45,7 +54,13 @@ class InstalledApp(private val context: Context, appId: String, private val buil
 
     override fun permissionSettings() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
 
-    override fun mayUse(permission: String): Boolean = true
+    override fun mayUse(permission: String): Boolean = !permissions.isRefused(permission)
+
+    override fun asksFirst(permission: String): Boolean = permissions.asks(permission)
+
+    override fun allow(permissions: List<String>) = this.permissions.allow(permissions)
+
+    override fun refuse(permissions: List<String>) = this.permissions.refuse(permissions)
 
     override val opensLocalNetwork = true
 

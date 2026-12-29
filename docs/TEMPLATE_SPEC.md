@@ -442,6 +442,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     3. once Android no longer asks (a second "Don't allow"), the page is turned down and a message (T3.5)
        says so ("Camera and microphone are off") with Settings, which opens the app's info
        page. It shows once per window for each permission.
+  - Android allows the app, not its site, which an update can change. The app keeps the host of the start page (`AddressPermissions`), and once it starts with another one
+    it asks again for each of camera, microphone, location and notifications that it has, as an app with several sites does (T1.4): when the page wants it, and for notifications
+    when the window opens. Don't allow holds until the next build, as any choice in the app (T5.8). An app that never kept a host, as before this was built, keeps the one it has
+    now without a question. The local network isn't asked for again: once Android allows it, WebView opens such addresses without asking the app.
   - The app remembers which permissions it asked for, since Android can't tell "never asked" from
     "Don't allow" twice; a permission seen granted is forgotten, so a later revoke asks again.
 - T6.6 Routing through T2a. Main frame: INTERNAL, OAUTH and PASSTHROUGH load in place; EXTERNAL

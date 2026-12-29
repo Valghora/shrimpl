@@ -59,6 +59,7 @@
 - The notification of a new Shrimpl goes away once you dismiss or start the update. <!-- standard -->
 - An app always shows Shrimpl's context menu, and the setting for it is gone. Update your apps to get this. <!-- standard -->
 - The permissions on an app's edit page say what they do.
+- Apps ask for the camera, microphone, location and notifications again after you change their address. Update your apps to get this. <!-- standard -->
 - Editing an app's name, address, domains and window sizes has a new look.
 - Header color changes reach an app without a rebuild. Update your apps to get this. <!-- standard -->
 - Right-click or long-press anywhere in an app to get a menu with Settings. Update your apps to get this. <!-- standard -->
