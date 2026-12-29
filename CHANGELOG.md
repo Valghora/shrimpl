@@ -93,6 +93,8 @@
 ### Fixed
 
 - Fix no longer uninstalls an app whose signing key you just imported. <!-- standard -->
+- An import of a signing key that is cut short no longer loses the current one. <!-- standard -->
+- Import a copy of the signing key when the current one can't be read. <!-- standard -->
 - Selecting Open after an app is installed or updated closes the message, so it no longer waits for you in Shrimpl. <!-- standard -->
 - A file one of your apps is saving stays whole when you open another window of that app. Update your apps to get this. <!-- standard -->
 - An app you closed while the screen was off no longer opens with its page partly frozen. Update your apps to get this. <!-- standard -->

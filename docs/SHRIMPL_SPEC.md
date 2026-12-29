@@ -767,7 +767,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   its password. Password fields hide what is typed, briefly showing each character only when the
   system setting to show passwords is on, and hold it in memory only, never in saved state. Import
   asks for confirmation when apps exist and the imported key differs (they could no longer be
-  updated). A message (R1.7) says what came of either in a fixed sentence, whatever Android's
+  updated), and when the current key can't be read, which a copy can replace then. An import that fails or is cut short leaves the current key as it was. A message (R1.7) says what came of either in a fixed sentence, whatever Android's
   reason, which goes to the log.
 - R5.3 After the first app is created whose signing key has no backup, a prompt explains why to back up, with "Back up now", which opens the page of the builder
   that keeps the key (R17.9), and "Not now". It names what the key would go with: Shrimpl, or the plugin that keeps it. So it does after one that Android installed without Shrimpl (R11.13), or that was in the list but never built, as a

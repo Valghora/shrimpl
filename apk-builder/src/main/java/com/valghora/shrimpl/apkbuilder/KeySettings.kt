@@ -36,9 +36,11 @@ class KeySettings(
 ) : PluginSettings {
     private val resources = context.applicationContext.resources
 
-    /** The key of a backup that waits for the user's answer. */
+    /** The [key] of a backup that waits for the user's answer, and what to say once it is in place. */
+    private class Pending(val key: SigningKey, val done: SettingResult)
+
     @Volatile
-    private var pending: SigningKey? = null
+    private var pending: Pending? = null
 
     override suspend fun list(): List<PluginSetting> {
         var damaged = false
@@ -77,7 +79,10 @@ class KeySettings(
         failed(R.string.signing_unreadable, e)
     }
 
-    /** Takes the key of a backup. The same key only counts as copied; another one while [hasApps] waits for the user's answer. */
+    /**
+     * Takes the key of a backup. The same key only counts as copied. Another one waits for the user's answer while [hasApps], and also when
+     * the current one can't be read, which nobody can compare it with.
+     */
     override suspend fun open(key: String, file: InputStream, password: CharArray?): SettingResult {
         pending = null
         val bytes = try {
@@ -90,34 +95,38 @@ class KeySettings(
         } catch (e: SigningKeyException) {
             return failed(R.string.signing_not_opened, e)
         }
+        val restored = SettingResult.Done(text(R.string.signing_restored))
         val current = try {
             keys.current()
         } catch (e: SigningKeyException) {
-            return failed(R.string.signing_unreadable, e)
+            Log.w(TAG, "The signing key: ${e.message}")
+            return replacing(Pending(backup, restored), R.string.restore_replace_unreadable)
         }
         return when {
             current?.fingerprint == backup.fingerprint -> SettingResult.Nothing(text(R.string.signing_same)).also { onCopied() }
-            current != null && hasApps() -> {
-                pending = backup
-                SettingResult.Ask(Question(text(R.string.restore_replace_title), text(R.string.restore_replace_text), text(R.string.action_replace_key)), REPLACE)
-            }
-            else -> take(backup, SettingResult.Done(text(R.string.signing_restored)))
+            // The apps are for the user to uninstall.
+            current != null && hasApps() -> replacing(Pending(backup, SettingResult.Done(text(R.string.signing_replaced), toDo = true)), R.string.restore_replace_text)
+            else -> take(Pending(backup, restored))
         }
+    }
+
+    private fun replacing(its: Pending, why: Int): SettingResult {
+        pending = its
+        return SettingResult.Ask(Question(text(R.string.restore_replace_title), text(why), text(R.string.action_replace_key)), REPLACE)
     }
 
     /** The user agreed to replace the key that apps are signed with. */
     override suspend fun press(key: String): SettingResult {
-        val backup = pending ?: return SettingResult.Failed(text(R.string.signing_not_saved))
+        val its = pending ?: return SettingResult.Failed(text(R.string.signing_not_saved))
         pending = null
-        // The apps are for the user to uninstall.
-        return take(backup, SettingResult.Done(text(R.string.signing_replaced), toDo = true))
+        return take(its)
     }
 
-    private fun take(backup: SigningKey, done: SettingResult): SettingResult = try {
-        keys.replace(backup)
+    private fun take(its: Pending): SettingResult = try {
+        keys.replace(its.key)
         onCopied()
         onReplaced()
-        done
+        its.done
     } catch (e: IOException) {
         failed(R.string.signing_not_saved, e)
     }

@@ -5,7 +5,9 @@ import android.os.Looper
 import com.valghora.shrimpl.AppContainer
 import com.valghora.shrimpl.apkbuilder.KeySettings
 import com.valghora.shrimpl.apkbuilder.R
+import com.valghora.shrimpl.apkbuilder.SigningKeyStore
 import com.valghora.shrimpl.core.backend.shortFingerprint
+import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.core.build.SigningKeys
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.data.FakeKeystore
@@ -28,6 +30,7 @@ import java.security.KeyStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,6 +60,11 @@ class SigningKeyTest {
         }
         return requireNotNull(messages.current).let { it.tone to it.text(app.resources) }
     }
+
+    /** The page in another process, which reads the key again. */
+    private fun nextPage() = PluginPageViewModel(
+        IncludedRows(app, KeySettings(app, SigningKeyStore(app), hasApps = { false }, hasCopy = null, onCopied = {}, onReplaced = {})), { "APK builder" }, messages,
+    )
 
     private fun reads(bytes: ByteArray) = shadowOf(app.contentResolver).registerInputStreamSupplier(file) { ByteArrayInputStream(bytes) }
 
@@ -123,6 +131,43 @@ class SigningKeyTest {
         assertEquals(Tone.INFO to string(R.string.signing_same), said { open(KeySettings.IMPORT, file, password()) })
         TestApps.builder.keys.replace(SigningKeys.generate())
         assertEquals(Tone.SUCCESS to string(R.string.signing_restored), said { open(KeySettings.IMPORT, file, password()) })
+    }
+
+    /** R5.2: an import that fails halfway, as with full storage or when the process ends, leaves a key that the next process can read. */
+    @Test
+    fun anImportThatIsCutShortLosesNoKey() = FakeKeystore.use {
+        val backup = backup()
+        val copied = SigningKeyStore(app).getOrCreate().fingerprint
+        reads(backup)
+        for (blocked in listOf("shrimpl.p12.new", "shrimpl.p12.next", "shrimpl.p12.password.new", "shrimpl.p12.password.next")) {
+            val before = SigningKeys.generate().also(SigningKeyStore(app)::replace).fingerprint
+            // Nothing can be written over a folder that holds something.
+            val folder = File(app.noBackupFilesDir, "signing/$blocked").apply { resolve("in the way").mkdirs() }
+            val said = said { nextPage().open(KeySettings.IMPORT, file, password()) }
+            folder.deleteRecursively()
+            assertTrue("$said", said.second in listOf(string(R.string.signing_restored), string(R.string.signing_not_saved)))
+            assertEquals(blocked, if (said.first == Tone.SUCCESS) copied else before, SigningKeyStore(app).current()?.fingerprint)
+        }
+    }
+
+    /** R5.2: a copy is the way out for a key that can't be read, once the user agrees. */
+    @Test
+    fun aKeyThatCantBeReadIsReplacedAfterAQuestion() = FakeKeystore.use {
+        reads(backup())
+        val copied = SigningKeyStore(app).getOrCreate().fingerprint
+        File(app.noBackupFilesDir, "signing/shrimpl.p12.password").writeText("damaged")
+        val page = nextPage()
+        messages.current?.let(messages::dismiss)
+        page.open(KeySettings.IMPORT, file, password())
+        val deadline = System.currentTimeMillis() + 10_000
+        while (page.asking.value == null) {
+            check(messages.current == null && System.currentTimeMillis() < deadline) { "${messages.current?.text(app.resources)}" }
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+        assertThrows(SigningKeyException::class.java) { SigningKeyStore(app).current() }
+        assertEquals(Tone.SUCCESS to string(R.string.signing_restored), said { page.answer(yes = true) })
+        assertEquals(copied, SigningKeyStore(app).current()?.fingerprint)
     }
 
     @Test
