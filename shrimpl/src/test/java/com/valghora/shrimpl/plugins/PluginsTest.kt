@@ -227,6 +227,16 @@ class PluginsTest {
         assertEquals(listOf(PluginState.NEW) to emptyList<String>(), state())
     }
 
+    /** The same when Shrimpl hasn't looked again since: a connection would start the other app. */
+    @Test
+    fun oneThatWasReplacedIsntConnectedTo() {
+        runBlocking { plugins.allow(first) }
+        calls = 0
+        device = listOf(first.copy(certificates = setOf("bb".repeat(32))))
+        assertThrows(PluginException::class.java) { runBlocking { plugins.settings("org.example").list() } }
+        assertEquals(0, calls)
+    }
+
     /** R17.10: why its apps have no builder, which nobody asks about a plugin that was never allowed. */
     @Test
     fun whatIsMissingIsKnown() {

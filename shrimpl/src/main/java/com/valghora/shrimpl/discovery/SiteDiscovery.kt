@@ -48,11 +48,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
-/**
- * Turns a URL into a [Draft] on the device (docs/SHRIMPL_SPEC.md R9): a static fetch of the page and
- * its web manifest, a hidden-WebView pass for what only exists once rendered, then the core discovery
- * rules. Cancel the calling coroutine to stop it.
- */
 /** Search stopped at [stage], with [message] to show under it (R3.2). [outOfReach]: this build of Shrimpl can do nothing with the site (R12.8). */
 class SearchFailure(val stage: SiteDiscovery.Stage, message: String, val outOfReach: Boolean = false) : Exception(message)
 
@@ -60,8 +55,8 @@ class SearchFailure(val stage: SiteDiscovery.Stage, message: String, val outOfRe
 class Discovered(val draft: Draft, val websiteIcon: IconChoice.Raster?, val brandIcon: IconRecord?)
 
 /**
- * Discovery on the device (R9): reads the site, renders it in a hidden
- * WebView, and turns what it found into a draft. [brands] finds Brand icons (R10.1), and [localNetwork] says whether
+ * Turns a URL into a [Draft] on the device (R9): a static fetch of the page and its web manifest, a hidden WebView for what only exists
+ * once rendered, then the core discovery rules. Cancel the calling coroutine to stop it. [brands] finds Brand icons (R10.1), and [localNetwork] says whether
  * it searches sites on the local network (R9.4); a store's build can have neither (R12.8).
  */
 class SiteDiscovery(private val context: Context, private val brands: SimpleIcons?, private val localNetwork: Boolean) {

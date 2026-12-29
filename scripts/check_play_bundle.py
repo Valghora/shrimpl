@@ -39,7 +39,10 @@ PROJECT = re.compile(rb"(?<!com/)valghora/shrimpl")
 # Other names in the code. SHEVERY alone is no sign: the settings of both builds share the names of the install methods.
 ADDRESSES = (b"api.github.com", b"simpleicons.org", b"hamondev", b"apksig", b"manage_unknown_app_sources", b"canrequestpackageinstalls",
              # Code from outside the package, and our own plugin: this build treats all plugins alike (R17.2).
-             b"dexclassloader", b"pathclassloader", b"com.valghora.shrimpl.plugin.apk")
+             b"dexclassloader", b"pathclassloader", b"delegatelastclassloader", b"createpackagecontext", b"com.valghora.shrimpl.plugin.apk",
+             # Every way to have Android install or uninstall something.
+             b"packageinstaller", b"android.intent.action.delete", b"android.intent.action.uninstall_package",
+             b"android.intent.action.install_package", b"application/vnd.android.package-archive")
 
 
 def problems(bundle):

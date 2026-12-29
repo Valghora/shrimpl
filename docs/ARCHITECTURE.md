@@ -59,7 +59,7 @@ A backend is a way to have web apps. Shrimpl's pages ask it what it can do and n
 
 | | Builds (`BuildingBackend`) | Has nothing to build (`DirectBackend`) |
 |---|---|---|
-| Example | The APK builder | Shrimpl's own windows |
+| Example | The APK builder, a plugin that makes apps | Shrimpl's own windows |
 | Making or changing an app | A piece of work that `BuildController` follows and the build sheet shows | `DirectApps` saves the record, then tells the backend |
 | Removing an app | Android uninstalls it | The backend removes its data with the record |
 
@@ -79,7 +79,7 @@ The pages (`ui`) use what builds, stores, installs and updates, and none of that
 | `:webapp-runtime` | The window of a web app: the WebView, messages, Quick Settings, downloads, files and permissions. It can show several sites in one app and keeps them apart. | `:core` |
 | `:plugin-api` | What a plugin app and Shrimpl share: the types, the connection and its rules (docs/SHRIMPL_SPEC.md R17). A plugin's author needs only this. In Shrimpl, the package `plugins` finds them (`Plugins`), builds through one (`PluginBuilder`) and reads its settings (`PluginRows`), which `ui/plugins` draws. | nothing of ours |
 | `:template` | The empty web app: a thin shell around `:webapp-runtime`. It has no native code and names no site. | `:core`, `:webapp-runtime` |
-| `:shrimpl` | The manager the user sees, in two versions. | `:core`, `:webapp-runtime`, and `:apk-builder` in the standard version |
+| `:shrimpl` | The manager the user sees, in two versions. | `:core`, `:webapp-runtime`, `:plugin-api`, and `:apk-builder` in the standard version |
 
 ## The two versions of Shrimpl
 
@@ -92,7 +92,7 @@ Both come from one branch and share almost all code. Each has a `Store` object t
 | Shrimpl's own updates | Yes | No, Google Play updates it |
 | Brand icons and search on the home network | Yes | No |
 
-The Play version isn't published. Its web apps open in windows of Shrimpl's own.
+The Play version isn't published. Its web apps open in windows of Shrimpl's own. With the APK builder as a plugin app it can have installed ones too.
 
 ## What happens when
 
@@ -114,6 +114,12 @@ The Play version isn't published. Its web apps open in windows of Shrimpl's own.
 - All these windows run in one process of their own, `:sites`, so that a site that crashes leaves Shrimpl and its builds alone. That process reads records. Only Shrimpl's main process writes them.
 - When that process ends with windows open, Shrimpl offers to open them again.
 
+**Installing an app through a plugin**
+1. `Plugins` finds the plugin apps, and connects only to one the user allowed, after a look at its certificate.
+2. `PluginBuilder` sends one app at a time, with its settings, icon and files, and asks how it goes.
+3. The plugin builds the app. What Android asks opens from Shrimpl's window.
+4. Shrimpl looks on the device for the app and its certificate, then saves the record.
+
 **After Shrimpl was reinstalled:** its records are gone, but each web app carries its own settings. Shrimpl reads them back from the installed apps.
 
 ## Where things are kept
@@ -129,6 +135,8 @@ The Play version isn't published. Its web apps open in windows of Shrimpl's own.
 | Which windows were open, and those offered to be opened again, with the addresses of their pages | Storage that is never backed up, `open-windows/`, and the settings file `closed-windows` |
 | The keys of removed web apps whose data is still to go | Storage that is never backed up, `removed-sites/` |
 | What each window keeps for itself, such as its zoom and what the site was allowed | Settings files named by the app's key |
+| Which plugins the user allowed, what they said last, and the name each gives a site | Storage that is never backed up, `plugins.json` |
+| A plugin's own work, and the APK builder app's signing key | In that app alone, in storage that is never backed up, `shrimpl-plugin/work/` and `signing/` |
 | Shrimpl's own settings | A settings file of Shrimpl's |
 
 ## Boundaries that must hold
@@ -139,9 +147,13 @@ The Play version isn't published. Its web apps open in windows of Shrimpl's own.
 - **The template has no native code** and runs on both processor types (R0).
 - **A web app gets answers only about itself.** `AppOptionsProvider` checks its package and signature (R11.9).
 - **Sites that share an app don't share data.** Each has its own WebView profile (T1.4).
+- **Shrimpl and a plugin don't trust each other's words.** Each checks the other's package and certificate as Android gives them (R17.5, R17.7). What the device
+  has installed is read from the device (R17.8).
+- **No plugin code runs inside Shrimpl.** A plugin describes its settings, and Shrimpl draws them (R17.6).
 
 ## What the plugin plan changes
 
-- **3b, under way:** web apps in Shrimpl's own windows, in both versions.
-- **4a:** a plugin is a separate app that Shrimpl talks to through the same kind of interface. The first is the APK builder for the Play version, a thin app around `:apk-builder` in a repository of its own that has this one as a submodule. No plugin code runs inside Shrimpl.
+- **Now:** plugins that make apps. The first is the APK builder for the Play version, a thin app around `:apk-builder` in a repository of its own that has
+  this one as a submodule.
+- **Next:** plugins that add something to a web app's menu, a guide and an example for authors, and the library where others can get it.
 - **Later:** plugins that work alongside one site, and possibly one that shows sites with Firefox's engine.

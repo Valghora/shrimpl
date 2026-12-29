@@ -1,6 +1,8 @@
 package com.valghora.shrimpl.ui.plugins
 
+import android.app.PendingIntent
 import android.content.ComponentName
+import android.content.Intent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +49,7 @@ import org.junit.Test
 import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -59,7 +62,7 @@ class PluginPagesTest {
     val compose = createComposeRule()
 
     /** Settings of every kind that a test can use without another app. */
-    class TestSettings : PluginSettings {
+    open class TestSettings : PluginSettings {
         val calls = mutableListOf<String>()
         private var on = false
 
@@ -82,11 +85,19 @@ class PluginPagesTest {
     }
 
     class TestPlugin : PluginService() {
-        override val settings = TestSettings()
+        override val settings = object : TestSettings() {
+            override suspend fun list() = super.list() + listOf("org.example", "org.other").map { PluginSetting(it, "Page of $it", SettingKind.Page(page(it))) }
+        }
         override val maker = object : AppMaker {
             override suspend fun info() = MakerInfo(emptySet(), version = 1, signer = "aa".repeat(32))
             override suspend fun work(job: SiteJob) = Unit
         }
+    }
+
+    private companion object {
+        /** An activity that the app [creator] named. */
+        fun page(creator: String): PendingIntent =
+            PendingIntent.getActivity(TestApps.app, 0, Intent(creator), PendingIntent.FLAG_IMMUTABLE).also { shadowOf(it).setCreatorPackage(creator) }
     }
 
     private val service = Robolectric.setupService(TestPlugin::class.java)
@@ -148,6 +159,10 @@ class PluginPagesTest {
         await(string(R.string.plugin_allowed))
         compose.onNodeWithText("Example").performClick()
         await("Dull")
+        // R17.6: only a page that the plugin itself named opens.
+        compose.onNodeWithText("Page of org.other").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Page of org.example").performScrollTo().performClick()
+        assertEquals("org.example", shadowOf(TestApps.app).nextStartedActivity?.action)
         compose.onNodeWithText(string(R.string.plugin_makes_apps)).performScrollTo().performClick()
         button(string(R.string.action_stop)).performClick()
         compose.waitUntil(10_000) {
