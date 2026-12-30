@@ -75,10 +75,9 @@ Constructed with a `ZoomStore`, a `UaStore` and a `SessionConfig` built from the
   numpad +), ZOOM_OUT (Ctrl+- / numpad -), ZOOM_RESET (Ctrl+0 / numpad 0), PRINT (Ctrl+P),
   NEW_WINDOW (`profile.newWindowShortcut`, only with `profile.enableMultiWindow`), or NONE. Modifiers
   must match exactly. RELOAD, PRINT and NEW_WINDOW resolve only when `repeatCount == 0`.
-- d. Context menu actions per hit type, Hide element and then App options last wherever there are
-  any: link → copy link, open link, hide element, App options; image link → copy link, open link, save
-  image, hide element, App options; image → save image, hide element, App options; anything else
-  → none of its own, so the app shows hide element and App options (T5.5).
+- d. The context menu for a press (`contextMenu`): the arrangement (T5.13) of the kind of press, an image's for one that is a link too, without
+  what can't be used now: link items where there is no link, Save image where there is no image, and Back and Forward without a page to go to.
+  Folders with nothing left in them go too, and so do separators with nothing above or below them, or right under another.
 - e. Wake state: awake = interactive and any display on and not (`profile.pauseOnPowerSave` and power
   save). Starts awake; emits SLEEP or WAKE only on change.
 - f. User agent: `resolveUa` (user choice > learned desktop > `profile.userAgentMode`; AUTO is
@@ -198,12 +197,15 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   and Window (Reload, Stop loading (Esc), Zoom in, Zoom out, Reset zoom, Print, App options, Context
   menu (Shift+F10) and New window when enabled).
 - T5.5 Context menu, always on: no setting turns it off, and a stored profile's old
-  `nativeContextMenu` is dropped. Copy link, Open in browser and Save image, per T2d, then Hide
-  element (T5.10), then "Settings" (App options), in this order until the user arranges them (T5.13), and
-  without a divider, as Settings can be anywhere. Image links copy the anchor's
-  href (`requestFocusNodeHref`), not the image URL.
-  - Every right-click and long-press opens a menu that has Settings. On anything but a link or an image the
-    app's menu has Hide element, unless the user took it out, and Settings: empty space, buttons, video, frames, email links, text
+  `nativeContextMenu` is dropped. What it has is up to what is pressed, a link, an image or neither, and to the user (T5.13); "Settings"
+  (App options) is always there. Image links copy the anchor's
+  href (`requestFocusNodeHref`), not the image URL. Its actions:
+  - Copy link, Open in browser and Save image, for what is pressed. Hide element (T5.10).
+  - Back, Forward and Reload. Copy page link and Share page, with the address of the page showing. Print.
+  - Navigation: Back, Forward and Reload as three buttons in one row, off where they can't be used. The menu closes after each.
+  - Zoom: zoom out, the percentage, which goes back to 100 %, and zoom in, in one row, off at the ends (T5.7). The menu stays open.
+  - Every right-click and long-press opens a menu that has Settings. Anything but a link or an image counts as
+    empty: empty space, buttons, video, frames, email links, text
     with nothing selected. Only another menu takes its place:
     - Android's text menu, on selected text (a long-press selects the word under it, a button's
       label too) and in fields, has Settings as its last item (`DesktopWebView`), whatever the user arranged.
@@ -220,12 +222,15 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     selection, such as to a whole email address, or its handles are moved.
   - Drawn as Android's own menus (`ContextMenuPopup`): the theme's dynamic colors (T3.1), a 16 dp
     container on the surface container color, as wide as its longest item (112 to 280 dp), 48 dp
-    items with 12 dp rounded highlights and a Material Symbols icon each. Long-press, right-click
+    items with 12 dp rounded highlights and a Material Symbols icon each, unless the user turned icons off. The buttons of Navigation
+    and Zoom always have theirs. Long-press, right-click
     and the keyboard open the same popup, at the finger or pointer, kept inside the window;
     `DesktopWebView` hands the system's context menu call to it, and a call that opens nothing goes on as
     WebView's own.
-  - The menu key and Shift+F10 open it for the link or image in focus, or with Hide element and
-    Settings. Arrow keys move, Enter selects, Esc or Back closes; accessibility services hear a pane
+  - A folder opens by the input in use at that moment. A finger that selects it gets its items in the place of the menu's, under a back
+    arrow with its name. A mouse or touchpad opens it beside the menu by resting on it, on the side with room, and moving to
+    another item closes it; without room on either side it opens as with a finger. On a keyboard Right or Enter opens it, and Left or Esc closes it alone.
+  - The menu key and Shift+F10 open it for the link or image in focus, or the menu for empty. Arrow keys move, Enter selects, Esc or Back closes; accessibility services hear a pane
     titled "Context menu".
 - T5.6 Back goes back in the page history while it can (`OnBackPressedCallback` kept in sync in
   `doUpdateVisitedHistory`); full-screen video takes Back first.
@@ -248,7 +253,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T5.8 App options: the few settings worth changing beside the page, which users see as "Quick Settings", but as
   "Settings" in the context menus (App options is their name in the code and these documents). Everything else about the app is set on its edit page
   in Shrimpl (docs/SHRIMPL_SPEC.md R3.3), which All settings opens. They are opened by Ctrl+, (once per press, T2c), by
-  "Quick Settings" in the app icon's launcher shortcuts, and by "Settings", last in the context menu (T5.5), whatever is pressed.
+  "Quick Settings" in the app icon's launcher shortcuts, and by "Settings", in the context menu (T5.5), whatever is pressed.
   - The window's size picks the form, never the device type (`OptionsLayout`; the sizes and their reasons are in
     docs/WINDOW_SIZES.md): a bottom sheet in a window narrower than 600 dp or shorter than 480 dp, and elsewhere a dialog in the
     middle, 560 dp wide or as wide as the window has room for. Either is as tall as its
@@ -272,7 +277,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     - Site layout, when the profile allows the toggle (T6.11), whose every press takes the other of Desktop and Mobile, with a laptop or a phone as its icon;
       Pull to refresh (T5.12), which selecting turns on or off.
     - Dark mode (T6.21), which selecting turns on or off; Ad blocking, whose every press takes the next of Off, Standard (EasyList) and Strict (EasyList and EasyPrivacy, T6.19), then Off again.
-    - Hidden, which opens the list of hidden elements (T5.11); Menu, which opens the arrangement of the context menu (T5.13).
+    - Hidden, which opens the list of hidden elements (T5.11); Menu, which opens the arrangement of the context menus (T5.13).
   - Closing: Esc, Back, selecting outside, swiping the sheet down, or Done in the dialog.
   - It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is: on the surface container
     color, with its tiles on surface container high.
@@ -376,7 +381,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - With nothing hidden it says "Nothing is hidden. To hide part of a page, right-click or
     long-press it. Then select Hide element.", a polite live region, so it is heard when the last row
     goes.
-    While Hide element is out of the menu (T5.13) it says instead "Nothing is hidden. Hide element isn't in the menu. To put
+    While Hide element is in none of the menus (T5.13) it says instead "Nothing is hidden. Hide element isn't in the menu. To put
     it back, select Menu in Quick Settings."
 - T5.12 Pull to refresh (`profile.pullToRefresh`, set in App options, T5.8, and on Shrimpl's edit
   page; a live setting, T5.9): a finger dragged down while the page is at its top pulls Material's
@@ -402,24 +407,32 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - The circle takes the device's Material colors (T3.1): the theme's primary color on its high
     surface container color, read at each touch, never the site's colors, the header color or Dark
     mode (T6.21).
-- T5.13 Menu: the context menu as the user arranges it (`profile.menu`, `core/.../profile/MenuLayout.kt`), on a page that takes the
+- T5.13 Menu: the context menus as the user arranges them (`profile.menu`, `core/.../profile/MenuLayout.kt`), on a page that takes the
   place of App options (T5.8, with its size there), titled "Menu", and on the app's edit page in Shrimpl (docs/SHRIMPL_SPEC.md
-  R3.3), which has the same groups and rows.
-  - Two groups of items, each a row with a handle, its icon and its name: "In the menu", then "Not in the menu", which says
-    "Everything is in the menu." while it is empty. The menu has the first group's items in their order; those that don't apply
-    to what is pressed are left out (T2d), and the others keep their order.
-  - The handle drags its item to any place in either group. The row lifts, a dashed outline shows the place it would take, and
-    the others slide out of its way. Near the top or bottom of what scrolls the page scrolls along. The rest of a row scrolls the
-    page or drags the sheet, as elsewhere.
-  - An X takes an item out, to the end of the other group, and a plus puts it back right above Settings. Settings can be moved but never taken out, by
-    dragging either, and says "Always on" in the place of the X, so that App options can always be reached.
-  - Selecting a handle opens a menu with Move up and Move down, each only where the item can go: the way to arrange with a keyboard or a
-    screen reader, which hears the item's place in its group with its name ("2 of 5").
-  - Reset, a text button at the end of the title, brings back the menu as it comes, and is off while it is that. In Shrimpl it
-    is at the end of "In the menu".
-  - Items are kept by identifiers that keep their meaning, not by their place in a list: "copy-link", "open-link", "save-image", "hide-element"
-    and "settings". One that this app doesn't know, as from a newer Shrimpl, is kept in its group and not shown; one that the
-    arrangement doesn't name, as a new item after an update, is in the menu above Settings.
+  R3.3), which has the same parts.
+  - Three buttons over the page pick the menu it shows, one for each kind of press: "Link", "Image" and "Empty". An image that is a link has the
+    menu of "Image". The page's own items (Back, Forward, Reload, Copy page link, Share page, Print) can be in any of them, link items not in "Empty", and Save image
+    only in "Image".
+  - As they come: Link has Copy link, Open in browser, a separator, Hide element, Settings; Image has Save image before these; Empty has
+    Navigation, Share page, Hide element, Settings. An item that a later version brings is only under Add.
+  - Under "Layout" are the menu's lines in order, each with a handle, its icon, its name and an X that takes it out. A separator shows as a line. A folder says
+    how many items it has. Settings can be moved but never taken out or put in a folder, and says "Always on" in the place of the X, so that App options can always be reached.
+  - The handle drags its line to any place. The line lifts, a dashed outline shows the place it would take, and
+    the others slide out of its way. Held over the middle of a folder it goes into it, which the folder's highlight says. Near the top or bottom of what scrolls the
+    page scrolls along. The rest of a line scrolls the page or drags the sheet, as elsewhere.
+  - Selecting a handle opens a menu with Move up and Move down, each only where the line can go, and "Move to" with each folder's name: the way to
+    arrange with a keyboard or a screen reader, which hears the line's place with its name ("2 of 5").
+  - Add, at the bottom over a fade, opens a page with what the menu can have: under "Organization" Folder and Separator, under "Widgets" Navigation and Zoom, and under
+    "Items" the rest. A plus adds one right above Settings, or at a folder's end, from wherever else it is in the menu; a check says that it is here, and selecting it again takes it out. A menu
+    can have any number of folders and separators, and every other item once.
+  - Reset, beside Add, brings back the menu in view as it comes, and is off while it is that. It leaves the other menus, and the settings of all menus.
+  - A folder is asked its name first ("New folder"), at most 40 characters. Selecting it opens a page of its own, titled with its name, with a pencil that renames
+    it, its lines and Add. A folder can't have folders. Taking one out puts its items in its place.
+  - The gear at the end of the title opens "Menu settings", which counts for all menus of the app: Icons, on as it comes, and Widget colors, the buttons of Navigation and Zoom in
+    "Tonal", as buttons beside each other are elsewhere, or "Menu", in the grays of the menu.
+  - Each of these pages has a back arrow, and Back goes to the page before. The sheet never gets shorter on the way.
+  - Items are kept by identifiers that keep their meaning, not by their place in a list, such as "copy-link" and "settings". One that this app
+    doesn't know, as from a newer Shrimpl, is kept in its place and not shown. A menu nobody changed isn't stored, so it follows what later versions bring.
   - Each change applies the next time the menu opens, is remembered and sent as App options' other changes are (T5.8), and comes back
     with the live settings (T5.9). An answer without it, from an older Shrimpl, leaves the app's own.
 

@@ -7,7 +7,10 @@
 - Create web apps that open in their own window without installing an app.
 - Change an app between a native app and a web app at the top of its General settings. <!-- standard -->
 - Reopen web apps that a crash or an update closed.
-- Arrange your apps' right-click and long-press menu, and take out what you don't use, with Menu in the app's settings. Update your apps to get this. <!-- standard -->
+- Arrange your apps' right-click and long-press menus, one for links, one for images and one for everything else, with Menu in the app's settings. Update your apps to get this. <!-- standard -->
+- Add folders and separators to your apps' menus. Update your apps to get this. <!-- standard -->
+- Go back, forward, reload, zoom, share, print and copy the page's link from your apps' menus. Update your apps to get this. <!-- standard -->
+- Turn off the icons in your apps' menus, or change the colors of their buttons. Update your apps to get this. <!-- standard -->
 - Open all of an app's settings in Shrimpl with All settings in the app. Update your apps to get this. <!-- standard -->
 - Restoring a backup also adds the apps this device doesn't have, with their icons.
 - Migrate apps that a different Shrimpl version on this device created. <!-- standard -->

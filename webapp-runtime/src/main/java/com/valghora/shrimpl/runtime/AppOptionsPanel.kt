@@ -7,41 +7,85 @@ import android.content.res.Configuration
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.annotation.StringRes
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.core.view.updatePaddingRelative
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDragHandleView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.shape.MaterialShapeDrawable
-import com.valghora.shrimpl.core.OptionsLayout
 import com.valghora.shrimpl.core.MenuAction
+import com.valghora.shrimpl.core.MenuPress
+import com.valghora.shrimpl.core.OptionsLayout
+import com.valghora.shrimpl.core.profile.MenuEntry
 import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.runtime.OptionRows.dp
 
 /**
- * App options (docs/TEMPLATE_SPEC.md T5.8) over the page, and the hidden elements (T5.11) or the menu (T5.13) in its place once their tile is
- * selected: a bottom sheet, or a dialog in a wide window ([OptionsLayout]), with the title above what scrolls. Only the
- * dialog has Done: the sheet has a handle to drag it taller ([TallSheet]) or swipe it down by. [onDismiss] runs once it closed, not as one takes the
- * other's place.
+ * App options (docs/TEMPLATE_SPEC.md T5.8) over the page, and the hidden elements (T5.11) or the menu's pages (T5.13) in its place once their tile is
+ * selected: a bottom sheet, or a dialog in a wide window ([OptionsLayout]), with the title above what scrolls. The
+ * dialog has Done where the page has no way back and no buttons of its own: the sheet has a handle to drag it taller ([TallSheet]) or swipe it
+ * down by. [onDismiss] runs once it closed, not as one page takes the other's place.
  */
 class AppOptionsPanel(private val activity: Context, private val options: AppOptions, private val onDismiss: (AppOptionsPanel) -> Unit) {
-    private enum class Page(@StringRes val title: Int) { OPTIONS(R.string.site_app_options), HIDDEN_ELEMENTS(R.string.site_hidden_elements), MENU(R.string.site_menu) }
+    private enum class Page(@StringRes val title: Int) {
+        OPTIONS(R.string.site_app_options),
+        HIDDEN_ELEMENTS(R.string.site_hidden_elements),
+        MENU(R.string.site_menu),
+        MENU_SETTINGS(R.string.site_menu_page_settings),
+
+        /** Has the folder's name as its title. */
+        FOLDER(R.string.site_menu_folder),
+        ADD(R.string.site_menu_add),
+    }
 
     /** What the views were built for; anything else needs new ones. */
     private data class Form(val layout: OptionsLayout, val short: Boolean, val night: Int, val density: Int, val fontScale: Float)
 
-    /** The dialog showing [page] in [form]. */
-    private class Shown(val page: Page, val form: Form, val dialog: Dialog, val content: Content, val scroll: FadingScroll, val body: OptionRows.Group, val end: TitleEnd?)
+    /** The [dialog] showing [page] in [form], whose [content] is in [holder]. */
+    private class Shown(
+        val page: Page,
+        val form: Form,
+        val dialog: Dialog,
+        val holder: ViewGroup,
+        val content: Content,
+        val scroll: FadingScroll,
+        val body: OptionRows.Group,
+        val end: TitleEnd?,
+        val foot: Foot?,
+    )
 
     private var shown: Shown? = null
 
     /** Whether the sheet was dragged to its full height. The pages it opens take it over, and so does the sheet in another theme. */
     private var tall = false
+
+    // ----- The menu's pages (T5.13) -----
+
+    /** The menu they are about, and where its open folder is. */
+    private var press = MenuPress.LINK
+    private var folder: Int? = null
+
+    /** How far the menu was scrolled down as another of its pages took its place. */
+    private var menuScrolled = 0
+
+    /** Where the back arrow leads. */
+    private val Page.parent: Page?
+        get() = when (this) {
+            Page.OPTIONS, Page.HIDDEN_ELEMENTS, Page.MENU -> null
+            Page.MENU_SETTINGS, Page.FOLDER -> Page.MENU
+            Page.ADD -> if (folder == null) Page.MENU else Page.FOLDER
+        }
+
+    private val goBack = OnBackInvokedCallback { leave() }
 
     fun show() = open(Page.OPTIONS)
 
@@ -51,14 +95,23 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
 
     /** Shows the settings as they are now. */
     fun refresh() {
+        // The folder went as Shrimpl arranged the menu.
+        if (folder?.let { options.menu[press].entries.getOrNull(it)?.isFolder } == false) return open(Page.MENU)
         shown?.body?.refresh()
         shown?.end?.refresh()
+        shown?.foot?.refresh()
     }
 
     /** Fits the window's new size, or takes the form or the theme it needs now, keeping its place. */
     fun onConfigurationChanged() {
         val now = shown ?: return
         if (now.form == form()) fit(now) else open(now.page, now.scroll.scrollY)
+    }
+
+    /** Goes back to the page this one was opened from. */
+    private fun leave() {
+        val to = shown?.page?.parent ?: return
+        open(to, if (to == Page.MENU) menuScrolled else 0)
     }
 
     private fun form() = activity.resources.configuration.run {
@@ -68,40 +121,96 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     /** Shows [page], scrolled down by [scrolled], in place of the one showing. */
     private fun open(page: Page, scrolled: Int = 0) {
         val before = shown
+        if (before?.page == Page.MENU && page != Page.MENU) menuScrolled = before.scroll.scrollY
+        if (page == Page.MENU) folder = null
         val form = form()
+        // The same sheet or dialog goes on with the new page in it, unless the window needs another form.
+        val going = before?.takeIf { it.form == form }
         val context = themed()
+        val menus = MenuPages(context, options::menu, ::arrange)
         val body = when (page) {
             Page.OPTIONS -> tiles(context)
-            Page.HIDDEN_ELEMENTS -> OptionRows.hiddenElements(context, options::hiddenElements, { MenuAction.HIDE_ELEMENT in options.menu.items }, options::showAgain)
-            Page.MENU -> MenuRows(context).let { rows ->
-                rows.show(options.menu)
-                rows.onArrange = ::arrange
-                OptionRows.Group(rows) { rows.show(options.menu) }
-            }
+            Page.HIDDEN_ELEMENTS -> OptionRows.hiddenElements(context, options::hiddenElements, { options.menu.has(MenuAction.HIDE_ELEMENT) }, options::showAgain)
+            Page.MENU -> menus.menu(
+                { press },
+                onPress = {
+                    press = it
+                    refresh()
+                },
+                onOpen = {
+                    folder = it
+                    open(Page.FOLDER)
+                },
+            )
+            Page.MENU_SETTINGS -> menus.settings()
+            Page.FOLDER -> menus.folder(press, checkNotNull(folder))
+            Page.ADD -> menus.add(press, { folder }, { folder = it }, onNewFolder = { nameNewFolder(menus) }, onSeparator = ::leave)
         }
         val sheet = form.layout == OptionsLayout.SHEET
         val scroll = FadingScroll(context).apply { addView(body.view) }
         val end = when (page) {
             Page.OPTIONS -> AllSettings(context, ::leaveForShrimpl)
-            Page.HIDDEN_ELEMENTS -> null
-            Page.MENU -> Reset(context)
+            Page.MENU -> IconEnd(context, R.drawable.site_ic_settings, R.string.site_menu_page_settings) { open(Page.MENU_SETTINGS) }
+            Page.FOLDER -> IconEnd(context, R.drawable.site_ic_edit, R.string.site_menu_rename_folder) { renameFolder(menus) }
+            Page.HIDDEN_ELEMENTS, Page.MENU_SETTINGS, Page.ADD -> null
         }
-        val content = content(context, page.title, scroll, sheet, end)
-        val dialog = if (sheet) sheet(context, content) else dialog(context, content)
-        dialog.setOnDismissListener {
-            shown = null
-            onDismiss(this)
+        val foot = if (page == Page.MENU || page == Page.FOLDER) Foot(context, resets = page == Page.MENU) { open(Page.ADD) } else null
+        val title = if (page == Page.FOLDER) options.menu[press].entries[checkNotNull(folder)].name else context.getString(page.title)
+        val content = content(context, title, scroll, sheet, end, foot, onBack = if (page.parent == null) null else ::leave)
+        val holder = going?.holder ?: if (sheet) TallSheet(context) else FrameLayout(context)
+        holder.removeAllViews()
+        holder.addView(content)
+        val dialog = going?.dialog ?: if (sheet) sheet(context, holder as TallSheet) else dialog(context, holder)
+        if (going == null) {
+            dialog.setOnDismissListener {
+                shown = null
+                onDismiss(this)
+            }
+            // The same page in another form is already there.
+            if (before != null) listOf(before.dialog, dialog).forEach { it.window?.setWindowAnimations(0) }
+            before?.dialog?.run {
+                setOnDismissListener(null)
+                dismiss()
+            }
         }
-        // The same page in another form is already there: only a page that is new comes and goes.
-        if (before?.page == page) listOf(before.dialog, dialog).forEach { it.window?.setWindowAnimations(0) }
-        before?.dialog?.run {
-            setOnDismissListener(null)
-            dismiss()
+        shown = Shown(page, form, dialog, holder, content, scroll, body, end, foot)
+        if (going == null) dialog.show() else if (going.page != page) slideIn(content, back = going.page.parent == page)
+        // What a page is swapped with never makes the sheet shorter.
+        fit(checkNotNull(shown), atLeast = if (going == null || page == Page.OPTIONS) 0 else going.content.tallest)
+        dialog.onBackInvokedDispatcher.run {
+            unregisterOnBackInvokedCallback(goBack)
+            // Before the dialog's own, which closes it.
+            if (page.parent != null) registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, goBack)
         }
-        shown = Shown(page, form, dialog, content, scroll, body, end)
-        dialog.show()
-        fit(checkNotNull(shown))
+        if (going != null && going.page != page && !content.isInTouchMode) content.requestFocus()
         scroll.post { scroll.scrollTo(0, scrolled) }
+    }
+
+    /** The new page comes from the side it lies on. */
+    private fun slideIn(content: View, back: Boolean) {
+        val from = dp(activity, SLIDE_DP).toFloat() * if (back == (content.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL)) 1 else -1
+        content.translationX = from
+        content.alpha = 0f
+        content.animate().translationX(0f).alpha(1f).setDuration(SLIDE_MS).start()
+    }
+
+    private fun nameNewFolder(menus: MenuPages) {
+        menus.askName(R.string.site_menu_new_folder, "") { name ->
+            val new = MenuEntry.folder(name)
+            val menu = options.menu[press].with(new)
+            arrange(options.menu.with(press, menu))
+            // Right above Settings, so the last one of that name.
+            folder = menu.entries.lastIndexOf(new)
+            open(Page.FOLDER)
+        }
+    }
+
+    private fun renameFolder(menus: MenuPages) {
+        val at = folder ?: return
+        menus.askName(R.string.site_menu_rename_folder, options.menu[press].entries[at].name) { name ->
+            arrange(options.menu.with(press, options.menu[press].renamed(at, name)))
+            open(Page.FOLDER, shown?.scroll?.scrollY ?: 0)
+        }
     }
 
     private fun leaveForShrimpl() {
@@ -115,7 +224,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
      * dialog its width: left alone Android makes it a share of the window. App options are as tall as their tiles, so they
      * scroll only where the window itself is too short.
      */
-    private fun fit(shown: Shown) {
+    private fun fit(shown: Shown, atLeast: Int = 0) {
         val window = activity.resources.configuration
         val sheet = shown.form.layout == OptionsLayout.SHEET
         shown.content.maxHeight = dp(activity, window.screenHeightDp)
@@ -123,7 +232,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
             val widest = if (sheet) SHEET_WIDTH_DP else DIALOG_WIDTH_DP
             val room = if (sheet) window.screenWidthDp else window.screenWidthDp - 2 * DIALOG_MARGIN_DP
             val height = optionsHeight(sheet, dp(activity, minOf(widest, room)))
-            if (sheet) shown.content.keepFrom(height) else shown.content.fixedHeight = height
+            if (sheet) shown.content.keepFrom(maxOf(height, atLeast)) else shown.content.fixedHeight = height
         }
         if (sheet) return
         // Material draws the dialog a margin in from each side of its window.
@@ -133,7 +242,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     /** How tall App options are, [width] pixels wide, where nothing limits them. */
     private fun optionsHeight(sheet: Boolean, width: Int): Int {
         val context = themed()
-        val content = content(context, Page.OPTIONS.title, FadingScroll(context).apply { addView(tiles(context).view) }, sheet, AllSettings(context) {})
+        val content = content(context, context.getString(Page.OPTIONS.title), FadingScroll(context).apply { addView(tiles(context).view) }, sheet, AllSettings(context) {})
         content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         return content.measuredHeight
     }
@@ -142,9 +251,10 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
 
     private fun tiles(context: Context) = OptionTiles.group(context, { options.all(onHiddenElements = { open(Page.HIDDEN_ELEMENTS) }, onMenu = { open(Page.MENU) }) }, ::refresh)
 
+    /** Keeps [layout], unless it has more than a layout can, and shows it. */
     private fun arrange(layout: MenuLayout) {
-        options.arrange(layout)
-        shown?.end?.refresh()
+        if (layout.isValid) options.arrange(layout)
+        refresh()
     }
 
     /** The [button] at the end of a page's title, and a text under the title; [refresh] shows them as they are now. */
@@ -154,19 +264,33 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         fun refresh()
     }
 
-    /** Arranges the context menu as it comes (T5.13); off while it is. */
-    private inner class Reset(context: Context) : TitleEnd {
-        override val button = textButton(context, context.getString(R.string.site_action_reset)) {
-            arrange(MenuLayout())
-            shown?.body?.refresh()
-        }
+    /** An icon at the end of the title that opens something about the page. */
+    private class IconEnd(context: Context, icon: Int, @StringRes label: Int, onSelect: () -> Unit) : TitleEnd {
+        override val button = iconButton(context, icon, label, onSelect)
+        override fun refresh() = Unit
+    }
+
+    /** What stays under a page of the menu: Add, after a Reset that arranges this menu as it comes (T5.13) where it [resets], off while it is. */
+    private inner class Foot(context: Context, resets: Boolean, onAdd: () -> Unit) : LinearLayout(context) {
+        private val reset = if (!resets) null else textButton(context, context.getString(R.string.site_action_reset)) { arrange(options.menu.with(press, null)) }
 
         init {
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            reset?.let { addView(it, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(context, 8) }) }
+            addView(
+                MaterialButton(context).apply {
+                    text = context.getString(R.string.site_menu_add)
+                    setIconResource(R.drawable.site_ic_zoom_in)
+                    iconPadding = dp(context, 8)
+                    updatePaddingRelative(start = dp(context, 16), end = dp(context, 24))
+                    setOnClickListener { onAdd() }
+                },
+            )
             refresh()
         }
 
-        override fun refresh() {
-            button.isEnabled = options.menu != MenuLayout()
+        fun refresh() {
+            reset?.isEnabled = !options.menu.isAsItComes(press)
         }
     }
 
@@ -210,6 +334,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
 
         /** The least height, and the most it has been since: what goes from a page moves nothing else. */
         private var least = 0
+        val tallest: Int get() = least
 
         /** Never less tall than [height] pixels from now on, nor than it gets. */
         fun keepFrom(height: Int) {
@@ -232,34 +357,37 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         }
     }
 
-    private fun content(context: Context, @StringRes name: Int, scroll: FadingScroll, sheet: Boolean, end: TitleEnd?) = Content(context).apply {
-        val title = context.getString(name)
+    private fun content(context: Context, title: String, scroll: FadingScroll, sheet: Boolean, end: TitleEnd?, foot: Foot? = null, onBack: (() -> Unit)? = null) = Content(context).apply {
         ViewCompat.setAccessibilityPaneTitle(this, title)
         if (sheet) {
             addView(BottomSheetDragHandleView(context).apply { updatePadding(top = dp(context, HANDLE_ROOM_DP), bottom = dp(context, HANDLE_ROOM_DP)) }, wide())
         } else {
             updatePadding(top = dp(context, DIALOG_TOP_DP))
         }
-        addView(titleRow(context, title, sheet, end), wide().apply { bottomMargin = dp(context, TITLE_BOTTOM_DP) })
+        addView(titleRow(context, title, sheet, end, onBack), wide().apply { bottomMargin = dp(context, TITLE_BOTTOM_DP) })
         scroll.setPadding(dp(context, SIDE_DP), 0, dp(context, SIDE_DP), 0)
         scroll.getChildAt(0).updatePadding(bottom = dp(context, SHEET_BOTTOM_DP))
         addView(scroll, wide(weight = 1f))
-        if (sheet) return@apply
-        addView(
-            textButton(context, context.getString(R.string.site_action_done), ::dismiss),
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                gravity = Gravity.END
-                marginEnd = dp(context, SIDE_DP)
-                bottomMargin = dp(context, DIALOG_BOTTOM_DP)
-            },
-        )
+        val done = if (sheet || foot != null || onBack != null) null else textButton(context, context.getString(R.string.site_action_done), ::dismiss)
+        (foot ?: done)?.let { button ->
+            addView(
+                button,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    gravity = Gravity.END
+                    marginEnd = dp(context, SIDE_DP)
+                    bottomMargin = dp(context, if (sheet) SHEET_BOTTOM_DP else DIALOG_BOTTOM_DP)
+                },
+            )
+        }
     }
 
-    private fun titleRow(context: Context, title: String, sheet: Boolean, end: TitleEnd?) = LinearLayout(context).apply {
+    private fun titleRow(context: Context, title: String, sheet: Boolean, end: TitleEnd?, onBack: (() -> Unit)?) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         // As tall as with a button at its end, so the title stays where it is from one page to the other.
         minimumHeight = dp(context, TITLE_HEIGHT_DP)
-        setPaddingRelative(dp(context, TITLE_SIDE_DP), 0, dp(context, SIDE_DP), 0)
+        // The arrow stands where the title does without one.
+        setPaddingRelative(dp(context, if (onBack == null) TITLE_SIDE_DP else TITLE_SIDE_DP - ICON_INSET_DP), 0, dp(context, SIDE_DP), 0)
+        onBack?.let { addView(iconButton(context, R.drawable.site_ic_back, R.string.site_menu_back, it)) }
         val appearance = if (sheet) com.google.android.material.R.attr.textAppearanceTitleLarge else com.google.android.material.R.attr.textAppearanceHeadlineSmall
         addView(
             LinearLayout(context).apply {
@@ -267,7 +395,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
                 addView(OptionRows.text(context, title, appearance).apply { ViewCompat.setAccessibilityHeading(this, true) })
                 end?.reason?.let(::addView)
             },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (onBack != null) marginStart = dp(context, BACK_GAP_DP) },
         )
         end?.let { addView(it.button) }
     }
@@ -282,11 +410,8 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
 
     private fun wide(weight: Float = 0f) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, weight)
 
-    private fun sheet(context: Context, content: View): Dialog = BottomSheetDialog(context).apply {
-        val sheet = TallSheet(context).apply {
-            gap = if (form().short) 0 else dp(context, SHEET_TOP_GAP_DP)
-            addView(content)
-        }
+    private fun sheet(context: Context, sheet: TallSheet): Dialog = BottomSheetDialog(context).apply {
+        sheet.gap = if (form().short) 0 else dp(context, SHEET_TOP_GAP_DP)
         setContentView(sheet)
         sheet.attach(behavior, tall) { tall = it }
         // Material's sheets are a shade lower than Shrimpl's (docs/SHRIMPL_SPEC.md R1.3).
@@ -325,5 +450,18 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         const val SHEET_BOTTOM_DP = 16
         const val DIALOG_TOP_DP = 24
         const val DIALOG_BOTTOM_DP = 24
+
+        /** How far an icon button reaches past its icon, and from the back arrow's to the title. */
+        const val ICON_INSET_DP = 12
+        const val BACK_GAP_DP = 4
+
+        /** How far a page comes in from the side, and for how long. */
+        const val SLIDE_DP = 48
+        const val SLIDE_MS = 200L
+
+        fun iconButton(context: Context, icon: Int, @StringRes label: Int, onSelect: () -> Unit) = MenuPageRow.iconButton(context, icon, label).apply {
+            contentDescription = context.getString(label)
+            setOnClickListener { onSelect() }
+        }
     }
 }

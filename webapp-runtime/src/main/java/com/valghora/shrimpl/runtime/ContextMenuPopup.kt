@@ -1,43 +1,64 @@
 package com.valghora.shrimpl.runtime
 
+import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Rect
 import android.graphics.drawable.RippleDrawable
-import android.util.TypedValue
+import android.text.TextUtils
+import android.view.FocusFinder
 import android.view.Gravity
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
-import android.widget.TextView
+import android.widget.ScrollView
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.annotation.AttrRes
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.appcompat.view.ContextThemeWrapper
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.children
 import androidx.core.view.updatePadding
-import com.google.android.material.color.MaterialColors
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
+import com.valghora.shrimpl.core.DesktopSessionController
+import com.valghora.shrimpl.core.profile.WidgetColors
+import com.valghora.shrimpl.runtime.OptionRows.color
+import com.valghora.shrimpl.runtime.OptionRows.dp
+import com.valghora.shrimpl.runtime.OptionRows.text
 
 /**
- * The context menu of links and images (docs/TEMPLATE_SPEC.md T5.5), drawn as Android 17 draws its own
- * menus: Material 3 Expressive's menu on the theme's dynamic colors (T3.1), a 16 dp container on the
- * surface container color with 12 dp rounded item highlights and a leading icon per item. It opens at
- * the pointer or finger, for right-click and long press alike, and keeps inside the window.
+ * The app's context menu (docs/TEMPLATE_SPEC.md T5.5), drawn as Android 17 draws its own menus: Material 3 Expressive's menu on the theme's
+ * dynamic colors (T3.1), a 16 dp container on the surface container color with 12 dp rounded item highlights. It opens at the pointer or
+ * finger, for right-click and long press alike, and keeps inside the window. The menus of the page that arranges it look the same.
  */
 object ContextMenuPopup {
-    /** One item: its icon, label and action. */
-    class Item(val icon: Int, val label: String, val onClick: () -> Unit)
+    sealed interface Line
 
-    private const val CORNER_DP = 16
-    private const val ITEM_CORNER_DP = 12
-    /** Material's menu widths: at least 112 dp, at most 280 dp, otherwise as wide as the longest item. */
-    private const val MIN_WIDTH_DP = 112
-    private const val MAX_WIDTH_DP = 280
+    /** An item: any icon, its label, whether it is the value [checked] among others, and its action. */
+    class Item(@param:DrawableRes val icon: Int?, val label: String, val checked: Boolean = false, val onClick: () -> Unit) : Line
 
-    /** Item height: Material's 48 dp touch target (accessibility skill), for fingers as well as pointers. */
-    private const val ITEM_HEIGHT_DP = 48
+    data object Separator : Line
+
+    class Folder(@param:DrawableRes val icon: Int?, val name: String, val lines: List<Line>) : Line
+
+    /** A row of [buttons], which close the menu. */
+    class Buttons(val colors: WidgetColors, val buttons: List<Button>) : Line
+
+    class Button(@param:DrawableRes val icon: Int, val label: String, val enabled: Boolean, val onClick: () -> Unit)
+
+    /** Zoom out, the zoom, which selecting it resets, and zoom in (T5.7). The menu stays open; [change] gets -1, 0 or 1. */
+    class Zoom(val colors: WidgetColors, val read: () -> Int, val change: (Int) -> Unit) : Line
 
     /**
-     * Shows [items] at [x], [y] in [anchor]'s coordinates and returns the popup, to dismiss later. Focusable,
+     * Shows [lines] at [x], [y] in [anchor]'s coordinates and returns the popup, to dismiss later. Focusable,
      * so arrow keys move between items, Enter selects and Esc or Back closes it. [title] is what a screen reader hears it called, and
      * [container] its color, a tone over what it opens on.
      */
@@ -45,93 +66,396 @@ object ContextMenuPopup {
         anchor: View,
         x: Float,
         y: Float,
-        items: List<Item>,
+        lines: List<Line>,
         @StringRes title: Int = R.string.site_context_menu_title,
         @AttrRes container: Int = com.google.android.material.R.attr.colorSurfaceContainer,
     ): PopupWindow {
-        val context = anchor.context
-        val density = context.resources.displayMetrics.density
-        fun dp(value: Int) = (value * density).toInt()
-
+        val context = ContextThemeWrapper(anchor.context, R.style.SiteThemeOverlay_Options)
         val popup = PopupWindow(context)
-        val list = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            minimumWidth = dp(MIN_WIDTH_DP)
-            updatePadding(top = dp(4), bottom = dp(4))
-            accessibilityPaneTitle = context.getString(title)
-        }
-        items.forEach { item ->
-            list.addView(row(anchor, item, ::dp) { popup.dismiss() })
-        }
-
-        val shape = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(CORNER_DP).toFloat()).build()).apply {
-            fillColor = ColorStateList.valueOf(MaterialColors.getColor(anchor, container))
-        }
+        val origin = IntArray(2).also(anchor::getLocationOnScreen)
         popup.apply {
-            contentView = list
-            setBackgroundDrawable(shape)
-            elevation = dp(3).toFloat()
+            contentView = MenuBoard(context, origin[0] + x.toInt(), origin[1] + y.toInt(), lines, context.getString(title), container, ::dismiss)
+            setBackgroundDrawable(null)
             isFocusable = true
-            isOutsideTouchable = true
-            height = ViewGroup.LayoutParams.WRAP_CONTENT
+            // The whole window's: a folder opens beside its menu, and a press beside both closes them.
+            width = ViewGroup.LayoutParams.MATCH_PARENT
+            height = ViewGroup.LayoutParams.MATCH_PARENT
         }
-
-        // The menu is as wide as its longest item: measured unbounded, so nothing in it can take the
-        // window's width and stretch the menu to the screen's edge.
-        list.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        popup.width = list.measuredWidth.coerceAtMost(dp(MAX_WIDTH_DP))
-
-        // Keep the whole menu inside the window: it opens below and after the point, and flips when it
-        // would run past an edge.
-        val origin = IntArray(2).also { anchor.getLocationInWindow(it) }
-        val root = anchor.rootView
-        var left = origin[0] + x.toInt()
-        var top = origin[1] + y.toInt()
-        if (left + popup.width > root.width) left = (left - popup.width).coerceAtLeast(0)
-        if (top + list.measuredHeight > root.height) top = (top - list.measuredHeight).coerceAtLeast(0)
-        popup.showAtLocation(anchor, Gravity.TOP or Gravity.START, left, top)
-        list.getChildAt(0)?.takeIf { !it.isInTouchMode }?.requestFocus()
+        popup.showAtLocation(anchor, Gravity.TOP or Gravity.START, 0, 0)
         return popup
     }
+}
 
-    private fun row(anchor: View, item: Item, dp: (Int) -> Int, dismiss: () -> Unit): View {
-        val context = anchor.context
-        val highlight = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(ITEM_CORNER_DP).toFloat()).build())
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(ITEM_HEIGHT_DP)
-            updatePadding(left = dp(12), right = dp(16))
-            isClickable = true
-            isFocusable = true
-            // The ripple and the hover and focus highlight share the item's rounded shape.
-            background = RippleDrawable(
-                ColorStateList.valueOf(MaterialColors.getColor(anchor, androidx.appcompat.R.attr.colorControlHighlight)),
-                null,
-                highlight,
-            )
-            addView(
-                ImageView(context).apply {
-                    setImageResource(item.icon)
-                    imageTintList = ColorStateList.valueOf(MaterialColors.getColor(anchor, com.google.android.material.R.attr.colorOnSurfaceVariant))
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                },
-                LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(12) },
-            )
-            addView(
-                TextView(context).apply {
-                    text = item.label
-                    setTextAppearance(resolve(context, com.google.android.material.R.attr.textAppearanceLabelLarge))
-                    setTextColor(MaterialColors.getColor(anchor, com.google.android.material.R.attr.colorOnSurface))
-                },
-            )
-            setOnClickListener {
-                dismiss()
-                item.onClick()
-            }
+/**
+ * The window over the page that holds a menu opened at [pressX], [pressY] on the screen, and the folder open beside it. How a folder opens follows what
+ * it is opened with: a mouse or touchpad opens it beside the menu by hovering, a keyboard does with Right or Enter, and a finger, or a window without room
+ * beside the menu, has it take the menu's place, with a way back over it.
+ */
+private class MenuBoard(
+    context: Context,
+    private val pressX: Int,
+    private val pressY: Int,
+    private val lines: List<ContextMenuPopup.Line>,
+    private val title: String,
+    @AttrRes private val container: Int,
+    private val dismiss: () -> Unit,
+) : ViewGroup(context) {
+    private val main = Card(title)
+
+    /** The folder open beside the menu, and its row there. */
+    private var beside: Pair<Card, MenuLine>? = null
+
+    /** The folder in the menu's place. */
+    private var inPlace: ContextMenuPopup.Folder? = null
+
+    /** Whether the last touch or key was one that a folder opens beside the menu for. Nothing of the kind comes with a screen reader's select. */
+    private var opensBeside = false
+
+    /** What the pointer rests on opens or closes a folder a moment later, so that it can cross other items on its way into one. */
+    private var hover: Runnable? = null
+
+    private val back = OnBackInvokedCallback(::leave)
+
+    init {
+        addView(main)
+        main.fill(lines)
+        post { main.focusFirst() }
+    }
+
+    // ----- Folders -----
+
+    private fun open(row: MenuLine, folder: ContextMenuPopup.Folder, hovered: Boolean) {
+        if (beside?.second === row) return
+        closeBeside()
+        val card = Card(folder.name).apply { fill(folder.lines) }
+        card.fit(width, height)
+        if (maxOf(width - main.right, main.left) >= card.measuredWidth && (hovered || opensBeside)) {
+            beside = card to row
+            row.highlight(true)
+            addView(card)
+        } else if (!hovered) {
+            enter(folder)
         }
     }
 
-    private fun resolve(context: android.content.Context, attr: Int): Int =
-        TypedValue().also { context.theme.resolveAttribute(attr, it, true) }.resourceId
+    private fun closeBeside() {
+        val (card, row) = beside ?: return
+        val focused = card.hasFocus()
+        beside = null
+        row.highlight(false)
+        removeView(card)
+        if (focused) row.requestFocus()
+    }
+
+    private fun enter(folder: ContextMenuPopup.Folder) {
+        inPlace = folder
+        main.fill(folder.lines, folder)
+        main.focusFirst()
+        findOnBackInvokedDispatcher()?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, back)
+    }
+
+    /** Shows the menu again in the place of its folder. */
+    private fun leave() {
+        val folder = inPlace ?: return
+        inPlace = null
+        findOnBackInvokedDispatcher()?.unregisterOnBackInvokedCallback(back)
+        main.fill(lines)
+        main.focus(lines.indexOf(folder))
+    }
+
+    private fun onHover(row: MenuLine?, inMain: Boolean) {
+        hover?.let(::removeCallbacks)
+        hover = null
+        if (!inMain) return
+        val folder = row?.folder
+        hover = Runnable { if (folder != null) open(row, folder, hovered = true) else closeBeside() }.also { postDelayed(it, HOVER_MS) }
+    }
+
+    // ----- Input -----
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        opensBeside = event.isFromSource(InputDevice.SOURCE_MOUSE)
+        return super.dispatchTouchEvent(event)
+    }
+
+    /** What is on neither menu closes them; the press itself does nothing else. */
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) dismiss()
+        return true
+    }
+
+    /** Before the window has it, which closes everything with Esc. */
+    override fun dispatchKeyEventPreIme(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_ESCAPE || beside == null && inPlace == null) return super.dispatchKeyEventPreIme(event)
+        if (event.action == KeyEvent.ACTION_UP) closeFolder()
+        return true
+    }
+
+    private fun closeFolder() {
+        if (beside != null) closeBeside() else leave()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        opensBeside = true
+        val focused = findFocus()
+        val into = if (layoutDirection == LAYOUT_DIRECTION_RTL) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+        val out = if (into == KeyEvent.KEYCODE_DPAD_LEFT) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
+        if (event.action == KeyEvent.ACTION_DOWN && focused != null) {
+            if (event.keyCode == into && focused is MenuLine && focused.folder != null) return focused.performClick()
+            val card = beside?.first?.takeIf { it.hasFocus() } ?: main.takeIf { inPlace != null }
+            // Left also moves between a widget's buttons.
+            if (event.keyCode == out && card != null && card.next(focused, if (out == KeyEvent.KEYCODE_DPAD_LEFT) FOCUS_LEFT else FOCUS_RIGHT) == null) {
+                closeFolder()
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    // ----- Places -----
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val height = MeasureSpec.getSize(heightMeasureSpec)
+        main.fit(width, height)
+        beside?.first?.fit(width, height)
+        setMeasuredDimension(width, height)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val origin = IntArray(2).also(::getLocationOnScreen)
+        var left = pressX - origin[0]
+        var top = pressY - origin[1]
+        // It opens below and after the point, and flips when it would run past an edge.
+        if (left + main.measuredWidth > width) left = (left - main.measuredWidth).coerceAtLeast(0)
+        if (top + main.measuredHeight > height) top = (top - main.measuredHeight).coerceAtLeast(0)
+        main.placeAt(left, top)
+        val (card, row) = beside ?: return
+        val rowTop = Rect().also { offsetDescendantRectToMyCoords(row, it) }.top
+        val roomAfter = width - main.right >= card.measuredWidth
+        val roomBefore = main.left >= card.measuredWidth
+        val after = roomAfter && (layoutDirection == LAYOUT_DIRECTION_LTR || !roomBefore)
+        // Its first item beside the folder.
+        card.placeAt(if (after) main.right else main.left - card.measuredWidth, (rowTop - card.paddingTop).coerceIn(0, height - card.measuredHeight))
+    }
+
+    override fun onDetachedFromWindow() {
+        hover?.let(::removeCallbacks)
+        super.onDetachedFromWindow()
+    }
+
+    // ----- A menu -----
+
+    /** One menu, as wide as its longest line and scrolling where the window is too short for it. */
+    private inner class Card(name: String) : ScrollView(context) {
+        private val list = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            minimumWidth = dp(context, MIN_WIDTH_DP)
+        }
+
+        init {
+            isFocusable = false
+            isVerticalScrollBarEnabled = false
+            updatePadding(top = dp(context, EDGE_DP), bottom = dp(context, EDGE_DP))
+            clipToPadding = false
+            background = rounded(CORNER_DP, color(context, container))
+            clipToOutline = true
+            elevation = dp(context, 3).toFloat()
+            // Between its items too, a press isn't one beside the menu.
+            isClickable = true
+            accessibilityPaneTitle = name
+            addView(list)
+        }
+
+        /** Shows [lines], under the way back from [folder] where they are what it holds. */
+        fun fill(lines: List<ContextMenuPopup.Line>, folder: ContextMenuPopup.Folder? = null) {
+            accessibilityPaneTitle = folder?.name ?: if (this === main) title else accessibilityPaneTitle
+            list.removeAllViews()
+            if (folder != null) {
+                val name = folder.name
+                list.addView(MenuLine(R.drawable.site_ic_back, name) { leave() }.apply { contentDescription = "${context.getString(R.string.site_menu_back)}, $name" })
+                list.addView(separator())
+            }
+            lines.forEach { list.addView(line(it)) }
+            scrollTo(0, 0)
+        }
+
+        private fun line(line: ContextMenuPopup.Line): View = when (line) {
+            is ContextMenuPopup.Separator -> separator()
+            is ContextMenuPopup.Item -> MenuLine(line.icon, line.label, trailing = if (line.checked) R.drawable.site_ic_check else null) { close(line.onClick) }
+                .apply { isSelected = line.checked }
+            is ContextMenuPopup.Folder -> MenuLine(line.icon, line.name, trailing = R.drawable.site_ic_chevron_right, folder = line) { row ->
+                open(row, line, hovered = false)
+                beside?.first?.focusFirst()
+            }
+            is ContextMenuPopup.Buttons -> widget(line.buttons.map { button(it.icon, it.label, line.colors) { close(it.onClick) }.apply { isEnabled = it.enabled } })
+            is ContextMenuPopup.Zoom -> zoom(line)
+        }.also { view ->
+            val over = View.OnHoverListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_HOVER_ENTER && event.isFromSource(InputDevice.SOURCE_MOUSE)) onHover(view as? MenuLine, inMain = this === main)
+                false
+            }
+            // A widget's buttons have the pointer to themselves.
+            if (view is MenuLine) view.setOnHoverListener(over) else (view as? ViewGroup)?.children?.forEach { it.setOnHoverListener(over) }
+        }
+
+        /** As wide as its longest line, measured unbounded so that nothing in it takes the window's width, and no taller than the window. */
+        fun fit(width: Int, height: Int) {
+            measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+            val widest = minOf(measuredWidth, dp(context, MAX_WIDTH_DP), width)
+            measure(MeasureSpec.makeMeasureSpec(widest, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST))
+        }
+
+        fun placeAt(left: Int, top: Int) = layout(left, top, left + measuredWidth, top + measuredHeight)
+
+        fun focusFirst() {
+            if (!isInTouchMode) next(null, FOCUS_DOWN)?.requestFocus()
+        }
+
+        fun focus(index: Int) {
+            if (!isInTouchMode) list.getChildAt(index)?.requestFocus()
+        }
+
+        fun next(from: View?, direction: Int): View? = FocusFinder.getInstance().findNextFocus(list, from, direction)
+
+        /** Arrow keys stay in the menu they are in. */
+        override fun focusSearch(focused: View?, direction: Int): View? = next(focused, direction) ?: focused
+    }
+
+    private fun close(then: () -> Unit) {
+        dismiss()
+        then()
+    }
+
+    private fun separator() = View(context).apply {
+        setBackgroundColor(color(context, com.google.android.material.R.attr.colorOutlineVariant))
+        layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(context, 1)).apply { setMargins(dp(context, SIDE_DP), dp(context, EDGE_DP), dp(context, SIDE_DP), dp(context, EDGE_DP)) }
+    }
+
+    /** One line that is selected as a whole. */
+    private inner class MenuLine(
+        icon: Int?,
+        label: String,
+        trailing: Int? = null,
+        val folder: ContextMenuPopup.Folder? = null,
+        onSelect: (MenuLine) -> Unit,
+    ) : LinearLayout(context) {
+        init {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(context, ITEM_HEIGHT_DP)
+            setPaddingRelative(dp(context, if (icon == null) END_DP else SIDE_DP), 0, dp(context, if (trailing == null) END_DP else SIDE_DP), 0)
+            isClickable = true
+            isFocusable = true
+            highlight(false)
+            icon?.let { addView(image(it), LayoutParams(dp(context, ICON_DP), dp(context, ICON_DP)).apply { marginEnd = dp(context, SIDE_DP) }) }
+            addView(
+                text(context, label, com.google.android.material.R.attr.textAppearanceLabelLarge).apply {
+                    // The user names folders.
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                },
+                LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f),
+            )
+            trailing?.let { addView(image(it), LayoutParams(dp(context, ICON_DP), dp(context, ICON_DP)).apply { marginStart = dp(context, SIDE_DP) }) }
+            setOnClickListener { onSelect(this) }
+        }
+
+        private fun image(icon: Int) = ImageView(context).apply {
+            setImageResource(icon)
+            imageTintList = ColorStateList.valueOf(color(context, com.google.android.material.R.attr.colorOnSurfaceVariant))
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        /** The ripple and the hover and focus highlight share the item's rounded shape; an open folder keeps it filled. */
+        fun highlight(on: Boolean) {
+            background = RippleDrawable(
+                ColorStateList.valueOf(color(context, androidx.appcompat.R.attr.colorControlHighlight)),
+                if (on) rounded(ITEM_CORNER_DP, color(context, com.google.android.material.R.attr.colorSurfaceContainerHighest)) else null,
+                rounded(ITEM_CORNER_DP, android.graphics.Color.WHITE),
+            )
+        }
+    }
+
+    // ----- Widgets -----
+
+    /** [parts] beside each other, as wide as each other. The buttons are 40 dp pills in targets of 48, so 8 apart. */
+    private fun widget(parts: List<View>) = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        updatePadding(left = dp(context, EDGE_DP), right = dp(context, EDGE_DP))
+        parts.forEach { addView(it, LinearLayout.LayoutParams(0, dp(context, ITEM_HEIGHT_DP), 1f)) }
+    }
+
+    private fun button(@DrawableRes icon: Int, label: String, colors: WidgetColors, onClick: () -> Unit) =
+        MaterialButton(context, null, com.google.android.material.R.attr.materialIconButtonFilledTonalStyle).apply {
+            setIconResource(icon)
+            // In the middle, however wide the button is.
+            iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+            contentDescription = label
+            tooltipText = label
+            minimumWidth = dp(context, WIDGET_PART_DP)
+            if (colors == WidgetColors.MENU) {
+                val on = color(context, com.google.android.material.R.attr.colorOnSurface)
+                backgroundTintList = whileOn(color(context, com.google.android.material.R.attr.colorSurfaceContainerHighest), ColorUtils.setAlphaComponent(on, OFF_FILL))
+                iconTint = whileOn(color(context, com.google.android.material.R.attr.colorOnSurfaceVariant), ColorUtils.setAlphaComponent(on, OFF_ICON))
+            }
+            setOnClickListener { onClick() }
+        }
+
+    private fun whileOn(on: Int, off: Int) = ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(off, on))
+
+    private fun zoom(line: ContextMenuPopup.Zoom): View {
+        val percent = OptionTiles.percentButton(context, WIDGET_PART_DP, com.google.android.material.R.attr.textAppearanceLabelLarge)
+        var show = {}
+        fun change(direction: Int) {
+            line.change(direction)
+            show()
+        }
+        val zoomOut = button(R.drawable.site_ic_menu_zoom_out, context.getString(R.string.site_shortcut_zoom_out), line.colors) { change(-1) }
+        val zoomIn = button(R.drawable.site_ic_option_zoom, context.getString(R.string.site_shortcut_zoom_in), line.colors) { change(1) }
+        percent.setOnClickListener { change(0) }
+        show = {
+            val zoom = line.read()
+            OptionTiles.showPercent(percent, context.getString(R.string.site_option_zoom), zoom)
+            // Focus goes on where the button that had it is off now.
+            zoomOut.isEnabled = zoom > DesktopSessionController.ZOOM_LEVELS.first()
+            zoomIn.isEnabled = zoom < DesktopSessionController.ZOOM_LEVELS.last()
+            if (!isInTouchMode && findFocus() == null && isAttachedToWindow) percent.requestFocus()
+        }
+        show()
+        return widget(listOf(zoomOut, percent, zoomIn))
+    }
+
+    private fun rounded(corner: Int, fill: Int) = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(context, corner).toFloat()).build()).apply {
+        fillColor = ColorStateList.valueOf(fill)
+    }
+
+    private companion object {
+        const val CORNER_DP = 16
+        const val ITEM_CORNER_DP = 12
+
+        /** Material's menu widths: at least 112 dp, at most 280 dp, otherwise as wide as the longest item. */
+        const val MIN_WIDTH_DP = 112
+        const val MAX_WIDTH_DP = 280
+
+        /** Item height: Material's 48 dp touch target (accessibility skill), for fingers as well as pointers. */
+        const val ITEM_HEIGHT_DP = 48
+
+        /** Over the first and under the last line, around a separator, and beside a widget's targets. */
+        const val EDGE_DP = 4
+
+        /** Beside an icon, and beside a label without one. */
+        const val SIDE_DP = 12
+        const val END_DP = 16
+        const val ICON_DP = 24
+
+        /** The least width of a widget's parts. */
+        const val WIDGET_PART_DP = 64
+
+        /** Material's disabled button: 10 % and 38 % of what is on the surface. */
+        const val OFF_FILL = 26
+        const val OFF_ICON = 97
+
+        const val HOVER_MS = 150L
+    }
 }

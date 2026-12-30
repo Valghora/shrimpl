@@ -2,7 +2,6 @@ package com.valghora.shrimpl.core.records
 
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
-import com.valghora.shrimpl.core.MenuAction
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.HeaderMode
@@ -39,7 +38,7 @@ class AppOptionsSyncTest {
         pauseWhenScreenOff = false,
         pauseOnPowerSave = true,
         hiddenElements = listOf(HiddenElement("#banner", "Banner")),
-        menu = MenuLayout().without(MenuAction.SAVE_IMAGE),
+        menu = MenuLayout(icons = false),
     )
 
     @Test

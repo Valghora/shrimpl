@@ -45,23 +45,58 @@
     <string name="site_shortcut_print">Print</string>
     <string name="site_shortcut_new_window">New window</string>
 
-    <!-- The Menu page (TEMPLATE_SPEC T5.13): the context menu's items in two groups. -->
+    <!-- What the context menu can have about the page itself, and its two widgets (TEMPLATE_SPEC T5.5). Reload, Print and Zoom are above and below. -->
+    <string name="site_menu_back">Back</string>
+    <string name="site_menu_forward">Forward</string>
+    <string name="site_menu_copy_page_link">Copy page link</string>
+    <string name="site_menu_share_page">Share page</string>
+    <string name="site_menu_navigation">Navigation</string>
+    <!-- What the widgets hold, under their names. -->
+    <string name="site_menu_navigation_detail">Back, forward and reload</string>
+    <string name="site_menu_zoom_detail">Zoom in, zoom out and reset</string>
+
+    <!-- The Menu page (TEMPLATE_SPEC T5.13): a menu for each kind of press, its folders and what can be added. -->
     <string name="site_menu">Menu</string>
-    <string name="site_menu_shown">In the menu</string>
-    <string name="site_menu_out">Not in the menu</string>
-    <string name="site_menu_out_empty">Everything is in the menu.</string>
+    <string name="site_menu_press_link">Link</string>
+    <string name="site_menu_press_image">Image</string>
+    <!-- A press on neither a link nor an image. -->
+    <string name="site_menu_press_empty">Empty</string>
+    <string name="site_menu_layout">Layout</string>
+    <string name="site_menu_folder">Folder</string>
+    <string name="site_menu_separator">Separator</string>
+    <plurals name="site_menu_folder_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="site_menu_folder_empty">This folder is empty. While it is, the menu leaves it out.</string>
+    <string name="site_menu_new_folder">New folder</string>
+    <string name="site_menu_rename_folder">Rename folder</string>
+    <string name="site_menu_folder_name">Name</string>
+    <string name="site_menu_organization">Organization</string>
+    <string name="site_menu_widgets">Widgets</string>
+    <string name="site_menu_items">Items</string>
+    <string name="site_menu_added">In the menu</string>
+    <!-- %1$s is the folder's name. -->
+    <string name="site_menu_in_folder">In %1$s</string>
+    <string name="site_menu_move_to">Move to %1$s</string>
+    <!-- Its settings, which count for all three menus. -->
+    <string name="site_menu_page_settings">Menu settings</string>
+    <string name="site_menu_icons">Icons</string>
+    <string name="site_menu_icons_detail">In all menus of this app</string>
+    <string name="site_menu_widget_colors">Widget colors</string>
+    <string name="site_menu_widget_colors_tonal">Tonal</string>
+    <string name="site_menu_widget_colors_menu">Menu</string>
     <string name="site_menu_always">Always on</string>
     <string name="site_menu_move">Move</string>
     <!-- Heard for the handle of an item, such as Copy link. -->
     <string name="site_menu_move_named">Move %1$s</string>
-    <!-- Where the item is in its group. -->
+    <!-- Where the item is in its menu or folder. -->
     <string name="site_menu_place">%1$d of %2$d</string>
     <string name="site_menu_move_up">Move up</string>
     <string name="site_menu_move_down">Move down</string>
     <string name="site_menu_remove">Remove</string>
-    <string name="site_menu_remove_named">Remove %1$s from the menu</string>
+    <string name="site_menu_remove_named">Remove %1$s</string>
     <string name="site_menu_add">Add</string>
-    <string name="site_menu_add_named">Add %1$s to the menu</string>
     <string name="site_action_reset">Reset</string>
     <!-- App options (TEMPLATE_SPEC T5.8), which users see as Quick Settings. The words are those of Shrimpl's edit page. -->
     <string name="site_app_options">Quick Settings</string>
@@ -94,6 +129,7 @@
     <!-- What screen readers hear of an error message (TEMPLATE_SPEC T3.5), which only its icon marks as one; %1$s is its text. -->
     <string name="site_message_error_spoken">Error: %1$s</string>
     <string name="site_action_cancel">Cancel</string>
+    <string name="site_action_okay">Okay</string>
     <string name="site_action_undo">Undo</string>
 
     <!-- Downloads (TEMPLATE_SPEC T6.3, T6.15); %1$s is the file's name. -->

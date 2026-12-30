@@ -12,6 +12,7 @@ import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.profile.HeaderMode
+import com.valghora.shrimpl.core.profile.MenuEntry
 import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.records.AppOptionsSync
 import com.valghora.shrimpl.ui.TestApps
@@ -89,7 +90,7 @@ class AppOptionsProviderTest {
     /** R11.9, R11.10: what the app changed is saved, and its settings then come back with it. */
     @Test
     fun anAppsLiveChangesAreSavedAndAnswered() = asExample {
-        val menu = MenuLayout(listOf("settings", "copy-link"), listOf("hide-element"))
+        val menu = MenuLayout(link = listOf(MenuEntry("settings"), MenuEntry("copy-link")))
         val changes = Bundle().apply {
             putBoolean(AppOptionsSync.KEY_DESKTOP_SITE, true)
             // An app built before the setting was Shrimpl's alone.

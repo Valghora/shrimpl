@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.core
 
+import com.valghora.shrimpl.core.profile.MenuEntry
 import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.records.LiveChanges
 import java.net.URI
@@ -154,23 +155,32 @@ class DesktopSessionController(
 
     // ----- Context menu -----
 
-    /**
-     * The context menu items for what was pressed (T5.5): link actions on links and Save image on
-     * images, then Hide element (T5.10), and App options last, unless the user arranged them ([menu], T5.13). Elsewhere there are none, so
-     * the press reaches the page first: text selection, the site's own menu, or [plainMenuActions].
-     */
-    fun contextMenuActions(hit: HitType, menu: MenuLayout): List<MenuAction> {
-        val actions = when (hit) {
-            HitType.ANCHOR -> setOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK)
-            HitType.IMAGE_ANCHOR -> setOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE)
-            HitType.IMAGE -> setOf(MenuAction.SAVE_IMAGE)
-            HitType.OTHER -> return emptyList()
-        }
-        return menu.items.filter { it in actions || it in PLAIN_ACTIONS }
-    }
+    /** What the page showing can do now, for the items that are about it: whether it can go [back] and [forward], and has a [link] of its own. */
+    data class PageNow(val back: Boolean, val forward: Boolean, val link: Boolean)
 
-    /** The menu of every press nothing else shows a menu for (T5.5): Hide element (T5.10) and App options, as [menu] has them (T5.13). */
-    fun plainMenuActions(menu: MenuLayout): List<MenuAction> = menu.items.filter { it in PLAIN_ACTIONS }
+    /**
+     * The context menu for what was pressed (T5.5), as the user arranged it in [menu] (T5.13): the link items only on a link, Save image only on
+     * an image, and Back, Forward and the items for the page's link only where they do something. On anything but a link or an image
+     * the press reaches the page first: text selection, or the site's own menu.
+     */
+    fun contextMenu(hit: HitType, menu: MenuLayout, page: PageNow): List<MenuEntry> {
+        val press = when (hit) {
+            HitType.ANCHOR -> MenuPress.LINK
+            HitType.IMAGE_ANCHOR, HitType.IMAGE -> MenuPress.IMAGE
+            HitType.OTHER -> MenuPress.EMPTY
+        }
+        val can = MenuAction.entries.filter { action ->
+            when (action) {
+                MenuAction.COPY_LINK, MenuAction.OPEN_LINK -> hit == HitType.ANCHOR || hit == HitType.IMAGE_ANCHOR
+                MenuAction.SAVE_IMAGE -> hit == HitType.IMAGE_ANCHOR || hit == HitType.IMAGE
+                MenuAction.BACK -> page.back
+                MenuAction.FORWARD -> page.forward
+                MenuAction.COPY_PAGE_LINK, MenuAction.SHARE_PAGE -> page.link
+                else -> true
+            }
+        }
+        return menu[press].shown(can.toSet())
+    }
 
     // ----- App options (T5.8) -----
 
@@ -292,9 +302,6 @@ class DesktopSessionController(
 
         /** The page zoom levels (T5.7), a desktop browser's from 50 to 300 %. */
         val ZOOM_LEVELS = listOf(50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300)
-
-        /** The items that apply to whatever is pressed. */
-        private val PLAIN_ACTIONS = setOf(MenuAction.HIDE_ELEMENT, MenuAction.APP_OPTIONS)
 
         private val PASSTHROUGH_SCHEMES = setOf("about", "blob", "data", "javascript")
         private val SCHEME = Regex("^([A-Za-z][A-Za-z0-9+.-]*):")

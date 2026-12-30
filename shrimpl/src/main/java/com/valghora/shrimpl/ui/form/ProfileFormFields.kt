@@ -2,6 +2,7 @@ package com.valghora.shrimpl.ui.form
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -15,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -27,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.MenuAction
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.AppOption
@@ -155,11 +158,18 @@ internal fun CategorySettings(group: AppOptionGroup, settings: AppSettings, titl
     when {
         items.isEmpty() -> Unit
         title != null -> SettingsSection(stringResource(title), group.icon, content = rows)
-        else -> SettingsGroup(Modifier.padding(top = 8.dp), rows)
+        else -> SettingsGroup(Modifier.padding(top = 8.dp), content = rows)
     }
     if (arranges) {
-        if (title != null) SectionTitle(stringResource(title), group.icon)
-        MenuArrangement(settings.draft.form.menu, { menu -> settings.update { it.copy(menu = menu) } })
+        val menu = settings.draft.form.menu
+        val onMenu = { now: MenuLayout -> settings.update { it.copy(menu = now) } }
+        if (title != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { SectionTitle(stringResource(title), group.icon) }
+                MenuSettingsButton(menu, onMenu)
+            }
+        }
+        MenuArrangement(menu, onMenu)
     }
     if (AppOption.ICON in options) {
         IconSection(settings.draft, settings.onChange, settings.loadImage, settings.storedVersion, settings.result::errorFor, settings.hints)
@@ -206,7 +216,7 @@ private fun Setting(option: AppOption, settings: AppSettings) {
             summary = stringResource(R.string.field_app_banners_detail),
         )
         // T5.10: hidden in the app; these pages only show elements again.
-        AppOption.HIDDEN_ELEMENTS -> HiddenElementsItem(form.hiddenElements, inMenu = MenuAction.HIDE_ELEMENT in form.menu.items, settings.onShowAll) { list -> update { it.copy(hiddenElements = list) } }
+        AppOption.HIDDEN_ELEMENTS -> HiddenElementsItem(form.hiddenElements, inMenu = form.menu.has(MenuAction.HIDE_ELEMENT), settings.onShowAll) { list -> update { it.copy(hiddenElements = list) } }
         AppOption.MICROPHONE -> SwitchItem(
             stringResource(R.string.field_microphone), form.allowMicrophone, { on -> update { it.copy(allowMicrophone = on) } },
             summary = needs ?: stringResource(R.string.field_microphone_detail), hint = hints["allowMicrophone"], enabled = needs == null,

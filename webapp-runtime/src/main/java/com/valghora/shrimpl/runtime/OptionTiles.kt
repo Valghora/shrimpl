@@ -309,23 +309,7 @@ internal object OptionTiles {
             }
         val zoomOut = button(R.drawable.site_ic_zoom_out, context.getString(R.string.site_shortcut_zoom_out))
         val zoomIn = button(R.drawable.site_ic_zoom_in, context.getString(R.string.site_shortcut_zoom_in))
-        val reset = text(context, "", com.google.android.material.R.attr.textAppearanceTitleMedium).apply {
-            gravity = Gravity.CENTER
-            maxLines = 1
-            minWidth = dp(context, 64)
-            minHeight = dp(context, 48)
-            isClickable = true
-            isFocusable = true
-            background = OptionRows.selectableBackground(context)
-            tooltipText = context.getString(R.string.site_option_zoom_reset)
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
-                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
-                    super.onInitializeAccessibilityNodeInfo(host, info)
-                    info.className = Button::class.java.name
-                }
-            })
-        }
+        val reset = percentButton(context, 64, com.google.android.material.R.attr.textAppearanceTitleMedium)
         val controls = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -338,10 +322,7 @@ internal object OptionTiles {
         val show = { now: OptionZoom ->
             option = now
             tile.show(now)
-            val percent = context.getString(R.string.site_option_zoom_percent, now.zoom)
-            // Set only when it changes: setting a live region's text is heard.
-            if (reset.text.toString() != percent) reset.text = percent
-            reset.contentDescription = "${now.title} $percent, ${context.getString(R.string.site_option_zoom_reset)}"
+            showPercent(reset, now.title, now.zoom)
             zoomOut.isEnabled = now.zoom > DesktopSessionController.ZOOM_LEVELS.first()
             zoomIn.isEnabled = now.zoom < DesktopSessionController.ZOOM_LEVELS.last()
         }
@@ -353,5 +334,31 @@ internal object OptionTiles {
             }
         }
         return Bound(tile) { show(it as OptionZoom) }
+    }
+
+    /** The zoom between the buttons that change it, which resets it to 100 % when selected; [showPercent] gives it its text. */
+    fun percentButton(context: Context, leastWidth: Int, @AttrRes appearance: Int): TextView = text(context, "", appearance).apply {
+        gravity = Gravity.CENTER
+        maxLines = 1
+        minWidth = dp(context, leastWidth)
+        minHeight = dp(context, 48)
+        isClickable = true
+        isFocusable = true
+        background = OptionRows.selectableBackground(context)
+        tooltipText = context.getString(R.string.site_option_zoom_reset)
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = Button::class.java.name
+            }
+        })
+    }
+
+    fun showPercent(button: TextView, title: String, zoom: Int) {
+        val percent = button.context.getString(R.string.site_option_zoom_percent, zoom)
+        // Set only when it changes: setting a live region's text is heard.
+        if (button.text.toString() != percent) button.text = percent
+        button.contentDescription = "$title $percent, ${button.context.getString(R.string.site_option_zoom_reset)}"
     }
 }

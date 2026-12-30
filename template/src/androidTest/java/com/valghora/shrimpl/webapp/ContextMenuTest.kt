@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import com.valghora.shrimpl.core.profile.MenuEntry
 import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.runtime.R
 import org.junit.Assert.assertEquals
@@ -51,19 +52,49 @@ class ContextMenuTest {
         }
     }
 
-    /** T5.13: the menu is as the user arranged it. */
+    /** T5.13: the menu is as the user arranged it, and a finger opens a folder in its place. */
     @Test
-    fun theMenuFollowsTheUsersArrangement() = withProfile(WebApp.profile.copy(menu = MenuLayout(listOf("settings", "open-link", "copy-link"), listOf("hide-element")))) {
+    fun theMenuFollowsTheUsersArrangement() = withProfile(
+        WebApp.profile.copy(menu = MenuLayout(link = listOf(MenuEntry("settings"), MenuEntry.folder("Tools", listOf(MenuEntry("print"))), MenuEntry.folder("Nothing", emptyList()), MenuEntry("copy-link")))),
+    ) {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000)
             PageDriver(scenario).also { it.loadTestPage(page) }.longPress("#link")
-            assertTrue("the menu didn't open", awaitText(context.getString(R.string.site_menu_copy_link)))
-            val tops = listOf(R.string.site_menu_settings, R.string.site_menu_open_link, R.string.site_menu_copy_link)
-                .map { device.findObject(By.text(context.getString(it))).visibleBounds.top }
+            val copy = By.text(context.getString(R.string.site_menu_copy_link))
+            val print = By.text(context.getString(R.string.site_shortcut_print))
+            assertTrue("the menu didn't open", device.wait(Until.hasObject(copy), 10_000))
+            val tops = listOf(By.text(context.getString(R.string.site_menu_settings)), By.text("Tools"), copy).map { device.findObject(it).visibleBounds.top }
             assertEquals(tops.sorted(), tops)
             assertFalse("Hide element is there", device.hasObject(By.text(context.getString(R.string.site_menu_hide_element))))
+            assertFalse("an empty folder is there", device.hasObject(By.text("Nothing")))
+            device.findObject(By.text("Tools")).click()
+            assertTrue("the folder didn't open", device.wait(Until.hasObject(print), 5_000))
+            assertFalse("the menu is still there", device.hasObject(copy))
             device.pressBack()
-            assertTrue("Back doesn't close it", device.wait(Until.gone(By.text(context.getString(R.string.site_menu_copy_link))), 5_000))
+            assertTrue("Back doesn't leave the folder", device.wait(Until.hasObject(copy), 5_000))
+            device.pressBack()
+            assertTrue("Back doesn't close it", device.wait(Until.gone(copy), 5_000))
+        }
+    }
+
+    /** T5.13: zooming keeps the menu open; Back and Forward can't be used without a page to go to. */
+    @Test
+    fun aMenuCanHaveWidgets() = withProfile(
+        WebApp.profile.copy(menu = MenuLayout(empty = listOf(MenuEntry("navigation"), MenuEntry("zoom"), MenuEntry("back"), MenuEntry("settings")))),
+    ) {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            answerPermissionPrompt("^allow$", 5_000)
+            PageDriver(scenario).also { it.loadTestPage(page) }.longPress("#blank")
+            val reload = By.desc(context.getString(R.string.site_shortcut_reload))
+            assertTrue("no Navigation", device.wait(Until.hasObject(reload), 10_000))
+            assertTrue("Reload is off", device.findObject(reload).isEnabled)
+            assertFalse("Forward is on", device.findObject(By.desc(context.getString(R.string.site_menu_forward))).isEnabled)
+            device.findObject(By.desc(context.getString(R.string.site_shortcut_zoom_in))).click()
+            assertTrue("the zoom didn't change in the menu", device.wait(Until.hasObject(By.text("110%")), 5_000))
+            device.findObject(By.text("110%")).click()
+            assertTrue("the zoom didn't go back", device.wait(Until.hasObject(By.text("100%")), 5_000))
+            device.findObject(reload).click()
+            assertTrue("the menu stayed", device.wait(Until.gone(reload), 5_000))
         }
     }
 
@@ -191,11 +222,12 @@ class ContextMenuTest {
             PageDriver(scenario).also { it.loadTestPage(page) }.longPress("#blank")
             assertTrue("no menu on empty space", awaitText(context.getString(R.string.site_menu_settings)))
             assertTrue("no Hide element on empty space", device.hasObject(By.text(context.getString(R.string.site_menu_hide_element))))
+            assertTrue("no Share page on empty space", device.hasObject(By.text(context.getString(R.string.site_menu_share_page))))
             assertFalse("link actions on empty space", device.hasObject(By.text(context.getString(R.string.site_menu_copy_link))))
             val hide = device.findObject(By.text(context.getString(R.string.site_menu_hide_element))).visibleBounds.centerY()
             val options = device.findObject(By.text(context.getString(R.string.site_menu_settings))).visibleBounds.centerY()
             val row = 48 * context.resources.displayMetrics.density
-            assertTrue("a divider between the only two items", options - hide <= row + 2)
+            assertTrue("a divider over Settings", options - hide <= row + 2)
             device.pressBack()
         }
     }

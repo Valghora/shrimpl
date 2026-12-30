@@ -102,6 +102,7 @@ import com.valghora.shrimpl.core.adblock.FilterList
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.adblock.HiddenElements
 import com.valghora.shrimpl.core.profile.HeaderMode
+import com.valghora.shrimpl.core.profile.MenuEntry
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.allowedOriginRules
 import com.valghora.shrimpl.core.profile.newWindowShortcutSpec
@@ -1712,14 +1713,12 @@ abstract class SiteActivity : AppCompatActivity() {
             WebView.HitTestResult.IMAGE_TYPE -> HitType.IMAGE
             else -> HitType.OTHER
         }
-        val actions = controller.contextMenuActions(hit, profile.menu)
         val fromKey = menuFromKey
-        if (actions.isEmpty()) {
+        if (hit == HitType.OTHER) {
             awaitPressMenu(x, y, fromKey)
             return false
         }
-        val extra = result.extra
-        showMenu(x, y, actions) { action -> performMenuAction(action, hit, extra, x, y, fromKey) }
+        showMenu(x, y, hit, result.extra, fromKey)
         return true
     }
 
@@ -1747,26 +1746,43 @@ abstract class SiteActivity : AppCompatActivity() {
             .also { webView.postDelayed(it, PRESS_MENU_WAIT_MS) }
     }
 
-    /** Shows the menu of what applies anywhere (T5.5), unless a menu is open already. */
+    /** Shows the menu of a press on neither a link nor an image (T5.5), unless a menu is open already. */
     private fun showPlainMenu(x: Float, y: Float, fromKey: Boolean) {
         if (!webViewAlive || webView.textMenuOpen || contextPopup?.isShowing == true || isFinishing) return
-        showMenu(x, y, controller.plainMenuActions(profile.menu)) { action -> performMenuAction(action, HitType.OTHER, null, x, y, fromKey) }
+        showMenu(x, y, HitType.OTHER, null, fromKey)
     }
 
-    /** The menu of [actions] at [x], [y] (T5.5). */
-    private fun showMenu(x: Float, y: Float, actions: List<MenuAction>, perform: (MenuAction) -> Unit) {
-        val items = actions.map { action -> ContextMenuPopup.Item(action.icon, getString(action.label)) { perform(action) } }
+    /** The menu at [x], [y] for the [hit] there and its [extra] (T5.5), as the user arranged it (T5.13). */
+    private fun showMenu(x: Float, y: Float, hit: HitType, extra: String?, fromKey: Boolean) {
+        val layout = profile.menu
+        val page = DesktopSessionController.PageNow(webView.canGoBack(), webView.canGoForward(), pageLink() != null)
+        fun perform(action: MenuAction) = performMenuAction(action, hit, extra, x, y, fromKey)
+        fun button(action: MenuAction, enabled: Boolean = true) = ContextMenuPopup.Button(action.icon, getString(action.label), enabled) { perform(action) }
+        fun lines(entries: List<MenuEntry>): List<ContextMenuPopup.Line> = entries.mapNotNull { entry ->
+            val action = entry.action
+            when {
+                entry.isSeparator -> ContextMenuPopup.Separator
+                entry.isFolder -> ContextMenuPopup.Folder(R.drawable.site_ic_menu_folder.takeIf { layout.icons }, entry.name, lines(entry.items))
+                action == null -> null
+                action == MenuAction.NAVIGATION ->
+                    ContextMenuPopup.Buttons(layout.widgets, listOf(button(MenuAction.BACK, page.back), button(MenuAction.FORWARD, page.forward), button(MenuAction.RELOAD)))
+                action == MenuAction.ZOOM -> ContextMenuPopup.Zoom(layout.widgets, controller::zoom) { zoom(it) }
+                else -> ContextMenuPopup.Item(action.icon.takeIf { layout.icons }, getString(action.label)) { perform(action) }
+            }
+        }
         contextPopup?.dismiss()
-        contextPopup = ContextMenuPopup.show(webView, x, y, items)
+        contextPopup = ContextMenuPopup.show(webView, x, y, lines(controller.contextMenu(hit, layout, page)))
     }
+
+    /** The page's own link, or null for one that is no use elsewhere, such as a blank page's. */
+    private fun pageLink(): String? = webView.url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+
+    private fun copyLink(url: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(getString(R.string.site_menu_copy_link), url))
 
     /** [x], [y] is where the menu opened, for Hide element (T5.10); [fromKey] when the menu key opened it. */
     private fun performMenuAction(action: MenuAction, hit: HitType, extra: String?, x: Float, y: Float, fromKey: Boolean) {
         when (action) {
-            MenuAction.COPY_LINK -> withLinkUrl(hit, extra) { url ->
-                val clipboard = getSystemService(ClipboardManager::class.java)
-                clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.site_menu_copy_link), url))
-            }
+            MenuAction.COPY_LINK -> withLinkUrl(hit, extra, ::copyLink)
             MenuAction.OPEN_LINK -> withLinkUrl(hit, extra, ::openExternal)
             MenuAction.SAVE_IMAGE ->
                 if (extra != null) download(webView, extra, null, null) else fail(R.string.site_download_unsupported)
@@ -1775,6 +1791,14 @@ abstract class SiteActivity : AppCompatActivity() {
                 optionsHintSeen()
                 elementHider.start(x, y, fromKey)
             }
+            MenuAction.BACK -> webView.goBack()
+            MenuAction.FORWARD -> webView.goForward()
+            MenuAction.RELOAD -> reload()
+            MenuAction.COPY_PAGE_LINK -> pageLink()?.let(::copyLink)
+            MenuAction.SHARE_PAGE -> pageLink()?.let { ShareBridge.openSheet(this, it, webView.title.orEmpty()) }
+            MenuAction.PRINT -> printPage()
+            // Their buttons do the rest.
+            MenuAction.NAVIGATION, MenuAction.ZOOM -> Unit
         }
     }
 

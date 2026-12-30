@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.widget.EditText
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.descendants
@@ -17,14 +18,13 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.MaterialShapeDrawable
-import com.valghora.shrimpl.core.MenuAction.APP_OPTIONS
-import com.valghora.shrimpl.core.MenuAction.COPY_LINK
 import com.valghora.shrimpl.core.MenuAction.HIDE_ELEMENT
-import com.valghora.shrimpl.core.MenuAction.OPEN_LINK
-import com.valghora.shrimpl.core.MenuAction.SAVE_IMAGE
+import com.valghora.shrimpl.core.MenuPress
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.profile.MenuEntry
 import com.valghora.shrimpl.core.profile.MenuLayout
+import com.valghora.shrimpl.core.profile.WidgetColors
 import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.runtime.AppOptions
 import com.valghora.shrimpl.runtime.AppOptionsPanel
@@ -345,7 +345,7 @@ class AppOptionsLookTest {
             assertEquals(options, list)
             assertNotNull("it doesn't say how to hide something", textView(R.string.site_hidden_empty))
         }
-        app.menu = MenuLayout().without(HIDE_ELEMENT)
+        app.menu = MenuPress.entries.fold(MenuLayout()) { layout, press -> layout.with(press, layout[press].without(HIDE_ELEMENT)) }
         withOptions(1280, 800) { _, _ ->
             openHidden()
             assertNotNull("it doesn't say how to get Hide element back", textView(R.string.site_hidden_empty_not_in_menu))
@@ -379,11 +379,13 @@ class AppOptionsLookTest {
     }
 
     /** What the button of the Menu page's item, or its handle, is heard as. */
-    private fun named(label: Int, item: Int) = requireNotNull(find { it.contentDescription?.toString() == context.getString(label, string(item)) }) { "no ${context.getString(label, string(item))}" }
+    private fun named(label: Int, item: Int) = named(label, string(item))
+
+    private fun named(label: Int, item: String) = requireNotNull(find { it.contentDescription?.toString() == context.getString(label, item) }) { "no ${context.getString(label, item)}" }
 
     private fun openMenuPage() {
         click(row(R.string.site_menu))
-        awaitText(R.string.site_menu_shown)
+        awaitText(R.string.site_menu_layout)
         instrumentation.waitForIdleSync()
         awaitStill()
     }
@@ -395,9 +397,24 @@ class AppOptionsLookTest {
         awaitStill()
     }
 
-    /** T5.13: every way to arrange the menu, on a sheet that is as tall as they need. */
+    /** The menu for [press], by its entries' ids. */
+    private fun ids(press: MenuPress) = app.menu[press].entries.map { it.id }
+
+    /** Selects what shows [text] on the page, once it is there. */
+    private fun select(text: Int) {
+        val shown = awaitText(text)
+        click(generateSequence(shown) { it.parent as? View }.first { it.hasOnClickListeners() })
+        instrumentation.waitForIdleSync()
+    }
+
+    private fun awaitIds(press: MenuPress, vararg ids: String) {
+        awaitUntil("$press to be ${ids.toList()}", 5_000) { ids(press) == ids.toList() }
+        awaitStill()
+    }
+
+    /** T5.13: every way to arrange a menu, each kind of press with its own, on a sheet that is as tall as they need. */
     @Test
-    fun theMenusItemsAreDraggedMovedTakenOutAndPutBack() = withOptions(411, 891) { _, _ ->
+    fun aMenusItemsAreDraggedMovedTakenOutAndAdded() = withOptions(411, 891) { _, _ ->
         val options = content().height
         openMenuPage()
         assertTrue("the sheet didn't grow", content().height > options)
@@ -406,30 +423,72 @@ class AppOptionsLookTest {
         assertFalse("Reset is on with nothing to reset", awaitText(R.string.site_action_reset).isEnabled)
 
         dragItem(R.string.site_menu_hide_element, top(textView(R.string.site_menu_copy_link)!!))
-        assertEquals(listOf(HIDE_ELEMENT, COPY_LINK, OPEN_LINK, SAVE_IMAGE, APP_OPTIONS), app.menu.items)
-        dragItem(R.string.site_menu_save_image, bottom(content()) - 8)
-        assertEquals(listOf(SAVE_IMAGE), app.menu.others)
-        assertNull("it still says that everything is there", textView(R.string.site_menu_out_empty))
-        dragItem(R.string.site_menu_settings, bottom(content()) - 8)
-        assertEquals("Settings left the menu", listOf(HIDE_ELEMENT, COPY_LINK, OPEN_LINK, APP_OPTIONS), app.menu.items)
-        assertEquals("the sheet moved", height, content().height)
-
+        awaitIds(MenuPress.LINK, "hide-element", "copy-link", "open-link", "separator", "settings")
         click(named(R.string.site_menu_remove_named, R.string.site_menu_copy_link))
-        awaitStill()
-        assertEquals(listOf(SAVE_IMAGE, COPY_LINK), app.menu.others)
-        click(named(R.string.site_menu_add_named, R.string.site_menu_save_image))
-        awaitStill()
-        assertEquals(listOf(HIDE_ELEMENT, OPEN_LINK, SAVE_IMAGE, APP_OPTIONS), app.menu.items)
+        awaitIds(MenuPress.LINK, "hide-element", "open-link", "separator", "settings")
+        assertNull("Settings can be taken out", find { it.contentDescription?.toString() == context.getString(R.string.site_menu_remove_named, string(R.string.site_menu_settings)) })
         click(named(R.string.site_menu_move_named, R.string.site_menu_settings))
         val up = requireNotNull(device.wait(Until.findObject(By.text(string(R.string.site_menu_move_up))), 5_000)) { "no Move up" }
         assertFalse("Settings can move down", device.hasObject(By.text(string(R.string.site_menu_move_down))))
         up.click()
-        awaitUntil("Settings to move up", 5_000) { app.menu.items == listOf(HIDE_ELEMENT, OPEN_LINK, APP_OPTIONS, SAVE_IMAGE) }
+        awaitIds(MenuPress.LINK, "hide-element", "open-link", "settings", "separator")
+        assertEquals("the sheet moved", height, content().height)
 
         awaitUntil("the page alone", 5_000) { textView(R.string.site_action_reset) != null }
-        click(awaitText(R.string.site_action_reset))
-        awaitText(R.string.site_menu_out_empty)
-        assertEquals(MenuLayout(), app.menu)
+        select(R.string.site_menu_press_empty)
+        assertFalse("another press's menu can be reset", awaitText(R.string.site_action_reset).isEnabled)
+        select(R.string.site_menu_add)
+        select(R.string.site_shortcut_print)
+        awaitIds(MenuPress.EMPTY, "navigation", "share-page", "hide-element", "print", "settings")
+        device.pressBack()
+        awaitText(R.string.site_menu_layout)
+        select(R.string.site_menu_press_link)
+        select(R.string.site_action_reset)
+        awaitIds(MenuPress.LINK, "copy-link", "open-link", "separator", "hide-element", "settings")
+        assertEquals("Reset undid another menu too", 5, ids(MenuPress.EMPTY).size)
+    }
+
+    /** T5.13: a folder is made with a name, has a page of its own, and takes what is dropped on it. */
+    @Test
+    fun aFolderTakesItems() = withOptions(411, 891) { _, _ ->
+        openMenuPage()
+        select(R.string.site_menu_add)
+        select(R.string.site_menu_folder)
+        val field = awaitUntilFound("the field") { it is EditText } as EditText
+        assertFalse("a folder needs no name", awaitText(R.string.site_action_okay).isEnabled)
+        instrumentation.runOnMainSync { field.setText("Tools") }
+        select(R.string.site_action_okay)
+        awaitText(R.string.site_menu_folder_empty)
+        awaitIds(MenuPress.LINK, "copy-link", "open-link", "separator", "hide-element", "folder", "settings")
+        device.pressBack()
+        awaitText(R.string.site_menu_layout)
+        awaitStill()
+
+        // Half a row down it is over the middle of the folder under it.
+        val handle = named(R.string.site_menu_move_named, R.string.site_menu_hide_element)
+        dragItem(R.string.site_menu_hide_element, top(handle) + handle.height / 2 + 32)
+        awaitIds(MenuPress.LINK, "copy-link", "open-link", "separator", "folder", "settings")
+        assertEquals(listOf(MenuEntry("hide-element")), app.menu[MenuPress.LINK].entries[3].items)
+        click(named(R.string.site_menu_remove_named, "Tools"))
+        awaitIds(MenuPress.LINK, "copy-link", "open-link", "separator", "hide-element", "settings")
+    }
+
+    /** T5.13: what counts for all menus is on a page of its own. */
+    @Test
+    fun theMenusLooksAreSetOnTheirPage() = withOptions(411, 891) { _, _ ->
+        openMenuPage()
+        click(awaitUntilFound("the settings button") { it.contentDescription?.toString() == string(R.string.site_menu_page_settings) })
+        select(R.string.site_menu_icons)
+        awaitUntil("the icons to go", 5_000) { !app.menu.icons }
+        select(R.string.site_menu_widget_colors)
+        val menu = By.text(string(R.string.site_menu_widget_colors_menu))
+        requireNotNull(device.wait(Until.findObject(menu), 5_000)) { "no colors to pick" }.click()
+        awaitUntil("the other colors", 5_000) { app.menu.widgets == WidgetColors.MENU }
+    }
+
+    private fun awaitUntilFound(what: String, matches: (View) -> Boolean): View {
+        awaitUntil(what, 10_000) { find(matches) != null }
+        return requireNotNull(find(matches))
     }
 
     /** T5.13: in a dialog, where the page scrolls, a drag to its end scrolls it. */
@@ -444,7 +503,7 @@ class AppOptionsLookTest {
         device.swipe(arrayOf(Point(x, top(handle) + handle.height / 2), Point(x, end), Point(x, end - 1), Point(x, end), Point(x, end - 1)), 60)
         awaitStill()
         assertTrue("the page didn't scroll", scroll().scrollY > 0)
-        assertEquals(listOf(COPY_LINK), app.menu.others)
+        assertEquals("copy-link", ids(MenuPress.LINK).last())
     }
 
     /** T3.1: App options opened before the device turns dark are dark then. */

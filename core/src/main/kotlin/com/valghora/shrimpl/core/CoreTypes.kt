@@ -73,16 +73,27 @@ enum class KeyAction { RELOAD, ZOOM_IN, ZOOM_OUT, ZOOM_RESET, NEW_WINDOW, PRINT,
 /** What a long press or right-click landed on, for the native context menu (T5.5). */
 enum class HitType { ANCHOR, IMAGE_ANCHOR, IMAGE, OTHER }
 
+/** What a press can be on that has a context menu of its own, which the user arranges (T5.13): a link, an image, or anything else. */
+enum class MenuPress { LINK, IMAGE, EMPTY }
+
 /**
- * An item of the native context menu (T5.5), in the order it comes in; the user can arrange it (T5.13). [id] is what a stored
+ * An item of the native context menu (T5.5), in the order the Add page lists it in (T5.13). [id] is what a stored
  * [com.valghora.shrimpl.core.profile.MenuLayout] knows it by, so it never changes. HIDE_ELEMENT starts Hide element (T5.10), and APP_OPTIONS
- * is called Settings.
+ * is called Settings. A [widget] is a row of buttons.
  */
-enum class MenuAction(val id: String) {
+enum class MenuAction(val id: String, val widget: Boolean = false) {
+    NAVIGATION("navigation", widget = true),
+    ZOOM("zoom", widget = true),
     COPY_LINK("copy-link"),
     OPEN_LINK("open-link"),
     SAVE_IMAGE("save-image"),
     HIDE_ELEMENT("hide-element"),
+    BACK("back"),
+    FORWARD("forward"),
+    RELOAD("reload"),
+    COPY_PAGE_LINK("copy-page-link"),
+    SHARE_PAGE("share-page"),
+    PRINT("print"),
     APP_OPTIONS("settings"),
     ;
 

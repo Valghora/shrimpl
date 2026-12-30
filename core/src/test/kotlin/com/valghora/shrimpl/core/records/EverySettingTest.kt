@@ -2,7 +2,6 @@ package com.valghora.shrimpl.core.records
 
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
-import com.valghora.shrimpl.core.MenuAction
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.HeaderMode
@@ -41,7 +40,7 @@ class EverySettingTest {
         "pauseWhenScreenOff" to { it.copy(pauseWhenScreenOff = false) },
         "pauseOnPowerSave" to { it.copy(pauseOnPowerSave = true) },
         "hiddenElements" to { it.copy(hiddenElements = listOf(HiddenElement("#banner", "Banner"))) },
-        "menu" to { it.copy(menu = MenuLayout().without(MenuAction.SAVE_IMAGE)) },
+        "menu" to { it.copy(menu = MenuLayout(icons = false)) },
     )
 
     /** The settings in the APK, which need a rebuild, each changed by itself. */

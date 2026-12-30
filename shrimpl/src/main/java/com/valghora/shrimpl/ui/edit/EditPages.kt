@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.AppOptionGroup
+import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.ui.common.AppTextField
 import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
 import com.valghora.shrimpl.ui.common.FormPage
@@ -57,6 +58,7 @@ import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.form.AppSettings
 import com.valghora.shrimpl.ui.form.CategorySettings
+import com.valghora.shrimpl.ui.form.MenuSettingsButton
 import com.valghora.shrimpl.ui.form.Notes
 import com.valghora.shrimpl.ui.form.findSettings
 import com.valghora.shrimpl.ui.form.icon
@@ -145,7 +147,12 @@ internal fun CategoryPage(
     onBack: () -> Unit,
     onClose: () -> Unit,
 ) {
-    FormPage(stringResource(group.title), onBack, onClose) {
+    val menu = settings.draft.form.menu
+    // Where the app has a menu, how it looks is a button of its page.
+    val actions: @Composable RowScope.() -> Unit = {
+        if (group == AppOptionGroup.MENU && settings.opensAs.supports(AppOption.CONTEXT_MENU)) MenuSettingsButton(menu) { now -> settings.update { it.copy(menu = now) } }
+    }
+    FormPage(stringResource(group.title), onBack, onClose, actions = actions) {
         if (group == AppOptionGroup.GENERAL) {
             Notes(notes, messages, under = 4.dp, noteAction)
             settings.OpensAsCards()

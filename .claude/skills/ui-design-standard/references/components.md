@@ -297,12 +297,16 @@ All rows here are **Derived**, from the first such list.
   moved by accident.
 - **While it is dragged** the row is `surfaceContainerHighest`, lifted by 4 and with an item's outer corners all around; a dashed outline of 1 in
   `outline` shows the place it would take, and the others slide out of its way with the usual spring (200 ms in Android Views). Near an edge the page scrolls along.
-- **Selecting the handle opens a menu** with Move up and Move down, each only where the row can go. A drag is never the only way. A screen
-  reader hears the row's place ("2 of 5").
-- **What can be left out** is in a second group under the first. An X takes a row out and a plus puts it back; dragging does both. What has to
-  stay says so in the X's place.
-- **Rows are 56 tall** and hold a name and an icon alone, so that both groups are in sight.
-- **Reset** is a text button at the end of the title, off while nothing is changed. It doesn't ask.
+- **Selecting the handle opens a menu** with Move up and Move down, each only where the row can go, then "Move to" and each folder's name. A drag is never the
+  only way. A screen reader hears the row's place ("2 of 5").
+- **An X takes a row out.** What has to stay says so in the X's place.
+- **Add** (a plus icon) is the page's main button. It opens a page with everything the list can have, under headers: a plus adds it, and a
+  check shows that it is there. (The owner's.)
+- **Reset** is a text button beside the main button, off while nothing is changed. It doesn't ask. (The owner's.)
+- **A folder** is a row with its name, how many items it has and a chevron, and opens as a page of its own. While a row that is dragged is over its middle half
+  it is `primaryContainer` with an outline of 2 in `primary`, and takes the row. Folders don't go in folders. (A page of its own is the owner's.)
+- **Rows are 56 tall** and hold an icon and a name, and at most one line about it. A separator is a line in a row of 48.
+- **Settings of the whole list,** not of one row, are behind a gear at the end of the title. (The owner's.)
 
 ## Menus
 
@@ -312,8 +316,14 @@ All rows here are **Derived**, from the first such list.
 | Items | 48 tall, Label Large in `onSurface`, 18 from the menu's sides. Highlight with corners of 12, 6 in from the sides | Fixed |
 | Width | as the longest item, 112 to 280 | Default |
 | Order | what the thing needs now first, then open, change, anything else (rebuild, share), and what removes it last | Fixed |
-| Divider | only in a menu over content, above what belongs to the app and not to the thing under the pointer (Settings), and only from three items on. None in a menu whose order the user sets. `outlineVariant`, 1 | Default |
+| Divider | only in a menu over content, above what belongs to the app and not to the thing under the pointer (Settings), and only from three items on. In a menu whose order the user sets, where the user puts one. `outlineVariant`, 1 | Default |
 | Place | under its button, on the side where Material finds room. At the pointer or finger for a right-click or long-press | Fixed |
+
+**A submenu** opens by the input in use: a finger gets its items in the place of the menu's, under a back arrow with its name; a mouse resting on it or a keyboard opens it
+beside the menu. **Fixed** (the owner's).
+
+**A row of buttons in a menu** is for a few actions that belong together, such as back, forward and reload: 40 tall, 8 apart, as wide as each other, with icons
+alone, `secondaryContainer`, or `surfaceContainerHighest` on `surfaceContainer`. One that can't be used stays, off, so the others keep their place. **Derived.**
 
 An action that can't be used now isn't in the menu. On the thing's own page neither is the one that opens that page. **Default.**
 
