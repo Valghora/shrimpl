@@ -31,6 +31,7 @@
     <!-- Hidden elements (TEMPLATE_SPEC T5.11), opened from App options. -->
     <string name="site_hidden_elements">Hidden</string>
     <string name="site_hidden_empty">Nothing is hidden. To hide part of a page, right-click or long-press it. Then select Hide element.</string>
+    <string name="site_hidden_empty_not_in_menu">Nothing is hidden. Hide element isn\'t in the menu. To put it back, select Menu in Quick Settings.</string>
     <string name="site_hidden_show_again">Show again</string>
     <!-- Show again as a screen reader hears it; %1$s is the element's label. -->
     <string name="site_hidden_show_again_named">Show again: %1$s</string>

@@ -19,6 +19,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.valghora.shrimpl.core.OptionsLayout
+import com.valghora.shrimpl.core.MenuAction
 import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.runtime.OptionRows.dp
 
@@ -71,7 +72,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         val context = themed()
         val body = when (page) {
             Page.OPTIONS -> tiles(context)
-            Page.HIDDEN_ELEMENTS -> OptionRows.hiddenElements(context, options::hiddenElements, options::showAgain)
+            Page.HIDDEN_ELEMENTS -> OptionRows.hiddenElements(context, options::hiddenElements, { MenuAction.HIDE_ELEMENT in options.menu.items }, options::showAgain)
             Page.MENU -> MenuRows(context).let { rows ->
                 rows.show(options.menu)
                 rows.onArrange = ::arrange

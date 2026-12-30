@@ -26,6 +26,7 @@ import androidx.core.graphics.toColorInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
+import com.valghora.shrimpl.core.MenuAction
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.AppOption
@@ -205,7 +206,7 @@ private fun Setting(option: AppOption, settings: AppSettings) {
             summary = stringResource(R.string.field_app_banners_detail),
         )
         // T5.10: hidden in the app; these pages only show elements again.
-        AppOption.HIDDEN_ELEMENTS -> HiddenElementsItem(form.hiddenElements, settings.onShowAll) { list -> update { it.copy(hiddenElements = list) } }
+        AppOption.HIDDEN_ELEMENTS -> HiddenElementsItem(form.hiddenElements, inMenu = MenuAction.HIDE_ELEMENT in form.menu.items, settings.onShowAll) { list -> update { it.copy(hiddenElements = list) } }
         AppOption.MICROPHONE -> SwitchItem(
             stringResource(R.string.field_microphone), form.allowMicrophone, { on -> update { it.copy(allowMicrophone = on) } },
             summary = needs ?: stringResource(R.string.field_microphone_detail), hint = hints["allowMicrophone"], enabled = needs == null,

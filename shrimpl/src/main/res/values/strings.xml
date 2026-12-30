@@ -621,6 +621,7 @@
         <item quantity="other">%d hidden</item>
     </plurals>
     <string name="hidden_elements_empty">Nothing is hidden. To hide part of the site, open the app and right-click or long-press it. Then select Hide element.</string>
+    <string name="hidden_elements_empty_not_in_menu">Nothing is hidden. Hide element isn\'t in the app\'s menu. To put it back, select Menu in the app\'s settings.</string>
     <string name="hidden_elements_show_again">Show again</string>
     <!-- Show again as a screen reader hears it; %1$s is the element's label. -->
     <string name="hidden_elements_show_again_named">Show again: %1$s</string>

@@ -343,6 +343,12 @@ class AppOptionsLookTest {
         withOptions(1280, 800) { _, _ ->
             val (options, list) = sizes()
             assertEquals(options, list)
+            assertNotNull("it doesn't say how to hide something", textView(R.string.site_hidden_empty))
+        }
+        app.menu = MenuLayout().without(HIDE_ELEMENT)
+        withOptions(1280, 800) { _, _ ->
+            openHidden()
+            assertNotNull("it doesn't say how to get Hide element back", textView(R.string.site_hidden_empty_not_in_menu))
         }
     }
 

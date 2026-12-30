@@ -87,24 +87,29 @@ object OptionRows {
 
     // ----- Hidden elements (T5.11) -----
 
-    /** A row for each element [read] returns, whose X shows it again through [showAgain]. */
-    fun hiddenElements(context: Context, read: () -> List<HiddenElement>, showAgain: (HiddenElement) -> Unit): Group {
-        val rows = HiddenRows(context, read(), showAgain)
-        return Group(rows.view) { rows.show(read()) }
+    /**
+     * A row for each element [read] returns, whose X shows it again through [showAgain]. Without any it says how to hide one, which
+     * [inMenu] tells: whether the context menu has Hide element (T5.13).
+     */
+    fun hiddenElements(context: Context, read: () -> List<HiddenElement>, inMenu: () -> Boolean, showAgain: (HiddenElement) -> Unit): Group {
+        val rows = HiddenRows(context, read(), inMenu(), showAgain)
+        return Group(rows.view) { rows.show(read(), inMenu()) }
     }
 
     /**
      * A row for each hidden element, and the text that shows once none is left. A row goes as soon as its
      * element shows again, and keyboard focus moves to the next row's X.
      */
-    private class HiddenRows(private val context: Context, first: List<HiddenElement>, private val showAgain: (HiddenElement) -> Unit) {
+    private class HiddenRows(private val context: Context, first: List<HiddenElement>, inMenu: Boolean, private val showAgain: (HiddenElement) -> Unit) {
         private val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        private val empty = text(context, context.getString(R.string.site_hidden_empty), com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
+        private val empty = text(context, howToHide(inMenu), com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
             // Where the title starts.
             updatePadding(left = dp(context, 8), right = dp(context, 8), top = dp(context, 8), bottom = dp(context, 8))
             // Heard when the last row goes and it shows.
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
+
+        private fun howToHide(inMenu: Boolean) = context.getString(if (inMenu) R.string.site_hidden_empty else R.string.site_hidden_empty_not_in_menu)
 
         /** The elements the rows show. */
         private var shown = first
@@ -119,7 +124,8 @@ object OptionRows {
             fill()
         }
 
-        fun show(now: List<HiddenElement>) {
+        fun show(now: List<HiddenElement>, inMenu: Boolean) {
+            empty.text = howToHide(inMenu)
             if (now == shown) return
             shown = now
             fill()

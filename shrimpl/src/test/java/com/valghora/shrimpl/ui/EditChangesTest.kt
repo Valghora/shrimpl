@@ -679,7 +679,7 @@ class EditChangesTest {
 
     /**
      * R3.3: Hidden elements is the last item of Blocking; with nothing hidden, it says
-     * None and its dialog says how to hide something in the app.
+     * None and its dialog says how to hide something in the app, or how to get Hide element back in its menu (T5.13).
      */
     @Test
     fun withNothingHiddenTheItemSaysHowToHide() {
@@ -694,6 +694,14 @@ class EditChangesTest {
         assertFalse("Show all again with nothing hidden", exists(string(R.string.hidden_elements_show_all)))
         compose.onNode(hasClickAction() and hasText(string(R.string.action_done))).performClick()
         assertFalse("opening the item made a change", saveShown)
+
+        back()
+        compose.openCategory(R.string.section_menu)
+        menuItem(MenuText.site_menu_remove_named, MenuAction.HIDE_ELEMENT).performClick()
+        back()
+        compose.openCategory(R.string.section_blocking)
+        compose.onNode(button(R.string.field_hidden_elements)).performScrollTo().performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.hidden_elements_empty_not_in_menu)) }
     }
 
     /** R2.3, R11.10: a change that needs a rebuild asks first; Cancel keeps the change unsaved. */

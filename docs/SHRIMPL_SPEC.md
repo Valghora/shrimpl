@@ -606,7 +606,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
       each element's label with an X, as the domains' does ("Show again" in its tooltip, heard with the
       label after it); its buttons are
       Show all again, which closes the dialog and says "Every hidden element shows again" with Undo
-      (R1.7), and Done. With nothing hidden it says how to hide something in the app. Elements are
+      (R1.7), and Done. With nothing hidden it says how to hide something in the app, or that
+      Hide element isn't in the app's menu and where to put it back (T5.13). Elements are
       hidden only in the app; the page shows them again, and like any change, that waits for Save.
     - **Menu:** the items of the app's context menu in two groups, "In the menu" with Reset at its end and "Not in the menu",
       arranged as on the Menu page in the app (T5.13): dragged by a handle, taken out with an X, put back with a plus, or moved with

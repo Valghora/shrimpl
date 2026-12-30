@@ -376,6 +376,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - With nothing hidden it says "Nothing is hidden. To hide part of a page, right-click or
     long-press it. Then select Hide element.", a polite live region, so it is heard when the last row
     goes.
+    While Hide element is out of the menu (T5.13) it says instead "Nothing is hidden. Hide element isn't in the menu. To put
+    it back, select Menu in Quick Settings."
 - T5.12 Pull to refresh (`profile.pullToRefresh`, set in App options, T5.8, and on Shrimpl's edit
   page; a live setting, T5.9): a finger dragged down while the page is at its top pulls Material's
   refresh circle out under the header (`PullToRefreshLayout`, androidx.swiperefreshlayout), and
