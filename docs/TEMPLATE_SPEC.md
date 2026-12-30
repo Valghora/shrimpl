@@ -256,7 +256,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   "Quick Settings" in the app icon's launcher shortcuts, and by "Settings", in the context menu (T5.5), whatever is pressed.
   - The window's size picks the form, never the device type (`OptionsLayout`; the sizes and their reasons are in
     docs/WINDOW_SIZES.md): a bottom sheet in a window narrower than 600 dp or shorter than 480 dp, a popup in the middle where Shrimpl
-    has two panes (from 840 dp in a window that fills the screen, from 1200 dp in one that shares it), 720 dp wide and at least 56 dp from the window's edges, and
+    has two panes (from 840 dp in a window that fills the screen, from 1200 dp in one that shares it), 720 dp wide and at least 56 dp from the window's edges and bars, and
     in between a dialog in the middle, 560 dp wide or as wide as the window has room for. Each is as tall as its
     tiles, which scroll only where the window itself is too short for them. Resizing changes the form in place and
     keeps what was scrolled to.

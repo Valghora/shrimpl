@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.webapp
 
+import android.graphics.Insets
 import android.graphics.Point
 import android.graphics.drawable.InsetDrawable
 import android.os.SystemClock
@@ -289,11 +290,16 @@ class AppOptionsLookTest {
         assertEquals("a new size closed it", 0, closed)
     }
 
+    private fun bars(scenario: ActivityScenario<MainActivity>): Insets {
+        var bars = Insets.NONE
+        scenario.onActivity { bars = it.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.systemBars()) }
+        return bars
+    }
+
     /** Between the bars, as Shrimpl's popups are. */
     private fun assertInTheMiddle(scenario: ActivityScenario<MainActivity>, width: Int, height: Int) {
         val content = content()
-        var bars = android.graphics.Insets.NONE
-        scenario.onActivity { bars = it.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.systemBars()) }
+        val bars = bars(scenario)
         assertEquals("not in the middle", width / 2f, start(content) + content.width / 2f, 1f)
         assertEquals("not in the middle from top to bottom", (bars.top + height - bars.bottom) / 2f, top(content) + content.height / 2f, 1f)
     }
@@ -360,7 +366,12 @@ class AppOptionsLookTest {
             assertInTheMiddle(scenario, 1280, 1000)
             assertTrue("the list doesn't scroll", canScroll())
         }
-        withOptions(1280, 800) { _, _ -> assertEquals(720 to 800 - 2 * 56, sizes()[1]) }
+        withOptions(1280, 800) { scenario, _ ->
+            openHidden()
+            val bars = bars(scenario)
+            assertEquals("the space over it", bars.top + 56, top(content()))
+            assertEquals("the space under it", 800 - bars.bottom - 56, bottom(content()))
+        }
     }
 
     @Test

@@ -8,6 +8,8 @@ import android.content.res.Configuration
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.window.OnBackInvokedCallback
@@ -238,7 +240,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         val window = activity.resources.configuration
         val sheet = shown.form.layout == OptionsLayout.SHEET
         val popup = shown.form.layout == OptionsLayout.POPUP
-        shown.content.maxHeight = dp(activity, if (popup) minOf(POPUP_MAX_HEIGHT_DP, window.screenHeightDp - 2 * POPUP_MARGIN_DP) else window.screenHeightDp)
+        shown.content.maxHeight = if (popup) popupHeight() else dp(activity, window.screenHeightDp)
         val widest = if (sheet) SHEET_WIDTH_DP else if (popup) POPUP_WIDTH_DP else DIALOG_WIDTH_DP
         if (shown.page != Page.OPTIONS) {
             val room = if (sheet) window.screenWidthDp else window.screenWidthDp - 2 * DIALOG_MARGIN_DP
@@ -247,6 +249,13 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         }
         if (sheet) return
         DialogWidth.fit(shown.dialog, window, widest)
+    }
+
+    /** The most a popup's height can be in the window, whose size has its bars in it. */
+    private fun popupHeight(): Int {
+        val window = activity.getSystemService(WindowManager::class.java).currentWindowMetrics
+        val bars = window.windowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        return minOf(dp(activity, POPUP_MAX_HEIGHT_DP), window.bounds.height() - bars.top - bars.bottom - 2 * dp(activity, POPUP_MARGIN_DP))
     }
 
     /** How tall App options are, [width] pixels wide, where nothing limits them. */
