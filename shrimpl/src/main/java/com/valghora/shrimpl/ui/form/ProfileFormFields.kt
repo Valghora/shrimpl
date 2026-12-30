@@ -63,8 +63,8 @@ import com.valghora.shrimpl.ui.icons.CustomIconSheet
 import com.valghora.shrimpl.ui.icons.IconTiles
 
 /**
- * The settings of a web app that isn't built yet (docs/SHRIMPL_SPEC.md R3.3), every category's on the
- * configuration page. [hints] are discovery sources shown under low- and medium-confidence values; [messages] are
+ * The settings of a web app that isn't built yet (docs/SHRIMPL_SPEC.md R3.3), every category's but Menu on the
+ * configuration page: what to leave out of a menu shows once the app is used. [hints] are discovery sources shown under low- and medium-confidence values; [messages] are
  * the page's. [atHome]: the site is on the local network.
  * Wide enough (R3.5), they form the settings column ([FormColumnLayout]).
  */
@@ -84,7 +84,7 @@ fun ProfileFormFields(
     FormColumnLayout(modifier, scrollState) {
         settings.OpensAsCards()
         Notes(notes, messages)
-        AppOptionGroup.entries.forEach { CategorySettings(it, settings, title = it.itemsTitle ?: it.title) }
+        (AppOptionGroup.entries - AppOptionGroup.MENU).forEach { CategorySettings(it, settings, title = it.itemsTitle ?: it.title) }
     }
 }
 

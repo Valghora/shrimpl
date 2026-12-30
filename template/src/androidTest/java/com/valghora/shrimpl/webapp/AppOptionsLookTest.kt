@@ -70,7 +70,7 @@ class AppOptionsLookTest {
         }
     }
 
-    /** How often the options said that they closed. */
+    /** How often the options that opened last said that they closed. */
     private var closed = 0
 
     @After
@@ -97,6 +97,7 @@ class AppOptionsLookTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000)
             resize(scenario, width, height)
+            closed = 0
             lateinit var panel: AppOptionsPanel
             scenario.onActivity { panel = AppOptionsPanel(it, AppOptions(it, app)) { closed++ }.also { options -> options.show() } }
             try {

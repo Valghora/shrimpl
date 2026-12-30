@@ -72,7 +72,11 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         val body = when (page) {
             Page.OPTIONS -> tiles(context)
             Page.HIDDEN_ELEMENTS -> OptionRows.hiddenElements(context, options::hiddenElements, options::showAgain)
-            Page.MENU -> MenuRows(context, options.menu, ::arrange).let { rows -> OptionRows.Group(rows) { rows.show(options.menu) } }
+            Page.MENU -> MenuRows(context).let { rows ->
+                rows.show(options.menu)
+                rows.onArrange = ::arrange
+                OptionRows.Group(rows) { rows.show(options.menu) }
+            }
         }
         val sheet = form.layout == OptionsLayout.SHEET
         val scroll = FadingScroll(context).apply { addView(body.view) }

@@ -612,6 +612,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
       arranged as on the Menu page in the app (T5.13): dragged by a handle, taken out with an X, put back with a plus, or moved with
       the menu that the handle opens. As with any setting a change waits for Save (R2.3), and an installed app takes it without a rebuild (R11.10).
       With a plugin that doesn't follow the setting it is one greyed item, "Context menu", with the reason.
+      The configuration page leaves the category out.
     - **Permissions:** Microphone ("Lets the site ask to use the microphone"), Camera, Notifications and
       Location, off by default, described as in the app's own settings (T5.8); one that discovery turned
       on shows the line naming where that came from instead.

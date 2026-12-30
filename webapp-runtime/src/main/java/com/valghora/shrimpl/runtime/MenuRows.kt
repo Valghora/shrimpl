@@ -55,9 +55,12 @@ val MenuAction.icon: Int
 /**
  * The Menu page of App options (docs/TEMPLATE_SPEC.md T5.13): the context menu's items in two groups, those in the menu and those out of
  * it. A handle drags its item to any place in either, or opens a menu that moves it, which is what a keyboard and a screen reader use.
- * [onArrange] gets each new arrangement, a dragged one once the item is let go.
  */
-internal class MenuRows(context: Context, private var menu: MenuLayout, private val onArrange: (MenuLayout) -> Unit) : LinearLayout(context) {
+internal class MenuRows(context: Context) : LinearLayout(context) {
+    /** Gets each new arrangement, a dragged one once the item is let go. */
+    var onArrange: (MenuLayout) -> Unit = {}
+
+    private var menu = MenuLayout()
     private val inMenu = title(R.string.site_menu_shown)
     private val outOfMenu = title(R.string.site_menu_out)
     private val nothingOut = text(context, context.getString(R.string.site_menu_out_empty), com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
@@ -150,7 +153,8 @@ internal class MenuRows(context: Context, private var menu: MenuLayout, private 
 
     private val scroll: NestedScrollView? get() = generateSequence(parent) { it.parent }.filterIsInstance<NestedScrollView>().firstOrNull()
 
-    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val held = drag
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 pressed = children.filterIsInstance<Row>().firstOrNull { it.isOnHandle(event.x, event.y) }
@@ -158,30 +162,30 @@ internal class MenuRows(context: Context, private var menu: MenuLayout, private 
                 // Neither the page nor the sheet moves with a handle.
                 if (pressed != null) parent.requestDisallowInterceptTouchEvent(true)
             }
-            MotionEvent.ACTION_MOVE -> return startsDrag(event)
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> pressed = null
+            MotionEvent.ACTION_MOVE -> if (held != null) held.pointerY = event.rawY else if (startsDrag(event)) cancelHandle(event)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                pressed = null
+                held?.let(::drop)
+            }
         }
-        return false
+        return held != null || drag != null || super.dispatchTouchEvent(event)
+    }
+
+    /** Takes the touch [event] belongs to from the handle, which would open its menu at the end of it. */
+    private fun cancelHandle(event: MotionEvent) {
+        val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+        super.dispatchTouchEvent(cancel)
+        cancel.recycle()
     }
 
     private fun startsDrag(event: MotionEvent): Boolean {
         val row = pressed ?: return false
-        if (drag != null) return true
         if (abs(event.y - pressedAt) < ViewConfiguration.get(context).scaledTouchSlop) return false
         row.animate().cancel()
         drag = Drag(row, pressedAt - row.top, event.rawY)
         row.lift()
         invalidate()
         follow()
-        return true
-    }
-
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        val held = drag ?: return pressed != null
-        when (event.actionMasked) {
-            MotionEvent.ACTION_MOVE -> held.pointerY = event.rawY
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> drop(held)
-        }
         return true
     }
 
