@@ -320,7 +320,7 @@ All rows here are **Derived**, from the first such list.
 | Place | under its button, on the side where Material finds room. At the pointer or finger for a right-click or long-press | Fixed |
 
 **A submenu** opens by the input in use: a finger gets its items in the place of the menu's, under a back arrow with its name; a mouse resting on it or a keyboard opens it
-beside the menu. **Fixed** (the owner's).
+beside the menu, which grows by it: one shape with one shadow, no line or gap where they meet, and there an inner corner as round as the menu's own. **Fixed** (the owner's).
 
 **A row of buttons in a menu** is for a few actions that belong together, such as back, forward and reload: 40 tall, 8 apart, as wide as each other, with icons
 alone, `secondaryContainer`, or `surfaceContainerHighest` on `surfaceContainer`. One that can't be used stays, off, so the others keep their place. **Derived.**

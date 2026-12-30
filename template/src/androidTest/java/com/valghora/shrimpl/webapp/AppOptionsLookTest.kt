@@ -247,10 +247,10 @@ class AppOptionsLookTest {
     }
 
     @Test
-    fun aLargeWindowHasAPopupInItsMiddleWithDone() = withOptions(1280, 1000) { _, _ ->
+    fun aLargeWindowHasAPopupInItsMiddleWithDone() = withOptions(1280, 1000) { scenario, _ ->
         assertEquals("the popup's width", 720, content().width)
         assertFalse("something is cut off", canScroll())
-        assertEquals("not in the middle", 640f, start(content()) + content().width / 2f, 1f)
+        assertInTheMiddle(scenario, 1280, 1000)
         assertTrue("Done isn't under the tiles", top(awaitText(R.string.site_action_done)) >= bottom(row(R.string.site_hidden_elements)))
         val item = row(R.string.site_option_dark_mode)
         assertEquals("the dialog's color", color(item, com.google.android.material.R.attr.colorSurfaceContainer), fill(container()))
@@ -287,6 +287,15 @@ class AppOptionsLookTest {
         scenario.onActivity { panel.onConfigurationChanged() }
         awaitUntil("the sheet again", 10_000) { content().width == 411 }
         assertEquals("a new size closed it", 0, closed)
+    }
+
+    /** Between the bars, as Shrimpl's popups are. */
+    private fun assertInTheMiddle(scenario: ActivityScenario<MainActivity>, width: Int, height: Int) {
+        val content = content()
+        var bars = android.graphics.Insets.NONE
+        scenario.onActivity { bars = it.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.systemBars()) }
+        assertEquals("not in the middle", width / 2f, start(content) + content.width / 2f, 1f)
+        assertEquals("not in the middle from top to bottom", (bars.top + height - bars.bottom) / 2f, top(content) + content.height / 2f, 1f)
     }
 
     private val manyHidden get() = WebApp.profile.copy(hiddenElements = List(20) { HiddenElement("#e$it", "Element $it") })
@@ -346,8 +355,9 @@ class AppOptionsLookTest {
     /** T5.8: a popup grows with a long list as far as Shrimpl's do, 56 dp clear of the window's edges. */
     @Test
     fun aPopupGrowsWithALongList() = withProfile(manyHidden) {
-        withOptions(1280, 1000) { _, _ ->
+        withOptions(1280, 1000) { scenario, _ ->
             assertEquals(720 to 800, sizes()[1])
+            assertInTheMiddle(scenario, 1280, 1000)
             assertTrue("the list doesn't scroll", canScroll())
         }
         withOptions(1280, 800) { _, _ -> assertEquals(720 to 800 - 2 * 56, sizes()[1]) }

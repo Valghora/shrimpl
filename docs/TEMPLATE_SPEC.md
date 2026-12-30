@@ -229,7 +229,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     WebView's own.
   - A submenu opens by the input in use at that moment. A finger that selects it gets its items in the place of the menu's, under a back
     arrow with its name. A mouse or touchpad opens it beside the menu by resting on it, on the side with room, and moving to
-    another item closes it; without room on either side it opens as with a finger. On a keyboard Right or Enter opens it, and Left or Esc closes it alone.
+    another item closes it. There the menu grows by the submenu: one shape with one shadow, its first item beside its own, and rounded where the two meet; without room on either side it opens as with a finger. On a keyboard Right or Enter opens it, and Left or Esc closes it alone.
   - The menu key and Shift+F10 open it for the link or image in focus, or the menu for empty. Arrow keys move, Enter selects, Esc or Back closes; accessibility services hear a pane
     titled "Context menu".
 - T5.6 Back goes back in the page history while it can (`OnBackPressedCallback` kept in sync in

@@ -2,7 +2,11 @@ package com.valghora.shrimpl.runtime
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
 import android.text.TextUtils
 import android.view.FocusFinder
@@ -12,12 +16,15 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import kotlin.math.abs
+import kotlin.math.sign
 import androidx.annotation.AttrRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -36,7 +43,7 @@ import com.valghora.shrimpl.runtime.OptionRows.text
 
 /**
  * The app's context menu (docs/TEMPLATE_SPEC.md T5.5), drawn as Android 17 draws its own menus: Material 3 Expressive's menu on the theme's
- * dynamic colors (T3.1), a 16 dp container on the surface container color with 12 dp rounded item highlights. It opens at the pointer or
+ * dynamic colors (T3.1), a 16 dp container on the surface container color with pills as item highlights. It opens at the pointer or
  * finger, for right-click and long press alike, and keeps inside the window. The menus of the page that arranges it look the same.
  */
 object ContextMenuPopup {
@@ -89,6 +96,9 @@ object ContextMenuPopup {
      * The window over the page that holds a menu opened at [pressX], [pressY] on the screen, and the submenu open beside it. How a submenu opens follows what
      * it is opened with: a mouse or touchpad opens it beside the menu by hovering, a keyboard does with Right or Enter, and a finger, or a window without room
      * beside the menu, has it take the menu's place, with a way back over it.
+     *
+     * Invariant: the board draws the menu and the submenu beside it as one [shape] with one shadow, and they have no background of their own: two would
+     * show where they meet (`JoinedMenuTest`).
      */
     private class MenuBoard(
         context: Context,
@@ -96,7 +106,7 @@ object ContextMenuPopup {
         private val pressY: Int,
         private val lines: List<ContextMenuPopup.Line>,
         private val title: String,
-        @AttrRes private val container: Int,
+        @AttrRes container: Int,
         private val dismiss: () -> Unit,
     ) : ViewGroup(context) {
         private val main = Card(title)
@@ -119,7 +129,16 @@ object ContextMenuPopup {
         private val origin = IntArray(2)
         private val rowPlace = Rect()
 
+        private val shape = Path()
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(context, container) }
+        private val corner = dp(context, CORNER_DP).toFloat()
+
         init {
+            setWillNotDraw(false)
+            elevation = dp(context, 3).toFloat()
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) = outline.setPath(shape)
+            }
             addView(main)
             main.fill(lines)
             post { main.focusFirst() }
@@ -239,7 +258,14 @@ object ContextMenuPopup {
             if (left + main.measuredWidth > width) left = (left - main.measuredWidth).coerceAtLeast(0)
             if (top + main.measuredHeight > height) top = (top - main.measuredHeight).coerceAtLeast(0)
             main.placeAt(left, top)
-            val (card, row) = beside ?: return
+            beside?.let { (card, row) -> place(card, row) }
+            shape.rewind()
+            shape.outline(beside?.first)
+            invalidateOutline()
+            invalidate()
+        }
+
+        private fun place(card: Card, row: MenuLine) {
             rowPlace.setEmpty()
             offsetDescendantRectToMyCoords(row, rowPlace)
             val roomAfter = width - main.right >= card.measuredWidth
@@ -248,6 +274,47 @@ object ContextMenuPopup {
             // Its first item beside the submenu.
             card.placeAt(if (after) main.right else main.left - card.measuredWidth, (rowPlace.top - card.paddingTop).coerceIn(0, height - card.measuredHeight))
         }
+
+        override fun onDraw(canvas: Canvas) = canvas.drawPath(shape, fill)
+
+        /** The outline of the menu, with the submenu in [side] as a part of it that sticks out where they meet. */
+        private fun Path.outline(side: Card?) {
+            val top = main.top.toFloat()
+            val bottom = main.bottom.toFloat()
+            if (side == null) return addRoundRect(main.left.toFloat(), top, main.right.toFloat(), bottom, corner, corner, Path.Direction.CW)
+            val after = side.left >= main.right
+            // From the menu to the submenu, on whichever side that is.
+            val on = if (after) 1f else -1f
+            val start = (if (after) main.left else main.right).toFloat()
+            val meet = (if (after) main.right else main.left).toFloat()
+            val end = (if (after) side.right else side.left).toFloat()
+            val sideTop = side.top.toFloat()
+            val sideBottom = side.bottom.toFloat()
+            moveTo(start, top + corner)
+            turn(start, top, start + on * corner, top)
+            step(meet, top, sideTop, on)
+            lineTo(end - on * corner, sideTop)
+            turn(end, sideTop, end, sideTop + corner)
+            lineTo(end, sideBottom - corner)
+            turn(end, sideBottom, end - on * corner, sideBottom)
+            step(meet, sideBottom, bottom, -on)
+            lineTo(start + on * corner, bottom)
+            turn(start, bottom, start, bottom - corner)
+            close()
+        }
+
+        /** Goes from an edge at the height [from] to one at [to], at [x], with a corner out and one in; both are smaller where the edges are close. */
+        private fun Path.step(x: Float, from: Float, to: Float, on: Float) {
+            val size = minOf(corner, abs(to - from) / 2)
+            val down = sign(to - from)
+            lineTo(x - on * size, from)
+            turn(x, from, x, from + down * size)
+            lineTo(x, to - down * size)
+            turn(x, to, x + on * size, to)
+        }
+
+        /** A quarter of a circle to [x], [y] around the corner at [cornerX], [cornerY], which is as far from here as from there. */
+        private fun Path.turn(cornerX: Float, cornerY: Float, x: Float, y: Float) = conicTo(cornerX, cornerY, x, y, QUARTER_CIRCLE)
 
         override fun onDetachedFromWindow() {
             hover?.let(::removeCallbacks)
@@ -268,9 +335,10 @@ object ContextMenuPopup {
                 isVerticalScrollBarEnabled = false
                 updatePadding(top = dp(context, EDGE_DP), bottom = dp(context, EDGE_DP))
                 clipToPadding = false
-                background = rounded(CORNER_DP, color(context, container))
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, corner)
+                }
                 clipToOutline = true
-                elevation = dp(context, 3).toFloat()
                 // Between its items too, a press isn't one beside the menu.
                 isClickable = true
                 accessibilityPaneTitle = name
@@ -440,6 +508,9 @@ object ContextMenuPopup {
 
         private companion object {
             const val CORNER_DP = 16
+
+            /** The weight that makes a conic a quarter of a circle: half of the root of 2. */
+            const val QUARTER_CIRCLE = 0.70710677f
 
             /** Half of an item's height, and how far it is from the menu's sides. */
             const val ITEM_CORNER_DP = 24

@@ -107,7 +107,7 @@ Under 480 tall all of them are sheets.
 | Messages, those that stay too | bottom, 16 from the edges, at most 600, as the top is the website's (the owner's). One that comes while Quick Settings is open shows once it closes | T3.5 | the same |
 | The hint on first start | a message that stays: Info, Dismiss. It comes back after another message took its place | T5.8 | the same |
 | "Shrimpl isn't installed" | under the title Quick Settings, with All settings greyed out | T5.8 | not a window of its own |
-| Right-click menu | at the pointer or finger, in the user's order. A submenu opens in its place for a finger, beside it for a mouse and a keyboard | T5.5, T5.13 | `show` in `ContextMenuPopup.kt` |
+| Right-click menu | at the pointer or finger, in the user's order. A submenu opens in its place for a finger, and for a mouse and a keyboard beside it, as a part of the menu that sticks out | T5.5, T5.13 | `show` in `ContextMenuPopup.kt` |
 | New submenu, Rename submenu | dialog with a field: Cancel, Okay | T5.13 | `askName` in `MenuPages.kt` |
 | "Hide this?" bar | bottom, 16 from the edges, at most 600. Smaller and Larger, under them Cancel and Hide | T5.10 | not a window of its own |
 | Questions of the site and permissions | dialogs with an icon before the title. In Shrimpl's own windows, the one for the site first: Don't allow, Allow (Derived) | T6.5, T6.24 | `askOverPage` in `SiteActivity.kt` |
