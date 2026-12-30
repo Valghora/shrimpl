@@ -95,7 +95,22 @@ class PagePermissionsTest {
         }
     }
 
-    /** An update can give the app another site, for which the user is asked again, once: a refusal stays until the next build. */
+    /** The app compares its address with the one before as its process starts, before any window: [WebApp.onCreate] runs as it does then. */
+    @Test
+    fun anotherAddressIsNoticedAsTheAppStarts() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val location = Manifest.permission.ACCESS_COARSE_LOCATION
+        instrumentation.uiAutomation.grantRuntimePermission(context.packageName, location)
+        try {
+            (WebApp.session.host as InstalledApp).startsAt("before.example")
+            instrumentation.runOnMainSync { (context.applicationContext as WebApp).onCreate() }
+            assertTrue("the new site has the old one's location", WebApp.session.host.asksFirst(location))
+        } finally {
+            forgetSession()
+        }
+    }
+
+    /** An update can give the app another site, for which the user is asked again, once: a refusal stays until the next build, or until they allow it from the message of a page that wants it. */
     @Test
     fun anotherAddressIsAskedForAgain() {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -115,6 +130,9 @@ class PagePermissionsTest {
                     tapText(context.getString(R.string.site_action_dont_allow))
                     assertEquals("error:1", page.location())
                     assertEquals("the next request asked again", "error:1", page.locate())
+                    assertTrue("no message said location is off", awaitText(context.getString(R.string.site_permission_off_location)))
+                    tapText(context.getString(R.string.site_action_allow))
+                    assertNotEquals("allowed from the message, location was turned down", "error:1", page.locate())
                 }
             }
         } finally {

@@ -123,22 +123,21 @@ val LocalInGroup = staticCompositionLocalOf { false }
 @Composable
 fun SettingsSection(title: String, @DrawableRes icon: Int, modifier: Modifier = Modifier, notices: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     Column(modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(start = 4.dp, top = 24.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.asHeading(),
-            )
-        }
+        SectionTitle(title, icon)
         notices()
         SettingsGroup(content = content)
     }
+}
+
+/** The title of a [SettingsSection], and of what stands among those without being items: a decorative [icon] and [title], a heading. */
+@Composable
+fun SectionTitle(title: String, @DrawableRes icon: Int) = Row(
+    Modifier.padding(start = 4.dp, top = 24.dp, bottom = 12.dp),
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+    Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.asHeading())
 }
 
 /** A [SettingsSection]'s items without a title over them, for a page whose own title says what they are. */

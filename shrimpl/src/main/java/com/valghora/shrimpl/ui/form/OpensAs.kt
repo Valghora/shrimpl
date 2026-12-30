@@ -13,6 +13,7 @@ import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.discovery.SiteDiscovery
 import com.valghora.shrimpl.ui.common.OptionCard
 import com.valghora.shrimpl.ui.common.OptionCards
+import com.valghora.shrimpl.ui.common.SectionTitle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -52,12 +53,13 @@ internal class OpensAs(private val backends: Backends, private val chosen: Backe
     @Composable
     fun addressError(): String? = if (atHome && !backend.opensLocalNetwork) stringResource(R.string.address_local_network) else null
 
-    /** A card for each way there is, or nothing when there is one alone. */
+    /** A card for each way there is, under their title, or nothing when there is one alone. */
     @Composable
-    fun Cards(onSelect: (BackendRef) -> Unit, modifier: Modifier = Modifier) {
+    fun Cards(onSelect: (BackendRef) -> Unit) {
         if (offered.size < 2) return
         val resources = LocalResources.current
-        OptionCards(modifier) {
+        SectionTitle(stringResource(R.string.section_variant), R.drawable.ic_section_variant)
+        OptionCards {
             offered.forEach { backend ->
                 val card = backend.card ?: return@forEach
                 val selected = backend.ref == chosen

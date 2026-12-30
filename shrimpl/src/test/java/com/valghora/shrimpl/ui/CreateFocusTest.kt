@@ -139,7 +139,7 @@ class CreateFocusTest {
         await("the search to fail") { shown(R.string.search_failed) }
         compose.onNode(button(R.string.action_continue)).requestFocus()
         press(KeyEvent.KEYCODE_ENTER)
-        await("the settings") { shown(R.string.section_general) }
+        await("the settings") { shown(R.string.section_identity) }
         press(KeyEvent.KEYCODE_TAB)
         val button = compose.onNode(hasClickAction() and hasContentDescription(string(R.string.action_back))).fetchSemanticsNode()
         assertTrue("Tab reaches the arrow first", button.config[SemanticsProperties.Focused])

@@ -154,7 +154,7 @@ class ChangelogNotesTest {
         repeat(10) { compose.onNode(hasScrollAction()).performTouchInput { swipeUp() } }
         compose.waitForIdle()
         val last = compose.onNodeWithText(notes.last()).assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertTrue("the last note at $last is under the fade over Done at $start", start.top - last.bottom >= 56.dp)
+        assertTrue("the last note at $last is under the fade over Done at $start", start.top - last.bottom >= 40.dp)
         assertEquals("scrolling moved Done", start, done())
     }
 

@@ -1,10 +1,14 @@
 package com.valghora.shrimpl.ui.common
 
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Insets
 import android.view.KeyEvent
 import android.view.WindowInsets
+import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,11 +17,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isFocused
@@ -26,8 +36,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.get
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.R
@@ -43,6 +56,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * What floats over a page (docs/SHRIMPL_SPEC.md R1.3, R1.7): its last setting and the one with keyboard focus stay clear of
@@ -61,6 +75,11 @@ class PageScaffoldTest {
     @After
     fun tearDown() = scenario.close()
 
+    /** There is nothing left to do with the page's buttons, so they go. */
+    private var done by mutableStateOf(false)
+    private var presses = 0
+    private var filled = false
+
     /** A page of twenty items of 100 dp, each to select, with two buttons, of which tests use the last, or without, and beside a list if [inPane]. */
     private fun show(button: Boolean, inPane: Boolean = false) {
         // Settings take keyboard focus only out of touch mode, which a window is in from its start.
@@ -72,9 +91,9 @@ class PageScaffoldTest {
                     Row {
                         if (inPane) TextButton(onClick = {}, Modifier.width(300.dp)) { Text(LIST) }
                         CompositionLocalProvider(LocalInPane provides inPane) {
-                            PageScaffold(messages, topBar = {}, buttons = { if (button) Buttons() }) {
-                                FormColumnLayout(fades = button) {
-                                    repeat(20) { TextButton(onClick = {}, Modifier.fillMaxWidth().height(100.dp).testTag("$it")) { Text("Item $it") } }
+                            PageScaffold(messages, topBar = {}, buttons = { ActionButtons(Unit.takeIf { button && !done }) { Buttons() } }) {
+                                FormColumnLayout(acts = button) {
+                                    repeat(20) { TextButton(onClick = {}, Modifier.fillMaxWidth().height(100.dp).then(if (filled) Modifier.background(ComposeColor.White) else Modifier).testTag("$it")) { Text("Item $it") } }
                                 }
                             }
                         }
@@ -86,9 +105,9 @@ class PageScaffoldTest {
     }
 
     @Composable
-    private fun Buttons() = Row {
+    private fun Buttons() {
         SideActionButton(FIRST_BUTTON, onClick = {})
-        MainActionButton(BUTTON, Symbols.Check, onClick = {})
+        ActionButton(BUTTON, Symbols.Check, onClick = { presses++ })
     }
 
     /** One that goes by itself, after ten seconds. */
@@ -102,6 +121,45 @@ class PageScaffoldTest {
     private fun dismissMessage() {
         compose.runOnIdle { messages.current?.let(messages::dismiss) }
         settle()
+    }
+
+    /** How bright the page is [fromEnd] dp from its bottom, away from the buttons. */
+    private fun brightness(fromEnd: Int): Int {
+        compose.waitForIdle()
+        return compose.runOnUiThread {
+            val view = WindowInspector.getGlobalWindowViews().last()
+            val drawn = createBitmap(view.width, view.height).also { view.draw(Canvas(it)) }
+            val density = view.resources.displayMetrics.density
+            Color.red(drawn[(24 * density).toInt(), view.height - (fromEnd * density).toInt()])
+        }
+    }
+
+    /** The items are white here, so the shade under the buttons shows on them as darker. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theButtonsAndTheirShadeFadeTogetherAndTakeNothingWithThem() {
+        filled = true
+        show(button = true)
+        val place = compose.onNodeWithTag("7").getUnclippedBoundsInRoot()
+        assertTrue("there is no shade under the buttons", brightness(30) < 100)
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { done = true }
+        // In steps, as the fade starts with the frame after the change.
+        repeat(3) {
+            compose.mainClock.advanceTimeBy(80)
+            compose.waitForIdle()
+        }
+        val halfway = brightness(30)
+        assertTrue("halfway the shade is as before or gone: $halfway", halfway in 60..240)
+        compose.onNodeWithText(BUTTON).assertDoesNotExist()
+        compose.onRoot().performTouchInput { click(bottomRight - Offset(60 * density, 36 * density)) }
+        compose.mainClock.advanceTimeBy(2_000)
+        assertEquals("a button that fades out was selected", 0, presses)
+        assertEquals("the shade stayed", 255, brightness(30))
+        assertEquals("the page moved as they went", place, compose.onNodeWithTag("7").getUnclippedBoundsInRoot())
+        scrollToTheEnd()
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals("the end has no room for them", 104f, (compose.onRoot().getUnclippedBoundsInRoot().bottom - compose.onNodeWithTag("19").getUnclippedBoundsInRoot().bottom).value, 1f)
     }
 
     private fun settle() {

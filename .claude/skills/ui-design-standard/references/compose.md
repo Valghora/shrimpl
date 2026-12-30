@@ -47,7 +47,7 @@ setContent {
 | Settings | `SettingItem`s in a `SettingGroup`, under a `SectionTitle` | count only the items that show, or the corners are wrong |
 | Options | `OptionCard`s in an `OptionGroup`. Side by side: `ToggleButton`s, 8 apart, with `ToggleButtonShapes(Pill, Pill, Pill)` | Material's own shapes change a button as it is pressed and selected, and those of a connected group differ by place |
 | Page column | `pageColumn`, inside a scroll area as wide as the pane | a width set after `fillMaxSize` on the same modifier doesn't shrink it |
-| Floating buttons | the scaffold's floating button slot, a `Row` or `Column` of `MainButton` and text buttons. Under it a box of the fade's height with `Modifier.buttonFade` | measure the buttons, and end the page's padding above the fade |
+| Floating buttons | the scaffold's floating button slot, for a list `MainButton`, for a page `ActionButton` and text buttons in a `Row`. Under it a box of the fade's height with `Modifier.buttonFade`. A page's row and box share one alpha (`actionFading`) | measure the buttons, and end the page's padding above the fade |
 | Sheet or popup | `SheetOrPopup` | keep what the user did above it. Material's sheet ignores Esc: close it on the key's release. A task that may not be left needs `dismissible = false` |
 | Dialog | `AlertDialog`. Give one that edits a value `Modifier.width(min(560, window - 48))` and `usePlatformDefaultWidth = false` | its contents need a scroll of their own |
 | Menu | `DropdownMenu` with `shape`, `containerColor` and `shadowElevation`, and items clipped to `DesignShapes.MenuItem` | it opens under its parent: put button and menu in one `Box`. For a right-click, an empty box at the pointer |

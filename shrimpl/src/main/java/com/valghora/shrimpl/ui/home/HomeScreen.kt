@@ -121,6 +121,8 @@ import com.valghora.shrimpl.ui.common.RemoveDialog
 import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.UpdateIcon
 import com.valghora.shrimpl.ui.common.buttonFade
+import com.valghora.shrimpl.ui.common.homeFade
+import com.valghora.shrimpl.ui.common.LONG_FADE
 import com.valghora.shrimpl.ui.common.ScrollsClearOf
 import com.valghora.shrimpl.ui.common.UninstallDialog
 import com.valghora.shrimpl.ui.common.AppMenu
@@ -149,7 +151,6 @@ import com.valghora.shrimpl.ui.common.NoticePresence
 import com.valghora.shrimpl.ui.common.StayingMessageCard
 import com.valghora.shrimpl.ui.common.rememberStayingMessage
 import com.valghora.shrimpl.ui.common.focusStaysClearOf
-import com.valghora.shrimpl.ui.common.pageFade
 import com.valghora.shrimpl.ui.common.rememberNoticePresence
 import com.valghora.shrimpl.ui.common.PitchText
 import com.valghora.shrimpl.ui.common.Tone
@@ -319,7 +320,7 @@ fun HomeScreen(
                 val (present, absent) = apps.byInstalled
                 // R1.3: the apps fade out under the buttons and end above the fade.
                 HomeGrid(
-                    fade = pageFade(),
+                    fade = homeFade(),
                     state = grid,
                     padding = padding,
                     tiles = tiles,
@@ -521,7 +522,7 @@ private fun HomeGrid(
             }
         }
         if (fade > 0.dp) {
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(fade).buttonFade(MaterialTheme.colorScheme.surface))
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(fade).buttonFade(MaterialTheme.colorScheme.surface, LONG_FADE))
         }
     }
 }

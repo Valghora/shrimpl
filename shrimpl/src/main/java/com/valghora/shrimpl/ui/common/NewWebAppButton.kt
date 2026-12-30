@@ -18,7 +18,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -38,7 +37,7 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.theme.AppShapes
 
 /**
- * The app's main-action button (New app, Create, Save with one pane, Update all): a filled [AppShapes.Control] button
+ * A button of My Apps (New app, Fix all, Update all): a filled [AppShapes.Control] button
  * in the theme's primary color (or, [secondary], its secondary container color, as Update all), with an icon and a
  * label.
  */
@@ -65,15 +64,6 @@ fun MainActionButton(text: String, icon: ImageVector, onClick: () -> Unit, modif
         Text(text)
     }
 }
-
-/** The text button beside a [MainActionButton], or where one would be, that goes back on something: Discard, Cancel. */
-@Composable
-fun SideActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) = TextButton(
-    onClick = onClick,
-    modifier = modifier.keepsFocus(text).heightIn(min = NEW_APP_BUTTON_HEIGHT),
-    shape = AppShapes.Control,
-    contentPadding = PaddingValues(horizontal = 20.dp),
-) { Text(text) }
 
 /** The one "New app" button, wherever it appears, with its keyboard shortcut in the tooltip. */
 @Composable
@@ -103,7 +93,7 @@ fun CenteredEmptyState(
 ) {
     val scroll = rememberScrollState()
     val room = LocalPageRoom.current
-    val fade = if (buttons > 0.dp) buttons + BUTTON_FADE else 0.dp
+    val fade = if (buttons > 0.dp) buttons + LONG_FADE else 0.dp
     Box(modifier.fillMaxSize()) {
         ScrollsClearOf(fade, room) {
             Layout(
@@ -118,7 +108,7 @@ fun CenteredEmptyState(
                 ),
                 modifier = Modifier.fillMaxSize().focusStaysClearOf(room, scroll).keyboardScroll(scroll, top = top + EMPTY_OUTLINE, bottom = buttons + EMPTY_OUTLINE)
                     // Without more to scroll to, only what is behind the buttons is covered.
-                    .fadesUnderButtons(MaterialTheme.colorScheme.surface, fade) { if (scroll.maxValue > 0) 1f else 0f }.verticalScroll(scroll),
+                    .fadesUnderButtons(MaterialTheme.colorScheme.surface, fade, LONG_FADE) { if (scroll.maxValue > 0) 1f else 0f }.verticalScroll(scroll),
             ) { (notices, centers, belows), constraints ->
                 // As tall as the page at least, which is the least height a scrolling area gives what is in it.
                 val page = constraints.minHeight

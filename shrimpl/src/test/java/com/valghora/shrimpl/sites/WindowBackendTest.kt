@@ -9,18 +9,23 @@ import android.os.Looper
 import com.valghora.shrimpl.BothStores
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
+import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.PageTimers
 import com.valghora.shrimpl.core.records.SiteColors
 import com.valghora.shrimpl.core.records.WebAppRecord
+import com.valghora.shrimpl.runtime.AdBlocker
 import com.valghora.shrimpl.runtime.AddressPermissions
 import com.valghora.shrimpl.runtime.AskedPermissions
 import com.valghora.shrimpl.runtime.BlockLists
 import com.valghora.shrimpl.runtime.SharedBySites
+import com.valghora.shrimpl.runtime.SiteSession
 import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.removeApp
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -132,6 +137,39 @@ class WindowBackendTest {
         host.take(at("https://elsewhere.example/"))
         assertTrue("another site has it", host.asksFirst(permission))
     }
+
+    /** T1.4: the second site gets the first one's rules without reading a list, which takes a slow device seconds, and a newer list is read. */
+    @Test
+    fun sitesWithTheSameListsReadThemOnce() {
+        val list = File(app.cacheDir, "lists/easylist.txt").apply { parentFile?.mkdirs() }
+        fun write(rules: String, changed: Long) {
+            list.writeText(rules)
+            assertTrue(list.setLastModified(changed))
+        }
+        val shared = SharedBySites(BlockLists(list.parentFile!!), PageTimers({}, {}), AskedPermissions(app.getSharedPreferences("asked", 0)))
+        fun hides(key: String): String {
+            val record = window.copy(windowKey = key, profile = window.profile.copy(adBlocking = AdBlocking.ADS))
+            val host = WindowHost(app, requireNotNull(record.siteAddress), record, shared)
+            val blocker = SiteSession(app, host.profile, host).adBlocker.also { open += it }
+            val built = CountDownLatch(1)
+            blocker.start()
+            shared.lists.run(built::countDown)
+            assertTrue(built.await(10, TimeUnit.SECONDS))
+            return requireNotNull(blocker.hidingScript)
+        }
+        write("/banner.js\n##.first\n", changed = 1_000)
+        assertTrue(".first" in hides("mail"))
+        // What only the garbage collector keeps is gone now.
+        System.gc()
+        // It looks like the same file, so only a site that reads it again sees the difference.
+        write("/banner.js\n##.other\n", changed = 1_000)
+        assertTrue("chat read the list again", ".first" in hides("chat"))
+        write("/banner.js\n##.newer\n", changed = 2_000)
+        assertTrue("a newer copy isn't read", ".newer" in hides("notes"))
+    }
+
+    /** The filters of sites that are open, as their windows keep them. */
+    private val open = mutableListOf<AdBlocker>()
 
     /**
      * T6.5: an installed app whose update has another address asks for what it was allowed. One from before this was kept, or that stays where it is, doesn't.

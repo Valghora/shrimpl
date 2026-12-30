@@ -60,6 +60,7 @@ import com.valghora.shrimpl.ui.form.CategorySettings
 import com.valghora.shrimpl.ui.form.Notes
 import com.valghora.shrimpl.ui.form.findSettings
 import com.valghora.shrimpl.ui.form.icon
+import com.valghora.shrimpl.ui.form.itemsTitle
 import com.valghora.shrimpl.ui.form.settings
 import com.valghora.shrimpl.ui.form.title
 import com.valghora.shrimpl.ui.theme.AppShapes
@@ -124,7 +125,7 @@ internal fun CategoriesPage(
         if (searching) {
             val context = LocalContext.current
             val found = findSettings(context, query, settings.opensAs::shows)
-            found.forEach { (group, options) -> key(group) { CategorySettings(group, settings, titled = true, options) } }
+            found.forEach { (group, options) -> key(group) { CategorySettings(group, settings, group.title, options) } }
             if (found.isEmpty()) Line(R.string.settings_search_empty, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         } else {
             SettingsGroup(Modifier.padding(top = 16.dp)) {
@@ -148,9 +149,9 @@ internal fun CategoryPage(
     FormPage(stringResource(group.title), onBack, onClose) {
         if (group == AppOptionGroup.GENERAL) {
             Notes(notes, messages, under = 4.dp, noteAction)
-            settings.OpensAsCards(Modifier.padding(top = 8.dp, bottom = 16.dp))
+            settings.OpensAsCards()
         }
-        CategorySettings(group, settings, titled = false)
+        CategorySettings(group, settings, group.itemsTitle)
         if (group.settings.isEmpty()) Line(R.string.section_empty)
     }
 }

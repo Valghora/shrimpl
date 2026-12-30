@@ -32,6 +32,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.records.AppBackup
@@ -524,6 +525,21 @@ class BackupPageTest {
         listOf(string(R.string.action_cancel), fromList(0)).forEach { compose.onNode(hasText(it) and hasClickAction()).assertDoesNotExist() }
         click(string(R.string.action_close))
         compose.waitUntil(TIMEOUT_MS) { !exists("Waits") }
+    }
+
+    /** Two plugins can have the same name, as the debug and the released APK Builder do: each unfolds by itself. */
+    @Test
+    fun pluginsOfOneNameUnfoldApart() {
+        app.container.backends.plug(emptyList(), mapOf("org.other" to Away("org.other", "Builder", Away.Why.NOT_ALLOWED)))
+        val held = AppBackup(
+            "held", rebuild = RebuildChanges(name = "Held", startUrl = "https://held.example/", internalDomains = listOf("held.example")),
+            backend = BackendRef("plugin", "org.other", "org.other", "bb"), pluginName = "Builder",
+        )
+        restoreFrom(SettingsBackup.write(listOf(waits, held)))
+        await(string(R.string.backup_needs_allow, "Builder"))
+        compose.onNode(category(R.string.backup_needs, 1) and hasText(string(R.string.backup_needs_install, "Builder"))).performClick()
+        await("Waits")
+        assertFalse("the other one opened as well", exists("Held"))
     }
 
     @Test

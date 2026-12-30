@@ -158,6 +158,21 @@ The Badge theme setting (R2.5) changes badges and status buttons, never notices 
 | Harmony | the standard's, each hue turned up to 15 degrees toward `primary` (Material's harmonize). The tone stays, so 7:1 does too |
 | Mono | `primaryContainer` with `onPrimaryContainer` for every status. The symbols tell them apart |
 
+### Action buttons
+
+- **Only My Apps has main buttons:** New app, Update all and Fix all are 56 tall, over a fade of 56 that is always there. Set by the owner.
+- **Save, Discard, Create, Continue and Cancel are action buttons,** 40 tall as in the sheets. They and their fade of 40 come with the first
+  change and go together, over about 0.45 s, at every size. Set by the owner.
+- **Sheets that fill their height** (Changelog, App icon, the list of apps to back up or restore) have the fade of 40 under buttons that are always
+  there.
+- **What is drawn while they fade,** such as their shadow and a message over them that comes down with them, is Derived.
+
+### General's sections
+
+- **Variant** is the title over the cards Native app and Web app, and **Identity** over Name, Address and Domains, in an app's General and on Create.
+  Variant has Material's "category" as its icon, Identity the person of General. With one way to open an app alone there is no Variant. Set by the owner.
+- A setting that search finds stands under General still, as the other categories' do under theirs (Derived).
+
 ### Rebuild
 
 - **Rebuild ready** (R2.2) is the state of an app with changes a restore left for its next build (R11.12): Success, like Update ready,
@@ -313,7 +328,8 @@ sees that the number is in a table, not that it is the right one in that place. 
 | `messageMargin` | 16 | `MESSAGE_MARGIN` in `common/MessageCard.kt`; `MARGIN_DP` in `runtime/MessageCard.kt` |
 | `touchTarget` | 48 | `TOUCH` in `ColorDialog.kt`; `TOUCH_TARGET_DP` in `ElementHider.kt` |
 | `mainButton` | 56 | `NEW_APP_BUTTON_HEIGHT` in `NewWebAppButton.kt` |
-| `buttonFade` | 56 | `BUTTON_FADE` in `Sheets.kt`; `FADE_DP` in `FadingScroll.kt` |
+| `mainButtonFade` | 56 | `LONG_FADE` in `Sheets.kt`; `FADE_DP` in `FadingScroll.kt` |
+| `buttonFade` | 40 | `BUTTON_FADE` in `Sheets.kt` |
 | `floatsFrom` | 320 | `FLOATING_MIN_HEIGHT` in `PageScaffold.kt` |
 | `buttonMargin` | 16 | `BUTTON_MARGIN` in `Sheets.kt`; `SHEET_BOTTOM_DP` in `AppOptionsPanel.kt` |
 | `field` | 56 | `FIELD_HEIGHT` in `AppTextField.kt`; `FIELD` in `ColorDialog.kt` |

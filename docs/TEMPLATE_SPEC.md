@@ -55,7 +55,7 @@ docs/SHRIMPL_SPEC.md. Profile fields are written `profile.field`.
     This is a barrier against ordinary requests, no guarantee. What still gets there: a redirect, since WebView shows the
     app only the first address; a public name that leads to a private address; WebSockets and WebRTC, which don't pass
     through the app.
-  - Sites with the same block lists share one filter, the largest thing a site keeps in memory.
+  - Sites with the same block lists read them once and share what they say, the largest thing a site keeps in memory.
   - Nothing in the library works on the whole process or on WebView's shared storage; the timers of all pages, which
     WebView has only for the process, are the app's (T8.3).
   *Outside code:* checked by `scripts/check_rules.sh` as well.
@@ -444,7 +444,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
        page. It shows once per window for each permission.
   - Android allows the app, not its site, which an update can change. The app keeps the host of the start page (`AddressPermissions`), and once it starts with another one
     it asks again for each of camera, microphone, location and notifications that it has, as an app with several sites does (T1.4): when the page wants it, and for notifications
-    when the window opens. Don't allow holds until the next build, as any choice in the app (T5.8). An app that never kept a host, as before this was built, keeps the one it has
+    when the window opens. Don't allow holds until the next build, as any choice in the app (T5.8), or until the user allows it after all: a page that
+    wants it again is turned down, and the message of step 3 says that it is off, with Allow in place of Settings, once per window for each
+    permission. The page has its answer by then, so the user selects the site's button again. An app that never kept a host, as before this was built, keeps the one it has
     now without a question. The local network isn't asked for again: once Android allows it, WebView opens such addresses without asking the app.
   - The app remembers which permissions it asked for, since Android can't tell "never asked" from
     "Don't allow" twice; a permission seen granted is forgotten, so a later revoke asks again.
