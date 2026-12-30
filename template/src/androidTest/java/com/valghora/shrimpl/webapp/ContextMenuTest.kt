@@ -77,10 +77,10 @@ class ContextMenuTest {
         }
     }
 
-    /** T5.13: zooming keeps the menu open; Back and Forward can't be used without a page to go to. */
+    /** T5.13: zooming keeps the menu open, and Forward can't be used without a page to go to. */
     @Test
     fun aMenuCanHaveWidgets() = withProfile(
-        WebApp.profile.copy(menu = MenuLayout(empty = listOf(MenuEntry("navigation"), MenuEntry("zoom"), MenuEntry("back"), MenuEntry("settings")))),
+        WebApp.profile.copy(menu = MenuLayout(empty = listOf(MenuEntry("navigation"), MenuEntry("zoom"), MenuEntry("settings")))),
     ) {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000)

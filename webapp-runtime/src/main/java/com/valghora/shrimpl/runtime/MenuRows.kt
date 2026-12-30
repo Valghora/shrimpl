@@ -96,7 +96,13 @@ internal fun groupTitle(context: Context, @StringRes name: Int): TextView = text
 }
 
 /** A row of the pages that arrange the menus (docs/DESIGN.md): any [icon], [name] over any [says], and what is added after them. */
-internal open class MenuPageRow(context: Context, @DrawableRes icon: Int?, name: String, says: String? = null, before: View? = null) : LinearLayout(context) {
+internal open class MenuPageRow @JvmOverloads constructor(
+    context: Context,
+    @DrawableRes icon: Int? = null,
+    name: String = "",
+    says: String? = null,
+    before: View? = null,
+) : LinearLayout(context) {
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
