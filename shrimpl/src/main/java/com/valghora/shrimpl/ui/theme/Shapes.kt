@@ -13,13 +13,10 @@ import androidx.compose.ui.unit.dp
  *
  * Invariant: every corner in Shrimpl's UI that isn't fully round comes from this file, directly or
  * through [MaterialShapes] for the Material components that read the theme (dialogs, sheets, chips,
- * tooltips, snackbars).
+ * tooltips).
  */
 object AppShapes {
-    /** Text fields. */
-    val Input: Shape = RoundedCornerShape(12.dp)
-
-    /** The website search field on Create, a pill like Material's search bars. */
+    /** Text fields, pills like Material's search bars. */
     val Search: Shape = CircleShape
 
     /** Buttons with a container (main actions, row buttons, the search button): fully round. */
@@ -51,6 +48,9 @@ object AppShapes {
 
     /** The two-pane cards: tighter than sheets and dialogs, so the desktop layout stays crisp. */
     val Pane: Shape = RoundedCornerShape(16.dp)
+
+    /** The areas a color is picked from. */
+    val Picker: Shape = RoundedCornerShape(16.dp)
 
     /** Bottom sheets and dialogs, set through [MaterialShapes]. */
     val Surface = RoundedCornerShape(28.dp)

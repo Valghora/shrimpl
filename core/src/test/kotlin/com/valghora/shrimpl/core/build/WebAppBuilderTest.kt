@@ -161,7 +161,12 @@ class WebAppBuilderTest {
         val apk = build(WebAppSpec(profile.copy(allowNotifications = false, enableMultiWindow = false), 1)).apk
         val info = ManifestPatcher.read(TemplateFixture.entry(apk, WebAppBuilder.Paths.MANIFEST))
         assertEquals(
-            listOf("android.permission.INTERNET", "com.valghora.shrimpl.app.example.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"),
+            listOf(
+                "android.permission.INTERNET",
+                // T4.2: in every app, since only the site's address decides whether it is needed.
+                "android.permission.ACCESS_LOCAL_NETWORK",
+                "com.valghora.shrimpl.app.example.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            ),
             info.permissions,
         )
         assertEquals(listOf("android.hardware.type.pc", "android.hardware.touchscreen"), info.features)

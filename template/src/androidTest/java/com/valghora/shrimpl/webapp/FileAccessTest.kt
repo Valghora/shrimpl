@@ -108,8 +108,8 @@ class FileAccessTest {
     }
 
     /**
-     * A MediaStore document has no `last_modified` column; asking for it threw on the bridge's IO thread
-     * and closed the whole web app (found on an emulator, 2026-11-08). It must just be read.
+     * A MediaStore document has no `last_modified` column, and asking for it throws, which on the bridge's IO
+     * thread closes the whole web app. It must just be read.
      */
     @Test
     fun openReadsTheChosenFile() = withPage { page ->

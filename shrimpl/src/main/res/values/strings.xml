@@ -6,7 +6,9 @@
     <string name="action_add">Add</string>
     <string name="action_back">Back</string>
     <string name="action_back_up_now">Back up now</string>
+    <string name="action_allow">Allow</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_disallow">Disallow</string>
     <string name="action_close">Close</string>
     <string name="action_continue">Continue</string>
     <string name="action_create">Create</string>
@@ -22,7 +24,7 @@
     <string name="about_select_for_changelog">Select for changelog</string>
     <string name="action_edit">Edit</string>
     <string name="action_export_key">Export…</string>
-    <string name="action_later">Later</string>
+    <string name="action_not_now">Not now</string>
     <string name="action_more">More options</string>
     <string name="action_new_web_app">New app</string>
     <string name="action_open">Open</string>
@@ -34,9 +36,12 @@
     <string name="action_remove">Remove</string>
     <string name="action_remove_domain">Remove %1$s</string>
     <string name="action_replace_key">Replace key</string>
+    <string name="action_discard">Discard</string>
+    <string name="action_undo">Undo</string>
     <string name="action_restore_key">Import…</string>
     <string name="action_save">Save</string>
     <string name="action_search">Search</string>
+    <string name="action_clear">Clear</string>
     <string name="action_try_again">Try again</string>
     <string name="action_uninstall">Uninstall</string>
     <string name="action_update">Update</string>
@@ -54,10 +59,11 @@
     <!-- Configuration page -->
     <string name="create_title">Create app</string>
     <string name="create_url_intro">Enter a website and sit tight while Shrimpl determines default settings for your app.</string>
-    <string name="create_fix_fields">Fix the highlighted fields first</string>
+    <string name="fix_settings_first">Fix the highlighted settings first</string>
     <string name="search_invalid_url">Enter a valid web address</string>
     <string name="search_running">Searching…</string>
     <string name="search_failed">Search failed</string>
+    <string name="create_unsearched">The search didn\'t finish, so check these settings before building</string>
     <string name="search_not_found">The site could not be found</string>
     <string name="search_denied">The site denied the request</string>
     <string name="search_unavailable">The site is unavailable</string>
@@ -65,6 +71,8 @@
     <string name="search_offline">No internet connection</string>
     <string name="search_timeout">The site took too long to respond</string>
     <string name="search_certificate">The site\'s certificate is invalid</string>
+    <string name="search_certificate_private">Android can\'t confirm this site\'s certificate. You can still continue, and the app will ask when it opens the site.</string>
+    <string name="search_local_network">This site is on your local network. Allow nearby devices for Shrimpl in Android\'s settings to search it.</string>
     <string name="search_not_loaded">The site couldn\'t be loaded</string>
     <string name="discovery_fetching">Loading the site</string>
     <string name="discovery_manifest">Consulting the manifest</string>
@@ -72,8 +80,10 @@
     <string name="discovery_icon">Searching for icon</string>
 
     <!-- Edit page -->
+    <string name="edit_not_saved">The settings couldn\'t be saved</string>
+    <string name="edit_discarded">Changes discarded</string>
     <string name="edit_missing">This app is no longer in Shrimpl</string>
-    <string name="edit_other_key">This app was signed with a different key. Saving or fixing it uninstalls it, then rebuilds it with your current key. Its settings are kept, but not its site data.</string>
+    <string name="edit_other_key">This app was signed with a different key. Saving or fixing it uninstalls and rebuilds it, keeping its settings but not its site data.</string>
     <string name="edit_not_installed">This app isn\'t installed. Reinstall it from the menu, or remove it.</string>
     <string name="rebuild_title">Rebuild %1$s?</string>
     <string name="rebuild_text">Some of these changes only take effect once %1$s is rebuilt. Shrimpl builds it again and updates it; the app\'s data stays.</string>
@@ -82,19 +92,27 @@
     <string name="uninstall_keep">Keep in app list</string>
 
     <!-- Form -->
-    <string name="section_identity">Identity</string>
+    <string name="section_general">General</string>
+    <string name="section_page">Page</string>
+    <string name="section_blocking">Blocking</string>
+    <string name="section_menu">Menu</string>
+    <string name="section_empty">There are no settings here yet</string>
+    <string name="settings_search_empty">No settings found</string>
     <string name="section_icon">Icon</string>
     <string name="section_permissions">Permissions</string>
-    <string name="section_appearance">Appearance</string>
     <string name="field_name">Name</string>
     <string name="field_website">Website</string>
     <string name="field_start_url">Address</string>
     <string name="field_domains">Domains</string>
     <string name="field_add_domain">Add a domain</string>
     <string name="field_microphone">Microphone</string>
+    <string name="field_microphone_detail">Lets the site ask to use the microphone</string>
     <string name="field_camera">Camera</string>
+    <string name="field_camera_detail">Lets the site ask to use the camera</string>
     <string name="field_notifications">Notifications</string>
+    <string name="field_notifications_detail">Lets the site send notifications</string>
     <string name="field_location">Location</string>
+    <string name="field_location_detail">Lets the site ask where you are</string>
     <string name="field_header_color">Header color</string>
     <string name="header_system">System</string>
     <string name="header_dynamic">Dynamic</string>
@@ -110,16 +128,11 @@
     <string name="ua_mobile">Mobile</string>
     <string name="ua_desktop_detail">Asks for the site\'s desktop layout</string>
     <string name="ua_mobile_detail">Asks for the site\'s mobile layout</string>
-    <string name="context_menu_shrimpl">Shrimpl</string>
-    <string name="context_menu_site">Site</string>
-    <string name="context_menu_shrimpl_detail">Shows Shrimpl\'s menu on links and images, to copy, open or save them.</string>
-    <string name="context_menu_site_detail">Shows the site\'s own menu on right-click and long-press.</string>
     <string name="field_stay_connected">Stay connected</string>
     <string name="field_pause_screen_off">Pause when the screen is off</string>
     <string name="field_pause_power_save">Pause in battery saver</string>
     <string name="field_multi_window">Allow multiple windows</string>
     <string name="field_multi_window_detail">Lets the app open in more than one window</string>
-    <string name="field_context_menu">Context menu</string>
     <string name="field_ad_blocking">Ad blocking</string>
     <string name="ad_blocking_off">Off</string>
     <string name="ad_blocking_standard">Standard</string>
@@ -145,10 +158,12 @@
     <!-- Build sheet -->
     <string name="build_title_creating">Creating an app for %1$s…</string>
     <string name="build_title_updating_one">Updating %1$s…</string>
-    <string name="other_key_notice">Shrimpl found one or more apps that were created using a signing key that differs from your current certificate.\n\nIf you have a certificate backup, import it via Settings. If you don\'t, select \'Fix\' to uninstall and rebuild your app. Your app\'s settings will be preserved, but not its site data.</string>
+    <string name="other_key_notice">Shrimpl found one or more apps that were created using a signing key that differs from your current one.\n\nIf you have a backup of that key, import it via Settings. If you don\'t, select \'Fix\' to uninstall and rebuild your app. Your app\'s settings will be preserved, but not its site data.</string>
     <string name="build_title_reinstalling_one">Reinstalling %1$s…</string>
-    <string name="build_title_reinstalling">Reinstalling %1$s (%2$d of %3$d)…</string>
-    <string name="build_title_done">%1$s is installed</string>
+    <!-- One app's build is done; the app shows under it. -->
+    <string name="build_title_installed">App installed</string>
+    <string name="build_title_updated">App updated</string>
+    <string name="build_title_fixed">App fixed</string>
     <string name="action_update_all">Update all</string>
     <plurals name="update_all_title">
         <item quantity="one">Update %1$d app?</item>
@@ -162,24 +177,39 @@
     <string name="recovered_text">Shrimpl found %1$s on this device after Shrimpl was reinstalled, but can\'t tell that Shrimpl made it, since any app can take its place. Rebuild it only if you know this app.</string>
     <string name="recovered_text_many">Shrimpl found these apps on this device after Shrimpl was reinstalled, but can\'t tell that Shrimpl made them, since any app can take their place: %1$s. Rebuild them only if you know these apps.</string>
     <string name="update_all_text">Android will ask you for permission to perform each update. To update your apps without prompts, switch your installation method to Shizuku or Root via Settings.</string>
-    <string name="build_title_updating">Updating %1$s (%2$d of %3$d)…</string>
-    <plurals name="batch_fixed">
-        <item quantity="one">%1$d app fixed</item>
-        <item quantity="other">%1$d apps fixed</item>
-    </plurals>
-    <plurals name="batch_updated">
-        <item quantity="one">%1$d app updated</item>
-        <item quantity="other">%1$d apps updated</item>
-    </plurals>
-    <string name="batch_failed">Couldn\'t update</string>
-    <string name="batch_failed_item">%1$s: %2$s</string>
+    <!-- Update all and Fix all: the title while they run, then once they end, with every app under it. -->
+    <string name="batch_updating">Updating apps…</string>
+    <string name="batch_updated">All apps updated</string>
+    <string name="batch_updated_some">Some apps updated</string>
+    <string name="batch_updated_none">No apps updated</string>
+    <string name="batch_fixing">Fixing apps…</string>
+    <string name="batch_fixed">All apps fixed</string>
+    <string name="batch_fixed_some">Some apps fixed</string>
+    <string name="batch_fixed_none">No apps fixed</string>
+    <!-- What became of each app of an Update all or Fix all; one that is being built shows its stage. -->
+    <string name="batch_app_waiting">Waiting</string>
+    <string name="batch_app_updated">Updated</string>
+    <string name="batch_app_fixed">Fixed</string>
+    <string name="batch_app_cancelled">Cancelled</string>
+    <string name="batch_app_update_failed">Update failed</string>
+    <string name="batch_app_fix_failed">Fix failed</string>
+    <string name="batch_app_uninstalled">Uninstalled, not rebuilt</string>
     <string name="build_title_failed">Something went wrong</string>
+    <!-- Fix (R11.7) was cancelled once the app was uninstalled; build_uninstalled says the rest. -->
+    <string name="build_title_not_fixed">App not fixed</string>
     <string name="build_title_other_key">Can\'t update this app</string>
-    <string name="build_other_key_detail">This app was created by a different Shrimpl install, with a signing key that differs from your current certificate, so Android won\'t update it.\n\nIf you have a backup of that certificate, import it in Settings and try again. If you don\'t, select Fix to uninstall and rebuild the app. Your app\'s settings will be preserved, but not its site data.</string>
-    <string name="build_other_key_detail_no_fix">This app was created by a different Shrimpl install, with a signing key that differs from your current certificate, so Android won\'t update it.\n\nIf you have a backup of that certificate, import it in Settings and try again. If you don\'t, uninstall the app and create it again.</string>
+    <string name="build_other_key_detail">This app was created by a different Shrimpl install, with a signing key that differs from your current one, so Android won\'t update it.\n\nIf you have a backup of that key, import it in Settings and try again. If you don\'t, select Fix to uninstall and rebuild the app. Your app\'s settings will be preserved, but not its site data.</string>
+    <string name="build_other_key_detail_no_fix">This app was created by a different Shrimpl install, with a signing key that differs from your current one, so Android won\'t update it.\n\nIf you have a backup of that key, import it in Settings and try again. If you don\'t, uninstall the app and create it again.</string>
     <string name="build_title_permission">Allow Shrimpl to install apps</string>
     <string name="build_permission_detail">Android asks once: turn on \"Allow from this source\" for Shrimpl, then come back.</string>
     <string name="build_method_unavailable">The chosen install method stopped working. The system installer can install this one.</string>
+    <string name="batch_method_unavailable">The chosen install method stopped working. The system installer can install these.</string>
+    <string name="build_uninstalled">The app is uninstalled. Try again to install it.</string>
+    <!-- The rebuild page a web app opens from its Settings (R11.11); %1$s is the app. Its first step waits for the user. -->
+    <string name="stage_confirmation">Confirmation</string>
+    <string name="rebuild_page_text">Save your work in %1$s. It closes for the rebuild and opens again when the rebuild is done.</string>
+    <string name="rebuild_page_failed">%1$s keeps its earlier version, and your changes are still waiting in its Settings</string>
+    <string name="rebuild_page_outdated">These changes no longer fit %1$s\'s settings</string>
     <string name="stage_uninstalling">Uninstalling</string>
     <string name="action_fix">Fix</string>
     <string name="action_fix_all">Fix all</string>
@@ -190,6 +220,71 @@
     <string name="stage_verifying">Checking</string>
     <string name="stage_installing">Installing</string>
     <string name="step_waiting_for_you">Waiting for you</string>
+    <string name="step_cancelling">Cancelling</string>
+
+    <!-- Backing up and restoring settings (R11.12) -->
+    <string name="backup_or_restore">Backup or restore</string>
+    <string name="backup_this_app">This app</string>
+    <string name="backup_multiple_apps">Multiple apps</string>
+    <string name="backup_apps">Apps</string>
+    <string name="backup_shrimpl">Shrimpl</string>
+    <string name="backup_title">Backup</string>
+    <string name="backup_restore_title">Restore</string>
+    <string name="backup_select_all">Select all</string>
+    <!-- %1$d is how many apps are selected. -->
+    <string name="backup_save_count">Backup (%1$d)</string>
+    <string name="backup_next">Next (%1$d)</string>
+    <string name="backup_restore_named">Restore %1$s</string>
+    <plurals name="backup_restore_count">
+        <item quantity="one">Restore %1$d app</item>
+        <item quantity="other">Restore %1$d apps</item>
+    </plurals>
+    <string name="backup_import">Import</string>
+    <string name="backup_import_detail">If needed, rebuild later in each app\'s Settings</string>
+    <string name="backup_rebuild_detail">Apps will automatically be rebuilt if needed</string>
+    <string name="backup_import_detail_one">If needed, rebuild later in the app\'s Settings</string>
+    <string name="backup_rebuild_detail_one">App will automatically be rebuilt if needed</string>
+    <plurals name="backup_rebuild_count">
+        <item quantity="one">Rebuild %1$d app?</item>
+        <item quantity="other">Rebuild %1$d apps?</item>
+    </plurals>
+    <plurals name="backup_rebuild_text">
+        <item quantity="one">The app closes while it is rebuilt. Save your work in it first.</item>
+        <item quantity="other">Open apps close while they are rebuilt. Save your work in them first.</item>
+    </plurals>
+    <plurals name="backup_rebuild_asks">
+        <item quantity="one">Android asks you to allow the update.</item>
+        <item quantity="other">Android asks you to allow each update.</item>
+    </plurals>
+    <plurals name="backup_needs_fix">
+        <item quantity="one">%1$d app needs Fix first, so its changes wait.</item>
+        <item quantity="other">%1$d apps need Fix first, so their changes wait.</item>
+    </plurals>
+    <string name="backup_none_in_file">No app in this file is installed</string>
+    <string name="backup_none_installed">None of your apps are installed</string>
+    <plurals name="backup_saved">
+        <item quantity="one">Settings of %1$d app backed up</item>
+        <item quantity="other">Settings of %1$d apps backed up</item>
+    </plurals>
+    <plurals name="backup_restored">
+        <item quantity="one">Settings of %1$d app restored</item>
+        <item quantity="other">Settings of %1$d apps restored</item>
+    </plurals>
+    <!-- After backup_restored, whose apps these are of. -->
+    <plurals name="backup_restored_fix">
+        <item quantity="one">%1$d needs Fix first.</item>
+        <item quantity="other">%1$d need Fix first.</item>
+    </plurals>
+    <string name="backup_restore_stopped">Settings restored for %1$d of %2$d. Storage may be full.</string>
+    <string name="backup_shrimpl_saved">Shrimpl settings backed up</string>
+    <string name="backup_shrimpl_restored">Shrimpl settings restored</string>
+    <string name="backup_not_saved">The backup couldn\'t be saved</string>
+    <string name="backup_other_app">This app isn\'t in this file</string>
+    <string name="backup_no_apps">No app settings in this file</string>
+    <string name="backup_no_shrimpl">No Shrimpl settings in this file</string>
+    <string name="backup_unreadable">This file can\'t be read</string>
+    <string name="backup_not_a_backup">This file isn\'t a settings backup</string>
+    <string name="backup_too_new">Update Shrimpl to use this file</string>
 
     <!-- Backup prompt -->
     <string name="backup_prompt_title">Back up your signing key</string>
@@ -204,14 +299,21 @@
     <string name="install_root">Root</string>
     <string name="settings_signing">Signing</string>
     <string name="signing_none">Add a site to generate your signing key, or import an existing one.</string>
-    <string name="export_title">Certificate password</string>
-    <string name="export_text">Protect your certificate with a password. You\'ll need this password if you want to restore the certificate later.</string>
+    <string name="export_title">Signing key password</string>
+    <string name="export_text">Protect your signing key with a password. You\'ll need this password if you want to restore the key later.</string>
     <plurals name="password_min">
         <item quantity="one">At least %1$d character</item>
         <item quantity="other">At least %1$d characters</item>
     </plurals>
-    <string name="restore_title">Import certificate</string>
-    <string name="restore_text">Enter the certificate\'s password</string>
+    <string name="restore_title">Import signing key</string>
+    <string name="restore_text">Enter the signing key\'s password</string>
+    <string name="signing_saved">Signing key saved</string>
+    <string name="signing_restored">Signing key restored</string>
+    <string name="signing_replaced">Signing key restored. Select Fix for apps signed with the old one.</string>
+    <string name="signing_same">This backup holds the signing key already in use</string>
+    <string name="signing_not_saved">The signing key couldn\'t be saved</string>
+    <string name="signing_unreadable">The signing key can\'t be read</string>
+    <string name="signing_not_opened">The password is wrong or this file isn\'t a signing key backup</string>
     <string name="restore_replace_title">Replace the signing key?</string>
     <string name="restore_replace_text">Your apps were signed with the current key. After replacing it they can\'t be updated until they are uninstalled and created again.</string>
     <string name="theme_system">System</string>
@@ -230,7 +332,7 @@
     <string name="section_window">Window</string>
     <string name="window_size">%1$s × %2$s dp</string>
     <string name="field_hex">Hex</string>
-    <string name="field_domains_detail">Links to these domains and their subdomains open in the app; others open in the browser. Select a domain to remove it.</string>
+    <string name="field_domains_detail">Links to these domains and their subdomains open in the app; others open in the browser.</string>
     <string name="action_ok">Okay</string>
     <string name="install_method">Method</string>
     <string name="install_shevery_detail">Installs silently through Shizuku/Shevery</string>
@@ -271,16 +373,17 @@
     <string name="badge_theme_shrimpl">Shrimpl</string>
     <string name="badge_theme_harmony">Harmony</string>
     <string name="badge_theme_mono">Mono</string>
-    <string name="badge_theme_shrimpl_detail">Each status keeps its own pastel color</string>
+    <string name="badge_theme_shrimpl_detail">Each status keeps its own color</string>
     <string name="badge_theme_harmony_detail">Status colors are tinted toward your wallpaper\'s colors</string>
     <string name="badge_theme_mono_detail">Every status uses your wallpaper\'s main color</string>
     <string name="settings_appearance">Appearance</string>
-    <string name="signing_certificate">Certificate</string>
+    <string name="signing_key">Signing key</string>
     <string name="action_retry">Retry</string>
     <string name="action_dismiss">Dismiss</string>
     <string name="notice_info">Information</string>
     <string name="notice_caution">Caution</string>
-    <string name="notice_error">Error</string>
+    <!-- What screen readers hear of an error message (R1.7), whose icon alone says it is one; %1$s is its text. -->
+    <string name="message_error_spoken">Error: %1$s</string>
     <string name="field_pause_power_save_detail">Pauses the site while battery saver is on. Saves battery, but notifications don\'t arrive until you open the app again.</string>
     <!-- Hidden elements (SHRIMPL_SPEC R3.3): what the app hides with Hide element (TEMPLATE_SPEC T5.10). -->
     <string name="field_hidden_elements">Hidden elements</string>
@@ -294,8 +397,7 @@
     <!-- Show again as a screen reader hears it; %1$s is the element's label. -->
     <string name="hidden_elements_show_again_named">Show again: %1$s</string>
     <string name="hidden_elements_show_all">Show all again</string>
-    <string name="hidden_elements_show_all_title">Show every hidden element again?</string>
-    <string name="hidden_elements_show_all_confirm">Show all</string>
+    <string name="hidden_elements_shown">Every hidden element shows again</string>
     <string name="request_root">Request Root</string>
     <string name="request_shevery">Request Shizuku</string>
     <string name="request_root_failed">Failed to acquire root</string>
@@ -303,7 +405,8 @@
     <string name="access_success">Success</string>
     <string name="action_request_access">Request</string>
     <string name="request_shevery_detail">Asks Shizuku for access</string>
-    <string name="action_copy_certificate">Copy certificate fingerprint</string>
+    <string name="action_copy_fingerprint">Copy signing key fingerprint</string>
+    <string name="tooltip_save">Save (Ctrl+S)</string>
     <string name="tooltip_settings">Settings (Ctrl+,)</string>
     <string name="click_action">Default select action</string>
     <string name="click_action_open_detail">Opens the app</string>
@@ -324,7 +427,9 @@
     <string name="icon_choose_from">Choose an icon from</string>
     <string name="icon_source_photos">Photos</string>
     <string name="icon_source_files">Files</string>
-    <string name="icon_unreadable">This image can\'t be used as an icon</string>
+    <string name="no_file_picker">No app can pick files</string>
+    <string name="icon_pack_missing">This icon pack isn\'t installed</string>
+    <string name="icon_unreadable">This image can\'t be read</string>
     <string name="tooltip_new_web_app">New app (Ctrl+N)</string>
     <!-- What TalkBack says about a step of building an app or searching a site. -->
     <string name="step_done">Done</string>
@@ -365,10 +470,22 @@
     <string name="status_fix_required">Fix required</string>
     <string name="status_update_ready">Update ready</string>
     <!-- The Google sign-in notice on the Create app page (R3.3); two sentences, so it ends with a period. -->
-    <string name="google_sign_in_notice">Google doesn\'t allow signing in from apps like this one. To use your Google account, open the site in Chrome and install it from Chrome\'s menu.</string>
-    <string name="google_sign_in_notice_browser">Google doesn\'t allow signing in from apps like this one. To use your Google account, open the site in your browser and install it from the browser\'s menu.</string>
+    <string name="google_sign_in_notice">Google blocks signing in from web apps. To use your account, install the site from Chrome\'s menu.</string>
+    <string name="google_sign_in_notice_browser">Google blocks signing in from web apps. To use your account, install the site from the browser\'s menu.</string>
     <string name="no_browser">No browser can open the site</string>
     <!-- Shrimpl updates (docs/SHRIMPL_SPEC.md R14). -->
+    <string name="pre_releases">Pre-release builds</string>
+    <string name="pre_releases_on">Include pre-release builds in update checks</string>
+    <string name="pre_releases_off">Exclude pre-release builds in update checks</string>
+    <!-- Asked before the first check, download or automatic check, until it is answered (R14.9). -->
+    <string name="update_allow_title">Allow updates from GitHub?</string>
+    <string name="update_allow_text">This self-updater retrieves new builds directly from GitHub. If you installed Shrimpl from another store like F-Droid, allowing this bypasses its checks.</string>
+    <string name="update_allowed">Updates from GitHub allowed</string>
+    <string name="update_disallowed">Updates from GitHub disallowed</string>
+    <!-- In place of the update settings while updates are disallowed (R14.9). -->
+    <string name="update_channel_title">Update channel</string>
+    <string name="update_channel_refused">You\'ve opted out of updates from GitHub. Select the button to restore them.</string>
+    <string name="action_restore_updates">Restore</string>
     <string name="update_check">Update check frequency</string>
     <string name="update_frequency_disabled">Disabled</string>
     <string name="update_frequency_hour">1 hour</string>
@@ -392,5 +509,5 @@
     <string name="update_checking">Checking…</string>
     <string name="update_downloading">Downloading…</string>
     <string name="update_installing">Installing…</string>
-    <string name="update_notice">Shrimpl %1$s is available on GitHub. Update to get the latest fixes and features.</string>
+    <string name="update_notice">Shrimpl %1$s is available on GitHub</string>
 </resources>

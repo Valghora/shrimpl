@@ -40,6 +40,8 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Asked for only when the site itself is on the local network (T6.24), so every app declares it. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Stay connected (T8.5); the builder keeps them only when it is on, and the microphone and
          camera types only with those permissions. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

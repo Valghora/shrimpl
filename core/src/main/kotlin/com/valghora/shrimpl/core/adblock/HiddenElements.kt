@@ -7,7 +7,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * A part of the site the user hid (docs/TEMPLATE_SPEC.md T5.10): the CSS [selector] the page built for
- * it, and the [label] the Hidden elements page (T5.11) lists it by.
+ * it, and the [label] App options (T5.11) lists it by.
  */
 @Serializable
 data class HiddenElement(val selector: String, val label: String)

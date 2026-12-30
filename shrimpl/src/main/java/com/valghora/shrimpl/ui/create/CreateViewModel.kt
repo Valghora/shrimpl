@@ -4,11 +4,13 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
+import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.discovery.Discovered
 import com.valghora.shrimpl.discovery.SearchFailure
 import com.valghora.shrimpl.discovery.SiteDiscovery
 import com.valghora.shrimpl.ui.common.BuildController
+import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.core.MinDuration
 import com.valghora.shrimpl.core.records.SiteColors
@@ -19,6 +21,7 @@ import com.valghora.shrimpl.core.profile.AppIds
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.IconRecord
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,6 +66,13 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
     var notes: List<Notice> = emptyList()
         private set
 
+    /** The settings were made without a search that finished, so nothing on the page has been checked against the website. */
+    var unsearched = false
+        private set
+
+    /** What went wrong, shown over the page (R1.7). */
+    val messages = MessageState()
+
     /** After the first web app (R5.3), ask once to back up the signing key. */
     private val _showBackupPrompt = MutableStateFlow(false)
     val showBackupPrompt: StateFlow<Boolean> = _showBackupPrompt.asStateFlow()
@@ -77,6 +87,12 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     private var discovery: Job? = null
+
+    /** A search waits for the user's answer to Android's local network permission (R9.4), which the page then asks for. */
+    private val _askForLocalNetwork = MutableStateFlow(false)
+    val askForLocalNetwork: StateFlow<Boolean> = _askForLocalNetwork.asStateFlow()
+
+    private var localNetworkAnswer: CompletableDeferred<Boolean>? = null
 
     /** Updates the address as typed; a failed search starts over, since its error no longer applies. */
     fun setUrl(value: String) {
@@ -100,7 +116,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         discovery = viewModelScope.launch {
             var stage = SiteDiscovery.Stage.FETCHING_PAGE
             try {
-                val found = container.discovery.discover(_url.value) {
+                val found = container.discovery.discover(_url.value, ::localNetworkAllowed) {
                     stage = it
                     delay(pacer.remaining())
                     pacer.shown()
@@ -116,6 +132,26 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
                 _step.value = Step.Failed(stage, e.message.orEmpty())
             }
         }
+    }
+
+    private suspend fun localNetworkAllowed(): Boolean {
+        val answer = CompletableDeferred<Boolean>()
+        localNetworkAnswer = answer
+        _askForLocalNetwork.value = true
+        try {
+            return answer.await()
+        } finally {
+            _askForLocalNetwork.value = false
+        }
+    }
+
+    /** Android's question is on its way, so a page that is made again doesn't ask a second time. */
+    fun localNetworkAsked() {
+        _askForLocalNetwork.value = false
+    }
+
+    fun localNetworkAnswered(allowed: Boolean) {
+        localNetworkAnswer?.complete(allowed)
     }
 
     /** Stops the search and goes back to the address. */
@@ -146,7 +182,8 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
                 iconBackground = brand?.color ?: Discovery.DEFAULT_BRAND,
             )
             hints = emptyMap()
-            notes = listOf(Notice(Notice.Kind.CAUTION, "Discovery didn't finish, so some of these settings are defaults. Verify their accuracy before building."))
+            notes = emptyList()
+            unsearched = true
             val brandIcon = brand?.let { IconRecord.glyph(it.svg, "simple-icons '${it.slug}'") }
             _draft.value = WebAppDraft.create(
                 ProfileForm.from(profile.forNewApp(), container.largeOrPc), brandIcon, website = null,
@@ -161,6 +198,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         val profile = found.toProfile().copy(appId = AppIds.unique(found.name.value, container.store.takenIds()))
         hints = found.hints()
         notes = found.notes.map(Notice::of)
+        unsearched = false
         // R10.1: the brand glyph (when found) and the site's own icon (else a letter) are both offered.
         _draft.value = WebAppDraft.create(
             ProfileForm.from(profile.forNewApp(), container.largeOrPc), WebAppDraft.brandOf(found.icon), discovered.websiteIcon,
@@ -185,7 +223,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
     fun create(): Boolean {
         val draft = _draft.value ?: return false
         val profile = draft.form.result().profile ?: return false
-        build.start(BuildRequest(profile, draft.icons, draft.newImages, existing = null, siteColors = draft.siteColors))
+        build.start(BuildOrder.create(BuildRequest(profile, draft.icons, draft.newImages, existing = null, siteColors = draft.siteColors)))
         return true
     }
 

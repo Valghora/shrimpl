@@ -1,11 +1,7 @@
 package com.valghora.shrimpl.webapp
 
-import android.content.Context
 import android.content.res.Configuration
-import android.os.SystemClock
 import android.view.ContextThemeWrapper
-import android.view.KeyEvent
-import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -15,9 +11,9 @@ import androidx.test.uiautomator.Until
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.valghora.shrimpl.core.DarkMode
+import com.valghora.shrimpl.core.records.LiveChanges
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,7 +32,7 @@ class DarkModeTest {
     @Before
     @After
     fun forgetThePanelsChoice() {
-        context.getSharedPreferences("${WebApp.profile.appId}_session", Context.MODE_PRIVATE).edit { remove("dark_mode") }
+        SessionPrefs(context).liveChoices = LiveChanges()
     }
 
     private fun withDarkMode(mode: DarkMode, body: String = "", check: (PageDriver) -> Unit) =
@@ -74,17 +70,6 @@ class DarkModeTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(instrumentation)
 
-    /** Runs [body] with the device's theme [dark], then puts the emulator's back. */
-    private fun withDeviceTheme(dark: Boolean, body: () -> Unit) {
-        val before = device.executeShellCommand("cmd uimode night").trim().substringAfterLast(' ')
-        device.executeShellCommand("cmd uimode night ${if (dark) "yes" else "no"}")
-        try {
-            body()
-        } finally {
-            device.executeShellCommand("cmd uimode night ${before.takeIf { it in setOf("yes", "no", "auto") } ?: "no"}")
-        }
-    }
-
     /** [attr] in the device's theme ([dark]) with the wallpaper's colors: what the app's own screens show. */
     private fun deviceColor(dark: Boolean, attr: Int): Int {
         val night = if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
@@ -104,11 +89,7 @@ class DarkModeTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 val page = PageDriver(scenario).also { it.loadTestPage() }
-                awaitUntil("the app to take the device's theme", 10_000) {
-                    var night = !dark
-                    scenario.onActivity { night = it.resources.configuration.isNightModeActive }
-                    night == dark
-                }
+                awaitDeviceTheme(scenario, dark)
                 val surface = com.google.android.material.R.attr.colorSurfaceContainerHigh
                 var app = 0
                 scenario.onActivity { app = MaterialColors.getColor(it, surface, 0) }
@@ -132,20 +113,9 @@ class DarkModeTest {
                 answerPermissionPrompt("^allow$", 5_000)
                 val page = PageDriver(scenario).also { it.loadTestPage() }
                 assertEquals("false", page.js("matchMedia('(prefers-color-scheme: dark)').matches"))
-                awaitUntil("the app's window to have focus", 10_000) {
-                    var focused = false
-                    scenario.onActivity { focused = it.hasWindowFocus() }
-                    focused
-                }
-                val now = SystemClock.uptimeMillis()
-                val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
-                instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COMMA, 0, meta))
-                instrumentation.sendKeySync(KeyEvent(now, now + 50, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_COMMA, 0, meta))
-                // The panel slides up as it opens: tap the switch row once it has settled, or the tap lands
-                // where the row was a moment before (found in CI, 2026-12-17).
-                assertTrue("Ctrl+, didn't open the panel", awaitText(context.getString(R.string.app_options)))
-                device.waitForIdle()
-                val row = By.desc(context.getString(R.string.option_dark_mode)).checkable(true)
+                openAppOptions(scenario)
+                openAppOptionsCategory(R.string.option_section_page)
+                val row = By.descStartsWith("${context.getString(R.string.option_dark_mode)}, ").checkable(true)
                 requireNotNull(device.wait(Until.findObject(row), 10_000)) { "the Dark mode switch isn't on screen" }.click()
                 try {
                     page.awaitJs("matchMedia('(prefers-color-scheme: dark)').matches", "the page to hear the dark theme")

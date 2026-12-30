@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
@@ -19,9 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,11 +37,15 @@ import com.valghora.shrimpl.ui.common.PaneCard
 import com.valghora.shrimpl.ui.common.PaneSide
 import com.valghora.shrimpl.ui.common.PitchText
 import com.valghora.shrimpl.ui.common.paneBackground
+import com.valghora.shrimpl.ui.common.paneDirective
+import com.valghora.shrimpl.ui.common.windowWidth
 import com.valghora.shrimpl.ui.create.CreateScreen
+import com.valghora.shrimpl.ui.edit.EditRequest
 import com.valghora.shrimpl.ui.edit.EditScreen
 import com.valghora.shrimpl.ui.home.HomeScreen
 import com.valghora.shrimpl.ui.settings.SettingsScreen
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.serialization.Serializable
 
 // Destinations (docs/SHRIMPL_SPEC.md R2). The back stack is saved, so the open screen survives
@@ -57,9 +57,9 @@ data object HomeKey : NavKey
 
 // Edit, Create and Settings are detail panes: beside the list on wide windows, full screen otherwise.
 
-/** A web app's settings. */
+/** A web app's settings, their categories first, or where the app asked for them ([request], R11.11). */
 @Serializable
-data class EditKey(val appId: String) : NavKey
+data class EditKey(val appId: String, val request: EditRequest? = null) : NavKey
 
 /** The configuration page for a new web app. */
 @Serializable
@@ -69,33 +69,24 @@ data object CreateKey : NavKey
 @Serializable
 data object SettingsKey : NavKey
 
-/** App-wide keyboard shortcuts (R1.1, Tier 2 Keyboard_Shortcuts). */
-enum class AppShortcut { NEW_WEB_APP, SETTINGS }
-
 /**
- * Navigation 3 with Material's list-detail scene strategy (adaptive skill step 4): "My Web Apps" is
+ * Navigation 3 with Material's list-detail scene strategy (adaptive skill step 4): "My Apps" is
  * the list pane, and a web app's settings, a new web app or Shrimpl's settings the detail pane, side
  * by side when the window has room and one at a time otherwise. Each entry gets its own saved state
- * and ViewModels.
+ * and ViewModels. [pages]: what keyboard shortcuts (R1.1, Tier 2 Keyboard_Shortcuts), notifications and
+ * web apps open. [onBackup]: a page asks for the backup page (R11.12), of the app whose page it is, if any.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun ShrimplNavigation(shortcuts: Flow<AppShortcut>, sharingScreen: Boolean = false) {
+fun ShrimplNavigation(pages: Flow<NavKey>, onBackup: (appId: String?) -> Unit) {
     val backStack = rememberNavBackStack(HomeKey)
     // R1.1: the list pane is Material's 412 dp, three tiles across as on a phone, and the detail takes
     // the rest; an Extra-large window (a Googlebook's full screen) widens it to four tiles of the same
-    // size, as the detail has room to spare beside its 720 dp column. An app filling the screen (a tablet, an unfolded foldable) splits at Material's 840 dp. A
-    // window sharing the screen ([sharingScreen]: snapped, split screen, a desktop window) needs
-    // SHARED_TWO_PANE_MIN_WIDTH, so a window snapped to half a Googlebook's screen (849 to about 956 dp,
-    // docs/GOOGLEBOOKS.md) shows one pane at a time. On a dual-screen phone or a foldable half-open like a book, the default
-    // hinge policy splits the panes along the hinge, whatever the width.
+    // size, as the detail has room to spare beside its 720 dp column.
     val startInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Start).asPaddingValues()
         .calculateStartPadding(LocalLayoutDirection.current)
-    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val materialDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
-    val roomForTwo = !sharingScreen || windowWidth >= SHARED_TWO_PANE_MIN_WIDTH || materialDirective.excludedBounds.isNotEmpty()
-    val directive = materialDirective.copy(
-        maxHorizontalPartitions = if (roomForTwo) materialDirective.maxHorizontalPartitions else 1,
+    val windowWidth = windowWidth()
+    val directive = paneDirective().copy(
         defaultPanePreferredWidth = startInset + if (windowWidth >= EXTRA_LARGE_WIDTH) WIDE_LIST_PANE_WIDTH else LIST_PANE_WIDTH,
         horizontalPartitionSpacerSize = PANE_GAP,
     )
@@ -106,19 +97,22 @@ fun ShrimplNavigation(shortcuts: Flow<AppShortcut>, sharingScreen: Boolean = fal
         backNavigationBehavior = BackNavigationBehavior.PopUntilContentChange,
         directive = directive,
     )
-    // Two panes: both are cards on the window background, and the detail has no back arrow (adaptive
-    // skill: detail screens in a list-detail layout must not show one), as the entries below set.
+    // Two panes: both are cards on the window background.
     val twoPane = directive.maxHorizontalPartitions > 1
     val currentTwoPane by rememberUpdatedState(twoPane)
     val show: (NavKey) -> Unit = { key -> backStack.showDetail(key, replace = currentTwoPane) }
 
+    // R3.5: a detail page has one to go back to only when another is under it: opened over it with one pane.
+    val before: (NavKey) -> (() -> Unit)? = { key -> if (backStack.indexOf(key) > 1) ({ backStack.remove(key) }) else null }
+    val close = { while (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
+
     LaunchedEffect(backStack) {
-        shortcuts.collect { shortcut ->
-            when (shortcut) {
-                AppShortcut.NEW_WEB_APP -> show(CreateKey)
-                AppShortcut.SETTINGS -> show(SettingsKey)
-            }
-        }
+        pages.collect { page -> show(page) }
+    }
+    // R2.3: Undo after an app's page was left with changes opens it again, and the page takes them.
+    val container = LocalContext.current.container
+    LaunchedEffect(backStack) {
+        container.broughtBack.filterNotNull().collect { changes -> show(EditKey(changes.appId)) }
     }
 
     val motion = rememberPageMotion()
@@ -156,18 +150,23 @@ fun ShrimplNavigation(shortcuts: Flow<AppShortcut>, sharingScreen: Boolean = fal
                     )
                 }
             }
-            entry<EditKey>(metadata = detailPane) { key ->
+            // One entry for each app, so asking for its icon or header color keeps the page and its unsaved changes.
+            entry<EditKey>(clazzContentKey = { key -> "edit-${key.appId}" }, metadata = { detailPane }) { key ->
                 detailCard {
                     EditScreen(
                         appId = key.appId,
-                        onBack = { backStack.remove(key) },
+                        request = key.request,
+                        onBack = before(key),
+                        onClose = close,
+                        onBackup = onBackup,
                     )
                 }
             }
             entry<CreateKey>(metadata = detailPane) {
                 detailCard {
                     CreateScreen(
-                        onClose = { backStack.remove(CreateKey) },
+                        onBack = before(CreateKey),
+                        onClose = close,
                         onBackUpKey = {
                             backStack.remove(CreateKey)
                             show(SettingsKey)
@@ -177,7 +176,7 @@ fun ShrimplNavigation(shortcuts: Flow<AppShortcut>, sharingScreen: Boolean = fal
             }
             entry<SettingsKey>(metadata = detailPane) {
                 detailCard {
-                    SettingsScreen(inPane = twoPane, onBack = { backStack.remove(SettingsKey) })
+                    SettingsScreen(onBack = before(SettingsKey), onClose = close, onBackup = { onBackup(null) })
                 }
             }
         },
@@ -187,10 +186,12 @@ fun ShrimplNavigation(shortcuts: Flow<AppShortcut>, sharingScreen: Boolean = fal
 /**
  * Shows [key] in the detail pane. With two panes ([replace]) it takes the place of whatever the
  * detail pane showed, so the list is always one Back away; with one pane it is pushed, unless it is
- * already on top.
+ * already on top. An app's page open under another one, which Settings opened over with one pane, comes to the
+ * top as it is: opened twice, it would take two Backs to leave.
  */
 private fun NavBackStack<NavKey>.showDetail(key: NavKey, replace: Boolean) {
     val top = lastOrNull()
+    if (key is EditKey) removeAll { it != top && it is EditKey && it.appId == key.appId }
     when {
         top == key -> Unit
         replace && top != null && top != HomeKey -> set(lastIndex, key)
@@ -226,12 +227,3 @@ private val WIDE_LIST_PANE_WIDTH = 540.dp
 
 /** Material's Extra-large width class; every Googlebook's full screen (1707 dp or more) is in it. */
 private val EXTRA_LARGE_WIDTH = 1600.dp
-
-/**
- * The narrowest window sharing the screen with two panes: wider than any Googlebook window snapped to
- * half the screen (about 956 dp at most), so snapping always gives one pane, and narrower than any
- * Googlebook's full screen (1707 dp at least). There the detail pane is 548 dp beside the list.
- * Material splits from 840 dp, as Shrimpl does when it fills the screen; docs/DEVIATIONS.md records why
- * a shared window waits.
- */
-private val SHARED_TWO_PANE_MIN_WIDTH = 1000.dp

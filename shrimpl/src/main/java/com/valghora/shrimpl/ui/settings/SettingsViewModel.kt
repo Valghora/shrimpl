@@ -2,6 +2,8 @@ package com.valghora.shrimpl.ui.settings
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.util.Log
+import androidx.annotation.StringRes
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.lifecycle.ViewModel
@@ -16,6 +18,10 @@ import com.valghora.shrimpl.data.ClickAction
 import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.SigningKeyStore
 import com.valghora.shrimpl.data.ThemeSetting
+import com.valghora.shrimpl.ui.common.AppMessage
+import com.valghora.shrimpl.ui.common.MessageState
+import com.valghora.shrimpl.R
+import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.update.UpdateResult
 import com.valghora.shrimpl.update.UpdateStatus
 import java.io.IOException
@@ -35,24 +41,34 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val hapticFeedback: StateFlow<Boolean> = container.settings.hapticFeedback
     val badgeTheme: StateFlow<BadgeTheme> = container.settings.badgeTheme
     val updateFrequency: StateFlow<UpdateFrequency> = container.settings.updateFrequency
+    val preReleases: StateFlow<Boolean> = container.settings.preReleases
     val appIcon: StateFlow<AppIcon> = container.launcherIcons.current
     val updateStatus: StateFlow<UpdateStatus> = container.updates?.status ?: UpdateStatus.NONE
 
-    /** Whether this build updates itself, so About offers Check and the check frequency (R14.3, R12.8). */
+    /** Whether this build updates itself, so About offers Check and the check frequency (R14.3, R12.8, R14.10). */
     val selfUpdates: Boolean = container.updates != null
 
     /** Saves Check for updates and reschedules the background check, or stops it for Disabled (R14.2). */
     fun setUpdateFrequency(frequency: UpdateFrequency) {
-        container.settings.setUpdateFrequency(frequency)
-        container.scheduleUpdateChecks()
+        container.updates?.checkEvery(frequency)
     }
+
+    /** Saves Pre-release builds (R14.8). */
+    fun setPreReleases(enabled: Boolean) = container.setPreReleases(enabled)
 
     /** Shows [icon] in the launcher (R2.7). */
     fun setAppIcon(icon: AppIcon) = container.launcherIcons.set(icon)
 
-    /** Check (R14.3). */
+    /** Check (R14.3). This, [setUpdateFrequency] and [installUpdate] ask first, once (R14.9). */
     fun checkNow() {
         container.updates?.checkNow()
+    }
+
+    /** Restore under Update channel (R14.9): updates are back, with the settings they had. */
+    fun restoreUpdates() {
+        container.updates?.allow()
+        container.scheduleUpdateChecks()
+        messages.show(AppMessage(Tone.SUCCESS) { it.getString(R.string.update_allowed) })
     }
 
     /** Update (R14.6): installs the release the latest check found. */
@@ -79,13 +95,33 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     /** The signing certificate's SHA-256, or null before the first web app. */
     val fingerprint: StateFlow<String?> = _fingerprint.asStateFlow()
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
+    /** What came of exporting or importing the key, or of bringing updates back. */
+    val messages = MessageState()
+
+    /** What went wrong, in a fixed sentence; Android's reason goes to the log. */
+    private fun failed(@StringRes text: Int, reason: Exception? = null): AppMessage {
+        if (reason != null) Log.w(TAG, "The signing key: ${reason.message}")
+        return AppMessage(Tone.ERROR) { it.getString(text) }
+    }
+
+    /** Signs with [key], which came from a backup, and says [done]. */
+    private fun take(key: SigningKey, done: AppMessage): AppMessage = try {
+        container.keys.replace(key)
+        container.settings.setKeyBackedUp(true)
+        done
+    } catch (e: IOException) {
+        failed(R.string.signing_not_saved, e)
+    }
+
+    /** This device has no app that picks files, so there is nowhere to export to or import from. */
+    fun noPicker() {
+        takeExportPassword()?.fill('\u0000')
+        messages.show(failed(R.string.no_file_picker))
+    }
 
     /** A backup that holds a different key while web apps exist: the user must confirm (R5.2). */
     private val _pendingRestore = MutableStateFlow<SigningKey?>(null)
     val pendingRestore: StateFlow<SigningKey?> = _pendingRestore.asStateFlow()
-
 
     // The password dialog's text and the password waiting for the export file picker. Held here, not
     // in saved state, so they survive configuration changes but never reach disk.
@@ -149,23 +185,25 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
      * (R5.2); the password is wiped either way.
      */
     fun export(resolver: ContentResolver, uri: Uri, password: CharArray) {
+        messages.clearError()
         viewModelScope.launch {
-            _message.value = withContext(Dispatchers.IO) {
+            val outcome = withContext(Dispatchers.IO) {
                 try {
                     val bytes = container.keys.export(password)
                     requireNotNull(resolver.openOutputStream(uri, "wt")) { "The file can't be opened" }.use { it.write(bytes) }
                     container.settings.setKeyBackedUp(true)
-                    "Signing key saved"
+                    AppMessage(Tone.SUCCESS) { it.getString(R.string.signing_saved) }
                 } catch (e: IOException) {
-                    "Saving failed: ${e.message}"
+                    failed(R.string.signing_not_saved, e)
                 } catch (e: IllegalArgumentException) {
-                    e.message
+                    failed(R.string.signing_not_saved, e)
                 } catch (e: SigningKeyException) {
-                    e.message
+                    failed(R.string.signing_unreadable, e)
                 } finally {
                     password.fill('\u0000')
                 }
             }
+            messages.show(outcome)
             loadFingerprint()
         }
     }
@@ -176,38 +214,40 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
      * otherwise it replaces the key. The password is wiped either way.
      */
     fun restore(resolver: ContentResolver, uri: Uri, password: CharArray) {
+        messages.clearError()
         viewModelScope.launch {
             val outcome = withContext(Dispatchers.IO) {
                 try {
                     val bytes = requireNotNull(resolver.openInputStream(uri)) { "The file can't be opened" }.use { it.readBytes() }
-                    val key = container.keys.read(bytes, password)
+                    val key = try {
+                        container.keys.read(bytes, password)
+                    } catch (e: SigningKeyException) {
+                        return@withContext failed(R.string.signing_not_opened, e)
+                    }
                     val current = if (container.keys.exists()) container.keys.current() else null
                     when {
                         current?.fingerprint == key.fingerprint -> {
                             container.settings.setKeyBackedUp(true)
-                            "This backup holds the key already in use"
+                            AppMessage(Tone.INFO) { it.getString(R.string.signing_same) }
                         }
                         current != null && container.store.records.value.isNotEmpty() -> {
                             _pendingRestore.value = key
                             null
                         }
-                        else -> {
-                            container.keys.replace(key)
-                            container.settings.setKeyBackedUp(true)
-                            "Signing key restored"
-                        }
+                        else -> take(key, AppMessage(Tone.SUCCESS) { it.getString(R.string.signing_restored) })
                     }
                 } catch (e: IOException) {
-                    "Reading failed: ${e.message}"
+                    failed(R.string.backup_unreadable, e)
                 } catch (e: IllegalArgumentException) {
-                    e.message
+                    failed(R.string.backup_unreadable, e)
                 } catch (e: SigningKeyException) {
-                    e.message
+                    // The key in use, which the backup's is compared with.
+                    failed(R.string.signing_unreadable, e)
                 } finally {
                     password.fill('\u0000')
                 }
             }
-            if (outcome != null) _message.value = outcome
+            if (outcome != null) messages.show(outcome)
             loadFingerprint()
         }
     }
@@ -217,11 +257,9 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         val key = _pendingRestore.value ?: return
         _pendingRestore.value = null
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                container.keys.replace(key)
-                container.settings.setKeyBackedUp(true)
-            }
-            _message.value = "Signing key restored. Apps signed with the old key must be uninstalled before they can be updated."
+            // The apps are for the user to uninstall, so the message that says so stays.
+            val replaced = AppMessage(Tone.SUCCESS, stays = true) { it.getString(R.string.signing_replaced) }
+            messages.show(withContext(Dispatchers.IO) { take(key, replaced) })
             loadFingerprint()
         }
     }
@@ -229,11 +267,6 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     /** Keeps the current key; the backup that held another one is dropped. */
     fun cancelRestore() {
         _pendingRestore.value = null
-    }
-
-    /** The message was shown; it isn't shown again. */
-    fun messageShown() {
-        _message.value = null
     }
 
     private fun loadFingerprint() {
@@ -250,5 +283,11 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     companion object {
         const val MIN_PASSWORD = SigningKeyStore.MIN_PASSWORD
+
+        /** Whether [password] can protect a backup, typed the same in [repeat], or, without one, may open a backup there is. */
+        fun usable(password: CharSequence, repeat: CharSequence?): Boolean =
+            if (repeat == null) password.isNotEmpty() else password.length >= MIN_PASSWORD && password.contentEquals(repeat)
+
+        private const val TAG = "SettingsViewModel"
     }
 }

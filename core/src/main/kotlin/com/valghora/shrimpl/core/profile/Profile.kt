@@ -34,9 +34,9 @@ data class Profile(
     val iconBackground: String,
     /** The glyph color: `#RRGGBB`, or [AUTO] for white or black, whichever contrasts better with [iconBackground]. */
     val iconForeground: String = DEFAULT_ICON_FOREGROUND,
-    /** Where the window, caption bar and system bar colors come from. */
+    /** Where the window, caption bar and system bar colors come from; a live setting (R11.10). */
     val headerMode: HeaderMode = HeaderMode.DYNAMIC,
-    /** The header color for [HeaderMode.CUSTOM], `#RRGGBB`; kept when another mode is chosen. */
+    /** The header color for [HeaderMode.CUSTOM], `#RRGGBB`; kept when another mode is chosen; a live setting (R11.10). */
     val headerColor: String = DEFAULT_HEADER_COLOR,
     val allowMicrophone: Boolean = false,
     val allowCamera: Boolean = false,
@@ -53,7 +53,6 @@ data class Profile(
     /** With [stayConnected], the page still pauses when every display is off (T8.3); a live setting (R11.10). */
     val pauseWhenScreenOff: Boolean = true,
     val pauseOnPowerSave: Boolean = false,
-    val nativeContextMenu: Boolean = true,
     /** Network ad blocking (T6.19); a live setting (R11.10). */
     val adBlocking: AdBlocking = AdBlocking.OFF,
     /** Dark mode (T6.21); a live setting (R11.10). */

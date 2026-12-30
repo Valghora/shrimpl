@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The theme of the design standard for Views. The palette is what shows without wallpaper colors:
+     DynamicColors.applyToActivitiesIfAvailable(application) replaces it where the device has them. -->
+<resources>
+    <style name="Theme.Design" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:colorBackground">@color/design_surface</item>
+        <item name="colorOnBackground">@color/design_on_surface</item>
+        <item name="colorPrimary">@color/design_primary</item>
+        <item name="colorOnPrimary">@color/design_on_primary</item>
+        <item name="colorPrimaryContainer">@color/design_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/design_on_primary_container</item>
+        <item name="colorSecondary">@color/design_secondary</item>
+        <item name="colorOnSecondary">@color/design_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/design_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/design_on_secondary_container</item>
+        <item name="colorTertiary">@color/design_tertiary</item>
+        <item name="colorOnTertiary">@color/design_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/design_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/design_on_tertiary_container</item>
+        <item name="colorError">@color/design_error</item>
+        <item name="colorOnError">@color/design_on_error</item>
+        <item name="colorErrorContainer">@color/design_error_container</item>
+        <item name="colorOnErrorContainer">@color/design_on_error_container</item>
+        <item name="colorSurface">@color/design_surface</item>
+        <item name="colorOnSurface">@color/design_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/design_on_surface_variant</item>
+        <item name="colorSurfaceVariant">@color/design_surface_variant</item>
+        <item name="colorSurfaceDim">@color/design_surface_dim</item>
+        <item name="colorSurfaceBright">@color/design_surface_bright</item>
+        <item name="colorSurfaceContainerLowest">@color/design_surface_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/design_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/design_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/design_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/design_surface_container_highest</item>
+        <item name="colorSurfaceInverse">@color/design_inverse_surface</item>
+        <item name="colorOnSurfaceInverse">@color/design_inverse_on_surface</item>
+        <item name="colorPrimaryInverse">@color/design_inverse_primary</item>
+        <item name="colorOutline">@color/design_outline</item>
+        <item name="colorOutlineVariant">@color/design_outline_variant</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/ShapeAppearance.Design.Surface</item>
+    </style>
+
+    <!-- Bottom sheets and dialogs. -->
+    <style name="ShapeAppearance.Design.Surface" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/design_corner_surface</item>
+    </style>
+</resources>

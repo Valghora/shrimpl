@@ -68,7 +68,7 @@ jobs:
         run: |
           apk=shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk
           scripts/check_signing_blocks.sh "$apk"
-          scripts/check_native_code.sh --all-abis "$apk"
+          scripts/check_native_code.sh --both-abis "$apk"
           scripts/check_page_alignment.sh "$apk"
 
       # Passed to the next job only; deleted after a day.

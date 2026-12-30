@@ -38,7 +38,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The Changelog (docs/SHRIMPL_SPEC.md R14.7): an update shows it by itself until Done, a first install
- * doesn't, and the sheet lists the five newest releases in cards with the newest open and one open at a time.
+ * doesn't, and the sheet lists the three newest releases in cards with the newest open and one open at a time.
  * The sheet opens at full height with a drag handle (R1.3).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -75,8 +75,8 @@ class ChangelogNotesTest {
     }
 
     @Test
-    fun theChangelogListsTheFiveNewestReleases() {
-        assertEquals(ChangelogNotes.SHOWN, ChangelogNotes.releases(app).size)
+    fun theChangelogListsTheThreeNewestReleases() {
+        assertEquals(3, ChangelogNotes.releases(app).size)
     }
 
     @Test
@@ -133,20 +133,25 @@ class ChangelogNotesTest {
     }
 
     /**
-     * Done floats over the notes without a band behind it (docs/SHRIMPL_SPEC.md R14.7), so the notes end with
-     * room for it: scrolled to the bottom, the last note sits above Done instead of under it.
+     * Done floats at the sheet's bottom end (docs/SHRIMPL_SPEC.md R1.3, R14.7) and stays there while the
+     * notes scroll under it, until the last one is above the 56 dp over Done where they fade.
      */
     @Test
     @Config(qualifiers = "w411dp-h891dp")
-    fun scrolledToTheEndTheLastNoteClearsDone() {
+    fun doneFloatsAtTheBottomAndTheLastNoteScrollsClearOfItsFade() {
         val notes = (1..30).map { "Change number $it, described at some length so it takes a full line or two." }
         val releases = listOf(Changelog.Release(null, listOf(Changelog.Section("New", notes))))
         compose.setContent { ShrimplTheme(ThemeSetting.DARK) { ChangelogSheet(releases, "1.1.6") {} } }
+        fun done() = compose.onNodeWithText(string(R.string.action_done)).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val start = done()
+        assertTrue("Done at $start isn't at the bottom", start.bottom.value in 891f - 32f..891f - 16f)
+        assertEquals("16 dp from the end", 411f - 16f, start.right.value, 1f)
+
         repeat(10) { compose.onNode(hasScrollAction()).performTouchInput { swipeUp() } }
         compose.waitForIdle()
         val last = compose.onNodeWithText(notes.last()).assertIsDisplayed().getUnclippedBoundsInRoot()
-        val done = compose.onNodeWithText(string(R.string.action_done)).assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertTrue("the last note ends at ${last.bottom}, under Done at ${done.top}", last.bottom <= done.top)
+        assertTrue("the last note at $last is under the fade over Done at $start", start.top - last.bottom >= 56.dp)
+        assertEquals("scrolling moved Done", start, done())
     }
 
     /**
@@ -222,7 +227,7 @@ class ChangelogNotesTest {
     fun theVersionRowOpensTheChangelogAndClosingChangesNothing() {
         val settings = AppSettings(app)
         val seen = settings.notesSeen
-        compose.setContent { ShrimplTheme(ThemeSetting.DARK) { SettingsScreen(inPane = false, onBack = {}) } }
+        compose.setContent { ShrimplTheme(ThemeSetting.DARK) { SettingsScreen(onBack = null, onClose = {}, onBackup = {}) } }
         compose.onNodeWithText(string(R.string.about_select_for_changelog), useUnmergedTree = true).performScrollTo().performClick()
         compose.onNode(hasText(string(R.string.changelog_title)) and isHeading()).assertExists()
         compose.onNode(hasClickAction() and hasStateDescription(string(R.string.state_expanded))).assertExists()

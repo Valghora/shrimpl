@@ -20,7 +20,7 @@ class ParsedFilters private constructor(val network: FilterEngine, val hiding: C
                     if (line.isEmpty() || line[0] == '!' || line[0] == '[') return@forEach
                     when {
                         // A hiding mark (##, #@#, #$#, ...): never a network rule.
-                        '#' in line && HIDING_MARK.containsMatchIn(line) -> hiding.add(line)
+                        hidingMark(line) != null -> hiding.add(line)
                         // `@@||site^$elemhide` and the like turn hiding off for a site; they look like
                         // network exceptions, which the network filter leaves out.
                         line.startsWith("@@") -> {
@@ -33,7 +33,5 @@ class ParsedFilters private constructor(val network: FilterEngine, val hiding: C
             }
             return ParsedFilters(network.build(), hiding.build())
         }
-
-        private val HIDING_MARK = Regex("#[@?$%]?#")
     }
 }

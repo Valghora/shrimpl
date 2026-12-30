@@ -10,7 +10,7 @@ commit. Toolchain versions and platform findings are in [BUILD_NOTES.md](BUILD_N
 |---|---|---|---|
 | `:core` unit tests (JUnit, JaCoCo, 95 % line coverage) | JVM, in CI and the cloud container | before a merge (by hand) | Pure logic: profiles, the manifest patcher and web app builder (against the real template APK), discovery rules, icons, the page download, file access, share and camera-choice protocols |
 | Shrimpl Robolectric tests (`shrimpl/src/test`, and per flavor `testStandard`, `testPlay`) | JVM, in CI and the cloud container | before a merge (by hand) | Compose layout at the nine window sizes, what a state shows, simple interactions, state surviving recreation |
-| Template unit test (`template/src/test`) | JVM | before a merge (by hand) | The profile asset |
+| Template unit tests (`template/src/test`) | JVM | before a merge (by hand) | The profile asset, the check of the builder's certificate, and the spring of the page slide |
 | Static checks | CI | before a merge (by hand) | Lint (0 errors), no native code (R0), 16 KB page alignment, shellcheck on the scripts (`scripts/check_rules.sh`), and the comment and document checks (`scripts/check_comments.sh`, `scripts/check_docs.py`): references resolve and every requirement is traced |
 | **Emulator tests** (`src/androidTest` in `:template` and `:shrimpl`) | A real Android 37 system image (x86_64, KVM) in the Emulator workflow | by hand, on `develop` before a merge into `main` (R12.5) | What only a real system does: the real WebView and its bridges, real installs, real accessibility checks, real window manager |
 | The owner's devices | A Dell XPS Googlebook and others | when the owner tries a build | Everything in the last section |
@@ -30,8 +30,9 @@ merge needs are in AGENTS.md. It builds the APKs and test APKs, stops Gradle, bo
 (`scripts/start_emulator.sh`), runs `connectedDebugAndroidTest` for both modules
 (`scripts/run_instrumented_tests.sh`), then, in a full run, installs and launches the minified standard
 and Play releases, signed with the debug key (`scripts/smoke_release.sh`), and uploads `instrumented-results`, kept for one day
-(`scripts/collect_emulator_artifacts.sh`): the JUnit XML, `emulator-out/logcat.txt`, a screenshot, the UI
-hierarchy, and what failed tests saved (`emulator-out/evidence/`, and in logcat under the tag
+(`scripts/collect_emulator_artifacts.sh`): the JUnit XML, `emulator-out/tests-logcat.txt` (the device's log
+as the tests ended: the only word on why a run died before its first test), `emulator-out/logcat.txt` (from the
+launch of the releases on, in a full run), a screenshot, the UI hierarchy, and what failed tests saved (`emulator-out/evidence/`, and in logcat under the tag
 `SHRIMPL_EVIDENCE`).
 
 Writing an emulator test:
@@ -117,15 +118,16 @@ Why the workflow and the scripts look as they do; each rule fixed a run that wen
   them takes about 70.
 - **Stub intents by action.** Espresso-Intents also intercepts the intent that launches the activity
   under test, so `intending(anyIntent())` stops `MainActivity` from ever starting and the test waits
-  until the job times out (it did, at 45 minutes). Stub the actions the test expects instead.
+  until the job times out, after 60 minutes. Stub the actions the test expects instead.
 - **Readings on a busy emulator.** Reading the layout the instant the first tile appeared once saw 2 of
   4 across, so `WindowSizesTest` waits for every tile and two agreeing readings.
 - **Folders.** `TestTreeProvider` (debug build only) is a real `DocumentsProvider`, which insists on
   `MANAGE_DOCUMENTS`, exported and `grantUriPermissions`; calls from the app's own uid are allowed
   anyway.
-- **Run time.** About 14 minutes: 97 s to free disk, 12 s of SDK setup, 36 s to build, 3.7 minutes to
-  download the system image and boot, 7.5 minutes of tests. Not done: freeing disk in the background
-  (90 s) and a shorter settle.
+- **Run time.** 30 to 44 minutes (December 2026), and the job stops at 60. In a run of 40: 1.5 minutes
+  to free disk, 6 to build (4.5 of them the release APKs), 2.5 to download the system image and boot, 28
+  of tests, nearly all of them the template's (148 tests, against Shrimpl's 30). Not done: freeing disk
+  in the background (90 s) and a shorter settle.
 - **Known flakes,** all in `FixFlowTest` and all passing on a rerun:
   - the system Uninstall dialog showed and was never tapped; if it recurs, look at `InstallRobot`'s
     selector for that dialog first;
@@ -184,7 +186,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
   (`ComposeUiFlags.isInitialFocusOnFocusableAvailable`) don't help. Tests change values through
   switches and menus instead; dialog drafts surviving recreation are tested on the emulator (`DialogDraftTest`).
   A dialog's body can be tested on its own when it is its own composable, as the color dialog's
-  `ColorPicker` is (`ColorDialogTest`); the dialog around it is `ColorDialogFlowTest` on the emulator.
+  `ColorPicker` is (`ColorDialogTest`), the domains dialog's `DomainsEditor` (`DomainsDialogTest`), and the fields of the text, window size and password dialogs (`DialogFieldsTest`); the dialog around it is `ColorDialogFlowTest` on the emulator.
 - Coverage: debug builds set `enableUnitTestCoverage`, so
   `./gradlew :shrimpl:createStandardDebugUnitTestCoverageReport` writes a JaCoCo report of the unit and
   Robolectric tests to `shrimpl/build/reports/coverage/test/standard/debug/` (and likewise for `play`). JaCoCo has to include classes
@@ -204,7 +206,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 
 | Requirement | Test |
 |---|---|
-| T6.15 page-made downloads (blob, data, 3 MB, safe names) | `PageDownloadsTest` |
+| T6.15 page-made downloads (blob, data, 3 MB, safe names), the message with Open that says so, the notification in its place while the window is hidden, one for each of two files with the same name, and a quick download beside a slow one | `PageDownloadsTest` |
 | T6.16 Web Share API | `ShareBridgeTest` |
 | T6.17 single-file Open and Save, write commands | `FileAccessTest` |
 | T6.18 folders: list, read, create, write, remove, rename, move, the standard's errors, the stale-handle limit | `FolderAccessTest` (against the debug build's `TestTreeProvider`) |
@@ -217,26 +219,35 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 | T2a, T6.6: a link to another site opens in the browser | `ExternalLinksTest` |
 | T6.4: the file chooser offers the camera for photo and video inputs once the camera permission is granted, opens it alone for `capture`, and leaves it out without the permission (a real tap opens the chooser) | `FileChooserCameraTest` |
 | T6.6: a popup on the app's own site opens in a dialog at 90 % of the window and closes when the page closes it; one to another site goes to the browser | `PopupsTest` |
-| R2.3, AGENTS.md rule 2: a dialog's half-typed text survives the activity being recreated | `DialogDraftTest` |
+| R2.3, AGENTS.md rule 2: a dialog's half-typed text survives the activity being recreated; R1.1: Enter in its field is Okay | `DialogDraftTest` |
+| R3.3: the color dialog's field, reset and Okay on the edit page; R11.11: an app's request for its header color opens the dialog once | `ColorDialogFlowTest` |
 | T7: a fresh launch asks for the notification permission, the page is told it may notify, and its `new Notification` becomes an Android notification with its title, body and channel | `NotificationsTest` |
-| T6.5: the microphone through all three steps (Android asks; after one refusal the template explains first; after two the page is turned down with a snackbar), and location given only when the profile allows it | `PagePermissionsTest` |
-| R1.1: a window sharing the screen shows two panes only from 1000 dp: split screen on half the Dell's screen (about 849 dp, as snapped) shows one, freeform windows of 956 dp (a 2880 px Googlebook snapped) and 1100 dp show one and two | `WindowSnappingTest` |
+| T6.5: the microphone through all three steps (Android asks; after one refusal the template explains first; after two the page is turned down with a message), and location given only when the profile allows it | `PagePermissionsTest` |
+| T6.24: a site on the local network makes Android ask, a refusal shows the message, a reload explains first, and once allowed the page loads again, but only once by itself (the emulator's host stands in for the other device) | `LocalNetworkTest` |
+| T6.25: a private host with a certificate no authority signed asks once, and again when it changes; Cancel leaves it closed with a message whose Try again asks again, and reloading does too; a site on the internet stays blocked and says why; what a page loads and a popup never ask, also after an address that shows no page; the question goes when the page under it opens another (`SelfSignedSites`, a proxy in the test, answers for every host) | `CertificateTest` |
+| R1.1: a window sharing the screen shows two panes only from 1200 dp: split screen on half the Dell's screen (about 849 dp, as snapped) shows one, freeform windows of 956 dp (a 2880 px Googlebook snapped) and 1240 dp show one and two | `WindowSnappingTest` |
 | T6.13, T5.6: a playing video (recorded in the page with MediaRecorder and decoded by WebView) goes full screen from a tap, keeps playing, and Back leaves full screen before anything else | `FullScreenVideoTest` |
 | T6.14: Ctrl+P opens Android's print screen; T6.13, T5.3: a page's element goes full screen with the system bars hidden, and Esc leaves it | `PrintAndFullScreenTest` |
-| T5.5: a long-press on a link opens the app's own menu with App options first and Hide element last; on empty space, App options and Hide element; on plain text, nothing | `ContextMenuTest` |
-| T5.10, T5.11, T6.20: Hide element hides the pressed element and Undo shows it again; Larger hides the parent, which stays hidden on the next load with ad blocking Off; an element alone in a slot hides the slot, leaving no gap; Esc leaves the bar and its outline; a tap while the bar shows outlines another element and the page never sees it; a press on nothing opens the bar to select something; the Hidden elements page lists what is hidden and shows one again; the bar is at most 600 dp wide and centred; Smaller comes before Larger | `HideElementTest` |
-| T5.8: Ctrl+, opens the App options panel, its Site layout menu comes first and keeps what was chosen, Page (Zoom, Dark mode) comes before Blocking, Ad blocking is a menu, and it has no context menu switch | `AppOptionsTest` |
-| T5.8: the App options hint shows as a card after the first page loads, and once Okay is selected or the panel opens it doesn't show again | `OptionsHintTest` |
+| T5.5: a long-press on a link opens the app's own menu with the link's actions, Hide element and App options last, under a divider that the menu of those two alone lacks; on empty space, a button, a frame, an email link and a page that blocks the browser's menu, Hide element and App options; on text, Android's menu with App options in it, which a press that selected text, or one in a field of a closed web component, is left to; a site's own menu keeps the press | `ContextMenuTest` |
+| T5.10, T5.11, T6.20: Hide element hides the pressed element and Undo shows it again; Larger hides the parent, which stays hidden on the next load with ad blocking Off; an element alone in a slot hides the slot, leaving no gap; Esc leaves the bar and its outline; a tap while the bar shows outlines another element and the page never sees it; a press on nothing opens the bar to select something; App options' Blocking lists what is hidden and shows one again; the bar is at most 600 dp wide and centred; Smaller comes before Larger | `HideElementTest` |
+| T5.8: Ctrl+, opens App options on its categories; Page's Site layout comes first and keeps what was chosen; Blocking's Ad blocking is a menu whose description follows the value; Menu says it has no settings; Back returns to the categories, then closes; there is no context menu switch | `AppOptionsTest` |
+| T5.13: changes wait together, marked and counted, until Discard or Rebuild; Discard says so, for screen readers too, leaves the keyboard focus on the setting it was on, and Undo brings them back without losing a newer one; set back, a setting waits no more; closing App options keeps them, and Rebuild hands them to Shrimpl; T5.8: Enter in a dialog's last field is Okay, and goes to it from the first; an invalid value shows its error and holds the rebuild back; in a popup Rebuild and Discard are at its bottom end; without Shrimpl the settings that need it are off and a notice says why until Dismiss; every page that fills the window ends clear of its fade; T5.8: the title shrinks as a page scrolls, and Custom header color opens Shrimpl only when the header is Custom | `RebuildQueueTest` |
+| T5.14: a backup holds the live settings and what waits, Import and Undo change and bring back both, Rebuild asks Shrimpl only when something needs it, and each kind of wrong file says what is wrong; every step has one height in a phone's sheet and a large window's popup, all on the surface container color; the steps slide, with the back gesture too, while Cancel stays, as it does while the rows scroll in a short window; Multiple apps and Shrimpl each ask Shrimpl for their page; without Shrimpl, both and Rebuild are off and say why; T3.5: a message with Dismiss stays until it is selected, and the others go | `BackupTest` |
+| T5.8: App options at a phone's size, a snapped window's and a full screen's, and a phone on its side: the layout, its size and its colors; resizing across 1200 dp keeps the category; a search shows what it finds in the categories' place or beside them, says when there is nothing, stays through a resize, and ends with Clear, Esc, Back or a category, and Esc or Back on a setting found, or on Clear, leaves keyboard focus in the search, to which Ctrl+F goes from a category too; a category's settings slide in from the end and Back takes them out, within their pane beside the categories, and at once without animations; T3.5: the room a message takes at a page's end goes little by little; T3.1: they turn dark with the device while the app is open | `AppOptionsLookTest` |
+| T5.8: the App options hint shows after the first page loads, at the bottom in any window, screen readers are told of it, and once Dismiss is selected or the panel opens it doesn't show again; T3.5: its colors change with the device's theme | `OptionsHintTest` |
+| T3.5: an error stays until Dismiss or until it is tried again, screen readers hear that it is one, and one the settings show too goes; a swipe either way takes any message away without its button, a short drag doesn't, and screen readers can dismiss it; what is over it slides into its place; what holds for longer comes back after another message, until its own Dismiss; the keyboard focus goes back to where it was; one for a hidden window shows once it is back; an error App options show goes on over the page as they close, and back with them; every button's label ends 28 dp from the card's end, beside a short text and under a longer one; one that can be tried again has Dismiss before that, 16 dp apart; an error or success is light in a light theme and dark in a dark one, with 7:1 contrast for its text and icon and 4.5:1 for its button | `MessageCardTest` |
 | T6.23: the loading bar shows while a page loads, and Esc stops the load | `LoadingBarTest` |
 | T8.2, T8.4, T8.5: with Stay connected the service runs in the foreground while the window is open, hidden too, and stops when it closes, its notification has no title or buttons, and a hidden page knows it is hidden and keeps running; without it no service starts and the page pauses and runs again when shown; a page shown again gets the online event | `StayConnectedTest`, `AppOptionsTest` |
 | T5.7: the zoom row reflows a window-width page (narrower layout, media queries answer), the zoom is kept after the app closes, and the percentage resets it and ends a pinch; Ctrl+= and Ctrl+0 zoom a page that asks not to be scaled; in a wide overview the text grows and the page keeps its width | `ZoomTest` |
 | T5.9: the app uses only the App options provider of the builder named in the APK, signed with its certificate; another app declaring the action is ignored | `BuilderTrustProviderTest` |
-| T5.9: clearing the panel's choices forgets them all, an older build's context menu choice included, and keeps the rest of the session; the hidden elements go only with an answer that carried them | `SessionPrefsTest` |
-| T6.19: a request matching the app's ad list gets the empty 403, and an allowed one goes out | `AdBlockingTest` |
+| T5.8, T5.13: the live choices are kept and forgotten as a whole, apart from the changes waiting for a rebuild and the rest of the session | `SessionPrefsTest` |
+| T6.19: a request matching the app's ad list gets the empty 403, and an allowed one goes out; the first page waits for the filter | `AdBlockingTest` |
 | T6.21: the page hears Dark mode, a light site gets Dark Reader, a site with its own dark design is left alone; T3.1, T5.8, T6.21: under a dark device theme with Dark mode off, the app and App options are dark and the page hears light; under a light one with Dark mode on, the app keeps the wallpaper's light colors and the page hears dark; switching Dark mode in App options tells the page | `DarkModeTest` |
-| T3.3: with the Dynamic header on a phone, a page whose dark background is only on its body colors the status bar | `PageColorsTest` |
+| T3.3: with the Dynamic header on a phone, a page whose dark background is only on its body colors the status bar; T5.8: choosing Dynamic in App options colors it at once | `PageColorsTest` |
 | R9.3, R9.4: discovery's hidden WebView ends a visit whose page keeps the renderer busy, runs two visits at once, and leaves no cookies | `RenderedPassTest` |
-| Accessibility (touch targets, contrast, labels) on the real screens, with a control that must fail | `AccessibilityChecksTest`, `AccessibilityChecksAreLiveTest` |
+| Accessibility (touch targets, contrast, labels) on the real screens, with a control that must fail | `AccessibilityChecksTest`, `AccessibilityChecksAreLiveTest`, `BackupStepsTest` |
+| R1.1, R1.3: a real Esc closes a bottom sheet and leaves the page under it | `SheetKeysTest` |
+| R11.12: with a real installed app, a file picked for a restore reaches the app's record, and its changes wait | `BackupStepsTest` |
 | R12.4: both minified releases install and start without a crash (R8 kept what reflection needs) | `scripts/smoke_release.sh` (Emulator workflow, full suite) |
 | 16 KB page alignment of every APK | `scripts/check_page_alignment.sh` (Android workflow) |
 | Only signatures in the release APK's signing block (R12.3) | `scripts/check_signing_blocks.sh` (Release workflow) |

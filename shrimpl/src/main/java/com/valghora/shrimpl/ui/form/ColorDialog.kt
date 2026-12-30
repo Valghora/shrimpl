@@ -17,14 +17,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -34,6 +30,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -66,6 +63,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -77,7 +76,9 @@ import com.valghora.shrimpl.core.HexColor
 import com.valghora.shrimpl.core.Hsv
 import com.valghora.shrimpl.core.Spectrum
 import com.valghora.shrimpl.core.Swatches
-import com.valghora.shrimpl.ui.common.AppTextField
+import com.valghora.shrimpl.ui.common.DialogBody
+import com.valghora.shrimpl.ui.common.DialogField
+import com.valghora.shrimpl.ui.common.OPTION_GAP
 import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlin.math.roundToInt
@@ -90,8 +91,8 @@ private enum class ColorTab(val label: Int) {
 }
 
 /**
- * The color dialog (docs/SHRIMPL_SPEC.md R3.3): Hues, Grid and Slider under a connected
- * button group, then the current and new colors, the hex field, and a reset button that sets [reset]
+ * The color dialog (docs/SHRIMPL_SPEC.md R3.3): Hues, Grid and Slider under three
+ * buttons, one of them selected, then the current and new colors, the hex field, and a reset button that sets [reset]
  * (the site's color; empty for the automatic choice [emptyLabel] names). All three tabs edit one
  * color, which the hex field shows. [onDone] gets the field's text, an empty or invalid one included:
  * the form checks it.
@@ -106,22 +107,23 @@ internal fun ColorDialog(
     onDismiss: () -> Unit,
 ) {
     var text by rememberSaveable { mutableStateOf(initial) }
+    val okay = { onDone(text.trim()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { ColorPicker(initial, text, reset, emptyLabel) { text = it } },
-        confirmButton = { TextButton(onClick = { onDone(text.trim()) }) { Text(stringResource(R.string.action_ok)) } },
+        text = { ColorPicker(initial, text, reset, emptyLabel, onOkay = okay) { text = it } },
+        confirmButton = { TextButton(onClick = okay) { Text(stringResource(R.string.action_ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
 /**
  * The color dialog's body (R3.3): the tabs, the chosen tab's picker, and the comparison, hex field
- * and reset row. [text] is the hex field's value, which every picker sets through [onText]. Apart
- * from the dialog so it can be tested where a text field can take focus.
+ * and reset row. [text] is the hex field's value, which every picker sets through [onText], and Enter
+ * in the field is [onOkay]. Apart from the dialog so it can be tested where a text field can take focus.
  */
 @Composable
-internal fun ColorPicker(initial: String, text: String, reset: String, emptyLabel: String?, onText: (String) -> Unit) {
+internal fun ColorPicker(initial: String, text: String, reset: String, emptyLabel: String?, onOkay: () -> Unit, onText: (String) -> Unit) {
     // Hue and saturation are kept apart from the text, so a gray or black keeps the hue it was
     // reached from and moving brightness back up returns to it.
     val start = parse(text) ?: parse(reset) ?: Hsv(0f, 0f, DEFAULT_GRAY)
@@ -144,16 +146,16 @@ internal fun ColorPicker(initial: String, text: String, reset: String, emptyLabe
             brightness = found.brightness
         }
     }
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    DialogBody(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         TabGroup(ColorTab.entries[tab]) { tab = it.ordinal }
         // Every tab's picker fills the same area, so switching tabs doesn't resize the dialog.
-        val area = Modifier.fillMaxWidth().aspectRatio(PICKER_RATIO).clip(RoundedCornerShape(PICKER_CORNER))
+        val area = Modifier.fillMaxWidth().aspectRatio(PICKER_RATIO).clip(AppShapes.Picker)
         when (ColorTab.entries[tab]) {
             ColorTab.SPECTRUM -> SpectrumPicker(color, ::pick, area)
             ColorTab.SWATCHES -> SwatchPicker(HexColor.normalize(text), ::pick, area)
             ColorTab.SLIDERS -> SliderPicker(color, ::pick)
         }
-        ColorRow(text, reset, emptyLabel, ::type)
+        ColorRow(text, reset, emptyLabel, ::type, onOkay)
     }
 }
 
@@ -163,22 +165,17 @@ private fun parse(text: String): Hsv? = HexColor.normalize(text)?.let(Hsv::of)
 private fun swatchColor(hex: String?): Color? = hex?.let(HexColor::normalize)?.let { Color(it.toColorInt()) }
 
 /**
- * The tabs as a connected button group (Material 3's successor to segmented buttons): one choice,
- * each button at least 48 dp tall and read as a radio button.
+ * The tabs as buttons side by side: one choice, each at least 48 dp tall and read as a radio button. They stand apart
+ * with the same corners, selected or not, unlike Material's connected button group (docs/DEVIATIONS.md).
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TabGroup(selected: ColorTab, onSelect: (ColorTab) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(OPTION_GAP)) {
         ColorTab.entries.forEach { tab ->
             ToggleButton(
                 checked = tab == selected,
                 onCheckedChange = { onSelect(tab) },
-                shapes = when (tab.ordinal) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    ColorTab.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
+                shapes = ToggleButtonShapes(AppShapes.Control, AppShapes.Control, AppShapes.Control),
                 modifier = Modifier.weight(1f).heightIn(min = TOUCH).semantics { role = Role.RadioButton },
                 contentPadding = PaddingValues(horizontal = TAB_PADDING),
             ) {
@@ -187,6 +184,7 @@ private fun TabGroup(selected: ColorTab, onSelect: (ColorTab) -> Unit) {
                 val style = LocalTextStyle.current
                 Text(
                     stringResource(tab.label),
+                    fontWeight = if (tab == selected) FontWeight.Bold else null,
                     maxLines = 1,
                     softWrap = false,
                     autoSize = TextAutoSize.StepBased(minFontSize = MIN_TAB_TEXT, maxFontSize = style.fontSize),
@@ -202,19 +200,11 @@ private fun TabGroup(selected: ColorTab, onSelect: (ColorTab) -> Unit) {
  * says the color.
  */
 @Composable
-private fun ColorRow(text: String, reset: String, emptyLabel: String?, onType: (String) -> Unit) {
+private fun ColorRow(text: String, reset: String, emptyLabel: String?, onType: (String) -> Unit, onOkay: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         val chosen = swatchColor(text) ?: Color.Transparent
         Box(Modifier.size(FIELD).clip(CircleShape).background(chosen).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape))
-        AppTextField(
-            value = text,
-            onValueChange = onType,
-            label = stringResource(R.string.field_hex),
-            placeholder = emptyLabel,
-            shape = AppShapes.Search,
-            inDialog = true,
-            modifier = Modifier.weight(1f),
-        )
+        DialogField(stringResource(R.string.field_hex), text, onType, KeyboardType.Text, Modifier.weight(1f), emptyLabel, onOkay)
         // An empty reset is the automatic choice (the glyph's black or white), not a color of the site's.
         val label = stringResource(if (reset.isEmpty()) R.string.action_reset_auto else R.string.action_reset_color)
         val atReset = HexColor.normalize(text) == HexColor.normalize(reset) && (reset.isNotEmpty() || text.isBlank())
@@ -410,7 +400,6 @@ private val HANDLE = 28.dp
 /** Every tab's picker area: the grid's shape, so its swatches are square. */
 private val PICKER_RATIO = Swatches.COLUMNS / Swatches.ROWS.toFloat()
 
-private val PICKER_CORNER = 16.dp
 private const val DEFAULT_GRAY = 0.5f
 
 /** How far an arrow key moves the Spectrum's point: a 36th of the hues across, a 20th down. */

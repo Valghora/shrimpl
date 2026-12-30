@@ -1,10 +1,15 @@
 package com.valghora.shrimpl.discovery
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
+import android.util.Log
 import android.webkit.WebSettings
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.core.PublicAddress
 import com.valghora.shrimpl.core.discovery.Discovery
 import com.valghora.shrimpl.core.discovery.DiscoveryException
 import com.valghora.shrimpl.core.discovery.Draft
@@ -23,6 +28,7 @@ import com.valghora.shrimpl.core.testing.TestSearch
 import com.valghora.shrimpl.icons.IconImages
 import com.valghora.shrimpl.testing.TestMode
 import java.io.IOException
+import java.net.InetAddress
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.Collections
@@ -64,9 +70,14 @@ class SiteDiscovery(private val context: Context) {
     /**
      * Discovers the site at [input] (https assumed), reporting each [Stage]. Throws
      * [DiscoveryException] for an address that isn't one, and [SearchFailure] with
-     * the failed stage and a message for the user when the site can't be read.
+     * the failed stage and a message for the user when the site can't be read. A site on the local
+     * network needs Android's permission first (R9.4): [askForLocalNetwork] asks, and says whether it was given.
      */
-    suspend fun discover(input: String, onStage: suspend (Stage) -> Unit = {}): Discovered = coroutineScope {
+    suspend fun discover(
+        input: String,
+        askForLocalNetwork: suspend () -> Boolean,
+        onStage: suspend (Stage) -> Unit,
+    ): Discovered = coroutineScope {
         val url = normalizeUrl(input) ?: throw DiscoveryException("Enter a valid web address")
         TestMode.search(url)?.let { playBack(it, onStage) }
         // The first call can load the WebView provider: not on the caller's (main) thread.
@@ -75,6 +86,9 @@ class SiteDiscovery(private val context: Context) {
 
         // ----- Static pass -----
         onStage(Stage.FETCHING_PAGE)
+        if (needsLocalNetwork(url) && !askForLocalNetwork() && !onVpn()) {
+            throw SearchFailure(Stage.FETCHING_PAGE, context.getString(R.string.search_local_network))
+        }
         val document = withContext(Dispatchers.IO) {
             runInterruptible {
                 try {
@@ -152,6 +166,7 @@ class SiteDiscovery(private val context: Context) {
         withContext(Dispatchers.IO) {
             runInterruptible {
                 val draft = Discovery.draft(evidence, url, data.psl, sources)
+                draft.notes.mapNotNull { it.seen }.forEach { Log.i(TAG, it) }
                 // R10.1: the Website option, also when the best icon was a brand glyph. Stored small.
                 val website = Discovery.websiteIcon(draft, sources)?.let { icon ->
                     runCatching { IconImages.squarePng(icon.bytes) }.getOrNull()
@@ -173,6 +188,7 @@ class SiteDiscovery(private val context: Context) {
             TestSearch.OFFLINE -> R.string.search_offline
             TestSearch.TIMEOUT -> R.string.search_timeout
             TestSearch.CERTIFICATE -> R.string.search_certificate
+            TestSearch.PRIVATE_CERTIFICATE -> R.string.search_certificate_private
             TestSearch.NOT_LOADED -> R.string.search_not_loaded
         }
         throw SearchFailure(Stage.entries[test.stage], context.getString(message))
@@ -183,6 +199,7 @@ class SiteDiscovery(private val context: Context) {
         offline() -> R.string.search_offline
         e is UnknownHostException -> R.string.search_not_found
         e is SocketTimeoutException -> R.string.search_timeout
+        e is UnconfirmedCertificate -> unconfirmedAt(e.host)
         e is SSLException -> R.string.search_certificate
         else -> R.string.search_not_loaded
     }
@@ -195,10 +212,26 @@ class SiteDiscovery(private val context: Context) {
         else -> R.string.search_error
     }
 
-    private fun offline(): Boolean {
+    private fun offline(): Boolean = activeNetwork()?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true
+
+    /** A VPN may lead to a private address without the local network, so a search there goes on without the permission. */
+    private fun onVpn(): Boolean = activeNetwork()?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+
+    private fun activeNetwork(): NetworkCapabilities? {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
-        return capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true
+        return connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+    }
+
+    /** Whether [url] is on the local network, and Android keeps that from Shrimpl until the user allows it (R9.4). */
+    private suspend fun needsLocalNetwork(url: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return false
+        if (context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) return false
+        val host = java.net.URI(url).host
+        val addresses = withContext(Dispatchers.IO) {
+            // A name that isn't found is for the search itself to report.
+            runInterruptible { runCatching { InetAddress.getAllByName(host).toList() }.getOrDefault(emptyList()) }
+        }
+        return PublicAddress.isLocalNetwork(host, addresses)
     }
 
     /** The simple-icons brand named [name] ("GitHub" -> `github`), or null; for "Continue without discovery" (R3.2). */
@@ -255,6 +288,12 @@ class SiteDiscovery(private val context: Context) {
     }
 
     companion object {
+        private const val TAG = "SiteDiscovery"
+
+        /** What an unconfirmed certificate of [host] says: the app asks about a private host's (docs/TEMPLATE_SPEC.md T6.25). */
+        internal fun unconfirmedAt(host: String): Int =
+            if (PublicAddress.isPrivateHost(host)) R.string.search_certificate_private else R.string.search_certificate
+
         private const val DESKTOP_TIMEOUT_MS = 12_000L
         private const val SECONDARY_TIMEOUT_MS = 4_000L
         private const val HTTP_ERROR = 400

@@ -66,10 +66,10 @@ class CosmeticFilter private constructor(
 
         fun add(raw: String) {
             val line = raw.trim()
-            PAGE_EXCEPTION.matchEntire(line)?.let { match ->
-                val options = match.groupValues[2].split(',').map { it.trim().lowercase() }
+            pageException(line)?.let { (host, text) ->
+                val options = text.split(',').map { it.trim().lowercase() }
                 if (options.all { it in PAGE_OPTIONS }) {
-                    val target = site(match.groupValues[1].lowercase())
+                    val target = site(host)
                     if (options.any { it == "elemhide" || it == "ehide" }) target.elemHide = true
                     if (options.any { it == "generichide" || it == "ghide" }) target.genericHide = true
                     count++
@@ -118,17 +118,26 @@ class CosmeticFilter private constructor(
          */
         internal class Rule(val domains: List<String>, val selector: String, val exception: Boolean, val style: Boolean = false)
 
+        /** The host and the options of an exception for a whole page, `@@||host^$options`, or null for any other line. */
+        private fun pageException(line: String): Pair<String, String>? {
+            if (!line.startsWith("@@||")) return null
+            val options = line.indexOf("^$") + 2
+            if (options < 2 || options == line.length) return null
+            return anchoredHost(line, start = 2, end = options - 1)?.let { it to line.substring(options) }
+        }
+
         internal fun parseRule(line: String): Rule? {
             if (line.isEmpty() || line.startsWith('!') || line.startsWith('[')) return null
-            val mark = HIDING.find(line) ?: return null
-            if (mark.value == "#$#") return parseStyle(line, mark)
-            if (mark.value != "##" && mark.value != "#@#") return null
-            val selector = line.substring(mark.range.last + 1).trim()
+            val range = hidingMark(line) ?: return null
+            val mark = line.substring(range)
+            if (mark == "#$#") return parseStyle(line, range)
+            if (mark != "##" && mark != "#@#") return null
+            val selector = line.substring(range.last + 1).trim()
             if (selector.isEmpty() || PROCEDURAL.any { selector.contains(it) } || !balanced(selector)) return null
-            val domains = line.substring(0, mark.range.first).split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            val domains = line.substring(0, range.first).split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
             // Entity rules (`example.*`) would need the public suffix list; they are few, so left out.
             if (domains.any { it.endsWith(".*") }) return null
-            return Rule(domains, selector, exception = mark.value == "#@#")
+            return Rule(domains, selector, exception = mark == "#@#")
         }
 
         /**
@@ -136,13 +145,13 @@ class CosmeticFilter private constructor(
          * snippets, which share the mark, and declarations that could load something or break out of
          * their rule.
          */
-        private fun parseStyle(line: String, mark: MatchResult): Rule? {
-            val body = STYLE.matchEntire(line.substring(mark.range.last + 1).trim()) ?: return null
+        private fun parseStyle(line: String, mark: IntRange): Rule? {
+            val body = STYLE.matchEntire(line.substring(mark.last + 1).trim()) ?: return null
             val selector = body.groupValues[1].trim()
             val declarations = body.groupValues[2].trim().removeSuffix(";").trim()
             if (selector.isEmpty() || PROCEDURAL.any { selector.contains(it) } || !balanced(selector)) return null
             if (!DECLARATIONS.matches(declarations) || UNSAFE.any { declarations.contains(it, ignoreCase = true) }) return null
-            val domains = line.substring(0, mark.range.first).split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            val domains = line.substring(0, mark.first).split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
             if (domains.any { it.endsWith(".*") }) return null
             return Rule(domains, "$selector{$declarations}", exception = false, style = true)
         }
@@ -169,13 +178,11 @@ class CosmeticFilter private constructor(
             return round == 0 && square == 0 && quote == null
         }
 
-        private val HIDING = Regex("#[@?$%]?#")
         private val STYLE = Regex("""(.+?)\s*\{([^{}]*)\}""")
         private val DECLARATIONS = Regex("""[a-zA-Z-]+\s*:\s*[^;:{}<>]+(;\s*[a-zA-Z-]+\s*:\s*[^;:{}<>]+)*""")
 
         /** What a declaration may never hold: anything that loads, imports or escapes. */
         private val UNSAFE = listOf("url(", "@", "\\", "expression(", "/*", "image-set(", "attr(")
-        private val PAGE_EXCEPTION = Regex("""@@\|\|([a-z0-9][a-z0-9.-]*[a-z0-9])\^\$(.+)""", RegexOption.IGNORE_CASE)
         private val PAGE_OPTIONS = setOf("generichide", "ghide", "elemhide", "ehide")
 
         /** uBlock Origin's and Adblock Plus's procedural and action selectors: not CSS. */

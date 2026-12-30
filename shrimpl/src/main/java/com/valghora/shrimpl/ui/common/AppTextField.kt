@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecureTextField
@@ -19,22 +20,31 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.ui.theme.AppShapes
 
 /**
- * Shrimpl's text field (docs/SHRIMPL_SPEC.md R3.1): filled, with [AppShapes.Input] corners unless
- * [shape] says otherwise, and no outline, like the settings items. Typing in it draws a primary edge, an error a red one; [supportingText] sits below,
- * in red when [isError]. In a dialog ([inDialog]) the fill is one step lighter so it stands out.
+ * Shrimpl's text field (docs/SHRIMPL_SPEC.md R3.1): filled, a pill unless [shape] says otherwise, and no outline,
+ * like the settings items. Typing in it draws a primary edge, an error a red one; [supportingText] sits below, in red
+ * when [isError]. In a dialog ([inDialog]) the fill is one step lighter so it stands out, and the text keeps its size
+ * rather than taking the smaller one of the dialog's text.
  */
 @Composable
 fun AppTextField(
@@ -43,7 +53,7 @@ fun AppTextField(
     label: String,
     modifier: Modifier = Modifier,
     inDialog: Boolean = false,
-    shape: Shape = AppShapes.Input,
+    shape: Shape = AppShapes.Search,
     isError: Boolean = false,
     supportingText: String? = null,
     placeholder: String? = null,
@@ -57,6 +67,7 @@ fun AppTextField(
     Column(modifier) {
         TextField(
             value = value,
+            textStyle = MaterialTheme.typography.bodyLarge,
             onValueChange = onValueChange,
             modifier = Modifier.fieldEdge(interaction, shape, isError, supportingText).heightIn(min = steadyHeight(label)),
             enabled = enabled,
@@ -77,9 +88,9 @@ fun AppTextField(
 }
 
 /**
- * [AppTextField] for a password: Material's secure field, which keeps the text hidden, follows the
- * system's "show passwords" setting and offers the password keyboard. Its text lives in [state], which
- * the caller holds, so a password can survive a configuration change without reaching saved state.
+ * [AppTextField] for a password: Material's secure field, which keeps the text hidden, follows the system's "show
+ * passwords" setting and offers the password keyboard, whose action key is [imeAction] and does [onImeAction]. Its text
+ * lives in [state], which the caller holds, so a password can survive a configuration change without reaching saved state.
  */
 @Composable
 fun AppSecureTextField(
@@ -87,22 +98,49 @@ fun AppSecureTextField(
     label: String,
     modifier: Modifier = Modifier,
     inDialog: Boolean = false,
-    shape: Shape = AppShapes.Input,
+    shape: Shape = AppShapes.Search,
     isError: Boolean = false,
     supportingText: String? = null,
+    imeAction: ImeAction = ImeAction.Default,
+    onImeAction: (() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    Column(modifier) {
+    Column(if (onImeAction == null) modifier else modifier.onEnter(onImeAction)) {
         SecureTextField(
             state = state,
+            textStyle = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.fieldEdge(interaction, shape, isError, supportingText).heightIn(min = steadyHeight(label)),
             label = { Text(label) },
             isError = isError,
+            keyboardOptions = PASSWORD_KEYBOARD.copy(imeAction = imeAction),
+            onKeyboardAction = onImeAction?.let { act -> KeyboardActionHandler { act() } },
             shape = shape,
             colors = fieldColors(inDialog),
             interactionSource = interaction,
         )
         SupportingText(supportingText, isError)
+    }
+}
+
+/** Material's own for a secure field. */
+private val PASSWORD_KEYBOARD = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password)
+
+/**
+ * Enter in the field or fields of a dialog (docs/SHRIMPL_SPEC.md R3.3): [action] runs as an Enter pressed here is released.
+ * At the press the dialog would close under a key still held, which then goes on to the page.
+ */
+@Composable
+fun Modifier.onEnter(action: () -> Unit): Modifier {
+    val latest by rememberUpdatedState(action)
+    val pressed = remember { booleanArrayOf(false) }
+    return onPreviewKeyEvent { event ->
+        val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
+        if (enter && event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) pressed[0] = true
+        if (enter && event.type == KeyEventType.KeyUp && pressed[0]) {
+            pressed[0] = false
+            latest()
+        }
+        enter
     }
 }
 
@@ -179,3 +217,6 @@ private fun SupportingText(text: String?, isError: Boolean) {
         modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp),
     )
 }
+
+/** An [AppTextField]'s height at the default text size, which the round button beside one matches. */
+internal val FIELD_HEIGHT = 56.dp

@@ -70,9 +70,9 @@ data class Draft(
 /**
  * Something the user should know about a draft, shown as an in-app notification. [openInBrowser] is
  * an address the notification offers to open in Chrome; Shrimpl words such a note itself (R9.2), so
- * [text] is the English fallback.
+ * [text] is the English fallback. [seen] is what gave rise to the note, for the log only.
  */
-data class Note(val level: Level, val text: String, val openInBrowser: String? = null) {
+data class Note(val level: Level, val text: String, val openInBrowser: String? = null, val seen: String? = null) {
     enum class Level { INFO, CAUTION }
 }
 
@@ -299,14 +299,14 @@ object Discovery {
         } else if ((webview.status ?: 0) >= 400 || blocked.isNotEmpty()) {
             notes += Note(
                 Note.Level.CAUTION,
-                "The site may refuse Android WebViews (status ${webview.status ?: "unknown"}, " +
-                    "matched: ${blocked.joinToString(", ").ifEmpty { "HTTP error" }}). The app may not work.",
+                "The site may refuse web apps, so yours may not work",
+                seen = "Status ${webview.status ?: "unknown"} in a WebView, matched: ${blocked.joinToString().ifEmpty { "HTTP error" }}",
             )
         }
         if (webview.navigations.any { it.startsWith("market:") || it.startsWith("intent:") || "play.google.com/store/apps" in it }) {
             notes += Note(
                 Note.Level.INFO,
-                "With a mobile user agent the site redirects to the Play Store; the app switches to the desktop site when that happens.",
+                "The mobile site opens the Play Store, so the app switches to the desktop site",
             )
         }
         if (simple == null) notes += Note(Note.Level.CAUTION, NO_GLYPH)
@@ -391,9 +391,8 @@ object Discovery {
     }
 
     /** The Google sign-in note's English wording; Shrimpl shows its own string (R9.2). */
-    const val GOOGLE_SIGN_IN = "Google doesn't allow signing in from apps like this one. To use your Google account, " +
-        "open the site in Chrome and install it from Chrome's menu."
-    const val NO_GLYPH = "No brand icon was found for this site, so the app uses the site's own icon. You can choose another one under Custom."
+    const val GOOGLE_SIGN_IN = "Google blocks signing in from web apps. To use your account, install the site from Chrome's menu."
+    const val NO_GLYPH = "No brand icon found, so the app uses the site's own. Select Custom to change it."
 
     /**
      * The site's own icon for the Website option (R10.1): [draft]'s best icon when that is already an

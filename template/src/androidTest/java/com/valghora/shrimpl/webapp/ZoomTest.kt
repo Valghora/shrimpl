@@ -9,12 +9,12 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.valghora.shrimpl.core.UaMode
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * Zoom (docs/TEMPLATE_SPEC.md T5.7): App options' zoom row and Ctrl+=, Ctrl+- and Ctrl+0 zoom a page laid
@@ -57,15 +57,9 @@ class ZoomTest {
         }
     }
 
-    private fun openPanel(scenario: ActivityScenario<MainActivity>) {
-        awaitFocus(scenario)
-        pressCtrl(KeyEvent.KEYCODE_COMMA)
-        assertTrue("Ctrl+, didn't open the panel", awaitText(context.getString(R.string.app_options)))
-    }
-
-    private fun closePanel() {
-        tapText(context.getString(R.string.action_done))
-        device.wait(Until.gone(By.text(context.getString(R.string.app_options))), 10_000)
+    private fun openPage(scenario: ActivityScenario<MainActivity>) {
+        openAppOptions(scenario)
+        openAppOptionsCategory(R.string.option_section_page)
     }
 
     private fun webViewIn(view: android.view.View): android.webkit.WebView? = when (view) {
@@ -106,13 +100,13 @@ class ZoomTest {
                 answerPermissionPrompt("^allow$", 5_000)
                 val page = PageDriver(scenario).also { it.loadTestPage() }
                 full = page.width()
-                openPanel(scenario)
+                openPage(scenario)
                 assertTrue("the zoom doesn't start at 100%", awaitText(percent(100)))
                 tapZoomIn()
                 assertTrue(awaitText(percent(110)))
                 tapZoomIn()
                 assertTrue("two steps in aren't 125%", awaitText(percent(125)))
-                closePanel()
+                closeAppOptions(scenario)
                 page.awaitWidth((full / 1.25).roundToInt(), "the page to lay out narrower at 125%")
                 assertTrue(
                     "the page's media queries don't see the zoom",
@@ -125,10 +119,10 @@ class ZoomTest {
                 // A pinch, like a reload, leaves the page at a scale of its own; zooming out must still shrink it.
                 scenario.onActivity { activity -> webViewIn(activity.window.decorView)?.zoomBy(1.5f) }
                 page.awaitJs("visualViewport.scale > 1.5", "the pinch to magnify the page")
-                openPanel(scenario)
+                openPage(scenario)
                 tapText(percent(125))
                 assertTrue("the percentage doesn't reset the zoom", awaitText(percent(100)))
-                closePanel()
+                closeAppOptions(scenario)
                 page.awaitWidth(full, "the page to lay out at the window's width again")
                 page.awaitJs("Math.abs(visualViewport.scale - 1) < 0.02", "the page not to stay magnified after the zoom out")
             }

@@ -12,6 +12,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.core.AdBlocking
 import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Before
 import org.junit.Assert.assertEquals
@@ -36,6 +39,9 @@ class AdBlockingTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val dir = File(context.noBackupFilesDir, "adblock")
 
+    /** The thread that builds the filter. */
+    private val builder = AdBlocker::class.java.getDeclaredField("io").apply { isAccessible = true }.get(null) as ExecutorService
+
     /**
      * The ad blocker is one per process and builds its filter once, so each test starts it afresh: the
      * fields are cleared through reflection, as withProfile swaps the profile, leaving production code as
@@ -44,6 +50,8 @@ class AdBlockingTest {
     @Before
     @After
     fun forgetTheListAndTheFilter() {
+        // A filter the test before left building would come back after it was cleared.
+        builder.submit {}.get(60, TimeUnit.SECONDS)
         dir.deleteRecursively()
         for (name in listOf("engine", "hidingScript")) {
             AdBlocker::class.java.getDeclaredField(name).apply { isAccessible = true }.set(null, null)
@@ -64,6 +72,22 @@ class AdBlockingTest {
                 awaitUntil("the filter to block", 20_000) { answer("https://example.com/ads/a.js") == "403 Blocked" }
                 assertEquals("403 Blocked", answer("https://example.com/img/banner-728.png"))
                 assertNotEquals("an allowed request was blocked", "403 Blocked", answer("https://example.com/content/a.js"))
+            }
+        }
+    }
+
+    /** The page of a cold start has no ads either: what it asks for waits for the filter, here one that takes [BUILD_MS]. */
+    @Test
+    fun theFirstPageWaitsForTheFilter() = SelfSignedSites().use { sites ->
+        val certificate = sites.ownCertificate("192.168.7.7:443")
+        SessionPrefs(context).acceptCertificate("192.168.7.7:443", MessageDigest.getInstance("SHA-256").digest(certificate.encoded).toHexString())
+        writeList(SelfSignedSites.AD)
+        val site = WebApp.profile.copy(startUrl = "https://192.168.7.7${SelfSignedSites.WITH_AD}", internalDomains = listOf("192.168.7.7"), adBlocking = AdBlocking.ADS)
+        withProfile(site) {
+            builder.execute { Thread.sleep(BUILD_MS) }
+            ActivityScenario.launch(MainActivity::class.java).use {
+                awaitUntil("the page's picture", 30_000) { SelfSignedSites.PICTURE in sites.asked }
+                assertFalse("the ad was asked for", SelfSignedSites.AD in sites.asked)
             }
         }
     }
@@ -151,5 +175,10 @@ class AdBlockingTest {
                 )
             }
         }
+    }
+
+    private companion object {
+        /** Long enough for the page to ask for its ad meanwhile, and well under the 5 seconds a page waits at most, however slow the device is. */
+        const val BUILD_MS = 3_000L
     }
 }

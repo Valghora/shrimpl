@@ -17,6 +17,7 @@ import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -26,12 +27,12 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 /**
- * The whole app (ShrimplActivity) in the testing-setup skill's nine window sizes: widths 400, 610 and
- * 900 dp (compact, medium, expanded) by heights 400, 500 and 1000 dp, each filling the screen.
- * Expanded widths show the list and the detail side by side (R1.1); the others show
- * one pane at a time with a back arrow. The window size comes from Robolectric's screen qualifiers, not
- * DeviceConfigurationOverride.ForcedSize, which doesn't change the window size class the panes
- * follow (docs/SKILLS.md).
+ * The whole app (ShrimplActivity) in the testing-setup skill's nine window sizes: widths 400, 610 and 900 dp
+ * (compact, medium, expanded) by heights 400, 500 and 1000 dp, each filling the screen. Expanded widths show the list
+ * and the detail side by side (R1.1); the others show one pane at a time with a back arrow; beside the list an X
+ * closes the detail. The window size comes from Robolectric's screen qualifiers, not
+ * DeviceConfigurationOverride.ForcedSize, which doesn't change the window size class the panes follow
+ * (docs/SKILLS.md).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class WindowSizeTest(private val width: Int, private val height: Int) {
@@ -60,7 +61,7 @@ class WindowSizeTest(private val width: Int, private val height: Int) {
 
     private val listShown get() = existsDescribed(string(R.string.action_app_options, "Example"))
     private val placeholderShown get() = exists(string(R.string.home_pick_app))
-    private val editShown get() = exists(string(R.string.field_name))
+    private val editShown get() = exists(string(R.string.section_general))
     private val backArrowShown get() = existsDescribed(string(R.string.action_back))
 
     @Test
@@ -85,7 +86,8 @@ class WindowSizeTest(private val width: Int, private val height: Int) {
         compose.waitUntil(LOAD_TIMEOUT_MS) { editShown }
 
         assertEquals("the list stays beside the app's settings", twoPanes, listShown)
-        assertTrue("a back arrow in every layout (beside the list it closes the pane)", backArrowShown)
+        assertEquals("a back arrow with one pane", !twoPanes, backArrowShown)
+        assertFalse("an X on the page", existsDescribed(string(R.string.action_close)))
 
         // Back closes the app's settings, in two panes too (Shrimpl stays open: R1.1).
         scenario.onActivity { activity ->
@@ -108,7 +110,7 @@ class WindowSizeTest(private val width: Int, private val height: Int) {
     }
 
     companion object {
-        /** Filling the screen, Shrimpl splits at Material's 840 dp (a window sharing it waits for 1000, PaneWidthTest). */
+        /** Filling the screen, Shrimpl splits at Material's 840 dp (a window sharing it waits for 1200, PaneWidthTest). */
         private const val EXPANDED_WIDTH = 840
         private const val LOAD_TIMEOUT_MS = 5_000L
         private val SLACK = Offset(0.5f, 0.5f)

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols "lan" (Apache 2.0): the icon of the permission explanation dialog (TEMPLATE_SPEC T6.24). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:tint="?attr/colorSecondary"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M120,880V600H240V440H440V360H320V80H640V360H520V440H720V600H840V880H520V600H640V520H320V600H440V880Z" />
+</vector>

@@ -181,7 +181,7 @@ class ElementHider(
         picked = null
         webView.tapHandler = null
         back.isEnabled = false
-        webView.requestFocus()
+        webView.takeFocusBack()
     }
 
     // ----- The user's rules (T6.20) -----
@@ -220,7 +220,7 @@ class ElementHider(
         private val cancelButton = button(R.string.action_cancel, androidx.appcompat.R.attr.borderlessButtonStyle) { cancel() }
         val hide = button(R.string.hide_action, androidx.appcompat.R.attr.borderlessButtonStyle) { hide() }
 
-        // At most MAX_WIDTH_DP wide and centred, as snackbars are, so on a wide window the buttons stay
+        // At most MAX_WIDTH_DP wide and centred, as messages are (T3.5), so on a wide window the buttons stay
         // near the words; measured each time, since the window resizes without recreating the activity.
         val view: View = object : LinearLayout(context) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -279,7 +279,8 @@ class ElementHider(
         }
 
         fun layoutParams() = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            setMargins(dp(12), dp(12), dp(12), dp(12))
+            val margin = dp(MessageHost.MARGIN_DP)
+            setMargins(margin, margin, margin, margin)
         }
 
         private fun row(first: View, second: View, fill: Boolean) = LinearLayout(context).apply {
@@ -316,9 +317,9 @@ class ElementHider(
     private fun dp(value: Int): Int = (value * activity.resources.displayMetrics.density).toInt()
 
     private companion object {
-        const val CORNER_DP = 16
+        const val CORNER_DP = 28
 
-        /** The bar's widest, the same as the app's snackbars (T3.1). */
+        /** The bar's widest, the same as the app's messages (T3.5). */
         const val MAX_WIDTH_DP = 600
 
         /** Material's 48 dp touch target (accessibility skill). */

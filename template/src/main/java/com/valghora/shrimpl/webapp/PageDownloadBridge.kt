@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -13,8 +14,10 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.util.Log
 import android.webkit.WebView
-import android.widget.Toast
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -34,10 +37,16 @@ import org.json.JSONObject
  * Saves the files a page makes itself, `blob:` and `data:` downloads (docs/TEMPLATE_SPEC.md T6.15): a
  * document-start script remembers the name each download link gives and, when WebView reports the
  * download, reads the file and posts it in chunks to a `WebMessageListener` limited to the internal
- * origins. The file goes to Downloads through MediaStore, which needs no storage permission, then a
- * notification opens it.
+ * origins. The file goes to Downloads through MediaStore, which needs no storage permission. While the
+ * window is [inSight], one of its messages (T3.5) says what came of it, which [tell] shows; else a notification does,
+ * or without the permission for one, a message once the window is back, until when [tell] keeps it.
  */
-class PageDownloadBridge(context: Context, private val controller: DesktopSessionController) {
+class PageDownloadBridge(
+    context: Context,
+    private val controller: DesktopSessionController,
+    private val inSight: () -> Boolean,
+    private val tell: (AppMessage) -> Unit,
+) {
 
     private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
@@ -47,26 +56,22 @@ class PageDownloadBridge(context: Context, private val controller: DesktopSessio
 
     private val downloads = PageDownloads(::openSink)
 
-    private val listener = WebViewCompat.WebMessageListener { _, message, sourceOrigin, _, _ ->
+    private val listener = WebViewCompat.WebMessageListener { view, message, sourceOrigin, _, _ ->
         if (controller.classify(sourceOrigin.toString()) == UrlClass.INTERNAL) {
-            message.data?.let { data -> io.execute { report(handle(data)) } }
+            message.data?.let { data -> io.execute { downloads.handle(data, view).forEach(::report) } }
         }
-    }
-
-    /** The page's message, with a failure of the media store counted as a failed save, not a crash of the app. */
-    private fun handle(data: String): TransferEvent<DownloadSink> = try {
-        downloads.handle(data)
-    } catch (_: RuntimeException) {
-        TransferEvent.Failed("download")
     }
 
     /**
      * Adds the listener and script to [webView] before its first load, if WebView supports both (T6.15);
-     * without them, page-made downloads keep showing the unsupported toast.
+     * without them, a page-made download only says it is unsupported.
      */
     fun install(webView: WebView) {
         installBridge(webView, BRIDGE, SCRIPT, listener)
     }
+
+    /** The page [webView] showed is gone: what it was still sending couldn't be saved. */
+    fun pageGone(webView: WebView) = io.execute { downloads.pageGone(webView).forEach(::report) }
 
     /**
      * Asks the page in [webView] to send the file at [url]; [onResult] gets false when the page can't
@@ -84,7 +89,12 @@ class PageDownloadBridge(context: Context, private val controller: DesktopSessio
 
         override fun finish() {
             stream.close()
-            appContext.contentResolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+            try {
+                appContext.contentResolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+            } catch (e: RuntimeException) {
+                // The media store's own failure is a failed save, not a crash of the app.
+                throw IOException(e)
+            }
         }
 
         override fun abandon() {
@@ -93,10 +103,19 @@ class PageDownloadBridge(context: Context, private val controller: DesktopSessio
             } catch (_: IOException) {
                 // The entry is deleted next either way, so a failed close leaves nothing behind.
             }
-            appContext.contentResolver.delete(uri, null, null)
+            discard(uri)
         }
     }
 
+    private fun discard(uri: Uri) {
+        try {
+            appContext.contentResolver.delete(uri, null, null)
+        } catch (e: RuntimeException) {
+            Log.w(WebApp.profile.appId, "An unfinished download stays: ${e.message}")
+        }
+    }
+
+    /** Null when the media store can't take the file. */
     private fun openSink(name: String, mimeType: String): DownloadSink? {
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, name)
@@ -105,55 +124,103 @@ class PageDownloadBridge(context: Context, private val controller: DesktopSessio
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
         val resolver = appContext.contentResolver
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
-        val stream = resolver.openOutputStream(uri)
-        if (stream == null) {
-            resolver.delete(uri, null, null)
-            return null
+        var uri: Uri? = null
+        try {
+            uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
+            resolver.openOutputStream(uri)?.let { return DownloadSink(uri, it) }
+        } catch (e: IOException) {
+            Log.w(WebApp.profile.appId, "A download can't be written: ${e.message}")
+        } catch (e: RuntimeException) {
+            Log.w(WebApp.profile.appId, "The media store takes no download: ${e.message}")
         }
-        return DownloadSink(uri, stream)
+        uri?.let(::discard)
+        return null
     }
 
     private fun report(event: TransferEvent<DownloadSink>) {
         when (event) {
-            is TransferEvent.Saved -> main.post { notifySaved(event.name, event.sink.uri) }
-            is TransferEvent.Failed -> main.post { toast(appContext.getString(R.string.toast_save_failed, event.name)) }
-            TransferEvent.None -> Unit
+            is TransferEvent.Started -> main.post { onStarted(event.id, event.name) }
+            is TransferEvent.Saved -> main.post { onSaved(event.id, event.name, event.sink.uri) }
+            is TransferEvent.Failed -> main.post { onFailed(event.id, event.name) }
         }
     }
 
-    /** A completion notification that opens the file, as the download manager's does; a toast without permission. */
-    private fun notifySaved(name: String, uri: Uri) {
-        if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            toast(appContext.getString(R.string.toast_saved, name))
-            return
+    /** For each transfer, what says that its file is on its way once that takes [STARTED_AFTER_MS]. */
+    private val starting = mutableMapOf<Int, Runnable>()
+
+    private fun onStarted(id: Int, name: String) {
+        arrived(id)
+        val say = Runnable {
+            starting.remove(id)
+            if (inSight()) tell(AppMessage(appContext.getString(R.string.download_started, name), MessageTone.INFO))
         }
+        starting[id] = say
+        main.postDelayed(say, STARTED_AFTER_MS)
+    }
+
+    /** Nothing says any more that the file of transfer [id] is on its way. */
+    private fun arrived(id: Int) {
+        starting.remove(id)?.let(main::removeCallbacks)
+    }
+
+    private fun onSaved(id: Int, name: String, uri: Uri) {
+        arrived(id)
+        val open = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, appContext.contentResolver.getType(uri))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        val saved = AppMessage(appContext.getString(R.string.download_saved, name), MessageTone.SUCCESS, R.string.action_open) { open(open) }
+        if (inSight() || !post(id, name, R.string.notification_saved, android.R.drawable.stat_sys_download_done, open)) tell(saved)
+    }
+
+    private fun onFailed(id: Int, name: String) {
+        arrived(id)
+        val failed = AppMessage(appContext.getString(R.string.download_failed, name), MessageTone.ERROR)
+        val app = Intent(appContext, MainActivity::class.java)
+            .setAction(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (inSight() || !post(id, name, R.string.notification_not_saved, android.R.drawable.stat_notify_error, app)) tell(failed)
+    }
+
+    /** Starts [file], which opens the file saved, in an app that can. */
+    private fun open(file: Intent) = try {
+        appContext.startActivity(file)
+    } catch (e: ActivityNotFoundException) {
+        Log.w(WebApp.profile.appId, "No app opens this file: ${e.message}")
+        tell(AppMessage(appContext.getString(R.string.file_no_app), MessageTone.ERROR))
+    }
+
+    /**
+     * Posts a notification titled [name], as the download manager's are, saying [text], which opens [open] when
+     * selected. Each transfer, by its [id], has its own: a page can give two files the same name. False without the
+     * permission.
+     */
+    private fun post(id: Int, name: String, @StringRes text: Int, @DrawableRes icon: Int, open: Intent): Boolean {
+        if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
         val manager = appContext.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, appContext.getString(R.string.channel_downloads), NotificationManager.IMPORTANCE_LOW),
         )
-        val open = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, appContext.contentResolver.getType(uri))
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        val id = uri.hashCode()
         val contentIntent = PendingIntent.getActivity(appContext, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(appContext, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setSmallIcon(icon)
             .setColor(WebApp.profile.iconBackground.toColorInt())
             .setContentTitle(name)
-            .setContentText(appContext.getString(R.string.notification_saved))
+            .setContentText(appContext.getString(text))
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
             .build()
         NotificationManagerCompat.from(appContext).notify(id, notification)
+        return true
     }
-
-    private fun toast(message: String) = Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show()
 
     private companion object {
         const val BRIDGE = "AndroidDownload"
         const val SAVE = "__shrimplSaveDownload"
         const val CHANNEL = "downloads"
+
+        /** Most files take less; a message that they are on their way would only flash by. */
+        const val STARTED_AFTER_MS = 500L
 
         /**
          * Remembers each download link's name and, for a `blob:` link, takes hold of the file at once:
@@ -185,7 +252,8 @@ class PageDownloadBridge(context: Context, private val controller: DesktopSessio
       if (path[i] instanceof HTMLAnchorElement) { remember(path[i]); return; }
     }
   }, true);
-  var next = 0;
+  // Not from 0: the app tells the transfers of all pages apart by their numbers.
+  var next = crypto.getRandomValues(new Uint32Array(1))[0] >>> 2;
   var CHUNK = 524288;
   function post(message) { AndroidDownload.postMessage(JSON.stringify(message)); }
 """ + JS_ENCODE + """  window.__shrimplSaveDownload = function (href) {

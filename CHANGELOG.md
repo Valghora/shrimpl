@@ -1,5 +1,135 @@
 # Changelog
 
+## 1.7.1
+
+### New
+
+- Change an app's name, address, domains, permissions and window sizes in its own Settings. Update your apps to get this.
+- Changes that need a rebuild wait together in an app's Settings until you select Rebuild. Update your apps to get this.
+- An app's Settings can change its header color and power settings. Update your apps to get this.
+- Search an app's Settings. Update your apps to get this.
+- Back up and restore an app's settings from its own Settings. Update your apps to get this.
+- Back up and restore the settings of one app or several with the button at the top of Shrimpl's Settings and of an app's edit page.
+- Back up and restore Shrimpl's own settings with the same button.
+- Discard unsaved changes on an app's edit page with a button beside Save, or bring them back with Undo, also after leaving the page.
+- Try again after Update all or Fix all builds only the apps that are left.
+- Turn on Pre-release builds in Settings to have update checks include them.
+- Shrimpl asks before it gets updates from GitHub, and you can opt out.
+- Shrimpl leaves updates to F-Droid when F-Droid installed it.
+- Press Ctrl+F to search an app's settings on its edit page and Ctrl+S to save them.
+- Press Ctrl+F in an app's Settings to search them. Update your apps to get this.
+- Press Enter in a dialog to select Okay.
+- Press Enter in a dialog of an app's Settings to select Okay. Update your apps to get this.
+- Press the Menu key or Shift+F10 on an app in My Apps to open its menu.
+- Open routers and other devices at home whose certificate Android can't confirm, after a question. Update your apps to get this.
+
+### Changed
+
+- Short messages have a new look with an icon whose color shows whether something worked.
+- Short messages in your apps match Shrimpl's. Update your apps to get this.
+- A message that says something failed stays until you select Dismiss.
+- Swipe any message left or right to dismiss it.
+- Swipe any message in your apps left or right to dismiss it. Update your apps to get this.
+- Messages and notices come and go smoothly.
+- Messages in your apps come and go smoothly. Update your apps to get this.
+- A message that says something failed in one of your apps stays until you select Dismiss. Update your apps to get this.
+- A file one of your apps saves shows a message with Open while the app is on screen. Update your apps to get this.
+- Show all again on an app's edit page shows every hidden element at once, with Undo.
+- What goes wrong while you pick a custom icon is said right where you pick it.
+- Hues, Grid and Slider in the color dialog are separate buttons.
+- Errors have a new icon, an octagon with a cross.
+- The icon of notices that ask for caution has rounded corners.
+- Many of Shrimpl's icons have Material's current shapes.
+- Many icons in your apps have Material's current shapes. Update your apps to get this.
+- The notice of a new Shrimpl on My Apps has a blue icon, as in Settings.
+- Update all and Fix all show your apps in one list with how far each one is.
+- An app you update or install shows with its icon once it is done.
+- Notices are neutral cards in the light and dark theme, and only the color of their icon says what they are about.
+- Status badges and buttons have stronger colors in the dark theme.
+- Messages and notices say the same in fewer words.
+- A notice with two buttons has Dismiss first and both together at its end.
+- The notification of a new Shrimpl goes away once you dismiss or start the update.
+- An app always shows Shrimpl's context menu, and the setting for it is gone. Update your apps to get this.
+- The permissions on an app's edit page say what they do.
+- Editing an app's name, address, domains and window sizes has a new look.
+- Header color changes reach an app without a rebuild. Update your apps to get this.
+- Right-click or long-press anywhere in an app to get a menu with Settings. Update your apps to get this.
+- App options in your apps is now called Settings and is at the bottom of the context menu. Update your apps to get this.
+- An app's Settings are sorted into seven categories. Update your apps to get this.
+- An app's Settings have the app's name as their title. Update your apps to get this.
+- An app's Settings show their categories beside them in wide windows. Update your apps to get this.
+- Pages in an app's Settings slide in and out as Shrimpl's do, following your finger on the back gesture. Update your apps to get this.
+- Every setting in an app's Settings says what it does. Update your apps to get this.
+- Beside the app list, pages have no X, and a back arrow shows only when there is a page to go back to.
+- My Apps fades out under New app.
+- Windows and dialogs with more to scroll to fade out over their buttons.
+- Cancel is at the bottom while Shrimpl searches for a website.
+- Choosing a custom icon has Cancel in narrow windows too.
+- An app's edit page is sorted into the same seven categories as the app's own Settings, with a search over them.
+- Create app groups its settings the same way.
+- Resizing Shrimpl between one pane and two keeps your place on the open page.
+- Create app has the same centered column as other pages, with its button at the end of it.
+- Two panes show once a window is wide enough for the settings to have room.
+- Settings use more of the window when Shrimpl is snapped to half the screen.
+- The Changelog, App icon, build progress and custom icon choices open in centered windows beside two panes.
+- Bottom sheets stop below the status bar, and short of the title bar in wide windows.
+- Save is at the bottom of an app's edit page, which fades out under it.
+- The Changelog and the app icon choices fade out under their buttons in narrow windows.
+- An app's Settings fade out at the bottom in small windows. Update your apps to get this.
+- The hint on how to open an app's Settings is at the bottom of the window. Update your apps to get this.
+- The Changelog lists the last three versions.
+- Shrimpl opens in a window wide enough for two panes.
+- Hidden elements are in a list with an X beside each to show it again.
+- Finished steps have a green check while Shrimpl searches for a website or builds an app.
+- Password fields have the same rounded shape as other text fields.
+- Shrimpl needs a device with a 64-bit processor.
+
+### Fixed
+
+- The first page after an app starts has its ads blocked too. Update your apps to get this.
+- An app whose site is on your local network works on Android 17 once you allow nearby devices for it. Update your apps to get this.
+- Shrimpl can search for a website on your local network on Android 17 once you allow nearby devices for it.
+- Searching for a website with Enter no longer opens the tooltip of a button in the app list.
+- Tooltips of the buttons at the top open below them, clear of the window's title bar.
+- The address and search steps of a new app line up with its title.
+- Done stays in reach when many apps fail to update.
+- The text of an empty My Apps scrolls when it doesn't fit, instead of being cut off.
+- The buttons shown when an app can't be built are no longer squeezed together.
+- Buttons on colored messages show a background when you point at or press them.
+- Buttons on colored messages no longer overlap when text is large.
+- A setting changed in an app while Shrimpl rebuilds it is no longer lost.
+- My Apps no longer shows every app as not installed for a moment as it opens.
+- My Apps opens at the top of the list.
+- Shrimpl no longer closes when a device has no app to pick files with.
+- Very large photos and website icons take much less memory, and ones that would take too much are refused.
+- Shrimpl no longer closes when a restored signing key can't be saved.
+- An app's own Settings, menus and messages turn dark or light with the device while the app is open. Update your apps to get this.
+- Screen readers say when a message is about an error.
+- Screen readers say when a message in one of your apps is about an error. Update your apps to get this.
+- Rebuild or Fix from the menu of an app's edit page keeps your unsaved changes.
+- Create app keeps your settings when a build fails or is cancelled.
+- Shrimpl keeps to the system installer you picked after you allow it to install apps.
+- Cancel no longer leaves out an app that Android had already started to install.
+- Fix makes sure that Shrimpl may install apps before it uninstalls anything.
+- Cancelling a Fix that has already uninstalled the app says so, with Try again.
+- Fix no longer fails for an app that you have uninstalled yourself.
+- Cancel shows that it is waiting for Android.
+- Update all and Fix all offer the system installer when Shizuku or Root can't be used.
+- A message no longer covers the last settings of a page, or the one you have reached with the keyboard.
+- Buttons and messages stay above the on-screen keyboard.
+- Buttons no longer cover what you type on a phone held sideways.
+- The keyboard scrolls long lists of apps and the Changelog.
+- Dismissing a message with the keyboard keeps your place on the page.
+- An app that saves a file while it is out of sight says so once you return to it. Update your apps to get this.
+- Two files with the same name each get a notification in your apps. Update your apps to get this.
+- One of your apps says so when reloading or closing a page cuts off a file it was saving. Update your apps to get this.
+- Search in an app's Settings stays in sight on a phone held sideways. Update your apps to get this.
+- Dismissing a message with the keyboard keeps your place in your apps. Update your apps to get this.
+- An error in an app's Settings stays until you dismiss it, also after you close Settings. Update your apps to get this.
+- Esc closes the sheets that open from the bottom in small windows.
+- Screen readers say the hint on how to open an app's Settings. Update your apps to get this.
+- A site whose certificate isn't valid says so instead of staying empty. Update your apps to get this.
+
 ## 1.7.0
 
 ### New

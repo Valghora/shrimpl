@@ -48,7 +48,7 @@ import org.robolectric.annotation.Config
 
 /**
  * R3.3: the color dialog's body (the dialog itself, whose field Robolectric can't focus, is
- * docs/TESTING.md's emulator `ColorDialogFlowTest`): its tabs (a connected button group), its Hues, Grid and Slider, the
+ * docs/TESTING.md's emulator `ColorDialogFlowTest`): its tabs, its Hues, Grid and Slider, the
  * hex field they share, and the reset button that returns to the site's color.
  */
 @Config(qualifiers = "w420dp-h900dp")
@@ -60,7 +60,7 @@ class ColorDialogTest {
     private fun show(initial: String = "#123456", reset: String = "#5865F2", emptyLabel: String? = null) {
         compose.setContent {
             var text by remember { mutableStateOf(initial) }
-            MaterialTheme { Box(Modifier.testTag(PICKER)) { ColorPicker(initial, text, reset, emptyLabel) { text = it } } }
+            MaterialTheme { Box(Modifier.testTag(PICKER)) { ColorPicker(initial, text, reset, emptyLabel, onOkay = {}) { text = it } } }
         }
     }
 
@@ -91,6 +91,21 @@ class ColorDialogTest {
         assertEquals(3, compose.onAllNodes(radio).fetchSemanticsNodes().size)
         compose.onNodeWithTag(SPECTRUM_TAG).assertIsDisplayed()
         assertEquals("#123456", fieldText())
+    }
+
+    /** Hues, Grid and Slider stand 8 dp apart, as wide as each other, whichever is selected. */
+    @Test
+    fun theTabsStandApartInOneSize() {
+        show()
+        val labels = listOf(R.string.color_tab_hues, R.string.color_tab_grid, R.string.color_tab_slider)
+        labels.forEach { selected ->
+            tab(selected).performClick()
+            compose.waitForIdle()
+            val tabs = labels.map { tab(it).fetchSemanticsNode().boundsInRoot }
+            val density = compose.density.density
+            tabs.zipWithNext().forEach { (one, next) -> assertEquals("the gap", 8f, (next.left - one.right) / density, 1f) }
+            tabs.forEach { assertEquals("a tab's width", tabs[0].width, it.width, 2f) }
+        }
     }
 
     @Test
@@ -145,7 +160,7 @@ class ColorDialogTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
             var text by rememberSaveable { mutableStateOf("#123456") }
-            MaterialTheme { ColorPicker("#123456", text, "#5865F2", null) { text = it } }
+            MaterialTheme { ColorPicker("#123456", text, "#5865F2", null, onOkay = {}) { text = it } }
         }
         tab(R.string.color_tab_slider).performClick()
         field().performTextReplacement("#CC5500")

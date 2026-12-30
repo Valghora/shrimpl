@@ -37,6 +37,7 @@ enum class TestSearch(val host: String, val stage: Int) {
     NO_SUCH_HOST("nohost.test", 0),
     TIMEOUT("timeout.test", 0),
     CERTIFICATE("certificate.test", 0),
+    PRIVATE_CERTIFICATE("home-certificate.test", 0),
     NOT_LOADED("unloaded.test", 0),
 }
 

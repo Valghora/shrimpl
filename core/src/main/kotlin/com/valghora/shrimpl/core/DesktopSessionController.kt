@@ -1,5 +1,7 @@
 package com.valghora.shrimpl.core
 
+import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.records.LiveChanges
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLDecoder
@@ -157,9 +159,9 @@ class DesktopSessionController(
     // ----- Context menu -----
 
     /**
-     * The context menu items for what was pressed (T5.5): App options first, then link actions on links
-     * and Save image on images, then Hide element (T5.10). Elsewhere there are none, App options
-     * included, so the press reaches the page: text selection and the site's own menu.
+     * The context menu items for what was pressed (T5.5): link actions on links and Save image on
+     * images, then Hide element (T5.10), and App options last. Elsewhere there are none, so
+     * the press reaches the page first: text selection, the site's own menu, or [plainMenuActions].
      */
     fun contextMenuActions(hit: HitType): List<MenuAction> {
         val actions = when (hit) {
@@ -168,32 +170,19 @@ class DesktopSessionController(
             HitType.IMAGE -> listOf(MenuAction.SAVE_IMAGE)
             HitType.OTHER -> emptyList()
         }
-        return if (actions.isEmpty()) actions else listOf(MenuAction.APP_OPTIONS) + actions + MenuAction.HIDE_ELEMENT
+        return if (actions.isEmpty()) actions else actions + plainMenuActions()
     }
 
-    /** The menu on empty space (T5.5), when the page found nothing under the press: App options and Hide element (T5.10). */
-    fun emptySpaceMenuActions(): List<MenuAction> = listOf(MenuAction.APP_OPTIONS, MenuAction.HIDE_ELEMENT)
+    /** The menu of every press nothing else shows a menu for (T5.5): Hide element (T5.10) and App options. */
+    fun plainMenuActions(): List<MenuAction> = listOf(MenuAction.HIDE_ELEMENT, MenuAction.APP_OPTIONS)
 
     // ----- App options (T5.8) -----
 
     /**
-     * The options the App options panel shows, in its order: in Page, Site layout when the profile
-     * allows the desktop/mobile toggle ([uaToggle], T6.11), Zoom (T5.7), Dark mode (T6.21) and Pull to
-     * refresh (T5.12); in
-     * Blocking, Ad blocking (T6.19), Hide app banners (T6.22) and the row that opens the Hidden elements
-     * page (T5.11).
-     * The context menu (T5.5) is set on Shrimpl's edit page only.
+     * The settings App options shows, in its order: all of them, Site layout only when the profile allows
+     * the desktop/mobile toggle ([uaToggle], T6.11).
      */
-    fun appOptions(uaToggle: Boolean): List<AppOption> =
-        listOfNotNull(
-            AppOption.SITE_LAYOUT.takeIf { uaToggle },
-            AppOption.ZOOM,
-            AppOption.DARK_MODE,
-            AppOption.PULL_TO_REFRESH,
-            AppOption.AD_BLOCKING,
-            AppOption.APP_BANNERS,
-            AppOption.HIDDEN_ELEMENTS,
-        )
+    fun appOptions(uaToggle: Boolean): List<AppOption> = AppOption.entries.filter { it != AppOption.SITE_LAYOUT || uaToggle }
 
     /** Pause in battery saver, changed while the app runs (T5.9); the next wake event uses it. */
     fun pauseOnPowerSave(on: Boolean) {
@@ -206,18 +195,16 @@ class DesktopSessionController(
     }
 
     /**
-     * Starts [build] of the app (T5.8): choices made in another build are forgotten. Shrimpl saved them
-     * to the app's edit page (docs/SHRIMPL_SPEC.md R11.9), so a rebuild already carries them, or carries
-     * what the user changed there since.
+     * Starts [build] of the app (T5.8), whose profile is [built]: live choices made in another build are
+     * forgotten. Shrimpl saved them to the app's edit page (docs/SHRIMPL_SPEC.md R11.9), so a rebuild
+     * already carries them, or carries what the user changed there since. Changes waiting for a rebuild
+     * (T5.13) stay until a build has them, so one made for another reason doesn't lose them.
      */
-    fun startBuild(build: Long) {
+    fun startBuild(build: Long, built: Profile) {
         if (optionStore.optionsBuild == build) return
         uaStore.userChoice = null
-        optionStore.adBlockingChoice = null
-        optionStore.darkModeChoice = null
-        optionStore.appBannersChoice = null
-        optionStore.pullToRefreshChoice = null
-        optionStore.hiddenElementsChoice = null
+        optionStore.liveChoices = LiveChanges()
+        optionStore.waiting = optionStore.waiting.against(built)
         optionStore.optionsBuild = build
     }
 

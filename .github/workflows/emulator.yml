@@ -36,7 +36,8 @@ jobs:
   instrumented:
     name: Instrumented tests
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Full runs take 30 to 44 minutes (docs/TESTING.md, "Run time"); a test that hangs runs into this limit.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

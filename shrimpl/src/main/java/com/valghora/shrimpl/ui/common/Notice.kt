@@ -2,74 +2,69 @@ package com.valghora.shrimpl.ui.common
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.discovery.Note
-import com.valghora.shrimpl.ui.theme.AppShapes
 
 /**
- * Status colors. Info follows the Material theme (the secondary container, like tonal buttons), since
- * it carries no urgency. The others are fixed pairs of a pastel and a deep shade, so a warning reads
- * as one whatever the wallpaper: pastel notifications and buttons with deep text in both themes.
- * Status text on ordinary surfaces (a failure description) is pastel in dark theme and deep in light
- * theme, so it stays readable.
+ * Status colors (the design standard, color.md, "Status"). Info follows the Material theme, since it carries no urgency.
+ * The others are fixed [Shades], so a warning reads as one whatever the wallpaper.
  *
- * Invariant: each deep shade has at least 7:1 contrast on its pastel, Material's high-contrast
- * target, since these shades don't follow the system's contrast setting. They don't follow the
- * theme either: every status keeps one fixed pair on every wallpaper
- * (ToneTest.everyStatusShadeMeetsTheHighContrastTarget).
+ * On a notice or a message ([ToneCard]) only the icon has them. A [badge] is a pastel with a deep shade on it in a light
+ * theme, and bright in a dark one, so that it is found in spite of its size.
+ *
+ * Invariant: whatever has these [Shades] on a card or a badge has at least 7:1 contrast there, Material's high-contrast
+ * target, since they don't follow the system's contrast setting. They don't follow the wallpaper
+ * either (ToneTest.everyStatusKeepsItsHighContrastColorsOnEveryWallpaper).
  */
-enum class Tone(private val pastel: Color?, private val deep: Color?) {
-    INFO(null, null),
-    CAUTION(Color(0xFFFFF1BF), Color(0xFF664A00)),
-    ERROR(Color(0xFFFFDAD6), Color(0xFF8C1D18)),
-    SUCCESS(Color(0xFFD4F5DC), Color(0xFF0F5223)),
+enum class Tone(private val shades: Shades?) {
+    INFO(null),
+    CAUTION(Shades(pastel = Color(0xFFFFF1BF), deep = Color(0xFF664A00), onCard = Color(0xFF5C4300), bright = Color(0xFFEEC061), darkest = Color(0xFF332300))),
+    ERROR(Shades(pastel = Color(0xFFFFDAD6), deep = Color(0xFF8C1D18), onCard = Color(0xFF8C1D18), bright = Color(0xFFFFB4AA), darkest = Color(0xFF540002))),
+    SUCCESS(Shades(pastel = Color(0xFFD4F5DC), deep = Color(0xFF0F5223), onCard = Color(0xFF0F5223), bright = Color(0xFF94D699), darkest = Color(0xFF002D0E))),
 
     /** Shrimpl's own update, found or on its way (R14.3). */
-    UPDATE(Color(0xFFD6E3FF), Color(0xFF0B3D7A)),
+    UPDATE(Shades(pastel = Color(0xFFD6E3FF), deep = Color(0xFF0B3D7A), onCard = Color(0xFF0B3D7A), bright = Color(0xFFAAC7FF), darkest = Color(0xFF002551))),
     ;
 
-    /** The background of a notification, home status badge or row button in this tone. */
-    val container: Color @Composable get() = pastel ?: MaterialTheme.colorScheme.secondaryContainer
+    /** The icon on a card, whose background is the theme's highest surface container. */
+    val icon: Color @Composable get() = shades?.let { if (isDarkTheme()) it.bright else it.onCard } ?: MaterialTheme.colorScheme.onSurfaceVariant
 
-    /** Text and icons on [container]. */
-    val content: Color @Composable get() = deep ?: MaterialTheme.colorScheme.onSecondaryContainer
+    /** Something small that shows the status: a home badge, a button, a step's mark. */
+    val badge: BadgeColors
+        @Composable get() = shades?.let { if (isDarkTheme()) BadgeColors(it.bright, it.darkest) else BadgeColors(it.pastel, it.deep) }
+            ?: BadgeColors(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
 
     /** Status text on ordinary surfaces, such as a failure description. */
-    val text: Color @Composable get() = (if (isDarkTheme()) pastel else deep) ?: MaterialTheme.colorScheme.secondary
+    val text: Color @Composable get() = shades?.let { if (isDarkTheme()) it.pastel else it.deep } ?: MaterialTheme.colorScheme.secondary
 }
+
+/** One status's hue from light to dark: [pastel], [bright], [deep], [onCard] and [darkest]. [Tone] says where each goes. */
+private class Shades(val pastel: Color, val deep: Color, val onCard: Color, val bright: Color, val darkest: Color)
 
 /** Whether the app is showing its dark theme (set in Settings or by the system). */
 @Composable
@@ -84,7 +79,9 @@ data class Notice(val kind: Kind, val text: String, val openInBrowser: String? =
     enum class Kind(val tone: Tone) {
         INFO(Tone.INFO),
         CAUTION(Tone.CAUTION),
-        ERROR(Tone.ERROR),
+
+        /** A newer Shrimpl (R14.4). */
+        UPDATE(Tone.UPDATE),
     }
 
     companion object {
@@ -93,156 +90,100 @@ data class Notice(val kind: Kind, val text: String, val openInBrowser: String? =
 }
 
 /**
- * A notification card (docs/SHRIMPL_SPEC.md R3.3): the kind's icon and text, an optional [action]
- * button (such as Open settings), and Dismiss when [onDismiss] is set. A one-paragraph note that fits
- * on one line beside Dismiss keeps it on that line, so short notes stay one line tall; otherwise the
- * buttons sit in a row under the text, 12 dp from it and from the card's bottom, Dismiss inset as far
- * from the card's end as the text is from its start. Below 480 dp [action] sits under the start of
- * the text; from 480 dp it sits beside Dismiss, so the buttons stay together on wide cards. A dismissable card also goes when swiped left or right; the Dismiss
- * button is the way for keyboards, mice and accessibility services. [onDismiss] runs once the card has
- * shrunk away.
+ * Keeps a notice in its place until it has left it (docs/SHRIMPL_SPEC.md R3.3): [shown] is the notice that holds, or
+ * the last one while its card shrinks away, whether it was dismissed, swiped or no longer holds.
+ */
+@Stable
+class NoticePresence<T : Any> internal constructor(notice: T?) {
+    var shown by mutableStateOf(notice)
+        private set
+
+    internal var visible by mutableStateOf(MutableTransitionState(notice != null))
+        private set
+
+    /** Whether there is a notice that holds; false as soon as one starts to leave. */
+    val holds: Boolean get() = visible.targetState
+
+    /** Whether a card shows it. One that is scrolled out of a list has nothing to shrink, so it goes at once. */
+    internal var hasCard by mutableStateOf(false)
+
+    internal fun update(notice: T?) {
+        if (notice != null) {
+            shown = notice
+        } else if (shown != null && (!hasCard || visible.isIdle && !visible.currentState)) {
+            shown = null
+            visible = MutableTransitionState(false)
+        }
+        visible.targetState = notice != null
+    }
+}
+
+/** The presence of [notice], which is null while there is none. One there from the start doesn't grow into place. */
+@Composable
+fun <T : Any> rememberNoticePresence(notice: T?): NoticePresence<T> = remember { NoticePresence(notice) }.also { it.update(notice) }
+
+/**
+ * A notification card (docs/SHRIMPL_SPEC.md R3.3): the kind's icon and text, Dismiss, and an optional [action] button
+ * (such as Open settings) after it, laid out as [ToneCard] says. It also goes when swiped left or right; the Dismiss
+ * button is the way for keyboards, mice and accessibility services. [onDismiss] runs at once and ends what [presence]
+ * holds, and the card then shrinks away with its [modifier]'s spacing, so what follows slides up into its place rather
+ * than jumping. One that turns up grows into place the same way. Screen readers hear a card once, as it appears.
  */
 @Composable
 fun NoticeCard(
     notice: Notice,
+    presence: NoticePresence<*>,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    onDismiss: (() -> Unit)? = null,
     action: Pair<String, () -> Unit>? = null,
 ) {
-    if (onDismiss == null) {
-        NoticeContent(notice, modifier, null, action)
-        return
+    DisposableEffect(presence) {
+        presence.hasCard = true
+        onDispose { presence.hasCard = false }
     }
-    // A dismissed card shrinks away with its [modifier]'s spacing before it is gone, so what follows
-    // slides up into its place rather than jumping.
-    val shown = remember { MutableTransitionState(true) }
-    val latestOnDismiss by rememberUpdatedState(onDismiss)
-    if (!shown.currentState && shown.isIdle) {
-        LaunchedEffect(Unit) { latestOnDismiss() }
-    }
-    val leave = { shown.targetState = false }
-    AnimatedVisibility(shown, exit = shrinkVertically() + fadeOut()) {
-        val swipe = rememberSwipeToDismissBoxState()
-        SwipeToDismissBox(
-            state = swipe,
-            backgroundContent = {},
-            modifier = modifier,
-            onDismiss = { leave() },
-        ) { NoticeContent(notice, Modifier, leave, action) }
+    AnimatedVisibility(presence.visible, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+        // A second select can still reach the buttons while the card shrinks away.
+        fun once(run: () -> Unit) = { if (presence.visible.targetState) run() }
+        SwipeAway(notice, once(onDismiss), modifier) { NoticeContent(notice, once(onDismiss), action?.let { (label, run) -> label to once(run) }) }
     }
 }
 
 @Composable
-private fun NoticeContent(notice: Notice, modifier: Modifier, onDismiss: (() -> Unit)?, action: Pair<String, () -> Unit>?) {
-    val color = notice.kind.tone.content
-    val button: @Composable (String, () -> Unit) -> Unit = { label, onClick ->
-        TextButton(onClick = onClick) { Text(label, color = color, style = MaterialTheme.typography.labelLarge) }
-    }
+private fun NoticeContent(notice: Notice, onDismiss: () -> Unit, action: Pair<String, () -> Unit>?) {
+    // Saved, so a card that scrolls back into a list or comes back with its window isn't announced again.
+    var heard by rememberSaveable(notice.text) { mutableStateOf(false) }
+    val announces = remember(notice.text) { !heard }
+    LaunchedEffect(notice.text) { heard = true }
     val dismissLabel = stringResource(R.string.action_dismiss)
-    val labelLine = MaterialTheme.typography.labelLarge.lineHeight
-    // Paragraphs (split at blank lines) sit closer together than a whole blank line would.
-    val paragraphs = notice.text.split("\n\n")
-    Layout(
-        contents = listOf(
-            { Icon(notice.kind.icon(), contentDescription = stringResource(notice.kind.label()), tint = color, modifier = Modifier.size(ICON_SIZE)) },
-            {
-                Column(verticalArrangement = Arrangement.spacedBy(PARAGRAPH_GAP)) {
-                    paragraphs.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = color) }
-                }
-            },
-            { action?.let { (label, onClick) -> button(label, onClick) } },
-            { onDismiss?.let { button(dismissLabel, it) } },
-            // Both backgrounds are composed; layout draws the one for the notice's shape, decided there.
-            { Box(Modifier.background(notice.kind.tone.container, AppShapes.NoticeOneLine)) },
-            { Box(Modifier.background(notice.kind.tone.container, AppShapes.Notice)) },
-        ),
-        modifier = modifier.fillMaxWidth(),
-    ) { slots, constraints ->
-        val (iconSlot, textSlot, actionSlot, dismissSlot) = slots
-        val (pillBackground, roundedBackground) = slots[4].single() to slots[5].single()
-        val width = constraints.maxWidth
-        val icon = iconSlot.single().measure(Constraints())
-        val dismiss = dismissSlot.singleOrNull()?.measure(Constraints())
-        val actionButton = actionSlot.singleOrNull()?.measure(Constraints())
-        val textStart = SIDE.roundToPx() + icon.width + GAP.roundToPx()
-        val text = textSlot.single()
-        val inlineRoom = width - textStart - INLINE_END.roundToPx() - (dismiss?.width ?: 0) - GAP.roundToPx()
-        val inline = dismiss != null && actionButton == null && paragraphs.size == 1 && text.maxIntrinsicWidth(Constraints.Infinity) <= inlineRoom
-        if (inline) {
-            // One line: icon, text and Dismiss centered on one row, Dismiss's own padding at the end.
-            val placedText = text.measure(Constraints(maxWidth = inlineRoom))
-            val inner = maxOf(icon.height, placedText.height, dismiss.height)
-            val height = inner + INLINE_VERTICAL.roundToPx() * 2
-            layout(width, height) {
-                pillBackground.measure(Constraints.fixed(width, height)).place(0, 0)
-                val mid = height / 2
-                icon.place(SIDE.roundToPx(), mid - icon.height / 2)
-                placedText.place(textStart, mid - placedText.height / 2)
-                dismiss.place(width - INLINE_END.roundToPx() - dismiss.width, mid - dismiss.height / 2)
-            }
-        } else {
-            val textWidth = width - textStart - SIDE.roundToPx()
-            val placedText = text.measure(Constraints(maxWidth = textWidth.coerceAtLeast(0)))
-            val textTop = VERTICAL.roundToPx() + TEXT_TOP.roundToPx()
-            val textBottom = textTop + placedText.height
-            val buttonsHeight = maxOf(actionButton?.height ?: 0, dismiss?.height ?: 0)
-            // A label sits centered in its button's 48 dp touch area; the spacing is measured from
-            // the label, so the touch area overlaps the space around it (and can reach the edge).
-            val labelInset = (buttonsHeight - labelLine.roundToPx()) / 2
-            val buttonsTop = textBottom + LABEL_SPACE.roundToPx() - labelInset
-            val contentBottom = if (buttonsHeight > 0) buttonsTop + labelInset + labelLine.roundToPx() + LABEL_SPACE.roundToPx() else textBottom + VERTICAL.roundToPx()
-            val height = maxOf(contentBottom, VERTICAL.roundToPx() * 2 + ICON_TOP.roundToPx() + icon.height)
-            // The icon column's width (icon and gap) mirrored at the end.
-            val dismissX = width - SIDE.roundToPx() - (icon.width + GAP.roundToPx()) - (dismiss?.width ?: 0)
-            // Narrow: the action under the start of the text. Wide: beside Dismiss, so the two stay together.
-            val actionX = if (width < WIDE_NOTICE.roundToPx() || dismiss == null) textStart else dismissX - BUTTON_GAP.roundToPx() - (actionButton?.width ?: 0)
-            layout(width, height) {
-                roundedBackground.measure(Constraints.fixed(width, height)).place(0, 0)
-                icon.place(SIDE.roundToPx(), VERTICAL.roundToPx() + ICON_TOP.roundToPx())
-                placedText.place(textStart, textTop)
-                actionButton?.place(actionX, buttonsTop)
-                dismiss?.place(dismissX, buttonsTop)
-            }
-        }
-    }
+    ToneCard(
+        tone = notice.kind.tone,
+        icon = notice.kind.icon(),
+        iconLabel = stringResource(notice.kind.label()),
+        text = notice.text,
+        buttons = listOfNotNull(dismissLabel to onDismiss, action),
+        textModifier = Modifier.semantics { if (announces) liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 private fun Notice.Kind.icon(): ImageVector = when (this) {
-    Notice.Kind.INFO -> Icons.Filled.Info
-    Notice.Kind.CAUTION -> Icons.Filled.Warning
-    Notice.Kind.ERROR -> ErrorIcon
+    Notice.Kind.INFO, Notice.Kind.UPDATE -> Symbols.Info
+    Notice.Kind.CAUTION -> CautionIcon
 }
 
 private fun Notice.Kind.label() = when (this) {
-    Notice.Kind.INFO -> R.string.notice_info
+    Notice.Kind.INFO, Notice.Kind.UPDATE -> R.string.notice_info
     Notice.Kind.CAUTION -> R.string.notice_caution
-    Notice.Kind.ERROR -> R.string.notice_error
 }
 
-/** Material's "error" symbol (an exclamation mark in a circle); material-icons-core doesn't include it. */
-private val ErrorIcon: ImageVector = ImageVector.Builder("Error", 24.dp, 24.dp, 24f, 24f)
-    .addPath(
-        PathParser().parsePathString("M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM13,17h-2v-2h2v2zM13,13h-2L11,7h2v6z").toNodes(),
-        fill = SolidColor(Color.Black),
-    )
+/**
+ * Material's rounded "dangerous" symbol, a cross in an octagon: neither its shape nor its mark is another tone's, so an
+ * error is told apart without its color.
+ */
+internal val ErrorIcon: ImageVector = toneIcon("Error", "M14.9 3H9.1c-.53 0-1.04.21-1.42.59l-4.1 4.1C3.21 8.06 3 8.57 3 9.1v5.8c0 .53.21 1.04.59 1.41l4.1 4.1c.37.38.88.59 1.41.59h5.8c.53 0 1.04-.21 1.41-.59l4.1-4.1c.38-.37.59-.88.59-1.41V9.1c0-.53-.21-1.04-.59-1.41l-4.1-4.1c-.37-.38-.88-.59-1.41-.59zm.64 12.54a.996.996 0 0 1-1.41 0L12 13.41l-2.12 2.12a.996.996 0 1 1-1.41-1.41L10.59 12 8.46 9.88a.996.996 0 1 1 1.41-1.41L12 10.59l2.12-2.12a.996.996 0 1 1 1.41 1.41L13.41 12l2.12 2.12c.4.39.4 1.03.01 1.42z")
+
+/** Material's older rounded "warning" icon, whose corners are rounder than the one in Material Symbols. */
+internal val CautionIcon: ImageVector = toneIcon("Caution", "M4.47 21h15.06c1.54 0 2.5-1.67 1.73-3L13.73 4.99c-.77-1.33-2.69-1.33-3.46 0L2.74 18c-.77 1.33.19 3 1.73 3zM12 14c-.55 0-1-.45-1-1v-2c0-.55.45-1 1-1s1 .45 1 1v2c0 .55-.45 1-1 1zm1 4h-2v-2h2v2z")
+
+private fun toneIcon(name: String, path: String): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+    .addPath(PathParser().parsePathString(path).toNodes(), fill = SolidColor(Color.Black))
     .build()
-
-private val PARAGRAPH_GAP = 8.dp
-private val ICON_SIZE = 24.dp
-private val SIDE = 16.dp
-private val GAP = 12.dp
-private val VERTICAL = 12.dp
-private val ICON_TOP = 2.dp
-private val TEXT_TOP = 3.dp
-
-/** The space above and below the button labels in the row under the text. */
-private val LABEL_SPACE = 12.dp
-
-/** From this width a notice's buttons sit together at the end, [BUTTON_GAP] apart; narrower, they split. */
-private val WIDE_NOTICE = 480.dp
-private val BUTTON_GAP = 16.dp
-
-/** On one line: Dismiss's own 12 dp padding plus this puts its label 16 dp from the end, like the icon at the start. */
-private val INLINE_END = 4.dp
-/** With Dismiss's 48 dp target, makes a one-line notice 56 dp tall. */
-private val INLINE_VERTICAL = 4.dp

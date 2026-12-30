@@ -1,7 +1,6 @@
 package com.valghora.shrimpl.webapp
 
 import android.content.Context
-import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -22,12 +21,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Hide element (docs/TEMPLATE_SPEC.md T5.10), the Hidden elements page (T5.11) and the stylesheet of
+ * Hide element (docs/TEMPLATE_SPEC.md T5.10), the Hidden elements of App options (T5.11) and the stylesheet of
  * what the user hid (T6.20), in the real activity and WebView: the context menu's Hide element hides
  * the pressed element and Undo shows it again, Larger hides its parent, which stays hidden on the next
  * page load with ad blocking Off, an element alone in a slot hides the slot with it, Esc leaves the
  * bar, a tap while it shows outlines another element the page never hears of, a press on nothing opens
- * the bar to select something, and the Hidden elements page shows one again.
+ * the bar to select something, and App options shows one again.
  */
 @RunWith(AndroidJUnit4::class)
 class HideElementTest {
@@ -42,9 +41,9 @@ class HideElementTest {
         // Presses pass through it to the page's body, which Hide element never outlines.
         "<div id=\"empty\" style=\"height:200px;pointer-events:none\"></div>"
 
-    /** No list, and the menu on: what shows hidden comes from Hide element alone. */
+    /** No list: what shows hidden comes from Hide element alone. */
     private fun profile(hidden: List<HiddenElement> = emptyList()) =
-        WebApp.profile.copy(nativeContextMenu = true, adBlocking = AdBlocking.OFF, hideAppBanners = false, hiddenElements = hidden)
+        WebApp.profile.copy(adBlocking = AdBlocking.OFF, hideAppBanners = false, hiddenElements = hidden)
 
     @Before
     @After
@@ -61,27 +60,6 @@ class HideElementTest {
         driver.longPress(selector)
         tapText(context.getString(R.string.menu_hide_element))
         assertTrue("the bar didn't show", awaitText(context.getString(R.string.hide_bar_title)))
-    }
-
-    /** Ctrl+, opens App options once the app's window has focus again (as AppOptionsTest does). */
-    private fun openPanel(scenario: ActivityScenario<MainActivity>) {
-        awaitUntil("the app's window to have focus", 10_000) {
-            var focused = false
-            scenario.onActivity { focused = it.hasWindowFocus() }
-            focused
-        }
-        val now = SystemClock.uptimeMillis()
-        val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
-        instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COMMA, 0, meta))
-        instrumentation.sendKeySync(KeyEvent(now, now + 50, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_COMMA, 0, meta))
-        assertTrue("Ctrl+, didn't open the panel", awaitText(context.getString(R.string.app_options)))
-    }
-
-    /** A row of App options that opens something: one button, heard by its title and detail. */
-    private fun tapPanelRow(title: Int) {
-        requireNotNull(device.wait(Until.findObject(By.descStartsWith(context.getString(title))), 10_000)) {
-            "the ${context.getString(title)} row isn't on screen"
-        }.click()
     }
 
     /** The bar's view: the one titled as the Hide element pane. */
@@ -137,12 +115,12 @@ class HideElementTest {
                 startFromMenu(driver, "#report")
                 tapText(context.getString(R.string.hide_action))
                 awaitHidden(driver, "report")
-                assertEquals(listOf("#report"), SessionPrefs(context).hiddenElementsChoice?.map { it.selector })
-                assertEquals(listOf("The report"), SessionPrefs(context).hiddenElementsChoice?.map { it.label })
+                assertEquals(listOf("#report"), SessionPrefs(context).liveChoices.hiddenElements?.map { it.selector })
+                assertEquals(listOf("The report"), SessionPrefs(context).liveChoices.hiddenElements?.map { it.label })
 
                 tapText(context.getString(R.string.action_undo))
                 awaitHidden(driver, "report", hidden = false)
-                assertEquals(emptyList<HiddenElement>(), SessionPrefs(context).hiddenElementsChoice)
+                assertEquals(emptyList<HiddenElement>(), SessionPrefs(context).liveChoices.hiddenElements)
             }
         }
     }
@@ -161,7 +139,7 @@ class HideElementTest {
                 }
                 tapText(context.getString(R.string.hide_action))
                 awaitHidden(driver, "banner")
-                assertEquals(listOf("#banner"), SessionPrefs(context).hiddenElementsChoice?.map { it.selector })
+                assertEquals(listOf("#banner"), SessionPrefs(context).liveChoices.hiddenElements?.map { it.selector })
 
                 driver.loadTestPage(page, atOrigin = true)
                 assertTrue("the banner showed on the next load", hidden(driver, "banner"))
@@ -184,7 +162,7 @@ class HideElementTest {
                 assertTrue("Smaller can't step back in to the ad", device.findObject(By.text(context.getString(R.string.hide_smaller)))?.isEnabled == true)
                 tapText(context.getString(R.string.hide_action))
                 awaitHidden(driver, "slot")
-                assertEquals(listOf("#slot"), SessionPrefs(context).hiddenElementsChoice?.map { it.selector })
+                assertEquals(listOf("#slot"), SessionPrefs(context).liveChoices.hiddenElements?.map { it.selector })
                 assertTrue("the story was hidden too", !hidden(driver, "story"))
                 assertEquals("a gap stayed above the story", "true", driver.js("document.getElementById('story').getBoundingClientRect().top < 120"))
             }
@@ -203,7 +181,7 @@ class HideElementTest {
                 assertTrue("the bar stayed", device.wait(Until.gone(By.text(context.getString(R.string.hide_bar_title))), 10_000))
                 driver.awaitJs("document.documentElement.lastElementChild === document.body", "the outline to go")
                 assertTrue("Esc hid the element", !hidden(driver, "report"))
-                assertEquals(null, SessionPrefs(context).hiddenElementsChoice)
+                assertEquals(null, SessionPrefs(context).liveChoices.hiddenElements)
             }
         }
     }
@@ -221,7 +199,7 @@ class HideElementTest {
                 tapText(context.getString(R.string.hide_action))
                 awaitHidden(driver, "words")
                 assertTrue("the first element was hidden too", !hidden(driver, "report"))
-                assertEquals(listOf("#words"), SessionPrefs(context).hiddenElementsChoice?.map { it.selector })
+                assertEquals(listOf("#words"), SessionPrefs(context).liveChoices.hiddenElements?.map { it.selector })
                 assertEquals("the page saw the tap", "false", driver.js("window.__clicked"))
             }
         }
@@ -246,23 +224,23 @@ class HideElementTest {
     }
 
     @Test
-    fun theHiddenElementsPageListsWhatIsHiddenAndShowsAnElementAgain() {
+    fun appOptionsListsWhatIsHiddenAndShowsAnElementAgain() {
         val hidden = listOf(HiddenElement("#banner", "Banner"), HiddenElement("#gone", "Gone"))
         withProfile(profile(hidden)) {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 val driver = PageDriver(scenario).also { it.loadTestPage(page, atOrigin = true) }
                 assertTrue("the banner shows", hidden(driver, "banner"))
-                openPanel(scenario)
-                assertTrue(device.hasObject(By.descStartsWith(context.getString(R.string.hidden_elements))))
-                tapPanelRow(R.string.hidden_elements)
-                assertTrue("the page didn't open", awaitText("Banner"))
+                openAppOptions(scenario)
+                openAppOptionsCategory(R.string.option_section_blocking)
+                assertTrue("the category didn't open", awaitText("Banner"))
                 assertTrue(awaitText("Gone"))
 
                 device.findObject(By.desc(context.getString(R.string.hidden_show_again_named, "Banner"))).click()
                 awaitHidden(driver, "banner", hidden = false)
-                assertEquals(listOf("#gone"), SessionPrefs(context).hiddenElementsChoice?.map { it.selector })
-                tapText(context.getString(R.string.action_done))
+                assertEquals(listOf("#gone"), SessionPrefs(context).liveChoices.hiddenElements?.map { it.selector })
+                assertTrue("the row stayed", device.wait(Until.gone(By.text("Banner")), 10_000))
+                closeAppOptions(scenario)
             }
         }
     }

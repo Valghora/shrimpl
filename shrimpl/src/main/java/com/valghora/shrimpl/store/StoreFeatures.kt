@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.store
 
 import android.content.Context
+import com.valghora.shrimpl.data.AppSettings
 import com.valghora.shrimpl.install.Installer
 import com.valghora.shrimpl.install.Installers
 import com.valghora.shrimpl.update.SelfUpdates
@@ -14,6 +15,6 @@ interface StoreFeatures {
     /** The install methods besides the system installer (R6.1). */
     fun privilegedInstallers(context: Context): List<Installer>
 
-    /** Shrimpl's own updates (R14), or null where the store updates Shrimpl. */
-    fun selfUpdates(context: Context, installers: Installers): SelfUpdates?
+    /** Shrimpl's own updates (R14), or null where the store updates Shrimpl, F-Droid included (R14.10). */
+    fun selfUpdates(context: Context, installers: Installers, settings: AppSettings): SelfUpdates?
 }

@@ -44,10 +44,10 @@ Constructed with a `ZoomStore`, a `UaStore` and a `SessionConfig` built from the
   numpad +), ZOOM_OUT (Ctrl+- / numpad -), ZOOM_RESET (Ctrl+0 / numpad 0), PRINT (Ctrl+P),
   NEW_WINDOW (`profile.newWindowShortcut`, only with `profile.enableMultiWindow`), or NONE. Modifiers
   must match exactly. RELOAD, PRINT and NEW_WINDOW resolve only when `repeatCount == 0`.
-- d. Context menu actions per hit type, App options first and Hide element last wherever there are
-  any: link → App options, copy link, open link, hide element; image link → App options, copy link,
-  open link, save image, hide element; image → App options, save image, hide element; anything else
-  → none. Empty space (T5.5) → App options, hide element. The menu has no dividers.
+- d. Context menu actions per hit type, Hide element and then App options last wherever there are
+  any: link → copy link, open link, hide element, App options; image link → copy link, open link, save
+  image, hide element, App options; image → save image, hide element, App options; anything else
+  → none of its own, so the app shows hide element and App options (T5.5).
 - e. Wake state: awake = interactive and any display on and not (`profile.pauseOnPowerSave` and power
   save). Starts awake; emits SLEEP or WAKE only on change.
 - f. User agent: `resolveUa` (user choice > learned desktop > `profile.userAgentMode`; AUTO is
@@ -67,14 +67,14 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 
 - T3.1 The UI is built in code: a root `FrameLayout` holding one `DesktopWebView` (MATCH_PARENT). No
   action bar, toolbar or XML layout. The theme is `Theme.Wrapper` (Material3 DayNight NoActionBar)
-  with the user's dynamic colors (`DynamicColors`), so the template's menus, dialogs, snackbars and
+  with the user's dynamic colors (`DynamicColors`), so the template's menus, dialogs, messages and
   App options panel follow the user's Material theme, as Shrimpl does. The app's own theme always
-  follows the device's light or dark theme; Dark mode (T6.21) changes only the site. Snackbars are
-  at most 600 dp wide on every screen and centred along the bottom, as Shrimpl's are, and no wider
-  than a narrow window (`Widget.Wrapper.Snackbar`).
+  follows the device's light or dark theme, also when that changes while the app is open; Dark mode (T6.21)
+  changes only the site.
 - T3.2 Edge to edge: system bar styles follow the header colors (dark or light icons as each color
   needs); the root pads for system bars, caption bar, display cutout and IME insets, and consumes them.
-- T3.3 Header colors, from `profile.headerMode`:
+- T3.3 Header colors, from `profile.headerMode`, a live setting (T5.8, T5.9): a change recolors the header at
+  once, to Dynamic with the colors of the page showing:
   - **System:** the system surface container color for the current light or dark theme.
   - **Custom:** `profile.headerColor`.
   - **Dynamic:** in windows without a caption bar (phones, full-screen tablets) a document-start
@@ -92,6 +92,37 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   Labels that name the app (task description, notification channel, the site's shortcut group) use
   `profile.name`.
   *Outside code:* the template's resources; lint's UnusedResources at 0.
+- T3.5 Messages: a short text about what just happened shows as a card like Shrimpl's (docs/SHRIMPL_SPEC.md
+  R1.7), with its shape, icons and colors, one at a time (`MessageHost`).
+  - Over the page it is at the bottom of the window, 16 dp in from the edges and at most 600 dp wide, centred.
+    While App options is open it is there instead, at the bottom of its page above Discard and Rebuild, as
+    wide as the settings.
+  - Its colors are those of the device's light or dark theme (the design standard, color.md, "Status"), also when that
+    changes while it shows.
+  - How long it shows follows R1.7 there: 4 seconds, or 10 with a button such as Undo, and later
+    where the user asked Android for more time to read or act. An error stays until its Dismiss, or its other button, is
+    selected or until what failed is tried again, except "Fix the highlighted settings first", which
+    the settings show too. One App options still shows as they close goes on over the page, and back with
+    them when they open again.
+  - One for a hidden window waits until the window is back, the last if there are more.
+  - Any of them goes when swiped left or right (`SwipeAway`): let go of 56 dp from its place or thrown, it
+    leaves, else it goes back. A swipe is the same as its Dismiss, and doesn't select another button.
+    Screen readers can dismiss it too.
+  - It fades as it comes and goes, and what it is over or under slides rather than jumps (`Unfolding`):
+    in App options the fade behind it, the room at the page's end, and Discard and Rebuild, which come
+    and go the same way. At once with the system's Remove animations.
+  - When its button goes with the keyboard focus on it, the focus goes back to the page, which stays where it was
+    scrolled to, or to what had it in App options, not to the first link or control. The same goes for Discard and
+    Rebuild (T5.13), and for the page as the "Hide this?" bar (T5.10) or full-screen video (T6.13) goes.
+  - Only its icon has the color of what it is about. The card is the theme's highest surface container, and its buttons
+    have the theme's primary color. They are where Shrimpl's are (docs/SHRIMPL_SPEC.md R3.3): one beside a text
+    that takes at most two lines there, else in a row under it, its label ending 28 dp from the
+    card's end either way. One that stays and has a button that acts has Dismiss before it, both under the text.
+  - Screen readers hear it as it appears (a polite live region), an error with "Error" before it, as only
+    its icon and color say so on screen.
+  - The hint (T5.8) and the notice that Shrimpl is needed (T5.13) are the same card in the same place,
+    Info with Dismiss, and hold for longer: another message takes their place for its own time, and then
+    they come back (`MessageHost.stand`), without screen readers hearing them again.
 
 ## T4 Manifest and windowing
 
@@ -100,7 +131,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   *Outside code:* `template/src/main/AndroidManifest.xml`.
 - T4.2 Features, all `required="false"`: type.pc, touchscreen, microphone, camera,
   camera.autofocus, location, location.gps. Permissions: INTERNET, POST_NOTIFICATIONS, RECORD_AUDIO,
-  MODIFY_AUDIO_SETTINGS, CAMERA, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, and for Stay connected
+  MODIFY_AUDIO_SETTINGS, CAMERA, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, ACCESS_LOCAL_NETWORK (T6.24, in every app), and for Stay connected
   (T8.5) FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE, FOREGROUND_SERVICE_MICROPHONE and
   FOREGROUND_SERVICE_CAMERA. Shrimpl's patcher removes those the profile doesn't enable
   (docs/SHRIMPL_SPEC.md R7.3, R8.2).
@@ -127,26 +158,39 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   every other key, site shortcuts included, reaches the page unchanged. Esc first leaves full-screen
   video (T6.13), then stops a page that is loading (T6.23).
 - T5.4 The Keyboard Shortcuts Helper lists two groups: the site's shortcuts (titled `profile.name`)
-  and Window (Reload, Stop loading (Esc), Zoom in, Zoom out, Reset zoom, Print, App options, Context menu (Shift+F10)
-  while the app's own menu is on, and New window when enabled).
-- T5.5 Context menu (with `profile.nativeContextMenu`, on by default, set on Shrimpl's edit page and
-  reaching the app as a live setting, T5.9; App options, T5.8, has no switch for it): App options, then Copy link, Open
-  in browser and Save image, per T2d, then Hide element (T5.10), with no dividers. Image links
-  copy the anchor's href (`requestFocusNodeHref`), not the image URL.
-  - On empty space it shows App options and Hide element. Android reports a press on text and on empty space
-    alike, so the page decides (`EmptySpaceMenuBridge`): a document-start script on the internal
-    origins hears the `contextmenu` event after the site's own handlers and asks for the menu only
-    when the site showed no menu of its own (`preventDefault`) and the press isn't on text, a
-    selection, a field, a button, media, a link or an image. Text selection and the site's own menus
-    keep every such press.
+  and Window (Reload, Stop loading (Esc), Zoom in, Zoom out, Reset zoom, Print, App options, Context
+  menu (Shift+F10) and New window when enabled). While App options is open it lists that window's: Search
+  (Ctrl+F, T5.8).
+- T5.5 Context menu, always on: no setting turns it off, and a stored profile's old
+  `nativeContextMenu` is dropped. Copy link, Open in browser and Save image, per T2d, then Hide
+  element (T5.10), then "Settings" (App options) under the menu's only divider, 1 dp in the outline
+  variant color. With only Hide element and Settings there is none. Image links copy the anchor's
+  href (`requestFocusNodeHref`), not the image URL.
+  - Every right-click and long-press opens a menu that has Settings. On anything but a link or an image the
+    app's menu has Hide element and Settings: empty space, buttons, video, frames, email links, text
+    with nothing selected. Only another menu takes its place:
+    - Android's text menu, on selected text (a long-press selects the word under it, a button's
+      label too) and in fields, has Settings as its last item (`DesktopWebView`).
+    - The site's own menu. Many sites block the browser's menu (`preventDefault`) and show none, so
+      that alone doesn't count: a document-start script on the internal origins (`PressMenuBridge`)
+      compares what is on screen at a grid of points from the press to 0.3 s after the block, and
+      the site keeps the press only if something changed. A canvas that blocks the menu always keeps
+      it, as what it draws can't be compared.
+  - Where the page can't answer (inside a frame, or on another site's page) the menu opens 0.6 s after the
+    press, once the finger has lifted, unless a menu is open by then. So it does in a field, for a mouse or a
+    key on selected text, or in a web component that is closed to scripts and has the focus or selected text, where
+    Android's menu may not open. For text a finger selected it always does, so the
+    app's menu leaves that press to it, however long a slow device takes, and also as Android widens the
+    selection, such as to a whole email address, or its handles are moved.
   - Drawn as Android's own menus (`ContextMenuPopup`): the theme's dynamic colors (T3.1), a 16 dp
     container on the surface container color, as wide as its longest item (112 to 280 dp), 48 dp
     items with 12 dp rounded highlights and a Material Symbols icon each. Long-press, right-click
     and the keyboard open the same popup, at the finger or pointer, kept inside the window;
-    `DesktopWebView` hands the system's context menu call to it, and with the menu left to the site
-    the call goes on as WebView's own.
-  - The menu key and Shift+F10 open it for the link or image in focus. Arrow keys move, Enter
-    selects, Esc or Back closes; accessibility services hear a pane titled "Context menu".
+    `DesktopWebView` hands the system's context menu call to it, and a call that opens nothing goes on as
+    WebView's own.
+  - The menu key and Shift+F10 open it for the link or image in focus, or with Hide element and
+    Settings. Arrow keys move, Enter selects, Esc or Back closes; accessibility services hear a pane
+    titled "Context menu".
 - T5.6 Back goes back in the page history while it can (`OnBackPressedCallback` kept in sync in
   `doUpdateVisitedHistory`); full-screen video takes Back first.
 - T5.7 Zoom: the zoom row of App options (T5.8), Ctrl+= and Ctrl+-, and Ctrl + scroll wheel or
@@ -165,67 +209,133 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     10 %) and its changes, on top of the zoom.
   - Pinch zoom on touch (built-in controls, no on-screen buttons) magnifies on top of the zoom, until
     the next page or zoom change.
-- T5.8 App options: a panel of the app's own options, opened by Ctrl+, (once per press, T2c), by
-  "App options" in the app icon's launcher shortcuts, and first in the context menu (T5.5): on links,
-  images and empty space. The menu never takes a press the page needs.
-  - Titled "App options". A bottom sheet in a window narrower than 600 dp, a dialog in a wider one,
-    560 dp wide, Material's widest dialog and the width of Shrimpl's, rather than a share of the window.
-    It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is.
-  - It looks like Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): each section has a heading (in the
-    primary color at 16 sp, after a decorative 24 dp icon in the same color 10 dp before it: a
-    browser page for Page, a no-entry sign for Blocking; heard as a heading), then its rows as one group of items 3 dp apart, the group's
-    outer corners 20 dp and the inner ones 4 dp, each row at least 72 dp tall with its title and its
-    control 24 dp after it. No row has a description. As a bottom sheet it opens at full height,
-    with no half-open stop, under a drag handle that stays put while the rest scrolls when it
-    doesn't fit, as Shrimpl's sheets do (docs/SHRIMPL_SPEC.md R1.3).
-  - The sheet or dialog is on the surface container color and its items on surface container high,
-    as Shrimpl's bottom sheets are (docs/SHRIMPL_SPEC.md R1.3), so the groups stand out from it.
-    Switches are Shrimpl's, with a check when on and a cross when off, the check in the primary
+- T5.8 App options: the app's own settings, which users see as "Settings" wherever they open them
+  (App options is their name in the code and these documents), opened by Ctrl+, (once per press,
+  T2c), by "Settings" in the app icon's launcher shortcuts, and last in the context menu (T5.5),
+  whatever is pressed.
+  - Two levels: a list of categories titled with the app's name (as built, on one line; screen
+    readers hear "Settings" as it opens, then the name as its heading), then the settings of one
+    category, titled with its name. The title of the categories has Backup or restore (T5.14) at its
+    end, before the X where there is one. The categories, in order: General, Page, Blocking, Menu
+    (it has no settings yet and says so), Permissions, Power and Window, each with a decorative 24
+    dp icon, Shrimpl's own for the sections they share, and no description.
+  - Search, over the categories: the search of Shrimpl's New app page (docs/SHRIMPL_SPEC.md R3.1), a
+    pill labeled "Search" in the rows' color and, 8 dp after it, a round tonal button of its height
+    (56 dp), 16 dp above the categories. It finds settings as the text changes (`OptionSearch`):
+    those with every word of it, as a part of a word and in any case, in their title, their
+    description, their menu's values or their category's title. The keyboard's search key only hides
+    the keyboard. The button is a magnifier that is off while the field is empty, and an X that clears it.
+    Ctrl+F goes to the field, from a category's settings back to the categories first where they show one
+    level at a time; the page has its own Ctrl+F while App options is closed.
+    - What it finds shows as the settings' own rows, working as on their category's page, each group under
+      its category's icon and title, with the legend of T5.13 above them; "No settings found" (a polite live
+      region) when there are none. A setting changed there stays until the text changes.
+    - One level at a time, they take the categories' place. With two panes they are beside the categories,
+      on a page titled "Search results", with no category selected; selecting one ends the search.
+    - Back, and the back arrow of a layout that fills the window, end the search first, and Esc
+      clears it. Keyboard focus on what it found, or on the button, goes to the field then. A resize
+      keeps the search.
+    - The keyboard makes App options smaller, never covers it. With a hardware keyboard, focus
+      doesn't start in the field.
+  - The window's size picks the layout, never the device type (`OptionsLayout`; the sizes and their
+    reasons are in docs/WINDOW_SIZES.md):
+
+    | Window | App options |
+    |---|---|
+    | Narrower than 600 dp, or shorter than 480 dp | fills the window, one level at a time: a back arrow and a large title that shrinks as the page scrolls (32 to 22 sp over 56 dp, still centered on its line), as Shrimpl's settings pages with one pane |
+    | From 600 dp | a centered popup, 720 by 480 dp on every page: one level at a time, with a back arrow on a category's settings and an X that closes it |
+    | From 1200 dp | a centered popup, 1040 by 720 dp, with two panes: the categories, one selected (General at first), and its settings, with an X that closes it and no back arrow. There the categories are cards of their own, 8 dp apart; those that open a page are one group |
+
+    A popup keeps at least 56 dp from the window's sides, title bar and bottom, and shrinks to do so. Its
+    contents scroll under its title. Resizing the window changes the layout in place and keeps the
+    category on screen; from two panes to one level, that category's settings show.
+  - Closing: X, Esc (with a search, the second time), or selecting outside a popup. Back goes from a
+    category's settings to the categories where they show one level at a time, and otherwise closes
+    it.
+  - Pages slide as Shrimpl's do (docs/SHRIMPL_SPEC.md R1.1), on the same spring (`PageSlide`). One level at
+    a time, a category's settings slide in from the end edge, the window's or the popup's, over the
+    categories, which move a quarter of the width toward the start; Back runs it in reverse, the back
+    gesture follows the finger, and the categories keep their scroll. With two panes the categories stay
+    still and the settings slide in from the end of their pane. What floats over the bottom of the window
+    stays in place. With the system's Remove animations, pages switch at once.
+  - It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is.
+    A popup of one level is on the surface container color with its items on surface container high.
+    With two panes the popup is on the surface container color too, which shows as a 16 dp border and
+    a 24 dp divider around two cards on the surface color with 16 dp corners, as Shrimpl's panes are
+    (docs/SHRIMPL_SPEC.md R1.1), their items on surface container and the selected category on primary
+    container, with its title in bold and heard as selected. Filling the window it is on the surface color
+    with items on surface container, as Shrimpl's settings pages. Titles are in the on surface color, as
+    Shrimpl's, and descriptions in the on surface variant color. Icon buttons have Shrimpl's 24 dp icons in a
+    48 dp target, the back arrow and X in the title's color.
+  - It looks like Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): the rows are one group of items 3
+    dp apart, the group's outer corners 20 dp and the inner ones 4 dp, each row at least 72 dp tall
+    with its title over its description and its control 24 dp after them. The descriptions are the
+    edit page's (R1.6): a switch's says what it does when on, and a menu's describes the selected
+    value. Zoom's is "Makes the page larger or smaller". The text of a category's rows shares one
+    wrap line, 24 dp before its widest control, as on the edit page; Zoom, whose three controls
+    would leave the others no room on a phone, wraps before its own (docs/DEVIATIONS.md). A row that
+    opens a dialog ends in a chevron (the dialogs are the edit page's, docs/SHRIMPL_SPEC.md R3.3,
+    the same width and with the same fields and the same Enter, keep that width as the window resizes, and fade out over
+    their buttons when there is more to scroll to), one that
+    opens Shrimpl in an arrow leaving a box, and a color in a 32 dp swatch.
+  - Switches are Shrimpl's, with a check when on and a cross when off, the check in the primary
     color. Menus are shaped like Shrimpl's (R1.5): 16 dp corners, 8 dp above and below the items,
     each item's text 18 dp from the menu's sides and its highlight a 12 dp shape 6 dp in from them;
-    on surface container highest, above the rows.
+    as wide as its longest item (112 to 280 dp), on surface container high in every layout, with a shadow.
+  - Screen readers hear the title of each page as it opens, and as a heading. With a keyboard, focus
+    moves to the page that opened, and back to the category it came from.
   - Each option applies at once and is remembered in `SessionPrefs`. A switch has a fixed label; the
-    whole row toggles it, and accessibility services hear one switch with its label and state. A menu
-    has its label, then the value and a down arrow at the end; the whole row opens a menu that checks
-    the selected value, and accessibility services hear one drop-down list with the label and value.
-    The zoom row has its label, then Zoom out, the zoom in percent ("125%", on one line) and Zoom in,
-    the buttons round and tonal, each a 48 dp target with a tooltip; the percentage resets to 100 %
-    ("Reset to 100%") and is a polite live region, and a button that can't zoom further is disabled.
-  - Its sections and options, in order. Page: Site layout, when the profile allows the toggle
-    (T6.11), a menu of Desktop and Mobile; Zoom (T5.7); Dark mode (T6.21); Pull to refresh (T5.12).
-    Blocking: Ad blocking, a
-    menu of Off, Standard (EasyList) and Strict (EasyList and EasyPrivacy, T6.19); Hide app banners
-    (T6.22); Hidden elements, with a chevron, which closes the panel and opens the Hidden elements
-    page (T5.11). All but Site layout are in every app. Zoom is the app's own and isn't sent to
-    Shrimpl. Hidden elements is a button, heard with its title.
-  - A hint makes it known: once per app, after its first page loads, a rounded Material card floating
-    over the top of the page (`OptionsHintBanner`), 8 dp in from the top and sides and at most 600 dp
-    wide, centred, in the device's theme only (never the site's or the header's colors): a lightbulb
-    in the theme's primary color, "Right-click or long-press to access live App options from the context menu." beside it,
-    and Okay. Screen readers hear the hint once, as it appears; the lightbulb is decoration. It
-    stays until Okay or the panel opened any other way; then it never shows again in that app (kept
-    in `SessionPrefs`, which a new build keeps). Apps built before it show it once too.
-  - Done closes it. There is no Reset: each change is also saved to the app's edit page in Shrimpl
-    (docs/SHRIMPL_SPEC.md R11.9), so the edit page always matches the panel.
-  - The panel's changes apply in the app at once, and are sent together when it closes: with Done,
-    or Back, a tap outside or swiping the sheet down, so the edit page never misses one. They go, off
+    whole row toggles it, and accessibility services hear one switch with its label, description and
+    state. A menu has its label, then the value and a down arrow at the end; the whole row opens a
+    menu that checks the selected value, and accessibility services hear one drop-down list with the
+    label, value and description. The zoom row has its label, then Zoom out, the zoom in percent
+    ("125%", on one line) and Zoom in, the buttons round and tonal, each a 48 dp target with a
+    tooltip; the percentage resets to 100 % ("Reset to 100%") and is a polite live region, and a
+    button that can't zoom further is disabled.
+  - Its options, in order; those marked ○ wait for a rebuild (T5.13), the others apply at once:
+    - **General:** Name ○, Address ○ (the start address) and Domains ○, each edited in a dialog, and Icon ○,
+      which opens the app's edit page in Shrimpl (docs/SHRIMPL_SPEC.md R11.11).
+    - **Page:** Site layout, when the profile allows the toggle (T6.11), a menu of Desktop and Mobile; Zoom
+      (T5.7), the app's own, never sent to Shrimpl; Header color, a menu of System, Dynamic and Custom
+      (T3.3); Custom header color, greyed out unless Custom, which opens Shrimpl's color dialog on the edit
+      page; Dark mode (T6.21); Pull to refresh (T5.12).
+    - **Blocking:** Ad blocking, a menu of Off, Standard (EasyList) and Strict (EasyList and EasyPrivacy,
+      T6.19); Hide app banners (T6.22); then the Hidden elements group (T5.11).
+    - **Permissions:** Microphone ○, Camera ○, Notifications ○ and Location ○ (T6.5, T7).
+    - **Power:** Stay connected ○ (T8.5); Pause when the screen is off, greyed out while Stay connected is
+      off, waiting changes included; Pause in battery saver (T8.3).
+    - **Window:** Allow multiple windows ○, Default window size ○ and Minimum window size ○, the sizes edited
+      in a dialog.
+  - A hint makes it known: once per app, after its first page loads, an Info message (T3.5) says
+    "Right-click or long-press for app settings".
+    It stays until its Dismiss, the panel opened any other way, or Hide element (T5.10) chosen from the
+    menu it names; then it never shows again in that app (kept in `SessionPrefs`, which a new build
+    keeps). Apps built before it show it once too.
+  - There is no Done and no Reset: each change applies as it is made, and is also saved to the app's
+    edit page in Shrimpl (docs/SHRIMPL_SPEC.md R11.9), so the edit page always matches the panel.
+  - Live changes apply in the app at once, and are sent together when App options closes, however it
+    closes, so the edit page never misses one. They go, off
     the main thread, to the App options provider (found by the action
     `com.valghora.shrimpl.action.APP_OPTIONS`) of the Shrimpl that built the app (T5.9), which saves
     them. Without it, the choice holds in the app until its next build.
-  - A new build (a new versionCode) forgets the panel's choices: Shrimpl saved them, so the build
-    carries them, or what the user changed on the edit page since.
+  - A new build (a new versionCode) forgets the panel's live choices: Shrimpl saved them, so the build
+    carries them, or what the user changed on the edit page since. Changes waiting for a rebuild stay until
+    a build has them (T5.13).
   - The launcher shortcut carries a random token kept in the app's preferences; a launch without it
     (another app starting the exported activity) doesn't open the panel.
-- T5.9 Live settings (docs/SHRIMPL_SPEC.md R11.10): whenever the app comes to the front (onStart), it
-  asks the Shrimpl that built it for its live settings, on the same thread that sends App options
+- T5.9 Live settings (docs/SHRIMPL_SPEC.md R11.10): whenever the app comes to the front (onStart),
+  it asks the Shrimpl that built it for its live settings, on the same thread that sends App options
   changes, so a change just sent is read back. An answer replaces those settings in the profile and
-  the panel's own choices; a new layout reloads the start URL, and the context menu, Pause when the
-  screen is off and Pause in battery saver (at the next wake event, T8.3), ad blocking and Hide app banners (T6.19, T6.22, with any newer list copied), the
-  hidden elements (T5.10, without a reload), dark mode (T6.21, reloading the page when it changed) and
-  pull to refresh (T5.12, from the next touch) apply at once. Without an
-  answer the app keeps what it has; an answer from a Shrimpl older than Pause when the screen is off
-  leaves that setting as the app has it, and one without Pull to refresh (no choice stored yet, or an
-  older Shrimpl) leaves the app following the input connected.
+  the panel's own choices; a new layout reloads the start URL, and the header color (T3.3), Pause
+  when the screen is off and Pause in battery saver (at the next wake event, T8.3), ad blocking and
+  Hide app banners (T6.19, T6.22, with any newer list copied), the hidden elements (T5.10, without a
+  reload), dark mode (T6.21, reloading the page when it changed) and pull to refresh (T5.12, from
+  the next touch) apply at once. Without an answer the app keeps what it has; an answer from a
+  Shrimpl older than Pause when the screen is off leaves that setting as the app has it, and one
+  without Pull to refresh (no choice stored yet, or an older Shrimpl) leaves the app following the
+  input connected.
+  - The app sends the changes waiting for a rebuild (T5.13) as it asks, and with App options'
+    changes, so a backup made in Shrimpl has them (docs/SHRIMPL_SPEC.md R11.12).
   - Only the builder answers: Shrimpl puts its package name and the SHA-256 digest of its signing
     certificate in `assets/shrimpl/builder.json` at build time, and the app sends App options changes
     to (T5.8), asks for live settings from, and copies lists from (T6.19) only a provider in that
@@ -238,23 +348,24 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     counts as its outermost `svg`; inside a shadow root or a frame from another site, as its host or
     frame. Not the page's `body`: with nothing there to outline, the bar below opens titled "Hide
     element", with "Select part of the page to hide it." and only Cancel on, and a tap outlines what
-    it lands on. Only on the app's own sites; on any other page a snackbar says "Nothing here can be
+    it lands on. Only on the app's own sites; on any other page a message (T3.5) says "Nothing here can be
     hidden".
   - It then outlines the outermost box that holds nothing else that shows (no text, and no other
     element with a size that isn't hidden), such as an ad's slot that keeps its height or a padded
     wrapper, so hiding it leaves no empty space. It stops below the page's main areas: a `main`
     element (or role), a child of `body`, or a box larger than half the window. Smaller steps back in
     to the element pressed. A later tap (below) picks the same way.
-  - A bar floats at the bottom of the window, at most 600 dp wide and centred as snackbars are
-    (T3.1), on the surface container color with 16 dp corners: "Hide this?" and, 4 dp below, the element's
-    label (a polite live region), then a row of Smaller and Larger (filled tonal buttons, as App options'
-    zoom buttons, T5.7) and a row of Cancel and Hide (text buttons), each at
-    least 48 dp tall. Smaller and Larger start 20 dp below the words, and the labels of Cancel and Hide sit 12 dp above the bar's bottom, as on
-    Shrimpl's notices (docs/SHRIMPL_SPEC.md R3.3).
-    Larger outlines the nearest ancestor of another size (never `body`), Smaller goes back down, and
-    each is off where it can't go. Up and Down do Larger and Smaller, Enter hides unless a button of
-    the bar has focus, and Esc or Back cancels; accessibility services hear a pane titled "Hide
-    element". A new page in the main window closes the bar.
+  - A bar floats at the bottom of the window, 16 dp in from the edges, at most 600 dp wide and
+    centred as messages are (T3.5), on the high surface container color with 28 dp corners: "Hide this?"
+    and, 4 dp below, the element's label (a polite live region), then a row of Smaller and Larger
+    (filled tonal buttons, as App options' zoom buttons, T5.7) and a row of Cancel and Hide (text
+    buttons), each at least 48 dp tall. Smaller and Larger start 20 dp below the words, and the
+    labels of Cancel and Hide sit 12 dp above the bar's bottom, as on Shrimpl's notices
+    (docs/SHRIMPL_SPEC.md R3.3). Larger outlines the nearest ancestor of another size (never
+    `body`), Smaller goes back down, and each is off where it can't go. Up and Down do Larger and
+    Smaller, Enter hides unless a button of the bar has focus, and Esc or Back cancels;
+    accessibility services hear a pane titled "Hide element". A new page in the main window closes
+    the bar.
   - While the bar shows, a tap or click on the page (`DesktopWebView.tapHandler`) outlines the element
     under it instead of reaching the page, so another element can be chosen, such as text, whose long
     press selects it; a tap on nothing that can be hidden keeps the outline, or the bar's request to select. A press that moves past
@@ -272,7 +383,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     characters, else its kind: Image, Video, Embedded content, Navigation, Sidebar, Header, Footer,
     Dialog, Form, Button, Link or Page element.
   - Hide adds the element to `profile.hiddenElements` (selector and label; `core/.../adblock/
-    HiddenElements.kt`) and hides it at once; a snackbar says "Hidden", with Undo. The app takes only
+    HiddenElements.kt`) and hides it at once; a message (T3.5) says "Hidden", with Undo. The app takes only
     a selector a list's `##` rule could be (T6.20), at most 1,000 characters; the list keeps at most
     200, dropping the oldest, and a selector hidden again moves to the end.
   - The list is a choice like the panel's (T5.8): kept in `SessionPrefs` and applied at once, until
@@ -280,12 +391,12 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     whole list to the builder's App options provider at once, so the app's edit page shows it
     (docs/SHRIMPL_SPEC.md R11.9) and a rebuild keeps it. Live settings carry it back; an answer
     without it, from an older Shrimpl, leaves the app's own list and its choice in place.
-- T5.11 Hidden elements page: what Hide element hid, oldest first, opened from App options (T5.8).
-  - Titled "Hidden elements"; a bottom sheet in a window narrower than 600 dp, a dialog in a wider
-    one, in the app's own theme, its colors, width, full height and drag handle as App options has them.
-  - Each row shows the element's label and an X, a 48 dp icon button with the tooltip "Show again",
-    which shows the element again and which screen readers hear as "Show again:" and the label.
-    Changes apply to the page showing at once, without a reload.
+- T5.11 Hidden elements: what Hide element hid, oldest first, the last group of App options' Blocking
+  category (T5.8), under a heading of that name.
+  - Each row is an item with the element's label, on at most two lines, and an X, a 48 dp icon
+    button with the tooltip "Show again", which shows the element again and which screen readers
+    hear as "Show again:" and the label. Changes apply to the page showing at once, without a
+    reload. With a keyboard, focus moves to the next row's X.
   - With nothing hidden it says "Nothing is hidden. To hide part of a page, right-click or
     long-press it. Then select Hide element.", a polite live region, so it is heard when the last row
     goes.
@@ -313,6 +424,72 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - The circle takes the device's Material colors (T3.1): the theme's primary color on its high
     surface container color, read at each touch, never the site's colors, the header color or Dark
     mode (T6.21).
+- T5.13 Changes that need a rebuild: the name, address, domains, icon, permissions, Stay connected and window
+  settings are in the APK, so a change to one waits in the app (`SessionPrefs`, `RebuildChanges`) until
+  Shrimpl rebuilds it with all of them at once.
+  - Each such setting has a 10 dp mark after its title: a ring, or a filled dot once a change of it
+    waits. A category's title has the dot while a change in it waits. Above the settings of a
+    category with marks, a legend says "Requires app rebuild" beside a ring, and "Waiting for
+    rebuild" beside a dot while any change waits. It lines up with the settings' titles in a layout
+    that fills the window, and with the left edge of the page's title, or its back arrow, in a
+    popup. Screen readers hear the same words with the setting or category.
+  - A row shows the value it will have. Set back to what the build has, it waits no more.
+  - While anything waits, every page has Rebuild with the number of settings, a filled button, and
+    Discard, a text button before it, at the bottom end of the window or the popup, floating over
+    the page; with two panes, over the settings.
+  - In a layout that fills the window, the categories and every category's settings fade out across
+    the 56 dp above what floats at the bottom, and at the bottom of the window while nothing does,
+    and scroll clear of the fade, as does a row that gets keyboard focus. The notice that Shrimpl is
+    needed floats there too. In a popup the same fade is there while something floats at its bottom,
+    and only then.
+  - While the on-screen keyboard leaves App options less than 320 dp, as on a phone on its side, the fade, Discard
+    and Rebuild are gone, as they would cover the search that is typed in.
+  - Closing App options, or the app, keeps what waits; Discard forgets all of it and leaves the live
+    settings alone. A message (T3.5) then says "Changes discarded", with Undo, which brings it back;
+    a setting changed since keeps its newer value. A build drops only the changes it has
+    (`RebuildChanges.against`), so an update made for another reason loses none.
+  - Values are checked as the edit page checks them (docs/SHRIMPL_SPEC.md R4.2): what is wrong shows in the
+    setting's row in the error color, and Rebuild then says "Fix the highlighted settings first".
+  - Rebuild asks the builder's provider for its rebuild page and opens it (docs/SHRIMPL_SPEC.md
+    R11.11). The changes stay in the app until the rebuilt app starts, so turned down or failed they
+    are still waiting. When Shrimpl gives no page (an older one, or an app it doesn't know), a
+    message (T3.5) says "Shrimpl can't open this app".
+  - Without the Shrimpl that built the app, the settings that need it are greyed out, Rebuild and
+    Discard don't show, and a notice pinned under those categories says "Shrimpl isn't installed"
+    (T3.5). Its Dismiss hides it on every category until App options opens again.
+- T5.14 Backup or restore: a 48 dp icon button at the end of the categories' title (T5.8) backs up
+  and restores the app's settings, or opens Shrimpl's page for several apps or for Shrimpl's own
+  settings.
+  - It is a step at a time, each two or three cards with an icon, 8 dp apart and with the same
+    corners: "Backup or restore" with Backup and Restore; each of those with This app, Multiple apps
+    and Shrimpl; and "Restore <name>" with Import and Rebuild, once a file is picked. A back arrow and Back go one step back.
+  - It is a bottom sheet where App options fills the window, and elsewhere a centered popup, both
+    with Cancel at the bottom end, on the surface container color with its cards on surface container
+    high. Every step has the same height, that of Shrimpl's own steps (docs/WINDOW_SIZES.md). In a
+    window too short for them the cards scroll, and fade out over Cancel as in Shrimpl
+    (docs/SHRIMPL_SPEC.md R1.3).
+  - Steps slide as App options' pages do (T5.8, `PageSlide`), and the back gesture moves them with
+    the finger. The sheet's handle and Cancel stay.
+  - The file is Shrimpl's (docs/SHRIMPL_SPEC.md R11.12, `SettingsBackup`): the live settings (T5.9)
+    and the changes waiting for a rebuild (T5.13), called the app's name, "settings", the date and
+    ".json". Not the icon, the page zoom or anything of the site's. Android's file picker chooses
+    it, so the app needs no permission.
+  - Backup, This app asks where to save the file. "Settings backed up" says so (T3.5).
+    With a setting to fix (T5.13) it says so instead.
+  - Restore, This app asks for a file. What is wrong with it shows under This app in the error
+    color: "This file can't be read", "This file isn't a settings backup", "Update this app to use
+    this file" for a later format, or "This app isn't in this file".
+  - Import ("If needed, rebuild later in Settings") applies the live settings at once and puts the
+    rest in place of the changes waiting. "Settings restored" has Undo, which brings back both;
+    a setting changed since keeps its newer value.
+  - Rebuild ("App will automatically be rebuilt if needed") does the same, then opens Shrimpl's
+    rebuild page (T5.13) when any setting needs it. Otherwise it is an Import.
+  - Multiple apps and Shrimpl open Shrimpl's backup page (docs/SHRIMPL_SPEC.md R11.12). Without the
+    Shrimpl that built the app, both and Rebuild are greyed out and say "Shrimpl isn't
+    installed".
+  - A restore made in Shrimpl comes with the live settings (T5.9), numbered: the app takes its
+    waiting changes once, and tells Shrimpl at once which it took.
+
 ## T6 WebView, routing and media
 
 - T6.1 One function, `applyWebSettings(webView, mode)`, configures every WebView (main, popups, user
@@ -325,8 +502,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T6.2 Cookies, including third-party ones, are accepted; they are flushed to disk in onStop and on
   SLEEP (T8.3), on a background thread (`flush()` blocks on file I/O).
 - T6.3 Downloads (http and https) go to `DownloadManager` with the page's cookies and user
-  agent, into Downloads, with a completion notification. Files the page made itself (`blob:`, `data:`)
-  follow T6.15; other schemes show a toast. "Save image" takes the same routes.
+  agent, into Downloads, with a completion notification; a message (T3.5) says "Downloading <name>" if the app is on
+  screen, or "<name> couldn't be saved" when it won't take the address. Files the page made itself (`blob:`, `data:`)
+  follow T6.15; for other schemes a message says "This file can't be downloaded". "Save image" takes the same
+  routes.
 - T6.4 File chooser.
   - The page's chooser intent (multiple when asked); results from clip data and data; the callback is
     called exactly once.
@@ -351,8 +530,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     2. after one "Don't allow", a dialog explains first ("Use your camera and microphone?", the
        page's host and the app's name; Not now or Continue). Continue brings Android's prompt back;
        Not now, Back or tapping outside turns the page down;
-    3. once Android no longer asks (a second "Don't allow"), the page is turned down and a snackbar
-       says so ("Camera and microphone are off for <app>") with Settings, which opens the app's info
+    3. once Android no longer asks (a second "Don't allow"), the page is turned down and a message (T3.5)
+       says so ("Camera and microphone are off") with Settings, which opens the app's info
        page. It shows once per window for each permission.
   - The app remembers which permissions it asked for, since Android can't tell "never asked" from
     "Don't allow" twice; a permission seen granted is forgotten, so a later revoke asks again.
@@ -393,12 +572,15 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     permission). A transfer over 1 GiB is dropped.
   - The name is made safe: no path, no reserved characters, at most 120 characters, an extension from
     the type when it has none, "download" when the page gave none. MediaStore numbers a duplicate.
-  - Feedback: the toast says "Downloading…". When the file is complete, a low-importance "Downloads"
-    notification ("<name>", "Saved to Downloads") opens it, or without notification permission a
-    toast says "Saved <name> to Downloads". A failure removes the partial file and says "Couldn't save
-    <name>".
-  - A page outside the internal origins, or a WebView without the features, gets the unsupported
-    toast.
+  - While the app is on screen, a message (T3.5) says "<name> saved to Downloads", with Open, or
+    "<name> couldn't be saved"; before that "Downloading <name>", once that takes half a second. When it
+    isn't, a low-importance "Downloads" notification titled with the name says "Saved to Downloads" and
+    opens the file, or "Couldn't be saved" and opens the app; each file has its own. Without notification
+    permission the message waits until the app is on screen (T3.5).
+  - A failure removes the partial file. A page that is reloaded, left or closed before all of its file has arrived
+    is one, and leaves the files of the app's other windows alone.
+  - A page outside the internal origins, or a WebView without the features, gets "This file can't be
+    downloaded".
   - The protocol and naming are `PageDownloads` in `:core`.
 - T6.16 Web Share API (WebView has none).
   - A document-start script on the internal origins (nested checks, as T7.1) adds `navigator.share`
@@ -463,7 +645,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     live-settings answer (T5.9) names a newer version (docs/SHRIMPL_SPEC.md R15.3), no more than a
     day ahead of the device's clock and no larger than 20 MB (an own copy from further ahead counts as
     none). The filter is
-    built off the main thread; until it exists nothing is blocked. Without Shrimpl the copy stays.
+    built off the main thread, and what the first page asks for waits for it, 5 seconds at most, so that page has no ads
+    either; the page's own document never waits. Without a copy nothing waits or is blocked. Without Shrimpl the copy stays.
   - Changing the level in App options reloads the page, so it loads as the new level allows.
 - T6.20 Ad popups and element hiding, with T6.19's lists and level.
   - A window the page opens (T6.6) whose address a `$popup` rule names never shows and never
@@ -536,6 +719,40 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Accessibility services hear "Loading" once when it shows (a polite live region).
   - Esc stops a load in progress, as in a desktop browser (T5.3); when nothing is loading, Esc goes to
     the page.
+
+- T6.24 A site on the local network, such as a NAS. Android 17 keeps an app from other devices there
+  until the user allows it (ACCESS_LOCAL_NETWORK, in Android's Nearby devices group), the pages in
+  its WebView too. No other site's app ever asks.
+  - When the page in the main window fails for want of the permission, the app gets it in T6.5's three
+    steps, with "Use your local network?" as the question that explains, then loads the page again. On
+    a fresh launch it asks after T7.5's question is answered, since Android turns down a second one meanwhile.
+  - Turned down, the page's error stays, and a message says "Local network access is off", with
+    Settings, once per window. Allowed in Android's settings, the page loads again as soon as the
+    window is back.
+  - The app loads it again by itself once per window. If it fails for the same reason after that, its error stays.
+  - Only the main window's own page asks. What a page on the internet requests from the local network,
+    and a popup there, fail without a question until the permission is given.
+
+- T6.25 A site whose certificate WebView can't confirm, as routers and NAS devices often have.
+  - Only a private host asks (`PublicAddress.isPrivateHost`): an address that isn't public, a name without a dot, or
+    one under a domain that is reserved for private networks or commonly used there, such as `.local`, `.home.arpa` and
+    `.lan`. Any other name stays blocked, also one that leads to a private address, since whoever runs the network decides where names lead.
+  - The question is "Continue to 192.168.0.1?", with the whole host in it however long, Cancel and Continue. It
+    says "Android can't confirm which device answers at this address. That's usual for routers and servers at home.
+    Continue only on a network you trust." and "You won't be asked again unless the site's certificate changes."
+  - Continue is remembered for this certificate at this host and port (its SHA-256, in `SessionPrefs`), also after a new
+    build. With another certificate there it asks again and says so: "This site's certificate has changed since you
+    last continued. That's usual after an update or reset of the device. Otherwise another device may have taken its
+    place." The app has no way to take a yes back: it holds until the certificate changes or the app's storage is cleared.
+  - When the page under the question opens another one, the question goes without a message.
+  - After Cancel, Back or selecting outside, the page that was there stays, or an empty one, and an Info message (T3.5)
+    says "192.168.0.1 wasn't opened", with Try again. Without a page, reloading (T5.3, T5.12) tries again too.
+  - A site that stays blocked has an Error message: "This site's certificate isn't valid", with Dismiss and Try again.
+    Either message goes as another page shows, also from App options or while the window is hidden.
+  - Only the main window's own page asks or says so. What a page loads from elsewhere, and a popup, get in only with a
+    certificate the user continued with before. Downloads Android makes (T6.3) from such a site fail, as Android's
+    download manager checks certificates itself. The site's service workers get nothing from it either: WebView turns
+    down requests that come from no page without asking the app.
 
 ## T7 Notifications (with `profile.allowNotifications`)
 

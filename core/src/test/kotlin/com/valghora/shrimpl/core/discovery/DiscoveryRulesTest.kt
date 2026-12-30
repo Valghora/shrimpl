@@ -394,8 +394,10 @@ class DiscoveryRulesTest {
             webview = SlimVisit(status = 403, text = "This browser is not supported", navigations = listOf("intent://details?id=x#Intent;end")),
         )
         val notes = draft(evidence).notes
-        assertTrue(notes.toString(), notes.any { it.level == Note.Level.CAUTION && it.text.startsWith("The site may refuse Android WebViews (status 403") })
-        assertTrue(notes.any { it.level == Note.Level.INFO && it.text.startsWith("With a mobile user agent the site redirects to the Play Store") })
+        val refuses = notes.single { it.text.startsWith("The site may refuse web apps") }
+        assertEquals(Note.Level.CAUTION, refuses.level)
+        assertTrue("what it saw is for the log: ${refuses.seen}", refuses.seen.orEmpty().startsWith("Status 403") && "403" !in refuses.text)
+        assertTrue(notes.any { it.level == Note.Level.INFO && it.text.startsWith("The mobile site opens the Play Store") })
         assertTrue(notes.any { it.level == Note.Level.INFO && it.text.startsWith("No web manifest found") })
         assertTrue(Note(Note.Level.CAUTION, Discovery.NO_GLYPH) in notes)
     }
@@ -416,7 +418,7 @@ class DiscoveryRulesTest {
         )
         val notes = draft(refused).notes
         assertTrue(notes.toString(), notes.any { it.text == Discovery.GOOGLE_SIGN_IN && it.openInBrowser != null })
-        assertTrue("the Google note replaces the WebView one", notes.none { it.text.startsWith("The site may refuse Android WebViews") })
+        assertTrue("the Google note replaces the WebView one", notes.none { it.text.startsWith("The site may refuse web apps") })
 
         val redirected = Evidence(visit(PageInfo(title = "X")), webview = SlimVisit(navigations = listOf("https://accounts.google.com/o/oauth2/auth?client_id=x")))
         assertTrue(draft(redirected).notes.any { it.text == Discovery.GOOGLE_SIGN_IN })

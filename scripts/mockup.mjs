@@ -1,0 +1,200 @@
+#!/usr/bin/env node
+// The parts of Shrimpl's screens for mockups (AGENTS.md, "Mockups"), as HTML in the app's own colors, sizes, shapes, icons and
+// texts. Each value is read from the code, or from the design standard, so a mockup can't show a part as it isn't.
+//
+//   import {parts, picture} from '<repository>/scripts/mockup.mjs';
+//   const p = parts();
+//   await picture('/tmp/mock', [['After Allow', p.screen('Settings', [p.section('About', 'ic_section_about', [
+//     p.item(p.text('update_current', '1.7.1'), {summary: p.text('update_up_to_date'), tone: 'SUCCESS',
+//       end: p.button('status', p.text('action_check'), {tone: 'SUCCESS'})}),
+//   ])], {message: p.message('SUCCESS', p.text('update_allowed'))})]]);     writes /tmp/mock.jpg
+//
+//   node scripts/mockup.mjs --check    fails when a value, an icon or a text that the parts need is no longer in the code
+//   node scripts/mockup.mjs <file>     a picture of every button and other part, to compare with a device
+//
+// A part that isn't here is added here from its composable, not drawn in the mockup. MOCKUP_FONTS is a folder with
+// Roboto-Regular.ttf, Roboto-Medium.ttf and Roboto-Bold.ttf; without it the text is in the computer's own font.
+import fs from 'node:fs';
+import {createRequire} from 'node:module';
+import path from 'node:path';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+
+const ROOT = path.join(import.meta.dirname, '..');
+const UI = 'shrimpl/src/main/java/com/valghora/shrimpl/ui/';
+const ASSETS = '.claude/skills/ui-design-standard/assets/compose/';
+const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+
+/** What [pattern] captures in [file]. A value that moved or changed its form stops the mockup instead of being guessed. */
+function value(file, pattern) {
+  const found = read(file).match(pattern);
+  if (!found) throw new Error(`mockup: ${file} has nothing like ${pattern}; say here where the value is now`);
+  return found[1];
+}
+
+/** A size of a composable, by the name of its constant. */
+const dp = (file, name) => Number(value(UI + file, new RegExp(`val ${name}\\b[^=\\n]*= ([\\d.]+)\\.dp`)));
+
+const escape = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+/** The parts, in the dark theme or, with [light], the light one. */
+export function parts({light = false} = {}) {
+  const palette = value(`${ASSETS}DesignTheme.kt`, new RegExp(`val ${light ? 'Light' : 'Dark'}Palette = \\w+\\(([\\s\\S]*?)\\n\\)`));
+  const roles = Object.fromEntries([...palette.matchAll(/(\w+) = Color\(0xFF(\w{6})\)/g)].map(([, role, hex]) => [role, `#${hex}`]));
+  const role = (name) => roles[name] ?? (() => { throw new Error(`mockup: no color role ${name}`); })();
+
+  // Tone in Notice.kt: a status's shades, and which of them a badge, a text and a card have.
+  const notice = read(`${UI}common/Notice.kt`);
+  const shades = (tone) => {
+    const line = value(`${UI}common/Notice.kt`, new RegExp(`\\n    ${tone}\\((.*)\\),\\n`));
+    return line === 'null' ? null : Object.fromEntries([...line.matchAll(/(\w+) = Color\(0xFF(\w{6})\)/g)].map(([, name, hex]) => [name, `#${hex}`]));
+  };
+  const tonal = {back: role('secondaryContainer'), front: role('onSecondaryContainer')};
+  const badge = (tone) => {
+    const s = tone && shades(tone);
+    if (!s) return tonal;
+    return light ? {back: s.pastel, front: s.deep} : {back: s.bright, front: s.darkest};
+  };
+  const tint = (tone) => { const s = shades(tone); return s ? (light ? s.deep : s.pastel) : role('secondary'); };
+  const card = (tone) => {
+    const s = shades(tone);
+    return {back: role('surfaceContainerHighest'), text: role('onSurface'), icon: s ? (light ? s.onCard : s.bright) : role('onSurfaceVariant'), button: role('primary')};
+  };
+
+  // AppShapes in Shapes.kt, by role.
+  const corner = (name) => {
+    const shape = value(`${UI}theme/Shapes.kt`, new RegExp(`val ${name}\\b[^=\\n]*= (.+)`));
+    const size = shape === 'CircleShape' ? '999' : shape.match(/^(?:RoundedCornerShape\()?([\d.]+)\.dp/)?.[1];
+    if (!size) throw new Error(`mockup: the shape ${name} is ${shape}`);
+    return `${size}px`;
+  };
+
+  const text = (name, ...values) => {
+    let found = value('shrimpl/src/main/res/values/strings.xml', new RegExp(`<string name="${name}"[^>]*>([^<]*)</string>`)).replace(/\\(['"@?])/g, '$1').replace(/&amp;/g, '&');
+    values.forEach((v, i) => { found = found.replace(`%${i + 1}$s`, v); });
+    return found;
+  };
+  const svg = (box, body, size) => `<svg width="${size}" height="${size}" viewBox="${box}">${body}</svg>`;
+  /** An icon by its name in Symbols, ErrorIcon or CautionIcon, or by the name of its drawable. */
+  const icon = (name, size = 24) => {
+    const special = notice.match(new RegExp(`val ${name}: ImageVector = toneIcon\\("\\w+", "([^"]+)"`));
+    if (special) return svg('0 0 24 24', `<path d="${special[1]}"/>`, size);
+    if (!name.startsWith('ic_')) return svg('0 0 960 960', `<path d="${value(`${UI}common/Symbols.kt`, new RegExp(`"${name}",\\s*"([^"]+)"`))}"/>`, size);
+    const xml = read(`shrimpl/src/main/res/drawable/${name}.xml`);
+    const box = ['Width', 'Height'].map((side) => xml.match(new RegExp(`viewport${side}="([\\d.]+)"`))[1]);
+    const move = ['X', 'Y'].map((axis) => xml.match(new RegExp(`translate${axis}="([-\\d.]+)"`))?.[1] ?? 0);
+    const paths = [...xml.matchAll(/pathData="([^"]+)"/g)].map(([, d]) => `<path d="${d}"/>`).join('');
+    return svg(`0 0 ${box.join(' ')}`, `<g transform="translate(${move.join(' ')})">${paths}</g>`, size);
+  };
+
+  // Sizes that Material's components have, which the code doesn't name: a button 40 tall with 24 at its sides, a text button with 12.
+  const mainHeight = dp('common/NewWebAppButton.kt', 'NEW_APP_BUTTON_HEIGHT');
+  const kinds = {
+    /** MainActionButton, floating at the bottom end of a page: a [symbol] and a verb. */
+    main: {height: mainHeight, side: 20, start: 16, back: role('primary'), front: role('onPrimary'), shadow: true},
+    /** The other floating one over it, such as Update all. */
+    second: {height: mainHeight, side: 20, start: 16, back: tonal.back, front: tonal.front, shadow: true},
+    /** SideActionButton, the way out beside the main one. */
+    side: {height: mainHeight, side: 20, back: 'transparent', front: role('primary')},
+    /** The one that carries on, in a sheet. */
+    filled: {height: 40, side: 24, back: role('primary'), front: role('onPrimary')},
+    /** At the end of a settings item, in the colors of its status, or tonal without one. */
+    status: {height: 40, side: 24},
+    /** All others, and all in popups and dialogs. */
+    text: {height: 40, side: 12, back: 'transparent', front: role('primary')},
+  };
+  const button = (kind, label, {tone, symbol, color} = {}) => {
+    const looks = kinds[kind];
+    if (!looks) throw new Error(`mockup: no button ${kind}; there are ${Object.keys(kinds).join(', ')}`);
+    const {back, front} = kind === 'status' ? badge(tone) : looks;
+    return `<div class="button" style="height:${looks.height}px;padding:0 ${looks.side}px 0 ${looks.start ?? looks.side}px;${looks.shadow ? 'box-shadow:0 2px 6px #0006;' : ''}background:${back};color:${color ?? front};border-radius:${corner('Control')}">${symbol ? icon(symbol, 18) : ''}${escape(label)}</div>`;
+  };
+
+  const settings = 'common/SettingsItems.kt';
+  const item = (title, {summary, tone, detail, end = '', symbol} = {}) =>
+    `<div class="item">${symbol ? icon(symbol) : ''}<div class="grow"><b>${escape(title)}</b>${summary ? `<p${tone ? ` style="color:${tint(tone)}"` : ''}>${escape(summary)}</p>` : ''}${detail ? `<p>${escape(detail)}</p>` : ''}</div>${end}</div>`;
+  const section = (title, symbol, items) => `<div class="title">${icon(symbol)}${escape(title)}</div><div class="group">${items.join('')}</div>`;
+  const toggle = (on) => `<div class="switch${on ? ' on' : ''}"><i>${on ? icon('Check', 16) : ''}</i></div>`;
+  const choice = (label) => `<div class="choice">${escape(label)}${icon('KeyboardArrowDown')}</div>`;
+
+  /** A message or a notice, as ToneCard lays it out: one button beside a short text, more under it. */
+  const message = (tone, words, buttons = []) => {
+    const {back, text: front, icon: mark, button: label} = card(tone);
+    const symbol = {SUCCESS: 'CheckCircle', ERROR: 'ErrorIcon', CAUTION: 'CautionIcon'}[tone] ?? 'Info';
+    const row = buttons.map((b) => button('text', b, {color: label})).join('');
+    const under = buttons.length > 1 || words.length > 60 && buttons.length > 0;
+    return `<div class="card" style="background:${back};color:${front};border-radius:${corner('Notice')}"><div class="line"><span style="color:${mark}">${icon(symbol)}</span><span class="grow">${escape(words)}</span>${under ? '' : row}</div>${under ? `<div class="row">${row}</div>` : ''}</div>`;
+  };
+  /** A dialog with its text buttons. With [cancel], a question with two answers: that one is apart, at the start. */
+  const dialog = (title, words, buttons, {cancel} = {}) =>
+    `<div class="scrim"></div><div class="dialog"><h2>${escape(title)}</h2><p>${escape(words)}</p><div class="row">${cancel ? `<div class="apart">${button('text', cancel)}</div>` : ''}${buttons.map((b) => button('text', b)).join('')}</div></div>`;
+  /** A page of a phone, scrolled to its end: [body], and over it a [message], a [dialog] or [floating] buttons. */
+  const screen = (title, body, {icons = [], message: said = '', dialog: asked = '', floating = '', width = 412, height = 720} = {}) =>
+    `<div class="screen" style="width:${width}px;height:${height}px"><div class="page">${body.join('')}${said || floating ? '<div class="room"></div>' : ''}</div><div class="bar">${icon('ArrowBack')}<span class="grow">${escape(title)}</span>${icons.map((i) => icon(i)).join('')}</div>${said || floating ? `<div class="bottom">${floating}${said}</div>` : ''}${asked}</div>`;
+
+  const css = `*{box-sizing:border-box;margin:0}svg{display:block;flex:none;fill:currentColor}
+.screen{position:relative;overflow:hidden;background:${role('surface')};color:${role('onSurface')};border-radius:12px;font:400 14px/20px Roboto,sans-serif}
+.grow{flex:1;min-width:0}.button{display:flex;align-items:center;justify-content:center;gap:8px;flex:none;font-weight:500;white-space:nowrap}
+.page{position:absolute;left:16px;right:16px;bottom:24px}.room{height:${dp('common/ToneCard.kt', 'MIN_HEIGHT') + dp('common/MessageCard.kt', 'MESSAGE_MARGIN')}px}
+.bar{position:absolute;inset:0 0 auto;height:100px;padding:36px 24px 0 20px;background:${role('surface')};display:flex;align-items:center;gap:20px;font-size:22px;line-height:28px}
+.title{display:flex;align-items:center;gap:10px;color:${role('primary')};font-size:16px;line-height:24px;font-weight:500;padding:24px 4px 12px}
+.group{display:grid;gap:${dp(settings, 'ITEM_GAP')}px}.item{min-height:72px;padding:14px 20px;display:flex;align-items:center;gap:${dp(settings, 'TEXT_GAP')}px;background:${role('surfaceContainer')};border-radius:${corner('ItemInnerRadius')}}
+.item:first-child{border-top-left-radius:${corner('ItemRadius')};border-top-right-radius:${corner('ItemRadius')}}.item:last-child{border-bottom-left-radius:${corner('ItemRadius')};border-bottom-right-radius:${corner('ItemRadius')}}
+.item b{display:block;font-size:16px;line-height:24px;font-weight:500}.item p{margin-top:2px;color:${role('onSurfaceVariant')}}
+.switch{width:52px;height:32px;flex:none;border-radius:16px;border:2px solid ${role('outline')};background:${role('surfaceContainerHighest')};display:flex;align-items:center;padding:6px}.switch i{width:16px;height:16px;border-radius:8px;background:${role('outline')};display:grid;place-items:center}
+.switch.on{border-color:${role('primary')};background:${role('primary')};justify-content:flex-end;padding:2px}.switch.on i{width:24px;height:24px;border-radius:12px;background:${role('onPrimary')};color:${role('primary')}}
+.choice{display:flex;gap:4px;align-items:center;font-size:16px;line-height:24px}.bottom{position:absolute;left:16px;right:16px;bottom:16px;display:flex;flex-direction:column;align-items:flex-end;gap:16px}
+.card{width:100%;min-height:${dp('common/ToneCard.kt', 'MIN_HEIGHT')}px;padding:4px ${dp('common/ToneCard.kt', 'BUTTONS_END')}px;display:flex;flex-direction:column;justify-content:center}.line{display:flex;align-items:center;gap:${dp('common/ToneCard.kt', 'GAP')}px;padding:4px 0}
+.row{display:flex;justify-content:flex-end;gap:8px}.scrim{position:absolute;inset:0;background:#0009}
+.dialog{position:absolute;left:${dp(settings, 'DIALOG_MARGIN')}px;right:${dp(settings, 'DIALOG_MARGIN')}px;top:50%;transform:translateY(-50%);padding:24px;border-radius:${corner('Surface')};background:${role('surfaceContainerHigh')}}.dialog h2{font-size:24px;line-height:32px;font-weight:400;margin-bottom:16px}.dialog p{color:${role('onSurfaceVariant')};margin-bottom:20px}.dialog .row{margin-bottom:-4px}.apart{margin:0 auto 0 -12px}`;
+  return {css, role, text, icon, button, item, section, toggle, choice, message, dialog, screen};
+}
+
+/** Writes [frames], each a caption and a screen, side by side as `<file>.jpg`, small enough to be looked at anywhere. */
+export async function picture(file, frames, {light = false} = {}) {
+  const {chromium} = createRequire(import.meta.url)('playwright');
+  const fonts = process.env.MOCKUP_FONTS;
+  if (!fonts) console.error('mockup: MOCKUP_FONTS is not set, so the text is not in Roboto');
+  const faces = fonts ? [['Regular', 400], ['Medium', 500], ['Bold', 700]].map(([name, weight]) => `@font-face{font-family:Roboto;font-weight:${weight};src:url(data:font/ttf;base64,${fs.readFileSync(path.join(fonts, `Roboto-${name}.ttf`)).toString('base64')})}`).join('') : '';
+  const html = `<!doctype html><meta charset="utf-8"><style>${faces}${parts({light}).css}body{background:#3C4043;padding:32px;width:max-content}.frames{display:flex;gap:40px}h1{color:#fff;font:500 20px/28px Roboto,sans-serif;height:40px}</style><div class="frames">${frames.map(([caption, screen]) => `<div><h1>${escape(caption)}</h1>${screen}</div>`).join('')}</div>`;
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({viewport: {width: 100, height: 100}});
+    await page.setContent(html);
+    const {width} = await page.locator('body').boundingBox();
+    const sharp = await browser.newPage({viewport: {width: Math.ceil(width), height: 100}, deviceScaleFactor: Math.min(2, 1700 / width)});
+    await sharp.setContent(html);
+    await sharp.evaluate(() => document.fonts.ready);
+    await sharp.locator('body').screenshot({path: `${file}.jpg`, type: 'jpeg', quality: 82});
+  } finally {
+    await browser.close();
+  }
+}
+
+/** Every part once. */
+function all(p) {
+  return p.screen('Settings', [
+    p.section(p.text('settings_about'), 'ic_section_about', [
+      p.item('status', {summary: p.text('update_not_checked'), end: p.button('status', p.text('action_check'))}),
+      ...['SUCCESS', 'ERROR', 'UPDATE', 'CAUTION'].map((tone) => p.item('status', {summary: tone, tone, end: p.button('status', p.text('action_check'), {tone})})),
+      p.item('switch', {end: p.toggle(true)}), p.item('switch', {end: p.toggle(false)}), p.item('choice', {end: p.choice('Disabled')}),
+    ]),
+    `<div class="row" style="padding:16px 0">${p.button('text', 'text')}${p.button('filled', 'filled')}</div><div class="row">${p.button('side', 'side')}${p.button('second', 'second', {symbol: 'Check'})}${p.button('main', 'main', {symbol: 'Check'})}</div>`,
+    ...['SUCCESS', 'ERROR', 'UPDATE', 'CAUTION', 'INFO'].map((tone) => `<div style="margin-top:8px">${p.message(tone, tone, tone === 'ERROR' ? [p.text('action_dismiss')] : [])}</div>`),
+  ], {height: 1300});
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
+  const [option] = process.argv.slice(2);
+  if (!option) {
+    console.error(`usage: ${path.relative(process.cwd(), fileURLToPath(import.meta.url))} --check | <file without .jpg>`);
+    process.exit(2);
+  }
+  const both = [['Dark', parts()], ['Light', parts({light: true})]];
+  const dialog = both.map(([name, p]) => [name, p.screen('Settings', [], {dialog: p.dialog(p.text('update_allow_title'), p.text('update_allow_text'), [p.text('action_disallow'), p.text('action_allow')], {cancel: p.text('action_cancel')})})]);
+  if (option === '--check') {
+    both.forEach(([, p]) => all(p));
+    console.log('mockup: every part has its values in the code');
+  } else {
+    for (const light of [false, true]) await picture(`${option}-${light ? 'light' : 'dark'}`, [['Parts', all(parts({light}))], ['Dialog', dialog[Number(light)][1]]], {light});
+  }
+}

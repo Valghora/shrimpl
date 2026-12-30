@@ -8,7 +8,6 @@ import com.valghora.shrimpl.core.ShortcutSpec
 // Values computed from a profile (docs/SHRIMPL_SPEC.md R4.2).
 // They assume a valid profile (ProfileValidator).
 
-
 /** The icon foreground, with [Profile.AUTO] resolved by contrast against the background. */
 val Profile.resolvedIconForeground: String
     get() = if (iconForeground != Profile.AUTO) iconForeground else autoIconForeground(iconBackground)

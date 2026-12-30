@@ -1,43 +1,24 @@
 package com.valghora.shrimpl.ui.create
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,20 +26,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.focus.focusTarget
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -71,104 +44,120 @@ import com.valghora.shrimpl.discovery.SiteDiscovery
 import com.valghora.shrimpl.ui.common.AppTextField
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.ui.common.DialogBody
+import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
+import com.valghora.shrimpl.ui.common.FormColumnLayout
 import com.valghora.shrimpl.ui.common.MainActionButton
+import com.valghora.shrimpl.ui.common.AppMessage
+import com.valghora.shrimpl.ui.common.Notice
+import com.valghora.shrimpl.ui.common.PageFocus
+import com.valghora.shrimpl.ui.common.PageScaffold
 import com.valghora.shrimpl.ui.common.PageTopBar
+import com.valghora.shrimpl.ui.common.SECTION_LABEL_INSET
+import com.valghora.shrimpl.ui.common.STEP_TEXT_INSET
+import com.valghora.shrimpl.ui.common.SideActionButton
+import com.valghora.shrimpl.ui.common.StepLine
+import com.valghora.shrimpl.ui.common.StepState
+import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.Tone
-import com.valghora.shrimpl.ui.common.TooltipIconButton
 import com.valghora.shrimpl.ui.common.WithTooltip
-import com.valghora.shrimpl.ui.common.progressStep
+import com.valghora.shrimpl.ui.common.atContentEnd
 import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.form.ProfileFormFields
 import com.valghora.shrimpl.ui.theme.AppShapes
-import kotlinx.coroutines.launch
 
-/** The configuration page (docs/SHRIMPL_SPEC.md R3), opened from the home screen's button. */
+/**
+ * The configuration page (docs/SHRIMPL_SPEC.md R3), opened from the home screen's button, with [onBack] and [onClose]
+ * as in [PageTopBar].
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CreateScreen(onClose: () -> Unit, onBackUpKey: () -> Unit) {
+fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> Unit) {
     val context = LocalContext.current
     val model = viewModel { CreateViewModel(context.container) }
-    val step by model.step.collectAsStateWithLifecycle()
     val draft by model.draft.collectAsStateWithLifecycle()
     val buildState by model.build.state.collectAsStateWithLifecycle()
     val backupPrompt by model.showBackupPrompt.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val invalidMessage = stringResource(R.string.create_fix_fields)
+    // Every step takes controls of the last one away: a search turns the address field off, and Cancel and
+    // Continue go with their steps. The page takes the focus before they do (R1.1).
+    val focus = remember { PageFocus() }
+    var step by remember { mutableStateOf(model.step.value) }
+    LaunchedEffect(model) {
+        model.step.collect { next ->
+            // Typing in the address field ends a failed search, and the field stays.
+            val typing = step is CreateViewModel.Step.Failed && next is CreateViewModel.Step.EnterUrl
+            if (next::class != step::class && !typing && focus.isInPage) focus.hold()
+            step = next
+        }
+    }
+    // The button that opened the page may have gone with what the page replaced.
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!opened) focus.hold()
+        opened = true
+    }
+
+    val localNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), model::localNetworkAnswered)
+    LaunchedEffect(model) {
+        model.askForLocalNetwork.collect { ask ->
+            if (!ask || Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return@collect
+            model.localNetworkAsked()
+            localNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        }
+    }
 
     val reviewing = step == CreateViewModel.Step.Review
     BackHandler(enabled = reviewing) { model.backToUrl() }
 
-    // The page itself can hold keyboard focus: a search disables the address field, and focus that
-    // falls out of the page goes to the first control of the window, in the other pane, whose tooltip
-    // then opens (R1.1). A search parks focus here first; only then is the page focusable, so it is
-    // never a Tab stop of its own.
-    val pageFocus = remember { FocusRequester() }
-    var parked by remember { mutableStateOf(false) }
-    val page = Modifier.fillMaxSize()
-        .focusRequester(pageFocus)
-        .onFocusChanged { if (!it.isFocused) parked = false }
-        .focusProperties { canFocus = parked }
-        .focusTarget()
-    BoxWithConstraints(page) {
-        val paneWidth = maxWidth
-        val scroll = rememberScrollState()
-        Scaffold(
-            topBar = {
-                PageTopBar(
-                    title = stringResource(R.string.create_title),
-                    paneWidth = paneWidth,
-                    scroll = if (reviewing) scroll else null,
-                    navigation = {
-                        if (reviewing) {
-                            TooltipIconButton(stringResource(R.string.action_back), model::backToUrl) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                            }
-                        } else {
-                            TooltipIconButton(stringResource(R.string.action_close), onClose) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close)) }
-                        }
-                    },
+    val scroll = rememberScrollState()
+    PageScaffold(
+        model.messages,
+        topBar = { paneWidth ->
+            PageTopBar(
+                title = stringResource(R.string.create_title),
+                paneWidth = paneWidth,
+                scroll = if (reviewing) scroll else null,
+                onBack = if (reviewing) model::backToUrl else onBack,
+                onClose = onClose,
+            )
+        },
+        focus = focus,
+        buttons = { paneWidth ->
+            val button = Modifier.atContentEnd(paneWidth)
+            if (reviewing) {
+                MainActionButton(
+                    text = stringResource(R.string.action_create),
+                    icon = Symbols.Check,
+                    onClick = { if (!model.create()) model.messages.show(AppMessage.fixFirst()) },
+                    modifier = button,
                 )
-            },
-            floatingActionButton = {
-                if (reviewing) {
-                    MainActionButton(
-                        text = stringResource(R.string.action_create),
-                        icon = Icons.Filled.Check,
-                        onClick = { if (!model.create()) scope.launch { snackbar.showSnackbar(invalidMessage) } },
-                    )
-                } else if (step is CreateViewModel.Step.Failed) {
-                    // R3.2: after a failed search, Continue is the one next step (Retry is the search button).
-                    MainActionButton(
-                        text = stringResource(R.string.action_continue),
-                        icon = Icons.AutoMirrored.Filled.ArrowForward,
-                        onClick = model::continueWithoutDiscovery,
-                    )
-                }
-            },
-            snackbarHost = { SnackbarHost(snackbar) },
-        ) { padding ->
-            val current = draft
-            if (reviewing && current != null) {
-                Box(Modifier.padding(padding.withoutBottom()).fillMaxSize()) {
-                    ProfileFormFields(
-                        draft = current,
-                        onChange = model::update,
-                        hints = model.hints,
-                        notes = model.notes,
-                        // Nothing is stored yet: every image is in the draft.
-                        storedImage = null,
-                        bottomInset = padding.calculateBottomPadding(),
-                        scrollState = scroll,
-                    )
-                }
-            } else {
-                UrlStep(model, step, padding, onSearch = {
-                    parked = true
-                    pageFocus.requestFocus()
-                    model.search()
-                })
+            } else if (step is CreateViewModel.Step.Failed) {
+                // R3.2: after a failed search, Continue is the one next step (Retry is the search button).
+                MainActionButton(
+                    text = stringResource(R.string.action_continue),
+                    icon = Symbols.ArrowForward,
+                    onClick = model::continueWithoutDiscovery,
+                    modifier = button,
+                )
+            } else if (step is CreateViewModel.Step.Discovering) {
+                SideActionButton(stringResource(R.string.action_cancel), model::cancelSearch, button)
             }
+        },
+    ) { padding ->
+        val page = Modifier.padding(padding.withoutBottom())
+        val current = draft
+        if (reviewing && current != null) {
+            ProfileFormFields(
+                draft = current,
+                onChange = model::update,
+                hints = model.hints,
+                notes = if (model.unsearched) listOf(Notice(Notice.Kind.CAUTION, stringResource(R.string.create_unsearched))) else model.notes,
+                messages = model.messages,
+                modifier = page,
+                scrollState = scroll,
+            )
+        } else {
+            UrlStep(model, step, page)
         }
     }
 
@@ -181,18 +170,8 @@ fun CreateScreen(onClose: () -> Unit, onBackUpKey: () -> Unit) {
         }
     }
     buildState?.takeIf { it !is BuildState.Done }?.let { state ->
-        BuildSheet(
-            state = state,
-            onCancel = model.build::cancel,
-            onShowInstaller = model.build::showInstaller,
-            onRetry = model.build::retry,
-            onFix = model.build::fixFailed,
-            onOpen = { InstalledApps.open(context, it) },
-            onDone = {
-                model.build.dismiss()
-                if (!backupPrompt) onClose()
-            },
-        )
+        // Closed without an app made, the page and what was entered on it stay.
+        BuildSheet(state, model.build, onOpen = { InstalledApps.open(context, it) })
     }
     if (backupPrompt && buildState == null) {
         AlertDialog(
@@ -201,7 +180,7 @@ fun CreateScreen(onClose: () -> Unit, onBackUpKey: () -> Unit) {
                 onClose()
             },
             title = { Text(stringResource(R.string.backup_prompt_title)) },
-            text = { Text(stringResource(R.string.backup_prompt_text)) },
+            text = { DialogBody { Text(stringResource(R.string.backup_prompt_text)) } },
             confirmButton = {
                 TextButton(onClick = {
                     model.backupPromptHandled()
@@ -212,28 +191,20 @@ fun CreateScreen(onClose: () -> Unit, onBackUpKey: () -> Unit) {
                 TextButton(onClick = {
                     model.backupPromptHandled()
                     onClose()
-                }) { Text(stringResource(R.string.action_later)) }
+                }) { Text(stringResource(R.string.action_not_now)) }
             },
         )
     }
 }
 
 @Composable
-private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, padding: PaddingValues, onSearch: () -> Unit) {
+private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, modifier: Modifier) {
     val url by model.url.collectAsStateWithLifecycle()
     val invalid by model.urlInvalid.collectAsStateWithLifecycle()
     val busy = step is CreateViewModel.Step.Discovering || step is CreateViewModel.Step.Continuing
-    // The page fits above the keyboard (edge-to-edge skill: IME), so the focused address field can
-    // scroll into view on a short landscape screen; it scrolls behind the navigation bar. Padding, not
-    // fitInside with the IME rulers: those size the page by where it sits in the window, so a page
-    // sliding in from beyond its edge (R1.1) would be measured with no room and stay blank.
-    Column(
-        Modifier.padding(padding.withoutBottom()).fillMaxSize().imePadding()
-            .verticalScroll(rememberScrollState()).padding(24.dp).padding(bottom = padding.calculateBottomPadding()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(stringResource(R.string.create_url_intro), style = MaterialTheme.typography.bodyLarge)
+    FormColumnLayout(modifier, bottom = 24.dp) {
+        Column(Modifier.fillMaxWidth().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(stringResource(R.string.create_url_intro), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = SECTION_LABEL_INSET))
             // R3.1: the address in a pill, like Material's search bars, with a round search button of the same height.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 AppTextField(
@@ -241,12 +212,11 @@ private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, padding:
                     onValueChange = model::setUrl,
                     label = stringResource(R.string.field_website),
                     placeholder = "example.com",
-                    shape = AppShapes.Search,
                     enabled = !busy,
                     isError = invalid,
                     supportingText = if (invalid) stringResource(R.string.search_invalid_url) else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                    keyboardActions = KeyboardActions(onSearch = { model.search() }),
                     modifier = Modifier.weight(1f),
                 )
                 // After a failed search the same button retries it, until the address is edited.
@@ -254,31 +224,20 @@ private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, padding:
                 val label = stringResource(if (retry) R.string.action_retry else R.string.action_search)
                 WithTooltip(label) {
                     FilledTonalIconButton(
-                        onClick = onSearch,
+                        onClick = model::search,
                         enabled = !busy && url.isNotBlank(),
                         shape = AppShapes.Control,
                         modifier = Modifier.size(FIELD_HEIGHT),
-                    ) { Icon(if (retry) Icons.Filled.Refresh else Icons.Filled.Search, contentDescription = label) }
+                    ) { Icon(if (retry) Symbols.Refresh else Symbols.Search, contentDescription = label) }
                 }
             }
             when (step) {
-                is CreateViewModel.Step.Discovering -> {
-                    SearchSteps(SiteDiscovery.Stage.entries, current = step.stage)
-                    ActionRow(R.string.action_cancel, model::cancelSearch)
-                }
+                is CreateViewModel.Step.Discovering -> SearchSteps(SiteDiscovery.Stage.entries, current = step.stage)
                 CreateViewModel.Step.Continuing -> SearchSteps(listOf(SiteDiscovery.Stage.FINDING_ICON), current = SiteDiscovery.Stage.FINDING_ICON)
                 is CreateViewModel.Step.Failed -> SearchSteps(SiteDiscovery.Stage.entries, failed = step.stage, message = step.message)
                 else -> Unit
             }
         }
-    }
-}
-
-/** A text button at the end of the row (Cancel while searching). */
-@Composable
-private fun ActionRow(label: Int, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        TextButton(onClick = onClick) { Text(stringResource(label)) }
     }
 }
 
@@ -295,66 +254,29 @@ private fun SearchSteps(
     failed: SiteDiscovery.Stage? = null,
     message: String? = null,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.padding(horizontal = SECTION_LABEL_INSET), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(if (failed != null) R.string.search_failed else R.string.search_running), style = MaterialTheme.typography.titleLarge)
         stages.forEach { stage ->
             val state = when {
                 stage == failed -> StepState.FAILED
                 stage == current -> StepState.CURRENT
                 (failed ?: current)?.let { stage.ordinal < it.ordinal } == true -> StepState.DONE
-                else -> StepState.PENDING
+                else -> StepState.WAITING
             }
-            StepLine(stringResource(stageLabel(stage)), state)
-            if (stage == failed && message != null) {
-                Text(
-                    message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Tone.ERROR.text,
-                    modifier = Modifier.padding(start = STEP_TEXT_INSET).offset(y = (-6).dp),
-                )
+            Column {
+                StepLine(stringResource(stageLabel(stage)), state)
+                if (stage == failed && message != null) {
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Tone.ERROR.text,
+                        modifier = Modifier.padding(start = STEP_TEXT_INSET, top = 4.dp),
+                    )
+                }
             }
         }
     }
 }
-
-private enum class StepState { DONE, CURRENT, FAILED, PENDING }
-
-@Composable
-private fun StepLine(label: String, state: StepState) {
-    val spoken = stringResource(
-        when (state) {
-            StepState.DONE -> R.string.step_done
-            StepState.CURRENT -> R.string.step_in_progress
-            StepState.FAILED -> R.string.step_failed
-            StepState.PENDING -> R.string.step_not_started
-        },
-    )
-    Row(Modifier.progressStep(spoken), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        val mark = Modifier.size(STEP_MARK)
-        when (state) {
-            StepState.DONE -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = mark)
-            StepState.CURRENT -> CircularProgressIndicator(mark, strokeWidth = 3.dp)
-            // The "!" is drawn only; the row's state says "Failed".
-            StepState.FAILED -> Box(mark.clip(CircleShape).background(Tone.ERROR.container).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-                Text("!", color = Tone.ERROR.content, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            }
-            StepState.PENDING -> Box(mark.border(2.dp, MaterialTheme.colorScheme.outline, CircleShape))
-        }
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (state == StepState.PENDING) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
-private val STEP_MARK = 24.dp
-
-/** Where a step's text starts: past its mark and the gap after it. */
-private val STEP_TEXT_INSET = STEP_MARK + 16.dp
-
-/** A filled text field's height, which the search button matches. */
-private val FIELD_HEIGHT = 56.dp
 
 private fun stageLabel(stage: SiteDiscovery.Stage) = when (stage) {
     SiteDiscovery.Stage.FETCHING_PAGE -> R.string.discovery_fetching

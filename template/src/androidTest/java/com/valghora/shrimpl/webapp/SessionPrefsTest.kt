@@ -8,9 +8,10 @@ import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.records.LiveChanges
+import com.valghora.shrimpl.core.records.RebuildChanges
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -18,9 +19,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The App options panel's choices give way to the live settings (T5.9): clearing them forgets all four,
- * and the context menu choice older builds' panel made, and leaves the rest of the session (zoom,
- * learned desktop mode) alone. The hidden elements (T5.10) go only when Shrimpl's answer carried them.
+ * What App options changed (docs/TEMPLATE_SPEC.md T5.8, T5.13) is kept as it was made and forgotten as a
+ * whole, apart from the rest of the session (zoom, learned desktop mode).
  */
 @RunWith(AndroidJUnit4::class)
 class SessionPrefsTest {
@@ -35,73 +35,47 @@ class SessionPrefsTest {
     }
 
     @Test
-    fun clearingThePanelChoicesForgetsThemAllAndKeepsTheRest() {
+    fun forgettingWhatWasChosenKeepsTheRest() {
         val prefs = SessionPrefs(context)
-        context.getSharedPreferences(file, Context.MODE_PRIVATE).edit().putBoolean(OLD_LINK_MENU, false).commit()
+        val choices = LiveChanges(adBlocking = AdBlocking.ADS, darkMode = DarkMode.DARK, hiddenElements = listOf(HiddenElement("#banner", "Banner")))
+        prefs.liveChoices = choices
         prefs.userChoice = UaMode.DESKTOP
-        prefs.adBlockingChoice = AdBlocking.ADS
-        prefs.darkModeChoice = DarkMode.DARK
-        prefs.appBannersChoice = true
-        prefs.pullToRefreshChoice = false
-        prefs.hiddenElementsChoice = listOf(HiddenElement("#banner", "Banner"))
+        prefs.waiting = RebuildChanges(name = "Another name")
         prefs.learnedDesktop = true
         prefs.save(120)
+        assertEquals(choices.copy(userAgentMode = UaMode.DESKTOP), SessionPrefs(context).liveChoices)
+        assertEquals(RebuildChanges(name = "Another name"), SessionPrefs(context).waiting)
 
-        prefs.clearPanelChoices(hiddenElements = true)
+        prefs.liveChoices = LiveChanges()
 
         assertNull(prefs.userChoice)
-        assertFalse(context.getSharedPreferences(file, Context.MODE_PRIVATE).contains(OLD_LINK_MENU))
-        assertNull(prefs.adBlockingChoice)
-        assertNull(prefs.darkModeChoice)
-        assertNull(prefs.appBannersChoice)
-        assertNull(prefs.pullToRefreshChoice)
-        assertNull(prefs.hiddenElementsChoice)
+        assertEquals("the changes waiting for a rebuild went too", RebuildChanges(name = "Another name"), prefs.waiting)
         assertTrue(prefs.learnedDesktop)
         assertEquals(120, prefs.load())
     }
 
     @Test
-    fun anAnswerWithoutHiddenElementsKeepsTheAppsOwn() {
-        val prefs = SessionPrefs(context)
-        val hidden = listOf(HiddenElement("#banner", "Banner"), HiddenElement("div.promo > a", "Promo"))
-        prefs.hiddenElementsChoice = hidden
-        prefs.adBlockingChoice = AdBlocking.ADS
-
-        prefs.clearPanelChoices(hiddenElements = false)
-
-        assertNull(prefs.adBlockingChoice)
-        assertEquals(hidden, prefs.hiddenElementsChoice)
-    }
-
-    @Test
     fun anEmptyListIsAChoiceToo() {
         val prefs = SessionPrefs(context)
-        assertNull(prefs.hiddenElementsChoice)
-        prefs.hiddenElementsChoice = emptyList()
-        assertEquals(emptyList<HiddenElement>(), prefs.hiddenElementsChoice)
-        prefs.hiddenElementsChoice = null
-        assertNull(prefs.hiddenElementsChoice)
+        assertNull(prefs.liveChoices.hiddenElements)
+        prefs.liveChoices = LiveChanges(hiddenElements = emptyList())
+        assertEquals(emptyList<HiddenElement>(), prefs.liveChoices.hiddenElements)
     }
 
     @Test
-    fun clearingWithNothingChosenWritesNothing() {
+    fun forgettingNothingWritesNothing() {
         val prefs = SessionPrefs(context)
-        prefs.clearPanelChoices(hiddenElements = true)
         val changed = mutableListOf<String?>()
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> changed += key }
         val shared = context.getSharedPreferences(file, Context.MODE_PRIVATE)
         // On the main thread, SharedPreferences tells its listeners at once rather than posting to it.
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             shared.registerOnSharedPreferenceChangeListener(listener)
-            prefs.clearPanelChoices(hiddenElements = true)
+            prefs.liveChoices = LiveChanges()
+            prefs.waiting = RebuildChanges()
             shared.unregisterOnSharedPreferenceChangeListener(listener)
         }
 
         assertEquals(emptyList<String?>(), changed)
-    }
-
-    private companion object {
-        /** The key under which older builds kept the panel's context menu choice. */
-        const val OLD_LINK_MENU = "link_menu"
     }
 }

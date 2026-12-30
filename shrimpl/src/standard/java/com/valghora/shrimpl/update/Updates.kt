@@ -30,13 +30,16 @@ import kotlinx.coroutines.withContext
  * Shrimpl's own updates (docs/SHRIMPL_SPEC.md R14): checks GitHub's latest release, keeps what it
  * found across restarts, and downloads, checks and installs a newer one with the chosen install method.
  * [installedCode] is this build's version code (R11.8); [debug] builds can't take a release, which is
- * signed with another key.
+ * signed with another key. [preReleases]: whether a check counts pre-releases (R14.8). [saveFrequency] keeps a new
+ * Update check frequency.
  */
 class Updates(
     context: Context,
     private val installers: Installers,
     private val installedCode: Int,
     private val debug: Boolean,
+    private val preReleases: () -> Boolean = { false },
+    private val saveFrequency: (UpdateFrequency) -> Unit = {},
     private val fetch: Fetch = Fetch(::httpGet),
 ) : SelfUpdates {
     private val appContext = context.applicationContext
@@ -51,24 +54,92 @@ class Updates(
         get() = prefs.getInt(KEY_NOTIFIED, 0)
         set(value) = prefs.edit { putInt(KEY_NOTIFIED, value) }
 
-    /** Asks GitHub for the latest release and records what it found (R14.1); returns it. */
+    /**
+     * Asks GitHub for the latest release, or the newest one with pre-releases (R14.8), and records what it found
+     * (R14.1); returns it.
+     */
     suspend fun check(): UpdateResult {
+        if (_status.value.refused) return UpdateResult.UpToDate
         // The background check and the UI can both call this: only the one that claims CHECKING looks up.
         val before = _status.getAndUpdate { if (it.work == null) it.copy(work = UpdateWork.CHECKING) else it }
         if (before.work != null) return before.result ?: UpdateResult.UpToDate
-        val result = withContext(Dispatchers.IO) { lookUp() }
+        val result = withContext(Dispatchers.IO) {
+            var counted = preReleases()
+            var found = lookUp(counted)
+            // The setting changed meanwhile, so the answer is to the wrong question.
+            while (counted != preReleases()) {
+                counted = !counted
+                found = lookUp(counted)
+            }
+            found
+        }
+        // Refused while this looked: what it found is never offered.
+        if (_status.value.refused) {
+            _status.update { it.copy(work = null) }
+            return UpdateResult.UpToDate
+        }
         record(result, System.currentTimeMillis())
         return result
     }
 
+    override fun checkNow() = request(UpdateRequest.Check)
+
+    override fun install(release: Release) = request(UpdateRequest.Install(release))
+
+    override fun checkEvery(frequency: UpdateFrequency) {
+        val request = UpdateRequest.CheckEvery(frequency)
+        // Turning the checks off needs nobody's leave.
+        if (frequency == UpdateFrequency.DISABLED) run(request) else request(request)
+    }
+
+    /** Does [request], or has the user asked first whether they allow updates at all (R14.9). */
+    private fun request(request: UpdateRequest) {
+        when {
+            _status.value.allowed -> run(request)
+            // A restored backup's frequency is kept for when updates come back.
+            _status.value.refused -> if (request is UpdateRequest.CheckEvery) run(request)
+            else -> _status.update { it.copy(question = request) }
+        }
+    }
+
+    override fun allow() {
+        prefs.edit { putBoolean(KEY_ALLOWED, true) }
+        _status.getAndUpdate { it.copy(allowed = true, refused = false, question = null) }.question?.let(::run)
+    }
+
+    override fun refuse() {
+        prefs.edit { putBoolean(KEY_ALLOWED, false) }
+        _status.update { it.copy(allowed = false, refused = true, question = null) }
+        forget()
+        schedule(UpdateFrequency.DISABLED)
+    }
+
+    override fun decline() = _status.update { it.copy(question = null) }
+
+    private fun run(request: UpdateRequest) = when (request) {
+        UpdateRequest.Check -> checkAgain()
+        is UpdateRequest.Install -> update(request.release)
+        is UpdateRequest.CheckEvery -> {
+            saveFrequency(request.frequency)
+            schedule(request.frequency)
+        }
+    }
+
     /** Starts [check] in Shrimpl's own scope, so leaving the screen doesn't stop it. */
-    override fun checkNow() {
+    override fun checkAgain() {
         scope.launch { check() }
     }
 
-    /** Hides [release]'s Home notice until a newer release (R14.4). */
+    override fun forget() {
+        prefs.edit { remove(KEY_KIND) }
+        UpdateNotification.withdraw(appContext)
+        _status.update { it.copy(result = null, installError = null) }
+    }
+
+    /** Hides [release]'s Home notice until a newer release (R14.4), and its notification (R14.5). */
     override fun dismiss(release: Release) {
         prefs.edit { putInt(KEY_DISMISSED, release.code) }
+        UpdateNotification.withdraw(appContext)
         _status.update { it.copy(dismissedCode = release.code) }
     }
 
@@ -76,9 +147,10 @@ class Updates(
      * Downloads [release], checks it against its published SHA-256, and installs it with the chosen
      * method (R14.6). Shrimpl is replaced when the install succeeds; a failure is kept in [UpdateStatus.installError].
      */
-    override fun install(release: Release) {
+    private fun update(release: Release) {
         val before = _status.getAndUpdate { if (it.work == null) it.copy(work = UpdateWork.DOWNLOADING, installError = null) else it }
         if (before.work != null) return
+        UpdateNotification.withdraw(appContext)
         scope.launch {
             val failure = when {
                 debug -> appContext.getString(R.string.update_error_debug)
@@ -111,16 +183,16 @@ class Updates(
         InstallResult.Failure(e.message ?: e.javaClass.simpleName)
     }
 
-    private fun lookUp(): UpdateResult {
+    private fun lookUp(preReleases: Boolean): UpdateResult {
         val answer = try {
-            fetchText(Releases.LATEST)
+            fetchText(if (preReleases) Releases.RECENT else Releases.LATEST)
         } catch (_: IOException) {
             return UpdateResult.Failed(appContext.getString(R.string.update_error_unreachable))
         }
         return when {
             answer.status == HttpURLConnection.HTTP_NOT_FOUND -> UpdateResult.Failed(appContext.getString(R.string.update_error_no_release))
             answer.status != HttpURLConnection.HTTP_OK -> UpdateResult.Failed(appContext.getString(R.string.update_error_http, answer.status))
-            else -> when (val release = Releases.parse(answer.text)) {
+            else -> when (val release = if (preReleases) Releases.newest(answer.text) else Releases.parse(answer.text)) {
                 null -> UpdateResult.Failed(appContext.getString(R.string.update_error_no_apk))
                 else -> if (release.code > installedCode) UpdateResult.Available(release) else UpdateResult.UpToDate
             }
@@ -166,7 +238,8 @@ class Updates(
         }
     }
 
-    override fun schedule(frequency: UpdateFrequency) = UpdateSchedule.apply(appContext, frequency)
+    override fun schedule(frequency: UpdateFrequency) =
+        UpdateSchedule.apply(appContext, if (_status.value.refused) UpdateFrequency.DISABLED else frequency)
 
     /** Records a check's [result] at [time]; also how tests put the status in a given state. */
     fun record(result: UpdateResult, time: Long) {
@@ -205,6 +278,8 @@ class Updates(
             lastChecked = prefs.getLong(KEY_CHECKED, 0L).takeIf { it > 0 },
             result = result,
             dismissedCode = prefs.getInt(KEY_DISMISSED, 0),
+            allowed = prefs.getBoolean(KEY_ALLOWED, false),
+            refused = prefs.contains(KEY_ALLOWED) && !prefs.getBoolean(KEY_ALLOWED, false),
         )
     }
 
@@ -261,6 +336,9 @@ class Updates(
         private const val KEY_PAGE = "page_url"
         private const val KEY_FAILURE = "failure"
         private const val KEY_DISMISSED = "dismissed_code"
+
+        /** The answer to whether updates are allowed (R14.9); absent until there is one. */
+        private const val KEY_ALLOWED = "allowed"
         private const val KEY_NOTIFIED = "notified_code"
         private const val KIND_UP_TO_DATE = "up_to_date"
         private const val KIND_AVAILABLE = "available"

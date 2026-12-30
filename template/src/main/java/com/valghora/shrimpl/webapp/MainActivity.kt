@@ -5,16 +5,21 @@ import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.ActivityManager
+import android.app.ActivityOptions
 import android.app.Dialog
 import android.app.DownloadManager
+import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
+import android.net.http.SslError
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
@@ -42,9 +47,11 @@ import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ServiceWorkerClient
 import android.webkit.ServiceWorkerController
+import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -52,13 +59,15 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.PopupWindow
-import android.widget.Toast
+import android.widget.TextView
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.animation.addListener
@@ -72,18 +81,17 @@ import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import androidx.webkit.ScriptHandler
 import androidx.webkit.UserAgentMetadata
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.snackbar.Snackbar
-import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.AppOption
-import com.valghora.shrimpl.core.AppOptionGroup
 import com.valghora.shrimpl.core.CaptureChoice
-import com.valghora.shrimpl.core.DarkMode
+import com.valghora.shrimpl.core.CertificateAnswer
 import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.HexColor
 import com.valghora.shrimpl.core.HitType
@@ -98,17 +106,23 @@ import com.valghora.shrimpl.core.adblock.FilterList
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.adblock.HiddenElements
 import com.valghora.shrimpl.core.profile.HeaderMode
+import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.allowedOriginRules
 import com.valghora.shrimpl.core.profile.newWindowShortcutSpec
 import com.valghora.shrimpl.core.profile.sessionConfig
 import com.valghora.shrimpl.core.profile.uaFeaturesActive
+import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.core.records.LiveSettings
+import com.valghora.shrimpl.core.records.RebuildChanges
+import com.valghora.shrimpl.core.records.SettingsBackup
 import java.io.File
 import java.net.URISyntaxException
+import java.security.MessageDigest
 import java.util.Collections
 import java.util.WeakHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -225,14 +239,54 @@ class MainActivity : AppCompatActivity() {
     private val locationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { finishGeolocation() }
 
-    /** The dialog explaining a permission before Android asks again (T6.5), while it shows. */
-    private var permissionDialog: AlertDialog? = null
+    /** The address that failed for want of Android's local network permission (T6.24), until it loads again. */
+    private var localNetworkUrl: String? = null
+
+    /** The app loaded such a page again by itself in this window (T6.24). */
+    private var localNetworkReloaded = false
+
+    private val localNetworkPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { finishLocalNetwork() }
+
+    /** The question over the page, while it shows: one explaining a permission (T6.5), or about a certificate (T6.25). */
+    private var questionDialog: AlertDialog? = null
+
+    /** The last question that explained a permission a page wants, which the page may take back. */
+    private var permissionQuestion: AlertDialog? = null
 
     /** Permissions whose "off" message this window showed already: once each per window (T6.5). */
     private val offShown = mutableSetOf<String>()
 
+    /** Backing up and restoring this app's settings (T5.14), and the files they are in. */
+    private lateinit var backups: AppBackups
+
+    private val saveBackupLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument(SettingsBackup.MIME_TYPE)) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val saving = backups.saving()
+        withFile({ saving.write { contentResolver.openOutputStream(uri, "wt") } }, backups::saved)
+    }
+
+    private val openBackupLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) withFile({ AppBackups.read { contentResolver.openInputStream(uri) } }, backups::opened)
+    }
+
+    /**
+     * Runs [work] with a file on a thread of its own, then hands what it returned to [done] here, unless the window
+     * has closed.
+     */
+    private fun <T> withFile(work: () -> T, done: (T) -> Unit) = thread(name = "backup") {
+        val result = work()
+        runOnUiThread { if (!isDestroyed) done(result) }
+    }
+
+    /** Android's notification question is open (T7.5). It turns down any other asked meanwhile, as if the user had. */
+    private var askingForNotifications = false
+
     private val notificationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            askingForNotifications = false
+            localNetworkUrl?.toUri()?.let(::askForLocalNetwork)
+        }
 
     // ----- Lifecycle -----
 
@@ -242,17 +296,18 @@ class MainActivity : AppCompatActivity() {
         // T5.7: page text starts at the system font size (accessibility skill), not a fixed 100 %.
         controller = DesktopSessionController(prefs, prefs, WebApp.profile.sessionConfig(), fontScalePercent(), optionStore = prefs)
         // T5.8: a new build carries the settings Shrimpl has now, which include the panel's choices.
-        controller.startBuild(packageManager.getPackageInfo(packageName, 0).longVersionCode)
+        controller.startBuild(packageManager.getPackageInfo(packageName, 0).longVersionCode, WebApp.profile)
         optionsSender = AppOptionsSender(applicationContext)
-        // T6.19, T6.21: the panel's choices made in this build hold until Shrimpl's answer replaces them.
-        prefs.adBlockingChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(adBlocking = it)) }
-        prefs.darkModeChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(darkMode = it)) }
-        prefs.appBannersChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hideAppBanners = it)) }
-        prefs.pullToRefreshChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(pullToRefresh = it)) }
-        prefs.hiddenElementsChoice?.let { WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hiddenElements = it)) }
+        val host = OptionsHost()
+        appOptions = AppOptions(this, prefs, host)
+        backups = AppBackups(this, prefs, host)
+        // T6.19, T6.21: what App options changed in this build holds until Shrimpl's answer replaces it.
+        WebApp.takeLiveSettings(LiveSettings.of(prefs.liveChoices.applyTo(WebApp.profile)))
+        controller.pauseOnPowerSave(WebApp.profile.pauseOnPowerSave)
+        controller.runWithScreenOff(WebApp.profile.sessionConfig().runWithScreenOff)
         AdBlocker.start(this)
         watchServiceWorkers()
-        pageDownloads = PageDownloadBridge(this, controller)
+        pageDownloads = PageDownloadBridge(this, controller, ::inSight, ::tell)
         shareBridge = ShareBridge(this, controller)
         fileAccess = FileAccessBridge(this, controller)
 
@@ -276,7 +331,7 @@ class MainActivity : AppCompatActivity() {
                 WebApp.profile.pullToRefreshOn(hasFinePointer(this@MainActivity)) && fullscreenView == null &&
                     !(::elementHider.isInitialized && elementHider.isShowing)
             }
-            setOnRefreshListener { webView.reload() }
+            setOnRefreshListener { reload() }
         }
         root.addView(pullLayout, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         loadingBar = LoadingBar(this)
@@ -340,7 +395,17 @@ class MainActivity : AppCompatActivity() {
         // would wait for its next heartbeat to find its connection gone.
         if (hiddenSinceStop && webViewAlive && controller.isAwake) webView.evaluateJavascript(WAKE_SCRIPT, null)
         hiddenSinceStop = false
-        optionsSender.fetch(::applyAnswer)
+        untold?.let(::show)
+        untold = null
+        // T6.24: the user may be back from allowing it in Android's settings.
+        loadFromLocalNetwork()
+        optionsSender.fetch(prefs, ::applyAnswer)
+        waitingSent = prefs.waiting
+        optionsSender.findShrimpl { installed ->
+            if (installed == shrimplInstalled) return@findShrimpl
+            shrimplInstalled = installed
+            optionsPanel?.refresh()
+        }
     }
 
     override fun onStop() {
@@ -369,8 +434,21 @@ class MainActivity : AppCompatActivity() {
         val newNightMode = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
         if (newNightMode != nightMode) {
             nightMode = newNightMode
+            renewTheme()
             applyHeaderColors()
+            messages.restyle()
         }
+        optionsPanel?.onConfigurationChanged()
+    }
+
+    /**
+     * Gives the activity the light or dark theme the device has now (T3.1). Android doesn't for one that stays through
+     * the change, and rebasing the theme isn't enough: the wallpaper's colors were applied to it as their light or dark
+     * version (docs/BUILD_NOTES.md, "The activity's theme after a theme change").
+     */
+    private fun renewTheme() {
+        theme.applyStyle(R.style.Theme_Wrapper, true)
+        DynamicColors.applyToActivityIfAvailable(this)
     }
 
     /** Every WebView is removed from its parent and destroyed (T6.9); pending page requests are turned down. */
@@ -379,11 +457,10 @@ class MainActivity : AppCompatActivity() {
         contextPopup?.dismiss()
         workspaceMonitor.unregister()
         popups.toList().forEach { it.destroy() }
-        permissionDialog?.dismiss()
+        questionDialog?.dismiss()
         // The panel's dismiss listener runs after this, once the sender has stopped, so its changes go now.
         sendOptionChanges()
         optionsPanel?.dismiss()
-        hiddenPage?.dismiss()
         optionsSender.shutdown() // a change already sent still reaches Shrimpl
         pendingPermissionRequest?.deny()
         pendingPermissionRequest = null
@@ -401,6 +478,7 @@ class MainActivity : AppCompatActivity() {
     private fun destroyMainWebView() {
         if (!webViewAlive) return
         webViewAlive = false
+        pageDownloads.pageGone(webView)
         pullLayout.removeView(webView)
         webView.destroy()
     }
@@ -421,12 +499,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun barStyle(color: Int) = if (isDark(color)) SystemBarStyle.dark(TRANSPARENT) else SystemBarStyle.light(TRANSPARENT, TRANSPARENT)
 
-    /** Dynamic header: the page's edge colors arrived or changed; without a caption bar, the bars fade to them. */
+    /** The page's edge colors arrived or changed; with a Dynamic header and no caption bar, the bars fade to them. */
     private fun onPageColors(top: Int, bottom: Int) {
         if (pageColors == top to bottom) return
         pageColors = top to bottom
         tintLoadingBar()
-        if (!hasCaptionBar) fadeBarsTo(top, bottom)
+        if (WebApp.profile.headerMode == HeaderMode.DYNAMIC && !hasCaptionBar) fadeBarsTo(top, bottom)
     }
 
     private fun fadeBarsTo(top: Int, bottom: Int) {
@@ -524,7 +602,8 @@ class MainActivity : AppCompatActivity() {
             if (event.action == DragEvent.ACTION_DROP) requestDragAndDropPermissions(event)
             false
         }
-        applyLinkMenu()
+        webView.contextMenuHandler = ::showContextMenu
+        webView.textMenuSettings = ::showAppOptions
         onBackPressedDispatcher.addCallback(this, backCallback)
         // Ctrl + mouse wheel (or trackpad scroll) zooms like Ctrl +/- (T5.7, Tier 2 Content_Zoom); pinch
         // zoom is WebView's own.
@@ -538,12 +617,13 @@ class MainActivity : AppCompatActivity() {
         pageDownloads.install(webView)
         shareBridge.install(webView)
         fileAccess.install(webView)
-        if (WebApp.profile.headerMode == HeaderMode.DYNAMIC) PageColors(controller, ::onPageColors).install(webView)
+        // Also without a Dynamic header, which is a live setting: its colors are then known as it is chosen (T3.3).
+        PageColors(controller, ::onPageColors).install(webView)
         AdBlocker.observe(hidingListener)
         installHiding()
-        EmptySpaceMenuBridge(controller, ::showEmptySpaceMenu).install(webView)
+        PressMenuBridge(controller, ::onPagePress).install(webView)
         PageScrollBridge(controller, pullLayout).install(webView)
-        elementHider = ElementHider(this, webView, root, controller, ::onElementHidden) { snackbar(R.string.hide_nothing) }
+        elementHider = ElementHider(this, webView, root, controller, ::onElementHidden) { tell(AppMessage(getString(R.string.hide_nothing), MessageTone.INFO)) }
         elementHider.installRules(WebApp.profile.hiddenElements)
         darkTheme = DarkTheme(this, controller)
         darkTheme.install(webView)
@@ -710,7 +790,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(intent)
         } catch (_: SecurityException) {
             // The page named an activity this app may not start, a permission-protected one say.
-            toast(R.string.toast_no_app)
+            fail(R.string.link_no_app)
         } catch (_: ActivityNotFoundException) {
             val fallback = intent.getStringExtra(EXTRA_BROWSER_FALLBACK_URL)
             if (fallback != null && isHttpUrl(fallback)) {
@@ -719,35 +799,46 @@ class MainActivity : AppCompatActivity() {
                     else -> openExternal(fallback)
                 }
             } else {
-                toast(R.string.toast_no_app)
+                fail(R.string.link_no_app)
             }
         }
     }
 
-    /** Starts [intent], which a page's link built; no app, or one this app may not start, is a toast. */
+    /** Starts [intent], which a page's link built; no app, or one this app may not start, is a message. */
     private fun startSafely(intent: Intent) {
         try {
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            toast(R.string.toast_no_app)
+            fail(R.string.link_no_app)
         } catch (_: SecurityException) {
-            toast(R.string.toast_no_app)
+            fail(R.string.link_no_app)
         }
     }
 
     private inner class MainClient : WebViewClient() {
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-            request.isForMainFrame && routeMainFrame(request.url.toString())
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            if (!request.isForMainFrame) return false
+            if (routeMainFrame(request.url.toString())) return true
+            opening = request.url.withoutFragment()
+            return false
+        }
 
         /**
-         * Blocks ads (T6.19), on WebView's network thread: it reads only volatile state there
-         * ([WebApp.profile], [pageHost], AdBlocker's filter) and [DesktopSessionController.classify].
+         * Blocks ads (T6.19), on WebView's network thread: it touches only volatile state there
+         * ([WebApp.profile], [pageHost], [opening], AdBlocker's filter) and [DesktopSessionController.classify].
          */
-        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-            AdBlocker.intercept(request, controller, pageHost)
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+            if (request.isForMainFrame) opening = request.url.withoutFragment()
+            return AdBlocker.intercept(request, controller, pageHost)
+        }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            opened(url)
+            dropCertificateQuestion()
+            unopened?.message?.let(::takeBack)
+            unopened = null
             url?.toUri()?.host?.let { pageHost = it }
+            pageDownloads.pageGone(view)
             elementHider.onPageStarted()
             if (storeWindowArmed) {
                 storeWindowArmed = false
@@ -769,6 +860,15 @@ class MainActivity : AppCompatActivity() {
             pullLayout.isRefreshing = false
             offerOptionsHint()
         }
+
+        /** The site is on the local network, which Android 17 keeps from an app without its permission (T6.24). */
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (request.isForMainFrame && LOCAL_NETWORK_ERROR in error.description) askForLocalNetwork(request.url)
+        }
+
+        /** The page the window is opening may ask about its certificate (T6.25); what a page loads may not. */
+        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) =
+            answerCertificate(handler, error, isPage = error.url.toUri().withoutFragment() == opening)
 
         /** Removes and destroys the crashed WebView and recreates the activity (T6.7). */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -867,6 +967,7 @@ class MainActivity : AppCompatActivity() {
         fun destroy() {
             if (destroyed) return
             destroyed = true
+            pageDownloads.pageGone(view)
             popups -= this
             dialog?.let {
                 it.setOnDismissListener(null)
@@ -886,8 +987,12 @@ class MainActivity : AppCompatActivity() {
             AdBlocker.intercept(request, controller, pageHost)
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            pageDownloads.pageGone(view)
             if (url != null) popup.onPageStarted(url)
         }
+
+        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) =
+            answerCertificate(handler, error, isPage = false)
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             popup.dismiss()
@@ -976,7 +1081,7 @@ class MainActivity : AppCompatActivity() {
         override fun onPermissionRequestCanceled(request: PermissionRequest) {
             if (pendingPermissionRequest == request) {
                 pendingPermissionRequest = null
-                permissionDialog?.dismiss()
+                permissionQuestion?.dismiss()
             }
         }
 
@@ -1000,7 +1105,7 @@ class MainActivity : AppCompatActivity() {
         override fun onGeolocationPermissionsHidePrompt() {
             if (pendingGeolocation != null) {
                 pendingGeolocation = null
-                permissionDialog?.dismiss()
+                permissionQuestion?.dismiss()
             }
         }
 
@@ -1066,12 +1171,129 @@ class MainActivity : AppCompatActivity() {
         callback.invoke(origin, hasLocationPermission(), false)
     }
 
+    // ----- A site on the local network (T6.24) -----
+
+    /** Gets Android's local network permission for the page at [url], which failed without it, then loads it again. */
+    private fun askForLocalNetwork(url: Uri) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return
+        // Failing again although it is allowed: once more could go on forever, so the page's error stays.
+        if (localNetworkReloaded && isGranted(Manifest.permission.ACCESS_LOCAL_NETWORK)) return
+        localNetworkUrl = url.toString()
+        if (askingForNotifications) return // asked once that is answered
+        val permission = Manifest.permission.ACCESS_LOCAL_NETWORK
+        requestForPage(url.host.orEmpty(), listOf(permission), { localNetworkPermissionLauncher.launch(it.single()) }, ::finishLocalNetwork)
+    }
+
+    /** Android or the user has answered: the page loads again, or a message says why it can't. */
+    private fun finishLocalNetwork() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return
+        if (isGranted(Manifest.permission.ACCESS_LOCAL_NETWORK)) loadFromLocalNetwork() else showPermissionOff(listOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
+    }
+
+    /** Loads the page that failed for want of the permission again, once the app holds it and still shows that page. */
+    private fun loadFromLocalNetwork() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN || !isGranted(Manifest.permission.ACCESS_LOCAL_NETWORK)) return
+        val url = localNetworkUrl ?: return
+        localNetworkUrl = null
+        prefs.clearAsked(listOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
+        if (!webViewAlive || webView.url != url) return
+        localNetworkReloaded = true
+        webView.reload()
+    }
+
+    // ----- A certificate WebView can't confirm (T6.25) -----
+
+    /**
+     * The address the main window is opening, without its fragment, until a page from there shows. The whole address: a
+     * download never shows a page, and what the page there loads afterwards from the same host mustn't count as one.
+     * Set on WebView's network thread too.
+     */
+    @Volatile private var opening: String? = null
+
+    /** The page at [url] shows or didn't open. The next one may be on its way by then, so only that address is done. */
+    private fun opened(url: String?) {
+        if (url?.toUri()?.withoutFragment() == opening) opening = null
+    }
+
+    private fun Uri.withoutFragment() = buildUpon().fragment(null).build().toString()
+
+    /** The question about a certificate, and the load that waits for its answer. */
+    private class CertificateQuestion(val dialog: AlertDialog, val handler: SslErrorHandler)
+
+    private var certificateQuestion: CertificateQuestion? = null
+
+    /** Takes the question back without a message: the window opens something else, so its load no longer matters. */
+    private fun dropCertificateQuestion() {
+        val question = certificateQuestion ?: return
+        certificateQuestion = null
+        question.dialog.dismiss()
+        question.handler.cancel()
+    }
+
+    /** A page the main window didn't open for its certificate, and what [message] said so, until another page shows. */
+    private class Unopened(val url: String, val message: AppMessage)
+
+    private var unopened: Unopened? = null
+
+    /**
+     * Continues with a certificate the user accepted for this site before, asks about one of a private host, and
+     * blocks any other. Only the main window's own page ([isPage]) asks or says why it didn't open.
+     */
+    private fun answerCertificate(handler: SslErrorHandler, error: SslError, isPage: Boolean) {
+        val url = error.url.toUri()
+        val host = url.host.orEmpty()
+        val site = "$host:${if (url.port == -1) HTTPS_PORT else url.port}"
+        val fingerprint = error.certificate.x509Certificate?.let { certificate ->
+            MessageDigest.getInstance("SHA-256").digest(certificate.encoded).toHexString()
+        }
+        val answer = CertificateAnswer.of(host, fingerprint, prefs.acceptedCertificate(site))
+        if (answer == CertificateAnswer.CONTINUE) return handler.proceed()
+        if (!isPage || fingerprint == null || answer == CertificateAnswer.BLOCK) {
+            handler.cancel()
+            if (isPage) tellUnopened(error.url, getString(R.string.certificate_invalid), MessageTone.ERROR)
+            return
+        }
+        val decline = {
+            certificateQuestion = null
+            handler.cancel()
+            tellUnopened(error.url, getString(R.string.certificate_declined, host), MessageTone.INFO)
+        }
+        val explanation = if (answer == CertificateAnswer.ASK_AGAIN) {
+            listOf(getString(R.string.certificate_explain_changed), getString(R.string.certificate_trust))
+        } else {
+            listOf(getString(R.string.certificate_explain), getString(R.string.certificate_remembered))
+        }
+        dropCertificateQuestion()
+        val dialog = askOverPage(R.drawable.ic_certificate, getString(R.string.certificate_title, host), explanation, R.string.action_cancel, decline) {
+            certificateQuestion = null
+            prefs.acceptCertificate(site, fingerprint)
+            handler.proceed()
+        }
+        certificateQuestion = CertificateQuestion(dialog, handler)
+    }
+
+    /** Says that the page at [url] didn't open, with a way to try again. */
+    private fun tellUnopened(url: String, text: String, tone: MessageTone) {
+        opened(url)
+        loadingBar.finished()
+        pullLayout.isRefreshing = false
+        val message = AppMessage(text, tone, R.string.action_try_again) { if (webViewAlive) webView.loadUrl(url) }
+        unopened = Unopened(url, message)
+        tell(message)
+    }
+
+    /** Loads the page again, or the one that didn't open where there is none yet. */
+    private fun reload() {
+        val url = unopened?.url
+        if (url != null && webView.copyBackForwardList().size == 0) webView.loadUrl(url) else webView.reload()
+    }
+
     // ----- Android permissions for a page (T6.5, android-permissions-security skill) -----
 
     /**
      * Gets Android's [missing] permissions for a page on [host], then [finish]es its request. The first
      * time Android asks directly; after one refusal a dialog explains first ("Not now" turns the page
-     * down); once Android no longer asks, a snackbar says the permission is off, with Settings.
+     * down); once Android no longer asks, a message says the permission is off, with Settings.
      * [finish] answers this request only, so a dialog replaced by another request's turns its own down.
      */
     private fun requestForPage(host: String, missing: List<String>, launch: (Array<String>) -> Unit, finish: () -> Unit) {
@@ -1090,39 +1312,64 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val labels = PermissionLabels.of(plan.ask)
-        permissionDialog?.cancel()
-        permissionDialog = MaterialAlertDialogBuilder(this)
-            .setIcon(labels.icon)
-            .setTitle(labels.title)
-            .setMessage(getString(if (labels.plural) R.string.permission_explain_many else R.string.permission_explain_one, host, WebApp.profile.name))
-            .setNegativeButton(R.string.action_not_now) { _, _ -> finish() }
-            .setPositiveButton(R.string.action_continue) { _, _ -> ask() }
-            .setOnCancelListener { finish() }
-            .setOnDismissListener { dialog -> if (permissionDialog === dialog) permissionDialog = null }
+        permissionQuestion = askOverPage(labels.icon, getString(labels.title), listOf(getString(labels.explanation, host, WebApp.profile.name)), R.string.action_not_now, finish, ask)
+    }
+
+    /**
+     * Asks [title] over the page, with [explanation] under it in paragraphs. Continue runs [onContinue]; the button
+     * [no], Back, selecting outside and another question taking this one's place run [onNo].
+     */
+    private fun askOverPage(@DrawableRes icon: Int, title: String, explanation: List<String>, @StringRes no: Int, onNo: () -> Unit, onContinue: () -> Unit): AlertDialog {
+        val paragraphs = explanation.map {
+            OptionRows.text(this, it, com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true)
+        }
+        questionDialog?.cancel()
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setIcon(icon)
+            .setTitle(title)
+            .setView(OptionDialogs.body(this, paragraphs))
+            .setNegativeButton(no) { _, _ -> onNo() }
+            .setPositiveButton(R.string.action_continue) { _, _ -> onContinue() }
+            .setOnCancelListener { onNo() }
+            .setOnDismissListener { gone -> if (questionDialog === gone) questionDialog = null }
             .show()
+        // A site's name is part of what is asked, so all of it shows; Material cuts a title off after a line or two.
+        dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.showAll()
+        questionDialog = dialog
+        return dialog
+    }
+
+    private fun TextView.showAll() {
+        isSingleLine = false
+        maxLines = Int.MAX_VALUE
+        ellipsize = null
     }
 
     /** Says [permissions] are off for this app, once per window each, with a way to its Settings page. */
     private fun showPermissionOff(permissions: List<String>) {
         if (!offShown.addAll(permissions)) return
-        snackbar(getString(PermissionLabels.of(permissions).off, WebApp.profile.name), Snackbar.LENGTH_LONG)
-            .setAction(R.string.action_settings) {
-                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-            }
-            .show()
+        tell(AppMessage(getString(PermissionLabels.of(permissions).off), MessageTone.INFO, R.string.action_settings) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        })
     }
 
-    /** The words and icon for a set of permissions: camera, microphone, both, or location. */
-    private enum class PermissionLabels(val title: Int, val off: Int, val icon: Int, val plural: Boolean) {
-        CAMERA(R.string.permission_title_camera, R.string.permission_off_camera, R.drawable.ic_permission_camera, false),
-        MICROPHONE(R.string.permission_title_microphone, R.string.permission_off_microphone, R.drawable.ic_permission_microphone, false),
+    /** The words and icon for a set of permissions: camera, microphone, both, location, or the local network. */
+    private enum class PermissionLabels(val title: Int, val off: Int, val icon: Int, val explanation: Int = R.string.permission_explain_one) {
+        CAMERA(R.string.permission_title_camera, R.string.permission_off_camera, R.drawable.ic_permission_camera),
+        MICROPHONE(R.string.permission_title_microphone, R.string.permission_off_microphone, R.drawable.ic_permission_microphone),
         CAMERA_MICROPHONE(
             R.string.permission_title_camera_microphone,
             R.string.permission_off_camera_microphone,
             R.drawable.ic_permission_camera,
-            true,
+            R.string.permission_explain_many,
         ),
-        LOCATION(R.string.permission_title_location, R.string.permission_off_location, R.drawable.ic_permission_location, false),
+        LOCATION(R.string.permission_title_location, R.string.permission_off_location, R.drawable.ic_permission_location),
+        LOCAL_NETWORK(
+            R.string.permission_title_local_network,
+            R.string.permission_off_local_network,
+            R.drawable.ic_permission_local_network,
+            R.string.permission_explain_local_network,
+        ),
         ;
 
         companion object {
@@ -1133,7 +1380,8 @@ class MainActivity : AppCompatActivity() {
                     camera && microphone -> CAMERA_MICROPHONE
                     camera -> CAMERA
                     microphone -> MICROPHONE
-                    else -> LOCATION
+                    permissions.any { it in LOCATION_PERMISSIONS } -> LOCATION
+                    else -> LOCAL_NETWORK
                 }
             }
         }
@@ -1167,7 +1415,7 @@ class MainActivity : AppCompatActivity() {
             cameraFiles = emptyList()
             fileChooserCallback?.onReceiveValue(null)
             fileChooserCallback = null
-            toast(R.string.toast_no_app)
+            fail(R.string.link_no_app)
         }
     }
 
@@ -1220,6 +1468,7 @@ class MainActivity : AppCompatActivity() {
     /** Asks for POST_NOTIFICATIONS on a fresh launch when it isn't granted (T7.5). */
     private fun requestNotificationPermissionIfNeeded() {
         if (!isGranted(Manifest.permission.POST_NOTIFICATIONS)) {
+            askingForNotifications = true
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -1229,17 +1478,15 @@ class MainActivity : AppCompatActivity() {
     /**
      * Hands an http(s) download to the system download manager (T6.3) and a file the page made itself
      * (`blob:` or `data:`) to [pageDownloads] (T6.15); other schemes, or a page that can't send the file,
-     * get a toast.
+     * get a message.
      */
     private fun download(view: WebView, url: String, contentDisposition: String?, mimeType: String?) {
         if (url.startsWith("blob:") || url.startsWith("data:")) {
-            pageDownloads.save(view, url) { sent ->
-                toast(if (sent) R.string.toast_download_started else R.string.toast_download_unsupported)
-            }
+            pageDownloads.save(view, url) { sent -> if (!sent) fail(R.string.download_unsupported) }
             return
         }
         if (!isHttpUrl(url)) {
-            toast(R.string.toast_download_unsupported)
+            fail(R.string.download_unsupported)
             return
         }
         enqueueDownload(url, view.settings.userAgentString, contentDisposition, mimeType)
@@ -1247,7 +1494,7 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Hands the download to DownloadManager. The page picks the URL and file name, and DownloadManager
-     * throws for ones it won't take (IllegalStateException, SecurityException); that is a toast, not a crash.
+     * throws for ones it won't take (IllegalStateException, SecurityException); that is a message, not a crash.
      */
     private fun enqueueDownload(url: String, userAgent: String, contentDisposition: String?, mimeType: String?) {
         val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
@@ -1260,9 +1507,10 @@ class MainActivity : AppCompatActivity() {
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             }
             getSystemService(DownloadManager::class.java).enqueue(request)
-            toast(R.string.toast_download_started)
+            // The system's own notification says it too.
+            if (inSight()) tell(AppMessage(getString(R.string.download_started, fileName), MessageTone.INFO))
         } catch (_: RuntimeException) {
-            Toast.makeText(this, getString(R.string.toast_save_failed, fileName), Toast.LENGTH_SHORT).show()
+            tell(AppMessage(getString(R.string.download_failed, fileName), MessageTone.ERROR))
         }
     }
 
@@ -1282,12 +1530,9 @@ class MainActivity : AppCompatActivity() {
     /** Hide element (T5.10) and the stylesheet of what the user hid (T6.20). */
     private lateinit var elementHider: ElementHider
 
-    /** The Hidden elements page (T5.11) while it shows. */
-    private var hiddenPage: Dialog? = null
-
     /**
      * Shows the app's context menu (T5.5) for what is at [x], [y] in the WebView (a link, an image), or false
-     * when there is nothing for it, so the page has the press: text selection and the site's own menu.
+     * when the page has the press first: text selection and the site's own menu. [awaitPressMenu] follows it.
      */
     private fun showContextMenu(x: Float, y: Float): Boolean {
         val result = webView.hitTestResult
@@ -1298,24 +1543,50 @@ class MainActivity : AppCompatActivity() {
             else -> HitType.OTHER
         }
         val actions = controller.contextMenuActions(hit)
-        if (actions.isEmpty()) return false
-        val extra = result.extra
         val fromKey = menuFromKey
+        if (actions.isEmpty()) {
+            awaitPressMenu(x, y, fromKey)
+            return false
+        }
+        val extra = result.extra
         showMenu(x, y, actions) { action -> performMenuAction(action, hit, extra, x, y, fromKey) }
         return true
     }
 
+    /** Shows the menu for a press nothing else has shown a menu for; see [awaitPressMenu]. */
+    private var pressMenu: Runnable? = null
+
+    /** A press on the page, as the page saw it ([PressMenuBridge]). What Android or the site has the menu for is left to it. */
+    private fun onPagePress(press: PressMenuBridge.Press, x: Float, y: Float) {
+        pressMenu?.let(webView::removeCallbacks)
+        when (press) {
+            PressMenuBridge.Press.APP -> showPlainMenu(x, y, fromKey = false)
+            PressMenuBridge.Press.TEXT -> awaitPressMenu(x, y, fromKey = false)
+            PressMenuBridge.Press.SELECTION, PressMenuBridge.Press.SITE -> Unit
+        }
+    }
+
     /**
-     * Shows the menu on empty space (T5.5), with App options and Hide element, when the page found nothing
-     * under the press (EmptySpaceMenuBridge). Only while the app's own menu is on; Site leaves every press to it.
+     * Shows the menu for a press at [x], [y] unless another has it by then (T5.5): Android's text menu opens once
+     * the finger lifts, and [onPagePress] answers for the page. A press in a frame or on another site's page
+     * gets no such answer, so this is what shows its menu.
      */
-    private fun showEmptySpaceMenu(x: Float, y: Float) {
-        if (webView.contextMenuHandler == null || isFinishing) return
-        showMenu(x, y, controller.emptySpaceMenuActions()) { action -> performMenuAction(action, HitType.OTHER, null, x, y, fromKey = false) }
+    private fun awaitPressMenu(x: Float, y: Float, fromKey: Boolean) {
+        pressMenu?.let(webView::removeCallbacks)
+        pressMenu = Runnable { if (webView.pressed) awaitPressMenu(x, y, fromKey) else showPlainMenu(x, y, fromKey) }
+            .also { webView.postDelayed(it, PRESS_MENU_WAIT_MS) }
+    }
+
+    /** Shows the menu with Hide element and App options (T5.5), unless a menu is open already. */
+    private fun showPlainMenu(x: Float, y: Float, fromKey: Boolean) {
+        if (!webViewAlive || webView.textMenuOpen || contextPopup?.isShowing == true || isFinishing) return
+        showMenu(x, y, controller.plainMenuActions()) { action -> performMenuAction(action, HitType.OTHER, null, x, y, fromKey) }
     }
 
     /** The menu of [actions] at [x], [y] (T5.5). */
     private fun showMenu(x: Float, y: Float, actions: List<MenuAction>, perform: (MenuAction) -> Unit) {
+        // Two items need no divider between them.
+        val divided = actions != controller.plainMenuActions()
         val items = actions.map { action ->
             val (icon, label) = when (action) {
                 MenuAction.APP_OPTIONS -> R.drawable.ic_menu_app_options to R.string.app_options
@@ -1324,7 +1595,7 @@ class MainActivity : AppCompatActivity() {
                 MenuAction.SAVE_IMAGE -> R.drawable.ic_menu_save_image to R.string.menu_save_image
                 MenuAction.HIDE_ELEMENT -> R.drawable.ic_menu_hide_element to R.string.menu_hide_element
             }
-            ContextMenuPopup.Item(icon, getString(label)) { perform(action) }
+            ContextMenuPopup.Item(icon, getString(label), dividerAbove = divided && action == MenuAction.APP_OPTIONS) { perform(action) }
         }
         contextPopup?.dismiss()
         contextPopup = ContextMenuPopup.show(webView, x, y, items)
@@ -1339,9 +1610,12 @@ class MainActivity : AppCompatActivity() {
             }
             MenuAction.OPEN_LINK -> withLinkUrl(hit, extra, ::openExternal)
             MenuAction.SAVE_IMAGE ->
-                if (extra != null) download(webView, extra, null, null) else toast(R.string.toast_download_unsupported)
+                if (extra != null) download(webView, extra, null, null) else fail(R.string.download_unsupported)
             MenuAction.APP_OPTIONS -> showAppOptions()
-            MenuAction.HIDE_ELEMENT -> elementHider.start(x, y, fromKey)
+            MenuAction.HIDE_ELEMENT -> {
+                optionsHintSeen()
+                elementHider.start(x, y, fromKey)
+            }
         }
     }
 
@@ -1386,8 +1660,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         // T5.5: the menu key and Shift+F10 open the context menu for the link or image in focus; with
-        // nothing there, or the menu left to the site, the key goes on to the page.
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && webView.contextMenuHandler != null &&
+        // nothing there the page has the key first.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
             (event.keyCode == KeyEvent.KEYCODE_MENU || (event.keyCode == KeyEvent.KEYCODE_F10 && event.isShiftPressed))
         ) {
             menuFromKey = true
@@ -1421,8 +1695,8 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Applies the controller's zoom to the page showing (T5.7), one change at a time: WebView drops a
-     * scale set while the page is still laying out the one before (found on the emulator, 2026-12-17), so
-     * a change that comes meanwhile waits for [settleScale].
+     * scale set while the page is still laying out the one before (docs/BUILD_NOTES.md, "WebView drops a
+     * scale set too early"), so a change that comes meanwhile waits for [settleScale].
      */
     private fun zoomChanged() {
         if (zoomLayingOut) return
@@ -1471,7 +1745,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun performKeyAction(action: KeyAction) {
         when (action) {
-            KeyAction.RELOAD -> webView.reload()
+            KeyAction.RELOAD -> reload()
             KeyAction.ZOOM_IN -> zoom(1)
             KeyAction.ZOOM_OUT -> zoom(-1)
             KeyAction.ZOOM_RESET -> zoom(0)
@@ -1531,7 +1805,7 @@ class MainActivity : AppCompatActivity() {
             requestFullscreenMode(FULLSCREEN_MODE_REQUEST_EXIT, null)
         }
         if (notifyPage) callback?.onCustomViewHidden()
-        webView.requestFocus()
+        webView.takeFocusBack()
     }
 
     private fun modifiersOf(event: KeyEvent): Set<Modifier> = buildSet {
@@ -1558,14 +1832,10 @@ class MainActivity : AppCompatActivity() {
                 KeyboardShortcutInfo(getString(R.string.shortcut_zoom_reset), KeyEvent.KEYCODE_0, KeyEvent.META_CTRL_ON),
                 KeyboardShortcutInfo(getString(R.string.shortcut_print), KeyEvent.KEYCODE_P, KeyEvent.META_CTRL_ON),
                 KeyboardShortcutInfo(getString(R.string.app_options), KeyEvent.KEYCODE_COMMA, KeyEvent.META_CTRL_ON),
-            ) + contextMenuShortcutInfo() + newWindowShortcutInfo(),
+                KeyboardShortcutInfo(getString(R.string.context_menu_title), KeyEvent.KEYCODE_F10, KeyEvent.META_SHIFT_ON),
+            ) + newWindowShortcutInfo(),
         )
     }
-
-    /** Shift+F10 for the context menu (T5.5), listed only while the app's own menu is on. */
-    private fun contextMenuShortcutInfo(): List<KeyboardShortcutInfo> =
-        if (webView.contextMenuHandler == null) emptyList()
-        else listOf(KeyboardShortcutInfo(getString(R.string.context_menu_title), KeyEvent.KEYCODE_F10, KeyEvent.META_SHIFT_ON))
 
     private fun newWindowShortcutInfo(): List<KeyboardShortcutInfo> {
         val shortcut = WebApp.profile.newWindowShortcutSpec ?: return emptyList()
@@ -1593,7 +1863,8 @@ class MainActivity : AppCompatActivity() {
     private val uaToggleEnabled: Boolean
         get() = WebApp.profile.uaUserToggle && WebApp.profile.uaFeaturesActive
 
-    private var optionsPanel: Dialog? = null
+    /** App options (T5.8) while it shows. */
+    private var optionsPanel: AppOptionsPanel? = null
 
     /** The host of the main page, for ad blocking's `$domain=` rules (T6.19); read on WebView's network thread. */
     @Volatile
@@ -1619,85 +1890,122 @@ class MainActivity : AppCompatActivity() {
     private var hiddenSinceStop = false
     private lateinit var optionsSender: AppOptionsSender
 
-    /** What the open panel changed, sent to Shrimpl once it closes (T5.8); null is unchanged. */
-    private var unsentDesktopSite: Boolean? = null
-    private var unsentAdBlocking: AdBlocking? = null
-    private var unsentDarkMode: DarkMode? = null
-    private var unsentAppBanners: Boolean? = null
-    private var unsentPullToRefresh: Boolean? = null
+    /** What App options changed, sent to Shrimpl once it closes (T5.8) or opens a page there. */
+    private var unsent = LiveChanges()
 
-    /** Opens the App options panel (T5.8) with the options this app has, replacing one already open. */
+    /** What waited for a rebuild (T5.13) when Shrimpl was last told, in [AppOptionsSender.fetch] or with [unsent]. */
+    private var waitingSent = RebuildChanges()
+
+    /** Whether the Shrimpl that built this app is installed (T5.13); taken to be until the first answer. */
+    private var shrimplInstalled = true
+
+    private lateinit var appOptions: AppOptions
+
+    /** Opens App options (T5.8) with the options this app has, replacing one already open. */
     private fun showAppOptions() {
         optionsPanel?.dismiss()
         optionsHintSeen()
-        val options = controller.appOptions(uaToggleEnabled).map { option ->
-            option to when (option) {
-                AppOption.AD_BLOCKING -> OptionMenu(
-                    getString(R.string.option_ad_blocking),
-                    listOf(R.string.option_ad_blocking_off, R.string.option_ad_blocking_standard, R.string.option_ad_blocking_strict).map(::getString),
-                    AD_BLOCKING_LEVELS.indexOf(WebApp.profile.adBlocking),
-                ) { index ->
-                    val level = AD_BLOCKING_LEVELS[index]
-                    prefs.adBlockingChoice = level
-                    WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(adBlocking = level))
-                    AdBlocker.start(this)
-                    unsentAdBlocking = level
-                    // Requests the page already made stay; reloading shows the page as the new level loads it.
-                    webView.reload()
-                }
-                AppOption.SITE_LAYOUT -> OptionMenu(
-                    getString(R.string.option_site_layout),
-                    listOf(R.string.option_site_layout_desktop, R.string.option_site_layout_mobile).map(::getString),
-                    SITE_LAYOUTS.indexOf(resolvedMode),
-                ) { index ->
-                    val mode = SITE_LAYOUTS[index]
-                    prefs.userChoice = mode
-                    switchSite(mode)
-                    unsentDesktopSite = mode == UaMode.DESKTOP
-                }
-                AppOption.ZOOM -> OptionZoom(getString(R.string.option_zoom), controller.zoom, ::zoom)
-                AppOption.APP_BANNERS -> OptionSwitch(getString(R.string.option_app_banners), WebApp.profile.hideAppBanners) { on ->
-                    prefs.appBannersChoice = on
-                    WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hideAppBanners = on))
-                    AdBlocker.start(this)
-                    unsentAppBanners = on
-                    // A banner already showing stays until the page loads again with the new lists.
-                    webView.reload()
-                }
-                AppOption.DARK_MODE -> OptionSwitch(
-                    getString(R.string.option_dark_mode),
-                    WebApp.profile.darkMode.isOn(),
-                ) { on ->
-                    val mode = DarkMode.of(on)
-                    prefs.darkModeChoice = mode
-                    WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(darkMode = mode))
-                    unsentDarkMode = mode
-                    applyDarkMode(reload = true)
-                }
-                AppOption.PULL_TO_REFRESH -> OptionSwitch(
-                    getString(R.string.option_pull_to_refresh),
-                    WebApp.profile.pullToRefreshOn(hasFinePointer(this)),
-                ) { on ->
-                    prefs.pullToRefreshChoice = on
-                    WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(pullToRefresh = on))
-                    unsentPullToRefresh = on
-                }
-                AppOption.HIDDEN_ELEMENTS -> OptionLink(getString(R.string.hidden_elements)) {
-                    optionsPanel?.dismiss()
-                    showHiddenElements()
-                }
+        val panel = AppOptionsPanel(this, appOptions) { closed ->
+            if (optionsPanel === closed) optionsPanel = null
+            sendOptionChanges()
+            fromOptions = closed.stayingMessage?.also(::tell)
+        }
+        optionsPanel = panel
+        panel.show()
+        fromOptions?.takeIf(messages::withdraw)?.let(panel::tell)
+        fromOptions = null
+    }
+
+    /**
+     * An error that App options still showed as they closed, which goes on over the page (T3.5). It goes back with
+     * them, where what failed can be tried again.
+     */
+    private var fromOptions: AppMessage? = null
+
+    /** What App options reads from this window and does to it. */
+    private inner class OptionsHost : AppOptions.App, AppBackups.App {
+        override val options: List<AppOption> get() = controller.appOptions(uaToggleEnabled)
+        override val siteLayout: UaMode get() = resolvedMode
+        override val zoom: Int get() = controller.zoom
+        override val pullsToRefresh: Boolean get() = WebApp.profile.pullToRefreshOn(hasFinePointer(this@MainActivity))
+        override val shrimplInstalled: Boolean get() = this@MainActivity.shrimplInstalled
+
+        override fun zoomBy(direction: Int) {
+            this@MainActivity.zoom(direction)
+        }
+
+        override fun change(changes: LiveChanges) {
+            unsent += changes
+            changeLiveSettings(changes)
+        }
+
+        override val backups: BackupActions get() = this@MainActivity.backups
+
+        override fun pickNewFile(name: String) = pick { saveBackupLauncher.launch(name) }
+
+        // Other apps may have given the file one of the general types.
+        override fun pickFile() = pick { openBackupLauncher.launch(arrayOf(SettingsBackup.MIME_TYPE, "text/plain", "application/octet-stream")) }
+
+        private fun pick(launch: () -> Unit) = try {
+            launch()
+        } catch (e: ActivityNotFoundException) {
+            Log.w(WebApp.profile.appId, "This device has no file picker: ${e.message}")
+            fail(R.string.backup_no_picker)
+        }
+
+        override fun tell(message: AppMessage) {
+            if (optionsPanel == null) showAppOptions()
+            this@MainActivity.tell(message)
+        }
+
+        override fun ask(step: BackupStep) {
+            if (optionsPanel == null) showAppOptions()
+            optionsPanel?.askBackup(step)
+        }
+
+        override fun refresh() {
+            optionsPanel?.refresh()
+        }
+
+        override fun openShrimpl(method: String, extras: Bundle) {
+            // What Shrimpl shows and rebuilds has the live settings as they are here.
+            sendOptionChanges()
+            optionsSender.screen(method, extras) { screen ->
+                if (!isDestroyed && !openScreen(screen)) fail(R.string.rebuild_no_shrimpl_page)
             }
         }
-        val sections = AppOptionGroup.entries.map { group ->
-            val (title, icon) = SECTIONS.getValue(group)
-            OptionSection(getString(title), icon, options.filter { it.first.group == group }.map { it.second })
+
+        private fun fail(@StringRes message: Int) = tell(AppMessage(getString(message), MessageTone.ERROR))
+    }
+
+    /** Opens the page Shrimpl made for this app (docs/SHRIMPL_SPEC.md R11.11), over this window; false when it can't. */
+    private fun openScreen(screen: PendingIntent?): Boolean {
+        if (screen == null) return false
+        val options = ActivityOptions.makeBasic()
+            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE)
+        return try {
+            startIntentSender(screen.intentSender, null, 0, 0, 0, options.toBundle())
+            true
+        } catch (e: IntentSender.SendIntentException) {
+            Log.w(WebApp.profile.appId, "Shrimpl's page can't open: ${e.message}")
+            false
         }
-        optionsPanel = AppOptionsPanel.show(this, sections).apply {
-            setOnDismissListener {
-                if (optionsPanel === it) optionsPanel = null
-                sendOptionChanges()
-            }
-        }
+    }
+
+    /**
+     * Makes [changes] to the live settings here (T5.8): applied to the page showing, and kept in this build until
+     * Shrimpl answers.
+     */
+    private fun changeLiveSettings(changes: LiveChanges) {
+        val before = WebApp.profile
+        prefs.liveChoices += changes
+        WebApp.takeLiveSettings(LiveSettings.of(changes.applyTo(before)))
+        val lists = WebApp.profile.adBlocking != before.adBlocking || WebApp.profile.hideAppBanners != before.hideAppBanners
+        if (lists) AdBlocker.start(this)
+        applyLiveSettings(before)
+        // Requests the page already made stay, as does a banner already showing; reloading shows the
+        // page as the new lists load it.
+        if (lists) webView.reload()
     }
 
     // ----- Hidden elements (T5.10, T5.11) -----
@@ -1708,133 +2016,127 @@ class MainActivity : AppCompatActivity() {
         val after = HiddenElements.add(before, element)
         if (after == before) return
         changeHiddenElements(after)
-        snackbar(getString(R.string.hide_done), Snackbar.LENGTH_LONG)
-            .setAction(R.string.action_undo) { changeHiddenElements(before) }
-            .show()
-    }
-
-    /** Opens the Hidden elements page (T5.11). */
-    private fun showHiddenElements() {
-        hiddenPage?.dismiss()
-        val actions = HiddenElementsPage.Actions(
-            showAgain = { element -> changeHiddenElements(HiddenElements.remove(WebApp.profile.hiddenElements, element.selector)) },
-        )
-        hiddenPage = HiddenElementsPage.show(this, WebApp.profile.hiddenElements, actions).apply {
-            setOnDismissListener { if (hiddenPage === it) hiddenPage = null }
-        }
+        tell(AppMessage(getString(R.string.hide_done), MessageTone.SUCCESS, R.string.action_undo) { changeHiddenElements(before) })
     }
 
     /**
-     * Makes [list] what is hidden (T5.10, T5.11): applied to the page showing at once, kept in this build
-     * until Shrimpl answers, and sent to Shrimpl at once, so the edit page and a rebuild keep it
-     * (docs/SHRIMPL_SPEC.md R11.9).
+     * Makes [list] what is hidden (T5.10), and sends it to Shrimpl at once, so the edit page and a rebuild
+     * keep it (docs/SHRIMPL_SPEC.md R11.9).
      */
     private fun changeHiddenElements(list: List<HiddenElement>) {
-        prefs.hiddenElementsChoice = list
-        WebApp.takeLiveSettings(LiveSettings.of(WebApp.profile).copy(hiddenElements = list))
-        elementHider.installRules(list)
-        optionsSender.send(hiddenElements = list)
+        val changes = LiveChanges(hiddenElements = list)
+        changeLiveSettings(changes)
+        optionsSender.send(changes, prefs)
+        optionsPanel?.refresh()
     }
 
     // ----- App options hint (T5.8) -----
 
-    /** The hint showing now, if any; null once it is gone. */
-    private var optionsHint: OptionsHintBanner? = null
-
-    /** The hint is offered once per launch at most, after the first page loads. */
-    private var optionsHintOffered = false
+    /** The hint, once offered in this window. */
+    private var optionsHint: AppMessage? = null
 
     /**
-     * Shows the App options hint once per app, after its first page loads: a card floating over the top
-     * of the page that stays until Okay or the panel opened another way.
+     * Shows the App options hint once per app, after its first page loads: a message that stays until Dismiss, App
+     * options opened another way, or Hide element, whose bar needs the bottom. Other messages take its place meanwhile.
      */
     private fun offerOptionsHint() {
-        if (optionsHintOffered || prefs.optionsHintSeen || isFinishing || isDestroyed) return
-        optionsHintOffered = true
-        optionsHint = OptionsHintBanner(this, root, ::optionsHintSeen).also { it.show() }
+        if (optionsHint != null || prefs.optionsHintSeen || isFinishing || isDestroyed) return
+        optionsHint = AppMessage(getString(R.string.options_hint), MessageTone.INFO, stays = true, onAction = ::optionsHintSeen).also(messages::stand)
+        messageLayer.bringToFront()
     }
 
     /** The hint was dealt with: it goes, and never shows again in this app. */
     private fun optionsHintSeen() {
         if (!prefs.optionsHintSeen) prefs.optionsHintSeen = true
-        optionsHint?.dismiss()
-        optionsHint = null
+        if (optionsHint != null) messages.stand(null)
     }
 
-    private fun snackbar(message: Int) {
-        snackbar(getString(message), Snackbar.LENGTH_SHORT).show()
-    }
-
-    /**
-     * A snackbar centred along the bottom. The theme caps it at 600 dp (`Widget.Wrapper.Snackbar`, T3.1), as
-     * Compose caps Shrimpl's; Material's layout below 600 dp screens fills the width and sits at the
-     * start, so a capped one there would hug the left edge without this gravity.
-     */
-    private fun snackbar(message: CharSequence, length: Int): Snackbar = Snackbar.make(root, message, length).apply {
-        (view.layoutParams as? FrameLayout.LayoutParams)?.let {
-            it.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            view.layoutParams = it
+    /** Messages over the page (T3.5). */
+    private val messages by lazy {
+        MessageHost(this, MessageHost.MAX_WIDTH_DP).also { host ->
+            val params = FrameLayout.LayoutParams(MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+            val margin = OptionRows.dp(this, MessageHost.MARGIN_DP)
+            params.setMargins(margin, margin, margin, margin)
+            messageLayer.addView(host.view, params)
+            root.addView(messageLayer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
     }
 
-    /**
-     * Gives long presses and right-clicks to the template's context menu only while it is on (T5.5), as
-     * set on Shrimpl's edit page; off, they reach the page, for text selection and the site's own menu.
-     */
-    private fun applyLinkMenu() {
-        webView.contextMenuHandler = if (WebApp.profile.nativeContextMenu) ::showContextMenu else null
+    /** As large as the window, as a message swiped away reaches out of its place, and [root] clips what does. */
+    private val messageLayer by lazy { FrameLayout(this).apply { clipChildren = false } }
+
+    private fun inSight() = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+
+    /** What there was to [tell] while the window was hidden, the last if there was more: one shows at a time (T3.5). */
+    private var untold: AppMessage? = null
+
+    /** Shows [message], or keeps it until the window is back if it is hidden: it would go before anyone saw it. */
+    internal fun tell(message: AppMessage) {
+        if (inSight()) show(message) else untold = message
+    }
+
+    /** Takes [message] back wherever it is: over the page, in App options, or waiting for the window to be back. */
+    private fun takeBack(message: AppMessage) {
+        if (untold === message) untold = null
+        messages.withdraw(message)
+        optionsPanel?.withdraw(message)
+    }
+
+    /** Shows [message] in App options while that is open, else over the bottom of the page, in front of what else is there. */
+    private fun show(message: AppMessage) {
+        optionsPanel?.let { return it.tell(message) }
+        messages.show(message)
+        messageLayer.bringToFront()
     }
 
     /**
-     * Sends the panel's changes to Shrimpl when it closes, with Done or any other way (Back, a tap
-     * outside, swiping the sheet down, the activity ending), so the edit page never misses a change
-     * that already applies here.
+     * Sends App options' changes to Shrimpl when it closes in any way (its close button, Back, a tap
+     * outside, the activity ending) and before it opens a page there, so the edit page never misses a
+     * change that already applies here.
      */
     private fun sendOptionChanges() {
-        val unsent = listOf(unsentDesktopSite, unsentAdBlocking, unsentDarkMode, unsentAppBanners, unsentPullToRefresh)
-        if (unsent.all { it == null }) return
-        optionsSender.send(
-            desktopSite = unsentDesktopSite,
-            adBlocking = unsentAdBlocking,
-            darkMode = unsentDarkMode,
-            appBanners = unsentAppBanners,
-            pullToRefresh = unsentPullToRefresh,
-        )
-        unsentDesktopSite = null
-        unsentAdBlocking = null
-        unsentDarkMode = null
-        unsentAppBanners = null
-        unsentPullToRefresh = null
+        if (unsent == LiveChanges() && prefs.waiting == waitingSent) return
+        optionsSender.send(unsent, prefs)
+        unsent = LiveChanges()
+        waitingSent = prefs.waiting
     }
 
     /**
-     * Takes the live settings Shrimpl has now (T5.9). They already hold what the App options panel chose
-     * (docs/SHRIMPL_SPEC.md R11.9), so the panel's own choices give way to them.
+     * Takes the live settings Shrimpl has now (T5.9). They already hold what App options chose
+     * (docs/SHRIMPL_SPEC.md R11.9), so its own choices give way to them, except any not sent yet.
      */
     private fun applyAnswer(answer: AppOptionsSender.Answer) {
-        applyLiveSettings(answer.settings, answer.hasHiddenElements)
+        if (!webViewAlive) return
+        val before = WebApp.profile
+        WebApp.takeLiveSettings(LiveSettings.of(unsent.applyTo(answer.settings.applyTo(before))))
+        prefs.liveChoices = unsent
+        applyLiveSettings(before)
+        answer.restored?.takeIf { it.id != prefs.restored }?.let { restored ->
+            // T5.14: restored in Shrimpl, for this build; Shrimpl stops sending it once it is told that it was taken.
+            prefs.waiting = RebuildChanges.between(WebApp.profile, restored.waiting.applyTo(WebApp.profile))
+            prefs.restored = restored.id
+            optionsSender.send(LiveChanges(), prefs)
+            waitingSent = prefs.waiting
+        }
         AdBlocker.update(this, answer.authority, answer.listVersions)
+        optionsPanel?.refresh()
     }
 
-    /** [hiddenElements]: the settings came with Shrimpl's hidden elements, which replace the app's own (T5.10). */
-    private fun applyLiveSettings(settings: LiveSettings, hiddenElements: Boolean) {
-        if (!webViewAlive) return
-        val darkBefore = WebApp.profile.darkMode
-        val hiddenBefore = WebApp.profile.hiddenElements
-        WebApp.takeLiveSettings(settings)
-        prefs.clearPanelChoices(hiddenElements)
-        if (settings.hiddenElements != hiddenBefore) elementHider.installRules(settings.hiddenElements)
-        controller.pauseOnPowerSave(settings.pauseOnPowerSave)
-        controller.runWithScreenOff(WebApp.profile.sessionConfig().runWithScreenOff)
-        applyLinkMenu()
-        if (settings.darkMode != darkBefore) applyDarkMode(reload = true)
-        val mode = controller.resolveUa(
-            WebApp.profile.userAgentMode,
-            isLargeOrPc,
-            prefs.userChoice,
-            prefs.learnedDesktop,
-            WebApp.profile.userAgentOverride,
-        ).mode
+    /**
+     * Applies to the page showing the live settings that changed since [before], but not the block lists, which the
+     * caller loads.
+     */
+    private fun applyLiveSettings(before: Profile) {
+        val now = WebApp.profile
+        if (now.hiddenElements != before.hiddenElements) elementHider.installRules(now.hiddenElements)
+        if (now.pauseOnPowerSave != before.pauseOnPowerSave || now.pauseWhenScreenOff != before.pauseWhenScreenOff) {
+            controller.pauseOnPowerSave(now.pauseOnPowerSave)
+            controller.runWithScreenOff(now.sessionConfig().runWithScreenOff)
+            workspaceMonitor.isWorkspaceAwake(this)
+        }
+        if (now.headerMode != before.headerMode || now.headerColor != before.headerColor) applyHeaderColors()
+        if (now.darkMode != before.darkMode) applyDarkMode(reload = true)
+        val mode = controller.resolveUa(now.userAgentMode, isLargeOrPc, prefs.userChoice, prefs.learnedDesktop, now.userAgentOverride).mode
         switchSite(mode)
     }
 
@@ -1914,11 +2216,14 @@ class MainActivity : AppCompatActivity() {
     /** The system font size as a percentage (1.3 is 130). */
     private fun fontScalePercent(): Int = (resources.configuration.fontScale * 100).roundToInt()
 
-    private fun toast(message: Int) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-    }
+    /** Says that something couldn't be done. */
+    private fun fail(@StringRes message: Int) = tell(AppMessage(getString(message), MessageTone.ERROR))
 
     private companion object {
+        /** How WebView names a load Android stopped for want of the local network permission (docs/BUILD_NOTES.md). */
+        const val LOCAL_NETWORK_ERROR = "ERR_LOCAL_NETWORK_PERMISSION_MISSING"
+        const val HTTPS_PORT = 443
+
         /** Where camera photos and videos for file inputs go, in the cache (res/xml/shared_files.xml). */
         const val CAMERA_DIR = "camera"
         const val CAMERA_FILE_LIFETIME_MS = 24 * 60 * 60 * 1000L
@@ -1947,16 +2252,9 @@ class MainActivity : AppCompatActivity() {
         const val STORE_REDIRECT_WINDOW_MS = 10_000L
         const val POPUP_FRACTION = 0.9f
 
-        /** The Ad blocking menu's values, in order (T5.8): Off, Standard, Strict. */
-        val AD_BLOCKING_LEVELS = listOf(AdBlocking.OFF, AdBlocking.ADS, AdBlocking.ADS_AND_TRACKERS)
-        /** Site layout's values in App options, in the order Shrimpl's edit page lists them (T5.8). */
-        val SITE_LAYOUTS = listOf(UaMode.DESKTOP, UaMode.MOBILE)
+        /** How long another menu has to open before the app shows its own (T5.5); longer than the page takes to answer. */
+        const val PRESS_MENU_WAIT_MS = 600L
 
-        /** The App options panel's section headings and their icons (T5.8). */
-        private val SECTIONS = mapOf(
-            AppOptionGroup.PAGE to (R.string.option_section_page to R.drawable.ic_section_page),
-            AppOptionGroup.BLOCKING to (R.string.option_section_blocking to R.drawable.ic_section_blocking),
-        )
         const val WAKE_SCRIPT =
             "window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'));"
     }

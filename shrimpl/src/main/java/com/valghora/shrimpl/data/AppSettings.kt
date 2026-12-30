@@ -23,7 +23,7 @@ private const val LEGACY_SHEVERY = "SHIZUKU"
 enum class ThemeSetting { SYSTEM, LIGHT, DARK }
 
 /**
- * The colors of home status badges and row buttons (R2.5): Shrimpl's fixed pastels, those pastels
+ * The colors of home status badges and row buttons (R2.5): Shrimpl's fixed ones, those
  * harmonized with the wallpaper, or the wallpaper's primary container colors.
  */
 enum class BadgeTheme { SHRIMPL, HARMONY, MONO }
@@ -70,7 +70,7 @@ class AppSettings(context: Context) {
         prefs.getString(KEY_BADGE_THEME, null)?.let { runCatching { BadgeTheme.valueOf(it) }.getOrNull() } ?: BadgeTheme.SHRIMPL,
     )
 
-    /** How home status badges and row buttons are colored (R2.5); Shrimpl's pastels unless the user picked another. */
+    /** How home status badges and row buttons are colored (R2.5); Shrimpl's own unless the user picked another. */
     val badgeTheme: StateFlow<BadgeTheme> = _badgeTheme.asStateFlow()
 
     /** Saves the Badge theme setting; the home screen follows at once (R2.5). */
@@ -177,8 +177,20 @@ class AppSettings(context: Context) {
         _updateFrequency.value = frequency
     }
 
+    private val _preReleases = MutableStateFlow(prefs.getBoolean(KEY_PRE_RELEASES, false))
+
+    /** Whether update checks count pre-releases (R14.8); off by default. */
+    val preReleases: StateFlow<Boolean> = _preReleases.asStateFlow()
+
+    /** Saves Pre-release builds (R14.8); the caller has the last check's result forgotten. */
+    fun setPreReleases(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_PRE_RELEASES, enabled) }
+        _preReleases.value = enabled
+    }
+
     private companion object {
         const val KEY_UPDATE_FREQUENCY = "update_frequency"
+        const val KEY_PRE_RELEASES = "pre_releases"
         const val KEY_INSTALL_METHOD = "install_method"
         const val KEY_THEME = "theme"
         const val KEY_CLICK_ACTION = "click_action"

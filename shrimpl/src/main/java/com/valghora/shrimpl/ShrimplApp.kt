@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.valghora.shrimpl.build.WebAppFactory
+import com.valghora.shrimpl.core.update.UpdateFrequency
+import com.valghora.shrimpl.data.AppScreens
 import com.valghora.shrimpl.data.AppSettings
 import com.valghora.shrimpl.data.LauncherIcons
 import com.valghora.shrimpl.data.FilterListSchedule
@@ -14,6 +16,7 @@ import com.valghora.shrimpl.data.InstalledApp
 import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.data.SigningKeyStore
 import com.valghora.shrimpl.core.build.SigningKeyException
+import com.valghora.shrimpl.core.records.DiscardedChanges
 import com.valghora.shrimpl.data.TemplateProvider
 import com.valghora.shrimpl.data.WebAppRecovery
 import com.valghora.shrimpl.data.WebAppStore
@@ -25,6 +28,7 @@ import com.valghora.shrimpl.update.SelfUpdates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -59,9 +63,13 @@ class AppContainer(context: Context) {
         null
     }
 
-    /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8). */
-    val updates: SelfUpdates? = Store.selfUpdates(context, installers)
+    /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8), and where F-Droid does (R14.10). */
+    val updates: SelfUpdates? = Store.selfUpdates(context, installers, settings)
     val filterLists = FilterListStore(context)
+    val appScreens = AppScreens()
+
+    /** Changes to bring back with Undo (R2.3), until the edit page of their app has taken them. */
+    val broughtBack = MutableStateFlow<DiscardedChanges?>(null)
     val changelogNotes = ChangelogNotes(context, settings, BuildConfig.VERSION_CODE)
 
     /**
@@ -89,7 +97,7 @@ class AppContainer(context: Context) {
 
     /**
      * Schedules, or cancels, the background update check from the settings (R14.2). A build without
-     * its own updates cancels a check that a standard build it replaced left scheduled (R12.8).
+     * its own updates cancels a check that the Shrimpl it replaced left scheduled (R12.8, R14.10).
      */
     fun scheduleUpdateChecks() {
         if (updates != null) {
@@ -97,6 +105,17 @@ class AppContainer(context: Context) {
         } else {
             WorkManager.getInstance(appContext).cancelUniqueWork(SelfUpdates.WORK)
         }
+    }
+
+    /**
+     * Has update checks count pre-releases, or not (R14.8). What the last check found may not hold any more, so it is
+     * forgotten, and looked up again at once where Shrimpl checks by itself.
+     */
+    fun setPreReleases(enabled: Boolean) {
+        if (enabled == settings.preReleases.value) return
+        settings.setPreReleases(enabled)
+        updates?.forget()
+        if (settings.updateFrequency.value != UpdateFrequency.DISABLED) updates?.checkAgain()
     }
 }
 

@@ -103,11 +103,19 @@ jobs:
           DIFF: ${{ steps.base.outputs.diff }}
         run: scripts/check_comments.sh $DIFF
 
-      # Documents: requirement IDs and paths resolve; UI text the specs quote has a string resource.
+      # Documents: requirement IDs and paths resolve; UI text the specs quote has a string resource; every page, sheet,
+      # popup, dialog and menu has its row in docs/DESIGN.md.
       - name: Document references
         env:
           DIFF: ${{ steps.base.outputs.diff }}
         run: scripts/check_docs.py $DIFF
+
+      # The design standard: a size or color is the same in the skill, docs/DESIGN.md and the code, and the code has none
+      # that neither of them lists.
+      - name: Design values
+        run: >-
+          .claude/skills/ui-design-standard/scripts/check_design_values.py docs/DESIGN.md
+          --code shrimpl/src/main shrimpl/src/play shrimpl/src/standard template/src/main
 
       # AGENTS.md rules 3, 4 and 6: no suppressions or lint baselines, a pure-JVM :core, and a
       # template change raises both versions by one step.
@@ -183,6 +191,10 @@ jobs:
       - name: Stable libraries
         run: scripts/check_prerelease_deps.sh
 
+      # Mockups are drawn from the code's own values (AGENTS.md, "Mockups"), so those must still be where the script reads them.
+      - name: Mockup parts
+        run: node scripts/mockup.mjs --check
+
       # Shrimpl is tested as a debug build; its release APK is built by the Release workflow (R12.6).
       # The template's release APK is always built: Shrimpl bundles it in every build.
       - name: Shrimpl APK
@@ -190,13 +202,13 @@ jobs:
           ./gradlew --console=plain :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug
           -x :template:lintVitalRelease
 
-      # R0: no APK may need a translation layer on ARM or x86 devices. The template (and so every web
-      # app built from it) has no native code; Shrimpl's third-party libraries must cover all four ABIs.
-      - name: Architecture-neutral APKs
+      # R0: no APK may need a translation layer on a 64-bit ARM or x86 device. The template (and so every
+      # web app built from it) has no native code; Shrimpl's third-party libraries must cover both ABIs.
+      - name: Native on both architectures
         run: |
           scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk
-          scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
-          scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
+          scripts/check_native_code.sh --both-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
+          scripts/check_native_code.sh --both-abis shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
           # Android 15+ devices may use 16 KB memory pages; a library that isn't aligned for them can't load.
           scripts/check_page_alignment.sh template/build/outputs/apk/release/template-release-unsigned.apk \
             shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk

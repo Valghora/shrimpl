@@ -4,7 +4,7 @@
 # module run when the first fails, so a run shows every failure at once.
 # A module that reports zero tests is run again alone, and fails the job if it still reports none: Gradle
 # counts a run in which the instrumentation died at once as a pass, and a green job with no tests is worse
-# than a red one (found 2026-11-08, when the template's tests silently didn't run).
+# than a red one.
 set -uo pipefail
 
 modules=(template shrimpl)
@@ -37,6 +37,12 @@ summarize() {
 ./gradlew --console=plain --no-daemon --no-parallel --continue \
   "${tasks[@]}" "${filter[@]}" -x :template:lintVitalRelease
 first_rc=$?
+# Kept now, since smoke_release.sh clears the device's log: when the instrumentation dies before its first test,
+# nothing else says why.
+OUT="${EMULATOR_DIR:-$PWD/emulator-out}"
+mkdir -p "$OUT"
+"${ANDROID_HOME:-/opt/android-sdk}/platform-tools/adb" logcat -d -v threadtime > "$OUT/tests-logcat.txt" 2>&1 \
+  || echo "::warning::couldn't save the tests' logcat"
 
 status=0
 any_failed=0

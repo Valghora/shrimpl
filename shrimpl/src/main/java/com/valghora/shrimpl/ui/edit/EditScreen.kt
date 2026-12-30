@@ -3,27 +3,13 @@ package com.valghora.shrimpl.ui.edit
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,40 +18,89 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
+import com.valghora.shrimpl.core.AppOptionGroup
 import com.valghora.shrimpl.data.InstalledApps
+import com.valghora.shrimpl.ui.common.DialogBody
+import com.valghora.shrimpl.ui.common.MainActionButton
+import com.valghora.shrimpl.ui.common.PageScaffold
+import com.valghora.shrimpl.ui.common.SideActionButton
+import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.UninstallDialog
 import com.valghora.shrimpl.ui.common.AppMenu
 import com.valghora.shrimpl.ui.common.AppMenuItem
 import com.valghora.shrimpl.ui.common.AppActions
 import com.valghora.shrimpl.ui.common.AppState
 import com.valghora.shrimpl.ui.common.appMenu
+import com.valghora.shrimpl.ui.common.atContentEnd
 import com.valghora.shrimpl.ui.common.BuildSheet
 import com.valghora.shrimpl.ui.common.RecoveredAppsConfirmation
+import com.valghora.shrimpl.ui.common.AppMessage
+import com.valghora.shrimpl.ui.common.LocalMessages
+import com.valghora.shrimpl.ui.common.PageFocus
+import com.valghora.shrimpl.ui.common.PageShortcutKeys
+import com.valghora.shrimpl.ui.common.WithTooltip
+import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.Notice
-import com.valghora.shrimpl.ui.common.PageTopBar
+import com.valghora.shrimpl.ui.common.BackupButton
 import com.valghora.shrimpl.ui.common.TooltipIconButton
-import com.valghora.shrimpl.ui.common.withoutBottom
-import com.valghora.shrimpl.ui.form.ProfileFormFields
-import com.valghora.shrimpl.ui.theme.AppShapes
-import kotlinx.coroutines.launch
+import com.valghora.shrimpl.ui.form.categoriesWithErrors
+import com.valghora.shrimpl.ui.form.rememberAppSettings
+import com.valghora.shrimpl.ui.rememberPageMotion
+import kotlinx.serialization.Serializable
 
-/** A web app's settings (docs/SHRIMPL_SPEC.md R2.3): change, save as the next build, uninstall. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * What a web app asked to edit here (R11.11): its header color, whose dialog opens in Page, or its icon, in
+ * General. [token] is a value of its own for each time it asks.
+ */
+@Serializable
+data class EditRequest(val token: String, val headerColor: Boolean) {
+    internal val category get() = if (headerColor) AppOptionGroup.PAGE else AppOptionGroup.GENERAL
+}
+
+// Invariant: these keys aren't private, as the saved back stack finds their serializers by reflection.
+
+/** The edit page's categories. */
+@Serializable
+internal data object CategoriesKey : NavKey
+
+/** One category's settings, over the categories. */
+@Serializable
+internal data class CategoryKey(val group: AppOptionGroup) : NavKey
+
+/**
+ * A web app's settings (docs/SHRIMPL_SPEC.md R2.3): change, save as the next build, uninstall. They are two
+ * levels, the categories and one category's settings, which slide as pages do (R1.1); what is changed on any
+ * of them is one draft. A [request] opens its category, once. [onBack] and [onClose]
+ * are those of [PageTopBar]. [onBackup] opens the backup page (R11.12), given the app unless it isn't installed.
+ */
 @Composable
-fun EditScreen(appId: String, onBack: () -> Unit) {
+fun EditScreen(
+    appId: String,
+    request: EditRequest? = null,
+    onBack: (() -> Unit)?,
+    onClose: () -> Unit,
+    onBackup: (appId: String?) -> Unit,
+) {
+    val leave = onBack ?: onClose
     val context = LocalContext.current
     val model = viewModel(key = "edit-$appId") { EditViewModel(context.container, appId) }
     val record by model.record.collectAsStateWithLifecycle()
@@ -73,21 +108,41 @@ fun EditScreen(appId: String, onBack: () -> Unit) {
     val installed by model.installed.collectAsStateWithLifecycle()
     val otherKey by model.otherKey.collectAsStateWithLifecycle()
     val buildState by model.build.state.collectAsStateWithLifecycle()
-    val message by model.message.collectAsStateWithLifecycle()
-    val dirty by model.dirty.collectAsStateWithLifecycle()
     val removed by model.removed.collectAsStateWithLifecycle()
     var confirmUninstall by rememberSaveable { mutableStateOf(false) }
     var confirmRebuild by rememberSaveable { mutableStateOf(false) }
     var menu by rememberSaveable { mutableStateOf(false) }
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val invalidMessage = stringResource(R.string.create_fix_fields)
 
     // R2.3: changes not saved are discarded on leaving the page (not when the window is only
-    // recreated, by a rotation or resize, say).
+    // recreated, by a rotation or resize, say), which the screen in front says. With the app gone from the
+    // list there is nothing to bring them back to.
     val activity = LocalActivity.current
+    val sharedMessages = LocalMessages.current
     DisposableEffect(appId) {
-        onDispose { if (activity?.isChangingConfigurations != true) model.reset() }
+        onDispose {
+            val left = if (activity?.isChangingConfigurations == true) null else model.discard()
+            val listed = { context.container.store.get(appId) != null }
+            if (left != null && listed()) {
+                sharedMessages.show(discardedMessage { if (listed()) context.container.broughtBack.value = left })
+            }
+        }
+    }
+    LaunchedEffect(model) {
+        context.container.broughtBack.collect { changes ->
+            if (changes == null || changes.appId != appId) return@collect
+            model.bringBack(changes)
+            context.container.broughtBack.compareAndSet(changes, null)
+        }
+    }
+    // Save and Discard go once there is nothing to save. The page takes the focus before they do (R1.1).
+    val focus = remember { PageFocus() }
+    var buttonsHaveFocus by remember { mutableStateOf(false) }
+    var dirty by remember(model) { mutableStateOf(model.dirty.value) }
+    LaunchedEffect(model) {
+        model.dirty.collect { next ->
+            if (!next && buttonsHaveFocus) focus.hold()
+            dirty = next
+        }
     }
     LifecycleResumeEffect(appId) {
         model.refresh()
@@ -96,15 +151,8 @@ fun EditScreen(appId: String, onBack: () -> Unit) {
     // R2.3: an app that leaves the list while its page is open (uninstalled or removed from home)
     // takes its page with it.
     LaunchedEffect(removed) {
-        if (removed) onBack()
+        if (removed) leave()
     }
-    LaunchedEffect(message) {
-        message?.let {
-            snackbar.showSnackbar(it)
-            model.messageShown()
-        }
-    }
-
     val current = record
     val form = draft
     if (current == null || form == null) {
@@ -114,49 +162,105 @@ fun EditScreen(appId: String, onBack: () -> Unit) {
         return
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val paneWidth = maxWidth
-        val scroll = rememberScrollState()
-        Scaffold(
-            topBar = {
-                PageTopBar(
-                    title = current.profile.name,
-                    paneWidth = paneWidth,
-                    scroll = scroll,
-                    floatingButton = false,
-                    // Beside the list the arrow closes the detail pane (docs/DEVIATIONS.md).
-                    navigation = {
-                        TooltipIconButton(stringResource(R.string.action_back), onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                        }
-                    },
-                    actions = {
-                        // R2.3: Save sits in the bar, before the menu, once something is changed; the page
-                        // has no floating button, so the form's column is centred like Settings'.
-                        if (dirty) {
-                            Button(
-                                // R11.10: live settings save at once; anything else asks before the rebuild.
-                                onClick = {
-                                    when (model.saveKind()) {
-                                        EditViewModel.SaveKind.INVALID -> scope.launch { snackbar.showSnackbar(invalidMessage) }
-                                        EditViewModel.SaveKind.LIVE -> model.saveLive()
-                                        EditViewModel.SaveKind.REBUILD -> confirmRebuild = true
-                                    }
-                                },
-                                shape = AppShapes.Control,
-                                modifier = Modifier.padding(end = 4.dp),
-                            ) {
-                                Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                                Text(stringResource(R.string.action_save))
-                            }
-                        }
+    // Saved, so a request opens its category once, not again when the window is recreated.
+    var answered by rememberSaveable { mutableStateOf(request?.token) }
+    var openColor by rememberSaveable { mutableStateOf(request?.headerColor == true) }
+    val pages = rememberNavBackStack(*listOfNotNull(CategoriesKey, request?.let { CategoryKey(it.category) }).toTypedArray())
+    val open: (AppOptionGroup) -> Unit = { group ->
+        while (pages.size > 1) pages.removeAt(pages.lastIndex)
+        pages.add(CategoryKey(group))
+    }
+    LaunchedEffect(request) {
+        if (request == null || request.token == answered) return@LaunchedEffect
+        answered = request.token
+        openColor = request.headerColor
+        if (pages.last() != CategoryKey(request.category)) open(request.category)
+    }
+    // R11.10: live settings save at once; anything else asks before the rebuild.
+    val save: () -> Unit = {
+        when (model.saveKind()) {
+            EditViewModel.SaveKind.INVALID -> {
+                model.messages.show(AppMessage.fixFirst())
+                // What needs fixing may be in a category that isn't on screen.
+                val wrong = categoriesWithErrors(form.form)
+                if (wrong.none { pages.last() == CategoryKey(it) }) wrong.firstOrNull()?.let(open)
+            }
+            EditViewModel.SaveKind.LIVE -> model.saveLive()
+            EditViewModel.SaveKind.REBUILD -> confirmRebuild = true
+        }
+    }
+    // R1.1: from a category's settings, Ctrl+F goes back to the categories, over which the search is. Ctrl+S is Save, while
+    // there is one.
+    var toSearch by remember { mutableStateOf(false) }
+    PageShortcutKeys(
+        onSearch = {
+            while (pages.size > 1) pages.removeAt(pages.lastIndex)
+            toSearch = true
+        },
+        onSave = {
+            if (dirty) save()
+            dirty
+        },
+    )
+    // R3.3: shown at once, as nothing is saved yet, and Undo hides them again.
+    val showAll: () -> Unit = {
+        model.showAllHidden()?.let { changes ->
+            model.messages.show(AppMessage(Tone.SUCCESS, undo = { model.bringBack(changes) }) { it.getString(R.string.hidden_elements_shown) })
+        }
+    }
+    val currentSave by rememberUpdatedState(save)
+    val currentOnBack by rememberUpdatedState(onBack)
+    val currentOnClose by rememberUpdatedState(onClose)
+    PageScaffold(
+        model.messages,
+        // Each page under it has its own, which slides with it.
+        topBar = {},
+        focus = focus,
+        // R2.3: once something is changed, Discard and Save float at the bottom, where Create does.
+        buttons = { paneWidth ->
+            if (dirty) {
+                SaveButtons(
+                    onDiscard = { model.discard()?.let { changes -> model.messages.show(discardedMessage { model.bringBack(changes) }) } },
+                    onSave = save,
+                    modifier = Modifier.atContentEnd(paneWidth).onFocusChanged { buttonsHaveFocus = it.hasFocus },
+                )
+            }
+        },
+    ) {
+        val motion = rememberPageMotion()
+        // Save and the messages stay in place while the pages under them slide.
+        NavDisplay(
+            backStack = pages,
+            onBack = { pages.removeLastOrNull() },
+            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
+            transitionSpec = { motion.forward },
+            popTransitionSpec = { motion.back },
+            predictivePopTransitionSpec = { motion.back },
+            entryProvider = entryProvider {
+                entry<CategoriesKey> {
+                    CategoriesPage(
+                        title = record?.profile?.name.orEmpty(),
+                        settings = rememberAppSettings(draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt }, onShowAll = showAll),
+                        notes = when {
+                            installed == false -> listOf(Notice(Notice.Kind.INFO, stringResource(R.string.edit_not_installed)))
+                            // R11.7: saving uninstalls the app first, which clears its site data.
+                            otherKey -> listOf(Notice(Notice.Kind.CAUTION, stringResource(R.string.edit_other_key)))
+                            else -> emptyList()
+                        },
+                        messages = model.messages,
+                        toSearch = toSearch,
+                        onAtSearch = { toSearch = false },
+                        onOpen = open,
+                        onBack = currentOnBack,
+                        onClose = currentOnClose,
+                    ) {
+                        BackupButton { onBackup(appId.takeIf { installed != false }) }
                         // Invariant: the menu sits in a Box with its button, so it opens under the button. A
-                        // DropdownMenu anchors to its parent; in the bar's Row that is the whole bar, which put
-                        // the menu at the bar's start (found on a device, 2026-11-03).
+                        // DropdownMenu anchors to its parent, and in the bar's Row that is the whole bar
+                        // (docs/BUILD_NOTES.md "Compose dropdown menus").
                         Box {
                             TooltipIconButton(stringResource(R.string.action_more), { menu = true }) {
-                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
+                                Icon(Symbols.MoreVert, contentDescription = stringResource(R.string.action_more))
                             }
                             // R2.3: the home menu without Edit, and without Update: this page saves a rebuild
                             // instead. Until the install is checked it offers Rebuild and Remove.
@@ -170,7 +274,7 @@ fun EditScreen(appId: String, onBack: () -> Unit) {
                                     rebuild = model::rebuild,
                                     uninstall = { confirmUninstall = true },
                                     fix = model::fix,
-                                    remove = { model.remove(onBack) },
+                                    remove = { model.remove(leave) },
                                 ),
                             )
                             AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -182,41 +286,32 @@ fun EditScreen(appId: String, onBack: () -> Unit) {
                                 }
                             }
                         }
-                    },
-                )
+                    }
+                }
+                entry<CategoryKey> { key ->
+                    CategoryPage(
+                        group = key.group,
+                        settings = rememberAppSettings(
+                            draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt },
+                            openColor = openColor, onColorOpened = { openColor = false }, onShowAll = showAll,
+                        ),
+                        onBack = { pages.removeLastOrNull() },
+                        onClose = currentOnClose,
+                    )
+                }
             },
-            snackbarHost = { SnackbarHost(snackbar) },
-        ) { padding ->
-            Box(Modifier.padding(padding.withoutBottom()).fillMaxSize()) {
-                ProfileFormFields(
-                    draft = form,
-                    onChange = model::update,
-                    hints = emptyMap(),
-                    notes = when {
-                        installed == false -> listOf(Notice(Notice.Kind.INFO, stringResource(R.string.edit_not_installed)))
-                        // R11.7: saving uninstalls the app first, which clears its site data.
-                        otherKey -> listOf(Notice(Notice.Kind.CAUTION, stringResource(R.string.edit_other_key)))
-                        else -> emptyList()
-                    },
-                    storedImage = model::storedImage,
-                    storedVersion = record?.let { it.appId to it.updatedAt },
-                    bottomInset = padding.calculateBottomPadding(),
-                    scrollState = scroll,
-                    floatingButton = false,
-                )
-            }
-        }
+        )
     }
 
     if (confirmRebuild) {
         AlertDialog(
             onDismissRequest = { confirmRebuild = false },
             title = { Text(stringResource(R.string.rebuild_title, current.profile.name)) },
-            text = { Text(stringResource(R.string.rebuild_text, current.profile.name)) },
+            text = { DialogBody { Text(stringResource(R.string.rebuild_text, current.profile.name)) } },
             confirmButton = {
                 TextButton(onClick = {
                     confirmRebuild = false
-                    if (!model.save()) scope.launch { snackbar.showSnackbar(invalidMessage) }
+                    if (!model.save()) model.messages.show(AppMessage.fixFirst())
                 }) { Text(stringResource(R.string.action_rebuild)) }
             },
             dismissButton = { TextButton(onClick = { confirmRebuild = false }) { Text(stringResource(R.string.action_cancel)) } },
@@ -225,19 +320,25 @@ fun EditScreen(appId: String, onBack: () -> Unit) {
     if (confirmUninstall) {
         UninstallDialog(current.profile.name, onConfirm = { keep ->
             confirmUninstall = false
-            model.uninstall(keep, onBack)
+            model.uninstall(keep, leave)
         }, onDismiss = { confirmUninstall = false })
     }
     RecoveredAppsConfirmation(model.build)
     buildState?.let { state ->
-        BuildSheet(
-            state = state,
-            onCancel = model.build::cancel,
-            onShowInstaller = model.build::showInstaller,
-            onRetry = model.build::retry,
-            onFix = model.build::fixFailed,
-            onOpen = { InstalledApps.open(context, it) },
-            onDone = model.build::dismiss,
-        )
+        BuildSheet(state, model.build, onOpen = { InstalledApps.open(context, it) })
+    }
+}
+
+/** "Changes discarded" (R2.3), with an Undo that runs [undo]. */
+private fun discardedMessage(undo: () -> Unit) = AppMessage(Tone.SUCCESS, undo = undo) { it.getString(R.string.edit_discarded) }
+
+/** Discard, a text button as in a web app's own Settings (docs/TEMPLATE_SPEC.md T5.13), and Save after it, with its shortcut in the tooltip. */
+@Composable
+private fun SaveButtons(onDiscard: () -> Unit, onSave: () -> Unit, modifier: Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        SideActionButton(stringResource(R.string.action_discard), onDiscard)
+        WithTooltip(stringResource(R.string.tooltip_save)) {
+            MainActionButton(stringResource(R.string.action_save), Symbols.Check, onSave)
+        }
     }
 }

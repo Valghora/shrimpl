@@ -3,9 +3,7 @@ package com.valghora.shrimpl.ui.common
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import androidx.core.net.toUri
-import com.valghora.shrimpl.R
 
 /**
  * Opens a site outside Shrimpl's web apps, for one that needs a Google sign-in (R3.3): Google refuses
@@ -21,14 +19,15 @@ object Browser {
     fun hasChrome(context: Context): Boolean =
         context.packageManager.resolveActivity(view("https://example.com/").setPackage(CHROME), 0) != null
 
-    /** Opens [address] in Chrome when [chrome] is true, otherwise in the default browser; says so when there is none. */
-    fun open(context: Context, address: String, chrome: Boolean) {
+    /** Opens [address] in Chrome when [chrome] is true, otherwise in the default browser; false when there is none. */
+    fun open(context: Context, address: String, chrome: Boolean): Boolean {
         val intent = view(address).addCategory(Intent.CATEGORY_BROWSABLE)
         if (chrome) intent.setPackage(CHROME)
-        try {
+        return try {
             context.startActivity(intent)
+            true
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, R.string.no_browser, Toast.LENGTH_SHORT).show()
+            false
         }
     }
 }

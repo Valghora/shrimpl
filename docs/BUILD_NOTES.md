@@ -79,10 +79,22 @@ verification metadata ("Dependency verification").
 - **WebView features.** webkit 1.18.0 has `USER_AGENT_METADATA`, `WEB_MESSAGE_LISTENER` and
   `DOCUMENT_START_SCRIPT`. Lint's RequiresFeature doesn't follow `a && b`, or early returns; nest
   the checks.
+- **The local network (2026-12-26).** Measured on the Android 17 emulator with an app that targets API 37 and doesn't
+  hold ACCESS_LOCAL_NETWORK: a socket to another device times out, and a WebView's page fails at once with error -1 and
+  the description `net::ERR_LOCAL_NETWORK_PERMISSION_MISSING`, which no constant names. The device's own addresses,
+  127.0.0.1 included, need no permission, and once it is granted the next connection works without a restart.
+- **Certificates in WebView (2026-12-26).** Without `onReceivedSslError`, WebView cancels a load whose certificate it can't
+  confirm: the page stays blank, and `onReceivedError` isn't called.
 - **Desktop windowing.** Every app gets a caption bar; transparent caption appearance and
   caption-bar insets give the header color (T3). From API 36, `resizeableActivity` is ignored on
   displays of 600 dp and wider, and API 37 ignores orientation and aspect ratio limits on large
   screens. `singleInstancePerTask` plus `FLAG_ACTIVITY_MULTIPLE_TASK` gives multiple windows.
+- **A new window's size (2026-12-22).** Read from Android 17's code (`LaunchParamsUtil`): no app can ask
+  to open maximized. A `<layout>` size of 100% counts as none, and the app gets three quarters of the
+  screen; moving or resizing its own window (`AppTask.moveTaskTo`, API 37) needs
+  `REPOSITION_SELF_WINDOWS`, which only the system and apps with certain roles hold. A default width in dp counts only while
+  it is less than the screen's height in dp, else the window is three quarters of the screen wide: 1280
+  by 800 dp opens 1280 dp wide on a 1707 dp screen and 1440 dp on a 1920 dp one. The height is as asked.
 - **Dark Reader (T6.21).** `template/src/main/assets/darkreader/darkreader.js` is the npm package's
   own `darkreader.js` 4.9.135, unchanged (tarball sha1 `2dbcb11b6eb0eae383af28a9b214eb1caa24064c`,
   as the registry lists it), with its `LICENSE`. It is plain JavaScript, so R0 holds; 362 KB, about
@@ -95,6 +107,11 @@ verification metadata ("Dependency verification").
   `isLightTheme` again on a configuration change, not on a reload: changing the theme and reloading
   left the page on the old scheme until the app restarted (DarkModeTest found it). `DarkTheme.apply`
   passes the theme change on with `dispatchConfigurationChanged` before the reload.
+- **The activity's theme after a theme change (2026-12-25).** An activity that handles `uiMode` itself keeps
+  the styles its theme resolved as it opened, so what it shows later is still light on a dark device
+  (OptionsHintTest found it). `Theme.rebase()` isn't enough: `DynamicColors` applied the light overlay by its
+  own ID, which a rebase applies again. The app applies its theme and then the dynamic colors anew
+  (`MainActivity.renewTheme`).
 - **Package visibility.** `<queries>` (launcher apps, icon packs, Shevery) instead of
   `QUERY_ALL_PACKAGES` (R6.1): narrower, and enough, since every web app has a launcher entry.
 - **Network state.** `ACCESS_NETWORK_STATE` (a normal permission) lets discovery tell "No internet
@@ -121,6 +138,10 @@ verification metadata ("Dependency verification").
   uses for `com.hamondev.shevery.api` alone. The API bundles its own copy of Shizuku's client classes,
   so it can't sit beside Shizuku's library, and it brings `androidx.annotation` 1.11.0-alpha01.
   A saved install method of `SHIZUKU` reads as Shevery (`installMethodOf`).
+- **A test of a whole Shrimpl activity can hang on a tooltip.** Without touch mode the first button takes
+  focus as the activity starts, its tooltip opens, and Compose asks for frame after frame while any
+  popup is open, so Robolectric's `setup()` never returns. `setInTouchMode(true)` on the instrumentation
+  first starts it as a touch does. Whether it hangs depends on which tests ran before.
 - **WorkManager starts on first use.** Robolectric doesn't run androidx.startup's provider, so
   WorkManager was never initialised in unit tests ("WorkManager is not initialized properly"). Shrimpl's
   Application implements `Configuration.Provider` and the manifest removes `WorkManagerInitializer`, so
@@ -135,10 +156,25 @@ verification metadata ("Dependency verification").
   the app (`FullScreenVideoTest` in a full run, 2026-11-10: `mCurrentFocus` was
   `ImmersiveModeConfirmation`). Users see it once; the test sets
   `secure immersive_mode_confirmations` to `confirmed`, as after that first time.
+- **Saved state and the composition's shape.** `rememberSaveable` finds its value by its place in the
+  composition, so an early return or branch around a page (a card with two panes, none with one) loses all
+  the page saved when a resize recreates the window across it. `PaneCard` composes the same tree either way
+  (`PaneWidthTest`).
+- **Private navigation keys.** `rememberNavBackStack` finds a key's serializer by reflection, which fails
+  with `IllegalAccessException` for a `private` key.
 - **Compose dropdown menus.** A `DropdownMenu` opens below its anchor and adds its `offset` to the
   anchor's bottom, so offsetting the menu put it far below a tile. App menus are anchored to an empty
   box at the pressed point, kept there after the menu closes so the menu doesn't jump as it fades out
-  (found on a device, 2026-11-02).
+  (found on a device, 2026-11-02). It anchors to its parent, so one placed beside its button in a top
+  bar's Row opened at the bar's start; the button and its menu share a Box (found on a device, 2026-11-03).
+- **WebView drops a scale set too early.** `setInitialScale` while the page is still laying out the scale
+  before it does nothing, so a web app applies one zoom at a time (docs/TEMPLATE_SPEC.md T5.7; found on
+  the emulator, 2026-12-17).
+- **A regular expression per line is slow at a cold start** (2026-12-29): a web app reads about 140,000 filter list lines
+  before its first page may load the rest (T6.19). On the CI emulator that took about 14 s in the debug build, and 2.9 s once
+  the tests nearly every line goes through read characters instead (`core/src/main/kotlin/com/valghora/shrimpl/core/adblock/LineShapes.kt`).
+  Later runs of the debug build took between 2.3 and 10.5 s there, and past 5 s the first page has its ads. Real devices weren't
+  measured; the log line "Ad blocking: ... rules ... in ... ms" gives the time.
 
 ## Compose stability
 

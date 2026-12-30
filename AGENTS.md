@@ -9,9 +9,10 @@ form factor; its primary users are on Googlebooks (Android laptops, not Chromebo
 | Before you… | Read |
 |---|---|
 | change any behavior | `docs/SHRIMPL_SPEC.md` (Shrimpl) or `docs/TEMPLATE_SPEC.md` (every web app), and `scripts/spec_map.sh <ID>` for each requirement it touches |
+| change or add UI: a screen, sheet, dialog, menu, setting, color, size, icon or text | the ui-design-standard skill (`.claude/skills/ui-design-standard/SKILL.md`, which names the reference for the work) and `docs/DESIGN.md`: how Shrimpl applies it |
 | change UI | R1.1 of `docs/SHRIMPL_SPEC.md`, the adaptive skill (`.claude/skills/adaptive/SKILL.md` and the reference it names for the feature) and the accessibility skill (`.claude/skills/accessibility/`) |
-| write UI text (labels, settings, errors, notifications) or pick a color | `docs/UI_TEXT.md` |
-| decide anything about windows, panes or sizes | `docs/GOOGLEBOOKS.md`: size for those screens first |
+| write UI text (labels, settings, errors, notifications) | the skill's `references/wording.md`, then "Shrimpl's own words" in `docs/DESIGN.md` |
+| decide anything about windows, panes, popups, sheets or sizes | `docs/WINDOW_SIZES.md`: every threshold and size, and why; `docs/GOOGLEBOOKS.md`: size for those screens first |
 | add or change a feature a store may police (updates, install methods, permissions, a dependency) | `docs/STORES.md`: what each store allows |
 | depart from a spec, a guideline or a skill | `docs/DEVIATIONS.md`: it may already be decided; if not, it gets a row |
 | write or change tests | `docs/TESTING.md`, and the testing-setup skill (`.claude/skills/testing-setup/SKILL.md`) |
@@ -27,17 +28,24 @@ file whenever this guide or `docs/SKILLS.md` names the skill.
 Keep the documents in step with the code: a change that alters a requirement updates the spec in the
 same commit, and a deviation gets its row in the same commit.
 
+A decision about UI, above all one the owner makes in a session, is written into the design standard in the commit that
+builds it: in the ui-design-standard skill if it would hold in any app, in `docs/DESIGN.md` if it is about Shrimpl. Only the
+owner makes or changes a rule there. What an agent had to decide alone goes in as Derived, and it says so
+(the skill, "Keeping it up to date").
+
 ## Non-negotiables
 
-1. **Architecture neutrality first (R0).** Every APK runs natively on arm64-v8a, armeabi-v7a, x86_64
-   and x86 with no translation layer.
+1. **Two architectures first (R0).** Every APK runs natively on arm64-v8a and x86_64 with no
+   translation layer. 32-bit devices aren't supported.
    - The template, and every web app, contains no native code: no `.so`, NDK, JNI, `abiFilters` or
      ABI splits. Check every new template dependency for native code.
    - Shrimpl adds no native code of its own; a third-party native library is allowed only if it
-     ships for all four ABIs.
+     ships for both, and Shrimpl's `abiFilters` keep any other ABI out.
    - Building web apps on the device stays pure Kotlin/Java (apksig, the manifest patcher); never run
      or bundle native tools such as aapt2.
-2. **Adaptive by default.** Every UI change follows the adaptive skill and the Adaptive app quality
+2. **Adaptive by default, one design.** Every UI change follows the ui-design-standard skill, as
+   `docs/DESIGN.md` applies it (what it looks like, where it sits and what it says at S, M, L and XL, in light and
+   dark), and ends with the skill's review checklist. It follows the adaptive skill and the Adaptive app quality
    guidelines, as R1.1 applies them, and the accessibility skill (labels, roles and state,
    headings, touch targets, contrast):
    - layout from window size classes, never device type or hard-coded widths;
@@ -48,7 +56,8 @@ same commit, and a deviation gets its row in the same commit.
      where long-press has one, keyboard shortcuts listed in the Keyboard Shortcuts Helper;
    - current Material 3 components only: check Material's current guidance before proposing or
      mocking one, and never offer a component it marks as replaced or no longer recommended (such as
-     segmented buttons, replaced by connected button groups); use its successor.
+     segmented buttons); use its successor, or what the design standard has in its place (its "Options").
+     Shrimpl's own departures from Material are in `docs/DEVIATIONS.md`.
 3. **No suppressions.** No Kotlin `@Suppress`, no `@SuppressLint` (the single exception:
    `SetJavaScriptEnabled` on the template's `applyWebSettings`), no lint baselines, disabled checks,
    lowered thresholds, or deleted or weakened tests. Lint reports 0 errors. After three failed fix
@@ -61,8 +70,9 @@ same commit, and a deviation gets its row in the same commit.
 6. **Versions (R11.8).** A branch raises the version of each APK it changes once, by one step in its
    last part (1.1.9, then 1.2.0), however many commits it takes; a template change raises
    `shrimpl.templateVersion` and `shrimpl.appVersion`; `shrimpl.appVersionCode` follows
-   `shrimpl.appVersion` (1.2.0 is 120). A new major version only on the owner's explicit
-   instruction; past x.9.9, ask.
+   `shrimpl.appVersion` (1.2.0 is 120). Only the owner names another version for Shrimpl, a new major
+   version included: write it as `shrimpl.namedVersion` in `gradle.properties` as well, and never on
+   your own. Past x.9.9, ask.
 7. **SDK checks.** minSdk is 36 (Android 16), so never guard APIs at or below 36; an API from 37 needs
    an `SDK_INT` check and a fallback. Each androidx.webkit call sits
    directly inside its own nested `WebViewFeature.isFeatureSupported` check.
@@ -89,22 +99,28 @@ git fetch -q origin develop
   :template:assembleRelease :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest \
   :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug
 scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk
-scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
-scripts/check_native_code.sh --all-abis shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
+scripts/check_native_code.sh --both-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
+scripts/check_native_code.sh --both-abis shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
 scripts/check_page_alignment.sh template/build/outputs/apk/release/template-release-unsigned.apk \
   shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
 scripts/check_comments.sh --diff origin/develop
 scripts/check_docs.py --diff origin/develop
+.claude/skills/ui-design-standard/scripts/check_design_values.py docs/DESIGN.md \
+  --code shrimpl/src/main shrimpl/src/play shrimpl/src/standard template/src/main
 scripts/check_rules.sh --diff origin/develop --lint
 scripts/check_prerelease_deps.sh
+node scripts/mockup.mjs --check
 ```
 
 `$GRADLE_FLAGS` comes from `scripts/setup_agent_env.sh`; without it the commands work as well. The
 `--diff` checks stop with exit 2 when `origin/develop` is missing, which the fetch on the first line
 prevents. `check_rules.sh` checks what rules 3, 4 and 6 make mechanical, and that every lint warning
-is one `docs/BUILD_NOTES.md` allows.
+is one `docs/BUILD_NOTES.md` allows. `check_design_values.py` fails when a size or color differs between
+`docs/DESIGN.md`, the design skill and the code, when the code has one that neither lists, and when a value
+`docs/DESIGN.md` lists as not followed yet is. `check_docs.py` fails when a page, sheet, popup, dialog or menu has no row in
+`docs/DESIGN.md`. A new one gets its row, or its value, only after the skill's "When nothing here fits".
 There is no emulator in cloud agent containers (no KVM, and ARM images can't run on an x86 host).
-Instrumented tests run in CI, in the Emulator workflow, which takes about 14 minutes and doesn't run on
+Instrumented tests run in CI, in the Emulator workflow, which takes 30 to 45 minutes and doesn't run on
 pushes; it is required only before a merge into `main`.
 
 ## Workflow
@@ -147,7 +163,11 @@ pushes; it is required only before a merge into `main`.
   push the branch (no workflow run), and send `shrimpl-standard-debug.apk`, built after deleting
   `shrimpl/build/outputs/apk/standard/debug/` (docs/BUILD_NOTES.md, "Debug APK size"); the Play
   build (R12.8) only when the owner asks for it.
-- **Mockups.** Every mockup of a screen shows it in both the light and the dark theme, side by side.
+- **Mockups.** A mockup shows the dark theme only, unless the owner asks for the light one too. It goes through the
+  ui-design-standard skill's review checklist before it is sent, each time it changes. Its parts (buttons, settings, messages,
+  dialogs) come from `scripts/mockup.mjs`, which reads their shapes, sizes, colors, icons and texts from the code: never draw one by
+  hand. One it lacks is added there first, from its composable and not from memory. Before sending, compare each button with
+  `node scripts/mockup.mjs <file>`, and give it the color of the status the mockup shows.
 - **Push back** before following an owner instruction that goes starkly against a standard (Android's
   adaptive and large-screen guidance, Material, accessibility such as WCAG, the vendored skills): say
   which standard, what it costs users, and the closest option that meets both; then do what the owner

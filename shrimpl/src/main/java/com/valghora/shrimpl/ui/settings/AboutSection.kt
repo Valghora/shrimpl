@@ -1,9 +1,5 @@
 package com.valghora.shrimpl.ui.settings
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,22 +15,26 @@ import com.valghora.shrimpl.BuildConfig
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.update.UpdateFrequency
 import com.valghora.shrimpl.data.ChangelogNotes
+import com.valghora.shrimpl.ui.common.BadgeColors
 import com.valghora.shrimpl.ui.common.ChangelogSheet
 import com.valghora.shrimpl.ui.common.DropdownItem
 import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.SettingsSection
 import com.valghora.shrimpl.ui.common.StatusButton
+import com.valghora.shrimpl.ui.common.SwitchItem
 import com.valghora.shrimpl.ui.common.Tone
+import com.valghora.shrimpl.ui.common.rememberAskForNotifications
 import com.valghora.shrimpl.update.UpdateResult
 import com.valghora.shrimpl.update.UpdateStatus
 import com.valghora.shrimpl.update.UpdateWork
 
 /**
- * The About section of Settings (docs/SHRIMPL_SPEC.md R14.3): Shrimpl's version, with the latest
- * update check and Check or Update, which opens the Changelog when selected (R14.7), then Update check
- * frequency: how often the background check runs or Disabled. Choosing an interval or checking by hand
- * asks for the notification permission the update notification needs. A build that a store updates
- * shows the version alone, which opens the Changelog the same way (R12.8).
+ * The About section of Settings (docs/SHRIMPL_SPEC.md R14.3): Shrimpl's version, with the latest update check and
+ * Check or Update, which opens the Changelog when selected (R14.7), then whether checks count pre-release builds
+ * (R14.8) and Update check frequency: how often the background check runs or Disabled. Choosing an interval or
+ * checking by hand asks for the notification permission the update notification needs, once updates are allowed (R14.9).
+ * A Shrimpl that a store updates shows the version alone, which opens the Changelog the same way (R12.8, R14.10). One
+ * whose user refused updates has Update channel under it, which brings them back (R14.9).
  */
 @Composable
 fun AboutSection(model: SettingsViewModel) {
@@ -44,7 +44,8 @@ fun AboutSection(model: SettingsViewModel) {
         val releases = remember { ChangelogNotes.releases(context) }
         ChangelogSheet(releases, BuildConfig.VERSION_NAME) { changelog = false }
     }
-    if (!model.selfUpdates) {
+    val status by model.updateStatus.collectAsStateWithLifecycle()
+    if (!model.selfUpdates || status.refused) {
         SettingsSection(stringResource(R.string.settings_about), R.drawable.ic_section_about) {
             SettingsItem(
                 stringResource(R.string.update_current, BuildConfig.VERSION_NAME),
@@ -52,27 +53,28 @@ fun AboutSection(model: SettingsViewModel) {
                 role = Role.Button,
                 onClick = { changelog = true },
             )
+            if (status.refused) UpdateChannelItem(model::restoreUpdates)
         }
         return
     }
     val frequency by model.updateFrequency.collectAsStateWithLifecycle()
-    val status by model.updateStatus.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    val askForNotifications = {
-        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
+    val preReleases by model.preReleases.collectAsStateWithLifecycle()
+    val askForNotifications = rememberAskForNotifications()
     SettingsSection(stringResource(R.string.settings_about), R.drawable.ic_section_about) {
         VersionItem(
             status,
             onCheck = {
-                askForNotifications()
+                if (status.allowed) askForNotifications()
                 model.checkNow()
             },
             onUpdate = model::installUpdate,
             onChangelog = { changelog = true },
+        )
+        SwitchItem(
+            stringResource(R.string.pre_releases),
+            preReleases,
+            model::setPreReleases,
+            summary = stringResource(if (preReleases) R.string.pre_releases_on else R.string.pre_releases_off),
         )
         DropdownItem(
             stringResource(R.string.update_check),
@@ -80,11 +82,32 @@ fun AboutSection(model: SettingsViewModel) {
             UpdateFrequency.entries.map { it to stringResource(it.label()) },
             { chosen ->
                 model.setUpdateFrequency(chosen)
-                if (chosen != UpdateFrequency.DISABLED) askForNotifications()
+                if (chosen != UpdateFrequency.DISABLED && status.allowed) askForNotifications()
             },
             summary = stringResource(frequency.detail()),
         )
     }
+}
+
+/** Says that updates are refused, with Restore to allow them again (R14.9). */
+@Composable
+private fun UpdateChannelItem(onRestore: () -> Unit) {
+    val restore = stringResource(R.string.action_restore_updates)
+    SettingsItem(
+        stringResource(R.string.update_channel_title),
+        summary = stringResource(R.string.update_channel_refused),
+        trailing = {
+            StatusButton(
+                label = restore,
+                labels = listOf(restore),
+                busy = false,
+                busyDescription = restore,
+                container = MaterialTheme.colorScheme.secondaryContainer,
+                content = MaterialTheme.colorScheme.onSecondaryContainer,
+                onClick = onRestore,
+            )
+        },
+    )
 }
 
 /**
@@ -97,7 +120,7 @@ fun AboutSection(model: SettingsViewModel) {
 private fun VersionItem(status: UpdateStatus, onCheck: () -> Unit, onUpdate: () -> Unit, onChangelog: () -> Unit) {
     val result = status.result
     val available = (result as? UpdateResult.Available)?.release
-    val neutral = MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+    val neutral = BadgeColors(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
     val (state, tone) = when {
         status.work == UpdateWork.CHECKING -> stringResource(R.string.update_checking) to null
         status.work == UpdateWork.DOWNLOADING -> stringResource(R.string.update_downloading) to Tone.UPDATE
@@ -111,7 +134,7 @@ private fun VersionItem(status: UpdateStatus, onCheck: () -> Unit, onUpdate: () 
     val check = stringResource(R.string.action_check)
     val update = stringResource(R.string.action_update)
     val retry = stringResource(R.string.action_retry)
-    val (container, content) = tone?.let { it.container to it.content } ?: neutral
+    val (container, content) = tone?.badge ?: neutral
     SettingsItem(
         stringResource(R.string.update_current, BuildConfig.VERSION_NAME),
         summary = state,

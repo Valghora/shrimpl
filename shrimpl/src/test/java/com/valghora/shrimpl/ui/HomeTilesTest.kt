@@ -78,6 +78,26 @@ class HomeTilesTest {
         assertTrue("Squoosh comes after Example", bounds("Squoosh").left > bounds("Example").left)
     }
 
+    /** R3.3: the tiles slide up under a notice that goes, and the space between tiles doesn't go in one step at the end. */
+    @Test
+    fun theTilesSlideUpUnderADismissedNotice() {
+        // Each of the notice's paragraphs is a text of its own.
+        val notice = string(R.string.other_key_notice).substringBefore("\n\n")
+        compose.onNodeWithText(notice).assertExists()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText(string(R.string.action_dismiss)).performClick()
+        val tops = generateSequence { bounds("Example").top.also { compose.mainClock.advanceTimeByFrame() } }.take(FRAMES).toList()
+        val steps = tops.zipWithNext { before, after -> before - after }
+        val fastest = steps.indices.maxBy { steps[it] }
+        assertTrue("the tiles didn't move: $tops", tops.first() - tops.last() > 50f)
+        assertTrue("they jumped: $steps", steps[fastest] < (tops.first() - tops.last()) / 4)
+        assertTrue("they moved again at the end: $steps", steps.drop(fastest).zipWithNext().all { (before, after) -> after <= before + 1f })
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        compose.onNodeWithText(notice).assertDoesNotExist()
+        assertEquals("they ended elsewhere", tops.last(), bounds("Example").top, 0.5f)
+    }
+
     /** R2.2, R11.7: the pending action first, then Edit and Remove. */
     @Test
     fun aTileSignedWithAnotherKeyOffersFixEditAndRemove() {
@@ -103,5 +123,8 @@ class HomeTilesTest {
 
     private companion object {
         const val LOAD_TIMEOUT_MS = 5_000L
+
+        /** A second of them, which is longer than a notice takes to go. */
+        const val FRAMES = 60
     }
 }

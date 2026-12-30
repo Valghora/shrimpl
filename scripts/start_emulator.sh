@@ -79,11 +79,11 @@ done
 [[ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] || { echo "ERROR: Android didn't finish booting in 8 minutes" >&2; exit 1; }
 
 # A 2-core emulator that has just booted makes system apps (launcher, Google Play services, Settings) miss
-# their deadlines, and Android then puts an "isn't responding" dialog over whatever a test is doing (found
-# 2026-11-08: a run's installs all timed out behind one). Don't show error dialogs, and let startup settle.
+# their deadlines, and Android then puts an "isn't responding" dialog over whatever a test is doing, such as
+# installing. Don't show error dialogs, and let startup settle.
 "$ADB" shell settings put global hide_error_dialogs 1
 # Logcat holds the whole run: at its default size the template's tests had scrolled out of it by the end,
-# so a failure there came with no log (found 2026-11-10).
+# so a failure there came with no log.
 "$ADB" logcat -G 256M || echo "[start_emulator] couldn't enlarge the logcat buffer; keeping its default size"
 log "letting the system settle"
 sleep 30

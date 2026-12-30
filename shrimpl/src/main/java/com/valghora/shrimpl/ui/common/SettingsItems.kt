@@ -13,15 +13,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,11 +45,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -61,9 +60,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import androidx.compose.ui.window.DialogProperties
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.theme.AppShapes
 
@@ -72,7 +73,10 @@ import com.valghora.shrimpl.ui.theme.AppShapes
 // the outside and tight where its items meet.
 
 /** The gap between items in a group. */
-private val ITEM_GAP = 3.dp
+internal val ITEM_GAP = 3.dp
+
+/** The gap between options to pick one of, which stand apart (docs/DESIGN.md, "Where the user picks one of a few"). */
+internal val OPTION_GAP = 8.dp
 
 /**
  * A section's wrap line (R3.3): its items report the width of what they show at their end, and every
@@ -125,28 +129,37 @@ fun SettingsSection(title: String, @DrawableRes icon: Int, modifier: Modifier = 
                 modifier = Modifier.asHeading(),
             )
         }
-        val wrapLine = remember { WrapLine() }
-        Layout(content = { CompositionLocalProvider(LocalInGroup provides true, LocalWrapLine provides wrapLine, content = content) }) { measurables, constraints ->
-            val placeables = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
-            // Dialogs and popups an item opens leave empty nodes; they take no place in the group.
-            val count = placeables.count { it.height > 0 }
-            val gap = ITEM_GAP.roundToPx()
-            val height = placeables.sumOf { it.height } + gap * (count - 1).coerceAtLeast(0)
-            val width = if (constraints.hasBoundedWidth) constraints.maxWidth else placeables.maxOfOrNull { it.width } ?: 0
-            layout(width, height) {
-                var y = 0
-                var index = 0 // among the items that take place
-                placeables.forEach { placeable ->
-                    if (placeable.height == 0) {
-                        placeable.place(0, y)
-                    } else {
-                        val position = index++
-                        placeable.placeWithLayer(0, y) {
-                            shape = groupShape(position, count)
-                            clip = true
-                        }
-                        y += placeable.height + gap
+        SettingsGroup(content = content)
+    }
+}
+
+/** A [SettingsSection]'s items without a title over them, for a page whose own title says what they are. */
+@Composable
+fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val wrapLine = remember { WrapLine() }
+    Layout(
+        content = { CompositionLocalProvider(LocalInGroup provides true, LocalWrapLine provides wrapLine, content = content) },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
+        // Dialogs and popups an item opens leave empty nodes; they take no place in the group.
+        val count = placeables.count { it.height > 0 }
+        val gap = ITEM_GAP.roundToPx()
+        val height = placeables.sumOf { it.height } + gap * (count - 1).coerceAtLeast(0)
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else placeables.maxOfOrNull { it.width } ?: 0
+        layout(width, height) {
+            var y = 0
+            var index = 0 // among the items that take place
+            placeables.forEach { placeable ->
+                if (placeable.height == 0) {
+                    placeable.place(0, y)
+                } else {
+                    val position = index++
+                    placeable.placeWithLayer(0, y) {
+                        shape = groupShape(position, count)
+                        clip = true
                     }
+                    y += placeable.height + gap
                 }
             }
         }
@@ -154,7 +167,7 @@ fun SettingsSection(title: String, @DrawableRes icon: Int, modifier: Modifier = 
 }
 
 /** The shape of item [index] of [count] in a group; one of four, made once, as layout asks on every pass. */
-private fun groupShape(index: Int, count: Int): Shape = when {
+internal fun groupShape(index: Int, count: Int): Shape = when {
     count == 1 -> SINGLE_SHAPE
     index == 0 -> FIRST_SHAPE
     index == count - 1 -> LAST_SHAPE
@@ -175,7 +188,8 @@ private val LAST_SHAPE = itemShape(top = false, bottom = true)
 /**
  * One item: [title], an optional [summary] (and an error or hint below it), and [trailing] at the end.
  * Clickable when [onClick] is set; dimmed when not [enabled]. [summaryColor] colors the summary, for a
- * status (R14.3).
+ * status (R14.3). [container]: the item's own color, one tone over what it sits on (the design
+ * standard, color.md, "Surfaces").
  */
 @Composable
 fun SettingsItem(
@@ -191,6 +205,7 @@ fun SettingsItem(
     enabled: Boolean = true,
     role: Role? = null,
     onClick: (() -> Unit)? = null,
+    container: Color = MaterialTheme.colorScheme.surfaceContainer,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -206,7 +221,7 @@ fun SettingsItem(
             .fillMaxWidth()
             // Inside a SettingsSection, the section clips each item to its place in the group.
             .then(if (LocalInGroup.current) Modifier else Modifier.clip(AppShapes.Item))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(container)
             .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = role, onClick = onClick) else Modifier)
             .heightIn(min = 72.dp)
             .padding(horizontal = 20.dp, vertical = 14.dp)
@@ -296,7 +311,7 @@ fun SwitchItem(
                 colors = settingsSwitchColors(),
                 thumbContent = {
                     Icon(
-                        if (checked) Icons.Filled.Check else Icons.Filled.Close,
+                        if (checked) Symbols.Check else Symbols.Close,
                         contentDescription = null,
                         modifier = Modifier.size(SwitchDefaults.IconSize),
                     )
@@ -332,7 +347,7 @@ fun <T> DropdownItem(
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.widthIn(max = 160.dp),
                     )
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
+                    Icon(Symbols.KeyboardArrowDown, contentDescription = null)
                 }
                 AppMenu(expanded = open, onDismissRequest = { open = false }) {
                     options.forEach { (option, label) ->
@@ -342,7 +357,7 @@ fun <T> DropdownItem(
                                 open = false
                                 onSelect(option)
                             },
-                            trailingIcon = if (option == value) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
+                            trailingIcon = if (option == value) ({ Icon(Symbols.Check, contentDescription = null) }) else null,
                         )
                     }
                 }
@@ -351,20 +366,32 @@ fun <T> DropdownItem(
     )
 }
 
-/** An item that opens another page or a dialog: a chevron at the end. */
+/** An item that opens another page or a dialog: a chevron at the end, and a decorative [icon], if any, before the title. */
 @Composable
-fun NavigationItem(title: String, onClick: () -> Unit, summary: String? = null, error: String? = null, enabled: Boolean = true) {
+fun NavigationItem(
+    title: String,
+    onClick: () -> Unit,
+    summary: String? = null,
+    error: String? = null,
+    enabled: Boolean = true,
+    @DrawableRes icon: Int? = null,
+) {
     SettingsItem(
         title = title,
         summary = summary,
         error = error,
         enabled = enabled,
         onClick = onClick,
-        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        leading = icon?.let { { Icon(painterResource(it), contentDescription = null, tint = MaterialTheme.colorScheme.primary) } },
+        trailing = { Chevron() },
     )
 }
 
-/** A text value shown as the summary; tapping edits it in a dialog. */
+/** Marks an item that opens a page or a dialog. Decorative. */
+@Composable
+fun Chevron() = Icon(Symbols.KeyboardArrowRight, contentDescription = null)
+
+/** A text value shown as the summary; selecting it opens the dialog that edits it. */
 @Composable
 fun TextValueItem(
     title: String,
@@ -382,6 +409,7 @@ fun TextValueItem(
         error = error,
         hint = hint,
         onClick = { editing = true },
+        trailing = { Chevron() },
     )
     if (editing) {
         TextDialog(title, value, placeholder, keyboardType, onDone = {
@@ -391,7 +419,7 @@ fun TextValueItem(
     }
 }
 
-/** A dialog with one text field; [onDone] gets the text as typed. */
+/** A dialog with one text field; [onDone] gets the text as typed, by Okay or Enter. */
 @Composable
 fun TextDialog(
     title: String,
@@ -402,24 +430,76 @@ fun TextDialog(
     onDismiss: () -> Unit,
 ) {
     var text by rememberSaveable { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            AppTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = title,
-                placeholder = placeholder,
-                inDialog = true,
-                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        confirmButton = { TextButton(onClick = { onDone(text) }) { Text(stringResource(R.string.action_ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    SettingDialog(title, onOkay = { onDone(text) }, onDismiss = onDismiss) {
+        DialogField(title, text, { text = it }, keyboardType, placeholder = placeholder, onOkay = { onDone(text) })
+    }
+}
+
+/**
+ * A field of a dialog, where Enter and the on-screen keyboard's action key are Okay, as in the last or only one, or without
+ * [onOkay] go on to the next field.
+ */
+@Composable
+internal fun DialogField(
+    label: String,
+    text: String,
+    onType: (String) -> Unit,
+    keyboardType: KeyboardType,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    onOkay: (() -> Unit)?,
+) {
+    val focus = LocalFocusManager.current
+    val onEnter: () -> Unit = onOkay ?: { focus.moveFocus(FocusDirection.Next) }
+    AppTextField(
+        value = text,
+        onValueChange = onType,
+        label = label,
+        placeholder = placeholder,
+        inDialog = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = if (onOkay != null) ImeAction.Done else ImeAction.Next),
+        keyboardActions = KeyboardActions(onDone = { onEnter() }, onNext = { onEnter() }),
+        modifier = modifier.onEnter(onEnter),
     )
 }
+
+/** The dialog that edits a setting's text (docs/SHRIMPL_SPEC.md R3.3): a [WideDialog] with Cancel and Okay. */
+@Composable
+fun SettingDialog(title: String, onOkay: () -> Unit, onDismiss: () -> Unit, content: @Composable () -> Unit) = WideDialog(
+    title,
+    onDismiss,
+    confirmButton = { TextButton(onClick = onOkay) { Text(stringResource(R.string.action_ok)) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    content,
+)
+
+/**
+ * A setting's dialog (docs/SHRIMPL_SPEC.md R3.3): [content] under [title]. Each is Material's widest, or the window's
+ * width less a margin, whatever it holds, and its content scrolls where the window is short.
+ */
+@Composable
+fun WideDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.width(minOf(DIALOG_WIDTH, windowWidth() - DIALOG_MARGIN * 2)),
+        title = { Text(title) },
+        text = { DialogBody(Modifier.fillMaxWidth()) { content() } },
+        confirmButton = confirmButton,
+        dismissButton = dismissButton,
+        // The platform's own width would be narrower than this one on some windows.
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    )
+}
+
+/** Material's widest dialog, and the least space it leaves at the window's sides (docs/WINDOW_SIZES.md). */
+private val DIALOG_WIDTH = 560.dp
+private val DIALOG_MARGIN = 24.dp
 
 /** A filled circle in [color], outlined so light colors show on light surfaces. */
 @Composable

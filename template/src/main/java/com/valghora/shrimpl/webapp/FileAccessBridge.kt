@@ -144,7 +144,7 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
     /**
      * Runs [block] on the IO thread. Whatever it throws becomes an error for the page: a provider's own
      * failure (a missing column, a revoked grant) must never take the whole web app down, as an
-     * uncaught exception on this thread did (found on an emulator, 2026-11-08).
+     * uncaught exception on this thread would (FileAccessTest).
      */
     private fun background(id: Int, reply: JavaScriptReplyProxy, block: () -> Unit) {
         io.execute {
@@ -481,7 +481,7 @@ class FileAccessBridge(private val activity: ComponentActivity, private val cont
         const val SCRIPT = """
 (function () {
   // The WebView's own pickers throw a SecurityError without a user gesture and have no dialog to show
-  // (found on an emulator, 2026-11-08), so these replace them whether or not they exist.
+  // (docs/BUILD_NOTES.md, "WebView's own file pickers"), so these replace them whether or not they exist.
   if (window.__shrimplFiles || !window.AndroidFiles) return;
   window.__shrimplFiles = true;
   var next = 0;

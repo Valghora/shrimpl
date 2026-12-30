@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The update notification's accent (docs/SHRIMPL_SPEC.md R14.5): the sea of Shrimpl's icon. -->
+    <color name="notification_accent">#2E7FB8</color>
+</resources>

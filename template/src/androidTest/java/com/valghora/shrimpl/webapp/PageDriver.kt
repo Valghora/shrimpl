@@ -1,13 +1,16 @@
 package com.valghora.shrimpl.webapp
 
+import android.animation.ValueAnimator
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
 import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
@@ -69,6 +72,9 @@ class PageDriver(private val scenario: ActivityScenario<MainActivity>) {
             "the test page is missing a bridge; it has: '$bridges'"
         }
     }
+
+    /** Loads the page that shows again, as pulling to refresh does. */
+    fun reload() = instrumentation.runOnMainSync { webView.reload() }
 
     /**
      * Taps the middle of the element [selector] finds with touch events sent to the WebView, as a finger
@@ -180,6 +186,61 @@ class PageDriver(private val scenario: ActivityScenario<MainActivity>) {
     private companion object {
         const val ORIGIN = "https://example.com"
     }
+}
+
+/**
+ * Runs [block] with animations [scale] times as long as usual. Call it once a window of the app is open:
+ * Android tells only processes that have one.
+ */
+fun withAnimatorScale(scale: Int, block: () -> Unit) {
+    val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    val setting = "global animator_duration_scale"
+    val before = device.executeShellCommand("settings get $setting").trim()
+    device.executeShellCommand("settings put $setting $scale")
+    try {
+        awaitUntil("animations to be $scale times as long, not ${ValueAnimator.getDurationScale()} (the setting was $before)", 10_000) {
+            ValueAnimator.getDurationScale() == scale.toFloat()
+        }
+        block()
+    } finally {
+        device.executeShellCommand(if (before == "null") "settings delete $setting" else "settings put $setting $before")
+    }
+}
+
+/**
+ * Runs [act] and waits until screen readers are told of [text]: a change in a polite live region that holds it
+ * (docs/TEMPLATE_SPEC.md T3.5). What a region comes with when it appears is no change, and isn't said.
+ */
+fun awaitSaid(text: String, act: () -> Unit) {
+    val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    automation.executeAndWaitForEvent(act, { event ->
+        val source = if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) event.source else null
+        source?.liveRegion == View.ACCESSIBILITY_LIVE_REGION_POLITE && source.findAccessibilityNodeInfosByText(text).isNotEmpty()
+    }, 30_000)
+}
+
+/** Runs [body] with the device's theme [dark], then puts the emulator's back. */
+fun withDeviceTheme(dark: Boolean, body: () -> Unit) {
+    val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    val before = device.executeShellCommand("cmd uimode night").trim().substringAfterLast(' ')
+    setDeviceTheme(dark)
+    try {
+        body()
+    } finally {
+        device.executeShellCommand("cmd uimode night ${before.takeIf { it in setOf("yes", "no", "auto") } ?: "no"}")
+    }
+}
+
+/** Makes the device's theme [dark], for a change inside [withDeviceTheme], which puts the emulator's back. */
+fun setDeviceTheme(dark: Boolean) {
+    UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).executeShellCommand("cmd uimode night ${if (dark) "yes" else "no"}")
+}
+
+/** Waits until the app has taken the device's theme, [dark] or light. */
+fun awaitDeviceTheme(scenario: ActivityScenario<MainActivity>, dark: Boolean) = awaitUntil("the app to take the device's theme", 10_000) {
+    var night = !dark
+    scenario.onActivity { night = it.resources.configuration.isNightModeActive }
+    night == dark
 }
 
 /** Polls [condition] until it holds, failing with a message naming [what] after [timeoutMs]. */

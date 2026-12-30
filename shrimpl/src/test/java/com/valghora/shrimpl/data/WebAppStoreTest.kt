@@ -11,6 +11,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -36,6 +37,18 @@ class WebAppStoreTest {
         ids.map { id -> async(Dispatchers.Default) { store.save(record(id), emptyMap()) } }.awaitAll()
         assertEquals(ids.toSet(), store.records.value.map { it.appId }.toSet())
         assertEquals(ids.toSet(), WebAppStore(context).records.value.map { it.appId }.toSet())
+    }
+
+    /** Each change is made to the record as the one before left it, or two at once would lose one (R11.9). */
+    @Test
+    fun concurrentUpdatesOfOneRecordAllCount() = runBlocking {
+        val store = WebAppStore(context)
+        store.save(record("app"), emptyMap())
+        List(40) { async(Dispatchers.Default) { store.update("app") { it.copy(buildNumber = it.buildNumber + 1) } } }.awaitAll()
+        assertEquals(41, store.get("app")?.buildNumber)
+        assertEquals(41, WebAppStore(context).get("app")?.buildNumber)
+        assertNull("no such record", store.update("gone") { it })
+        assertNull(store.get("gone"))
     }
 
     @Test

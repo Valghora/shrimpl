@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
 /**
  * R3.5: only a page with one pane collapses its bar as it scrolls. A pane too narrow for the settings
  * column (beside the list across a hinge) has no column either, but its bar stays put in the pane's
- * color (found on a device, 2026-11-04).
+ * color.
  */
 @Config(qualifiers = "w420dp-h800dp")
 @RunWith(RobolectricTestRunner::class)
@@ -44,7 +44,7 @@ class PageTopBarTest {
                 CompositionLocalProvider(LocalInPane provides inPane) {
                     val scroll = rememberScrollState()
                     Column {
-                        PageTopBar(title = "Settings", paneWidth = 380.dp, navigation = {}, scroll = scroll, floatingButton = false)
+                        PageTopBar(title = "Settings", paneWidth = 380.dp, onBack = null, onClose = {}, scroll = scroll)
                         Column(Modifier.verticalScroll(scroll)) {
                             Spacer(Modifier.height(2000.dp))
                             Text("Bottom")

@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +36,8 @@ import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.ui.common.LocalInGroup
+import com.valghora.shrimpl.ui.common.SPINNER_LINE
+import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.theme.AppShapes
 
 /**
@@ -128,7 +128,7 @@ private fun TilePreview(icon: IconRecord, background: String, foreground: String
     val layers by rememberIconLayers(icon, background, foreground, ICON_SIZE, version, loadImage)
     val current = layers
     if (current == null) {
-        CircularProgressIndicator(Modifier.size(24.dp))
+        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = SPINNER_LINE)
     } else {
         AdaptiveIcon(current, CircleShape, ICON_SIZE)
     }
@@ -146,10 +146,10 @@ private fun EmptyCustom() {
                 style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
             )
         }
-        Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Symbols.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-private val ICON_SIZE = 60.dp
-private val RING_SIZE = 76.dp
+private val ICON_SIZE = 56.dp
+private val RING_SIZE = 72.dp
 private val TILE_WIDTH = 96.dp

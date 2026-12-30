@@ -1,6 +1,9 @@
 package com.valghora.shrimpl.core
 
 import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.records.LiveChanges
+import com.valghora.shrimpl.core.records.RebuildChanges
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -280,35 +283,24 @@ class DesktopSessionControllerTest {
         val c = controller()
         val options = MenuAction.APP_OPTIONS
         val hide = MenuAction.HIDE_ELEMENT
-        assertEquals(listOf(options, MenuAction.COPY_LINK, MenuAction.OPEN_LINK, hide), c.contextMenuActions(HitType.ANCHOR))
+        assertEquals(listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, hide, options), c.contextMenuActions(HitType.ANCHOR))
         assertEquals(
-            listOf(options, MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE, hide),
+            listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE, hide, options),
             c.contextMenuActions(HitType.IMAGE_ANCHOR),
         )
-        assertEquals(listOf(options, MenuAction.SAVE_IMAGE, hide), c.contextMenuActions(HitType.IMAGE))
+        assertEquals(listOf(MenuAction.SAVE_IMAGE, hide, options), c.contextMenuActions(HitType.IMAGE))
         assertTrue("no menu, so the page has the press", c.contextMenuActions(HitType.OTHER).isEmpty())
-        assertEquals(listOf(options, hide), c.emptySpaceMenuActions())
+        assertEquals(listOf(hide, options), c.plainMenuActions())
     }
 
     // ----- App options (T5.8) -----
 
     @Test
-    fun appOptionsOfferSiteLayoutFirstOnlyWithTheToggle() {
+    fun appOptionsOfferEverySettingAndSiteLayoutOnlyWithTheToggle() {
         val c = controller()
-        val rest = listOf(AppOption.ZOOM, AppOption.DARK_MODE, AppOption.PULL_TO_REFRESH, AppOption.AD_BLOCKING, AppOption.APP_BANNERS, AppOption.HIDDEN_ELEMENTS)
-        assertEquals(
-            listOf(AppOption.SITE_LAYOUT) + rest,
-            c.appOptions(uaToggle = true),
-        )
-        assertEquals(
-            rest,
-            c.appOptions(uaToggle = false),
-        )
-        assertEquals(
-            "Page, then Blocking",
-            listOf(AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.PAGE, AppOptionGroup.BLOCKING, AppOptionGroup.BLOCKING, AppOptionGroup.BLOCKING),
-            c.appOptions(uaToggle = true).map { it.group },
-        )
+        assertEquals(AppOption.entries, c.appOptions(uaToggle = true))
+        assertEquals(AppOption.entries - AppOption.SITE_LAYOUT, c.appOptions(uaToggle = false))
+        assertEquals("the settings of a category sit together", AppOption.entries.sortedBy { it.group }, AppOption.entries)
     }
 
     @Test
@@ -321,27 +313,21 @@ class DesktopSessionControllerTest {
     }
 
     @Test
-    fun aNewBuildForgetsThePanelsChoices() {
+    fun aNewBuildForgetsTheLiveChoicesAndTheChangesItHas() {
         val ua = FakeUaStore(userChoice = UaMode.DESKTOP)
-        val options = UnsavedOptions(
-            optionsBuild = 3,
-            adBlockingChoice = AdBlocking.ADS,
-            darkModeChoice = DarkMode.DARK,
-            appBannersChoice = true,
-            pullToRefreshChoice = false,
-            hiddenElementsChoice = listOf(HiddenElement("#ad", "Ad")),
-        )
+        val live = LiveChanges(adBlocking = AdBlocking.ADS, hiddenElements = listOf(HiddenElement("#ad", "Ad")))
+        val built = Profile(name = "New", appId = "a", startUrl = "https://example.com/", internalDomains = listOf("example.com"), iconBackground = "#123456")
+        val waiting = RebuildChanges(name = "New", allowCamera = !built.allowCamera)
+        val options = UnsavedOptions(optionsBuild = 3, liveChoices = live, waiting = waiting)
         val c = DesktopSessionController(FakeZoomStore(), ua, fixture, optionStore = options)
-        c.startBuild(3)
+        c.startBuild(3, built)
         assertEquals(UaMode.DESKTOP, ua.userChoice)
-        assertEquals(AdBlocking.ADS, options.adBlockingChoice)
-        c.startBuild(4)
+        assertEquals(live, options.liveChoices)
+        assertEquals("the same build started again keeps what waits", waiting, options.waiting)
+        c.startBuild(4, built)
         assertNull(ua.userChoice)
-        assertNull(options.adBlockingChoice)
-        assertNull(options.darkModeChoice)
-        assertNull(options.appBannersChoice)
-        assertNull(options.pullToRefreshChoice)
-        assertNull(options.hiddenElementsChoice)
+        assertEquals(LiveChanges(), options.liveChoices)
+        assertEquals("the name is in the new build; the camera still waits", setOf(AppOption.CAMERA), options.waiting.options)
         assertEquals(4L, options.optionsBuild)
     }
 

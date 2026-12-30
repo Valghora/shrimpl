@@ -3,11 +3,19 @@ package com.valghora.shrimpl.ui.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
+import com.valghora.shrimpl.R
+import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.core.build.SigningKeyException
 import com.valghora.shrimpl.install.InstallResult
 import com.valghora.shrimpl.install.Installer
+import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BuildController
+import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.ui.common.MessageState
+import com.valghora.shrimpl.ui.common.Tone
+import com.valghora.shrimpl.core.records.DiscardedChanges
+import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.core.records.LiveSettings
 import com.valghora.shrimpl.core.records.SiteColors
 import com.valghora.shrimpl.core.records.WebAppDraft
@@ -21,10 +29,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /** A web app's settings page (docs/SHRIMPL_SPEC.md R2.3): edits rebuild and update in place. */
 class EditViewModel(private val container: AppContainer, val appId: String) : ViewModel() {
@@ -51,9 +62,8 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
      */
     val otherKey: StateFlow<Boolean> = _otherKey.asStateFlow()
 
-    /** The outcome of the last uninstall, shown once. */
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
+    /** What went wrong, such as an uninstall that failed, shown over the page (R1.7). */
+    val messages = MessageState()
 
     private val _removed = MutableStateFlow(false)
 
@@ -63,12 +73,13 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
      */
     val removed: StateFlow<Boolean> = _removed.asStateFlow()
 
-    /** Uninstall finished: offer to forget the web app too. */
+    /** What is on the page is being built (R2.3); Rebuild and Fix build the saved settings, and leave it unsaved. */
+    private var saving = false
 
     val build = BuildController(container, viewModelScope).apply {
         onInstalled = { saved ->
-            _record.value = saved
-            _draft.value = draftOf(saved)
+            follow(saved)
+            if (saving) _draft.value = draftOf(saved)
             _installed.value = true
             _otherKey.value = false
         }
@@ -79,36 +90,30 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     init {
-        // R11.9: the app's App options panel can change its record while this page is open. Unedited,
-        // the page shows the new settings; with edits of its own, the page takes just the panel's.
+        // R11.9, R11.11: the app's own settings can change its record while this page is open.
         viewModelScope.launch {
             container.store.records.collect { records ->
-                val shown = _record.value ?: return@collect
+                if (_record.value == null) return@collect
                 val saved = records.firstOrNull { it.appId == appId }
-                if (saved == null) {
-                    _removed.value = true
-                    return@collect
-                }
-                if (saved == shown) return@collect
-                val draft = _draft.value
-                _record.value = saved
-                _draft.value = if (draft == null || draft == draftOf(shown)) {
-                    draftOf(saved)
-                } else {
-                    draft.copy(
-                        form = draft.form.copy(
-                            userAgentMode = saved.profile.userAgentMode,
-                            nativeContextMenu = saved.profile.nativeContextMenu,
-                            adBlocking = saved.profile.adBlocking,
-                            darkMode = saved.profile.darkMode,
-                            hideAppBanners = saved.profile.hideAppBanners,
-                            pullToRefresh = saved.profile.pullToRefresh,
-                            hiddenElements = saved.profile.hiddenElements,
-                        ),
-                    )
-                }
+                if (saved == null) _removed.value = true else follow(saved)
             }
         }
+        // R11.7: a Fix that ended without the app has uninstalled it, so there is nothing left to fix. Every state after a
+        // run counts, not only the first after Running, which a run that fails at once can skip.
+        viewModelScope.launch {
+            build.state.drop(1).collect { if (it !is BuildState.Running) refresh() }
+        }
+    }
+
+    /** Shows [saved], the app's record now: all of it when the page is unedited, else just the settings that changed. */
+    private fun follow(saved: WebAppRecord) {
+        val shown = _record.value
+        if (shown == null || saved == shown) return
+        val draft = _draft.value
+        _record.value = saved
+        val before = draftOf(shown)
+        val now = draftOf(saved)
+        _draft.value = if (draft == null || draft == before) now else draft.copy(form = draft.form.withChanges(before.form, now.form))
     }
 
     /** A stored icon image, by file name. */
@@ -141,9 +146,25 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         _draft.value = draft.copy(form = draft.form.copy(appId = appId))
     }
 
-    /** Discards unsaved changes: the form goes back to the saved settings (R2.3). */
-    fun reset() {
-        _draft.value = _record.value?.let(::draftOf)
+    /** Discards the unsaved changes (R2.3), so the form shows the saved settings; null when there are none. */
+    fun discard(): DiscardedChanges? {
+        val saved = _record.value?.let(::draftOf) ?: return null
+        val draft = _draft.value ?: return null
+        _draft.value = saved
+        return if (draft == saved) null else DiscardedChanges(draft, saved)
+    }
+
+    /** Shows every hidden element again (R3.3), unsaved; null when none is hidden. */
+    fun showAllHidden(): DiscardedChanges? {
+        val draft = _draft.value?.takeIf { it.form.hiddenElements.isNotEmpty() } ?: return null
+        val shown = draft.copy(form = draft.form.copy(hiddenElements = emptyList()))
+        _draft.value = shown
+        return DiscardedChanges(draft, shown)
+    }
+
+    /** Undo (R2.3): shows [changes] again, unsaved, and keeps what is newer. */
+    fun bringBack(changes: DiscardedChanges) {
+        _draft.update { now -> now?.let(changes::over) }
     }
 
     /** What Save does with the current changes (R2.3, R11.10). */
@@ -176,9 +197,16 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
     fun saveLive() {
         val record = _record.value ?: return
         val profile = _draft.value?.form?.result()?.profile ?: return
-        val saved = record.copy(profile = profile, updatedAt = System.currentTimeMillis())
+        val changes = LiveChanges.between(record.profile, profile)
+        messages.clearError()
         viewModelScope.launch {
-            container.store.save(saved, emptyMap())
+            val saved = try {
+                container.store.update(appId) { it.copy(profile = changes.applyTo(it.profile), updatedAt = System.currentTimeMillis()) }
+            } catch (_: IOException) {
+                // Full storage, say. The edits stay on the page.
+                messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.edit_not_saved) })
+                return@launch
+            } ?: return@launch
             _record.value = saved
             _draft.value = draftOf(saved)
         }
@@ -192,21 +220,29 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
         val record = _record.value ?: return false
         val draft = _draft.value ?: return false
         val profile = draft.form.result().profile ?: return false
-        val request = BuildRequest(profile, draft.icons, draft.newImages, existing = record)
-        if (_otherKey.value) build.startFix(listOf(request)) else build.start(request)
+        val changes = DiscardedChanges(draft, draftOf(record))
+        // What changed in the app since, before a Try again say, stays.
+        val order = BuildOrder.again(record) { now ->
+            val latest = if (now == record) draft else changes.over(draftOf(now))
+            BuildRequest(latest.form.result().profile ?: profile, latest.icons, latest.newImages, existing = now)
+        }
+        saving = true
+        if (_otherKey.value) build.startFix(listOf(order)) else build.start(order)
         return true
     }
 
     /** Fix (R11.7): uninstalls the app, then builds its saved settings with the current key. */
     fun fix() {
         val record = _record.value ?: return
-        build.startFix(listOf(BuildRequest(record.profile, record.iconOptions, newImages = emptyMap(), existing = record)))
+        saving = false
+        build.startFix(listOf(BuildOrder.again(record)))
     }
 
     /** Builds the stored settings again, e.g. after an uninstall or with a newer template. */
     fun rebuild() {
         val record = _record.value ?: return
-        build.start(BuildRequest(record.profile, record.iconOptions, newImages = emptyMap(), existing = record))
+        saving = false
+        build.start(BuildOrder.again(record))
     }
 
     /**
@@ -216,6 +252,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
      */
     fun uninstall(keep: Boolean, onRemoved: () -> Unit, installer: Installer = container.installers.preferred()) {
         val record = _record.value ?: return
+        messages.clearError()
         viewModelScope.launch {
             val result = try {
                 installer.uninstall(record.packageName)
@@ -233,7 +270,7 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
                     remove(onRemoved)
                 }
                 InstallResult.NeedsUnknownSources, InstallResult.Cancelled -> Unit
-                is InstallResult.Failure -> _message.value = result.message
+                is InstallResult.Failure -> messages.show(AppMessage.error(result.message))
             }
         }
     }
@@ -244,11 +281,6 @@ class EditViewModel(private val container: AppContainer, val appId: String) : Vi
             container.store.delete(appId)
             onRemoved()
         }
-    }
-
-    /** The message was shown; it isn't shown again. */
-    fun messageShown() {
-        _message.value = null
     }
 
     private fun draftOf(record: WebAppRecord) = WebAppDraft(ProfileForm.from(record.profile, container.largeOrPc), record.iconOptions, siteColors = record.siteColors ?: SiteColors())

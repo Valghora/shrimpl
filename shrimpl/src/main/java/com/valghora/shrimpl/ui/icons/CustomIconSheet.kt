@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,9 +26,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,11 +49,27 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.icons.IconException
 import com.valghora.shrimpl.icons.IconImages
+import com.valghora.shrimpl.ui.common.AppMessage
+import com.valghora.shrimpl.ui.common.BUTTON_MARGIN
+import com.valghora.shrimpl.ui.common.ButtonRow
+import com.valghora.shrimpl.ui.common.CenteredPopup
+import com.valghora.shrimpl.ui.common.FadingColumn
+import com.valghora.shrimpl.ui.common.FullSheet
+import com.valghora.shrimpl.ui.common.MessageHost
+import com.valghora.shrimpl.ui.common.MessageState
+import com.valghora.shrimpl.ui.common.PageFocus
+import com.valghora.shrimpl.ui.common.SMALL_POPUP_WIDTH
+import com.valghora.shrimpl.ui.common.Tone
+import com.valghora.shrimpl.ui.common.asHeading
+import com.valghora.shrimpl.ui.common.launch
 import com.valghora.shrimpl.ui.common.rememberFullSheetState
 import com.valghora.shrimpl.ui.common.sheetColor
+import com.valghora.shrimpl.ui.common.showsPopups
 import com.valghora.shrimpl.ui.theme.AppShapes
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -63,23 +79,38 @@ import kotlinx.coroutines.withContext
 /** An installed icon pack that can hand back one icon on request. */
 private data class IconPackApp(val packageName: String, val label: String, val icon: Drawable)
 
+/** What the picker says went wrong, kept while the window is recreated. */
+internal class CustomIconMessages : ViewModel() {
+    val state = MessageState()
+}
+
 /**
  * Where a custom icon can come from (docs/SHRIMPL_SPEC.md R10.1): Photos and Files for a standalone
  * image, and every installed icon pack that answers the launchers' "pick icon" request, which opens
- * the pack's own picker. [onPicked] gets the image bytes, whether the image fills the icon shape,
- * and where it came from.
+ * the pack's own picker. A bottom sheet, or a popup with Cancel where the window shows two panes (R1.1).
+ * [onPicked] gets the image bytes, whether the image fills the icon shape, and where it came from. A source that
+ * fails says so in the sheet or popup itself (R1.7), which would cover the page's messages.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val messages = viewModel { CustomIconMessages() }.state
+    val focus = remember { PageFocus() }
+    val gone = {
+        messages.clearError()
+        onDismiss()
+    }
     val scope = rememberCoroutineScope()
     val sheetState = rememberFullSheetState()
-    // Slides the sheet away before it leaves the composition.
+    val popup = showsPopups()
+    // Slides the sheet away before it leaves the composition; a popup just closes.
     fun close() {
-        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+        if (popup) gone() else scope.launch { sheetState.hide() }.invokeOnCompletion { gone() }
     }
     val packs by produceState(emptyList<IconPackApp>()) { value = withContext(Dispatchers.IO) { iconPacks(context) } }
+
+    fun fail(text: Int) = messages.show(AppMessage(Tone.ERROR) { it.getString(text) })
 
     // Photos and files fill the icon shape; they are cropped to a centered square first.
     fun useImage(uri: Uri?, origin: String) {
@@ -87,7 +118,7 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
         scope.launch {
             val png = withContext(Dispatchers.IO) { readSquare(context, uri) }
             if (png == null) {
-                Toast.makeText(context, R.string.icon_unreadable, Toast.LENGTH_SHORT).show()
+                fail(R.string.icon_unreadable)
             } else {
                 onPicked(png, true, origin)
                 close()
@@ -109,7 +140,7 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
             // Icon packs keep their own shape, so they are not treated as filling it.
             val png = withContext(Dispatchers.IO) { packIcon(context, data, packPackage) }
             if (png == null) {
-                Toast.makeText(context, R.string.icon_unreadable, Toast.LENGTH_SHORT).show()
+                fail(R.string.icon_unreadable)
             } else {
                 onPicked(png, false, from)
                 close()
@@ -117,31 +148,59 @@ fun CustomIconSheet(onPicked: (bytes: ByteArray, maskable: Boolean, origin: Stri
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = sheetColor()) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
-            Text(stringResource(R.string.icon_choose_from), style = MaterialTheme.typography.titleMedium)
-            FlowRow(
-                Modifier.fillMaxWidth().padding(top = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Source(photoOrigin, onClick = {
-                    photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }) {
-                    Icon(painterResource(R.drawable.ic_source_photos), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+    val sources: @Composable (Modifier) -> Unit = { modifier ->
+        FlowRow(
+            modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Source(photoOrigin, onClick = {
+                messages.clearError()
+                photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly), onNoApp = { fail(R.string.no_file_picker) })
+            }) {
+                Icon(painterResource(R.drawable.ic_source_photos), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            Source(fileOrigin, onClick = {
+                messages.clearError()
+                files.launch(arrayOf("image/*"), onNoApp = { fail(R.string.no_file_picker) })
+            }) {
+                Icon(painterResource(R.drawable.ic_source_files), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            packs.forEach { app ->
+                Source(app.label, onClick = {
+                    messages.clearError()
+                    pendingPack = app.packageName
+                    pack.launch(Intent(ACTION_PICK_ICON).setPackage(app.packageName), onNoApp = {
+                        pendingPack = null
+                        fail(R.string.icon_pack_missing)
+                    })
+                }, tinted = false) {
+                    val bitmap = remember(app) { app.icon.toBitmap(144, 144).asImageBitmap() }
+                    Image(bitmap, contentDescription = null, modifier = Modifier.size(SOURCE_SIZE))
                 }
-                Source(fileOrigin, onClick = { files.launch(arrayOf("image/*")) }) {
-                    Icon(painterResource(R.drawable.ic_source_files), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-                packs.forEach { app ->
-                    Source(app.label, onClick = {
-                        pendingPack = app.packageName
-                        pack.launch(Intent(ACTION_PICK_ICON).setPackage(app.packageName))
-                    }, tinted = false) {
-                        val bitmap = remember(app) { app.icon.toBitmap(144, 144).asImageBitmap() }
-                        Image(bitmap, contentDescription = null, modifier = Modifier.size(SOURCE_SIZE))
-                    }
-                }
+            }
+        }
+    }
+    if (popup) {
+        CenteredPopup(
+            title = stringResource(R.string.icon_choose_from),
+            onDismiss = gone,
+            width = SMALL_POPUP_WIDTH,
+            message = { MessageHost(messages, focus, showsShared = false, margin = MESSAGE_MARGIN) },
+            buttons = { TextButton(onClick = gone) { Text(stringResource(R.string.action_cancel)) } },
+        ) { sources(focus.modifier) }
+    } else {
+        FullSheet(gone, sheetState) {
+            // Only the sources scroll, so a message and Cancel stay in sight however many icon packs there are.
+            Text(
+                stringResource(R.string.icon_choose_from),
+                Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp).asHeading(),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            FadingColumn(sheetColor(), Modifier.weight(1f, fill = false), padding = PaddingValues(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN)) { sources(focus.modifier) }
+            MessageHost(messages, focus, showsShared = false, margin = MESSAGE_MARGIN)
+            ButtonRow(Modifier.padding(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN)) {
+                TextButton(onClick = ::close) { Text(stringResource(R.string.action_cancel)) }
             }
         }
     }
@@ -158,7 +217,7 @@ private fun Source(label: String, onClick: () -> Unit, tinted: Boolean = true, i
         }
         Text(
             label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelLarge,
             textAlign = TextAlign.Center,
             maxLines = 2,
             modifier = Modifier.padding(top = 8.dp),
@@ -170,6 +229,9 @@ private fun Source(label: String, onClick: () -> Unit, tinted: Boolean = true, i
 private const val ACTION_PICK_ICON = "org.adw.launcher.icons.ACTION_PICK_ICON"
 
 private val SOURCE_SIZE = 56.dp
+
+/** Around a message between the sources and Cancel. */
+private val MESSAGE_MARGIN = PaddingValues(start = 24.dp, end = 24.dp, bottom = BUTTON_MARGIN)
 
 /** Installed icon packs (R10.2): apps that answer [ACTION_PICK_ICON], with their own icon and name. */
 private fun iconPacks(context: Context): List<IconPackApp> {

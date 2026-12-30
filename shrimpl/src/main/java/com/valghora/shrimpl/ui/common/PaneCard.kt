@@ -17,6 +17,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.ui.theme.AppShapes
 
@@ -35,15 +36,11 @@ fun paneBackground(): Color = MaterialTheme.colorScheme.surfaceContainer
 enum class PaneSide { START, END }
 
 /**
- * Shows [content] as a rounded pane card when [twoPane], else unchanged. The card takes the window
+ * Shows [content] as a rounded pane card when [twoPane], else across the window. The card takes the window
  * insets on its own side, so the screens inside don't pad for them again.
  */
 @Composable
 fun PaneCard(twoPane: Boolean, side: PaneSide, content: @Composable () -> Unit) {
-    if (!twoPane) {
-        content()
-        return
-    }
     val insets = WindowInsets.safeDrawing.only(
         WindowInsetsSides.Vertical + if (side == PaneSide.START) WindowInsetsSides.Start else WindowInsetsSides.End,
     )
@@ -51,15 +48,18 @@ fun PaneCard(twoPane: Boolean, side: PaneSide, content: @Composable () -> Unit) 
         PaneSide.START -> PaddingValues(start = PANE_MARGIN, top = PANE_TOP_MARGIN, bottom = PANE_MARGIN)
         PaneSide.END -> PaddingValues(end = PANE_MARGIN, top = PANE_TOP_MARGIN, bottom = PANE_MARGIN)
     }
-    Surface(color = paneBackground(), modifier = Modifier.fillMaxSize()) {
-        // Pads for this pane's own edges; the inner edge's insets are consumed, not padded twice.
-        Box(Modifier.windowInsetsPadding(insets).consumeWindowInsets(WindowInsets.safeDrawing).padding(margins)) {
+    // Pads for this pane's own edges; the inner edge's insets are consumed, not padded twice.
+    val inCard = Modifier.windowInsetsPadding(insets).consumeWindowInsets(WindowInsets.safeDrawing).padding(margins)
+    // Invariant: one composition with one pane or two. Saved state is found by its place in the composition, so
+    // a branch without the card would lose what a page saved when the window is resized across the two.
+    Surface(color = if (twoPane) paneBackground() else MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+        Box(if (twoPane) inCard else Modifier) {
             Surface(
-                shape = AppShapes.Pane,
+                shape = if (twoPane) AppShapes.Pane else RectangleShape,
                 color = MaterialTheme.colorScheme.surface,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                CompositionLocalProvider(LocalInPane provides true, content = content)
+                CompositionLocalProvider(LocalInPane provides twoPane, content = content)
             }
         }
     }

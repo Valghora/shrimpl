@@ -82,7 +82,7 @@ class WindowSizesTest {
         return try {
             ActivityScenario.launch(ShrimplActivity::class.java).use {
                 // The grid composes tiles as the apps load and the display change settles: measure once every
-                // tile is there and two readings in a row agree (found 2026-11-08: a first reading saw 2 of 4).
+                // tile is there and two readings in a row agree.
                 var last: Triple<Int, Boolean, Float>? = null
                 var stable: Triple<Int, Boolean, Float>? = null
                 awaitUntil("the tiles to settle", 30_000) {
