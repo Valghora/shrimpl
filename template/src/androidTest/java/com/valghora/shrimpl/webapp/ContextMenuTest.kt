@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.runtime.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,8 +41,6 @@ class ContextMenuTest {
             val hide = device.findObject(By.text(context.getString(R.string.site_menu_hide_element)))
             assertTrue("Hide element isn't below the link's actions", hide.visibleBounds.top > copy.visibleBounds.top)
             assertTrue("App options isn't last", options.visibleBounds.top > hide.visibleBounds.top)
-            val row = (48 * context.resources.displayMetrics.density).toInt()
-            assertTrue("no room for a divider above App options", options.visibleBounds.centerY() - hide.visibleBounds.centerY() > row)
             // As wide as its longest item, within Material's 280 dp: not stretched to the screen's edge.
             val maxWidth = (280 * context.resources.displayMetrics.density).toInt()
             assertTrue("the menu is ${options.visibleBounds.width()} px wide", options.visibleBounds.width() <= maxWidth)
@@ -49,6 +48,21 @@ class ContextMenuTest {
             val darkMode = optionRow(context.getString(R.string.site_option_dark_mode))
             assertTrue("App options didn't open", device.wait(Until.hasObject(darkMode), 10_000))
             closeAppOptions(scenario)
+        }
+    }
+
+    /** T5.13: the menu is as the user arranged it. */
+    @Test
+    fun theMenuFollowsTheUsersArrangement() = withProfile(WebApp.profile.copy(menu = MenuLayout(listOf("settings", "open-link", "copy-link"), listOf("hide-element")))) {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            answerPermissionPrompt("^allow$", 5_000)
+            PageDriver(scenario).also { it.loadTestPage(page) }.longPress("#link")
+            assertTrue("the menu didn't open", awaitText(context.getString(R.string.site_menu_copy_link)))
+            val tops = listOf(R.string.site_menu_settings, R.string.site_menu_open_link, R.string.site_menu_copy_link)
+                .map { device.findObject(By.text(context.getString(it))).visibleBounds.top }
+            assertEquals(tops.sorted(), tops)
+            assertFalse("Hide element is there", device.hasObject(By.text(context.getString(R.string.site_menu_hide_element))))
+            device.pressBack()
         }
     }
 

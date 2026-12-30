@@ -2,9 +2,11 @@ package com.valghora.shrimpl.core.records
 
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
+import com.valghora.shrimpl.core.MenuAction
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.HeaderMode
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
 import org.junit.Assert.assertEquals
@@ -37,6 +39,7 @@ class AppOptionsSyncTest {
         pauseWhenScreenOff = false,
         pauseOnPowerSave = true,
         hiddenElements = listOf(HiddenElement("#banner", "Banner")),
+        menu = MenuLayout().without(MenuAction.SAVE_IMAGE),
     )
 
     @Test
@@ -52,6 +55,7 @@ class AppOptionsSyncTest {
         assertFalse(changed.pauseWhenScreenOff)
         assertTrue(changed.pauseOnPowerSave)
         assertEquals(everyChange.hiddenElements, changed.hiddenElements)
+        assertEquals(everyChange.menu, changed.menu)
         assertFalse(LiveSettings.needsRebuild(profile, changed))
     }
 

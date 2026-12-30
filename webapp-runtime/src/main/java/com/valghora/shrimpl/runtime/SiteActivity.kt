@@ -1712,7 +1712,7 @@ abstract class SiteActivity : AppCompatActivity() {
             WebView.HitTestResult.IMAGE_TYPE -> HitType.IMAGE
             else -> HitType.OTHER
         }
-        val actions = controller.contextMenuActions(hit)
+        val actions = controller.contextMenuActions(hit, profile.menu)
         val fromKey = menuFromKey
         if (actions.isEmpty()) {
             awaitPressMenu(x, y, fromKey)
@@ -1747,26 +1747,15 @@ abstract class SiteActivity : AppCompatActivity() {
             .also { webView.postDelayed(it, PRESS_MENU_WAIT_MS) }
     }
 
-    /** Shows the menu with Hide element and App options (T5.5), unless a menu is open already. */
+    /** Shows the menu of what applies anywhere (T5.5), unless a menu is open already. */
     private fun showPlainMenu(x: Float, y: Float, fromKey: Boolean) {
         if (!webViewAlive || webView.textMenuOpen || contextPopup?.isShowing == true || isFinishing) return
-        showMenu(x, y, controller.plainMenuActions()) { action -> performMenuAction(action, HitType.OTHER, null, x, y, fromKey) }
+        showMenu(x, y, controller.plainMenuActions(profile.menu)) { action -> performMenuAction(action, HitType.OTHER, null, x, y, fromKey) }
     }
 
     /** The menu of [actions] at [x], [y] (T5.5). */
     private fun showMenu(x: Float, y: Float, actions: List<MenuAction>, perform: (MenuAction) -> Unit) {
-        // Two items need no divider between them.
-        val divided = actions != controller.plainMenuActions()
-        val items = actions.map { action ->
-            val (icon, label) = when (action) {
-                MenuAction.APP_OPTIONS -> R.drawable.site_ic_menu_app_options to R.string.site_menu_settings
-                MenuAction.COPY_LINK -> R.drawable.site_ic_menu_copy_link to R.string.site_menu_copy_link
-                MenuAction.OPEN_LINK -> R.drawable.site_ic_menu_open_link to R.string.site_menu_open_link
-                MenuAction.SAVE_IMAGE -> R.drawable.site_ic_menu_save_image to R.string.site_menu_save_image
-                MenuAction.HIDE_ELEMENT -> R.drawable.site_ic_menu_hide_element to R.string.site_menu_hide_element
-            }
-            ContextMenuPopup.Item(icon, getString(label), dividerAbove = divided && action == MenuAction.APP_OPTIONS) { perform(action) }
-        }
+        val items = actions.map { action -> ContextMenuPopup.Item(action.icon, getString(action.label)) { perform(action) } }
         contextPopup?.dismiss()
         contextPopup = ContextMenuPopup.show(webView, x, y, items)
     }

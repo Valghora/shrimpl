@@ -10,6 +10,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
+import androidx.annotation.AttrRes
+import androidx.annotation.StringRes
 import androidx.core.view.updatePadding
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.MaterialShapeDrawable
@@ -22,8 +24,8 @@ import com.google.android.material.shape.ShapeAppearanceModel
  * the pointer or finger, for right-click and long press alike, and keeps inside the window.
  */
 object ContextMenuPopup {
-    /** One item: its icon, label and action, with a divider above it when [dividerAbove]. */
-    class Item(val icon: Int, val label: String, val dividerAbove: Boolean = false, val onClick: () -> Unit)
+    /** One item: its icon, label and action. */
+    class Item(val icon: Int, val label: String, val onClick: () -> Unit)
 
     private const val CORNER_DP = 16
     private const val ITEM_CORNER_DP = 12
@@ -36,9 +38,17 @@ object ContextMenuPopup {
 
     /**
      * Shows [items] at [x], [y] in [anchor]'s coordinates and returns the popup, to dismiss later. Focusable,
-     * so arrow keys move between items, Enter selects and Esc or Back closes it.
+     * so arrow keys move between items, Enter selects and Esc or Back closes it. [title] is what a screen reader hears it called, and
+     * [container] its color, a tone over what it opens on.
      */
-    fun show(anchor: View, x: Float, y: Float, items: List<Item>): PopupWindow {
+    fun show(
+        anchor: View,
+        x: Float,
+        y: Float,
+        items: List<Item>,
+        @StringRes title: Int = R.string.site_context_menu_title,
+        @AttrRes container: Int = com.google.android.material.R.attr.colorSurfaceContainer,
+    ): PopupWindow {
         val context = anchor.context
         val density = context.resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
@@ -48,23 +58,14 @@ object ContextMenuPopup {
             orientation = LinearLayout.VERTICAL
             minimumWidth = dp(MIN_WIDTH_DP)
             updatePadding(top = dp(4), bottom = dp(4))
-            accessibilityPaneTitle = context.getString(R.string.site_context_menu_title)
+            accessibilityPaneTitle = context.getString(title)
         }
         items.forEach { item ->
-            if (item.dividerAbove) {
-                val line = View(context).apply {
-                    setBackgroundColor(MaterialColors.getColor(anchor, com.google.android.material.R.attr.colorOutlineVariant))
-                }
-                list.addView(
-                    line,
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply { setMargins(dp(12), dp(4), dp(12), dp(4)) },
-                )
-            }
             list.addView(row(anchor, item, ::dp) { popup.dismiss() })
         }
 
         val shape = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(CORNER_DP).toFloat()).build()).apply {
-            fillColor = ColorStateList.valueOf(MaterialColors.getColor(anchor, com.google.android.material.R.attr.colorSurfaceContainer))
+            fillColor = ColorStateList.valueOf(MaterialColors.getColor(anchor, container))
         }
         popup.apply {
             contentView = list

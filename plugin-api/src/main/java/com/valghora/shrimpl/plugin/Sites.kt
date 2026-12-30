@@ -62,6 +62,12 @@ enum class SiteSetting(val key: String) {
     /** What the user hid: a list of objects with "selector", for CSS, and "label". */
     HIDDEN_ELEMENTS("hidden-elements"),
 
+    /**
+     * The site's context menu as the user arranged it: an object with "shown" and "out", the ids of the items in the menu, in order, and of those
+     * taken out of it. An item in neither is in the menu, right above "settings".
+     */
+    MENU("menu"),
+
     /** The size a window starts with, as an object with "width" and "height" in dp. */
     WINDOW_SIZE("window-size"),
 

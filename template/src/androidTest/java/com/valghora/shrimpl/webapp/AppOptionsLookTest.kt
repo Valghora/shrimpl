@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.webapp
 
+import android.graphics.Point
 import android.graphics.drawable.InsetDrawable
 import android.os.SystemClock
 import android.view.View
@@ -11,11 +12,19 @@ import androidx.core.view.descendants
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.MaterialShapeDrawable
+import com.valghora.shrimpl.core.MenuAction.APP_OPTIONS
+import com.valghora.shrimpl.core.MenuAction.COPY_LINK
+import com.valghora.shrimpl.core.MenuAction.HIDE_ELEMENT
+import com.valghora.shrimpl.core.MenuAction.OPEN_LINK
+import com.valghora.shrimpl.core.MenuAction.SAVE_IMAGE
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.runtime.AppOptions
 import com.valghora.shrimpl.runtime.AppOptionsPanel
@@ -32,8 +41,8 @@ import org.junit.runner.RunWith
 
 /**
  * How App options (docs/TEMPLATE_SPEC.md T5.8) show in windows of several sizes: as a sheet or a dialog, how tall
- * (docs/WINDOW_SIZES.md), how the tiles sit, what stays while they scroll, their colors, and where All settings and Hidden
- * elements lead. The display takes each size at 160 dpi, so its pixels are dp. The test stands in for the app around them, as no
+ * (docs/WINDOW_SIZES.md), how the tiles sit, what stays while they scroll, their colors, and where All settings, Hidden and
+ * Menu (T5.13) lead. The display takes each size at 160 dpi, so its pixels are dp. The test stands in for the app around them, as no
  * Shrimpl built this one.
  */
 @RunWith(AndroidJUnit4::class)
@@ -43,7 +52,9 @@ class AppOptionsLookTest {
     private val device = UiDevice.getInstance(instrumentation)
 
     private val app = object : AppOptions.App {
-        override val profile get() = WebApp.profile
+        /** The context menu as the Menu page has arranged it. */
+        var menu = MenuLayout()
+        override val profile get() = WebApp.profile.copy(menu = menu)
         var opened = 0
         override val offersSiteLayout = true
         override val siteLayout = UaMode.MOBILE
@@ -51,7 +62,9 @@ class AppOptionsLookTest {
         override val pullsToRefresh = true
         override var shrimplInstalled = true
         override fun zoomBy(direction: Int) = Unit
-        override fun change(changes: LiveChanges) = Unit
+        override fun change(changes: LiveChanges) {
+            changes.menu?.let { menu = it }
+        }
         override fun openShrimpl() {
             opened++
         }
@@ -201,7 +214,7 @@ class AppOptionsLookTest {
         assertEquals("Site layout and Pull to refresh aren't beside each other", top(siteLayoutTile), top(pull))
         assertEquals("Dark mode and Ad blocking aren't beside each other", top(dark), top(row(R.string.site_option_ad_blocking)))
         assertTrue("Dark mode isn't under Site layout", top(dark) >= bottom(siteLayoutTile))
-        assertEquals("Hidden elements' width", 411 - 32, row(R.string.site_hidden_elements).width)
+        assertEquals("Hidden and Menu aren't beside each other", top(row(R.string.site_hidden_elements)), top(row(R.string.site_menu)))
         assertEquals("the color of one that is off", color(dark, com.google.android.material.R.attr.colorSurfaceContainerHigh), fill(dark))
         assertEquals("the color of one that is on", color(pull, com.google.android.material.R.attr.colorPrimaryContainer), fill(pull))
         assertNotNull("On isn't said in words", (pull as ViewGroup).descendants.firstOrNull { it is TextView && it.text.toString() == string(R.string.site_option_on) })
@@ -240,14 +253,15 @@ class AppOptionsLookTest {
     }
 
     @Test
-    fun aPhoneOnItsSideHasTheWideTilesInOneRowAndTheHiddenElementsAsLarge() = withProfile(manyHidden) {
+    fun aPhoneOnItsSideHasThreeTilesInARowAndTheHiddenElementsAsLarge() = withProfile(manyHidden) {
         withOptions(915, 412) { _, _ ->
             awaitAtBottom(412)
-            val hidden = row(R.string.site_hidden_elements)
-            assertTrue("Hidden elements isn't in the first row", bottom(hidden) <= top(siteLayoutTile))
-            assertEquals("Zoom has another row", top(hidden) + hidden.height / 2, awaitText(R.string.site_option_zoom).run { top(this) + height / 2 })
+            assertFalse("something is cut off", canScroll())
+            assertEquals("Site layout and Dark mode aren't in one row", top(siteLayoutTile), top(row(R.string.site_option_dark_mode)))
+            assertEquals("Ad blocking and Menu aren't in one row", top(row(R.string.site_option_ad_blocking)), top(row(R.string.site_menu)))
             val (options, list) = sizes()
-            assertEquals(options, list)
+            assertEquals("the width", options.first, list.first)
+            assertEquals("the list isn't as tall as the window has room for", topInset(), top(content()))
         }
     }
 
@@ -272,22 +286,51 @@ class AppOptionsLookTest {
 
     private val manyHidden get() = WebApp.profile.copy(hiddenElements = List(20) { HiddenElement("#e$it", "Element $it") })
 
+    private fun openHidden() {
+        click(row(R.string.site_hidden_elements))
+        awaitUntil("the list", 10_000) { textView(R.string.site_app_options) == null }
+        awaitText(R.string.site_hidden_elements)
+        instrumentation.waitForIdleSync()
+        awaitStill()
+    }
+
+    /** How far the status bar reaches down. */
+    private fun topInset(): Int {
+        val content = content()
+        var bar = 0
+        instrumentation.runOnMainSync { bar = content.rootWindowInsets.getInsets(WindowInsets.Type.systemBars()).top }
+        return bar
+    }
+
     /** The size of App options, then of the hidden elements in their place (T5.11). */
     private fun sizes(): List<Pair<Int, Int>> {
         val options = content().width to content().height
-        val title = top(awaitText(R.string.site_app_options))
-        click(row(R.string.site_hidden_elements))
-        awaitText(R.string.site_hidden_elements)
-        awaitUntil("the list", 10_000) { textView(R.string.site_app_options) == null }
-        instrumentation.waitForIdleSync()
-        awaitStill()
-        assertEquals("the title moved", title, top(awaitText(R.string.site_hidden_elements)))
+        openHidden()
         return listOf(options, content().width to content().height)
     }
 
     @Test
-    fun aLongListOfHiddenElementsIsAsLargeAsAppOptions() = withProfile(manyHidden) {
-        withOptions(411, 891) { _, _ ->
+    fun theHiddenElementsAreAsTallAsTheListUpToTheTop() {
+        withProfile(manyHidden) {
+            withOptions(411, 891) { _, _ ->
+                openHidden()
+                assertEquals("where the sheet stops", topInset() + 24, top(content()))
+                assertTrue("the list doesn't scroll", canScroll())
+                awaitAtBottom(891)
+            }
+        }
+        withProfile(WebApp.profile.copy(hiddenElements = List(1) { HiddenElement("#e$it", "Element $it") })) {
+            withOptions(411, 891) { _, _ ->
+                val (options, list) = sizes()
+                assertEquals("a short one isn't as large as App options", options, list)
+            }
+        }
+    }
+
+    /** T5.8: in a dialog a long list scrolls instead. */
+    @Test
+    fun aDialogWithALongListIsAsLargeAsAppOptions() = withProfile(manyHidden) {
+        withOptions(1280, 1000) { _, _ ->
             val (options, list) = sizes()
             assertEquals(options, list)
             assertTrue("the list doesn't scroll", canScroll())
@@ -307,9 +350,7 @@ class AppOptionsLookTest {
     fun theSheetCanBeDraggedTallerAndBack() = withProfile(manyHidden) {
         withOptions(411, 891) { _, _ ->
             val opened = top(content())
-            var bar = 0
-            val content = content()
-            instrumentation.runOnMainSync { bar = content.rootWindowInsets.getInsets(WindowInsets.Type.systemBars()).top }
+            val bar = topInset()
             dragTo(0)
             assertEquals("where it stops", bar + 24, top(content()))
             awaitAtBottom(891)
@@ -319,13 +360,84 @@ class AppOptionsLookTest {
             assertEquals("the list isn't as tall", bar + 24, top(content()))
             scrollToEnd()
             assertTrue("the last element is cut off", bottom(requireNotNull(find { it is TextView && it.text.toString() == "Element 19" })) <= 891)
-            val scroll = scroll()
-            instrumentation.runOnMainSync { scroll.scrollTo(0, 0) }
+        }
+        withOptions(411, 891) { _, _ ->
+            val opened = top(content())
+            dragTo(0)
             dragTo(opened)
             assertEquals("the height it opened with", opened, top(content()))
             awaitAtBottom(891)
             assertEquals("dragging it back closed it", 0, closed)
         }
+    }
+
+    /** What the button of the Menu page's item, or its handle, is heard as. */
+    private fun named(label: Int, item: Int) = requireNotNull(find { it.contentDescription?.toString() == context.getString(label, string(item)) }) { "no ${context.getString(label, string(item))}" }
+
+    private fun openMenuPage() {
+        click(row(R.string.site_menu))
+        awaitText(R.string.site_menu_shown)
+        instrumentation.waitForIdleSync()
+        awaitStill()
+    }
+
+    /** Drags [item] by its handle to the middle of [to]. */
+    private fun dragItem(item: Int, to: Int) {
+        val handle = named(R.string.site_menu_move_named, item)
+        device.swipe(start(handle) + handle.width / 2, top(handle) + handle.height / 2, start(handle) + handle.width / 2, to, 60)
+        awaitStill()
+    }
+
+    /** T5.13: every way to arrange the menu, on a sheet that is as tall as they need. */
+    @Test
+    fun theMenusItemsAreDraggedMovedTakenOutAndPutBack() = withOptions(411, 891) { _, _ ->
+        val options = content().height
+        openMenuPage()
+        assertTrue("the sheet didn't grow", content().height > options)
+        assertFalse("something is cut off", canScroll())
+        val height = content().height
+        assertFalse("Reset is on with nothing to reset", awaitText(R.string.site_action_reset).isEnabled)
+
+        dragItem(R.string.site_menu_hide_element, top(textView(R.string.site_menu_copy_link)!!))
+        assertEquals(listOf(HIDE_ELEMENT, COPY_LINK, OPEN_LINK, SAVE_IMAGE, APP_OPTIONS), app.menu.items)
+        dragItem(R.string.site_menu_save_image, bottom(content()) - 8)
+        assertEquals(listOf(SAVE_IMAGE), app.menu.others)
+        assertNull("it still says that everything is there", textView(R.string.site_menu_out_empty))
+        dragItem(R.string.site_menu_settings, bottom(content()) - 8)
+        assertEquals("Settings left the menu", listOf(HIDE_ELEMENT, COPY_LINK, OPEN_LINK, APP_OPTIONS), app.menu.items)
+        assertEquals("the sheet moved", height, content().height)
+
+        click(named(R.string.site_menu_remove_named, R.string.site_menu_copy_link))
+        awaitStill()
+        assertEquals(listOf(SAVE_IMAGE, COPY_LINK), app.menu.others)
+        click(named(R.string.site_menu_add_named, R.string.site_menu_save_image))
+        awaitStill()
+        assertEquals(listOf(HIDE_ELEMENT, OPEN_LINK, SAVE_IMAGE, APP_OPTIONS), app.menu.items)
+        click(named(R.string.site_menu_move_named, R.string.site_menu_settings))
+        val up = requireNotNull(device.wait(Until.findObject(By.text(string(R.string.site_menu_move_up))), 5_000)) { "no Move up" }
+        assertFalse("Settings can move down", device.hasObject(By.text(string(R.string.site_menu_move_down))))
+        up.click()
+        awaitUntil("Settings to move up", 5_000) { app.menu.items == listOf(HIDE_ELEMENT, OPEN_LINK, APP_OPTIONS, SAVE_IMAGE) }
+
+        awaitUntil("the page alone", 5_000) { textView(R.string.site_action_reset) != null }
+        click(awaitText(R.string.site_action_reset))
+        awaitText(R.string.site_menu_out_empty)
+        assertEquals(MenuLayout(), app.menu)
+    }
+
+    /** T5.13: in a dialog, where the page scrolls, a drag to its end scrolls it. */
+    @Test
+    fun aDragScrollsTheDialog() = withOptions(1280, 500) { _, _ ->
+        openMenuPage()
+        assertTrue("there is room for all", canScroll())
+        val handle = named(R.string.site_menu_move_named, R.string.site_menu_copy_link)
+        val x = start(handle) + handle.width / 2
+        val end = bottom(scroll()) - 4
+        // Held at the end for a while, as the page scrolls under it.
+        device.swipe(arrayOf(Point(x, top(handle) + handle.height / 2), Point(x, end), Point(x, end - 1), Point(x, end), Point(x, end - 1)), 60)
+        awaitStill()
+        assertTrue("the page didn't scroll", scroll().scrollY > 0)
+        assertEquals(listOf(COPY_LINK), app.menu.others)
     }
 
     /** T3.1: App options opened before the device turns dark are dark then. */

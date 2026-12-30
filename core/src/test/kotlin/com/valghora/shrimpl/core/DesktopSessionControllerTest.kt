@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.core
 
 import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.records.LiveChanges
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -276,16 +277,28 @@ class DesktopSessionControllerTest {
     @Test
     fun mapsHitTypesToMenuActions() {
         val c = controller()
+        val asItComes = MenuLayout()
         val options = MenuAction.APP_OPTIONS
         val hide = MenuAction.HIDE_ELEMENT
-        assertEquals(listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, hide, options), c.contextMenuActions(HitType.ANCHOR))
+        assertEquals(listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, hide, options), c.contextMenuActions(HitType.ANCHOR, asItComes))
         assertEquals(
             listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE, hide, options),
-            c.contextMenuActions(HitType.IMAGE_ANCHOR),
+            c.contextMenuActions(HitType.IMAGE_ANCHOR, asItComes),
         )
-        assertEquals(listOf(MenuAction.SAVE_IMAGE, hide, options), c.contextMenuActions(HitType.IMAGE))
-        assertTrue("no menu, so the page has the press", c.contextMenuActions(HitType.OTHER).isEmpty())
-        assertEquals(listOf(hide, options), c.plainMenuActions())
+        assertEquals(listOf(MenuAction.SAVE_IMAGE, hide, options), c.contextMenuActions(HitType.IMAGE, asItComes))
+        assertTrue("no menu, so the page has the press", c.contextMenuActions(HitType.OTHER, asItComes).isEmpty())
+        assertEquals(listOf(hide, options), c.plainMenuActions(asItComes))
+    }
+
+    /** T5.13: every menu has the user's order and none of what was taken out, and Settings is always there. */
+    @Test
+    fun theMenusFollowTheUsersArrangement() {
+        val c = controller()
+        val settings = MenuAction.APP_OPTIONS
+        val arranged = MenuLayout(listOf("settings", "open-link", "copy-link"), listOf("hide-element", "save-image"))
+        assertEquals(listOf(settings, MenuAction.OPEN_LINK, MenuAction.COPY_LINK), c.contextMenuActions(HitType.IMAGE_ANCHOR, arranged))
+        assertEquals(listOf(settings), c.contextMenuActions(HitType.IMAGE, arranged))
+        assertEquals(listOf(settings), c.plainMenuActions(arranged))
     }
 
     // ----- The app's settings (T5.8) -----

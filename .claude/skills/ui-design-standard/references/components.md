@@ -289,6 +289,21 @@ A dialog's question: the title asks it with the thing's name, however long, and 
 what isn't, a checkbox may offer one choice (the row 48 tall and 8 under the text, 12 between box and words, the whole row selects it), then
 Cancel and the verb. The verb is a plain text button, not red.
 
+## Lists the user puts in order
+
+All rows here are **Derived**, from the first such list.
+
+- **A handle at the row's start** (six dots, 24, `onSurfaceVariant`, a target of 48) drags the row. The rest of the row scrolls, so nothing is
+  moved by accident.
+- **While it is dragged** the row is `surfaceContainerHighest`, lifted by 4 and with an item's outer corners all around; a dashed outline of 1 in
+  `outline` shows the place it would take, and the others slide out of its way with the usual spring (200 ms in Android Views). Near an edge the page scrolls along.
+- **Selecting the handle opens a menu** with Move up and Move down, each only where the row can go. A drag is never the only way. A screen
+  reader hears the row's place ("2 of 5").
+- **What can be left out** is in a second group under the first. An X takes a row out and a plus puts it back; dragging does both. What has to
+  stay says so in the X's place.
+- **Rows are 56 tall** and hold a name and an icon alone, so that both groups are in sight.
+- **Reset** is a text button at the end of the title, off while nothing is changed. It doesn't ask.
+
 ## Menus
 
 | What | Value | Label |
@@ -297,7 +312,7 @@ Cancel and the verb. The verb is a plain text button, not red.
 | Items | 48 tall, Label Large in `onSurface`, 18 from the menu's sides. Highlight with corners of 12, 6 in from the sides | Fixed |
 | Width | as the longest item, 112 to 280 | Default |
 | Order | what the thing needs now first, then open, change, anything else (rebuild, share), and what removes it last | Fixed |
-| Divider | only in a menu over content, above what belongs to the app and not to the thing under the pointer (Settings), and only from three items on. `outlineVariant`, 1 | Default |
+| Divider | only in a menu over content, above what belongs to the app and not to the thing under the pointer (Settings), and only from three items on. None in a menu whose order the user sets. `outlineVariant`, 1 | Default |
 | Place | under its button, on the side where Material finds room. At the pointer or finger for a right-click or long-press | Fixed |
 
 An action that can't be used now isn't in the menu. On the thing's own page neither is the one that opens that page. **Default.**

@@ -2,16 +2,18 @@ package com.valghora.shrimpl.core.records
 
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.DarkMode
+import com.valghora.shrimpl.core.MenuAction
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.HeaderMode
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.profile.WindowSize
+import java.lang.reflect.Modifier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
-import java.lang.reflect.Modifier
 
 /**
  * Every setting a web app or a restore can change (R11.9 to R11.12) goes through several lists of
@@ -39,6 +41,7 @@ class EverySettingTest {
         "pauseWhenScreenOff" to { it.copy(pauseWhenScreenOff = false) },
         "pauseOnPowerSave" to { it.copy(pauseOnPowerSave = true) },
         "hiddenElements" to { it.copy(hiddenElements = listOf(HiddenElement("#banner", "Banner"))) },
+        "menu" to { it.copy(menu = MenuLayout().without(MenuAction.SAVE_IMAGE)) },
     )
 
     /** The settings in the APK, which need a rebuild, each changed by itself. */

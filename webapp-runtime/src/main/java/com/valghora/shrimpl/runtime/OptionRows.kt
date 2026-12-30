@@ -30,7 +30,7 @@ object OptionRows {
     private const val TEXT_GAP_DP = 24
 
     /** The edit page's item shape: 20 dp outer corners, 4 dp inner ones, 3 dp between items. */
-    private const val OUTER_RADIUS_DP = 20
+    const val OUTER_RADIUS_DP = 20
     private const val INNER_RADIUS_DP = 4
     private const val ITEM_GAP_DP = 3
 
@@ -41,19 +41,18 @@ object OptionRows {
     /** What a sheet or dialog holds; [refresh] shows it as it is now. */
     class Group(val view: View, val refresh: () -> Unit)
 
-    /** Rounds [group]'s items as one group, with the gap between them. */
-    private fun shapeItems(group: ViewGroup) {
-        val items = group.children.toList()
+    /** Rounds [items] as one group, with the gap between them. */
+    fun shapeItems(items: List<View>) {
         items.forEachIndexed { index, item ->
-            item.background = itemShape(group.context, first = index == 0, last = index == items.lastIndex)
+            item.background = itemShape(item.context, first = index == 0, last = index == items.lastIndex)
             // The item's ripple stays inside its rounded shape.
             item.clipToOutline = true
-            (item.layoutParams as ViewGroup.MarginLayoutParams).topMargin = if (index > 0) dp(group.context, ITEM_GAP_DP) else 0
+            (item.layoutParams as ViewGroup.MarginLayoutParams).topMargin = if (index > 0) dp(item.context, ITEM_GAP_DP) else 0
         }
     }
 
     /** An item's background: [first] and [last] round its outer corners, as the edit page's groups do. */
-    private fun itemShape(context: Context, first: Boolean, last: Boolean): MaterialShapeDrawable {
+    fun itemShape(context: Context, first: Boolean, last: Boolean, @AttrRes container: Int = ITEM_COLOR): MaterialShapeDrawable {
         val outer = dp(context, OUTER_RADIUS_DP).toFloat()
         val inner = dp(context, INNER_RADIUS_DP).toFloat()
         val top = if (first) outer else inner
@@ -63,7 +62,7 @@ object OptionRows {
             .setBottomLeftCornerSize(bottom).setBottomRightCornerSize(bottom)
             .build()
         return MaterialShapeDrawable(shape).apply {
-            fillColor = ColorStateList.valueOf(color(context, ITEM_COLOR))
+            fillColor = ColorStateList.valueOf(color(context, container))
         }
     }
 
@@ -129,7 +128,7 @@ object OptionRows {
         private fun fill() {
             rows.removeAllViews()
             shown.forEach { element -> rows.addView(hiddenRow(context, element) { showAgain(it, element) }) }
-            shapeItems(rows)
+            shapeItems(rows.children.toList())
             empty.isVisible = shown.isEmpty()
         }
 
@@ -138,7 +137,7 @@ object OptionRows {
             val focused = row.hasFocus()
             shown = shown - element
             rows.removeView(row)
-            shapeItems(rows)
+            shapeItems(rows.children.toList())
             if (focused) rows.getChildAt(minOf(index, rows.childCount - 1))?.requestFocus()
             empty.isVisible = shown.isEmpty()
             showAgain(element)

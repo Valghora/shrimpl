@@ -608,8 +608,10 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
       Show all again, which closes the dialog and says "Every hidden element shows again" with Undo
       (R1.7), and Done. With nothing hidden it says how to hide something in the app. Elements are
       hidden only in the app; the page shows them again, and like any change, that waits for Save.
-    - **Menu:** no settings yet. The edit page's category says so ("There are no settings here yet"), and the
-      configuration page leaves it out. The context menu is always Shrimpl's (T5.5) and has no setting.
+    - **Menu:** the items of the app's context menu in two groups, "In the menu" with Reset at its end and "Not in the menu",
+      arranged as on the Menu page in the app (T5.13): dragged by a handle, taken out with an X, put back with a plus, or moved with
+      the menu that the handle opens. As with any setting a change waits for Save (R2.3), and an installed app takes it without a rebuild (R11.10).
+      With a plugin that doesn't follow the setting it is one greyed item, "Context menu", with the reason.
     - **Permissions:** Microphone ("Lets the site ask to use the microphone"), Camera, Notifications and
       Location, off by default, described as in the app's own settings (T5.8); one that discovery turned
       on shows the line naming where that came from instead.
@@ -1052,7 +1054,8 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   shows them: Site layout sets the user agent to Desktop or Mobile, and Dark mode, Pull to refresh and Ad blocking set
   theirs, as does Hide app banners from an app that still has it in App options. Hide element and the
   app's Hidden elements (T5.10, T5.11) send the whole list of hidden elements at once, which
-  replaces the record's; only entries the app could have made are kept (the checks of T5.10). A web
+  replaces the record's; only entries the app could have made are kept (the checks of T5.10). The Menu page (T5.13) sends the
+  whole arrangement, which is taken only if it is one the page could have made. A web
   app sends them to Shrimpl's exported App options provider. It saves a change only for the caller
   itself: a package of one of its records, signed with the key that record names. An edit page that
   is open takes the new settings at once; with edits of its own, it takes only what the app changed.
@@ -1060,7 +1063,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   with full storage, lasts until the app next asks for its settings (R11.10).
 - R11.10 Live settings: the settings of Page, Blocking and Power that need no rebuild (Site layout,
   Pull to refresh, Ad blocking, Hide app banners, Pause when the screen is off, Pause in battery
-  saver), Header color, Custom header color, Hidden elements and Dark mode reach an installed app
+  saver), Header color, Custom header color, Hidden elements, the arrangement of the context menu (T5.13) and Dark mode reach an installed app
   without a rebuild; Pull to refresh is left out of the answer while the record has no choice, so
   the app follows the input connected (T5.12); Stay connected, which changes the manifest (R7.3),
   needs one. Older apps require some values in the answer: the old Run in background, sent as off

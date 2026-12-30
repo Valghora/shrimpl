@@ -5,6 +5,7 @@ import android.hardware.input.InputManager
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.WindowInsets
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -33,6 +34,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.isFocused
@@ -43,8 +45,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.core.MenuAction
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.WindowSize
+import com.valghora.shrimpl.runtime.label
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.openCategory
 import com.valghora.shrimpl.ui.TestApps.string
@@ -62,6 +66,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import com.valghora.shrimpl.runtime.R.string as MenuText
 
 /**
  * R2.3: changes on an app's settings page wait for Save. They survive the window being recreated
@@ -294,7 +299,7 @@ class EditChangesTest {
         openSquoosh()
         val categories = listOf(
             R.string.section_general to R.string.field_name, R.string.section_page to R.string.field_user_agent,
-            R.string.section_blocking to R.string.field_ad_blocking, R.string.section_menu to R.string.section_empty,
+            R.string.section_blocking to R.string.field_ad_blocking, R.string.section_menu to MenuText.site_menu_shown,
             R.string.section_permissions to R.string.field_camera, R.string.section_power to R.string.field_stay_connected,
             R.string.section_window to R.string.field_multi_window,
         )
@@ -605,6 +610,48 @@ class EditChangesTest {
         compose.onNode(hasClickAction() and hasText(string(R.string.action_done))).performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists(TestApps.app.resources.getQuantityString(R.plurals.hidden_elements_count, 1, 1)) }
         assertTrue("the change waits for Save", saveShown)
+    }
+
+    /** The arrangement that Save would store, by what each item's handle or button is heard as. */
+    private fun menuItem(label: Int, item: MenuAction) = compose.onNode(hasClickAction() and hasContentDescription(TestApps.app.getString(label, string(item.label))))
+
+    /** The items from the top, whichever group they are in. */
+    private fun menuOrder() = MenuAction.entries.sortedBy { compose.onNodeWithText(string(it.label)).getUnclippedBoundsInRoot().top }
+
+    /** R3.3, T5.13: the menu's items are dragged, moved, taken out and put back; Reset undoes it all, and each waits for Save. */
+    @Test
+    fun theAppsMenuCanBeArranged() {
+        openSquoosh(R.string.section_menu)
+        val asItComes = MenuAction.entries.toList()
+        assertEquals(asItComes, menuOrder())
+        menuItem(MenuText.site_menu_move_named, MenuAction.HIDE_ELEMENT).performTouchInput {
+            down(center)
+            repeat(20) { moveBy(Offset(0f, -10.dp.toPx())) }
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(listOf(MenuAction.HIDE_ELEMENT) + (asItComes - MenuAction.HIDE_ELEMENT), menuOrder())
+        assertTrue("the change waits for Save", saveShown)
+        // Over the other title: Settings stays, Copy link leaves.
+        listOf(MenuAction.APP_OPTIONS, MenuAction.COPY_LINK).forEach { item ->
+            menuItem(MenuText.site_menu_move_named, item).performTouchInput {
+                down(center)
+                repeat(40) { moveBy(Offset(0f, 10.dp.toPx())) }
+                up()
+            }
+        }
+        compose.waitForIdle()
+        assertTrue("Settings can leave", shown(hasText(string(MenuText.site_menu_always))))
+        menuItem(MenuText.site_menu_add_named, MenuAction.COPY_LINK).performClick()
+        menuItem(MenuText.site_menu_remove_named, MenuAction.SAVE_IMAGE).performClick()
+        menuItem(MenuText.site_menu_move_named, MenuAction.COPY_LINK).performClick()
+        compose.onNode(button(MenuText.site_menu_move_up)).performClick()
+        val inOrder = listOf(MenuAction.HIDE_ELEMENT, MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.APP_OPTIONS, MenuAction.SAVE_IMAGE)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == inOrder }
+        compose.onNode(button(MenuText.site_action_reset)).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == asItComes }
+        assertTrue(exists(string(MenuText.site_menu_out_empty)))
+        assertFalse("something is left to save", saveShown)
     }
 
     /**

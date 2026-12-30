@@ -7,6 +7,7 @@
 - Create web apps that open in their own window without installing an app.
 - Change an app between a native app and a web app at the top of its General settings. <!-- standard -->
 - Reopen web apps that a crash or an update closed.
+- Arrange your apps' right-click and long-press menu, and take out what you don't use, with Menu in the app's settings. Update your apps to get this. <!-- standard -->
 - Open all of an app's settings in Shrimpl with All settings in the app. Update your apps to get this. <!-- standard -->
 - Restoring a backup also adds the apps this device doesn't have, with their icons.
 - Migrate apps that a different Shrimpl version on this device created. <!-- standard -->
@@ -31,7 +32,8 @@
 - Quick Settings in your apps are tiles that show each setting at a glance. Update your apps to get this. <!-- standard -->
 - Site layout and Ad blocking in Quick Settings change to their next value each time you select them. Update your apps to get this. <!-- standard -->
 - Quick Settings in your apps are only as tall as they need to be, so the page stays in view. Update your apps to get this. <!-- standard -->
-- Quick Settings and Hidden elements in your apps can be dragged taller. Update your apps to get this. <!-- standard -->
+- Quick Settings in your apps can be dragged taller. Update your apps to get this. <!-- standard -->
+- Hidden elements in your apps are now under Hidden, and open as tall as their list. Update your apps to get this. <!-- standard -->
 - Hide app banners is now only in Shrimpl, on the app's edit page. Update your apps to get this. <!-- standard -->
 - Settings that turn on or off grow and shrink smoothly.
 - Bottom sheets stop a little below the status bar or title bar, so the page stays in sight.

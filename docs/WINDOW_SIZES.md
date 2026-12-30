@@ -91,8 +91,9 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
 | Sheet | at most 640 wide, as tall as its tiles | the owner's choice: every setting in sight without scrolling; about half of a phone 891 tall | `AppOptionsPanel.fit` |
 | Sheet, dragged taller | up to 24 below the status bar or title bar; in a window shorter than 480 right below it | the owner's choice; the same gap as over Shrimpl's own sheets | `SHEET_TOP_GAP_DP`, `TallSheet` |
 | Dialog | 560 wide, or 24 from the window's sides; as tall as its tiles, up to 24 from the window's top and bottom | Material's widest dialog; two tiles beside each other need no more | `DIALOG_WIDTH_DP`, `DIALOG_MARGIN_DP` |
-| Either in a window shorter than 480 | the two wide tiles in one row | one row less, so nothing has to scroll on a phone on its side | `Grid` in `OptionTiles.kt` |
-| Hidden elements | as large as App options in the same window, measured | the owner's choice: one size, so nothing moves as one takes the other's place; a longer list scrolls | `AppOptionsPanel.optionsHeight` |
+| Either in a window shorter than 480 | the tiles under Zoom three to a row | one row less, so nothing has to scroll on a phone on its side | `Grid` in `OptionTiles.kt` |
+| Hidden and Menu, as a sheet | as tall as their contents, at least as App options in the same window, at most up to where a sheet can be dragged; not shorter while open | the owner's choice: as much of a long list in sight as the window has room for; a short one moves nothing | `Content.keepFrom` in `AppOptionsPanel.kt` |
+| Hidden and Menu, as a dialog | as large as App options in the same window, measured; longer contents scroll | the owner's choice: one size, so nothing moves as one takes the other's place | `AppOptionsPanel.optionsHeight` |
 | Tiles | two to a row, 8 apart, at least 72 tall; one to a row once text over 1.3 times its usual size no longer fits on a line | six settings in sight without scrolling on a phone; 72 is what every setting has | `GAP_DP`, `HEIGHT_DP`, `LARGE_TEXT` in `OptionTiles.kt` |
 | Its title, and Done in the dialog | always in sight: the tiles scroll and fade out at their end | the design standard's, for contents over buttons | `AppOptionsPanel.Content`, `FadingScroll` |
 
@@ -116,4 +117,4 @@ A separating hinge splits Shrimpl's panes whatever the width, and popups go with
   Changelog, the icon chosen, and where a build waits for the user.
 - A page beside the list keeps its place when the window goes to one pane and back: the category on screen,
   a search, how far it was scrolled and an open dialog.
-- App options turns from a sheet into a dialog or back, and keeps what was scrolled to. So does the list of hidden elements.
+- App options turns from a sheet into a dialog or back, and keeps what was scrolled to. So do Hidden and Menu.

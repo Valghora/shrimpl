@@ -12,6 +12,7 @@ import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.profile.HeaderMode
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.records.AppOptionsSync
 import com.valghora.shrimpl.ui.TestApps
 import java.security.MessageDigest
@@ -88,6 +89,7 @@ class AppOptionsProviderTest {
     /** R11.9, R11.10: what the app changed is saved, and its settings then come back with it. */
     @Test
     fun anAppsLiveChangesAreSavedAndAnswered() = asExample {
+        val menu = MenuLayout(listOf("settings", "copy-link"), listOf("hide-element"))
         val changes = Bundle().apply {
             putBoolean(AppOptionsSync.KEY_DESKTOP_SITE, true)
             // An app built before the setting was Shrimpl's alone.
@@ -96,13 +98,15 @@ class AppOptionsProviderTest {
             putString(AppOptionsSync.KEY_HEADER_MODE, HeaderMode.CUSTOM.name)
             putBoolean(AppOptionsSync.KEY_PAUSE_POWER_SAVE, true)
             putString(AppOptionsSync.KEY_DARK_MODE, "no such mode")
+            putString(AppOptionsSync.KEY_MENU, menu.encode())
         }
         assertEquals(true, provider.call(AppOptionsSync.METHOD, null, changes)?.getBoolean(AppOptionsSync.KEY_SAVED))
         val saved = requireNotNull(TestApps.app.container.store.get(TestApps.example.appId)).profile
-        assertEquals(TestApps.example.profile.copy(hideAppBanners = true, userAgentMode = UaMode.DESKTOP), saved)
+        assertEquals(TestApps.example.profile.copy(hideAppBanners = true, userAgentMode = UaMode.DESKTOP, menu = menu), saved)
         val answer = requireNotNull(provider.call(AppOptionsSync.METHOD_SETTINGS, null, null))
         assertEquals(saved.headerMode.name, answer.getString(AppOptionsSync.KEY_HEADER_MODE))
         assertEquals(saved.headerColor, answer.getString(AppOptionsSync.KEY_HEADER_COLOR))
+        assertEquals(menu.encode(), answer.getString(AppOptionsSync.KEY_MENU))
         assertEquals("an app from when the menu was a setting would take no answer", true, answer.getBoolean(AppOptionsSync.KEY_LINK_MENU))
     }
 

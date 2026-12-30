@@ -129,7 +129,8 @@
     <string name="section_page">Page</string>
     <string name="section_blocking">Blocking</string>
     <string name="section_menu">Menu</string>
-    <string name="section_empty">There are no settings here yet</string>
+    <!-- What a list of settings calls the arrangement of the app's menu. -->
+    <string name="field_context_menu">Context menu</string>
     <string name="settings_search_empty">No settings found</string>
     <string name="section_icon">Icon</string>
     <string name="section_identity">Identity</string>

@@ -29,6 +29,7 @@ import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.DiscardedChanges
 import com.valghora.shrimpl.core.records.SiteColors
 import com.valghora.shrimpl.core.records.WebAppDraft
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.WebAppRecord
@@ -463,6 +464,7 @@ private fun Profile.used(): List<AppOption> = listOf(
     AppOption.AD_BLOCKING to (adBlocking != AdBlocking.OFF),
     AppOption.APP_BANNERS to hideAppBanners,
     AppOption.HIDDEN_ELEMENTS to hiddenElements.isNotEmpty(),
+    AppOption.CONTEXT_MENU to (menu != MenuLayout()),
     AppOption.MULTI_WINDOW to enableMultiWindow,
     AppOption.MIN_WINDOW to (minWindowDp != Profile.DEFAULT_MIN_WINDOW),
 ).filter { it.second }.map { it.first }

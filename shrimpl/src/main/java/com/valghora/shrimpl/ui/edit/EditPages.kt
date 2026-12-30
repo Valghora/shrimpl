@@ -61,7 +61,6 @@ import com.valghora.shrimpl.ui.form.Notes
 import com.valghora.shrimpl.ui.form.findSettings
 import com.valghora.shrimpl.ui.form.icon
 import com.valghora.shrimpl.ui.form.itemsTitle
-import com.valghora.shrimpl.ui.form.settings
 import com.valghora.shrimpl.ui.form.title
 import com.valghora.shrimpl.ui.theme.AppShapes
 
@@ -152,7 +151,6 @@ internal fun CategoryPage(
             settings.OpensAsCards()
         }
         CategorySettings(group, settings, group.itemsTitle)
-        if (group.settings.isEmpty()) Line(R.string.section_empty)
     }
 }
 

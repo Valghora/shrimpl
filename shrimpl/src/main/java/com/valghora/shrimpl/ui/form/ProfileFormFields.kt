@@ -51,6 +51,7 @@ import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.NoticeCard
 import com.valghora.shrimpl.ui.common.rememberNoticePresence
 import com.valghora.shrimpl.ui.common.NoticeSetSaver
+import com.valghora.shrimpl.ui.common.SectionTitle
 import com.valghora.shrimpl.ui.common.SettingDialog
 import com.valghora.shrimpl.ui.common.SettingsGroup
 import com.valghora.shrimpl.ui.common.SettingsItem
@@ -142,17 +143,22 @@ internal fun rememberAppSettings(
 
 /**
  * [group]'s [options], in order (R3.3): one group of items, under [title] if they have one, then the
- * icon's options as a section of their own. Nothing for a category without settings. Those the app can't have the way it opens
+ * menu's arrangement and the icon's options as sections of their own. Nothing for a category without settings. Those the app can't have the way it opens
  * are greyed out, or left out where no other way has them either.
  */
 @Composable
 internal fun CategorySettings(group: AppOptionGroup, settings: AppSettings, title: Int?, options: List<AppOption> = group.settings) {
-    val items = options.filter { it != AppOption.ICON && settings.opensAs.shows(it) }
+    val arranges = AppOption.CONTEXT_MENU in options && settings.opensAs.supports(AppOption.CONTEXT_MENU)
+    val items = options.filter { it != AppOption.ICON && !(it == AppOption.CONTEXT_MENU && arranges) && settings.opensAs.shows(it) }
     val rows: @Composable () -> Unit = { items.forEach { option -> key(option) { Setting(option, settings) } } }
     when {
         items.isEmpty() -> Unit
         title != null -> SettingsSection(stringResource(title), group.icon, content = rows)
         else -> SettingsGroup(Modifier.padding(top = 8.dp), rows)
+    }
+    if (arranges) {
+        if (title != null) SectionTitle(stringResource(title), group.icon)
+        MenuArrangement(settings.draft.form.menu, { menu -> settings.update { it.copy(menu = menu) } })
     }
     if (AppOption.ICON in options) {
         IconSection(settings.draft, settings.onChange, settings.loadImage, settings.storedVersion, settings.result::errorFor, settings.hints)
@@ -246,6 +252,8 @@ private fun Setting(option: AppOption, settings: AppSettings) {
             stringResource(R.string.field_window_min), form.minWidth, form.minHeight,
             { w, h -> update { it.copy(minWidth = w, minHeight = h) } }, error("minWindowDp"), needs,
         )
+        // Where the app can have it, a MenuArrangement stands in its place.
+        AppOption.CONTEXT_MENU -> SettingsItem(stringResource(R.string.field_context_menu), summary = needs, enabled = false)
         // The icon is a section (IconSection), and the zoom the app's own (T5.7).
         AppOption.ICON -> Unit
     }

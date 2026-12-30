@@ -84,6 +84,7 @@ Under 480 tall all of them are sheets.
 | An app's | "more" on its row, right-click, long-press | what it needs now, Open, Edit, Rebuild, Uninstall or Remove | R2.2 | `AppItem` in `HomeScreen.kt` |
 | A web app's in a window of Shrimpl's | the same | Open, Edit, Add shortcut, Remove | R2.2 | `AppItem` in `HomeScreen.kt` |
 | An app's, on its own page | "more" in the top bar | the same without Edit | R2.3 | `EditScreen` in `EditScreen.kt` |
+| An item's, on the Menu page of an app's settings and in the app itself | selecting its handle | Move up, Move down, each only where the item can go | R3.3, T5.13 | `ArrangedItem` in `MenuArrangement.kt`; `MenuRows.kt` |
 | A setting's values | selecting the setting | the values, a check at the selected one | R3.3 | `DropdownItem` in `SettingsItems.kt` |
 
 ## Web apps
@@ -91,7 +92,8 @@ Under 480 tall all of them are sheets.
 | What | S, or under 480 tall | 600 to 1199 | From 1200 | Spec | In the code |
 |---|---|---|---|---|---|
 | Quick Settings: tiles, with All settings at the end of the title | sheet, as tall as its tiles, and can be dragged taller. No Done | dialog, 560 wide, as tall as its tiles. Done | the same | T5.8 | `sheet` in `AppOptionsPanel.kt`; `dialog` in `AppOptionsPanel.kt` |
-| Hidden elements | the same, in the place of Quick Settings and as large; a longer list scrolls | the same | the same | T5.11 | the same |
+| Hidden: the hidden elements | the same, in the place of Quick Settings: as tall as its contents, at least as Quick Settings, at most up to 24 below the status or title bar; then it scrolls | the same, exactly as large as Quick Settings; a longer list scrolls | the same | T5.11 | the same |
+| Menu: the context menu's items in two groups, with Reset at the end of the title | the same as Hidden | the same as Hidden | the same | T5.13 | the same, with `MenuRows.kt` |
 
 | What | Where, at every size | Spec | In the code |
 |---|---|---|---|
@@ -250,9 +252,10 @@ All other text follows the skill's `references/wording.md`.
 | Right-click menu in web apps | `surfaceContainer`, icons before the items, shadow 3 | `surfaceContainerHigh`, no icons, shadow 8 | It takes the place of Android's own menu over the site (T5.5) |
 | Icons of Reinstall and Rebuild | Material's older "replay" and "refresh" | the drawings of their Material Symbols | with the outline that makes them as heavy as the wrench beside them, the arrow of the current ones is hard to make out |
 | The "Hide this?" bar | `surfaceContainerHigh`, shadow 3 | a card has no shadow | not recorded. It floats over a site |
+| Rows of an app's context menu, where it is arranged | 56 tall, the X and the plus without a color of their own | items of settings are 72 | Derived: a name alone, and all of them in sight at once to drag between the groups |
 | Quick Settings in web apps | tiles, two to a row, each with an icon; one that is on has `primaryContainer` | rows without icons, with the control at the end | The owner's choice: six settings in sight without scrolling, over as much of the page as can stay |
 | Site layout and Ad blocking in Quick Settings | a press takes the next value: the other of Desktop and Mobile, or the next of Off, Standard and Strict | one of a few is picked from a menu or options | The owner's choice: one press in place of two |
-| Done in Quick Settings and Hidden elements in web apps | only in the dialog | a sheet and what stands in for it have the same buttons | The owner's choice: the sheet has a handle to swipe, and stays shorter |
+| Done in Quick Settings, Hidden and Menu in web apps | only in the dialog | a sheet and what stands in for it have the same buttons | The owner's choice: the sheet has a handle to swipe, and stays shorter |
 | Pre-release builds | the description changes with the switch | it stays | docs/DEVIATIONS.md |
 | Tabs of the color dialog | shrink to 11 sp before they are cut off | text keeps its size | R3.3 |
 | Failed install or uninstall of one app | shows Android's reason. In the list of Update all and Fix all: only which apps failed | a fixed sentence | Shrimpl can't know it otherwise |

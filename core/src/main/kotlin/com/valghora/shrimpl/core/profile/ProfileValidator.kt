@@ -88,6 +88,7 @@ object ProfileValidator {
             hiddenElements.filterNot { HiddenElements.isValid(it.selector) }.forEach {
                 error("hiddenElements", "'${it.selector.take(40)}' is not a selector the app can hide")
             }
+            if (!menu.isValid) error("menu", "must list each item once, by its id")
         }
         if (errors.none { it.field == "appShortcuts" || it.field == "newWindowShortcut" }) {
             shortcutClashes(profile).forEach { errors += it }

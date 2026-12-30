@@ -199,14 +199,14 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   menu (Shift+F10) and New window when enabled).
 - T5.5 Context menu, always on: no setting turns it off, and a stored profile's old
   `nativeContextMenu` is dropped. Copy link, Open in browser and Save image, per T2d, then Hide
-  element (T5.10), then "Settings" (App options) under the menu's only divider, 1 dp in the outline
-  variant color. With only Hide element and Settings there is none. Image links copy the anchor's
+  element (T5.10), then "Settings" (App options), in this order until the user arranges them (T5.13), and
+  without a divider, as Settings can be anywhere. Image links copy the anchor's
   href (`requestFocusNodeHref`), not the image URL.
   - Every right-click and long-press opens a menu that has Settings. On anything but a link or an image the
-    app's menu has Hide element and Settings: empty space, buttons, video, frames, email links, text
+    app's menu has Hide element, unless the user took it out, and Settings: empty space, buttons, video, frames, email links, text
     with nothing selected. Only another menu takes its place:
     - Android's text menu, on selected text (a long-press selects the word under it, a button's
-      label too) and in fields, has Settings as its last item (`DesktopWebView`).
+      label too) and in fields, has Settings as its last item (`DesktopWebView`), whatever the user arranged.
     - The site's own menu. Many sites block the browser's menu (`preventDefault`) and show none, so
       that alone doesn't count: a document-start script on the internal origins (`PressMenuBridge`)
       compares what is on screen at a grid of points from the press to 0.3 s after the block, and
@@ -256,8 +256,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     keeps what was scrolled to.
   - The sheet can be dragged taller, by its handle or its contents, until 24 dp below the status bar or a desktop window's
     title bar, or right below it in a window shorter than 480 dp. It rests only there and at the height it opened with,
-    and dragging it down from there closes it. Selecting the handle, or Enter on it, switches between the two. The hidden
-    elements (T5.11) keep the height it has.
+    and dragging it down from there closes it. Selecting the handle, or Enter on it, switches between the two.
+  - Hidden (T5.11) and Menu (T5.13) take its place, in the same form. As a sheet each opens as tall as its contents, at least as tall as
+    App options and at most up to the height a sheet can be dragged to, and doesn't get shorter while it is open; what is longer
+    scrolls. Over App options dragged taller they are as tall as that. As a dialog each is exactly as large as App options in the same window.
   - The title "Quick Settings" is over the tiles, with **All settings**, a text button, at its end. It closes App options and
     opens the app's edit page in Shrimpl (docs/SHRIMPL_SPEC.md R11.11), after any change made here is saved there. When
     Shrimpl gives no page, as an older one doesn't, or one that doesn't know the app, a message (T3.5) says "Shrimpl can't
@@ -270,19 +272,19 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     - Site layout, when the profile allows the toggle (T6.11), whose every press takes the other of Desktop and Mobile, with a laptop or a phone as its icon;
       Pull to refresh (T5.12), which selecting turns on or off.
     - Dark mode (T6.21), which selecting turns on or off; Ad blocking, whose every press takes the next of Off, Standard (EasyList) and Strict (EasyList and EasyPrivacy, T6.19), then Off again.
-    - Hidden elements, which opens their list (T5.11), in a row of its own.
+    - Hidden, which opens the list of hidden elements (T5.11); Menu, which opens the arrangement of the context menu (T5.13).
   - Closing: Esc, Back, selecting outside, swiping the sheet down, or Done in the dialog.
   - It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is: on the surface container
     color, with its tiles on surface container high.
   - Tiles are two to a row, 8 dp apart, with 20 dp corners and at least 72 dp tall; one left over takes the whole row. Each has an
     icon in the primary color, its title, and under that its value. One that is on has the primary
     container color and a bold title, so neither color nor words alone say it.
-    - In a window shorter than 480 dp Zoom and Hidden elements share the first row where both fit on one line.
+    - In a window shorter than 480 dp the tiles under Zoom are three to a row where each fits on one line.
     - With a font scale over 1.3, once a title or value no longer fits on one line, every tile takes a whole row.
   - Screen readers hear the title as it opens, and as a heading.
   - Each option applies at once and is remembered in `SessionPrefs`. A whole tile is one control: accessibility services
     hear Dark mode and Pull to refresh as a switch with its state, Site layout and Ad blocking
-    as a button with its value as the state, which is heard as it changes, and Hidden elements as a button, which ends in a chevron. The Zoom tile has its title, then Zoom out, the zoom in percent
+    as a button with its value as the state, which is heard as it changes, and Hidden and Menu as buttons, which end in a chevron. The Zoom tile has its title, then Zoom out, the zoom in percent
     ("125%", on one line) and Zoom in, the buttons round and tonal, each a 48 dp target with a
     tooltip; the percentage resets to 100 % ("Reset to 100%") and is a polite live region, and a
     button that can't zoom further is disabled.
@@ -305,7 +307,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   the choices made in the app; a new layout reloads the start URL, and the header color (T3.3), Pause
   when the screen is off and Pause in battery saver (at the next wake event, T8.3), ad blocking and
   Hide app banners (T6.19, T6.22, with any newer list copied), the hidden elements (T5.10, without a
-  reload), dark mode (T6.21, reloading the page when it changed) and pull to refresh (T5.12, from
+  reload), the arrangement of the context menu (T5.13, from the next time it opens), dark mode (T6.21, reloading the page when it changed) and pull to refresh (T5.12, from
   the next touch) apply at once, and App options shows them if open. Without an answer the app keeps what it has; an answer from a
   Shrimpl older than Pause when the screen is off leaves that setting as the app has it, and one
   without Pull to refresh (no choice stored yet, or an older Shrimpl) leaves the app following the
@@ -366,8 +368,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     (docs/SHRIMPL_SPEC.md R11.9) and a rebuild keeps it. Live settings carry it back; an answer
     without it, from an older Shrimpl, leaves the app's own list and its choice in place.
 - T5.11 Hidden elements: what Hide element hid, oldest first, in a sheet or dialog of its own that takes the place of App
-  options (T5.8), in the same form, titled "Hidden elements". It is exactly as large as App options in the same window, however
-  many elements there are, so nothing moves as one takes the other's place; a longer list scrolls. Closing it goes to the page, not to App options.
+  options (T5.8, with its size there), titled "Hidden". Closing it goes to the page, not to App options.
   - Each row is an item as on Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3), with the element's label, on at most two lines, and an X, a 48 dp icon
     button with the tooltip "Show again", which shows the element again and which screen readers
     hear as "Show again:" and the label. Changes apply to the page showing at once, without a
@@ -399,6 +400,27 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - The circle takes the device's Material colors (T3.1): the theme's primary color on its high
     surface container color, read at each touch, never the site's colors, the header color or Dark
     mode (T6.21).
+- T5.13 Menu: the context menu as the user arranges it (`profile.menu`, `core/.../profile/MenuLayout.kt`), on a page that takes the
+  place of App options (T5.8, with its size there), titled "Menu", and on the app's edit page in Shrimpl (docs/SHRIMPL_SPEC.md
+  R3.3), which has the same groups and rows.
+  - Two groups of items, each a row with a handle, its icon and its name: "In the menu", then "Not in the menu", which says
+    "Everything is in the menu." while it is empty. The menu has the first group's items in their order; those that don't apply
+    to what is pressed are left out (T2d), and the others keep their order.
+  - The handle drags its item to any place in either group. The row lifts, a dashed outline shows the place it would take, and
+    the others slide out of its way. Near the top or bottom of what scrolls the page scrolls along. The rest of a row scrolls the
+    page or drags the sheet, as elsewhere.
+  - An X takes an item out, to the end of the other group, and a plus puts it back right above Settings. Settings can be moved but never taken out, by
+    dragging either, and says "Always on" in the place of the X, so that App options can always be reached.
+  - Selecting a handle opens a menu with Move up and Move down, each only where the item can go: the way to arrange with a keyboard or a
+    screen reader, which hears the item's place in its group with its name ("2 of 5").
+  - Reset, a text button at the end of the title, brings back the menu as it comes, and is off while it is that. In Shrimpl it
+    is at the end of "In the menu".
+  - Items are kept by identifiers that keep their meaning, not by their place in a list: "copy-link", "open-link", "save-image", "hide-element"
+    and "settings". One that this app doesn't know, as from a newer Shrimpl, is kept in its group and not shown; one that the
+    arrangement doesn't name, as a new item after an update, is in the menu above Settings.
+  - Each change applies the next time the menu opens, is remembered and sent as App options' other changes are (T5.8), and comes back
+    with the live settings (T5.9). An answer without it, from an older Shrimpl, leaves the app's own.
+
 ## T6 WebView, routing and media
 
 - T6.1 One function, `applyWebSettings(webView, mode)`, configures every WebView (main, popups, user
