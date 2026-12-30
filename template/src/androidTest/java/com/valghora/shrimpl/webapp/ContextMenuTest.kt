@@ -219,7 +219,8 @@ class ContextMenuTest {
     fun aLongPressOnEmptySpaceOpensTheMenuWithHideElementAndAppOptions() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000)
-            PageDriver(scenario).also { it.loadTestPage(page) }.longPress("#blank")
+            // Share page is there only for a page with a link of its own.
+            PageDriver(scenario).also { it.loadTestPage(page, atOrigin = true) }.longPress("#blank")
             assertTrue("no menu on empty space", awaitText(context.getString(R.string.site_menu_settings)))
             assertTrue("no Hide element on empty space", device.hasObject(By.text(context.getString(R.string.site_menu_hide_element))))
             assertTrue("no Share page on empty space", device.hasObject(By.text(context.getString(R.string.site_menu_share_page))))

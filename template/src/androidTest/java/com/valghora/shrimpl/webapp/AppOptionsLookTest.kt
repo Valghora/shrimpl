@@ -240,6 +240,8 @@ class AppOptionsLookTest {
     fun textTooLargeForTwoColumnsGetsOne() = withOptions(411, 891) { scenario, panel ->
         enlargeText(scenario, panel)
         awaitUntil("one column", 10_000) { find { it.contentDescription?.toString() == string(R.string.site_option_dark_mode) }?.width == 411 - 32 }
+        // The sheet moves for a moment as it takes its new height, between one look at it and the next.
+        awaitStill()
         assertTrue("Dark mode isn't under Pull to refresh", top(row(R.string.site_option_dark_mode)) >= bottom(row(R.string.site_option_pull_to_refresh)))
     }
 
