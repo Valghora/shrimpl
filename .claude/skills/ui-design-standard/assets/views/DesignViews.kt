@@ -44,7 +44,7 @@ class FadingScroll(context: Context) : NestedScrollView(context) {
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         // Less of a short one, so a field being typed in over the keyboard stays readable.
-        setFadingEdgeLength(minOf(context.px(R.dimen.design_button_fade), h / 4))
+        setFadingEdgeLength(minOf(context.px(R.dimen.design_main_button_fade), h / 4))
     }
 
     /** Only the end is over buttons. */

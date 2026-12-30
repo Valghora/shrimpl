@@ -214,33 +214,40 @@ fun ButtonRow(modifier: Modifier = Modifier, buttons: @Composable RowScope.() ->
 ) { buttons() }
 
 /**
- * How much of a page's bottom fades out under its buttons ([room]), over the navigation bar
- * (docs/SHRIMPL_SPEC.md R1.3). With one pane every page that can have buttons does; beside the list one does only while
- * they show. A page that has its buttons at its end has nothing to fade under.
+ * How much of My Apps' bottom fades out under its buttons ([room]), over the navigation bar (docs/SHRIMPL_SPEC.md R1.3):
+ * always with one pane, and beside a page only while they show.
  */
 @Composable
-fun pageFade(room: PageRoom = LocalPageRoom.current): Dp =
-    if (room.buttons != null || LocalInPane.current && room.buttonHeight == 0.dp) 0.dp else BUTTON_FADE + room.buttonHeight + BUTTON_MARGIN + room.inset
+fun homeFade(room: PageRoom = LocalPageRoom.current): Dp =
+    if (LocalInPane.current && room.buttonHeight == 0.dp) 0.dp else LONG_FADE + room.buttonHeight + BUTTON_MARGIN + room.inset
+
+/**
+ * The room a form keeps at its end for its [ActionButtons] ([room]) and what fades out over them, over the navigation bar (docs/SHRIMPL_SPEC.md R1.3). It
+ * is there without them as well: they come once something is changed, and would cover the last setting as it is. A page
+ * that has its buttons at its end needs none.
+ */
+fun actionRoom(room: PageRoom): Dp =
+    if (room.buttons != null) 0.dp else BUTTON_FADE + maxOf(room.buttonHeight, ACTION_BUTTON_ROOM) + BUTTON_MARGIN + room.inset
 
 /**
  * The fade under floating buttons, from clear at the top to solid [color] where the buttons' upper part
  * is, and solid below, so what scrolls under them doesn't run into their words (docs/SHRIMPL_SPEC.md R1.3).
  * [strength], from 0 to 1, is how much of the fade shows over the buttons, for ones that stay while the page
- * under them changes; behind the buttons themselves it is always solid then.
+ * under them changes; behind the buttons themselves it is always solid then. [fade] is how far over the buttons it starts.
  */
-fun Modifier.buttonFade(color: Color, strength: () -> Float = { 1f }): Modifier = drawBehind { drawButtonFade(color, 0f, strength()) }
+fun Modifier.buttonFade(color: Color, fade: Dp = BUTTON_FADE, strength: () -> Float = { 1f }): Modifier = drawBehind { drawButtonFade(color, 0f, fade, strength()) }
 
 /** [buttonFade] over the last [height] of what scrolls, drawn by that itself: the outline of its focus goes over it ([keyboardScroll]). */
-fun Modifier.fadesUnderButtons(color: Color, height: Dp, strength: () -> Float = { 1f }): Modifier = drawWithContent {
+fun Modifier.fadesUnderButtons(color: Color, height: Dp, fade: Dp = BUTTON_FADE, strength: () -> Float = { 1f }): Modifier = drawWithContent {
     drawContent()
-    if (height > 0.dp) drawButtonFade(color, size.height - height.toPx(), strength())
+    if (height > 0.dp) drawButtonFade(color, size.height - height.toPx(), fade, strength())
 }
 
-private fun DrawScope.drawButtonFade(color: Color, top: Float, strength: Float) {
-    val end = top + (BUTTON_FADE + BUTTON_MARGIN).toPx()
+private fun DrawScope.drawButtonFade(color: Color, top: Float, fade: Dp, strength: Float) {
+    val end = top + (fade + BUTTON_MARGIN).toPx()
     val gradient = Brush.verticalGradient(0f to color.copy(alpha = 0f), 0.7f to color.copy(alpha = 0.94f), 1f to color, startY = top, endY = end)
     drawRect(gradient, topLeft = Offset(0f, top), alpha = strength)
-    if (strength < 1f) drawRect(color, topLeft = Offset(0f, top + BUTTON_FADE.toPx()))
+    if (strength < 1f) drawRect(color, topLeft = Offset(0f, top + fade.toPx()))
 }
 
 /**
@@ -292,7 +299,7 @@ fun FadingColumn(
     top: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val full = with(LocalDensity.current) { BUTTON_FADE.toPx() }
+    val full = with(LocalDensity.current) { LONG_FADE.toPx() }
     val fade = remember(full) { { height: Float -> minOf(full, height / FADE_SHARE) } }
     KeepsFocusClearOf(fade) {
         Column(
@@ -455,8 +462,14 @@ fun PopupWindow(
 internal val SHEET_TOP_GAP = 56.dp
 internal val SMALL_SHEET_TOP_GAP = 24.dp
 
-/** How far above floating buttons the content starts to fade. */
-val BUTTON_FADE = 56.dp
+/** How far above floating buttons the content starts to fade: as far as they are tall. */
+val BUTTON_FADE = 40.dp
+
+/** [BUTTON_FADE] over the taller buttons of My Apps, and for what is as tall as its contents, over the buttons under it. */
+val LONG_FADE = 56.dp
+
+/** The height of [ActionButtons] at the usual text size, with the space around them that can be touched. */
+private val ACTION_BUTTON_ROOM = 48.dp
 
 /** The space under a page's or a sheet's buttons, and over them in what is as tall as its contents. */
 val BUTTON_MARGIN = 16.dp

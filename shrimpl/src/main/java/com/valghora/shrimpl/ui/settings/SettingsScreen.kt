@@ -126,7 +126,7 @@ private fun SettingsList(messages: MessageState, onBack: (() -> Unit)?, onClose:
     var pickingIcon by rememberSaveable { mutableStateOf(false) }
 
     // The same column, title and top bar layout as an app's settings page (R2.5, R3.5).
-    FormPage(stringResource(R.string.settings_title), onBack, onClose, lastIconHalfWidth = BACKUP_ICON_HALF_WIDTH, fades = false, actions = actions) {
+    FormPage(stringResource(R.string.settings_title), onBack, onClose, lastIconHalfWidth = BACKUP_ICON_HALF_WIDTH, acts = false, actions = actions) {
         SettingsSection(stringResource(R.string.settings_appearance), R.drawable.ic_section_appearance) {
             DropdownItem(
                 stringResource(R.string.theme_mode),

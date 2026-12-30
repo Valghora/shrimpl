@@ -47,7 +47,8 @@ import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.AppOptionGroup
 import com.valghora.shrimpl.ui.common.ConfirmDialog
 import com.valghora.shrimpl.ui.common.DialogBody
-import com.valghora.shrimpl.ui.common.MainActionButton
+import com.valghora.shrimpl.ui.common.ActionButton
+import com.valghora.shrimpl.ui.common.ActionButtons
 import com.valghora.shrimpl.ui.common.PageScaffold
 import com.valghora.shrimpl.ui.common.RemoveDialog
 import com.valghora.shrimpl.ui.common.SideActionButton
@@ -231,12 +232,9 @@ fun EditScreen(
         focus = focus,
         // R2.3: once something is changed, Discard and Save float at the bottom, where Create does.
         buttons = { paneWidth ->
-            if (dirty) {
-                SaveButtons(
-                    onDiscard = { model.discard()?.let { changes -> model.messages.show(discardedMessage { model.bringBack(changes) }) } },
-                    onSave = save,
-                    modifier = Modifier.atContentEnd(paneWidth).onFocusChanged { buttonsHaveFocus = it.hasFocus },
-                )
+            ActionButtons(Unit.takeIf { dirty }, Modifier.atContentEnd(paneWidth).onFocusChanged { buttonsHaveFocus = it.hasFocus }) {
+                SideActionButton(stringResource(R.string.action_discard)) { model.discard()?.let { changes -> model.messages.show(discardedMessage { model.bringBack(changes) }) } }
+                WithTooltip(stringResource(R.string.tooltip_save)) { ActionButton(stringResource(R.string.action_save), Symbols.Check, save) }
             }
         },
     ) {
@@ -381,17 +379,6 @@ fun EditScreen(
 
 /** "Changes discarded" (R2.3), with an Undo that runs [undo]. */
 private fun discardedMessage(undo: () -> Unit) = AppMessage(Tone.SUCCESS, undo = undo) { it.getString(R.string.edit_discarded) }
-
-/** Discard, a text button, and Save after it, with its shortcut in the tooltip. */
-@Composable
-private fun SaveButtons(onDiscard: () -> Unit, onSave: () -> Unit, modifier: Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        SideActionButton(stringResource(R.string.action_discard), onDiscard)
-        WithTooltip(stringResource(R.string.tooltip_save)) {
-            MainActionButton(stringResource(R.string.action_save), Symbols.Check, onSave)
-        }
-    }
-}
 
 /**
  * Asks before [builder] builds the app [name] in place of what did (R17.10). An [installed] copy survives that only if [sameKey]: it has the

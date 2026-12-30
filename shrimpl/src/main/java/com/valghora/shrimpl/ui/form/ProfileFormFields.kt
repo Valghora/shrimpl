@@ -81,9 +81,9 @@ fun ProfileFormFields(
     // Nothing is stored yet: every image is in the draft.
     val settings = rememberAppSettings(draft, onChange, storedImage = null, hints = hints, atHome = atHome)
     FormColumnLayout(modifier, scrollState) {
-        settings.OpensAsCards(Modifier.padding(top = 8.dp))
+        settings.OpensAsCards()
         Notes(notes, messages)
-        AppOptionGroup.entries.forEach { CategorySettings(it, settings, titled = true) }
+        AppOptionGroup.entries.forEach { CategorySettings(it, settings, title = it.itemsTitle ?: it.title) }
     }
 }
 
@@ -103,7 +103,7 @@ internal class AppSettings(
 ) {
     /** The cards that pick how the app opens (R3.3). */
     @Composable
-    fun OpensAsCards(modifier: Modifier) = opensAs.Cards({ onChange(draft.copy(backend = it)) }, modifier)
+    fun OpensAsCards() = opensAs.Cards { onChange(draft.copy(backend = it)) }
 }
 
 /**
@@ -141,17 +141,17 @@ internal fun rememberAppSettings(
 }
 
 /**
- * [group]'s [options], in order (R3.3): one group of items, under the category's title when [titled], then the
+ * [group]'s [options], in order (R3.3): one group of items, under [title] if they have one, then the
  * icon's options as a section of their own. Nothing for a category without settings. Those the app can't have the way it opens
  * are greyed out, or left out where no other way has them either.
  */
 @Composable
-internal fun CategorySettings(group: AppOptionGroup, settings: AppSettings, titled: Boolean, options: List<AppOption> = group.settings) {
+internal fun CategorySettings(group: AppOptionGroup, settings: AppSettings, title: Int?, options: List<AppOption> = group.settings) {
     val items = options.filter { it != AppOption.ICON && settings.opensAs.shows(it) }
     val rows: @Composable () -> Unit = { items.forEach { option -> key(option) { Setting(option, settings) } } }
     when {
         items.isEmpty() -> Unit
-        titled -> SettingsSection(stringResource(group.title), group.icon, content = rows)
+        title != null -> SettingsSection(stringResource(title), group.icon, content = rows)
         else -> SettingsGroup(Modifier.padding(top = 8.dp), rows)
     }
     if (AppOption.ICON in options) {

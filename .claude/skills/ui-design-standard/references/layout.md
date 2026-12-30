@@ -183,7 +183,7 @@ window's title bar. What scrolls goes on behind the bar at the bottom, and ends 
 | Back arrow | on every page, at the start of its bar. The list has none | the same | only with a page to go back to inside the pane | Fixed |
 | A button that closes a page (X) | never | never | never: Back and selecting something else do | Fixed |
 | The page's actions | end of its top bar, icon buttons only: the one used most, then "more" with the rest. Renaming and deleting are always in "more". With no other action there is only one of the two | the same | the same, ending with the column | Fixed |
-| The page's buttons (Save, Create, Continue, Cancel) | float at the bottom end of the column, 16 from the bottom, over a fade | the same | the same | Fixed |
+| The page's action buttons (Save, Discard, Create, Continue, Cancel) | float at the bottom end of the column, 16 from the bottom, over a fade | the same | the same | Fixed |
 | Notices and messages that stay | first on the page they are about, in the column. About one section: under its heading, over its rows. In a sheet or popup: under its title | the same | the same, in the pane they are about. One that belongs to no page shows on the list | Fixed |
 | Messages that go by themselves | bottom, 16 from the edges, above the floating buttons | the same, at most 600 wide, centered | over the page they are about. One that belongs to no page shows on the list | Fixed |
 | Longer tasks over a page (progress, a picker, a changelog) | bottom sheet that stops 24 below the status or title bar | bottom sheet that stops 56 below it | popup, centered in the window | Fixed |
@@ -230,14 +230,19 @@ window's title bar. What scrolls goes on behind the bar at the bottom, and ends 
 
 | Name | Value | Where | Why |
 |---|---|---|---|
-| `buttonFade` | 56 | what scrolls fades out over this height above the buttons | the text never runs into a button, and shows there is more |
+| `buttonFade` | 40 | what scrolls fades out over this height above the action buttons of a page, or of a sheet that fills its height | as tall as the buttons are. The text never runs into a button, and shows there is more |
+| `mainButtonFade` | 56 | the same above the main button of a list, and in sheets and dialogs as tall as their contents | as tall as the main button is |
+| `actionRoom` | 104 | the end of a page that can have action buttons stays free, with or without them | the fade (40), a button with its touch area (48) and the 16 under it, so nothing moves as they come |
 | `buttonMargin` | 16 | under the buttons of a page or sheet, and over them where the contents end above them | what Material leaves around a floating button |
 | `buttonGap` | 8 | between two buttons in a row | not recorded |
 | `floatsFrom` | 320 | the lowest page the buttons float over. In a lower one they come after its last item | lower, the bar, the buttons and the fade leave less than one setting to read. Default |
 | `pageEnd` | 32 | under the last item of a page or list without floating buttons | not recorded |
 
-- The fade is one gradient, 72 tall, in the color of the page: clear 56 above the buttons, 94 % at 0.7 of its height, and solid from 16
-  below the buttons' upper edge.
+- The fade is one gradient in the color of the page, 16 taller than its value: clear that far above the buttons, 94 % at 0.7 of its height,
+  and solid from 16 below the buttons' upper edge.
+- **Action buttons bring their fade with them.** The two come and go as one, over `actionFading` (`interaction.md`). Without them the page
+  shows down to its bottom edge, and only its last item ends above `actionRoom`. **Fixed.**
+- A list with a main button has its fade all the time. **Fixed.**
 - The end of the page scrolls clear of the fade. Measure the buttons instead of assuming a height, so large text
   keeps it. The same goes for what gets keyboard focus: it scrolls clear of the fade.
 - A message that stands over the page counts too: while it shows, the page's end and what gets the focus scroll clear of it.
@@ -245,7 +250,7 @@ window's title bar. What scrolls goes on behind the bar at the bottom, and ends 
 - The on-screen keyboard makes the page smaller and never covers it: the page ends above it, buttons and messages stand 16 over it,
   and the field being typed in scrolls into view. **Fixed.**
 - In a page less than `floatsFrom` tall (a phone on its side with the keyboard open) the buttons don't float: they come after the last item and
-  scroll with it, 16 over and under, without a fade. Floating, they and their fade would cover the field being typed in.
+  scroll with it, 16 over and under, without a fade and without `actionRoom`. Floating, they and their fade would cover the field being typed in.
   Where the only field is a search at the top, they and the fade may go until the keyboard closes. **Default.**
 - Sheets and dialogs as tall as their contents fade over 56 or a quarter of the scrolling part, whichever is less, and
   only while there is more to scroll to.

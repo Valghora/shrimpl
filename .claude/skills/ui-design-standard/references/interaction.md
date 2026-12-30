@@ -13,7 +13,8 @@ The labels are explained in `../SKILL.md`. Contents: [Motion](#motion) · [Touch
 | Steps in a sheet or popup | slide as pages do, inside it. Its handle and buttons stay | Fixed |
 | A sheet | slides up, and slides away before it is gone, however it is closed | Fixed |
 | A notice or message | grows and fades in, shrinks and fades out, so what is around it slides into its place | Fixed |
-| A button that comes or goes | fades where it stands | Default |
+| Action buttons that come or go (`actionFading`) | fade where they stand, with the fade under them, at a third of the speed of Material's default for fades: damping 1, stiffness 178, about 0.45 s | Fixed |
+| Any other button that comes or goes | fades where it stands, at Material's default | Default |
 | Rows and tiles that come, go or move, contents that have loaded | at once, without motion | Default |
 | A sheet or popup whose contents change at the end of a task | eases to its new height | Default |
 | A large title | shrinks with the scroll itself, not on a timer | Fixed |

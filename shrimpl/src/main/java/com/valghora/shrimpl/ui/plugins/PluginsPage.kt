@@ -88,7 +88,7 @@ internal fun PluginsPage(model: PluginsViewModel, onOpen: (id: String) -> Unit, 
         }
     } else {
         val resources = LocalResources.current
-        FormPage(title, onBack, onClose, about = { about -> about == null || installed.any { it.packageName == about } }) {
+        FormPage(title, onBack, onClose, acts = false, about = { about -> about == null || installed.any { it.packageName == about } }) {
             SettingsGroup(Modifier.padding(top = 8.dp)) {
                 model.included.forEach { plugin -> NavigationItem(plugin.name(resources), { onOpen(plugin.id) }, summary = stringResource(R.string.plugin_included)) }
                 val names = (model.included.map { it.name(resources) } + installed.map { it.manifest.name }).groupingBy { it.lowercase() }.eachCount()

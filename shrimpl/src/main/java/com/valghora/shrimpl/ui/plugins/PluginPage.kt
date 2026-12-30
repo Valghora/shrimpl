@@ -66,7 +66,7 @@ internal fun IncludedPluginPage(plugin: IncludedPlugin, messages: MessageState, 
     val context = LocalContext.current
     val name = plugin.name(LocalResources.current)
     val model = viewModel(key = "plugin-${plugin.id}") { PluginPageViewModel(plugin.id, IncludedRows(context, plugin.settings), { name }, messages) }
-    FormPage(name, onBack, onClose) {
+    FormPage(name, onBack, onClose, acts = false) {
         PluginSettings(model, packageName = null, name)
         SettingsSection(stringResource(R.string.settings_about), R.drawable.ic_section_about) {
             SettingsItem(name, summary = stringResource(R.string.plugin_included_about))
@@ -85,7 +85,7 @@ internal fun PluginAppPage(plugin: InstalledPlugin, list: PluginsViewModel, onBa
     val busy by list.busy.collectAsStateWithLifecycle()
     var allowing by rememberSaveable { mutableStateOf(false) }
     var stopping by rememberSaveable { mutableStateOf(false) }
-    FormPage(name, onBack, onClose) {
+    FormPage(name, onBack, onClose, acts = false) {
         if (plugin.state.isUsed) {
             val model = viewModel(key = "plugin-${plugin.packageName}") { PluginPageViewModel(plugin.packageName, list.settings(plugin), { name }, list.messages) }
             PluginSettings(model, plugin.packageName, name)

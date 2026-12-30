@@ -156,15 +156,18 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   - Action buttons are at the bottom end, in reach of a thumb, at every window size, and stay there
     while the contents scroll. The top bar has only the page's icon buttons.
     - They float over a page, or a sheet that fills its height, whose contents fade out under them
-      across the 56 dp above and scroll clear of the fade: My Apps (New app, Fix all, Update all;
+      across the 40 dp above (56 dp on My Apps, whose buttons are taller) and scroll clear of the fade: My Apps (New app, Fix all, Update all;
       R2.4), a web app's settings (Save and Discard, R2.3), Create app (Cancel while it searches,
       then Continue, then Create; R3.2, R3.4), the Changelog, App icon, and the list of apps to back
       up or restore (R11.12), in its popup too. Beside the list, Create app's and a web app's are at
       the end of the settings column (R3.5).
-    - With one pane, My Apps and a web app's settings fade out at the bottom while no button shows
-      too; beside the other pane only while one does.
+    - My Apps fades out at the bottom while no button shows too with one pane; beside the other pane only while one does.
+    - On a web app's settings and Create app the buttons and the fade under them come and go together, at every window size: they fade in
+      where they stand with the first change, and out once there is nothing left to do with them, at a third of the speed of Material's
+      default (about 0.45 s), and at once with animations removed. Buttons that fade out can't be selected any more. Without them the page
+      shows down to its bottom edge. Its last 104 dp stay free all the time, so nothing moves as they come (`ActionButtons`).
     - A sheet, popup or dialog as tall as its contents has them under the contents, which scroll once
-      the window is too short for them, and then fade out over the same 56 dp, at most a quarter of
+      the window is too short for them, and then fade out over 56 dp, at most a quarter of
       their height, until their end.
     - What gets keyboard focus scrolls clear of the fade, or of a message over the buttons (R1.7).
     - Buttons and messages stay above the on-screen keyboard.
@@ -397,7 +400,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   - The page closes when its app leaves the list while it is open, from home or anywhere else.
 - R2.4 New app, Update all.
   - "New app" opens the configuration page (R3), titled "Create app". Its tooltip names Ctrl+N.
-  - New app, Create, Save (with one pane) and Update all share one design: a filled button with
+  - New app, Fix all and Update all, 56 dp tall, and Create, Continue and Save, 40 dp tall as the buttons of sheets, share one design: a filled button with
     Control corners (R1.5) and an icon, in the theme's primary color (Update all in its secondary
     container color, with the up arrow of Update, R2.2).
   - Where New app sits: with one pane, at the bottom right of the list. With two panes, in exactly
@@ -528,13 +531,13 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   - The address and the checklist are in the settings column, under the page's title: the field and the
     search button fill its width, and the words start where the section labels do.
 - R3.3 Review: a form prefilled from discovery, laid out like the system settings.
-  - Right under the page's title, cards pick how the app opens, one of them selected, those that install an app first. A new app starts with
+  - Right under the page's title, below the section title Variant, cards pick how the app opens, one of them selected, those that install an app first. A new app starts with
     the native one of the standard build, and in Google Play's, where that needs a plugin, with the web app:
-    - Native app, "Builds and installs a standalone APK on your device (recommended).", which only the standard build has (R12.8). A
+    - Native app, "Builds and installs a standalone APK on your device (recommended)", which only the standard build has (R12.8). A
       plugin that makes apps (R17.8) has one too: "Installed on your device by <plugin>".
     - Web app, "Runs in its own window without installing an app" (R16). For a site on the local network or this device it can't be
       selected and says "Can't open sites on your local network" (R16.7); the address is an error where it is selected already.
-    - With one way alone, as in the Google Play build without a plugin, there are no cards.
+    - With one way alone, as in the Google Play build without a plugin, there are no cards, and no title.
     - A setting that only the other way has is greyed out and says "Select Native app to use this" (R1.6). One that no way has isn't
       on the page. The app keeps its value (R16.5).
   - Titled sections of tonal items 3 dp apart, each group with Item corners (R1.5): the first item
@@ -542,7 +545,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     sections.
   - A section's title is in the primary color at 16 sp (Title Medium), after a 24 dp icon in the
     same color with 10 dp between them. The icon is decorative: a screen reader hears the title
-    alone, as a heading. General has a person, Icon an image, Page a page, Blocking a block sign,
+    alone, as a heading. Variant has a triangle, a circle and a square, Identity a person, as the category General, Icon an image, Page a page, Blocking a block sign,
     Menu a menu, Permissions a shield, Power a bolt, Window a browser window; in Settings,
     Appearance has a palette, Behavior tune sliders, Installation a download arrow and About an info
     circle. The signing key's section on the APK Builder's page (R5.4) has a key.
@@ -578,7 +581,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     a larger font moves it. The icon options are not items and are exempt.
   - The sections, in order, are the categories of the edit page (R2.3), with the same
     names, icons and order, all on the configuration page and one at a time on the edit page (R2.3):
-    - **General:** the name, Address (the start address) and Domains (the internal domains).
+    - **General:** under the title Identity, the name, Address (the start address) and Domains (the internal domains).
     - **Icon**, part of General with a title of its own: the icon options as preview tiles, then the selected
       option's settings (R10.1): Glyph color (`#FFFFFF` by default) and Background color (the site's brand
       color by default) for Brand and for a Website letter, Fill icon canvas for a Website image, Background

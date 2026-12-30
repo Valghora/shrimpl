@@ -24,6 +24,9 @@ internal val AppOptionGroup.title: Int
         AppOptionGroup.WINDOW -> R.string.section_window
     }
 
+/** The title of the category's items where other sections of it stand beside them, as in General; null where they are all of it. */
+internal val AppOptionGroup.itemsTitle: Int? get() = if (this == AppOptionGroup.GENERAL) R.string.section_identity else null
+
 /** The category's icon, decorative beside its title. */
 internal val AppOptionGroup.icon: Int
     @DrawableRes get() = when (this) {

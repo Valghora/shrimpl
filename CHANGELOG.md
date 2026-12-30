@@ -22,6 +22,8 @@
 
 ### Changed
 
+- Save, Create and the other buttons at the bottom of an app's settings are smaller, and fade in and out with the shade under them.
+- An app's General settings have titles: Variant over Native app and Web app, and Identity over the name, address and domains. <!-- standard -->
 - The signing key is on the page of the APK Builder, under Plugins at the top of Settings. <!-- standard -->
 - What waits for you is at the top of the page or of its section, and what goes by itself is at the bottom.
 - Apps ask for the camera, microphone, location and notifications again after you change their address. Update your apps to get this. <!-- standard -->

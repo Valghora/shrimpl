@@ -46,7 +46,8 @@ import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
 import com.valghora.shrimpl.ui.common.FormColumnLayout
 import com.valghora.shrimpl.ui.common.LocalMessages
-import com.valghora.shrimpl.ui.common.MainActionButton
+import com.valghora.shrimpl.ui.common.ActionButton
+import com.valghora.shrimpl.ui.common.ActionButtons
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.PageFocus
@@ -125,24 +126,19 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
         },
         focus = focus,
         buttons = { paneWidth ->
-            val button = Modifier.atContentEnd(paneWidth)
-            if (reviewing) {
-                MainActionButton(
-                    text = stringResource(R.string.action_create),
-                    icon = Symbols.Check,
-                    onClick = { if (!model.create()) model.messages.show(AppMessage.fixFirst()) },
-                    modifier = button,
-                )
-            } else if ((step as? CreateViewModel.Step.Failed)?.outOfReach == false) {
-                // R3.2: after a failed search, Continue is the one next step (Retry is the search button).
-                MainActionButton(
-                    text = stringResource(R.string.action_continue),
-                    icon = Symbols.ArrowForward,
-                    onClick = model::continueWithoutDiscovery,
-                    modifier = button,
-                )
-            } else if (step is CreateViewModel.Step.Discovering) {
-                SideActionButton(stringResource(R.string.action_cancel), model::cancelSearch, button)
+            // R3.2: after a failed search, Continue is the one next step (Retry is the search button).
+            val action = when {
+                reviewing -> CreateAction.CREATE
+                (step as? CreateViewModel.Step.Failed)?.outOfReach == false -> CreateAction.CONTINUE
+                step is CreateViewModel.Step.Discovering -> CreateAction.CANCEL
+                else -> null
+            }
+            ActionButtons(action, Modifier.atContentEnd(paneWidth)) {
+                when (it) {
+                    CreateAction.CREATE -> ActionButton(stringResource(R.string.action_create), Symbols.Check) { if (!model.create()) model.messages.show(AppMessage.fixFirst()) }
+                    CreateAction.CONTINUE -> ActionButton(stringResource(R.string.action_continue), Symbols.ArrowForward, model::continueWithoutDiscovery)
+                    CreateAction.CANCEL -> SideActionButton(stringResource(R.string.action_cancel), model::cancelSearch)
+                }
             }
         },
     ) { padding ->
@@ -186,6 +182,9 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
         BackupReminderDialog(model.backupReminder, onBackUpKey, onNotNow = onClose)
     }
 }
+
+/** What the page's button does at its step. */
+private enum class CreateAction { CREATE, CONTINUE, CANCEL }
 
 @Composable
 private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, modifier: Modifier) {

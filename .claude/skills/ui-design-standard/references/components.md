@@ -225,22 +225,24 @@ group has the corners of its place there, which cut into its color.
 
 | Button | Looks | Where | Label |
 |---|---|---|---|
-| Main button | filled, 56 tall, an icon and a verb, or "New" and the thing, shadow 3 | floats at the bottom end of a page or list | Fixed |
+| Main button of a list | filled, 56 tall, an icon and a verb, or "New" and the thing, shadow 3 | floats at the bottom end of the list | Fixed |
 | Another floating button for the whole list | the same in `secondaryContainer` | above the main button, 12 apart, all as wide as the widest | Fixed |
-| The way out beside a main button (Discard, Cancel) | a text button, 56 tall, 20 at its sides | before the main button, 8 apart. Alone, it stands where the main button would | Fixed |
+| Action button of a page (Save, Create, Continue) | filled, 40 tall as in a sheet, an icon and a verb, 16 before the icon and 24 after the label, shadow 3 | floats at the bottom end of the page | Fixed |
+| The way out beside an action button (Discard, Cancel) | a text button, 40 tall, Material's 12 at its sides | before the action button, 8 apart. Alone, it stands where the action button would | Fixed |
 | The one that carries on in a sheet | filled, Material's 40 tall, verb only | last in the sheet's row | Fixed |
 | All others in a sheet, and all in popups, dialogs and cards | text buttons | before it, or in a row at the end | Fixed |
 | Beside a field | round and tonal | | Fixed |
 | Icon alone | no container, 24 in a touch area of 48 | top bars, rows | Fixed |
 
 - **The one that carries on is last**, at the end. Cancel, Dismiss, Discard, Done come before it. **Fixed.**
-- One main button to a page at a time. As a form moves on, it changes its label and stays in place. **Fixed.**
+- One main or action button to a page at a time, besides the way out. As a form moves on, it changes its label and stays in place. **Fixed.**
 - No outlined and no elevated buttons. **Fixed.**
 - In a sheet, popup or dialog, a button that can't do anything yet is off (38 %). On a page it isn't there until it can: Save
   shows with the first change. **Default.**
 - Okay stays on in a dialog that edits a setting: a wrong value is kept, and its error shows under the setting. It is off only where
   there is nothing to show the error on, such as a password that is too short. **Default.**
-- Buttons fade in and out where they stand, and nothing else moves for them. **Default.**
+- Action buttons fade in and out where they stand, with the fade under them, and nothing else moves for them. A button that is
+  fading out can't be selected any more, and the keyboard focus stays on the page. **Fixed.**
 
 ## Sheets, popups and dialogs
 

@@ -25,7 +25,7 @@
     <string name="update_all_text">Android will ask you for permission to perform each update. To update your apps without prompts, switch your installation method to Shizuku or Root via Settings.</string>
 
     <!-- The card of the APK Builder, where the user picks how an app opens (R3.3). -->
-    <string name="open_as_native_detail">Builds and installs a standalone APK on your device (recommended).</string>
+    <string name="open_as_native_detail">Builds and installs a standalone APK on your device (recommended)</string>
 
     <!-- Searching a site on the local network (R9.4). -->
     <string name="search_local_network">This site is on your local network. Allow nearby devices for Shrimpl in Android\'s settings to search it.</string>

@@ -98,7 +98,7 @@ class AppIconPickerTest(private val width: Int, private val height: Int) {
         if (width >= EXPANDED_WIDTH && height >= MEDIUM_HEIGHT) return // The popup's buttons are under the icons, with no fade.
         val name = compose.onNodeWithText(label(AppIcon.CLEAR)).getUnclippedBoundsInRoot()
         val buttons = compose.onNodeWithText(string(R.string.action_apply)).getUnclippedBoundsInRoot()
-        assertTrue("the last name ends ${buttons.top - name.bottom} above the buttons", buttons.top - name.bottom >= 56.dp)
+        assertTrue("the last name ends ${buttons.top - name.bottom} above the buttons", buttons.top - name.bottom >= 40.dp)
     }
 
     companion object {

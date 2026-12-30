@@ -668,7 +668,7 @@ class EditChangesTest {
 
     /**
      * R1.3, R2.3: Save floats at the bottom once something is changed, with one pane and beside the list, and the
-     * form ends above the 56 dp fade over it.
+     * form ends above the 40 dp fade over it.
      */
     @Test
     fun saveFloatsAtTheBottomAndTheFormScrollsClearOfItsFade() = assertSaveFloats()
@@ -688,7 +688,7 @@ class EditChangesTest {
         compose.onNode(hasScrollAction() and hasAnyDescendant(hasText(string(R.string.field_camera)))).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
         compose.waitForIdle()
         val last = compose.onNode(hasText(string(R.string.field_location)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).getUnclippedBoundsInRoot()
-        assertTrue("the last setting at $last is under the fade over Save at $save", save.top - last.bottom >= 56.dp)
+        assertTrue("the last setting at $last is under the fade over Save at $save", save.top - last.bottom >= 40.dp)
     }
 
     /** The switch item [label]. */

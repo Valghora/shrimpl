@@ -73,9 +73,9 @@ class BottomFadeTest {
 
     @Test
     fun aFocusedSettingStopsAtTheFade() {
-        compose.setContent { ShrimplTheme(ThemeSetting.DARK) { CompositionLocalProvider(LocalPageRoom provides PageRoom(buttonHeight = 56.dp)) { FormColumnLayout { Items() } } } }
+        compose.setContent { ShrimplTheme(ThemeSetting.DARK) { CompositionLocalProvider(LocalPageRoom provides PageRoom(buttonHeight = 48.dp)) { FormColumnLayout { Items() } } } }
         focusItem()
-        assertEquals(900f - 128f, compose.onNodeWithTag(ITEM).getUnclippedBoundsInRoot().bottom.value, 1f)
+        assertEquals(900f - 104f, compose.onNodeWithTag(ITEM).getUnclippedBoundsInRoot().bottom.value, 1f)
     }
 
     @Test
@@ -83,11 +83,11 @@ class BottomFadeTest {
     fun aFocusedSettingBesideTheListStopsAtTheFadeToo() {
         compose.setContent {
             ShrimplTheme(ThemeSetting.DARK) {
-                CompositionLocalProvider(LocalInPane provides true) { CompositionLocalProvider(LocalPageRoom provides PageRoom(buttonHeight = 56.dp)) { FormColumnLayout { Items() } } }
+                CompositionLocalProvider(LocalInPane provides true) { CompositionLocalProvider(LocalPageRoom provides PageRoom(buttonHeight = 48.dp)) { FormColumnLayout { Items() } } }
             }
         }
         focusItem()
-        assertEquals(900f - 128f, compose.onNodeWithTag(ITEM).getUnclippedBoundsInRoot().bottom.value, 1f)
+        assertEquals(900f - 104f, compose.onNodeWithTag(ITEM).getUnclippedBoundsInRoot().bottom.value, 1f)
     }
 
     @Test
@@ -146,7 +146,7 @@ class BottomFadeTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun whatScrollsFadesOutUntilItsEnd() {
         val scroll = showFadingColumn(20)
-        assertEquals("over the fade", 1f, brightness(BUTTON_FADE.value.toInt() + 4), 0.01f)
+        assertEquals("over the fade", 1f, brightness(LONG_FADE.value.toInt() + 4), 0.01f)
         assertTrue("halfway into the fade", brightness(28) in 0.2f..0.8f)
         assertEquals("at the buttons", 0f, brightness(2), 0.1f)
         compose.runOnUiThread { scroll.dispatchRawDelta(scroll.maxValue.toFloat()) }
@@ -164,7 +164,7 @@ class BottomFadeTest {
     fun aFocusedItemInADialogStopsAtTheFade() {
         compose.setContent { FadingColumn(ComposeColor.Black) { Items() } }
         focusItem()
-        assertEquals(900f - BUTTON_FADE.value, compose.onNodeWithTag(ITEM).getUnclippedBoundsInRoot().bottom.value, 1f)
+        assertEquals(900f - LONG_FADE.value, compose.onNodeWithTag(ITEM).getUnclippedBoundsInRoot().bottom.value, 1f)
     }
 
     private companion object {
