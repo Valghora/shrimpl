@@ -444,7 +444,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
        page. It shows once per window for each permission.
   - Android allows the app, not its site, which an update can change. The app keeps the host of the start page (`AddressPermissions`), and once it starts with another one
     it asks again for each of camera, microphone, location and notifications that it has, as an app with several sites does (T1.4): when the page wants it, and for notifications
-    when the window opens. Don't allow holds until the next build, as any choice in the app (T5.8). An app that never kept a host, as before this was built, keeps the one it has
+    when the window opens. Don't allow holds until the next build, as any choice in the app (T5.8), or until the user allows it after all: a page that
+    wants it again is turned down, and the message of step 3 says that it is off, with Allow in place of Settings, once per window for each
+    permission. The page has its answer by then, so the user selects the site's button again. An app that never kept a host, as before this was built, keeps the one it has
     now without a question. The local network isn't asked for again: once Android allows it, WebView opens such addresses without asking the app.
   - The app remembers which permissions it asked for, since Android can't tell "never asked" from
     "Don't allow" twice; a permission seen granted is forgotten, so a later revoke asks again.

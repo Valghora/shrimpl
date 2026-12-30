@@ -54,11 +54,13 @@ class InstalledApp(private val context: Context, appId: String, private val buil
 
     override fun permissionSettings() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
 
-    override fun mayUse(permission: String): Boolean = !permissions.isRefused(permission)
+    override fun mayUse(permission: String): Boolean = !isRefused(permission)
 
     override fun asksFirst(permission: String): Boolean = permissions.asks(permission)
 
     override fun allow(permissions: List<String>) = this.permissions.allow(permissions)
+
+    override fun isRefused(permission: String): Boolean = permissions.isRefused(permission)
 
     override fun refuse(permissions: List<String>) = this.permissions.refuse(permissions)
 

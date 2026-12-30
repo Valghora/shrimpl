@@ -305,6 +305,9 @@ abstract class SiteActivity : AppCompatActivity() {
     /** Permissions whose "off" message this window showed already: once each per window (T6.5). */
     private val offShown = mutableSetOf<String>()
 
+    /** As [offShown], for those the user refused the site ([showRefused]): once allowed, Android may still have them off. */
+    private val refusedShown = mutableSetOf<String>()
+
     /** Android's notification question is open (T7.5). It turns down any other asked meanwhile, as if the user had. */
     private var askingForNotifications = false
 
@@ -1384,10 +1387,12 @@ abstract class SiteActivity : AppCompatActivity() {
      * Gets Android's [missing] permissions for a page on [host], then [finish]es its request. The first
      * time Android asks directly; after one refusal a dialog explains first ("Not now" turns the page
      * down); once Android no longer asks, a message says the permission is off, with Settings. What the app keeps from
-     * the site (T1.4) is turned down without a word, and what the user has yet to allow the site is asked before.
+     * the site (T1.4) is turned down without a word, and what the user has yet to allow the site is asked before. What they
+     * refused it is turned down, with a message that can still allow it.
      * [finish] answers this request only, so a dialog replaced by another request's turns its own down.
      */
     private fun requestForPage(host: String, missing: List<String>, launch: (Array<String>) -> Unit, finish: () -> Unit) {
+        missing.filter(session.host::isRefused).takeIf { it.isNotEmpty() }?.let(::showRefused)
         val forSite = missing.filter { session.host.mayUse(it) && session.host.asksFirst(it) }
         if (forSite.isNotEmpty()) {
             val labels = PermissionLabels.of(forSite)
@@ -1423,8 +1428,7 @@ abstract class SiteActivity : AppCompatActivity() {
     private fun askForSite(permissions: List<String>, @DrawableRes icon: Int, title: String, explanation: String, onNo: () -> Unit, onAllowed: () -> Unit) = askOverPage(
         icon, title, listOf(explanation), R.string.site_action_dont_allow,
         onNo = {
-            session.refuse(permissions)
-            shownAs = shownAs.without(permissions)
+            if (session.refuse(permissions)) shownAs = shownAs.without(permissions)
             onNo()
         },
         yes = R.string.site_action_allow, onLeft = onNo,
@@ -1487,6 +1491,12 @@ abstract class SiteActivity : AppCompatActivity() {
         tell(AppMessage(getString(PermissionLabels.of(permissions).off), MessageTone.INFO, R.string.site_action_settings) {
             startActivity(session.host.permissionSettings())
         })
+    }
+
+    /** Says the user turned [permissions] down for this site, once per window each, and allows them from there (T6.5). The page has its answer by then, so it has to ask again. */
+    private fun showRefused(permissions: List<String>) {
+        if (!refusedShown.addAll(permissions)) return
+        tell(AppMessage(getString(PermissionLabels.of(permissions).off), MessageTone.INFO, R.string.site_action_allow) { session.host.allow(permissions) })
     }
 
     /** The words and icon for a set of permissions: camera, microphone, both, location, or the local network. */

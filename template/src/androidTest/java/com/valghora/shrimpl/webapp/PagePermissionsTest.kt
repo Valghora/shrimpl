@@ -110,7 +110,7 @@ class PagePermissionsTest {
         }
     }
 
-    /** An update can give the app another site, for which the user is asked again, once: a refusal stays until the next build. */
+    /** An update can give the app another site, for which the user is asked again, once: a refusal stays until the next build, or until they allow it from the message of a page that wants it. */
     @Test
     fun anotherAddressIsAskedForAgain() {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -130,6 +130,9 @@ class PagePermissionsTest {
                     tapText(context.getString(R.string.site_action_dont_allow))
                     assertEquals("error:1", page.location())
                     assertEquals("the next request asked again", "error:1", page.locate())
+                    assertTrue("no message said location is off", awaitText(context.getString(R.string.site_permission_off_location)))
+                    tapText(context.getString(R.string.site_action_allow))
+                    assertNotEquals("allowed from the message, location was turned down", "error:1", page.locate())
                 }
             }
         } finally {

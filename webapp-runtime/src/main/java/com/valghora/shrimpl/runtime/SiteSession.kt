@@ -89,7 +89,13 @@ interface SiteHost {
     /** The user allowed the site [permissions], so [asksFirst] is over for them. */
     fun allow(permissions: List<String>) = Unit
 
-    /** The user doesn't want the site to have [permissions]: their settings are off from now on. */
+    /**
+     * Whether the user turned the site's [permission] down without that turning its setting off, so that [allow] still gives it, which a page
+     * that asks for it again offers (T6.5). [mayUse] is false for it meanwhile.
+     */
+    fun isRefused(permission: String): Boolean = false
+
+    /** The user doesn't want the site to have [permissions]: their settings are off from now on, or [isRefused] says so. */
     fun refuse(permissions: List<String>) = Unit
 
     /** The address under which another app can write to [file], in the site's [SiteSession.cacheFolder]. */
@@ -144,10 +150,12 @@ class SiteSession(
     /** Whether the site may use Android's [permission] once the app has it: the app offers it, and the user allowed the site. */
     fun mayUse(permission: String): Boolean = host.mayUse(permission) && !host.asksFirst(permission)
 
-    /** Turns [permissions] off for the site, as the user chose (T6.5). */
-    fun refuse(permissions: List<String>) {
-        profile = profile.without(permissions)
+    /** Turns [permissions] off for the site, as the user chose (T6.5). Says whether that turned their settings off. */
+    fun refuse(permissions: List<String>): Boolean {
         host.refuse(permissions)
+        if (permissions.all(host::isRefused)) return false
+        profile = profile.without(permissions)
+        return true
     }
 
     // ----- Requests -----
