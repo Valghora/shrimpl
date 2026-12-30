@@ -390,6 +390,7 @@ Shrimpl's own values:
 
 | Shrimpl only | Value | In the code |
 |---|---|---|
+| The line that stands for a separator, where the menu is arranged | 120 | `SEPARATOR_WIDTH` in `MenuLines.kt`; `SEPARATOR_DP` in `MenuRows.kt` |
 | Beside a separator in an app's context menu | 24 | `SEPARATOR_INSET_DP` in `ContextMenuPopup.kt` |
 | Corners where items meet | 4 | `ItemInnerRadius` in `theme/Shapes.kt`; `INNER_RADIUS_DP` in `OptionRows.kt` |
 | Space at the sides of an item in the list of apps to back up or restore | 20 | `ROW_SIDE` in `BackupPage.kt` |

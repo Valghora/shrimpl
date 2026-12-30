@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.HorizontalDivider
@@ -309,7 +310,7 @@ private fun MenuLine(
         val icon = if (entry.isSubmenu) R.drawable.site_ic_menu_submenu else action?.icon
         if (icons && icon != null) Icon(painterResource(icon), contentDescription = null, Modifier.padding(end = 16.dp).size(24.dp), tint = colors.onSurface)
         when {
-            entry.isSeparator -> HorizontalDivider(Modifier.weight(1f).padding(end = 16.dp), color = colors.outline)
+            entry.isSeparator -> Box(Modifier.weight(1f)) { HorizontalDivider(Modifier.width(SEPARATOR_WIDTH), color = colors.outline) }
             entry.isSubmenu -> {
                 NameAndMore(name, pluralStringResource(R.plurals.site_menu_submenu_items, entry.items.size, entry.items.size), Modifier.weight(1f))
                 Icon(Symbols.KeyboardArrowRight, contentDescription = null, tint = colors.onSurface)
@@ -357,3 +358,6 @@ private fun Handle(entry: MenuEntry, name: String, menu: PressMenu, at: Int, pla
 
 /** The shadow of a line while it is dragged. */
 private val LIFT = 4.dp
+
+/** The line of a separator's row, about as long as in the menu itself. */
+private val SEPARATOR_WIDTH = 120.dp

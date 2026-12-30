@@ -392,8 +392,9 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
                 removeViewAt(1)
                 addView(
                     View(context).apply { setBackgroundColor(color(context, com.google.android.material.R.attr.colorOutline)) },
-                    LayoutParams(0, dp(context, 1), 1f).apply { marginEnd = dp(context, ICON_GAP_DP) },
+                    LayoutParams(dp(context, SEPARATOR_DP), dp(context, 1)),
                 )
+                addView(View(context), LayoutParams(0, 0, 1f))
             }
             if (entry.isSubmenu) {
                 addImage(R.drawable.site_ic_chevron_right, com.google.android.material.R.attr.colorOnSurface)
@@ -466,6 +467,9 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
     }
 
     private companion object {
+        /** The line of a separator's row, about as long as in the menu itself. */
+        const val SEPARATOR_DP = 120
+
         const val LIFT_DP = 4
         const val SLIDE_MS = 200L
 
