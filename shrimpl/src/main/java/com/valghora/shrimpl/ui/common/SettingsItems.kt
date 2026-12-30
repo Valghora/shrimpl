@@ -545,12 +545,13 @@ fun SettingDialog(title: String, onOkay: () -> Unit, onDismiss: () -> Unit, canO
     onDismiss,
     confirmButton = { TextButton(onClick = onOkay, enabled = canOkay) { Text(stringResource(R.string.action_ok)) } },
     dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    content,
+    content = content,
 )
 
 /**
  * A setting's dialog (docs/SHRIMPL_SPEC.md R3.3): [content] under [title]. Each is Material's widest, or the window's
- * width less a margin, whatever it holds, and its content scrolls where the window is short.
+ * width less a margin, whatever it holds, and its content scrolls where the window is short. One that holds a [list] has the
+ * size of a popup where those show ([showsPopups]).
  */
 @Composable
 fun WideDialog(
@@ -558,11 +559,17 @@ fun WideDialog(
     onDismiss: () -> Unit,
     confirmButton: @Composable () -> Unit,
     dismissButton: @Composable () -> Unit,
+    list: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val size = if (list && showsPopups()) {
+        Modifier.padding(vertical = POPUP_MARGIN).width(minOf(POPUP_WIDTH, windowWidth() - POPUP_MARGIN * 2)).heightIn(max = POPUP_MAX_HEIGHT)
+    } else {
+        Modifier.width(minOf(DIALOG_WIDTH, windowWidth() - DIALOG_MARGIN * 2))
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.width(minOf(DIALOG_WIDTH, windowWidth() - DIALOG_MARGIN * 2)),
+        modifier = size,
         title = { Text(title) },
         text = { DialogBody(Modifier.fillMaxWidth()) { content() } },
         confirmButton = confirmButton,

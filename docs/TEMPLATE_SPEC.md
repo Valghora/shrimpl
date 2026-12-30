@@ -222,7 +222,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     selection, such as to a whole email address, or its handles are moved.
   - Drawn as Android's own menus (`ContextMenuPopup`): the theme's dynamic colors (T3.1), a 16 dp
     container on the surface container color, as wide as its longest item (112 to 280 dp), 48 dp
-    items with 12 dp rounded highlights and a Material Symbols icon each, unless the user turned icons off. The buttons of Navigation
+    items whose highlight is a pill 6 dp from the menu's sides, and a Material Symbols icon each, unless the user turned icons off. The buttons of Navigation
     and Zoom always have theirs. Long-press, right-click
     and the keyboard open the same popup, at the finger or pointer, kept inside the window;
     `DesktopWebView` hands the system's context menu call to it, and a call that opens nothing goes on as
@@ -255,8 +255,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   in Shrimpl (docs/SHRIMPL_SPEC.md R3.3), which All settings opens. They are opened by Ctrl+, (once per press, T2c), by
   "Quick Settings" in the app icon's launcher shortcuts, and by "Settings", in the context menu (T5.5), whatever is pressed.
   - The window's size picks the form, never the device type (`OptionsLayout`; the sizes and their reasons are in
-    docs/WINDOW_SIZES.md): a bottom sheet in a window narrower than 600 dp or shorter than 480 dp, and elsewhere a dialog in the
-    middle, 560 dp wide or as wide as the window has room for. Either is as tall as its
+    docs/WINDOW_SIZES.md): a bottom sheet in a window narrower than 600 dp or shorter than 480 dp, a popup in the middle where Shrimpl
+    has two panes (from 840 dp in a window that fills the screen, from 1200 dp in one that shares it), 720 dp wide and at least 56 dp from the window's edges, and
+    in between a dialog in the middle, 560 dp wide or as wide as the window has room for. Each is as tall as its
     tiles, which scroll only where the window itself is too short for them. Resizing changes the form in place and
     keeps what was scrolled to.
   - The sheet can be dragged taller, by its handle or its contents, until 24 dp below the status bar or a desktop window's
@@ -264,13 +265,14 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     and dragging it down from there closes it. Selecting the handle, or Enter on it, switches between the two.
   - Hidden (T5.11) and Menu (T5.13) take its place, in the same form. As a sheet each opens as tall as its contents, at least as tall as
     App options and at most up to the height a sheet can be dragged to, and doesn't get shorter while it is open; what is longer
-    scrolls. Over App options dragged taller they are as tall as that. As a dialog each is exactly as large as App options in the same window.
+    scrolls. Over App options dragged taller they are as tall as that. As a popup each opens the same way, at most 800 dp tall.
+    As a dialog each is exactly as large as App options in the same window.
   - The title "Quick Settings" is over the tiles, with **All settings**, a text button, at its end. It closes App options and
     opens the app's edit page in Shrimpl (docs/SHRIMPL_SPEC.md R11.11), after any change made here is saved there. When
     Shrimpl gives no page, as an older one doesn't, or one that doesn't know the app, a message (T3.5) says "Shrimpl can't
     open this app". Without the Shrimpl that built the app the button is greyed out and "Shrimpl isn't installed" is under
     the title.
-  - The dialog has Done under the tiles. The sheet has none: swiping it down closes it, with a mouse too. The title and Done are always in
+  - The dialog and the popup have Done under the tiles. The sheet has none: swiping it down closes it, with a mouse too. The title and Done are always in
     sight; only the tiles scroll, fading out at the end while there is more.
   - Its tiles, in order:
     - Zoom (T5.7), which only the app has and Shrimpl never sees, in a row of its own.
@@ -426,11 +428,11 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     "Items" the rest. A plus adds one right above Settings, or at a submenu's end, from wherever else it is in the menu; a check says that it is here, and selecting it again takes it out. A menu
     can have any number of submenus and separators, and every other item once.
   - Reset, beside Add, brings back the menu in view as it comes, and is off while it is that. It leaves the other menus, and the settings of all menus.
-  - A submenu is asked its name first ("New submenu"), at most 40 characters, in a dialog as wide as App options' (T5.8). Selecting it opens a page of its own, titled with its name, with a pencil that renames
+  - A submenu is asked its name first ("New submenu"), at most 40 characters, in a dialog 560 dp wide at most. Selecting it opens a page of its own, titled with its name, with a pencil that renames
     it, its lines and Add. A submenu can't have submenus. Taking one out puts its items in its place.
   - The gear at the end of the title opens "Menu settings", which counts for all menus of the app: Icons, on as it comes, and Widget colors, the buttons of Navigation and Zoom in
     "Tonal", as buttons beside each other are elsewhere, or "Menu", in the grays of the menu.
-  - Each of these pages has a back arrow, and Back goes to the page before. The sheet never gets shorter on the way.
+  - Each of these pages has a back arrow, and Back goes to the page before. The sheet or popup never gets shorter on the way.
   - Items are kept by identifiers that keep their meaning, not by their place in a list, such as "copy-link" and "settings". One that this app
     doesn't know, as from a newer Shrimpl, is kept in its place and not shown. A menu nobody changed isn't stored, so it follows what later versions bring.
   - Each change applies the next time the menu opens, is remembered and sent as App options' other changes are (T5.8), and comes back

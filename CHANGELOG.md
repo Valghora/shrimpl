@@ -26,6 +26,7 @@
 
 ### Changed
 
+- Quick Settings, and the lists of hidden elements and menu items in Shrimpl, are larger in large windows. Update your apps to get this.
 - Save, Create and the other buttons at the bottom of an app's settings are smaller, and fade in and out with the shade under them.
 - An app's General settings have titles: Variant over Native app and Web app, and Identity over the name, address and domains. <!-- standard -->
 - The signing key is on the page of the APK Builder, under Plugins at the top of Settings. <!-- standard -->

@@ -134,7 +134,7 @@ internal fun MenuSettingsButton(layout: MenuLayout, onChange: (MenuLayout) -> Un
     val label = stringResource(R.string.site_menu_page_settings)
     TooltipIconButton(label, { open = true }) { Icon(Symbols.Settings, label) }
     if (!open) return
-    WideDialog(label, { open = false }, confirmButton = { DoneButton { open = false } }, dismissButton = {}) {
+    WideDialog(label, { open = false }, confirmButton = { DoneButton { open = false } }, dismissButton = {}, list = true) {
         SettingsGroup(container = MaterialTheme.colorScheme.surfaceContainerHighest) {
             SwitchItem(stringResource(R.string.site_menu_icons), layout.icons, { onChange(layout.copy(icons = it)) }, summary = stringResource(R.string.site_menu_icons_detail))
             DropdownItem(
@@ -151,6 +151,7 @@ private fun SubmenuDialog(submenu: MenuEntry, icons: Boolean, onChange: (List<Me
     onDismiss,
     confirmButton = { DoneButton(onDismiss) },
     dismissButton = { TextButton(onRename) { Text(stringResource(R.string.site_menu_rename_submenu)) } },
+    list = true,
 ) {
     Column {
         if (submenu.items.isEmpty()) {
@@ -168,7 +169,7 @@ private fun SubmenuDialog(submenu: MenuEntry, icons: Boolean, onChange: (List<Me
 /** What the menu of [press] can have, or its [submenu]: a plus adds it, from wherever else it is, and a check says that it is here. */
 @Composable
 private fun AddDialog(press: MenuPress, menu: PressMenu, submenu: Int?, onToggle: (MenuAction) -> Unit, onNewSubmenu: () -> Unit, onSeparator: () -> Unit, onDismiss: () -> Unit) =
-    WideDialog(stringResource(R.string.site_menu_add), onDismiss, confirmButton = { DoneButton(onDismiss) }, dismissButton = {}) {
+    WideDialog(stringResource(R.string.site_menu_add), onDismiss, confirmButton = { DoneButton(onDismiss) }, dismissButton = {}, list = true) {
         @Composable
         fun Items(items: List<MenuAction>) = items.forEachIndexed { index, item ->
             val place = menu.placeOf(item)

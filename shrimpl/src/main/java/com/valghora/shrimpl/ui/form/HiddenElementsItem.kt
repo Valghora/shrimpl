@@ -72,6 +72,7 @@ private fun HiddenElementsDialog(
         dismissButton = {
             if (hiddenElements.isNotEmpty()) TextButton(onClick = onShowAll) { Text(stringResource(R.string.hidden_elements_show_all)) }
         },
+        list = true,
     ) {
         if (hiddenElements.isEmpty()) {
             // Heard when the last element is shown again and this takes the list's place.

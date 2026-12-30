@@ -77,10 +77,10 @@ Under 480 tall all of them are sheets.
 | Back up your signing key, after the first app | offers | Not now, Back up now | R5 | `BackupReminderDialog` in `BackupReminder.kt` |
 | A text value, domains, window size | edits, 560 wide | Cancel, Okay | R3.3 | `TextDialog` in `SettingsItems.kt`; `DomainsDialog` in `DomainsDialog.kt`; `SizeDialog` in `ProfileFormFields.kt` |
 | Color | edits: Hues, Grid and Slider as option buttons | Cancel, Okay | R10.1 | `ColorDialog` in `ColorDialog.kt` |
-| Hidden elements | a list | Show all again, Done | R3.3 | `HiddenElementsDialog` in `HiddenElementsItem.kt` |
-| A submenu of an app's context menu | a list in the user's order, with Add under it. Derived | Rename submenu, Done | R3.3, T5.13 | `SubmenuDialog` in `MenuArrangement.kt` |
-| Add to an app's context menu | a list, a plus or a check at each. Derived | Done | R3.3, T5.13 | `AddDialog` in `MenuArrangement.kt` |
-| Menu settings | Icons, Widget colors. Derived as a dialog | Done | R3.3, T5.13 | `MenuSettingsButton` in `MenuArrangement.kt` |
+| Hidden elements | a list, as large as a popup where those show | Show all again, Done | R3.3 | `HiddenElementsDialog` in `HiddenElementsItem.kt` |
+| A submenu of an app's context menu | a list in the user's order, with Add under it, as large as Hidden elements. Derived | Rename submenu, Done | R3.3, T5.13 | `SubmenuDialog` in `MenuArrangement.kt` |
+| Add to an app's context menu | a list, a plus or a check at each, as large as Hidden elements. Derived | Done | R3.3, T5.13 | `AddDialog` in `MenuArrangement.kt` |
+| Menu settings | Icons, Widget colors, as large as Hidden elements. Derived | Done | R3.3, T5.13 | `MenuSettingsButton` in `MenuArrangement.kt` |
 | New submenu, Rename submenu | edits | Cancel, Okay | R3.3, T5.13 | `NameDialog` in `MenuArrangement.kt` |
 
 | Menu | Opens with | Items, in order | Spec | In the code |
@@ -93,12 +93,12 @@ Under 480 tall all of them are sheets.
 
 ## Web apps
 
-| What | S, or under 480 tall | 600 to 1199 | From 1200 | Spec | In the code |
+| What | S, or under 480 tall | M | L and XL | Spec | In the code |
 |---|---|---|---|---|---|
-| Quick Settings: tiles, with All settings at the end of the title | sheet, as tall as its tiles, and can be dragged taller. No Done | dialog, 560 wide, as tall as its tiles. Done | the same | T5.8 | `sheet` in `AppOptionsPanel.kt`; `dialog` in `AppOptionsPanel.kt` |
-| Hidden: the hidden elements | the same, in the place of Quick Settings: as tall as its contents, at least as Quick Settings, at most up to 24 below the status or title bar; then it scrolls | the same, exactly as large as Quick Settings; a longer list scrolls | the same | T5.11 | the same |
-| Menu: Link, Image and Empty as options, the lines of that menu under "Layout". A gear at the end of the title. Reset and Add at the bottom over a fade | the same as Hidden | the same as Hidden, without Done | the same | T5.13 | the same, with `MenuPages.kt` and `MenuRows.kt` |
-| Menu settings, a submenu of the menu, and Add: pages under Menu, with a back arrow. A submenu has a pencil at the end of its title and Add at the bottom | in the place of Menu, never shorter | in the place of Menu, as large, without Done | the same | T5.13 | the same |
+| Quick Settings: tiles, with All settings at the end of the title | sheet, as tall as its tiles, and can be dragged taller. No Done | dialog, 560 wide, as tall as its tiles. Done | popup, 720 wide, as tall as its tiles. Done | T5.8 | `sheet` in `AppOptionsPanel.kt`; `dialog` in `AppOptionsPanel.kt` |
+| Hidden: the hidden elements | the same, in the place of Quick Settings: as tall as its contents, at least as Quick Settings, at most up to 24 below the status or title bar; then it scrolls | the same, exactly as large as Quick Settings; a longer list scrolls | popup, as tall as its contents, at least as Quick Settings, at most 800; then it scrolls. Done | T5.11 | the same |
+| Menu: Link, Image and Empty as options, the lines of that menu under "Layout". A gear at the end of the title. Reset and Add at the bottom over a fade | the same as Hidden | the same as Hidden, without Done | the same popup, without Done | T5.13 | the same, with `MenuPages.kt` and `MenuRows.kt` |
+| Menu settings, a submenu of the menu, and Add: pages under Menu, with a back arrow. A submenu has a pencil at the end of its title and Add at the bottom | in the place of Menu, never shorter | in the place of Menu, as large, without Done | in the place of Menu, never shorter, without Done | T5.13 | the same |
 
 | What | Where, at every size | Spec | In the code |
 |---|---|---|---|
@@ -259,6 +259,7 @@ All other text follows the skill's `references/wording.md`.
 | Icons of Reinstall and Rebuild | Material's older "replay" and "refresh" | the drawings of their Material Symbols | with the outline that makes them as heavy as the wrench beside them, the arrow of the current ones is hard to make out |
 | The "Hide this?" bar | `surfaceContainerHigh`, shadow 3 | a card has no shadow | not recorded. It floats over a site |
 | Rows of an app's context menu, where it is arranged | 56 tall, 48 for a separator, the X and the plus without a color of their own | items of settings are 72 | The owner's: a name alone, and as many as possible in sight to drag |
+| The highlight of an item in an app's context menu | a pill | corners of 12 | The owner's choice, as the buttons of Navigation and Zoom over it are |
 | Add under an app's context menu in Shrimpl | a tonal button in a row under the list | a page's main button floats and is filled | Derived: the page's main button is Save |
 | Navigation and Zoom in web apps' menus | buttons 40 tall and 8 apart in one row, always with icons | a menu has items only | The owner's choice: what is used most in one press, and one line |
 | Quick Settings in web apps | tiles, two to a row, each with an icon; one that is on has `primaryContainer` | rows without icons, with the control at the end | The owner's choice: six settings in sight without scrolling, over as much of the page as can stay |
@@ -329,10 +330,10 @@ sees that the number is in a table, not that it is the right one in that place. 
 | `titleInset` | 4 | `SECTION_LABEL_INSET` in `FormColumn.kt` |
 | `sheetTopGap` | 56 | `SHEET_TOP_GAP` in `Sheets.kt` |
 | `sheetTopGapSmall` | 24 | `SMALL_SHEET_TOP_GAP` in `Sheets.kt`; `SHEET_TOP_GAP_DP` in `AppOptionsPanel.kt` |
-| `popupWidth` | 720 | `POPUP_WIDTH` in `Sheets.kt` |
+| `popupWidth` | 720 | `POPUP_WIDTH` in `Sheets.kt`; `POPUP_WIDTH_DP` in `DialogWidth.kt` |
 | `smallPopupWidth` | 480 | `SMALL_POPUP_WIDTH` in `Sheets.kt` |
-| `popupMaxHeight` | 800 | `POPUP_MAX_HEIGHT` in `Sheets.kt` |
-| `popupMargin` | 56 | `POPUP_MARGIN` in `Sheets.kt` |
+| `popupMaxHeight` | 800 | `POPUP_MAX_HEIGHT` in `Sheets.kt`; `POPUP_MAX_HEIGHT_DP` in `DialogWidth.kt` |
+| `popupMargin` | 56 | `POPUP_MARGIN` in `Sheets.kt`; `POPUP_MARGIN_DP` in `DialogWidth.kt` |
 | `dialogWidth` | 560 | `DIALOG_WIDTH` in `SettingsItems.kt`; `DIALOG_WIDTH_DP` in `DialogWidth.kt` |
 | `dialogMargin` | 24 | `DIALOG_MARGIN` in `SettingsItems.kt`; `DIALOG_MARGIN_DP` in `DialogWidth.kt` |
 | `messageWidth` | 600 | `MESSAGE_WIDTH` in `common/MessageCard.kt`; `MAX_WIDTH_DP` in `runtime/MessageCard.kt`; `MAX_WIDTH_DP` in `ElementHider.kt` |
@@ -384,13 +385,15 @@ sees that the number is in a table, not that it is the right one in that place. 
 | `Pane` | 16 | `Pane` in `theme/Shapes.kt` |
 | `Picker` | 16 | `Picker` in `theme/Shapes.kt` |
 | `Menu` | 16 | `Menu` in `theme/Shapes.kt`; `CORNER_DP` in `ContextMenuPopup.kt` |
-| `MenuItem` | 12 | `MenuItem` in `theme/Shapes.kt`; `ITEM_CORNER_DP` in `ContextMenuPopup.kt` |
+| `MenuItem` | 12 | `MenuItem` in `theme/Shapes.kt` |
 
 Shrimpl's own values:
 
 | Shrimpl only | Value | In the code |
 |---|---|---|
 | The line that stands for a separator, where the menu is arranged | 120 | `SEPARATOR_WIDTH` in `MenuLines.kt`; `SEPARATOR_DP` in `MenuRows.kt` |
+| An app's context menu: the corners of an item's highlight, a pill | 24 | `ITEM_CORNER_DP` in `ContextMenuPopup.kt` |
+| Beside an item's highlight there | 6 | `ITEM_INSET_DP` in `ContextMenuPopup.kt` |
 | Beside a separator in an app's context menu | 24 | `SEPARATOR_INSET_DP` in `ContextMenuPopup.kt` |
 | Corners where items meet | 4 | `ItemInnerRadius` in `theme/Shapes.kt`; `INNER_RADIUS_DP` in `OptionRows.kt` |
 | Space at the sides of an item in the list of apps to back up or restore | 20 | `ROW_SIDE` in `BackupPage.kt` |

@@ -2,8 +2,8 @@ package com.valghora.shrimpl.runtime
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Rect
-import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.view.FocusFinder
 import android.view.Gravity
@@ -354,7 +354,8 @@ object ContextMenuPopup {
                 orientation = HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(context, ITEM_HEIGHT_DP)
-                setPaddingRelative(dp(context, if (icon == null) END_DP else SIDE_DP), 0, dp(context, if (trailing == null) END_DP else SIDE_DP), 0)
+                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { setMargins(dp(context, ITEM_INSET_DP), 0, dp(context, ITEM_INSET_DP), 0) }
+                setPaddingRelative(dp(context, (if (icon == null) END_DP else SIDE_DP) - ITEM_INSET_DP), 0, dp(context, (if (trailing == null) END_DP else SIDE_DP) - ITEM_INSET_DP), 0)
                 isClickable = true
                 isFocusable = true
                 highlight(false)
@@ -377,13 +378,10 @@ object ContextMenuPopup {
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             }
 
-            /** The ripple and the hover and focus highlight share the item's rounded shape; an open submenu keeps it filled. */
+            /** The ripple and the hover and focus highlight share the item's shape, a pill; an open submenu keeps it filled. */
             fun highlight(on: Boolean) {
-                background = RippleDrawable(
-                    ColorStateList.valueOf(color(context, androidx.appcompat.R.attr.colorControlHighlight)),
-                    if (on) rounded(ITEM_CORNER_DP, color(context, com.google.android.material.R.attr.colorSurfaceContainerHighest)) else null,
-                    rounded(ITEM_CORNER_DP, android.graphics.Color.WHITE),
-                )
+                val fill = if (on) color(context, com.google.android.material.R.attr.colorSurfaceContainerHighest) else Color.TRANSPARENT
+                background = OptionRows.selectableBackground(context, fill) { rounded(ITEM_CORNER_DP, it) }
             }
         }
 
@@ -442,7 +440,10 @@ object ContextMenuPopup {
 
         private companion object {
             const val CORNER_DP = 16
-            const val ITEM_CORNER_DP = 12
+
+            /** Half of an item's height, and how far it is from the menu's sides. */
+            const val ITEM_CORNER_DP = 24
+            const val ITEM_INSET_DP = 6
 
             /** Material's menu widths: at least 112 dp, at most 280 dp, otherwise as wide as the longest item. */
             const val MIN_WIDTH_DP = 112

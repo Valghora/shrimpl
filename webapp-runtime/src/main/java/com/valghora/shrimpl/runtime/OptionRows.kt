@@ -2,6 +2,12 @@ package com.valghora.shrimpl.runtime
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -11,6 +17,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.AttrRes
 import androidx.annotation.ColorInt
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
@@ -33,6 +40,10 @@ object OptionRows {
     const val OUTER_RADIUS_DP = 20
     private const val INNER_RADIUS_DP = 4
     private const val ITEM_GAP_DP = 3
+
+    /** Material's state layers (the design standard's `color.md`): how much of what is on the surface shows under a pointer, and for a press and keyboard focus. */
+    private const val HOVERED_PERCENT = 8
+    private const val PRESSED_PERCENT = 10
 
     /** The color of the items, a tone over the sheet's or dialog's. */
     @AttrRes
@@ -187,9 +198,24 @@ object OptionRows {
     /** [value] dp in pixels. */
     fun dp(context: Context, value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
 
-    /** What shows under a pointer, a press and keyboard focus on a control. */
-    fun selectableBackground(context: Context) =
-        context.obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackground)).use { it.getDrawable(0) }
+    /**
+     * What shows under a pointer, a press and keyboard focus on a control, in the [shape] that gets a color: the design standard's state layers over
+     * any [fill], and the ripple of a press.
+     *
+     * Invariant: the layers are drawn here, as a ripple shows its color at a fifth of its strength under a pointer (`WebAppHighlightTest`). Under
+     * one it adds that fifth to a press too, which [PRESSED_PERCENT] then comes to.
+     */
+    fun selectableBackground(context: Context, @ColorInt fill: Int = Color.TRANSPARENT, shape: (Int) -> Drawable = ::ColorDrawable): Drawable {
+        val on = color(context, com.google.android.material.R.attr.colorOnSurface)
+        fun layer(percent: Int) = ColorUtils.setAlphaComponent(on, percent * 255 / 100)
+        val states = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), shape(layer(HOVERED_PERCENT)))
+            addState(intArrayOf(android.R.attr.state_focused), shape(layer(PRESSED_PERCENT)))
+            addState(intArrayOf(android.R.attr.state_hovered), shape(layer(HOVERED_PERCENT)))
+        }
+        val ripple = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf()), intArrayOf(layer(PRESSED_PERCENT), Color.TRANSPARENT))
+        return RippleDrawable(ripple, LayerDrawable(arrayOf(shape(fill), states)), shape(Color.WHITE))
+    }
 
     private fun resolve(context: Context, attr: Int): Int =
         TypedValue().also { context.theme.resolveAttribute(attr, it, true) }.resourceId

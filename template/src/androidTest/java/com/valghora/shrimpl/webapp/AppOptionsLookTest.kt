@@ -247,8 +247,8 @@ class AppOptionsLookTest {
     }
 
     @Test
-    fun aWideWindowHasADialogInItsMiddleWithDone() = withOptions(1280, 1000) { _, _ ->
-        assertEquals("the dialog's width", 560, content().width)
+    fun aLargeWindowHasAPopupInItsMiddleWithDone() = withOptions(1280, 1000) { _, _ ->
+        assertEquals("the popup's width", 720, content().width)
         assertFalse("something is cut off", canScroll())
         assertEquals("not in the middle", 640f, start(content()) + content().width / 2f, 1f)
         assertTrue("Done isn't under the tiles", top(awaitText(R.string.site_action_done)) >= bottom(row(R.string.site_hidden_elements)))
@@ -274,14 +274,15 @@ class AppOptionsLookTest {
         enlargeText(scenario, panel)
         awaitUntil("more than fits", 10_000) { canScroll() }
         scrollToEnd()
-        resize(scenario, 881, 500)
+        resize(scenario, 700, 500)
         // The app tells its own App options of a new size; these are the test's.
         scenario.onActivity { panel.onConfigurationChanged() }
         awaitUntil("a dialog", 10_000) { content().width == 560 }
         awaitUntil("the place it was scrolled to", 5_000) { scroll().scrollY > 0 }
         resize(scenario, 881, 1000)
         scenario.onActivity { panel.onConfigurationChanged() }
-        awaitUntil("the dialog to grow with the window", 5_000) { !canScroll() }
+        awaitUntil("a popup", 10_000) { content().width == 720 }
+        awaitUntil("room for all", 5_000) { !canScroll() }
         resize(scenario, 411, 891)
         scenario.onActivity { panel.onConfigurationChanged() }
         awaitUntil("the sheet again", 10_000) { content().width == 411 }
@@ -334,15 +335,26 @@ class AppOptionsLookTest {
     /** T5.8: in a dialog a long list scrolls instead. */
     @Test
     fun aDialogWithALongListIsAsLargeAsAppOptions() = withProfile(manyHidden) {
-        withOptions(1280, 1000) { _, _ ->
+        withOptions(700, 1000) { _, _ ->
             val (options, list) = sizes()
+            assertEquals("the width", 560, options.first)
             assertEquals(options, list)
             assertTrue("the list doesn't scroll", canScroll())
         }
     }
 
+    /** T5.8: a popup grows with a long list as far as Shrimpl's do, 56 dp clear of the window's edges. */
     @Test
-    fun aDialogWithNothingHiddenIsAsLargeAsAppOptions() = withProfile(WebApp.profile.copy(hiddenElements = emptyList())) {
+    fun aPopupGrowsWithALongList() = withProfile(manyHidden) {
+        withOptions(1280, 1000) { _, _ ->
+            assertEquals(720 to 800, sizes()[1])
+            assertTrue("the list doesn't scroll", canScroll())
+        }
+        withOptions(1280, 800) { _, _ -> assertEquals(720 to 800 - 2 * 56, sizes()[1]) }
+    }
+
+    @Test
+    fun aPopupWithNothingHiddenIsAsLargeAsAppOptions() = withProfile(WebApp.profile.copy(hiddenElements = emptyList())) {
         withOptions(1280, 800) { _, _ ->
             val (options, list) = sizes()
             assertEquals(options, list)
@@ -507,9 +519,9 @@ class AppOptionsLookTest {
         return requireNotNull(find(matches))
     }
 
-    /** T5.13: in a dialog, where the page scrolls, a drag to its end scrolls it. */
+    /** T5.13: in a popup, where the page scrolls, a drag to its end scrolls it. */
     @Test
-    fun aDragScrollsTheDialog() = withOptions(1280, 500) { _, _ ->
+    fun aDragScrollsThePopup() = withOptions(1280, 500) { _, _ ->
         openMenuPage()
         assertTrue("there is room for all", canScroll())
         val handle = named(R.string.site_menu_move_named, R.string.site_menu_copy_link)

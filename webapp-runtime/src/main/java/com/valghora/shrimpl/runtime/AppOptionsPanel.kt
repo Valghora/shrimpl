@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.runtime
 
+import android.app.Activity
 import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
@@ -29,6 +30,9 @@ import com.valghora.shrimpl.core.profile.MenuEntry
 import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.runtime.DialogWidth.DIALOG_MARGIN_DP
 import com.valghora.shrimpl.runtime.DialogWidth.DIALOG_WIDTH_DP
+import com.valghora.shrimpl.runtime.DialogWidth.POPUP_MARGIN_DP
+import com.valghora.shrimpl.runtime.DialogWidth.POPUP_MAX_HEIGHT_DP
+import com.valghora.shrimpl.runtime.DialogWidth.POPUP_WIDTH_DP
 import com.valghora.shrimpl.runtime.OptionRows.dp
 
 /**
@@ -121,7 +125,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     }
 
     private fun form() = activity.resources.configuration.run {
-        Form(OptionsLayout.of(screenWidthDp, screenHeightDp), screenHeightDp < OptionsLayout.DIALOG_MIN_HEIGHT_DP, uiMode and Configuration.UI_MODE_NIGHT_MASK, densityDpi, fontScale)
+        Form(OptionsLayout.of(screenWidthDp, screenHeightDp, shares = (activity as? Activity)?.isInMultiWindowMode == true), screenHeightDp < OptionsLayout.DIALOG_MIN_HEIGHT_DP, uiMode and Configuration.UI_MODE_NIGHT_MASK, densityDpi, fontScale)
     }
 
     /** Shows [page], scrolled down by [scrolled], in place of the one showing. */
@@ -181,7 +185,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         }
         shown = Shown(page, form, dialog, holder, content, scroll, body, end, foot)
         if (going == null) dialog.show() else if (going.page != page) slideIn(content, back = going.page.parent == page)
-        // What a page is swapped with never makes the sheet shorter.
+        // What a page is swapped with never makes the sheet or popup shorter.
         fit(checkNotNull(shown), atLeast = if (going == null || page == Page.OPTIONS) 0 else going.content.tallest)
         dialog.onBackInvokedDispatcher.run {
             unregisterOnBackInvokedCallback(goBack)
@@ -226,22 +230,23 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
 
     /**
      * Gives the pages that App options open their height, so little moves as one takes the other's place: in a dialog exactly
-     * that, in a sheet at least that, as it is as tall as what it holds, up to the window's top. Also gives the
-     * dialog its width: left alone Android makes it a share of the window. App options are as tall as their tiles, so they
+     * that, in a sheet or a popup at least that, as those are as tall as what they hold, up to the window's top or a popup's greatest height. Also gives
+     * the dialog its width: left alone Android makes it a share of the window. App options are as tall as their tiles, so they
      * scroll only where the window itself is too short.
      */
     private fun fit(shown: Shown, atLeast: Int = 0) {
         val window = activity.resources.configuration
         val sheet = shown.form.layout == OptionsLayout.SHEET
-        shown.content.maxHeight = dp(activity, window.screenHeightDp)
+        val popup = shown.form.layout == OptionsLayout.POPUP
+        shown.content.maxHeight = dp(activity, if (popup) minOf(POPUP_MAX_HEIGHT_DP, window.screenHeightDp - 2 * POPUP_MARGIN_DP) else window.screenHeightDp)
+        val widest = if (sheet) SHEET_WIDTH_DP else if (popup) POPUP_WIDTH_DP else DIALOG_WIDTH_DP
         if (shown.page != Page.OPTIONS) {
-            val widest = if (sheet) SHEET_WIDTH_DP else DIALOG_WIDTH_DP
             val room = if (sheet) window.screenWidthDp else window.screenWidthDp - 2 * DIALOG_MARGIN_DP
             val height = optionsHeight(sheet, dp(activity, minOf(widest, room)))
-            if (sheet) shown.content.keepFrom(maxOf(height, atLeast)) else shown.content.fixedHeight = height
+            if (sheet || popup) shown.content.keepFrom(maxOf(height, atLeast)) else shown.content.fixedHeight = height
         }
         if (sheet) return
-        DialogWidth.fit(shown.dialog, window)
+        DialogWidth.fit(shown.dialog, window, widest)
     }
 
     /** How tall App options are, [width] pixels wide, where nothing limits them. */
