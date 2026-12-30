@@ -38,6 +38,7 @@ import com.valghora.shrimpl.ui.common.LocalPageShortcuts
 import com.valghora.shrimpl.ui.common.PageShortcuts
 import com.valghora.shrimpl.ui.interrupted.InterruptedBuilds
 import com.valghora.shrimpl.ui.interrupted.InterruptedViewModel
+import com.valghora.shrimpl.ui.settings.StoreSettings
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
 import com.valghora.shrimpl.ui.theme.isDark
 import kotlinx.coroutines.channels.Channel
@@ -96,6 +97,7 @@ class ShrimplActivity : ComponentActivity() {
                     ShrimplNavigation(pages.receiveAsFlow(), onBackup = backup::start)
                     BackupPage(backup)
                     InterruptedBuilds(interrupted, onBackUpKey = { pages.trySend(SettingsKey.toBackUp(container.backends)) })
+                    StoreSettings.Questions()
                     // R14.7: the Changelog after an update, once, over whatever screen opened first.
                     val unseen by container.changelogNotes.pending.collectAsStateWithLifecycle()
                     if (unseen) {

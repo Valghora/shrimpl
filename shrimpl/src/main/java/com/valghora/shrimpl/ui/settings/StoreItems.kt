@@ -9,7 +9,11 @@ interface StoreItems {
     @Composable
     fun Installation(messages: MessageState)
 
-    /** The items of the About section (R14.3); selecting the version is [onChangelog] (R14.7). */
+    /** The items of the About section (R14.3), whose [messages] the page shows; selecting the version is [onChangelog] (R14.7). */
     @Composable
-    fun About(onChangelog: () -> Unit)
+    fun About(messages: MessageState, onChangelog: () -> Unit)
+
+    /** What the build asks over whatever screen shows (R14.9). */
+    @Composable
+    fun Questions()
 }

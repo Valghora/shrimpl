@@ -8,7 +8,12 @@ import com.valghora.shrimpl.backend.ApkBackend
 import com.valghora.shrimpl.backend.Installers
 import com.valghora.shrimpl.core.discovery.SimpleIcons
 import com.valghora.shrimpl.data.AppSettings
+import com.valghora.shrimpl.core.update.UpdateFrequency
 import com.valghora.shrimpl.plugins.IncludedPlugin
+import com.valghora.shrimpl.update.FDroid
+import com.valghora.shrimpl.update.SelfUpdates
+import com.valghora.shrimpl.update.UpdateNotification
+import com.valghora.shrimpl.update.UpdateSchedule
 import com.valghora.shrimpl.update.Updates
 
 /**
@@ -35,7 +40,25 @@ object Store : StoreFeatures {
             included = listOf(IncludedPlugin(builder.ref.id, { it.getString(R.string.plugin_apk_builder) }, key)),
             replaced = BUILDER_APP.associateWith { builder.ref },
             installMethods = installers,
-            updates = Updates(context, installers, installedCode = BuildConfig.VERSION_CODE, debug = BuildConfig.DEBUG, preReleases = settings.preReleases::value),
+            updates = selfUpdates(context, installers, settings),
+        )
+    }
+
+    /** Shrimpl's own updates, or null where F-Droid does that (R14.10). */
+    internal fun selfUpdates(context: Context, installers: Installers, settings: AppSettings): SelfUpdates? {
+        if (FDroid.installed(context)) {
+            // A check and a notification of the Shrimpl that F-Droid replaced.
+            UpdateSchedule.apply(context, UpdateFrequency.DISABLED)
+            UpdateNotification.withdraw(context)
+            return null
+        }
+        return Updates(
+            context,
+            installers,
+            installedCode = BuildConfig.VERSION_CODE,
+            debug = BuildConfig.DEBUG,
+            preReleases = settings.preReleases::value,
+            saveFrequency = settings::setUpdateFrequency,
         )
     }
 }

@@ -277,6 +277,11 @@ verification metadata ("Dependency verification").
     another desktop could still be reached. A plugin's work never paused: 519 seconds with the window minimized, longest
     step 1014 ms, on power. A window behind another app's was never reported as stopped, so that part says nothing
     about pausing. `WebAppManager.isAvailable()` is false. Four real sites took 186 to 195 MB in the site process.
+- **A regular expression per line is slow at a cold start** (2026-12-29): a web app reads about 140,000 filter list lines
+  before its first page may load the rest (T6.19). On the CI emulator that took about 14 s in the debug build, and 2.9 s once
+  the tests nearly every line goes through read characters instead (`core/src/main/kotlin/com/valghora/shrimpl/core/adblock/LineShapes.kt`).
+  Later runs of the debug build took between 2.3 and 10.5 s there, and past 5 s the first page has its ads. Real devices weren't
+  measured; the log line "Ad blocking: ... rules ... in ... ms" gives the time.
 
 ## Compose stability
 

@@ -6,6 +6,7 @@
     <string name="action_add">Add</string>
     <string name="action_back">Back</string>
     <string name="action_back_up_now">Back up now</string>
+    <string name="action_allow">Allow</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_close">Close</string>
     <string name="action_continue">Continue</string>
@@ -502,7 +503,6 @@
     <string name="plugin_too_new">Needs a newer Shrimpl</string>
     <string name="plugin_silent">Doesn\'t answer</string>
     <string name="plugin_not_needed">Not needed, as Shrimpl already includes it</string>
-    <string name="action_allow">Allow</string>
     <string name="action_review">Review</string>
     <string name="action_stop">Stop</string>
     <string name="plugin_allow_title">Allow %1$s?</string>

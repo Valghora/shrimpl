@@ -123,7 +123,7 @@ class AppContainer(context: Context) {
 
     fun keyWasReplaced() = _keyReplaced.update { it + 1 }
 
-    /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8). */
+    /** Shrimpl's own updates (R14); null in a store's build that updates Shrimpl (R12.8), and where F-Droid does (R14.10). */
     val updates: SelfUpdates? = parts.updates
     val filterLists = FilterListStore(context)
     val appScreens = AppScreens()
@@ -180,7 +180,7 @@ class AppContainer(context: Context) {
         }
     }
 
-    /** Schedules, or cancels, the background update check from the settings (R14.2), in a build with its own updates (R12.8). */
+    /** Schedules, or cancels, the background update check from the settings (R14.2), in a build with its own updates (R12.8, R14.10). */
     fun scheduleUpdateChecks() {
         updates?.schedule(settings.updateFrequency.value)
     }
@@ -193,7 +193,7 @@ class AppContainer(context: Context) {
         if (enabled == settings.preReleases.value) return
         settings.setPreReleases(enabled)
         updates?.forget()
-        if (settings.updateFrequency.value != UpdateFrequency.DISABLED) updates?.checkNow()
+        if (settings.updateFrequency.value != UpdateFrequency.DISABLED) updates?.checkAgain()
     }
 }
 
