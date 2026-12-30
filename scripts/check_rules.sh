@@ -65,6 +65,13 @@ grep -nE '(androidx|com\.android|com\.google\.android)' core/build.gradle.kts co
   echo "check_rules: an Android dependency in a pure-JVM module (AGENTS.md rule 4): $hit"
 done | grep . && fail=1
 
+# 3a. Every text field is the shared one, so that none looks different (the ui-design-standard skill, "Text fields and search"): Compose's is in
+# AppTextField.kt, the one of the web apps' Views in DialogField.kt.
+git grep -nE '\b(Outlined|Basic|Secure|BasicSecure|OutlinedSecure)?TextField *\(|\b(AutoCompleteTextView|(TextInput|AppCompat)?EditText|TextInputLayout) *\(' \
+  -- '*/src/*/java/*.kt' ':!*/src/*est*/*' ':!*/AppTextField.kt' ':!*/DialogField.kt' | grep -vE ':[0-9]+: *(//|\*|/\*)' | while read -r hit; do
+  echo "check_rules: a text field of its own (use AppTextField, or dialogField in :webapp-runtime): $hit"
+done | grep . && fail=1
+
 # 3b. :webapp-runtime can show several sites in one process (docs/TEMPLATE_SPEC.md T1.4): what works on the whole process,
 # or on WebView's shared profile, belongs to the app's SiteHost. And it declares no activity, since the patcher changes
 # the first one of the template's manifest (docs/SHRIMPL_SPEC.md R7.1).

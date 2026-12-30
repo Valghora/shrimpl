@@ -11,8 +11,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonIgnoreUnknownKeys
 
 /**
- * One line of a context menu as the user arranged it (docs/TEMPLATE_SPEC.md T5.13): an item by its [id], a [separator], or a [folder] with
- * its [name] and [items], none of which is a folder.
+ * One line of a context menu as the user arranged it (docs/TEMPLATE_SPEC.md T5.13): an item by its [id], a [separator], or a [submenu] with
+ * its [name] and [items], none of which is a submenu.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -23,24 +23,24 @@ data class MenuEntry(
 ) {
     constructor(action: MenuAction) : this(action.id)
 
-    /** The item, or null for a separator, a folder, and an item that only another version has. */
+    /** The item, or null for a separator, a submenu, and an item that only another version has. */
     val action: MenuAction? get() = MenuAction.of(id)
-    val isFolder: Boolean get() = id == FOLDER
+    val isSubmenu: Boolean get() = id == SUBMENU
     val isSeparator: Boolean get() = id == SEPARATOR
 
-    /** Whether it can be in a folder: Settings can't, so that it is always easy to find. */
-    val fitsInFolder: Boolean get() = !isFolder && action != MenuAction.APP_OPTIONS
+    /** Whether it can be in a submenu: Settings can't, so that it is always easy to find. */
+    val fitsInSubmenu: Boolean get() = !isSubmenu && action != MenuAction.APP_OPTIONS
 
     companion object {
-        private const val FOLDER = "folder"
+        private const val SUBMENU = "submenu"
         private const val SEPARATOR = "separator"
 
-        /** The longest name of a folder, which has to fit in a menu. */
+        /** The longest name of a submenu, which has to fit in a menu. */
         const val MAX_NAME = 40
 
         val separator = MenuEntry(SEPARATOR)
 
-        fun folder(name: String, items: List<MenuEntry> = emptyList()) = MenuEntry(FOLDER, name, items)
+        fun submenu(name: String, items: List<MenuEntry> = emptyList()) = MenuEntry(SUBMENU, name, items)
     }
 }
 
@@ -96,7 +96,7 @@ data class MenuLayout(
         MenuPress.EMPTY -> empty
     }
 
-    /** Whether each menu has every item once at most, by an id one can have, and only named folders. A layout can come from another app or a file. */
+    /** Whether each menu has every item once at most, by an id one can have, and only named submenus. A layout can come from another app or a file. */
     val isValid: Boolean get() = MenuPress.entries.mapNotNull(::stored).all { PressMenu(it).isValid }
 
     /** This layout as the app and Shrimpl send it to each other; [decode] reads it back. */
@@ -129,26 +129,26 @@ data class MenuLayout(
 
 /** One menu's [entries], in order, and what the pages that arrange it do with them (docs/TEMPLATE_SPEC.md T5.13). */
 data class PressMenu(val entries: List<MenuEntry>) {
-    /** Where an item is: in the menu itself, in the folder at an index, or nowhere. */
+    /** Where an item is: in the menu itself, in the submenu at an index, or nowhere. */
     sealed interface Place {
         data object None : Place
         data object Menu : Place
-        data class Folder(val at: Int) : Place
+        data class Submenu(val at: Int) : Place
     }
 
     fun placeOf(action: MenuAction): Place {
         if (entries.any { it.action == action }) return Place.Menu
-        val folder = entries.indexOfFirst { entry -> entry.items.any { it.action == action } }
-        return if (folder >= 0) Place.Folder(folder) else Place.None
+        val submenu = entries.indexOfFirst { entry -> entry.items.any { it.action == action } }
+        return if (submenu >= 0) Place.Submenu(submenu) else Place.None
     }
 
-    /** With [entry] right above Settings, or last where that isn't here, as in a folder's items. */
+    /** With [entry] right above Settings, or last where that isn't here, as in a submenu's items. */
     fun with(entry: MenuEntry): PressMenu {
         val settings = entries.indexOfFirst { it.action == MenuAction.APP_OPTIONS }
         return PressMenu(if (settings < 0) entries + entry else entries.take(settings) + entry + entries.drop(settings))
     }
 
-    /** Without the entry at [index]; what a folder has takes its place. Settings stays. */
+    /** Without the entry at [index]; what a submenu has takes its place. Settings stays. */
     fun without(index: Int): PressMenu {
         val entry = entries[index]
         return if (entry.action == MenuAction.APP_OPTIONS) this else PressMenu(entries.take(index) + entry.items + entries.drop(index + 1))
@@ -158,22 +158,22 @@ data class PressMenu(val entries: List<MenuEntry>) {
     fun without(action: MenuAction): PressMenu = when (val place = placeOf(action)) {
         Place.None -> this
         Place.Menu -> without(entries.indexOfFirst { it.action == action })
-        is Place.Folder -> withItems(place.at, entries[place.at].items.filter { it.action != action })
+        is Place.Submenu -> withItems(place.at, entries[place.at].items.filter { it.action != action })
     }
 
-    /** [menu], and where the folder it was changed for is in it. */
-    data class Placed(val menu: PressMenu, val folder: Int?)
+    /** [menu], and where the submenu it was changed for is in it. */
+    data class Placed(val menu: PressMenu, val submenu: Int?)
 
     /**
-     * What selecting [action] on the Add page does: it goes last into the menu, or into the folder at [folder], from wherever else it is; where it
+     * What selecting [action] on the Add page does: it goes last into the menu, or into the submenu at [submenu], from wherever else it is; where it
      * is there already, it leaves.
      */
-    fun toggled(action: MenuAction, folder: Int?): Placed {
+    fun toggled(action: MenuAction, submenu: Int?): Placed {
         val place = placeOf(action)
         val rest = without(action)
-        val now = if (folder != null && place == Place.Menu && entries.indexOfFirst { it.action == action } < folder) folder - 1 else folder
+        val now = if (submenu != null && place == Place.Menu && entries.indexOfFirst { it.action == action } < submenu) submenu - 1 else submenu
         return when {
-            place == (if (folder == null) Place.Menu else Place.Folder(folder)) -> Placed(rest, now)
+            place == (if (submenu == null) Place.Menu else Place.Submenu(submenu)) -> Placed(rest, now)
             now == null -> Placed(rest.with(MenuEntry(action)), null)
             else -> Placed(rest.withItems(now, rest.entries[now].items + MenuEntry(action)), now)
         }
@@ -183,23 +183,23 @@ data class PressMenu(val entries: List<MenuEntry>) {
     fun moved(from: Int, to: Int): PressMenu =
         if (from !in entries.indices || to !in entries.indices) this else PressMenu(entries.toMutableList().apply { add(to, removeAt(from)) })
 
-    /** With the entry at [index] last in the folder at [folder]; the same where it can't be in one. */
-    fun intoFolder(index: Int, folder: Int): PressMenu {
+    /** With the entry at [index] last in the submenu at [submenu]; the same where it can't be in one. */
+    fun intoSubmenu(index: Int, submenu: Int): PressMenu {
         val entry = entries[index]
-        if (!entry.fitsInFolder || !entries[folder].isFolder) return this
-        return PressMenu(entries.mapIndexedNotNull { at, other -> if (at == index) null else if (at == folder) other.copy(items = other.items + entry) else other })
+        if (!entry.fitsInSubmenu || !entries[submenu].isSubmenu) return this
+        return PressMenu(entries.mapIndexedNotNull { at, other -> if (at == index) null else if (at == submenu) other.copy(items = other.items + entry) else other })
     }
 
-    /** With [items] in the folder at [index]. */
+    /** With [items] in the submenu at [index]. */
     fun withItems(index: Int, items: List<MenuEntry>): PressMenu = replaced(index) { it.copy(items = items) }
 
-    /** With the folder at [index] called [name]. */
+    /** With the submenu at [index] called [name]. */
     fun renamed(index: Int, name: String): PressMenu = replaced(index) { it.copy(name = name) }
 
     private fun replaced(index: Int, change: (MenuEntry) -> MenuEntry) = PressMenu(entries.mapIndexed { at, entry -> if (at == index) change(entry) else entry })
 
     /**
-     * What the menu shows where only the items of [can] have something to act on (T5.5): without the others, without folders that have nothing
+     * What the menu shows where only the items of [can] have something to act on (T5.5): without the others, without submenus that have nothing
      * then, and with separators only between items.
      */
     fun shown(can: Set<MenuAction>): List<MenuEntry> = shown(entries, can)
@@ -207,7 +207,7 @@ data class PressMenu(val entries: List<MenuEntry>) {
     private fun shown(entries: List<MenuEntry>, can: Set<MenuAction>): List<MenuEntry> = entries
         .mapNotNull { entry ->
             when {
-                entry.isFolder -> entry.copy(items = shown(entry.items, can)).takeIf { it.items.isNotEmpty() }
+                entry.isSubmenu -> entry.copy(items = shown(entry.items, can)).takeIf { it.items.isNotEmpty() }
                 entry.isSeparator -> entry
                 else -> entry.takeIf { it.action in can }
             }
@@ -218,11 +218,11 @@ data class PressMenu(val entries: List<MenuEntry>) {
     internal val isValid: Boolean
         get() {
             val all = entries + entries.flatMap { it.items }
-            val items = all.filter { !it.isFolder && !it.isSeparator }
+            val items = all.filter { !it.isSubmenu && !it.isSeparator }
             return all.size <= MAX_ENTRIES &&
                 items.distinctBy { it.id }.size == items.size &&
-                all.all { entry -> ID.matches(entry.id) && if (entry.isFolder) isName(entry.name) else entry.name.isEmpty() && entry.items.isEmpty() } &&
-                entries.flatMap { it.items }.all { it.fitsInFolder }
+                all.all { entry -> ID.matches(entry.id) && if (entry.isSubmenu) isName(entry.name) else entry.name.isEmpty() && entry.items.isEmpty() } &&
+                entries.flatMap { it.items }.all { it.fitsInSubmenu }
         }
 
     companion object {
@@ -230,7 +230,7 @@ data class PressMenu(val entries: List<MenuEntry>) {
         const val MAX_ENTRIES = 100
         private val ID = Regex("[A-Za-z0-9._:/-]{1,200}")
 
-        /** Whether a folder can be called [name]. */
+        /** Whether a submenu can be called [name]. */
         fun isName(name: String): Boolean = name.isNotBlank() && name.length <= MenuEntry.MAX_NAME && name.none(Char::isISOControl)
     }
 }

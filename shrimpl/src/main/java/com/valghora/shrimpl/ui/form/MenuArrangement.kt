@@ -59,68 +59,68 @@ import com.valghora.shrimpl.ui.common.WideDialog
 import com.valghora.shrimpl.ui.common.asHeading
 import com.valghora.shrimpl.ui.common.groupShape
 
-/** What is open over the arrangement of a menu. A name is asked over the page or folder it is for. */
-private enum class Over { NOTHING, FOLDER, ADD, NEW_FOLDER, RENAME }
+/** What is open over the arrangement of a menu. A name is asked over the page or submenu it is for. */
+private enum class Over { NOTHING, SUBMENU, ADD, NEW_SUBMENU, RENAME }
 
 /**
  * The context menus of a web app, to arrange (docs/SHRIMPL_SPEC.md R3.3, docs/TEMPLATE_SPEC.md T5.13): one for each kind of press, with the buttons
- * that pick it over its lines, and Reset and Add under them. A folder and what can be added open in dialogs, which stand for the pages the app itself
+ * that pick it over its lines, and Reset and Add under them. A submenu and what can be added open in dialogs, which stand for the pages the app itself
  * has. [onChange] gets each new layout.
  */
 @Composable
 internal fun MenuArrangement(layout: MenuLayout, onChange: (MenuLayout) -> Unit, modifier: Modifier = Modifier) {
     var press by rememberSaveable { mutableStateOf(MenuPress.LINK) }
     var over by rememberSaveable { mutableStateOf(Over.NOTHING) }
-    var folder by rememberSaveable { mutableIntStateOf(NONE) }
+    var submenu by rememberSaveable { mutableIntStateOf(NONE) }
     val menu = layout[press]
     val change = { now: PressMenu -> layout.with(press, now).let { if (it.isValid) onChange(it) } }
     val close = {
         over = Over.NOTHING
-        folder = NONE
+        submenu = NONE
     }
     Column(modifier.fillMaxWidth()) {
         OptionButtons(MenuPress.entries, press, { stringResource(it.label) }, Modifier.padding(top = 8.dp)) { press = it }
         GroupTitle(R.string.site_menu_layout)
         MenuLines(menu, layout.icons, MaterialTheme.colorScheme.surfaceContainer, change, onOpen = {
-            folder = it
-            over = Over.FOLDER
+            submenu = it
+            over = Over.SUBMENU
         })
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
             TextButton({ onChange(layout.with(press, null)) }, enabled = !layout.isAsItComes(press)) { Text(stringResource(R.string.site_action_reset)) }
             AddButton { over = Over.ADD }
         }
     }
-    val open = menu.entries.getOrNull(folder)?.takeIf { it.isFolder }
+    val open = menu.entries.getOrNull(submenu)?.takeIf { it.isSubmenu }
     when (over) {
         Over.NOTHING -> Unit
-        Over.FOLDER -> if (open != null) FolderDialog(open, layout.icons, { change(menu.withItems(folder, it)) }, { over = Over.ADD }, { over = Over.RENAME }, close)
+        Over.SUBMENU -> if (open != null) SubmenuDialog(open, layout.icons, { change(menu.withItems(submenu, it)) }, { over = Over.ADD }, { over = Over.RENAME }, close)
         Over.ADD -> AddDialog(
-            press, menu, folder.takeIf { open != null },
+            press, menu, submenu.takeIf { open != null },
             onToggle = { action ->
-                val placed = menu.toggled(action, folder.takeIf { open != null })
-                folder = placed.folder ?: NONE
+                val placed = menu.toggled(action, submenu.takeIf { open != null })
+                submenu = placed.submenu ?: NONE
                 change(placed.menu)
             },
-            onNewFolder = { over = Over.NEW_FOLDER },
+            onNewSubmenu = { over = Over.NEW_SUBMENU },
             onSeparator = {
-                change(if (open == null) menu.with(MenuEntry.separator) else menu.withItems(folder, open.items + MenuEntry.separator))
-                over = if (open == null) Over.NOTHING else Over.FOLDER
+                change(if (open == null) menu.with(MenuEntry.separator) else menu.withItems(submenu, open.items + MenuEntry.separator))
+                over = if (open == null) Over.NOTHING else Over.SUBMENU
             },
-            onDismiss = { over = if (open == null) Over.NOTHING else Over.FOLDER },
+            onDismiss = { over = if (open == null) Over.NOTHING else Over.SUBMENU },
         )
-        Over.NEW_FOLDER -> NameDialog(R.string.site_menu_new_folder, "", { name ->
-            val new = MenuEntry.folder(name)
+        Over.NEW_SUBMENU -> NameDialog(R.string.site_menu_new_submenu, "", { name ->
+            val new = MenuEntry.submenu(name)
             val now = menu.with(new)
             // Right above Settings, so the last one of that name.
-            folder = now.entries.lastIndexOf(new)
+            submenu = now.entries.lastIndexOf(new)
             change(now)
-            over = Over.FOLDER
+            over = Over.SUBMENU
         }, { over = Over.ADD })
         Over.RENAME -> if (open != null) {
-            NameDialog(R.string.site_menu_rename_folder, open.name, { name ->
-                change(menu.renamed(folder, name))
-                over = Over.FOLDER
-            }, { over = Over.FOLDER })
+            NameDialog(R.string.site_menu_rename_submenu, open.name, { name ->
+                change(menu.renamed(submenu, name))
+                over = Over.SUBMENU
+            }, { over = Over.SUBMENU })
         }
     }
 }
@@ -146,48 +146,48 @@ internal fun MenuSettingsButton(layout: MenuLayout, onChange: (MenuLayout) -> Un
 }
 
 @Composable
-private fun FolderDialog(folder: MenuEntry, icons: Boolean, onChange: (List<MenuEntry>) -> Unit, onAdd: () -> Unit, onRename: () -> Unit, onDismiss: () -> Unit) = WideDialog(
-    folder.name,
+private fun SubmenuDialog(submenu: MenuEntry, icons: Boolean, onChange: (List<MenuEntry>) -> Unit, onAdd: () -> Unit, onRename: () -> Unit, onDismiss: () -> Unit) = WideDialog(
+    submenu.name,
     onDismiss,
     confirmButton = { DoneButton(onDismiss) },
-    dismissButton = { TextButton(onRename) { Text(stringResource(R.string.site_menu_rename_folder)) } },
+    dismissButton = { TextButton(onRename) { Text(stringResource(R.string.site_menu_rename_submenu)) } },
 ) {
     Column {
-        if (folder.items.isEmpty()) {
+        if (submenu.items.isEmpty()) {
             // Heard when the last line goes and this takes its place.
             Text(
-                stringResource(R.string.site_menu_folder_empty), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                stringResource(R.string.site_menu_submenu_empty), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
             )
         }
-        MenuLines(PressMenu(folder.items), icons, MaterialTheme.colorScheme.surfaceContainerHighest, { onChange(it.entries) })
+        MenuLines(PressMenu(submenu.items), icons, MaterialTheme.colorScheme.surfaceContainerHighest, { onChange(it.entries) })
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) { AddButton(onAdd) }
     }
 }
 
-/** What the menu of [press] can have, or its [folder]: a plus adds it, from wherever else it is, and a check says that it is here. */
+/** What the menu of [press] can have, or its [submenu]: a plus adds it, from wherever else it is, and a check says that it is here. */
 @Composable
-private fun AddDialog(press: MenuPress, menu: PressMenu, folder: Int?, onToggle: (MenuAction) -> Unit, onNewFolder: () -> Unit, onSeparator: () -> Unit, onDismiss: () -> Unit) =
+private fun AddDialog(press: MenuPress, menu: PressMenu, submenu: Int?, onToggle: (MenuAction) -> Unit, onNewSubmenu: () -> Unit, onSeparator: () -> Unit, onDismiss: () -> Unit) =
     WideDialog(stringResource(R.string.site_menu_add), onDismiss, confirmButton = { DoneButton(onDismiss) }, dismissButton = {}) {
         @Composable
         fun Items(items: List<MenuAction>) = items.forEachIndexed { index, item ->
             val place = menu.placeOf(item)
-            val here = place == if (folder == null) PressMenu.Place.Menu else PressMenu.Place.Folder(folder)
+            val here = place == if (submenu == null) PressMenu.Place.Menu else PressMenu.Place.Submenu(submenu)
             val says = when {
                 here || place == PressMenu.Place.None -> item.detail?.let { stringResource(it) }
-                place is PressMenu.Place.Folder -> stringResource(R.string.site_menu_in_folder, menu.entries[place.at].name)
+                place is PressMenu.Place.Submenu -> stringResource(R.string.site_menu_in_submenu, menu.entries[place.at].name)
                 else -> stringResource(R.string.site_menu_added)
             }
             AddRow(item.icon, stringResource(item.label), says, here, groupShape(index, items.size)) { onToggle(item) }
         }
         Column(verticalArrangement = Arrangement.spacedBy(ITEM_GAP)) {
             GroupTitle(R.string.site_menu_organization)
-            if (folder == null) {
-                AddRow(R.drawable.site_ic_menu_folder, stringResource(R.string.site_menu_folder), null, null, groupShape(0, 2), onNewFolder)
+            if (submenu == null) {
+                AddRow(R.drawable.site_ic_menu_submenu, stringResource(R.string.site_menu_submenu), null, null, groupShape(0, 2), onNewSubmenu)
             }
             AddRow(
                 R.drawable.site_ic_menu_separator, stringResource(R.string.site_menu_separator), null, here = false,
-                if (folder == null) groupShape(1, 2) else groupShape(0, 1), onSeparator,
+                if (submenu == null) groupShape(1, 2) else groupShape(0, 1), onSeparator,
             )
             val (widgets, items) = (MenuLayout.itemsFor(press) - MenuAction.APP_OPTIONS).partition { it.widget }
             GroupTitle(R.string.site_menu_widgets)
@@ -229,7 +229,7 @@ private fun NameDialog(@StringRes title: Int, name: String, onName: (String) -> 
     val typed = text.filterNot(Char::isISOControl).trim()
     val okay = { if (PressMenu.isName(typed)) onName(typed) }
     SettingDialog(stringResource(title), okay, onDismiss, canOkay = PressMenu.isName(typed)) {
-        DialogField(stringResource(R.string.site_menu_folder_name), text, { text = it.take(MenuEntry.MAX_NAME) }, KeyboardType.Text, onOkay = okay)
+        DialogField(stringResource(title), text, { text = it.take(MenuEntry.MAX_NAME) }, KeyboardType.Text, onOkay = okay)
     }
 }
 

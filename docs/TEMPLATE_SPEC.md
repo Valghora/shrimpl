@@ -77,7 +77,7 @@ Constructed with a `ZoomStore`, a `UaStore` and a `SessionConfig` built from the
   must match exactly. RELOAD, PRINT and NEW_WINDOW resolve only when `repeatCount == 0`.
 - d. The context menu for a press (`contextMenu`): the arrangement (T5.13) of the kind of press, an image's for one that is a link too, without
   what can't be used now: link items where there is no link, Save image where there is no image, and Back and Forward without a page to go to.
-  Folders with nothing left in them go too, and so do separators with nothing above or below them, or right under another.
+  Submenus with nothing left in them go too, and so do separators with nothing above or below them, or right under another.
 - e. Wake state: awake = interactive and any display on and not (`profile.pauseOnPowerSave` and power
   save). Starts awake; emits SLEEP or WAKE only on change.
 - f. User agent: `resolveUa` (user choice > learned desktop > `profile.userAgentMode`; AUTO is
@@ -227,7 +227,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     and the keyboard open the same popup, at the finger or pointer, kept inside the window;
     `DesktopWebView` hands the system's context menu call to it, and a call that opens nothing goes on as
     WebView's own.
-  - A folder opens by the input in use at that moment. A finger that selects it gets its items in the place of the menu's, under a back
+  - A submenu opens by the input in use at that moment. A finger that selects it gets its items in the place of the menu's, under a back
     arrow with its name. A mouse or touchpad opens it beside the menu by resting on it, on the side with room, and moving to
     another item closes it; without room on either side it opens as with a finger. On a keyboard Right or Enter opens it, and Left or Esc closes it alone.
   - The menu key and Shift+F10 open it for the link or image in focus, or the menu for empty. Arrow keys move, Enter selects, Esc or Back closes; accessibility services hear a pane
@@ -415,19 +415,19 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     only in "Image".
   - As they come: Link has Copy link, Open in browser, a separator, Hide element, Settings; Image has Save image before these; Empty has
     Navigation, Share page, Hide element, Settings. An item that a later version brings is only under Add.
-  - Under "Layout" are the menu's lines in order, each with a handle, its icon, its name and an X that takes it out. A separator shows as a line. A folder says
-    how many items it has. Settings can be moved but never taken out or put in a folder, and says "Always on" in the place of the X, so that App options can always be reached.
+  - Under "Layout" are the menu's lines in order, each with a handle, its icon, its name and an X that takes it out. A separator shows as a line. A submenu says
+    how many items it has. Settings can be moved but never taken out or put in a submenu, and says "Always on" in the place of the X, so that App options can always be reached.
   - The handle drags its line to any place. The line lifts, a dashed outline shows the place it would take, and
-    the others slide out of its way. Held over the middle of a folder it goes into it, which the folder's highlight says. Near the top or bottom of what scrolls the
+    the others slide out of its way. Held over the middle of a submenu it goes into it, which the submenu's highlight says. Near the top or bottom of what scrolls the
     page scrolls along. The rest of a line scrolls the page or drags the sheet, as elsewhere.
-  - Selecting a handle opens a menu with Move up and Move down, each only where the line can go, and "Move to" with each folder's name: the way to
+  - Selecting a handle opens a menu with Move up and Move down, each only where the line can go, and "Move to" with each submenu's name: the way to
     arrange with a keyboard or a screen reader, which hears the line's place with its name ("2 of 5").
-  - Add, at the bottom over a fade, opens a page with what the menu can have: under "Organization" Folder and Separator, under "Widgets" Navigation and Zoom, and under
-    "Items" the rest. A plus adds one right above Settings, or at a folder's end, from wherever else it is in the menu; a check says that it is here, and selecting it again takes it out. A menu
-    can have any number of folders and separators, and every other item once.
+  - Add, at the bottom over a fade, opens a page with what the menu can have: under "Organization" Submenu and Separator, under "Widgets" Navigation and Zoom, and under
+    "Items" the rest. A plus adds one right above Settings, or at a submenu's end, from wherever else it is in the menu; a check says that it is here, and selecting it again takes it out. A menu
+    can have any number of submenus and separators, and every other item once.
   - Reset, beside Add, brings back the menu in view as it comes, and is off while it is that. It leaves the other menus, and the settings of all menus.
-  - A folder is asked its name first ("New folder"), at most 40 characters. Selecting it opens a page of its own, titled with its name, with a pencil that renames
-    it, its lines and Add. A folder can't have folders. Taking one out puts its items in its place.
+  - A submenu is asked its name first ("New submenu"), at most 40 characters, in a dialog as wide as App options' (T5.8). Selecting it opens a page of its own, titled with its name, with a pencil that renames
+    it, its lines and Add. A submenu can't have submenus. Taking one out puts its items in its place.
   - The gear at the end of the title opens "Menu settings", which counts for all menus of the app: Icons, on as it comes, and Widget colors, the buttons of Navigation and Zoom in
     "Tonal", as buttons beside each other are elsewhere, or "Menu", in the grays of the menu.
   - Each of these pages has a back arrow, and Back goes to the page before. The sheet never gets shorter on the way.

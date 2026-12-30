@@ -30,7 +30,7 @@ class MenuLayoutTest {
     private val separator = MenuEntry.separator
 
     private fun menu(vararg lines: Any) = PressMenu(lines.map { if (it is MenuAction) MenuEntry(it) else it as MenuEntry })
-    private fun folder(name: String, vararg items: MenuAction) = MenuEntry.folder(name, items.map(::MenuEntry))
+    private fun submenu(name: String, vararg items: MenuAction) = MenuEntry.submenu(name, items.map(::MenuEntry))
 
     @Test
     fun eachPressComesWithItsMenu() {
@@ -62,38 +62,38 @@ class MenuLayoutTest {
     }
 
     @Test
-    fun foldersTakeItemsAndGiveThemBack() {
-        val start = menu(COPY_LINK, folder("Tools", PRINT), HIDE_ELEMENT, APP_OPTIONS)
-        val filled = start.intoFolder(0, 1)
-        assertEquals(menu(folder("Tools", PRINT, COPY_LINK), HIDE_ELEMENT, APP_OPTIONS), filled)
-        assertEquals(listOf(Place.Folder(0), Place.Menu, Place.None), listOf(PRINT, HIDE_ELEMENT, BACK).map(filled::placeOf))
-        assertEquals("Settings can't go in one", filled, filled.intoFolder(2, 0))
-        assertEquals("nor a folder", menu(folder("A"), folder("B"), APP_OPTIONS), menu(folder("A"), folder("B"), APP_OPTIONS).intoFolder(0, 1))
+    fun submenusTakeItemsAndGiveThemBack() {
+        val start = menu(COPY_LINK, submenu("Tools", PRINT), HIDE_ELEMENT, APP_OPTIONS)
+        val filled = start.intoSubmenu(0, 1)
+        assertEquals(menu(submenu("Tools", PRINT, COPY_LINK), HIDE_ELEMENT, APP_OPTIONS), filled)
+        assertEquals(listOf(Place.Submenu(0), Place.Menu, Place.None), listOf(PRINT, HIDE_ELEMENT, BACK).map(filled::placeOf))
+        assertEquals("Settings can't go in one", filled, filled.intoSubmenu(2, 0))
+        assertEquals("nor a submenu", menu(submenu("A"), submenu("B"), APP_OPTIONS), menu(submenu("A"), submenu("B"), APP_OPTIONS).intoSubmenu(0, 1))
         assertEquals("what it has takes its place", menu(PRINT, COPY_LINK, HIDE_ELEMENT, APP_OPTIONS), filled.without(0))
-        assertEquals(menu(folder("Tools", COPY_LINK), HIDE_ELEMENT, APP_OPTIONS), filled.without(PRINT))
-        assertEquals(menu(folder("Tools", PRINT, COPY_LINK), APP_OPTIONS), filled.without(HIDE_ELEMENT))
+        assertEquals(menu(submenu("Tools", COPY_LINK), HIDE_ELEMENT, APP_OPTIONS), filled.without(PRINT))
+        assertEquals(menu(submenu("Tools", PRINT, COPY_LINK), APP_OPTIONS), filled.without(HIDE_ELEMENT))
         assertEquals(filled, filled.without(BACK))
         assertTrue(MenuLayout().with(LINK, filled).has(PRINT) && !MenuLayout().has(PRINT))
         assertEquals("More", filled.renamed(0, "More").entries[0].name)
-        assertEquals("last among a folder's items", menu(PRINT, BACK), menu(PRINT).with(MenuEntry(BACK)))
+        assertEquals("last among a submenu's items", menu(PRINT, BACK), menu(PRINT).with(MenuEntry(BACK)))
     }
 
     @Test
-    fun theAddPagePutsAnItemInOneMenuOrFolder() {
-        val start = menu(COPY_LINK, folder("Tools", PRINT), APP_OPTIONS)
-        assertEquals("above Settings", menu(COPY_LINK, folder("Tools", PRINT), BACK, APP_OPTIONS), start.toggled(BACK, null).menu)
-        assertEquals("out of the folder", menu(COPY_LINK, folder("Tools"), PRINT, APP_OPTIONS), start.toggled(PRINT, null).menu)
-        assertEquals("out of the menu", menu(folder("Tools", PRINT), APP_OPTIONS), start.toggled(COPY_LINK, null).menu)
-        // The folder moves up as an item above it goes in.
-        assertEquals(PressMenu.Placed(menu(folder("Tools", PRINT, COPY_LINK), APP_OPTIONS), 0), start.toggled(COPY_LINK, 1))
-        assertEquals(PressMenu.Placed(menu(COPY_LINK, folder("Tools"), APP_OPTIONS), 1), start.toggled(PRINT, 1))
+    fun theAddPagePutsAnItemInOneMenuOrSubmenu() {
+        val start = menu(COPY_LINK, submenu("Tools", PRINT), APP_OPTIONS)
+        assertEquals("above Settings", menu(COPY_LINK, submenu("Tools", PRINT), BACK, APP_OPTIONS), start.toggled(BACK, null).menu)
+        assertEquals("out of the submenu", menu(COPY_LINK, submenu("Tools"), PRINT, APP_OPTIONS), start.toggled(PRINT, null).menu)
+        assertEquals("out of the menu", menu(submenu("Tools", PRINT), APP_OPTIONS), start.toggled(COPY_LINK, null).menu)
+        // The submenu moves up as an item above it goes in.
+        assertEquals(PressMenu.Placed(menu(submenu("Tools", PRINT, COPY_LINK), APP_OPTIONS), 0), start.toggled(COPY_LINK, 1))
+        assertEquals(PressMenu.Placed(menu(COPY_LINK, submenu("Tools"), APP_OPTIONS), 1), start.toggled(PRINT, 1))
     }
 
     @Test
     fun aMenuShowsOnlyWhatHasSomethingToDo() {
-        val arranged = menu(separator, COPY_LINK, separator, folder("Link", OPEN_LINK), separator, MenuEntry("com.example.qr/show"), folder("Page", PRINT, COPY_LINK), APP_OPTIONS, separator)
-        assertEquals(menu(folder("Page", PRINT), APP_OPTIONS).entries, arranged.shown(setOf(PRINT, APP_OPTIONS)))
-        assertEquals(menu(COPY_LINK, separator, folder("Page", COPY_LINK), APP_OPTIONS).entries, arranged.shown(setOf(COPY_LINK, APP_OPTIONS)))
+        val arranged = menu(separator, COPY_LINK, separator, submenu("Link", OPEN_LINK), separator, MenuEntry("com.example.qr/show"), submenu("Page", PRINT, COPY_LINK), APP_OPTIONS, separator)
+        assertEquals(menu(submenu("Page", PRINT), APP_OPTIONS).entries, arranged.shown(setOf(PRINT, APP_OPTIONS)))
+        assertEquals(menu(COPY_LINK, separator, submenu("Page", COPY_LINK), APP_OPTIONS).entries, arranged.shown(setOf(COPY_LINK, APP_OPTIONS)))
     }
 
     /** Settings is the way back, whatever a stored layout says, and what only a later version has is kept. */
@@ -106,28 +106,28 @@ class MenuLayoutTest {
 
     @Test
     fun onlyALayoutIsRead() {
-        val layout = asItComes.copy(icons = false, widgets = WidgetColors.MENU).with(EMPTY, menu(folder("Tools", PRINT), separator, separator, APP_OPTIONS))
+        val layout = asItComes.copy(icons = false, widgets = WidgetColors.MENU).with(EMPTY, menu(submenu("Tools", PRINT), separator, separator, APP_OPTIONS))
         assertEquals(layout, MenuLayout.decode(layout.encode()))
         assertEquals("what it doesn't know is no reason to lose the rest", MenuLayout(icons = false), MenuLayout.decode("""{"shown":["copy-link"],"icons":false}"""))
         fun link(entries: String) = """{"link":[$entries]}"""
         val wrong = listOf(
-            "", "[]", """{"link":3}""", link("""{"id":"a"},{"id":"a"}"""), link("""{"id":"a"},{"id":"folder","name":"A","items":[{"id":"a"}]}"""),
-            link("""{"id":"<b>"}"""), link("""{"id":"folder"}"""), link("""{"id":"folder","name":"${"n".repeat(MenuEntry.MAX_NAME + 1)}"}"""),
-            link("""{"id":"folder","name":"A","items":[{"id":"folder","name":"B"}]}"""), link("""{"id":"folder","name":"A","items":[{"id":"settings"}]}"""),
+            "", "[]", """{"link":3}""", link("""{"id":"a"},{"id":"a"}"""), link("""{"id":"a"},{"id":"submenu","name":"A","items":[{"id":"a"}]}"""),
+            link("""{"id":"<b>"}"""), link("""{"id":"submenu"}"""), link("""{"id":"submenu","name":"${"n".repeat(MenuEntry.MAX_NAME + 1)}"}"""),
+            link("""{"id":"submenu","name":"A","items":[{"id":"submenu","name":"B"}]}"""), link("""{"id":"submenu","name":"A","items":[{"id":"settings"}]}"""),
             link("""{"id":"a","name":"A"}"""), link(List(PressMenu.MAX_ENTRIES + 1) { """{"id":"separator"}""" }.joinToString()),
         )
         wrong.forEach { assertNull(it, MenuLayout.decode(it)) }
         assertEquals(listOf("menu"), errorFields(MenuLayout(empty = listOf(MenuEntry("a b")))))
     }
 
-    /** Lines of 40 with nothing between them, of which the second is a folder. */
+    /** Lines of 40 with nothing between them, of which the second is a submenu. */
     @Test
-    fun aDraggedLineTakesAPlaceOrGoesIntoAFolder() {
+    fun aDraggedLineTakesAPlaceOrGoesIntoASubmenu() {
         fun lines(takes: Boolean) = List(3) { Line(it * 40f, it * 40f + 40, takesIt = takes && it == 1) }
         fun down(by: Float, takes: Boolean = true) = MenuDrag.step(lines(takes), 0, by, by + 40)
         fun up(by: Float) = MenuDrag.step(lines(true), 2, 80 - by, 120 - by)
         assertEquals(listOf(Step.Stay, Step.Into(1), Step.Move(1)), listOf(5f, 20f, 35f).map { down(it) })
-        assertEquals("half of a line that is no folder", listOf(Step.Stay, Step.Move(1)), listOf(19f, 21f).map { down(it, takes = false) })
+        assertEquals("half of a line that is no submenu", listOf(Step.Stay, Step.Move(1)), listOf(19f, 21f).map { down(it, takes = false) })
         assertEquals(listOf(Step.Stay, Step.Into(1), Step.Move(1)), listOf(5f, 20f, 35f).map(::up))
         val low = listOf(Line(0f, 10f, takesIt = false), Line(10f, 50f, takesIt = false))
         assertEquals("a tall line at the top", Step.Move(0), MenuDrag.step(low, 1, 0f, 40f))

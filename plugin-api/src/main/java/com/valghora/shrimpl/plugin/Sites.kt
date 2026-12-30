@@ -65,7 +65,7 @@ enum class SiteSetting(val key: String) {
     /**
      * The site's context menus as the user arranged them: an object with "link", "image" and "empty", one for each kind of press, "icons", whether
      * their items have icons, and "widgets", "tonal" or "menu", the colors of their rows of buttons. A menu that is missing is as it comes. Each is
-     * a list of objects with an "id", in order: that of an item, "separator", or "folder", which has a "name" and "items" of its own.
+     * a list of objects with an "id", in order: that of an item, "separator", or "submenu", which has a "name" and "items" of its own.
      */
     MENU("menu"),
 

@@ -475,6 +475,7 @@ abstract class SiteActivity : AppCompatActivity() {
             messages.restyle()
         }
         optionsPanel?.onConfigurationChanged()
+        questionDialog?.let { DialogWidth.fit(it, newConfig) }
     }
 
     /**
@@ -1462,6 +1463,7 @@ abstract class SiteActivity : AppCompatActivity() {
             .setOnCancelListener { onLeft() }
             .setOnDismissListener { gone -> if (questionDialog === gone) questionDialog = null }
             .show()
+        DialogWidth.fit(dialog, resources.configuration)
         // A site's name is part of what is asked, so all of it shows; Material cuts a title off after a line or two.
         dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.showAll()
         questionDialog = dialog
@@ -1762,7 +1764,7 @@ abstract class SiteActivity : AppCompatActivity() {
             val action = entry.action
             when {
                 entry.isSeparator -> ContextMenuPopup.Separator
-                entry.isFolder -> ContextMenuPopup.Folder(R.drawable.site_ic_menu_folder.takeIf { layout.icons }, entry.name, lines(entry.items))
+                entry.isSubmenu -> ContextMenuPopup.Submenu(R.drawable.site_ic_menu_submenu.takeIf { layout.icons }, entry.name, lines(entry.items))
                 action == null -> null
                 action == MenuAction.NAVIGATION ->
                     ContextMenuPopup.Buttons(layout.widgets, listOf(button(MenuAction.BACK, page.back), button(MenuAction.FORWARD, page.forward), button(MenuAction.RELOAD)))

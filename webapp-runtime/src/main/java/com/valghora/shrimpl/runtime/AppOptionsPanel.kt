@@ -27,6 +27,8 @@ import com.valghora.shrimpl.core.MenuPress
 import com.valghora.shrimpl.core.OptionsLayout
 import com.valghora.shrimpl.core.profile.MenuEntry
 import com.valghora.shrimpl.core.profile.MenuLayout
+import com.valghora.shrimpl.runtime.DialogWidth.DIALOG_MARGIN_DP
+import com.valghora.shrimpl.runtime.DialogWidth.DIALOG_WIDTH_DP
 import com.valghora.shrimpl.runtime.OptionRows.dp
 
 /**
@@ -42,8 +44,8 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         MENU(R.string.site_menu),
         MENU_SETTINGS(R.string.site_menu_page_settings),
 
-        /** Has the folder's name as its title. */
-        FOLDER(R.string.site_menu_folder),
+        /** Has the submenu's name as its title. */
+        SUBMENU(R.string.site_menu_submenu),
         ADD(R.string.site_menu_add),
     }
 
@@ -70,9 +72,12 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
 
     // ----- The menu's pages (T5.13) -----
 
-    /** The menu they are about, and where its open folder is. */
+    /** The menu they are about, and where its open submenu is. */
     private var press = MenuPress.LINK
-    private var folder: Int? = null
+    private var submenu: Int? = null
+
+    /** The dialog that asks a submenu's name, the last one shown. */
+    private var naming: Dialog? = null
 
     /** How far the menu was scrolled down as another of its pages took its place. */
     private var menuScrolled = 0
@@ -81,8 +86,8 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     private val Page.parent: Page?
         get() = when (this) {
             Page.OPTIONS, Page.HIDDEN_ELEMENTS, Page.MENU -> null
-            Page.MENU_SETTINGS, Page.FOLDER -> Page.MENU
-            Page.ADD -> if (folder == null) Page.MENU else Page.FOLDER
+            Page.MENU_SETTINGS, Page.SUBMENU -> Page.MENU
+            Page.ADD -> if (submenu == null) Page.MENU else Page.SUBMENU
         }
 
     private val goBack = OnBackInvokedCallback { leave() }
@@ -95,8 +100,8 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
 
     /** Shows the settings as they are now. */
     fun refresh() {
-        // The folder went as Shrimpl arranged the menu.
-        if (folder?.let { options.menu[press].entries.getOrNull(it)?.isFolder } == false) return open(Page.MENU)
+        // The submenu went as Shrimpl arranged the menu.
+        if (submenu?.let { options.menu[press].entries.getOrNull(it)?.isSubmenu } == false) return open(Page.MENU)
         shown?.body?.refresh()
         shown?.end?.refresh()
         shown?.foot?.refresh()
@@ -105,6 +110,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     /** Fits the window's new size, or takes the form or the theme it needs now, keeping its place. */
     fun onConfigurationChanged() {
         val now = shown ?: return
+        naming?.let { DialogWidth.fit(it, activity.resources.configuration) }
         if (now.form == form()) fit(now) else open(now.page, now.scroll.scrollY)
     }
 
@@ -122,7 +128,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     private fun open(page: Page, scrolled: Int = 0) {
         val before = shown
         if (before?.page == Page.MENU && page != Page.MENU) menuScrolled = before.scroll.scrollY
-        if (page == Page.MENU) folder = null
+        if (page == Page.MENU) submenu = null
         val form = form()
         // The same sheet or dialog goes on with the new page in it, unless the window needs another form.
         val going = before?.takeIf { it.form == form }
@@ -138,24 +144,24 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
                     refresh()
                 },
                 onOpen = {
-                    folder = it
-                    open(Page.FOLDER)
+                    submenu = it
+                    open(Page.SUBMENU)
                 },
             )
             Page.MENU_SETTINGS -> menus.settings()
-            Page.FOLDER -> menus.folder(press, checkNotNull(folder))
-            Page.ADD -> menus.add(press, { folder }, { folder = it }, onNewFolder = { nameNewFolder(menus) }, onSeparator = ::leave)
+            Page.SUBMENU -> menus.submenu(press, checkNotNull(submenu))
+            Page.ADD -> menus.add(press, { submenu }, { submenu = it }, onNewSubmenu = { nameNewSubmenu(menus) }, onSeparator = ::leave)
         }
         val sheet = form.layout == OptionsLayout.SHEET
         val scroll = FadingScroll(context).apply { addView(body.view) }
         val end = when (page) {
             Page.OPTIONS -> AllSettings(context, ::leaveForShrimpl)
             Page.MENU -> IconEnd(context, R.drawable.site_ic_settings, R.string.site_menu_page_settings) { open(Page.MENU_SETTINGS) }
-            Page.FOLDER -> IconEnd(context, R.drawable.site_ic_edit, R.string.site_menu_rename_folder) { renameFolder(menus) }
+            Page.SUBMENU -> IconEnd(context, R.drawable.site_ic_edit, R.string.site_menu_rename_submenu) { renameSubmenu(menus) }
             Page.HIDDEN_ELEMENTS, Page.MENU_SETTINGS, Page.ADD -> null
         }
-        val foot = if (page == Page.MENU || page == Page.FOLDER) Foot(context, resets = page == Page.MENU) { open(Page.ADD) } else null
-        val title = if (page == Page.FOLDER) options.menu[press].entries[checkNotNull(folder)].name else context.getString(page.title)
+        val foot = if (page == Page.MENU || page == Page.SUBMENU) Foot(context, resets = page == Page.MENU) { open(Page.ADD) } else null
+        val title = if (page == Page.SUBMENU) options.menu[press].entries[checkNotNull(submenu)].name else context.getString(page.title)
         val content = content(context, title, scroll, sheet, end, foot, onBack = if (page.parent == null) null else ::leave)
         val holder = going?.holder ?: if (sheet) TallSheet(context) else FrameLayout(context)
         holder.removeAllViews()
@@ -194,22 +200,22 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         content.animate().translationX(0f).alpha(1f).setDuration(SLIDE_MS).start()
     }
 
-    private fun nameNewFolder(menus: MenuPages) {
-        menus.askName(R.string.site_menu_new_folder, "") { name ->
-            val new = MenuEntry.folder(name)
+    private fun nameNewSubmenu(menus: MenuPages) {
+        naming = menus.askName(R.string.site_menu_new_submenu, "") { name ->
+            val new = MenuEntry.submenu(name)
             val menu = options.menu[press].with(new)
             arrange(options.menu.with(press, menu))
             // Right above Settings, so the last one of that name.
-            folder = menu.entries.lastIndexOf(new)
-            open(Page.FOLDER)
+            submenu = menu.entries.lastIndexOf(new)
+            open(Page.SUBMENU)
         }
     }
 
-    private fun renameFolder(menus: MenuPages) {
-        val at = folder ?: return
-        menus.askName(R.string.site_menu_rename_folder, options.menu[press].entries[at].name) { name ->
+    private fun renameSubmenu(menus: MenuPages) {
+        val at = submenu ?: return
+        naming = menus.askName(R.string.site_menu_rename_submenu, options.menu[press].entries[at].name) { name ->
             arrange(options.menu.with(press, options.menu[press].renamed(at, name)))
-            open(Page.FOLDER, shown?.scroll?.scrollY ?: 0)
+            open(Page.SUBMENU, shown?.scroll?.scrollY ?: 0)
         }
     }
 
@@ -235,8 +241,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
             if (sheet) shown.content.keepFrom(maxOf(height, atLeast)) else shown.content.fixedHeight = height
         }
         if (sheet) return
-        // Material draws the dialog a margin in from each side of its window.
-        shown.dialog.window?.setLayout(dp(activity, minOf(DIALOG_WIDTH_DP + 2 * DIALOG_MARGIN_DP, window.screenWidthDp)), ViewGroup.LayoutParams.WRAP_CONTENT)
+        DialogWidth.fit(shown.dialog, window)
     }
 
     /** How tall App options are, [width] pixels wide, where nothing limits them. */
@@ -429,10 +434,6 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     private fun container(context: Context) = ColorStateList.valueOf(OptionRows.color(context, com.google.android.material.R.attr.colorSurfaceContainer))
 
     private companion object {
-        /** Material's widest dialog, and the least space around it in a smaller window. */
-        const val DIALOG_WIDTH_DP = 560
-        const val DIALOG_MARGIN_DP = 24
-
         /** Material's widest sheet, which its behavior keeps to. */
         const val SHEET_WIDTH_DP = 640
 

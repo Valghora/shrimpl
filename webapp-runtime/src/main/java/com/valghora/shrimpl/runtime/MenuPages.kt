@@ -3,10 +3,7 @@ package com.valghora.shrimpl.runtime
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
-import android.text.InputFilter
-import android.text.InputType
 import android.view.View
-import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.RadioButton
@@ -23,10 +20,6 @@ import androidx.core.view.updatePadding
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
-import com.google.android.material.shape.MaterialShapeDrawable
-import com.google.android.material.shape.ShapeAppearanceModel
-import com.google.android.material.textfield.TextInputEditText
-import com.google.android.material.textfield.TextInputLayout
 import com.valghora.shrimpl.core.MenuAction
 import com.valghora.shrimpl.core.MenuPress
 import com.valghora.shrimpl.core.profile.MenuEntry
@@ -55,7 +48,7 @@ val WidgetColors.label: Int
     }
 
 /**
- * What the pages of App options that arrange the context menus show (docs/TEMPLATE_SPEC.md T5.13): the menu of a kind of press, a folder in it, what
+ * What the pages of App options that arrange the context menus show (docs/TEMPLATE_SPEC.md T5.13): the menu of a kind of press, a submenu in it, what
  * can be added to either, and what counts for all menus. Each reads the layout anew when it is refreshed.
  */
 internal class MenuPages(private val context: Context, private val read: () -> MenuLayout, private val arrange: (MenuLayout) -> Unit) {
@@ -81,11 +74,11 @@ internal class MenuPages(private val context: Context, private val read: () -> M
         return OptionRows.Group(column(options, groupTitle(context, R.string.site_menu_layout), rows), refresh)
     }
 
-    /** What the folder at [folder] of the menu of [press] has. */
-    fun folder(press: MenuPress, folder: Int): OptionRows.Group {
-        fun items() = read()[press].entries.getOrNull(folder)?.items.orEmpty()
-        val rows = MenuRows(context).apply { onArrange = { change(press, read()[press].withItems(folder, it.entries)) } }
-        val empty = text(context, context.getString(R.string.site_menu_folder_empty), com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
+    /** What the submenu at [submenu] of the menu of [press] has. */
+    fun submenu(press: MenuPress, submenu: Int): OptionRows.Group {
+        fun items() = read()[press].entries.getOrNull(submenu)?.items.orEmpty()
+        val rows = MenuRows(context).apply { onArrange = { change(press, read()[press].withItems(submenu, it.entries)) } }
+        val empty = text(context, context.getString(R.string.site_menu_submenu_empty), com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
             updatePadding(left = dp(context, 8), right = dp(context, 8), top = dp(context, 8), bottom = dp(context, 8))
             // Heard when the last row goes and it shows.
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -99,15 +92,15 @@ internal class MenuPages(private val context: Context, private val read: () -> M
     }
 
     /**
-     * What can be added to the menu of [press], or to its folder at [folder]. Selecting an item puts it there, from wherever else it is, or takes it out
-     * again; [onFolder] gets where the folder is afterwards. [onNewFolder] asks for a name, and [onSeparator] runs once one was added.
+     * What can be added to the menu of [press], or to its submenu at [submenu]. Selecting an item puts it there, from wherever else it is, or takes it out
+     * again; [onSubmenu] gets where the submenu is afterwards. [onNewSubmenu] asks for a name, and [onSeparator] runs once one was added.
      */
-    fun add(press: MenuPress, folder: () -> Int?, onFolder: (Int?) -> Unit, onNewFolder: () -> Unit, onSeparator: () -> Unit): OptionRows.Group {
+    fun add(press: MenuPress, submenu: () -> Int?, onSubmenu: (Int?) -> Unit, onNewSubmenu: () -> Unit, onSeparator: () -> Unit): OptionRows.Group {
         val items = MenuLayout.itemsFor(press) - MenuAction.APP_OPTIONS
         val rows = items.associateWith { action ->
             AddRow(action.icon, context.getString(action.label), action.detail?.let(context::getString)) {
-                val placed = read()[press].toggled(action, folder())
-                onFolder(placed.folder)
+                val placed = read()[press].toggled(action, submenu())
+                onSubmenu(placed.submenu)
                 change(press, placed.menu)
             }
         }
@@ -116,20 +109,20 @@ internal class MenuPages(private val context: Context, private val read: () -> M
             rows.forEach { (action, row) ->
                 when (val place = menu.placeOf(action)) {
                     PressMenu.Place.None -> row.show(added = false, null)
-                    PressMenu.Place.Menu -> row.show(added = folder() == null, context.getString(R.string.site_menu_added).takeIf { folder() != null })
-                    is PressMenu.Place.Folder ->
-                        row.show(added = place.at == folder(), context.getString(R.string.site_menu_in_folder, menu.entries[place.at].name).takeIf { place.at != folder() })
+                    PressMenu.Place.Menu -> row.show(added = submenu() == null, context.getString(R.string.site_menu_added).takeIf { submenu() != null })
+                    is PressMenu.Place.Submenu ->
+                        row.show(added = place.at == submenu(), context.getString(R.string.site_menu_in_submenu, menu.entries[place.at].name).takeIf { place.at != submenu() })
                 }
             }
         }
         refresh()
-        val newFolder = MenuPageRow(context, R.drawable.site_ic_menu_folder, context.getString(R.string.site_menu_folder)).apply {
+        val newSubmenu = MenuPageRow(context, R.drawable.site_ic_menu_submenu, context.getString(R.string.site_menu_submenu)).apply {
             addImage(R.drawable.site_ic_chevron_right, com.google.android.material.R.attr.colorOnSurface, END_DP)
-            selects(onNewFolder)
+            selects(onNewSubmenu)
         }
         val separator = AddRow(R.drawable.site_ic_menu_separator, context.getString(R.string.site_menu_separator), null) {
             val menu = read()[press]
-            val at = folder()
+            val at = submenu()
             change(press, if (at == null) menu.with(MenuEntry.separator) else menu.withItems(at, menu.entries[at].items + MenuEntry.separator))
             onSeparator()
         }
@@ -137,7 +130,7 @@ internal class MenuPages(private val context: Context, private val read: () -> M
         return OptionRows.Group(
             column(
                 groupTitle(context, R.string.site_menu_organization).apply { updatePadding(top = 0) },
-                group(listOfNotNull(newFolder.takeIf { folder() == null }, separator)),
+                group(listOfNotNull(newSubmenu.takeIf { submenu() == null }, separator)),
                 groupTitle(context, R.string.site_menu_widgets),
                 group(widgets.map(rows::getValue)),
                 groupTitle(context, R.string.site_menu_items),
@@ -185,41 +178,21 @@ internal class MenuPages(private val context: Context, private val read: () -> M
         return OptionRows.Group(group(listOf(icons, colors)), refresh)
     }
 
-    /** Asks for a folder's name, now [name], and hands on the new one. */
+    /** Asks for a submenu's name, now [name], and hands on the new one. */
     fun askName(@StringRes title: Int, name: String, onName: (String) -> Unit): AlertDialog {
-        val pill = ShapeAppearanceModel.builder().setAllCornerSizes(dp(context, FIELD_CORNER_DP).toFloat()).build()
-        val layout = TextInputLayout(context, null, com.google.android.material.R.attr.textInputFilledStyle).apply {
-            boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_FILLED
-            hint = context.getString(R.string.site_menu_folder_name)
-            boxBackgroundColor = color(context, com.google.android.material.R.attr.colorSurfaceContainerHighest)
-            boxStrokeWidth = 0
-            boxStrokeWidthFocused = 0
-        }
-        val field = TextInputEditText(layout.context).apply {
-            setText(name)
-            setSelection(name.length)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            imeOptions = EditorInfo.IME_ACTION_DONE
-            filters = arrayOf(InputFilter.LengthFilter(MenuEntry.MAX_NAME))
-        }
-        layout.addView(field)
-        layout.setShapeAppearanceModel(pill)
-        field.setOnFocusChangeListener { _, focused ->
-            layout.foreground = if (!focused) null else MaterialShapeDrawable(pill).apply {
-                fillColor = ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
-                setStroke(dp(context, FIELD_EDGE_DP).toFloat(), color(context, androidx.appcompat.R.attr.colorPrimary))
-            }
-        }
+        val box = dialogField(context, context.getString(title), name, MenuEntry.MAX_NAME)
+        val field = checkNotNull(box.editText)
         val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(title)
             .setView(FrameLayout(context).apply {
                 setPadding(dp(context, 24), dp(context, 16), dp(context, 24), 0)
-                addView(layout)
+                addView(box)
             })
             .setNegativeButton(R.string.site_action_cancel, null)
             .setPositiveButton(R.string.site_action_okay) { _, _ -> onName(typed(field)) }
             .create()
         dialog.show()
+        DialogWidth.fit(dialog, context.resources.configuration)
         val okay = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
         val check = { okay.isEnabled = PressMenu.isName(typed(field)) }
         check()
@@ -311,9 +284,5 @@ internal class MenuPages(private val context: Context, private val read: () -> M
 
         /** After an icon at a row's end, so that it stands over those in buttons. */
         const val END_DP = 12
-
-        /** Half a field's height, and its edge while it is typed in. */
-        const val FIELD_CORNER_DP = 28
-        const val FIELD_EDGE_DP = 2
     }
 }

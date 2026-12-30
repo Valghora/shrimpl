@@ -18,6 +18,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.MaterialShapeDrawable
+import com.google.android.material.textfield.TextInputLayout
 import com.valghora.shrimpl.core.MenuAction.HIDE_ELEMENT
 import com.valghora.shrimpl.core.MenuPress
 import com.valghora.shrimpl.core.UaMode
@@ -450,26 +451,39 @@ class AppOptionsLookTest {
         assertEquals("Reset undid another menu too", 5, ids(MenuPress.EMPTY).size)
     }
 
-    /** T5.13: a folder is made with a name, has a page of its own, and takes what is dropped on it. */
+    /** T5.13: left alone, Android makes a dialog a share of its window, which is far too wide in a large one. */
     @Test
-    fun aFolderTakesItems() = withOptions(411, 891) { _, _ ->
+    fun aSubmenusNameIsAskedInADialogAsWideAsTheOthers() = withOptions(1280, 1000) { _, _ ->
         openMenuPage()
         select(R.string.site_menu_add)
-        select(R.string.site_menu_folder)
+        select(R.string.site_menu_submenu)
+        val field = awaitUntilFound("the field") { it is EditText }
+        val box = generateSequence(field.parent) { it.parent }.filterIsInstance<TextInputLayout>().first()
+        assertEquals("the dialog less the 24 beside the field", 560 - 2 * 24, box.width)
+    }
+
+    /** T5.13: a submenu is made with a name, has a page of its own, and takes what is dropped on it. */
+    @Test
+    fun aSubmenuTakesItems() = withOptions(411, 891) { _, _ ->
+        openMenuPage()
+        select(R.string.site_menu_add)
+        select(R.string.site_menu_submenu)
         val field = awaitUntilFound("the field") { it is EditText } as EditText
-        assertFalse("a folder needs no name", awaitText(R.string.site_action_okay).isEnabled)
+        val box = generateSequence(field.parent) { it.parent }.filterIsInstance<TextInputLayout>().first()
+        assertEquals("the field is no pill", listOf(28f, 28f), listOf(box.boxCornerRadiusTopStart, box.boxCornerRadiusBottomEnd))
+        assertFalse("a submenu needs no name", awaitText(R.string.site_action_okay).isEnabled)
         instrumentation.runOnMainSync { field.setText("Tools") }
         select(R.string.site_action_okay)
-        awaitText(R.string.site_menu_folder_empty)
-        awaitIds(MenuPress.LINK, "copy-link", "open-link", "separator", "hide-element", "folder", "settings")
+        awaitText(R.string.site_menu_submenu_empty)
+        awaitIds(MenuPress.LINK, "copy-link", "open-link", "separator", "hide-element", "submenu", "settings")
         device.pressBack()
         awaitText(R.string.site_menu_layout)
         awaitStill()
 
-        // Half a row down it is over the middle of the folder under it.
+        // Half a row down it is over the middle of the submenu under it.
         val handle = named(R.string.site_menu_move_named, R.string.site_menu_hide_element)
         dragItem(R.string.site_menu_hide_element, top(handle) + handle.height / 2 + 32)
-        awaitIds(MenuPress.LINK, "copy-link", "open-link", "separator", "folder", "settings")
+        awaitIds(MenuPress.LINK, "copy-link", "open-link", "separator", "submenu", "settings")
         assertEquals(listOf(MenuEntry("hide-element")), app.menu[MenuPress.LINK].entries[3].items)
         click(named(R.string.site_menu_remove_named, "Tools"))
         awaitIds(MenuPress.LINK, "copy-link", "open-link", "separator", "hide-element", "settings")

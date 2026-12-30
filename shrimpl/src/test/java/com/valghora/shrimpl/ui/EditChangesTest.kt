@@ -666,26 +666,26 @@ class EditChangesTest {
         assertFalse("something is left to save", saveShown)
     }
 
-    /** T5.13: a new folder opens, takes what is added or dropped on it, and gives it back when it goes. */
+    /** T5.13: a new submenu opens, takes what is added or dropped on it, and gives it back when it goes. */
     @Test
-    fun aMenuCanHaveFolders() {
+    fun aMenuCanHaveSubmenus() {
         openSquoosh(R.string.section_menu)
         select(MenuText.site_menu_press_empty)
         compose.onNode(button(MenuText.site_menu_add)).performScrollTo().performClick()
-        select(MenuText.site_menu_folder)
+        select(MenuText.site_menu_submenu)
         compose.onNode(button(R.string.action_ok)).assertIsNotEnabled()
         compose.onNode(hasSetTextAction()).performTextInput("Tools")
         select(R.string.action_ok)
-        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_folder_empty)) }
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_submenu_empty)) }
         compose.onNode(button(MenuText.site_menu_add) and hasAnyAncestor(isDialog())).performClick()
-        compose.onNode(button(MenuText.site_menu_folder)).assertDoesNotExist()
+        compose.onNode(button(MenuText.site_menu_submenu)).assertDoesNotExist()
         compose.onNode(button(MenuAction.PRINT.label)).performScrollTo().performClick()
-        // Back to the folder, then to the page.
+        // Back to the submenu, then to the page.
         repeat(2) { select(R.string.action_done) }
-        val count = { n: Int -> TestApps.app.resources.getQuantityString(MenuPlurals.site_menu_folder_items, n, n) }
+        val count = { n: Int -> TestApps.app.resources.getQuantityString(MenuPlurals.site_menu_submenu_items, n, n) }
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists(count(1)) }
 
-        // Hide element is right above the folder: half a row down, after what it takes to start a drag, it is over its middle.
+        // Hide element is right above the submenu: half a row down, after what it takes to start a drag, it is over its middle.
         dragLine(string(MenuAction.HIDE_ELEMENT.label), 50.dp)
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists(count(2)) }
         assertFalse(string(MenuAction.HIDE_ELEMENT.label) in menuOrder())

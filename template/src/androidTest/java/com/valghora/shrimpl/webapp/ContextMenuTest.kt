@@ -52,10 +52,10 @@ class ContextMenuTest {
         }
     }
 
-    /** T5.13: the menu is as the user arranged it, and a finger opens a folder in its place. */
+    /** T5.13: the menu is as the user arranged it, and a finger opens a submenu in its place. */
     @Test
     fun theMenuFollowsTheUsersArrangement() = withProfile(
-        WebApp.profile.copy(menu = MenuLayout(link = listOf(MenuEntry("settings"), MenuEntry.folder("Tools", listOf(MenuEntry("print"))), MenuEntry.folder("Nothing", emptyList()), MenuEntry("copy-link")))),
+        WebApp.profile.copy(menu = MenuLayout(link = listOf(MenuEntry("settings"), MenuEntry.submenu("Tools", listOf(MenuEntry("print"))), MenuEntry.submenu("Nothing", emptyList()), MenuEntry("copy-link")))),
     ) {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000)
@@ -66,12 +66,12 @@ class ContextMenuTest {
             val tops = listOf(By.text(context.getString(R.string.site_menu_settings)), By.text("Tools"), copy).map { device.findObject(it).visibleBounds.top }
             assertEquals(tops.sorted(), tops)
             assertFalse("Hide element is there", device.hasObject(By.text(context.getString(R.string.site_menu_hide_element))))
-            assertFalse("an empty folder is there", device.hasObject(By.text("Nothing")))
+            assertFalse("an empty submenu is there", device.hasObject(By.text("Nothing")))
             device.findObject(By.text("Tools")).click()
-            assertTrue("the folder didn't open", device.wait(Until.hasObject(print), 5_000))
+            assertTrue("the submenu didn't open", device.wait(Until.hasObject(print), 5_000))
             assertFalse("the menu is still there", device.hasObject(copy))
             device.pressBack()
-            assertTrue("Back doesn't leave the folder", device.wait(Until.hasObject(copy), 5_000))
+            assertTrue("Back doesn't leave the submenu", device.wait(Until.hasObject(copy), 5_000))
             device.pressBack()
             assertTrue("Back doesn't close it", device.wait(Until.gone(copy), 5_000))
         }

@@ -73,9 +73,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * The lines of a [menu], or of a folder, to arrange (docs/TEMPLATE_SPEC.md T5.13), in the color [container]. A handle drags its line to any place or
- * into a folder, or opens a menu that moves it, which is what a keyboard and a screen reader use. [onChange] gets each new arrangement, a dragged one
- * once the line is let go; [onOpen] the index of a folder that is selected.
+ * The lines of a [menu], or of a submenu, to arrange (docs/TEMPLATE_SPEC.md T5.13), in the color [container]. A handle drags its line to any place or
+ * into a submenu, or opens a menu that moves it, which is what a keyboard and a screen reader use. [onChange] gets each new arrangement, a dragged one
+ * once the line is let go; [onOpen] the index of a submenu that is selected.
  */
 @Composable
 internal fun MenuLines(menu: PressMenu, icons: Boolean, container: Color, onChange: (PressMenu) -> Unit, onOpen: (Int) -> Unit = {}) {
@@ -153,7 +153,7 @@ private class Board {
         private set
 
     /** Without what only another version has: it is kept, and nothing can be said of it here. */
-    val shown: List<MenuSlot> get() = slots.filter { it.entry.run { isFolder || isSeparator || action != null } }
+    val shown: List<MenuSlot> get() = slots.filter { it.entry.run { isSubmenu || isSeparator || action != null } }
     var coordinates: LayoutCoordinates? = null
 
     /** As last measured. */
@@ -166,7 +166,7 @@ private class Board {
     var heldTop by mutableFloatStateOf(0f)
         private set
 
-    /** The folder that takes the held line when it is let go now. */
+    /** The submenu that takes the held line when it is let go now. */
     var into by mutableStateOf<MenuSlot?>(null)
         private set
 
@@ -207,10 +207,10 @@ private class Board {
             val heldAt = heldTop.coerceIn(0f, last.toFloat().coerceAtLeast(0f))
             val lines = order.map { line ->
                 val top = tops.getValue(line).toFloat()
-                MenuDrag.Line(top, top + (heights[line] ?: 0), takesIt = line.entry.isFolder && slot.entry.fitsInFolder)
+                MenuDrag.Line(top, top + (heights[line] ?: 0), takesIt = line.entry.isSubmenu && slot.entry.fitsInSubmenu)
             }
             val step = MenuDrag.step(lines, order.indexOf(slot), heldAt, heldAt + height)
-            into = (step as? MenuDrag.Step.Into)?.let { order[it.folder] }
+            into = (step as? MenuDrag.Step.Into)?.let { order[it.submenu] }
             if (step !is MenuDrag.Step.Move) return
             val to = slots.indexOf(order[step.to])
             menu = menu.moved(slots.indexOf(slot), to)
@@ -221,14 +221,14 @@ private class Board {
         }
     }
 
-    /** Lets the line go, which slides to its place or into the folder it is over, and hands on what the menu is now. */
+    /** Lets the line go, which slides to its place or into the submenu it is over, and hands on what the menu is now. */
     fun drop(onChange: (PressMenu) -> Unit) {
         val slot = held ?: return
         motion(slot).startAt(heldTop)
-        val folder = into
+        val submenu = into
         held = null
         into = null
-        onChange(if (folder == null) menu else menu.intoFolder(slots.indexOf(slot), slots.indexOf(folder)))
+        onChange(if (submenu == null) menu else menu.intoSubmenu(slots.indexOf(slot), slots.indexOf(submenu)))
     }
 
     /** Where a line is on its way to its place. */
@@ -277,10 +277,10 @@ private fun Outline(modifier: Modifier) {
 /** The line is the [index]th of [count] in sight. */
 private class Place(val index: Int, val count: Int)
 
-/** How a line looks: [offered], it is a folder that takes the line held over it. */
+/** How a line looks: [offered], it is a submenu that takes the line held over it. */
 private class Look(val container: Color, val offered: Boolean = false)
 
-/** [entry], at [at] of [menu]: its [handle], any icon, its name, and an X that takes it out, which Settings doesn't have. Selecting a folder opens it. */
+/** [entry], at [at] of [menu]: its [handle], any icon, its name, and an X that takes it out, which Settings doesn't have. Selecting a submenu opens it. */
 @Composable
 private fun MenuLine(
     entry: MenuEntry,
@@ -295,23 +295,23 @@ private fun MenuLine(
     handle: Modifier,
 ) {
     val action = entry.action
-    val name = if (entry.isFolder) entry.name else stringResource(action?.label ?: R.string.site_menu_separator)
+    val name = if (entry.isSubmenu) entry.name else stringResource(action?.label ?: R.string.site_menu_separator)
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
     Row(
         modifier.fillMaxWidth().background(look.container)
             .then(if (look.offered) Modifier.border(2.dp, colors.primary, AppShapes.Item) else Modifier)
-            .then(if (entry.isFolder) Modifier.clickable(role = Role.Button) { onOpen(at) } else Modifier)
+            .then(if (entry.isSubmenu) Modifier.clickable(role = Role.Button) { onOpen(at) } else Modifier)
             .heightIn(min = if (entry.isSeparator) 48.dp else 56.dp).padding(vertical = if (entry.isSeparator) 0.dp else 4.dp).padding(end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Handle(entry, name, menu, at, place, onChange, handle)
-        val icon = if (entry.isFolder) R.drawable.site_ic_menu_folder else action?.icon
+        val icon = if (entry.isSubmenu) R.drawable.site_ic_menu_submenu else action?.icon
         if (icons && icon != null) Icon(painterResource(icon), contentDescription = null, Modifier.padding(end = 16.dp).size(24.dp), tint = colors.onSurface)
         when {
             entry.isSeparator -> HorizontalDivider(Modifier.weight(1f).padding(end = 16.dp), color = colors.outline)
-            entry.isFolder -> {
-                NameAndMore(name, pluralStringResource(R.plurals.site_menu_folder_items, entry.items.size, entry.items.size), Modifier.weight(1f))
+            entry.isSubmenu -> {
+                NameAndMore(name, pluralStringResource(R.plurals.site_menu_submenu_items, entry.items.size, entry.items.size), Modifier.weight(1f))
                 Icon(Symbols.KeyboardArrowRight, contentDescription = null, tint = colors.onSurface)
             }
             else -> NameAndMore(name, action?.detail?.let { stringResource(it) }, Modifier.weight(1f))
@@ -337,7 +337,7 @@ private fun Handle(entry: MenuEntry, name: String, menu: PressMenu, at: Int, pla
     val moves = buildList {
         if (place.index > 0) add(stringResource(R.string.site_menu_move_up) to menu.moved(at, at - 1))
         if (place.index < place.count - 1) add(stringResource(R.string.site_menu_move_down) to menu.moved(at, at + 1))
-        if (entry.fitsInFolder) menu.entries.forEachIndexed { index, other -> if (other.isFolder) add(stringResource(R.string.site_menu_move_to, other.name) to menu.intoFolder(at, index)) }
+        if (entry.fitsInSubmenu) menu.entries.forEachIndexed { index, other -> if (other.isSubmenu) add(stringResource(R.string.site_menu_move_to, other.name) to menu.intoSubmenu(at, index)) }
     }
     val label = stringResource(R.string.site_menu_move_named, name)
     TooltipIconButton(

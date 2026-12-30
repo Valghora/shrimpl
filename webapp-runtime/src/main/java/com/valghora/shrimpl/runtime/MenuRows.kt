@@ -82,7 +82,7 @@ val MenuAction.icon: Int
 
 /** What a page calls the line, or null for an item that only another version has. */
 internal fun MenuEntry.title(context: Context): String? = when {
-    isFolder -> name
+    isSubmenu -> name
     isSeparator -> context.getString(R.string.site_menu_separator)
     else -> action?.let { context.getString(it.label) }
 }
@@ -155,14 +155,14 @@ internal open class MenuPageRow @JvmOverloads constructor(
 }
 
 /**
- * The lines of one menu, or of a folder in it, to arrange (docs/TEMPLATE_SPEC.md T5.13). A handle drags its line to any place or into a folder, or
+ * The lines of one menu, or of a submenu in it, to arrange (docs/TEMPLATE_SPEC.md T5.13). A handle drags its line to any place or into a submenu, or
  * opens a menu that moves it, which is what a keyboard and a screen reader use.
  */
 internal class MenuRows(context: Context) : LinearLayout(context) {
     /** Gets each new arrangement, a dragged one once the line is let go. */
     var onArrange: (PressMenu) -> Unit = {}
 
-    /** Opens the folder at an index. */
+    /** Opens the submenu at an index. */
     var onOpen: (Int) -> Unit = {}
 
     private var menu = PressMenu(emptyList())
@@ -244,7 +244,7 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
 
     // ----- Dragging -----
 
-    /** A dragged [row], held [grip] pixels below its top, over the folder [into] would put it in. */
+    /** A dragged [row], held [grip] pixels below its top, over the submenu [into] would put it in. */
     private class Drag(val row: Row, val grip: Float, var pointerY: Float, var into: Row? = null)
 
     private val scroll: NestedScrollView? get() = generateSequence(parent) { it.parent }.filterIsInstance<NestedScrollView>().firstOrNull()
@@ -301,9 +301,9 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
 
     private fun step(held: Drag, top: Float) {
         val order = children.filterIsInstance<Row>().toList()
-        val lines = order.map { MenuDrag.Line(it.top.toFloat(), it.bottom.toFloat(), takesIt = it.slot.entry.isFolder && held.row.slot.entry.fitsInFolder) }
+        val lines = order.map { MenuDrag.Line(it.top.toFloat(), it.bottom.toFloat(), takesIt = it.slot.entry.isSubmenu && held.row.slot.entry.fitsInSubmenu) }
         val step = MenuDrag.step(lines, order.indexOf(held.row), top, top + held.row.height)
-        val into = (step as? MenuDrag.Step.Into)?.let { order[it.folder] }
+        val into = (step as? MenuDrag.Step.Into)?.let { order[it.submenu] }
         if (into !== held.into) {
             held.into?.offer(false)
             into?.offer(true)
@@ -326,9 +326,9 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
         drag = null
         pressed = null
         invalidate()
-        held.into?.let { folder ->
-            folder.offer(false)
-            change(menu.intoFolder(held.row.index, folder.index))
+        held.into?.let { submenu ->
+            submenu.offer(false)
+            change(menu.intoSubmenu(held.row.index, submenu.index))
             return
         }
         held.row.settle()
@@ -347,7 +347,7 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val held = drag ?: return
-        // Over a folder that is where it goes.
+        // Over a submenu that is where it goes.
         if (held.into != null) return
         val row = held.row
         val half = place.strokeWidth / 2
@@ -364,9 +364,9 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
     }
 
     private fun says(entry: MenuEntry): String? =
-        if (entry.isFolder) resources.getQuantityString(R.plurals.site_menu_folder_items, entry.items.size, entry.items.size) else entry.action?.detail?.let(context::getString)
+        if (entry.isSubmenu) resources.getQuantityString(R.plurals.site_menu_submenu_items, entry.items.size, entry.items.size) else entry.action?.detail?.let(context::getString)
 
-    private fun iconOf(entry: MenuEntry): Int? = if (entry.isFolder) R.drawable.site_ic_menu_folder else entry.action?.icon
+    private fun iconOf(entry: MenuEntry): Int? = if (entry.isSubmenu) R.drawable.site_ic_menu_submenu else entry.action?.icon
 
     private inner class Row(
         val slot: MenuSlot,
@@ -395,7 +395,7 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
                     LayoutParams(0, dp(context, 1), 1f).apply { marginEnd = dp(context, ICON_GAP_DP) },
                 )
             }
-            if (entry.isFolder) {
+            if (entry.isSubmenu) {
                 addImage(R.drawable.site_ic_chevron_right, com.google.android.material.R.attr.colorOnSurface)
                 selects { onOpen(index) }
             }
@@ -431,11 +431,11 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
             val lines = listOf(Triple(R.drawable.site_ic_move_up, R.string.site_menu_move_up, at - 1), Triple(R.drawable.site_ic_move_down, R.string.site_menu_move_down, at + 1))
                 .filter { (_, _, to) -> to in menu.entries.indices }
                 .map { (icon, label, to) -> ContextMenuPopup.Item(icon, context.getString(label)) { move(menu.moved(at, to)) } }
-            val folders = if (!entry.fitsInFolder) emptyList() else menu.entries.withIndex().filter { it.value.isFolder }.map { (folder, there) ->
-                ContextMenuPopup.Item(R.drawable.site_ic_menu_folder, context.getString(R.string.site_menu_move_to, there.name)) { move(menu.intoFolder(at, folder)) }
+            val submenus = if (!entry.fitsInSubmenu) emptyList() else menu.entries.withIndex().filter { it.value.isSubmenu }.map { (submenu, there) ->
+                ContextMenuPopup.Item(R.drawable.site_ic_menu_submenu, context.getString(R.string.site_menu_move_to, there.name)) { move(menu.intoSubmenu(at, submenu)) }
             }
-            if (lines.isEmpty() && folders.isEmpty()) return
-            ContextMenuPopup.show(handle, handle.width / 2f, handle.height / 2f, lines + folders, R.string.site_menu_move, com.google.android.material.R.attr.colorSurfaceContainerHighest)
+            if (lines.isEmpty() && submenus.isEmpty()) return
+            ContextMenuPopup.show(handle, handle.width / 2f, handle.height / 2f, lines + submenus, R.string.site_menu_move, com.google.android.material.R.attr.colorSurfaceContainerHighest)
         }
 
         private fun move(now: PressMenu) {
@@ -450,7 +450,7 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
             elevation = dp(context, LIFT_DP).toFloat()
         }
 
-        /** Shows that the dragged line would go into this folder. */
+        /** Shows that the dragged line would go into this submenu. */
         fun offer(on: Boolean) {
             if (on) usual = background
             background = if (on) offered else usual
@@ -469,7 +469,7 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
         const val LIFT_DP = 4
         const val SLIDE_MS = 200L
 
-        /** Around a folder that would take the dragged line. */
+        /** Around a submenu that would take the dragged line. */
         const val OFFER_LINE_DP = 2
 
         /** How near the page's ends a drag scrolls it, and how far on each frame. */

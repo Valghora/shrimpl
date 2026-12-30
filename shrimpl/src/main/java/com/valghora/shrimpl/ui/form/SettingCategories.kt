@@ -85,7 +85,7 @@ private fun AppOption.words(): List<Int> = when (this) {
     )
     AppOption.APP_BANNERS -> listOf(R.string.field_app_banners, R.string.field_app_banners_detail)
     AppOption.HIDDEN_ELEMENTS -> listOf(R.string.field_hidden_elements)
-    AppOption.CONTEXT_MENU -> listOf(R.string.field_context_menu, MenuText.site_menu_icons, MenuText.site_menu_widget_colors, MenuText.site_menu_folder, MenuText.site_menu_separator) + MenuAction.entries.map { it.label }
+    AppOption.CONTEXT_MENU -> listOf(R.string.field_context_menu, MenuText.site_menu_icons, MenuText.site_menu_widget_colors, MenuText.site_menu_submenu, MenuText.site_menu_separator) + MenuAction.entries.map { it.label }
     AppOption.MICROPHONE -> listOf(R.string.field_microphone, R.string.field_microphone_detail)
     AppOption.CAMERA -> listOf(R.string.field_camera, R.string.field_camera_detail)
     AppOption.NOTIFICATIONS -> listOf(R.string.field_notifications, R.string.field_notifications_detail)

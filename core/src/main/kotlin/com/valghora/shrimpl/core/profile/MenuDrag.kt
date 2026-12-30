@@ -2,7 +2,7 @@ package com.valghora.shrimpl.core.profile
 
 /** What dragging a line of a menu does (docs/TEMPLATE_SPEC.md T5.13), the same in the app and in Shrimpl. */
 object MenuDrag {
-    /** A line's [top] and [bottom] on the page, and whether the dragged one can go into it: a folder's middle half takes it. */
+    /** A line's [top] and [bottom] on the page, and whether the dragged one can go into it: a submenu's middle half takes it. */
     data class Line(val top: Float, val bottom: Float, val takesIt: Boolean) {
         private val quarter get() = (bottom - top) / 4
         fun holds(edge: Float) = takesIt && edge > top + quarter && edge < bottom - quarter
@@ -17,8 +17,8 @@ object MenuDrag {
         /** The dragged line takes the place at an index. */
         data class Move(val to: Int) : Step
 
-        /** Let go now, it goes into the folder at an index. */
-        data class Into(val folder: Int) : Step
+        /** Let go now, it goes into the submenu at an index. */
+        data class Into(val submenu: Int) : Step
     }
 
     /**

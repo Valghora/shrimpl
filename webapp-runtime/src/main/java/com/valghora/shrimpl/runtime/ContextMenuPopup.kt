@@ -47,7 +47,7 @@ object ContextMenuPopup {
 
     data object Separator : Line
 
-    class Folder(@param:DrawableRes val icon: Int?, val name: String, val lines: List<Line>) : Line
+    class Submenu(@param:DrawableRes val icon: Int?, val name: String, val lines: List<Line>) : Line
 
     /** A row of [buttons], which close the menu. */
     class Buttons(val colors: WidgetColors, val buttons: List<Button>) : Line
@@ -77,7 +77,7 @@ object ContextMenuPopup {
             contentView = MenuBoard(context, origin[0] + x.toInt(), origin[1] + y.toInt(), lines, context.getString(title), container, ::dismiss)
             setBackgroundDrawable(null)
             isFocusable = true
-            // The whole window's: a folder opens beside its menu, and a press beside both closes them.
+            // The whole window's: a submenu opens beside its menu, and a press beside both closes them.
             width = ViewGroup.LayoutParams.MATCH_PARENT
             height = ViewGroup.LayoutParams.MATCH_PARENT
         }
@@ -86,7 +86,7 @@ object ContextMenuPopup {
     }
 
     /**
-     * The window over the page that holds a menu opened at [pressX], [pressY] on the screen, and the folder open beside it. How a folder opens follows what
+     * The window over the page that holds a menu opened at [pressX], [pressY] on the screen, and the submenu open beside it. How a submenu opens follows what
      * it is opened with: a mouse or touchpad opens it beside the menu by hovering, a keyboard does with Right or Enter, and a finger, or a window without room
      * beside the menu, has it take the menu's place, with a way back over it.
      */
@@ -101,21 +101,21 @@ object ContextMenuPopup {
     ) : ViewGroup(context) {
         private val main = Card(title)
 
-        /** The folder open beside the menu, and its row there. */
+        /** The submenu open beside the menu, and its row there. */
         private var beside: Pair<Card, MenuLine>? = null
 
-        /** The folder in the menu's place. */
-        private var inPlace: ContextMenuPopup.Folder? = null
+        /** The submenu in the menu's place. */
+        private var inPlace: ContextMenuPopup.Submenu? = null
 
-        /** Whether the last touch or key was one that a folder opens beside the menu for. Nothing of the kind comes with a screen reader's select. */
+        /** Whether the last touch or key was one that a submenu opens beside the menu for. Nothing of the kind comes with a screen reader's select. */
         private var opensBeside = false
 
-        /** What the pointer rests on opens or closes a folder a moment later, so that it can cross other items on its way into one. */
+        /** What the pointer rests on opens or closes a submenu a moment later, so that it can cross other items on its way into one. */
         private var hover: Runnable? = null
 
         private val back = OnBackInvokedCallback(::leave)
 
-        // Where this window and a folder's row are, for each layout.
+        // Where this window and a submenu's row are, for each layout.
         private val origin = IntArray(2)
         private val rowPlace = Rect()
 
@@ -125,19 +125,19 @@ object ContextMenuPopup {
             post { main.focusFirst() }
         }
 
-        // ----- Folders -----
+        // ----- Submenus -----
 
-        private fun open(row: MenuLine, folder: ContextMenuPopup.Folder, hovered: Boolean) {
+        private fun open(row: MenuLine, submenu: ContextMenuPopup.Submenu, hovered: Boolean) {
             if (beside?.second === row) return
             closeBeside()
-            val card = Card(folder.name).apply { fill(folder.lines) }
+            val card = Card(submenu.name).apply { fill(submenu.lines) }
             card.fit(width, height)
             if (maxOf(width - main.right, main.left) >= card.measuredWidth && (hovered || opensBeside)) {
                 beside = card to row
                 row.highlight(true)
                 addView(card)
             } else if (!hovered) {
-                enter(folder)
+                enter(submenu)
             }
         }
 
@@ -150,28 +150,28 @@ object ContextMenuPopup {
             if (focused) row.requestFocus()
         }
 
-        private fun enter(folder: ContextMenuPopup.Folder) {
-            inPlace = folder
-            main.fill(folder.lines, folder)
+        private fun enter(submenu: ContextMenuPopup.Submenu) {
+            inPlace = submenu
+            main.fill(submenu.lines, submenu)
             main.focusFirst()
             findOnBackInvokedDispatcher()?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, back)
         }
 
-        /** Shows the menu again in the place of its folder. */
+        /** Shows the menu again in the place of its submenu. */
         private fun leave() {
-            val folder = inPlace ?: return
+            val submenu = inPlace ?: return
             inPlace = null
             findOnBackInvokedDispatcher()?.unregisterOnBackInvokedCallback(back)
             main.fill(lines)
-            main.focus(lines.indexOf(folder))
+            main.focus(lines.indexOf(submenu))
         }
 
         private fun onHover(row: MenuLine?, inMain: Boolean) {
             hover?.let(::removeCallbacks)
             hover = null
             if (!inMain) return
-            val folder = row?.folder
-            hover = Runnable { if (folder != null) open(row, folder, hovered = true) else closeBeside() }.also { postDelayed(it, HOVER_MS) }
+            val submenu = row?.submenu
+            hover = Runnable { if (submenu != null) open(row, submenu, hovered = true) else closeBeside() }.also { postDelayed(it, HOVER_MS) }
         }
 
         // ----- Input -----
@@ -196,11 +196,11 @@ object ContextMenuPopup {
         /** Before the window has it, which closes everything with Esc. */
         override fun dispatchKeyEventPreIme(event: KeyEvent): Boolean {
             if (event.keyCode != KeyEvent.KEYCODE_ESCAPE || beside == null && inPlace == null) return super.dispatchKeyEventPreIme(event)
-            if (event.action == KeyEvent.ACTION_UP) closeFolder()
+            if (event.action == KeyEvent.ACTION_UP) closeSubmenu()
             return true
         }
 
-        private fun closeFolder() {
+        private fun closeSubmenu() {
             if (beside != null) closeBeside() else leave()
         }
 
@@ -210,11 +210,11 @@ object ContextMenuPopup {
             val into = if (layoutDirection == LAYOUT_DIRECTION_RTL) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
             val out = if (into == KeyEvent.KEYCODE_DPAD_LEFT) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
             if (event.action == KeyEvent.ACTION_DOWN && focused != null) {
-                if (event.keyCode == into && focused is MenuLine && focused.folder != null) return focused.performClick()
+                if (event.keyCode == into && focused is MenuLine && focused.submenu != null) return focused.performClick()
                 val card = beside?.first?.takeIf { it.hasFocus() } ?: main.takeIf { inPlace != null }
                 // Left also moves between a widget's buttons.
                 if (event.keyCode == out && card != null && card.next(focused, if (out == KeyEvent.KEYCODE_DPAD_LEFT) FOCUS_LEFT else FOCUS_RIGHT) == null) {
-                    closeFolder()
+                    closeSubmenu()
                     return true
                 }
             }
@@ -245,7 +245,7 @@ object ContextMenuPopup {
             val roomAfter = width - main.right >= card.measuredWidth
             val roomBefore = main.left >= card.measuredWidth
             val after = roomAfter && (layoutDirection == LAYOUT_DIRECTION_LTR || !roomBefore)
-            // Its first item beside the folder.
+            // Its first item beside the submenu.
             card.placeAt(if (after) main.right else main.left - card.measuredWidth, (rowPlace.top - card.paddingTop).coerceIn(0, height - card.measuredHeight))
         }
 
@@ -277,12 +277,12 @@ object ContextMenuPopup {
                 addView(list)
             }
 
-            /** Shows [lines], under the way back from [folder] where they are what it holds. */
-            fun fill(lines: List<ContextMenuPopup.Line>, folder: ContextMenuPopup.Folder? = null) {
-                accessibilityPaneTitle = folder?.name ?: if (this === main) title else accessibilityPaneTitle
+            /** Shows [lines], under the way back from [submenu] where they are what it holds. */
+            fun fill(lines: List<ContextMenuPopup.Line>, submenu: ContextMenuPopup.Submenu? = null) {
+                accessibilityPaneTitle = submenu?.name ?: if (this === main) title else accessibilityPaneTitle
                 list.removeAllViews()
-                if (folder != null) {
-                    val name = folder.name
+                if (submenu != null) {
+                    val name = submenu.name
                     list.addView(MenuLine(R.drawable.site_ic_back, name) { leave() }.apply { contentDescription = "${context.getString(R.string.site_menu_back)}, $name" })
                     list.addView(separator())
                 }
@@ -294,7 +294,7 @@ object ContextMenuPopup {
                 is ContextMenuPopup.Separator -> separator()
                 is ContextMenuPopup.Item -> MenuLine(line.icon, line.label, trailing = if (line.checked) R.drawable.site_ic_check else null) { close(line.onClick) }
                     .apply { isSelected = line.checked }
-                is ContextMenuPopup.Folder -> MenuLine(line.icon, line.name, trailing = R.drawable.site_ic_chevron_right, folder = line) { row ->
+                is ContextMenuPopup.Submenu -> MenuLine(line.icon, line.name, trailing = R.drawable.site_ic_chevron_right, submenu = line) { row ->
                     open(row, line, hovered = false)
                     beside?.first?.focusFirst()
                 }
@@ -339,7 +339,7 @@ object ContextMenuPopup {
 
         private fun separator() = View(context).apply {
             setBackgroundColor(color(context, com.google.android.material.R.attr.colorOutlineVariant))
-            layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(context, 1)).apply { setMargins(dp(context, SIDE_DP), dp(context, EDGE_DP), dp(context, SIDE_DP), dp(context, EDGE_DP)) }
+            layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(context, 1)).apply { setMargins(dp(context, SEPARATOR_INSET_DP), dp(context, EDGE_DP), dp(context, SEPARATOR_INSET_DP), dp(context, EDGE_DP)) }
         }
 
         /** One line that is selected as a whole. */
@@ -347,7 +347,7 @@ object ContextMenuPopup {
             icon: Int?,
             label: String,
             trailing: Int? = null,
-            val folder: ContextMenuPopup.Folder? = null,
+            val submenu: ContextMenuPopup.Submenu? = null,
             onSelect: (MenuLine) -> Unit,
         ) : LinearLayout(context) {
             init {
@@ -361,7 +361,7 @@ object ContextMenuPopup {
                 icon?.let { addView(image(it), LayoutParams(dp(context, ICON_DP), dp(context, ICON_DP)).apply { marginEnd = dp(context, SIDE_DP) }) }
                 addView(
                     text(context, label, com.google.android.material.R.attr.textAppearanceLabelLarge).apply {
-                        // The user names folders.
+                        // The user names submenus.
                         maxLines = 2
                         ellipsize = TextUtils.TruncateAt.END
                     },
@@ -377,7 +377,7 @@ object ContextMenuPopup {
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             }
 
-            /** The ripple and the hover and focus highlight share the item's rounded shape; an open folder keeps it filled. */
+            /** The ripple and the hover and focus highlight share the item's rounded shape; an open submenu keeps it filled. */
             fun highlight(on: Boolean) {
                 background = RippleDrawable(
                     ColorStateList.valueOf(color(context, androidx.appcompat.R.attr.colorControlHighlight)),
@@ -456,6 +456,7 @@ object ContextMenuPopup {
 
             /** Beside an icon, and beside a label without one. */
             const val SIDE_DP = 12
+            const val SEPARATOR_INSET_DP = 24
             const val END_DP = 16
             const val ICON_DP = 24
 

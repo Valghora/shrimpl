@@ -55,29 +55,28 @@
     <string name="site_menu_navigation_detail">Back, forward and reload</string>
     <string name="site_menu_zoom_detail">Zoom in, zoom out and reset</string>
 
-    <!-- The Menu page (TEMPLATE_SPEC T5.13): a menu for each kind of press, its folders and what can be added. -->
+    <!-- The Menu page (TEMPLATE_SPEC T5.13): a menu for each kind of press, its submenus and what can be added. -->
     <string name="site_menu">Menu</string>
     <string name="site_menu_press_link">Link</string>
     <string name="site_menu_press_image">Image</string>
     <!-- A press on neither a link nor an image. -->
     <string name="site_menu_press_empty">Empty</string>
     <string name="site_menu_layout">Layout</string>
-    <string name="site_menu_folder">Folder</string>
+    <string name="site_menu_submenu">Submenu</string>
     <string name="site_menu_separator">Separator</string>
-    <plurals name="site_menu_folder_items">
+    <plurals name="site_menu_submenu_items">
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
-    <string name="site_menu_folder_empty">This folder is empty. While it is, the menu leaves it out.</string>
-    <string name="site_menu_new_folder">New folder</string>
-    <string name="site_menu_rename_folder">Rename folder</string>
-    <string name="site_menu_folder_name">Name</string>
+    <string name="site_menu_submenu_empty">This submenu is empty. While it is, the menu leaves it out.</string>
+    <string name="site_menu_new_submenu">New submenu</string>
+    <string name="site_menu_rename_submenu">Rename submenu</string>
     <string name="site_menu_organization">Organization</string>
     <string name="site_menu_widgets">Widgets</string>
     <string name="site_menu_items">Items</string>
     <string name="site_menu_added">In the menu</string>
-    <!-- %1$s is the folder's name. -->
-    <string name="site_menu_in_folder">In %1$s</string>
+    <!-- %1$s is the submenu's name. -->
+    <string name="site_menu_in_submenu">In %1$s</string>
     <string name="site_menu_move_to">Move to %1$s</string>
     <!-- Its settings, which count for all three menus. -->
     <string name="site_menu_page_settings">Menu settings</string>
@@ -90,7 +89,7 @@
     <string name="site_menu_move">Move</string>
     <!-- Heard for the handle of an item, such as Copy link. -->
     <string name="site_menu_move_named">Move %1$s</string>
-    <!-- Where the item is in its menu or folder. -->
+    <!-- Where the item is in its menu or submenu. -->
     <string name="site_menu_place">%1$d of %2$d</string>
     <string name="site_menu_move_up">Move up</string>
     <string name="site_menu_move_down">Move down</string>
