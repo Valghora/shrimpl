@@ -95,6 +95,21 @@ class PagePermissionsTest {
         }
     }
 
+    /** The app compares its address with the one before as its process starts, before any window: [WebApp.onCreate] runs as it does then. */
+    @Test
+    fun anotherAddressIsNoticedAsTheAppStarts() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val location = Manifest.permission.ACCESS_COARSE_LOCATION
+        instrumentation.uiAutomation.grantRuntimePermission(context.packageName, location)
+        try {
+            (WebApp.session.host as InstalledApp).startsAt("before.example")
+            instrumentation.runOnMainSync { (context.applicationContext as WebApp).onCreate() }
+            assertTrue("the new site has the old one's location", WebApp.session.host.asksFirst(location))
+        } finally {
+            forgetSession()
+        }
+    }
+
     /** An update can give the app another site, for which the user is asked again, once: a refusal stays until the next build. */
     @Test
     fun anotherAddressIsAskedForAgain() {

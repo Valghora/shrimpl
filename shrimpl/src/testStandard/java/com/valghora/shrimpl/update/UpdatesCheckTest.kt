@@ -15,7 +15,10 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -222,6 +225,31 @@ class UpdatesCheckTest {
         release.countDown()
         first.join(5_000)
         assertEquals(1, lookups.get())
+    }
+
+    /** R14.2: Android stops a background check once the connection is lost, or its schedule is cancelled. The next check still runs. */
+    @Test
+    fun aCheckThatIsStoppedLeavesRoomForTheNext() {
+        val lookups = AtomicInteger()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val updates = updates {
+            if (lookups.incrementAndGet() == 1) {
+                entered.countDown()
+                release.await(5, TimeUnit.SECONDS)
+            }
+            ok(answer("v1.0.3"))
+        }
+        runBlocking {
+            val stopped = launch(Dispatchers.Default) { updates.check() }
+            assertTrue(withContext(Dispatchers.IO) { entered.await(5, TimeUnit.SECONDS) })
+            stopped.cancel()
+            release.countDown()
+            stopped.join()
+        }
+        assertEquals(null to null, updates.status.value.work to updates.status.value.result)
+        assertTrue(runBlocking { updates.check() } is UpdateResult.Available)
+        assertEquals(2, lookups.get())
     }
 
     @Test

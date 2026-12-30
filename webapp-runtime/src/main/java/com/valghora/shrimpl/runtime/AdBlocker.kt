@@ -30,6 +30,12 @@ class AdBlocker(private val session: SiteSession) {
     @Volatile
     private var engine: FilterEngine? = null
 
+    /**
+     * What [engine] is of, kept for the app's next site with the same lists (T1.4), which finds it only while someone has it. An app
+     * that is one site keeps no more than it uses.
+     */
+    private var forOthers: Filters? = null
+
     /** The first filter while it is being built; null before that and once it is done. */
     @Volatile
     private var firstBuild: FirstBuild? = null
@@ -94,7 +100,7 @@ class AdBlocker(private val session: SiteSession) {
 
     /**
      * Holds a request back while the first filter is built, so that the page of a cold start has no ads either. WebView
-     * asks one request at a time, on a thread of its own, so the page shows meanwhile but gets its scripts and images later.
+     * asks off the main thread, so the page shows meanwhile but gets its scripts and images later.
      */
     private fun awaitFirstBuild() {
         val first = firstBuild ?: return
@@ -128,6 +134,7 @@ class AdBlocker(private val session: SiteSession) {
         val used = used()
         if (used.isEmpty()) {
             engine = null
+            forOthers = null
             publish(null)
             return
         }
@@ -136,6 +143,7 @@ class AdBlocker(private val session: SiteSession) {
         if (edition.files.isEmpty() || (engine != null && builtFrom == edition)) return
         val filters = lists.read(edition) ?: return
         engine = filters.engine
+        forOthers = filters.takeIf { session.host.key != null }
         builtFrom = edition
         publish(hidingScript(filters.hiding))
         Log.i(session.profile.appId, "Ad blocking: ${filters.engine.ruleCount} rules from ${used.joinToString { it.id }} in ${SystemClock.elapsedRealtime() - started} ms")

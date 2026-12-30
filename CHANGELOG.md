@@ -49,6 +49,7 @@
 - "Webpage not available" and pages without a background of their own can be read when the device or the header is dark. Update your apps to get this. <!-- standard -->
 - Updating Shrimpl no longer hangs at Installing when Android's question was closed without an answer. <!-- standard -->
 - The reminder to back up your signing key comes back if Shrimpl closed before you answered it. <!-- standard -->
+- A check for updates that loses its connection no longer stays at "Checking…". <!-- standard -->
 
 ## 1.7.1
 

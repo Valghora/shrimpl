@@ -392,7 +392,7 @@ private fun categoriesOf(apps: List<BackupStep.App>): List<Category> {
             },
             plugin,
         )
-        Category("needs $plugin", R.string.backup_needs, detail, apps, restored = false)
+        Category("needs $plugin $why", R.string.backup_needs, detail, apps, restored = false)
     }
 }
 

@@ -55,7 +55,7 @@ docs/SHRIMPL_SPEC.md. Profile fields are written `profile.field`.
     This is a barrier against ordinary requests, no guarantee. What still gets there: a redirect, since WebView shows the
     app only the first address; a public name that leads to a private address; WebSockets and WebRTC, which don't pass
     through the app.
-  - Sites with the same block lists share one filter, the largest thing a site keeps in memory.
+  - Sites with the same block lists read them once and share what they say, the largest thing a site keeps in memory.
   - Nothing in the library works on the whole process or on WebView's shared storage; the timers of all pages, which
     WebView has only for the process, are the app's (T8.3).
   *Outside code:* checked by `scripts/check_rules.sh` as well.
