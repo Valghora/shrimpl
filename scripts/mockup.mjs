@@ -38,7 +38,7 @@ const dp = (file, name) => Number(value(UI + file, new RegExp(`val ${name}\\b[^=
 
 /** The classes of the parts, which only the parts write: they add [OWN] to each. */
 const OWN = 'part';
-const BY_HAND = /class="(button|item|group|title|switch|choice|field|dialogfield|step|card|dialog|tile|tonal|view|sheet|menu|widget|screen)\b/g;
+const BY_HAND = /class="(button|item|group|title|switch|choice|field|dialogfield|step|card|dialog|tile|tonal|view|iconbutton|sheet|menu|widget|screen)\b/g;
 /** Stops a mockup that draws a part by hand, or a field as an input: it would miss what the standard says of that part. */
 function noneByHand(given) {
   const found = JSON.stringify(given)?.replaceAll('\\"', '"').match(new RegExp(`${BY_HAND.source}|<(input|textarea|button|select)\\b`));
@@ -184,6 +184,10 @@ export function parts({light = false} = {}) {
   const RUNTIME = 'webapp-runtime/src/main/java/com/valghora/shrimpl/runtime/';
   const viewDp = (file, name) => Number(value(`${RUNTIME}${file}.kt`, new RegExp(`const val ${name} = ([\\d.]+)`)));
   const siteText = (name) => value('webapp-runtime/src/main/res/values/strings.xml', new RegExp(`<string name="${name}"[^>]*>([^<]*)</string>`)).replace(/\\(['"@?])/g, '$1');
+  /** How an item of a menu looks under the pointer ('hover'), while it is selected ('press'), as the design standard has it, or while its submenu is 'open'. */
+  const stated = (state) => (state ? ` data-state="${state}"` : '');
+  const COLORS = '.claude/skills/ui-design-standard/references/color.md';
+  const [hovered, pressed] = [/`onSurface` at (\d+) % for hover/, /(\d+) % for press/].map((share) => Number(value(COLORS, share)) / 100);
   /** A tile of Quick Settings, as OptionTiles.Tile lays it out. A [wide] one has a row of its own. */
   const tile = (title, symbol, {says = '', on = false, wide = false, end = ''} = {}) =>
     `<div class="tile${on ? ' on' : ''}${wide ? ' wide' : ''}">${icon(symbol)}<div class="grow"><b>${escape(title)}</b>${says ? `<p>${escape(says)}</p>` : ''}</div>${end}</div>`;
@@ -191,6 +195,11 @@ export function parts({light = false} = {}) {
   const zoom = () => ['site_ic_zoom_out', '', 'site_ic_zoom_in'].map((name) => (name ? `<div class="tonal">${icon(name)}</div>` : '<div class="percent">100%</div>')).join('');
   /** A row of a page behind a tile, as OptionRows.Row. */
   const row = (title, end = '', {symbol, off = false, detail} = {}) => `<div class="view${off ? ' off' : ''}">${symbol ? icon(symbol) : ''}<div class="grow">${escape(title)}${detail ? `<p>${escape(detail)}</p>` : ''}</div>${end}</div>`;
+  /** An icon alone, as MenuPageRow.iconButton. */
+  const iconButton = (symbol) => `<div class="iconbutton">${icon(symbol)}</div>`;
+  /** A line of the Menu page, as MenuRows.Row: its handle, icon and name, then an arrow for a [submenu], and its X. */
+  const menuRow = (name, symbol, {detail, submenu = false} = {}) =>
+    `<div class="view line">${iconButton('site_ic_drag')}${icon(symbol)}<div class="grow">${escape(name)}${detail ? `<p>${escape(detail)}</p>` : ''}</div>${submenu ? icon('site_ic_chevron_right') : ''}${iconButton('site_ic_close')}</div>`;
   /** An app's bottom sheet over its page: [body] under [title], with [end] beside that, as AppOptionsPanel. */
   const appSheet = (title, body, {end = '', width = 412, height = 640, tall} = {}) =>
     `<div class="screen" style="width:${width}px;height:${height}px"><div class="scrim"></div><div class="sheet"${tall ? ` style="height:${tall}px"` : ''}><div class="handle"></div><div class="head"><span class="grow">${escape(title)}</span>${end}</div>${body}</div></div>`;
@@ -200,9 +209,9 @@ export function parts({light = false} = {}) {
     const buttons = {navigation: ['site_ic_back', 'site_ic_forward', 'site_ic_option_pull_to_refresh'], zoom: ['site_ic_menu_zoom_out', '', 'site_ic_option_zoom']}[name];
     return `<div class="widget${menu ? ' plain' : ''}">${buttons.map((b) => (b ? `<i>${icon(b)}</i>` : '<span>100%</span>')).join('')}</div>`;
   };
-  /** An app's context menu, as ContextMenuPopup: [items] are a name and its icon each, a submenu's with true after them, or 'separator', or a `widget`. */
+  /** An app's context menu, as ContextMenuPopup: [items] are a name and its icon each, a submenu's with true after them and then any state, or 'separator', or a `widget`. */
   const contextMenu = (items) => `<div class="menu">${items.map((item) => (item === 'separator' ? '<hr>' : typeof item === 'string' ? item
-    : `<div>${icon(item[1])}<span class="grow">${escape(item[0])}</span>${item[2] ? icon('site_ic_chevron_right') : ''}</div>`)).join('')}</div>`;
+    : `<div${stated(item[3])}>${icon(item[1])}<span class="grow">${escape(item[0])}</span>${item[2] ? icon('site_ic_chevron_right') : ''}</div>`)).join('')}</div>`;
 
   const css = `*{box-sizing:border-box;margin:0}svg{display:block;flex:none;fill:currentColor}
 .screen{position:relative;overflow:hidden;background:${role('surface')};color:${role('onSurface')};border-radius:12px;font:400 14px/20px Roboto,sans-serif}
@@ -229,10 +238,12 @@ export function parts({light = false} = {}) {
 .tonal{width:40px;height:40px;margin:4px;border-radius:50%;display:grid;place-items:center;background:${tonal.back};color:${tonal.front}}.percent{min-width:64px;text-align:center;font-weight:500;font-size:16px;line-height:24px}.tile:has(.percent){gap:0}.tile:has(.percent)>.grow{margin-left:12px}
 .view{min-height:72px;margin-top:${viewDp('OptionRows', 'ITEM_GAP_DP')}px;padding:8px 20px;display:flex;align-items:center;gap:16px;background:${role('surfaceContainerHigh')};border-radius:${viewDp('OptionRows', 'INNER_RADIUS_DP')}px;font-size:16px;line-height:24px;font-weight:500}.view p{font-size:14px;line-height:20px;font-weight:400;color:${role('onSurfaceVariant')}}
 .view:first-child{border-top-left-radius:${viewDp('OptionRows', 'OUTER_RADIUS_DP')}px;border-top-right-radius:${viewDp('OptionRows', 'OUTER_RADIUS_DP')}px}.view:last-child{border-bottom-left-radius:${viewDp('OptionRows', 'OUTER_RADIUS_DP')}px;border-bottom-right-radius:${viewDp('OptionRows', 'OUTER_RADIUS_DP')}px}
+.view.line{min-height:${viewDp('MenuRows', 'HEIGHT_DP')}px;padding:${viewDp('MenuRows', 'EDGE_DP')}px 8px ${viewDp('MenuRows', 'EDGE_DP')}px 0;gap:0}.line>svg{margin-right:${viewDp('MenuRows', 'ICON_GAP_DP')}px}.line>.grow~svg{margin-right:0}.iconbutton{width:40px;height:40px;margin:4px;border-radius:50%;display:grid;place-items:center;flex:none}
+[data-state]{position:relative}[data-state]::after{content:"";position:absolute;inset:0;border-radius:inherit;background:currentColor;opacity:${hovered}}[data-state=press]::after{opacity:${pressed}}[data-state=open]{background:${role('surfaceContainerHighest')}}[data-state=open]::after{opacity:0}.menu [data-state]{border-radius:${viewDp('ContextMenuPopup', 'ITEM_CORNER_DP')}px}
 .menu{display:inline-block;font-size:14px;line-height:20px;min-width:${viewDp('ContextMenuPopup', 'MIN_WIDTH_DP')}px;max-width:${viewDp('ContextMenuPopup', 'MAX_WIDTH_DP')}px;padding:4px 0;border-radius:${viewDp('ContextMenuPopup', 'CORNER_DP')}px;background:${role('surfaceContainer')};box-shadow:0 2px 6px #0008}.menu div{min-height:${viewDp('ContextMenuPopup', 'ITEM_HEIGHT_DP')}px;padding:0 16px 0 12px;display:flex;align-items:center;gap:12px;font-weight:500}.menu svg{color:${role('onSurfaceVariant')}}.menu hr{height:1px;border:0;margin:${viewDp('ContextMenuPopup', 'EDGE_DP')}px ${viewDp('ContextMenuPopup', 'SEPARATOR_INSET_DP')}px;background:${role('outlineVariant')}}
 .menu .widget{padding:0 ${viewDp('ContextMenuPopup', 'EDGE_DP') + 4}px;gap:8px}.widget>*{flex:1;min-width:${viewDp('ContextMenuPopup', 'WIDGET_PART_DP') - 8}px;height:40px;border-radius:20px;display:grid;place-items:center}.widget i{background:${tonal.back}}.menu .widget i svg{color:${tonal.front}}.plain i{background:${role('surfaceContainerHighest')}}.menu .plain i svg{color:${role('onSurfaceVariant')}}
 .sheet{position:absolute;left:0;right:0;bottom:0;padding:0 ${viewDp('AppOptionsPanel', 'SIDE_DP')}px ${viewDp('AppOptionsPanel', 'SHEET_BOTTOM_DP')}px;border-radius:28px 28px 0 0;background:${role('surfaceContainer')}}.handle{width:32px;height:4px;border-radius:2px;margin:${viewDp('AppOptionsPanel', 'HANDLE_ROOM_DP')}px auto;background:${role('onSurfaceVariant')}}.head{min-height:${viewDp('AppOptionsPanel', 'TITLE_HEIGHT_DP')}px;padding-left:${viewDp('AppOptionsPanel', 'TITLE_SIDE_DP') - viewDp('AppOptionsPanel', 'SIDE_DP')}px;margin-bottom:${viewDp('AppOptionsPanel', 'TITLE_BOTTOM_DP')}px;display:flex;align-items:center;font-size:22px;line-height:28px}`;
-  const drawn = {button, item, section, toggle, choice, optionCard, field, dialogField, step, message, dialog, editDialog, screen, tile, zoom, row, appSheet, contextMenu, widget};
+  const drawn = {button, item, section, toggle, choice, optionCard, field, dialogField, step, message, dialog, editDialog, screen, tile, zoom, row, iconButton, menuRow, appSheet, contextMenu, widget};
   // What a part is given may hold other parts, never one drawn by hand; then what it made is known as a part's.
   const checked = Object.fromEntries(Object.entries(drawn).map(([name, part]) => [name, (...given) => {
     noneByHand(given);
@@ -275,8 +286,8 @@ function all(p) {
     p.optionCard(p.text('open_as_native'), p.text('open_as_native_detail'), 'ic_section_install', true), p.optionCard(p.text('open_as_web'), p.text('open_as_web_detail'), 'ic_section_window', false),
     `<div style="height:16px"></div>${p.field(p.text('field_website'), 'example.com', 'Search')}`, ...['DONE', 'CURRENT', 'FAILED', 'WAITING'].map((state) => p.step(state, state)),
     ...['SUCCESS', 'ERROR', 'UPDATE', 'CAUTION', 'INFO'].map((tone) => `<div style="margin-top:8px">${p.message(tone, tone, tone === 'ERROR' ? [p.text('action_dismiss')] : [])}</div>`),
-    `<div style="height:16px"></div><div class="tiles">${p.tile(p.siteText('site_option_zoom'), 'site_ic_option_zoom', {wide: true, end: p.zoom()})}${p.tile('on', 'site_ic_option_dark_mode', {says: 'On', on: true})}${p.tile('off', 'site_ic_option_dark_mode', {says: 'Off'})}</div><div style="margin-top:16px">${p.row('row', p.toggle(true))}${p.row('row')}</div><div style="margin-top:16px">${p.contextMenu([p.widget('navigation'), p.widget('zoom', {menu: true}), ['submenu', 'site_ic_menu_submenu', true], 'separator', ['item', 'site_ic_menu_app_options']])}</div>`,
-  ], {height: 2360});
+    `<div style="height:16px"></div><div class="tiles">${p.tile(p.siteText('site_option_zoom'), 'site_ic_option_zoom', {wide: true, end: p.zoom()})}${p.tile('on', 'site_ic_option_dark_mode', {says: 'On', on: true})}${p.tile('off', 'site_ic_option_dark_mode', {says: 'Off'})}</div><div style="margin-top:16px">${p.row('row', p.toggle(true))}${p.row('row')}</div><div style="margin-top:16px">${p.menuRow('line', 'site_ic_menu_print')}${p.menuRow('submenu', 'site_ic_menu_submenu', {submenu: true})}</div><div style="margin-top:16px">${p.contextMenu([p.widget('navigation'), p.widget('zoom', {menu: true}), ['submenu', 'site_ic_menu_submenu', true], 'separator', ['item', 'site_ic_menu_app_options']])}</div>`,
+  ], {height: 2500});
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
