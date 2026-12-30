@@ -62,7 +62,8 @@ class ContextMenuTest {
                 .map { device.findObject(By.text(context.getString(it))).visibleBounds.top }
             assertEquals(tops.sorted(), tops)
             assertFalse("Hide element is there", device.hasObject(By.text(context.getString(R.string.site_menu_hide_element))))
-            assertTrue("Back doesn't close it", device.pressBack())
+            device.pressBack()
+            assertTrue("Back doesn't close it", device.wait(Until.gone(By.text(context.getString(R.string.site_menu_copy_link))), 5_000))
         }
     }
 
