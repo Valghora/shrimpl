@@ -76,7 +76,7 @@ internal sealed class FilterRule {
             val line = raw.trim()
             if (line.isEmpty() || line.startsWith('!') || line.startsWith('[')) return null
             // Element hiding and scriptlets: ##, #@#, #?#, #$#, #%#.
-            if (ELEMENT_HIDING.containsMatchIn(line)) return null
+            if (hidingMark(line) != null) return null
             val exception = line.startsWith("@@")
             val body = if (exception) line.substring(2) else line
             val (pattern, options) = splitOptions(body)
@@ -107,10 +107,10 @@ internal sealed class FilterRule {
                 }
             }
             if (!exception && include.isEmpty() && exclude.isEmpty() && thirdParty == null && !important && !matchCase && !popup) {
-                HOST_RULE.matchEntire(pattern)?.let { return Host(it.groupValues[1].lowercase(), exception) }
+                anchoredHost(pattern)?.let { return Host(it, exception) }
             }
             if (exception && options.isEmpty()) {
-                HOST_RULE.matchEntire(pattern)?.let { return Host(it.groupValues[1].lowercase(), exception) }
+                anchoredHost(pattern)?.let { return Host(it, exception) }
             }
             // Only a `/…/` rule can fail to compile: it is compiled here, once, and kept.
             val precompiled = if (isRegexRule(pattern)) {
@@ -182,11 +182,8 @@ internal sealed class FilterRule {
             return Regex(out.toString())
         }
 
-        private val ELEMENT_HIDING = Regex("#[@?$%]?#")
-
         /** Matches nothing: a pattern that unexpectedly fails to compile. */
         private val NEVER = Regex("(?!)")
-        private val HOST_RULE = Regex("""\|\|([a-z0-9][a-z0-9.-]*[a-z0-9])\^""", RegexOption.IGNORE_CASE)
     }
 }
 

@@ -273,6 +273,9 @@ group has the corners of its place there, which cut into its color.
 - **A short sheet of settings that apply at once** opens as tall as they are and can be dragged taller, up to the same
   gap below the status or title bar as a full sheet. Its contents end at the window's end at both heights. **Fixed.**
 - **Whatever asks something has Cancel**, though a swipe closes it too. **Fixed.**
+- **A question with two answers that both count** (Allow or Disallow) has Cancel at the start, its word in line with the text, and the two
+  answers at the end, the one that carries on last. Cancel, like closing it, gives no answer, so it is asked again. Where the three don't
+  fit on a line, they are under each other at the end, Cancel at the bottom. **Fixed.**
 - **While a task runs, only Cancel ends it.** A swipe, Back, Esc and selecting outside do nothing. **Fixed.**
 - **One height for all steps** of one task, so nothing jumps under the pointer. Only the end of the task may change it, and that
   eases. **Default.**

@@ -65,6 +65,7 @@ Under 480 tall all of them are sheets.
 | Remove a web app in a window of Shrimpl's | asks | Cancel, Remove | R2.2 | `ConfirmDialog` in `UninstallDialog.kt` |
 | Save after another way to open was picked | asks | Cancel, Change | R2.3 | `ConfirmDialog` in `UninstallDialog.kt` |
 | Build with something else, where the app's plugin was uninstalled | asks | Cancel, Change | R17.10 | `ConfirmDialog` in `UninstallDialog.kt` |
+| Allow updates from GitHub? | asks for one of two answers, over any screen | Cancel, apart at the start, then Disallow, Allow | R14.9 | `UpdateQuestion` in `UpdateQuestion.kt`, `AnswerButtons` |
 | Rebuild after changes | asks | Cancel, Rebuild | R2.3 | `EditScreen` in `EditScreen.kt` |
 | Update all with the System method | asks | Cancel, Update all | R2.4 | `UpdateAllDialog` in `HomeScreen.kt` |
 | Migrate apps of another Shrimpl's | asks | Cancel, Migrate | R11.14 | `ConfirmDialog` in `UninstallDialog.kt` |

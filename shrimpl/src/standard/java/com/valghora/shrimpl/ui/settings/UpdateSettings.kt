@@ -14,8 +14,10 @@ import com.valghora.shrimpl.BuildConfig
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.update.UpdateFrequency
+import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.BadgeColors
 import com.valghora.shrimpl.ui.common.DropdownItem
+import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.StatusButton
 import com.valghora.shrimpl.ui.common.SwitchItem
@@ -31,20 +33,32 @@ import kotlinx.coroutines.flow.StateFlow
  * The items of About in a build that updates itself (docs/SHRIMPL_SPEC.md R14.3): Shrimpl's version, with the latest
  * update check and Check or Update, then whether checks count pre-release builds (R14.8) and Update check frequency: how
  * often the background check runs or Disabled. Choosing an interval or checking by hand asks for the notification
- * permission the update notification needs. [onChangelog] opens the Changelog (R14.7).
+ * permission the update notification needs, once updates are allowed (R14.9). Where F-Droid updates Shrimpl there is the
+ * version alone (R14.10), and where the user refused updates, Update channel under it, which brings them back and says so in
+ * [messages]. [onChangelog] opens the Changelog (R14.7).
  */
 @Composable
-fun UpdateItems(onChangelog: () -> Unit) {
+fun UpdateItems(messages: MessageState, onChangelog: () -> Unit) {
     val context = LocalContext.current
     val model = viewModel { UpdateSettingsViewModel(context.container) }
+    val status by model.updateStatus.collectAsStateWithLifecycle()
+    if (!model.selfUpdates || status.refused) {
+        VersionOnly(onChangelog)
+        if (status.refused) {
+            UpdateChannelItem(onRestore = {
+                model.restoreUpdates()
+                messages.show(AppMessage(Tone.SUCCESS) { it.getString(R.string.update_allowed) })
+            })
+        }
+        return
+    }
     val frequency by model.updateFrequency.collectAsStateWithLifecycle()
     val preReleases by model.preReleases.collectAsStateWithLifecycle()
-    val status by model.updateStatus.collectAsStateWithLifecycle()
     val askForNotifications = rememberAskForNotifications()
     VersionItem(
         status,
         onCheck = {
-            askForNotifications()
+            if (status.allowed) askForNotifications()
             model.checkNow()
         },
         onUpdate = model::installUpdate,
@@ -62,9 +76,30 @@ fun UpdateItems(onChangelog: () -> Unit) {
         UpdateFrequency.entries.map { it to stringResource(it.label()) },
         { chosen ->
             model.setUpdateFrequency(chosen)
-            if (chosen != UpdateFrequency.DISABLED) askForNotifications()
+            if (chosen != UpdateFrequency.DISABLED && status.allowed) askForNotifications()
         },
         summary = stringResource(frequency.detail()),
+    )
+}
+
+/** Says that updates are refused, with Restore to allow them again (R14.9). */
+@Composable
+private fun UpdateChannelItem(onRestore: () -> Unit) {
+    val restore = stringResource(R.string.action_restore_updates)
+    SettingsItem(
+        stringResource(R.string.update_channel_title),
+        summary = stringResource(R.string.update_channel_refused),
+        button = {
+            StatusButton(
+                label = restore,
+                labels = listOf(restore),
+                busy = false,
+                busyDescription = restore,
+                container = MaterialTheme.colorScheme.secondaryContainer,
+                content = MaterialTheme.colorScheme.onSecondaryContainer,
+                onClick = onRestore,
+            )
+        },
     )
 }
 
@@ -146,18 +181,26 @@ class UpdateSettingsViewModel(private val container: AppContainer) : ViewModel()
     val preReleases: StateFlow<Boolean> = container.settings.preReleases
     val updateStatus: StateFlow<UpdateStatus> = container.updates?.status ?: UpdateStatus.NONE
 
+    /** Whether this Shrimpl updates itself, and not F-Droid (R14.10). */
+    val selfUpdates: Boolean = container.updates != null
+
     /** Saves Check for updates and reschedules the background check, or stops it for Disabled (R14.2). */
     fun setUpdateFrequency(frequency: UpdateFrequency) {
-        container.settings.setUpdateFrequency(frequency)
-        container.scheduleUpdateChecks()
+        container.updates?.checkEvery(frequency)
     }
 
     /** Saves Pre-release builds (R14.8). */
     fun setPreReleases(enabled: Boolean) = container.setPreReleases(enabled)
 
-    /** Check (R14.3). */
+    /** Check (R14.3). This, [setUpdateFrequency] and [installUpdate] ask first, once (R14.9). */
     fun checkNow() {
         container.updates?.checkNow()
+    }
+
+    /** Restore under Update channel (R14.9): updates are back, with the settings they had. */
+    fun restoreUpdates() {
+        container.updates?.allow()
+        container.scheduleUpdateChecks()
     }
 
     /** Update (R14.6): installs the release the latest check found. */

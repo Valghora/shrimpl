@@ -23,5 +23,8 @@ object StoreSettings : StoreItems {
     }
 
     @Composable
-    override fun About(onChangelog: () -> Unit) = VersionOnly(onChangelog)
+    override fun About(messages: MessageState, onChangelog: () -> Unit) = VersionOnly(onChangelog)
+
+    @Composable
+    override fun Questions() = Unit
 }

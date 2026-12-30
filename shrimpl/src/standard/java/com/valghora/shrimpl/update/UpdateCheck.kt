@@ -42,7 +42,7 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
 /** Schedules the background check from Check for updates (R14.2); Disabled stops it. */
 object UpdateSchedule {
     /** The background check's unique work name. */
-    private const val WORK = "update-check"
+    internal const val WORK = "update-check"
 
     fun apply(context: Context, frequency: UpdateFrequency) {
         val work = WorkManager.getInstance(context)

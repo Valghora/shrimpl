@@ -29,7 +29,8 @@ import kotlinx.coroutines.withContext
  * Shrimpl's own updates (docs/SHRIMPL_SPEC.md R14): checks GitHub's latest release, keeps what it
  * found across restarts, and downloads, checks and installs a newer one with the chosen install method.
  * [installedCode] is this build's version code (R11.8); [debug] builds can't take a release, which is
- * signed with another key. [preReleases]: whether a check counts pre-releases (R14.8).
+ * signed with another key. [preReleases]: whether a check counts pre-releases (R14.8). [saveFrequency] keeps a new
+ * Update check frequency.
  */
 class Updates(
     context: Context,
@@ -37,6 +38,7 @@ class Updates(
     private val installedCode: Int,
     private val debug: Boolean,
     private val preReleases: () -> Boolean = { false },
+    private val saveFrequency: (UpdateFrequency) -> Unit = {},
     private val fetch: Fetch = Fetch(::httpGet),
 ) : SelfUpdates {
     private val appContext = context.applicationContext
@@ -66,6 +68,7 @@ class Updates(
      * (R14.1); returns it.
      */
     suspend fun check(): UpdateResult {
+        if (_status.value.refused) return UpdateResult.UpToDate
         // The background check and the UI can both call this: only the one that claims CHECKING looks up.
         val before = _status.getAndUpdate { if (it.work == null) it.copy(work = UpdateWork.CHECKING) else it }
         if (before.work != null) return before.result ?: UpdateResult.UpToDate
@@ -79,12 +82,60 @@ class Updates(
             }
             found
         }
+        // Refused while this looked: what it found is never offered.
+        if (_status.value.refused) {
+            _status.update { it.copy(work = null) }
+            return UpdateResult.UpToDate
+        }
         record(result, System.currentTimeMillis())
         return result
     }
 
+    override fun checkNow() = request(UpdateRequest.Check)
+
+    override fun install(release: Release) = request(UpdateRequest.Install(release))
+
+    override fun checkEvery(frequency: UpdateFrequency) {
+        val request = UpdateRequest.CheckEvery(frequency)
+        // Turning the checks off needs nobody's leave.
+        if (frequency == UpdateFrequency.DISABLED) run(request) else request(request)
+    }
+
+    /** Does [request], or has the user asked first whether they allow updates at all (R14.9). */
+    private fun request(request: UpdateRequest) {
+        when {
+            _status.value.allowed -> run(request)
+            // A restored backup's frequency is kept for when updates come back.
+            _status.value.refused -> if (request is UpdateRequest.CheckEvery) run(request)
+            else -> _status.update { it.copy(question = request) }
+        }
+    }
+
+    override fun allow() {
+        prefs.edit { putBoolean(KEY_ALLOWED, true) }
+        _status.getAndUpdate { it.copy(allowed = true, refused = false, question = null) }.question?.let(::run)
+    }
+
+    override fun refuse() {
+        prefs.edit { putBoolean(KEY_ALLOWED, false) }
+        _status.update { it.copy(allowed = false, refused = true, question = null) }
+        forget()
+        schedule(UpdateFrequency.DISABLED)
+    }
+
+    override fun decline() = _status.update { it.copy(question = null) }
+
+    private fun run(request: UpdateRequest) = when (request) {
+        UpdateRequest.Check -> checkAgain()
+        is UpdateRequest.Install -> update(request.release)
+        is UpdateRequest.CheckEvery -> {
+            saveFrequency(request.frequency)
+            schedule(request.frequency)
+        }
+    }
+
     /** Starts [check] in Shrimpl's own scope, so leaving the screen doesn't stop it. */
-    override fun checkNow() {
+    override fun checkAgain() {
         scope.launch { check() }
     }
 
@@ -107,7 +158,7 @@ class Updates(
      * While Android asks about it, its question comes back instead: another one of Shrimpl's can have closed it, or
      * the user, which Android tells nobody (R6.5).
      */
-    override fun install(release: Release) {
+    private fun update(release: Release) {
         installers.session.questions.value.firstOrNull { it.work == INSTALL }?.let { return installers.session.show(it) }
         val before = _status.getAndUpdate { if (it.work == null) it.copy(work = UpdateWork.DOWNLOADING, installError = null) else it }
         if (before.work != null) return
@@ -199,7 +250,8 @@ class Updates(
         }
     }
 
-    override fun schedule(frequency: UpdateFrequency) = UpdateSchedule.apply(appContext, frequency)
+    override fun schedule(frequency: UpdateFrequency) =
+        UpdateSchedule.apply(appContext, if (_status.value.refused) UpdateFrequency.DISABLED else frequency)
 
     /** Records a check's [result] at [time]; also how tests put the status in a given state. */
     fun record(result: UpdateResult, time: Long) {
@@ -238,6 +290,8 @@ class Updates(
             lastChecked = prefs.getLong(KEY_CHECKED, 0L).takeIf { it > 0 },
             result = result,
             dismissedCode = prefs.getInt(KEY_DISMISSED, 0),
+            allowed = prefs.getBoolean(KEY_ALLOWED, false),
+            refused = prefs.contains(KEY_ALLOWED) && !prefs.getBoolean(KEY_ALLOWED, false),
         )
     }
 
@@ -297,6 +351,9 @@ class Updates(
         private const val KEY_PAGE = "page_url"
         private const val KEY_FAILURE = "failure"
         private const val KEY_DISMISSED = "dismissed_code"
+
+        /** The answer to whether updates are allowed (R14.9); absent until there is one. */
+        private const val KEY_ALLOWED = "allowed"
         private const val KEY_NOTIFIED = "notified_code"
         private const val KIND_UP_TO_DATE = "up_to_date"
         private const val KIND_AVAILABLE = "available"

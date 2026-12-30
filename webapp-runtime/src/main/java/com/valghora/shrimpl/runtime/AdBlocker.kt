@@ -3,6 +3,7 @@ package com.valghora.shrimpl.runtime
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.UrlClass
@@ -10,6 +11,8 @@ import com.valghora.shrimpl.core.adblock.CosmeticFilter
 import com.valghora.shrimpl.core.adblock.FilterEngine
 import com.valghora.shrimpl.core.adblock.FilterList
 import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -18,14 +21,21 @@ class Filters(val engine: FilterEngine, val hiding: CosmeticFilter)
 
 /**
  * Ad blocking and Hide app banners for one site (docs/TEMPLATE_SPEC.md T6.19, T6.22): the filter of the lists its
- * settings use ([FilterList.forSettings]), from the app's [BlockLists]. Every window of the site shares it; the filter is built off the main thread, and until it exists nothing is
- * blocked.
+ * settings use ([FilterList.forSettings]), from the app's [BlockLists]. Every window of the site shares it; the filter is
+ * built off the main thread, and what the first page asks for waits for it, up to [MOST_WAIT_MS].
  */
 class AdBlocker(private val session: SiteSession) {
     private val lists get() = session.host.shared.lists
 
     @Volatile
     private var engine: FilterEngine? = null
+
+    /** The first filter while it is being built; null before that and once it is done. */
+    @Volatile
+    private var firstBuild: FirstBuild? = null
+
+    /** [done] opens when the filter exists or can't be built; nobody waits after [until], by the clock that counts from the device's start. */
+    private class FirstBuild(val done: CountDownLatch, val until: Long)
 
     /** The element-hiding script for the site (T6.20), or null when nothing is hidden. */
     @Volatile
@@ -68,7 +78,28 @@ class AdBlocker(private val session: SiteSession) {
     private fun blocking(): Boolean = session.profile.let { FilterList.anyForSettings(it.adBlocking, it.hideAppBanners) }
 
     /** Builds the filter for the site's settings, when it isn't built yet. */
-    fun start() = lists.run(::rebuildIfNeeded)
+    fun start() {
+        if (engine != null || firstBuild != null || !blocking()) return lists.run(::rebuildIfNeeded)
+        val first = FirstBuild(CountDownLatch(1), SystemClock.elapsedRealtime() + MOST_WAIT_MS)
+        firstBuild = first
+        lists.run {
+            try {
+                rebuildIfNeeded()
+            } finally {
+                firstBuild = null
+                first.done.countDown()
+            }
+        }
+    }
+
+    /**
+     * Holds a request back while the first filter is built, so that the page of a cold start has no ads either. WebView
+     * asks one request at a time, on a thread of its own, so the page shows meanwhile but gets its scripts and images later.
+     */
+    private fun awaitFirstBuild() {
+        val first = firstBuild ?: return
+        first.done.await(first.until - SystemClock.elapsedRealtime(), TimeUnit.MILLISECONDS)
+    }
 
     /**
      * Has [copy] bring the lists the site uses up to date, then rebuilds the filter if anything changed. After the
@@ -81,9 +112,10 @@ class AdBlocker(private val session: SiteSession) {
 
     /**
      * Whether a page's request for [url] is an ad. Nothing on a sign-in domain (T2a) is, so logins and payments keep
-     * working; a request to the site's own domains is first-party.
+     * working; a request to the site's own domains is first-party. Waits for the first filter, so never on the main thread.
      */
     fun blocks(url: Uri, controller: DesktopSessionController, pageHost: String): Boolean {
+        awaitFirstBuild()
         val filter = engine?.takeIf { blocking() } ?: return false
         // WebView has parsed the URL already: its parts go on as they are.
         val kind = controller.classify(url.scheme, url.host)
@@ -99,13 +131,14 @@ class AdBlocker(private val session: SiteSession) {
             publish(null)
             return
         }
+        val started = SystemClock.elapsedRealtime()
         val edition = lists.edition(used)
         if (edition.files.isEmpty() || (engine != null && builtFrom == edition)) return
         val filters = lists.read(edition) ?: return
         engine = filters.engine
         builtFrom = edition
         publish(hidingScript(filters.hiding))
-        Log.i(session.profile.appId, "Ad blocking: ${filters.engine.ruleCount} rules from ${used.joinToString { it.id }}")
+        Log.i(session.profile.appId, "Ad blocking: ${filters.engine.ruleCount} rules from ${used.joinToString { it.id }} in ${SystemClock.elapsedRealtime() - started} ms")
     }
 
     private fun publish(script: String?) {
@@ -142,6 +175,9 @@ class AdBlocker(private val session: SiteSession) {
     }
 
     private companion object {
+        /** Longer than the filter usually takes, and short enough that a page never seems stuck. */
+        const val MOST_WAIT_MS = 5_000L
+
         const val HIDING_SCRIPT = """
 (() => {
   if (window.__shrimplHiding) return;

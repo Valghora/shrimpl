@@ -122,6 +122,7 @@ scripts/check_docs.py --diff origin/develop
   --code shrimpl/src/main shrimpl/src/play shrimpl/src/standard template/src/main webapp-runtime/src/main
 scripts/check_rules.sh --diff origin/develop --lint
 scripts/check_prerelease_deps.sh
+node scripts/mockup.mjs --check
 ```
 
 `$GRADLE_FLAGS` comes from `scripts/setup_agent_env.sh`; without it the commands work as well. The
@@ -192,6 +193,9 @@ already passed on.
 - **Mockups.** A mockup shows the dark theme only, unless the owner asks for the light one too. It goes through the
   ui-design-standard skill's review checklist before it is sent, each time it changes. What a still picture can't show (the
   checklist's lines on resizing, menus, keyboard, screen readers and animations) is checked on the finished screen, in light and dark.
+  Its parts (buttons, settings, messages, dialogs) come from `scripts/mockup.mjs`, which reads their shapes, sizes, colors, icons
+  and texts from the code: never draw one by hand. One it lacks is added there first, from its composable and not from memory.
+  Before sending, compare each button with `node scripts/mockup.mjs <file>`, and give it the color of the status the mockup shows.
 - **Push back** before following an owner instruction that goes starkly against a standard (Android's
   adaptive and large-screen guidance, Material, accessibility such as WCAG, the vendored skills): say
   which standard, what it costs users, and the closest option that meets both; then do what the owner

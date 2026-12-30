@@ -2,10 +2,13 @@ package com.valghora.shrimpl.update
 
 import android.Manifest
 import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
+import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.ShrimplActivity
+import com.valghora.shrimpl.backend.Installers
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
 import com.valghora.shrimpl.core.update.Release
@@ -37,6 +40,7 @@ class UpdateActionTest {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         val release = Release("9.9.9", 999, "https://example.com/a.apk", "https://example.com/a.apk.sha256", "https://example.com/")
         updates.record(UpdateResult.Available(release), System.currentTimeMillis())
+        updates.allow()
     }
 
     @Test
@@ -48,6 +52,18 @@ class UpdateActionTest {
         assertEquals(ShrimplActivity::class.java.name, opened.component?.className)
         assertEquals(ShrimplActivity.ACTION_SHOW_UPDATES, opened.action)
         assertTrue(activity.isFinishing)
+    }
+
+    /** R14.9: for a user who hasn't allowed updates yet, the action asks in Settings and downloads nothing. */
+    @Test
+    fun theNotificationsActionAsksFirst() {
+        app.getSharedPreferences("shrimpl_updates", Context.MODE_PRIVATE).edit(commit = true) { remove("allowed") }
+        val updates = Updates(app, Installers(app, app.container.settings), installedCode = 102, debug = true)
+        val release = (updates.status.value.result as UpdateResult.Available).release
+        updates.install(release)
+        ShadowLooper.idleMainLooper()
+        assertEquals(UpdateRequest.Install(release), updates.status.value.question)
+        assertNull(updates.status.value.installError)
     }
 
     /** The notification goes once the update is dismissed on My Apps or started in Settings, and has Shrimpl's color. */

@@ -202,7 +202,7 @@ private fun SettingsList(messages: MessageState, onBack: (() -> Unit)?, onClose:
             )
         }
 
-        AboutSection()
+        AboutSection(messages)
     }
 
     if (pickingIcon) {
