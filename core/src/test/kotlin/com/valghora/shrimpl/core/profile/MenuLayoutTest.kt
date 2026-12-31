@@ -17,6 +17,8 @@ import com.valghora.shrimpl.core.MenuPress.LINK
 import com.valghora.shrimpl.core.profile.MenuDrag.Line
 import com.valghora.shrimpl.core.profile.MenuDrag.Step
 import com.valghora.shrimpl.core.profile.PressMenu.Place
+import com.valghora.shrimpl.core.records.AppBackup
+import com.valghora.shrimpl.core.records.LiveChanges
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -108,16 +110,45 @@ class MenuLayoutTest {
     fun onlyALayoutIsRead() {
         val layout = asItComes.copy(icons = false, widgets = WidgetColors.MENU).with(EMPTY, menu(submenu("Tools", PRINT), separator, separator, APP_OPTIONS))
         assertEquals(layout, MenuLayout.decode(layout.encode()))
-        assertEquals("what it doesn't know is no reason to lose the rest", MenuLayout(icons = false), MenuLayout.decode("""{"shown":["copy-link"],"icons":false}"""))
-        fun link(entries: String) = """{"link":[$entries]}"""
-        val wrong = listOf(
-            "", "[]", """{"link":3}""", link("""{"id":"a"},{"id":"a"}"""), link("""{"id":"a"},{"id":"submenu","name":"A","items":[{"id":"a"}]}"""),
-            link("""{"id":"<b>"}"""), link("""{"id":"submenu"}"""), link("""{"id":"submenu","name":"${"n".repeat(MenuEntry.MAX_NAME + 1)}"}"""),
-            link("""{"id":"submenu","name":"A","items":[{"id":"submenu","name":"B"}]}"""), link("""{"id":"submenu","name":"A","items":[{"id":"settings"}]}"""),
-            link("""{"id":"a","name":"A"}"""), link(List(PressMenu.MAX_ENTRIES + 1) { """{"id":"separator"}""" }.joinToString()),
-        )
-        wrong.forEach { assertNull(it, MenuLayout.decode(it)) }
+        listOf("", "[]", """{"link":3}""").forEach { assertNull(it, MenuLayout.decode(it)) }
         assertEquals(listOf("menu"), errorFields(MenuLayout(empty = listOf(MenuEntry("a b")))))
+    }
+
+    /** What a later version may add costs nothing else: an app reads this way until it is updated. */
+    @Test
+    fun whatALaterVersionAddsCostsNothingElse() {
+        val print = """{"id":"print"}"""
+        fun read(link: String) = MenuLayout.decode("""{"link":[$link],"icons":false}""")?.also { assertFalse(it.icons) }?.link
+        val expected = listOf(MenuEntry(PRINT))
+        listOf(
+            "a field" to """{"id":"print","icon":"x"}""", "a name" to """{"id":"print","name":"A"}""", "items" to """{"id":"print","items":[{"id":"reload"}]}""",
+            "a copy" to "$print,$print", "an id that is none" to """{"id":"<b>"},$print""", "a submenu without a name" to """{"id":"submenu","items":[$print]}""",
+        ).forEach { (what, line) -> assertEquals(what, expected, read(line)) }
+        assertEquals("a longer name", listOf(submenu("n".repeat(MenuEntry.MAX_NAME))), read("""{"id":"submenu","name":"${"n".repeat(MenuEntry.MAX_NAME + 1)}"}"""))
+        assertEquals("a submenu and Settings in one", listOf(submenu("A", PRINT)), read("""{"id":"submenu","name":"A","items":[{"id":"submenu","name":"B","items":[$print]},{"id":"settings"}]}"""))
+        assertEquals("too many", PressMenu.MAX_ENTRIES, read(List(PressMenu.MAX_ENTRIES + 1) { """{"id":"separator"}""" }.joinToString())?.size)
+        assertEquals("a setting and colors", MenuLayout(icons = false), MenuLayout.decode("""{"shown":["copy-link"],"icons":false,"widgets":"glass"}"""))
+    }
+
+    /** A profile and a backup are read the same way, and still make an app. */
+    @Test
+    fun aProfileAndABackupAreReadAsForgivingly() {
+        val laterMenu = """{"link":[{"id":"print","name":"A"},{"id":"print"}],"widgets":"glass"}"""
+        val expected = MenuLayout(link = listOf(MenuEntry(PRINT)))
+        val text = ProfileCodec.encode(profile(MenuLayout(icons = false))).replace(Regex("\"menu\"\\s*:\\s*\\{[^}]*\\}"), "\"menu\":$laterMenu")
+        assertEquals(expected, ProfileCodec.decode(text).menu)
+        val changes = LiveChanges.decode("""{"menu":$laterMenu}""")
+        assertEquals(expected, AppBackup("app", changes).planFor(profile())?.applied?.menu)
+    }
+
+    @Test
+    fun aChangeElsewhereLeavesTheOtherMenus() {
+        val before = asItComes
+        val mine = before.with(EMPTY, menu(BACK, APP_OPTIONS))
+        assertEquals(mine.copy(icons = false), mine.withChanges(before, before.copy(icons = false)))
+        val theirs = before.with(EMPTY, menu(PRINT, APP_OPTIONS)).copy(widgets = WidgetColors.MENU)
+        assertEquals("the same menu is the newer one's", theirs, mine.withChanges(before, theirs))
+        assertEquals(mine, mine.withChanges(theirs, theirs))
     }
 
     /** Lines of 40 with nothing between them, of which the second is a submenu. */
@@ -141,8 +172,8 @@ class MenuLayoutTest {
         assertEquals("one each", listOf(before[0], before[2]), listOf(after[1], after[3]))
     }
 
-    private fun errorFields(menu: MenuLayout): List<String> {
-        val profile = Profile(name = "Mail", appId = "mail", startUrl = "https://mail.example/", internalDomains = listOf("mail.example"), iconBackground = "#112233", menu = menu)
-        return ProfileValidator.validate(profile).map { it.field }
-    }
+    private fun profile(menu: MenuLayout = MenuLayout()) =
+        Profile(name = "Mail", appId = "mail", startUrl = "https://mail.example/", internalDomains = listOf("mail.example"), iconBackground = "#112233", menu = menu)
+
+    private fun errorFields(menu: MenuLayout) = ProfileValidator.validate(profile(menu)).map { it.field }
 }

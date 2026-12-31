@@ -4,9 +4,14 @@ import com.valghora.shrimpl.core.MenuAction
 import com.valghora.shrimpl.core.MenuPress
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.SerialName
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonIgnoreUnknownKeys
 
@@ -15,6 +20,7 @@ import kotlinx.serialization.json.JsonIgnoreUnknownKeys
  * its [name] and [items], none of which is a submenu.
  */
 @OptIn(ExperimentalSerializationApi::class)
+@JsonIgnoreUnknownKeys
 @Serializable
 data class MenuEntry(
     val id: String,
@@ -27,6 +33,9 @@ data class MenuEntry(
     val action: MenuAction? get() = MenuAction.of(id)
     val isSubmenu: Boolean get() = id == SUBMENU
     val isSeparator: Boolean get() = id == SEPARATOR
+
+    /** Whether it is an item that this version doesn't have: a menu leaves it out, and what arranges the menu says so. */
+    val isUnavailable: Boolean get() = !isSubmenu && !isSeparator && action == null
 
     /** Whether it can be in a submenu: Settings can't, so that it is always easy to find. */
     val fitsInSubmenu: Boolean get() = !isSubmenu && action != MenuAction.APP_OPTIONS
@@ -45,10 +54,17 @@ data class MenuEntry(
 }
 
 /** The colors of a menu's widgets (T5.13): Material's tonal buttons, or grays of the menu's own. */
-@Serializable
-enum class WidgetColors {
-    @SerialName("tonal") TONAL,
-    @SerialName("menu") MENU,
+@Serializable(with = WidgetColorsSerializer::class)
+enum class WidgetColors(internal val id: String) {
+    TONAL("tonal"),
+    MENU("menu"),
+}
+
+/** Reads colors that only another version has as the ones a menu comes with. */
+private object WidgetColorsSerializer : KSerializer<WidgetColors> {
+    override val descriptor = PrimitiveSerialDescriptor("WidgetColors", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: WidgetColors) = encoder.encodeString(value.id)
+    override fun deserialize(decoder: Decoder): WidgetColors = decoder.decodeString().let { id -> WidgetColors.entries.firstOrNull { it.id == id } ?: WidgetColors.TONAL }
 }
 
 /**
@@ -57,10 +73,14 @@ enum class WidgetColors {
  *
  * An id that this version has no item for stays, as another version may have it. What else it doesn't know in a stored layout is left out, and the app
  * is read all the same.
+ *
+ * Invariant: whatever reads a layout, from the app, Shrimpl, a profile or a backup, gets it [cleaned], as its serializer does that. An installed app keeps
+ * reading as it does until it is updated, so one line of a later version must never cost the rest.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @JsonIgnoreUnknownKeys
-@Serializable
+@KeepGeneratedSerializer
+@Serializable(with = MenuLayoutSerializer::class)
 data class MenuLayout(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val link: List<MenuEntry>? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val image: List<MenuEntry>? = null,
@@ -97,15 +117,30 @@ data class MenuLayout(
     }
 
     /** Whether each menu has every item once at most, by an id one can have, and only named submenus. A layout can come from another app or a file. */
-    val isValid: Boolean get() = MenuPress.entries.mapNotNull(::stored).all { PressMenu(it).isValid }
+    val isValid: Boolean get() = this == cleaned()
+
+    /** This layout with only the lines a menu can have; see [PressMenu.cleaned]. */
+    fun cleaned(): MenuLayout {
+        fun clean(entries: List<MenuEntry>?) = entries?.let { PressMenu(it).cleaned().entries }
+        return copy(link = clean(link), image = clean(image), empty = clean(empty))
+    }
+
+    /**
+     * This layout with what changed [from] one [to] another over its own (docs/SHRIMPL_SPEC.md R11.9): each menu, the icons and the widgets' colors
+     * by itself. The same menu changed on both sides is [to]'s.
+     */
+    fun withChanges(from: MenuLayout, to: MenuLayout): MenuLayout {
+        fun <T> pick(value: (MenuLayout) -> T): T = value(if (value(from) == value(to)) this else to)
+        return MenuLayout(pick { it.link }, pick { it.image }, pick { it.empty }, pick { it.icons }, pick { it.widgets })
+    }
 
     /** This layout as the app and Shrimpl send it to each other; [decode] reads it back. */
     fun encode(): String = Json.encodeToString(serializer(), this)
 
     companion object {
-        /** What [encode] wrote, or null when [text] isn't that or isn't [isValid]. */
+        /** What [encode] wrote, [cleaned], or null when [text] isn't that. */
         fun decode(text: String): MenuLayout? = try {
-            Json.decodeFromString(serializer(), text).takeIf { it.isValid }
+            Json.decodeFromString(serializer(), text)
         } catch (_: SerializationException) {
             null
         }
@@ -125,6 +160,15 @@ data class MenuLayout(
             MenuPress.EMPTY -> setOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE)
         }
     }
+}
+
+/** The generated one, which hands on only lines that a menu can have. */
+@OptIn(ExperimentalSerializationApi::class)
+private object MenuLayoutSerializer : KSerializer<MenuLayout> {
+    private val generated = MenuLayout.generatedSerializer()
+    override val descriptor = generated.descriptor
+    override fun serialize(encoder: Encoder, value: MenuLayout) = generated.serialize(encoder, value)
+    override fun deserialize(decoder: Decoder): MenuLayout = generated.deserialize(decoder).cleaned()
 }
 
 /** One menu's [entries], in order, and what the pages that arrange it do with them (docs/TEMPLATE_SPEC.md T5.13). */
@@ -215,15 +259,27 @@ data class PressMenu(val entries: List<MenuEntry>) {
         .fold(emptyList<MenuEntry>()) { above, entry -> if (entry.isSeparator && above.lastOrNull()?.isSeparator != false) above else above + entry }
         .dropLastWhile { it.isSeparator }
 
-    internal val isValid: Boolean
-        get() {
-            val all = entries + entries.flatMap { it.items }
-            val items = all.filter { !it.isSubmenu && !it.isSeparator }
-            return all.size <= MAX_ENTRIES &&
-                items.distinctBy { it.id }.size == items.size &&
-                all.all { entry -> ID.matches(entry.id) && if (entry.isSubmenu) isName(entry.name) else entry.name.isEmpty() && entry.items.isEmpty() } &&
-                entries.flatMap { it.items }.all { it.fitsInSubmenu }
+    /**
+     * Without the lines a menu can't have: one whose id is none, an item that is here already, and what is over [MAX_ENTRIES]. A submenu's name is cut to
+     * its length, one without a name or inside another leaves its items in its place, and other lines have neither a name nor items.
+     */
+    internal fun cleaned(): PressMenu {
+        val seen = mutableSetOf<String>()
+        var count = 0
+        fun clean(entries: List<MenuEntry>, inSubmenu: Boolean): List<MenuEntry> = entries.flatMap { entry ->
+            val name = entry.name.filterNot(Char::isISOControl).take(MenuEntry.MAX_NAME)
+            when {
+                entry.isSubmenu && (inSubmenu || name.isBlank()) -> clean(entry.items, inSubmenu)
+                count == MAX_ENTRIES || !ID.matches(entry.id) || inSubmenu && !entry.fitsInSubmenu -> emptyList()
+                !entry.isSubmenu && !entry.isSeparator && !seen.add(entry.id) -> emptyList()
+                else -> {
+                    count++
+                    listOf(if (entry.isSubmenu) entry.copy(name = name, items = clean(entry.items, inSubmenu = true)) else MenuEntry(entry.id))
+                }
+            }
         }
+        return PressMenu(clean(entries, inSubmenu = false))
+    }
 
     companion object {
         /** More than a menu has room for, and little enough to store. */

@@ -70,7 +70,7 @@ data class ProfileForm(
             adBlocking = pick { it.adBlocking },
             hideAppBanners = pick { it.hideAppBanners },
             hiddenElements = pick { it.hiddenElements },
-            menu = pick { it.menu },
+            menu = menu.withChanges(from.menu, to.menu),
             allowMicrophone = pick { it.allowMicrophone },
             allowCamera = pick { it.allowCamera },
             allowNotifications = pick { it.allowNotifications },
