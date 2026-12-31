@@ -119,7 +119,7 @@ class MenuPagesTest {
         rename()
         answer(MenuLayout())
         assertEquals(null, field)
-        assertTrue(shows(activity.getString(R.string.site_menu_layout)))
+        assertTrue(shows(activity.getString(R.string.site_menu_press_empty)))
         assertEquals(MenuLayout(), layout)
     }
 
@@ -128,7 +128,7 @@ class MenuPagesTest {
         select("Tools")
         assertTrue(shows(activity.getString(MenuAction.PRINT.label)))
         answer(arranged(MenuEntry.submenu("Other", listOf(MenuEntry(MenuAction.RELOAD)))))
-        assertTrue("back to the menu", shows("Other") && shows(activity.getString(R.string.site_menu_layout)))
+        assertTrue("back to the menu", shows("Other") && shows(activity.getString(R.string.site_menu_press_empty)))
     }
 
     /** The new form covers the question, so it is asked again over it. */

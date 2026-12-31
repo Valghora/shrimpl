@@ -67,11 +67,12 @@ internal class MenuPages(private val context: Context, private val read: () -> M
         }
         refresh()
         val options = LinearLayout(context).apply {
+            updatePadding(bottom = dp(context, OPTIONS_TO_LINES_DP))
             buttons.forEachIndexed { index, button ->
                 addView(button, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (index > 0) marginStart = dp(context, OPTION_GAP_DP) })
             }
         }
-        return OptionRows.Group(column(options, groupTitle(context, R.string.site_menu_layout), rows), refresh)
+        return OptionRows.Group(column(options, rows), refresh)
     }
 
     /** What the submenu at [submenu] of the menu of [press] has. */
@@ -284,6 +285,7 @@ internal class MenuPages(private val context: Context, private val read: () -> M
         /** Option buttons and the space between them. */
         const val OPTION_HEIGHT_DP = 48
         const val OPTION_GAP_DP = 8
+        const val OPTIONS_TO_LINES_DP = 16
 
         const val SETTING_HEIGHT_DP = 72
 

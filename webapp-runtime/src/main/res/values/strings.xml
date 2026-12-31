@@ -61,7 +61,6 @@
     <string name="site_menu_press_image">Image</string>
     <!-- A press on neither a link nor an image. -->
     <string name="site_menu_press_empty">Empty</string>
-    <string name="site_menu_layout">Layout</string>
     <string name="site_menu_submenu">Submenu</string>
     <string name="site_menu_separator">Separator</string>
     <plurals name="site_menu_submenu_items">

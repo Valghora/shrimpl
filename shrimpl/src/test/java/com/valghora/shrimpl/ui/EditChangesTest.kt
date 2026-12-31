@@ -310,7 +310,7 @@ class EditChangesTest {
         openSquoosh()
         val categories = listOf(
             R.string.section_general to R.string.field_name, R.string.section_page to R.string.field_user_agent,
-            R.string.section_blocking to R.string.field_ad_blocking, R.string.section_menu to MenuText.site_menu_layout,
+            R.string.section_blocking to R.string.field_ad_blocking, R.string.section_menu to MenuText.site_menu_press_empty,
             R.string.section_permissions to R.string.field_camera, R.string.section_power to R.string.field_stay_connected,
             R.string.section_window to R.string.field_multi_window,
         )

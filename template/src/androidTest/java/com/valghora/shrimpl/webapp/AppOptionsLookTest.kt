@@ -421,7 +421,7 @@ class AppOptionsLookTest {
 
     private fun openMenuPage() {
         click(row(R.string.site_menu))
-        awaitText(R.string.site_menu_layout)
+        awaitText(R.string.site_menu_press_empty)
         instrumentation.waitForIdleSync()
         awaitStill()
     }
@@ -477,7 +477,7 @@ class AppOptionsLookTest {
         select(R.string.site_shortcut_print)
         awaitIds(MenuPress.EMPTY, "navigation", "share-page", "hide-element", "print", "settings")
         device.pressBack()
-        awaitText(R.string.site_menu_layout)
+        awaitText(R.string.site_menu_press_empty)
         select(R.string.site_menu_press_link)
         select(R.string.site_action_reset)
         awaitIds(MenuPress.LINK, "copy-link", "open-link", "separator", "hide-element", "settings")
@@ -510,7 +510,7 @@ class AppOptionsLookTest {
         awaitText(R.string.site_menu_submenu_empty)
         awaitIds(MenuPress.LINK, "copy-link", "open-link", "separator", "hide-element", "submenu", "settings")
         device.pressBack()
-        awaitText(R.string.site_menu_layout)
+        awaitText(R.string.site_menu_press_empty)
         awaitStill()
 
         // Half a row down it is over the middle of the submenu under it.

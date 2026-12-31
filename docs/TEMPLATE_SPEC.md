@@ -419,7 +419,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     only in "Image".
   - As they come: Link has Copy link, Open in browser, a separator, Hide element, Settings; Image has Save image before these; Empty has
     Navigation, Share page, Hide element, Settings. An item that a later version brings is only under Add.
-  - Under "Layout" are the menu's lines in order, each with a handle, its icon, its name and an X that takes it out. A separator shows as a line. A submenu says
+  - Under the buttons are the menu's lines in order, each with a handle, its icon, its name and an X that takes it out. A separator shows as a line. A submenu says
     how many items it has. Settings can be moved but never taken out or put in a submenu, and says "Always on" in the place of the X, so that App options can always be reached.
   - The handle drags its line to any place. The line lifts, a dashed outline shows the place it would take, and
     the others slide out of its way. Held over the middle of a submenu it goes into it, which the submenu's highlight says. Near the top or bottom of what scrolls the

@@ -609,7 +609,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
       (R1.7), and Done. With nothing hidden it says how to hide something in the app, or that
       Hide element isn't in any of the app's menus and where to put it back (T5.13). Elements are
       hidden only in the app; the page shows them again, and like any change, that waits for Save.
-    - **Menu:** the app's context menus, arranged as on the Menu page in the app (T5.13): the buttons Link, Image and Empty, "Layout" with the lines of the
+    - **Menu:** the app's context menus, arranged as on the Menu page in the app (T5.13): the buttons Link, Image and Empty, the lines of the
       menu they pick, and Reset and Add under it. What are pages in the app are dialogs here: a submenu with "Rename submenu", Add, and "Menu settings", which the gear at the end of
       the page's title opens, or at the end of the category's title in search results. As with any setting a change waits for Save (R2.3), and an installed app takes it without a rebuild (R11.10).
       With a plugin that doesn't follow the setting it is one greyed item, "Context menu", with the reason.

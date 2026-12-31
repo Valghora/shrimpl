@@ -84,8 +84,7 @@ internal fun MenuArrangement(layout: MenuLayout, onChange: (MenuLayout) -> Unit,
         submenu = NONE
     }
     Column(modifier.fillMaxWidth()) {
-        OptionButtons(MenuPress.entries, press, { stringResource(it.label) }, Modifier.padding(top = 8.dp)) { press = it }
-        GroupTitle(R.string.site_menu_layout)
+        OptionButtons(MenuPress.entries, press, { stringResource(it.label) }, Modifier.padding(top = 8.dp, bottom = 16.dp)) { press = it }
         MenuLines(menu, layout.icons, MaterialTheme.colorScheme.surfaceContainer, change, onOpen = {
             submenu = it
             submenuName = menu.entries[it].name
