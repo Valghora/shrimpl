@@ -11,12 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -103,11 +100,10 @@ internal class MenuPages(val arranging: MenuArranging, val onSettings: () -> Uni
 
 /**
  * The context menus of a web app, to arrange (docs/SHRIMPL_SPEC.md R3.3, docs/TEMPLATE_SPEC.md T5.13): one for each kind of press, with the buttons
- * that pick it over its lines. [onChange] gets each new layout. Reset and Add are the page's own; with [withButtons], as among what a search found,
- * they are under the lines.
+ * that pick it over its lines. [onChange] gets each new layout.
  */
 @Composable
-internal fun MenuArrangement(layout: MenuLayout, onChange: (MenuLayout) -> Unit, pages: MenuPages, withButtons: Boolean) {
+internal fun MenuArrangement(layout: MenuLayout, onChange: (MenuLayout) -> Unit, pages: MenuPages) {
     val arranging = pages.arranging
     val press = arranging.press
     val menu = layout[press]
@@ -117,15 +113,6 @@ internal fun MenuArrangement(layout: MenuLayout, onChange: (MenuLayout) -> Unit,
             arranging.open(it, menu.entries[it].name)
             pages.onSubmenu()
         })
-        if (withButtons) {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                TextButton({ onChange(layout.with(press, null)) }, enabled = !layout.isAsItComes(press)) { Text(stringResource(R.string.site_action_reset)) }
-                FilledTonalButton(pages.onAdd, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
-                    Icon(Symbols.Add, contentDescription = null, Modifier.padding(end = ButtonDefaults.IconSpacing).size(ButtonDefaults.IconSize))
-                    Text(stringResource(R.string.site_menu_add))
-                }
-            }
-        }
     }
 }
 

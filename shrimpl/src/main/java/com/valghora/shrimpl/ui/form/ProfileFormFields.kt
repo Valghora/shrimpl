@@ -2,7 +2,6 @@ package com.valghora.shrimpl.ui.form
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -55,7 +53,6 @@ import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.NoticeCard
 import com.valghora.shrimpl.ui.common.rememberNoticePresence
 import com.valghora.shrimpl.ui.common.NoticeSetSaver
-import com.valghora.shrimpl.ui.common.SectionTitle
 import com.valghora.shrimpl.ui.common.SettingDialog
 import com.valghora.shrimpl.ui.common.SettingsGroup
 import com.valghora.shrimpl.ui.common.SettingsItem
@@ -166,16 +163,7 @@ internal fun CategorySettings(group: AppOptionGroup, settings: AppSettings, titl
         title != null -> SettingsSection(stringResource(title), group.icon, content = rows)
         else -> SettingsGroup(Modifier.padding(top = 8.dp), content = rows)
     }
-    if (arranges && menuPages != null) {
-        if (title != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { SectionTitle(stringResource(title), group.icon) }
-                MenuSettingsButton(menuPages.onSettings)
-            }
-        }
-        // Under a title it is among what a search found, where the page has no buttons for it.
-        MenuArrangement(settings.draft.form.menu, settings.updateMenus, menuPages, withButtons = title != null)
-    }
+    if (arranges && menuPages != null) MenuArrangement(settings.draft.form.menu, settings.updateMenus, menuPages)
     if (AppOption.ICON in options) {
         IconSection(settings.draft, settings.onChange, settings.loadImage, settings.storedVersion, settings.result::errorFor, settings.hints)
     }

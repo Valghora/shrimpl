@@ -93,11 +93,11 @@ internal data object CategoriesKey : NavKey
 @Serializable
 internal data class CategoryKey(val group: AppOptionGroup) : NavKey
 
-/** What counts for all of the app's menus, over Menu or a search. */
+/** What counts for all of the app's menus, over Menu. */
 @Serializable
 internal data object MenuSettingsKey : NavKey
 
-/** The open submenu of one of the app's menus, over Menu or a search. */
+/** The open submenu of one of the app's menus, over Menu. */
 @Serializable
 internal data object SubmenuKey : NavKey
 
@@ -203,7 +203,7 @@ fun EditScreen(
     val arranging = rememberSaveable(appId, saver = MenuArranging.Saver) { MenuArranging() }
     val menuPages = remember(pages, arranging) {
         // A page that is sliding away can still be selected on, as with a double click.
-        val add = { page: NavKey -> if (pages.last() is CategoryKey || pages.last() == CategoriesKey) pages.add(page) }
+        val add = { page: NavKey -> if (pages.last() is CategoryKey) pages.add(page) }
         MenuPages(arranging, { add(MenuSettingsKey) }, { add(SubmenuKey) }, { add(MenuAddKey(inSubmenu = false)) })
     }
     val settings by rememberUpdatedState(
@@ -300,7 +300,6 @@ fun EditScreen(
                         messages = model.messages,
                         toSearch = toSearch,
                         onAtSearch = { toSearch = false },
-                        menuPages = menuPages,
                         onOpen = open,
                         onBack = currentOnBack,
                         onClose = currentOnClose,

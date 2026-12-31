@@ -794,13 +794,16 @@ class EditChangesTest {
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_press_empty)) }
     }
 
-    /** R2.3, T5.13: a new submenu that is discarded takes its page with it, and what a search found of the menus leads to their pages too. */
+    /** R2.3, T5.13: a new submenu that is discarded takes its page with it, and a search leads to the menus' page. */
     @Test
-    fun aDiscardedSubmenusPageClosesAndSearchLeadsToAdd() {
+    fun aDiscardedSubmenusPageClosesAndSearchLeadsToMenu() {
         openSquoosh()
         compose.onNode(hasSetTextAction()).performTextInput(string(R.string.section_menu))
+        compose.waitUntil(LOAD_TIMEOUT_MS) { !exists(string(R.string.section_general)) }
+        assertFalse("the menus are among what was found", exists(string(MenuText.site_menu_press_empty)))
+        compose.onNode(button(R.string.section_menu) and !hasSetTextAction()).performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_press_empty)) }
-        compose.onNode(button(MenuText.site_menu_add)).performScrollTo().performClick()
+        select(MenuText.site_menu_add)
         select(MenuText.site_menu_submenu)
         compose.onNode(hasSetTextAction()).performTextInput("Tools")
         select(R.string.action_ok)

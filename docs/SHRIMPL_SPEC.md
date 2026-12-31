@@ -612,7 +612,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     - **Menu:** the app's context menus, arranged as on the Menu page in the app (T5.13): the buttons Link, Image and Empty, the lines of the
       menu they pick. A submenu, Add and "Menu settings" are pages under it, as in the app. Reset is an icon in the page's top bar, before the gear that opens "Menu settings".
       Add floats at the bottom end of the menu's page and of a submenu's, between Discard and Save once something is changed (R2.3).
-      In search results the gear is at the end of the category's title, and Reset and Add are under the lines. As with any setting a change waits for Save (R2.3), and an installed app takes it without a rebuild (R11.10).
+      In search results Menu is one item that opens its page. As with any setting a change waits for Save (R2.3), and an installed app takes it without a rebuild (R11.10).
       With a plugin that doesn't follow the setting it is one greyed item, "Context menu", with the reason.
       The configuration page leaves the category out.
     - **Permissions:** Microphone ("Lets the site ask to use the microphone"), Camera, Notifications and

@@ -94,7 +94,6 @@ internal fun CategoriesPage(
     messages: MessageState,
     toSearch: Boolean,
     onAtSearch: () -> Unit,
-    menuPages: MenuPages,
     onOpen: (AppOptionGroup) -> Unit,
     onBack: (() -> Unit)?,
     onClose: () -> Unit,
@@ -134,7 +133,16 @@ internal fun CategoriesPage(
         if (searching) {
             val context = LocalContext.current
             val found = findSettings(context, query, settings.opensAs::shows)
-            found.forEach { (group, options) -> key(group) { CategorySettings(group, settings, group.title, options, menuPages) } }
+            found.forEach { (group, options) ->
+                key(group) {
+                    // The menus are arranged on their own page only, whose bar and buttons are theirs.
+                    if (group == AppOptionGroup.MENU && settings.arrangesMenus) {
+                        SettingsGroup(Modifier.padding(top = 16.dp)) { NavigationItem(stringResource(group.title), { onOpen(group) }, icon = group.icon) }
+                    } else {
+                        CategorySettings(group, settings, group.title, options)
+                    }
+                }
+            }
             if (found.isEmpty()) Line(R.string.settings_search_empty, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         } else {
             SettingsGroup(Modifier.padding(top = 16.dp)) {
