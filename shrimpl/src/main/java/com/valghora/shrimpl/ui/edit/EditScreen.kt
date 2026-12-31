@@ -385,11 +385,11 @@ fun EditScreen(
         // R17.10: the user has to uninstall it first.
         val missing = away?.name?.takeIf { toWindow && installed != false }
         ConfirmDialog(
-            title = stringResource(if (toWindow) R.string.change_to_web_title else R.string.change_to_native_title, current.profile.name),
+            title = stringResource(if (toWindow) R.string.convert_to_web_title else R.string.convert_to_native_title, current.profile.name),
             text = if (toWindow) changeToWebText(model.lost(), asks = installed != false, missing) else listOfNotNull(
-                stringResource(R.string.change_to_native_text), builder?.let { lostWithText(it, model.lost()) },
+                stringResource(R.string.convert_to_native_text), builder?.let { lostWithText(it, model.lost()) },
             ).joinToString("\n\n"),
-            action = stringResource(if (missing != null) R.string.action_open_settings else R.string.action_change),
+            action = stringResource(if (missing != null) R.string.action_open_settings else R.string.action_convert),
             onConfirm = {
                 confirmChange = false
                 if (missing != null) context.showAppInfo(current.packageName) else if (toWindow) model.changeToWindow() else if (!model.save()) model.messages.show(AppMessage.fixFirst())
@@ -465,9 +465,9 @@ private fun awayNote(away: Away, instead: BuildingBackend?) = if (instead != nul
 @Composable
 private fun changeToWebText(lost: List<AppOption>, asks: Boolean, missing: String?): String {
     return listOfNotNull(
-        stringResource(R.string.change_to_web_text),
-        if (lost.isEmpty()) null else stringResource(R.string.change_to_web_lost, listed(lost)),
-        if (missing != null) stringResource(R.string.change_to_web_missing, missing) else if (asks) stringResource(R.string.change_to_web_asks) else null,
+        stringResource(R.string.convert_to_web_text),
+        if (lost.isEmpty()) null else stringResource(R.string.convert_to_web_lost, listed(lost)),
+        if (missing != null) stringResource(R.string.convert_to_web_missing, missing) else if (asks) stringResource(R.string.convert_to_web_asks) else null,
     ).joinToString("\n\n")
 }
 

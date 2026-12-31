@@ -32,10 +32,10 @@ internal data class RowOf(val plugin: String, val key: String)
  * R17.6); [messages] says what came of a change.
  */
 class PluginPageViewModel(internal val plugin: String, private val rows: PluginRows, private val name: () -> String, private val messages: MessageState) : ViewModel() {
-    private val _list = MutableStateFlow<List<PluginSetting>>(emptyList())
+    private val _list = MutableStateFlow<List<PluginSetting>?>(null)
 
-    /** Its rows, none before it has told them. */
-    val list: StateFlow<List<PluginSetting>> = _list.asStateFlow()
+    /** Its rows, null before it has told them. */
+    val list: StateFlow<List<PluginSetting>?> = _list.asStateFlow()
 
     private val _silent = MutableStateFlow(false)
 
@@ -101,7 +101,7 @@ class PluginPageViewModel(internal val plugin: String, private val rows: PluginR
             is SettingKind.Choice -> now.copy(value = value)
             else -> now
         }
-        _list.value = _list.value.map { if (it.key == setting.key) it.copy(kind = kind) else it }
+        _list.value = _list.value?.map { if (it.key == setting.key) it.copy(kind = kind) else it }
         change(setting.key) { rows.set(setting.key, value) }
     }
 

@@ -73,9 +73,9 @@ class OpensAsTest {
             web.performClick()
             web.assertIsSelected()
             select(R.string.action_save)
-            assertTrue(shown(string(R.string.change_to_web_title, "Squoosh")))
+            assertTrue(shown(string(R.string.convert_to_web_title, "Squoosh")))
             assertEquals(BackendRef.APK_BUILDER, container.store.get("squoosh")?.backend)
-            select(R.string.action_change)
+            select(R.string.action_convert)
             compose.waitUntil(LOAD_TIMEOUT_MS) {
                 // The model goes on on the main thread, which only looking at the page lets run.
                 compose.waitForIdle()
@@ -105,7 +105,7 @@ class OpensAsTest {
         edit(TestApps.squoosh) {
             web.performClick()
             select(R.string.action_save)
-            select(R.string.action_change)
+            select(R.string.action_convert)
             compose.waitUntil(LOAD_TIMEOUT_MS) { shown(string(R.string.web_apps_unsupported)) }
             assertEquals(TestApps.squoosh, container.store.get("squoosh"))
         }

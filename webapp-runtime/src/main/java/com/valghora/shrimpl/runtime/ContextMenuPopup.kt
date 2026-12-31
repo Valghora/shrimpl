@@ -500,7 +500,7 @@ object ContextMenuPopup {
             init {
                 isFocusable = false
                 isVerticalScrollBarEnabled = false
-                updatePadding(top = dp(context, EDGE_DP), bottom = dp(context, EDGE_DP))
+                updatePadding(top = dp(context, END_DP), bottom = dp(context, END_DP))
                 clipToPadding = false
                 outlineProvider = object : ViewOutlineProvider() {
                     override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, corner)
@@ -712,7 +712,10 @@ object ContextMenuPopup {
             /** Item height: Material's 48 dp touch target (accessibility skill), for fingers as well as pointers. */
             const val ITEM_HEIGHT_DP = 48
 
-            /** Over the first and under the last line, around a separator, and beside a widget's targets. */
+            /** Over the first and under the last line. */
+            const val END_DP = 8
+
+            /** Around a separator, and beside a widget's targets. */
             const val EDGE_DP = 4
 
             /** From the menu's sides to an item's icon, or its name without one. An icon is then as far from the highlight's end as from its top and bottom. */

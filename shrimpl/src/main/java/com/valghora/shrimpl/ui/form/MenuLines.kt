@@ -69,6 +69,7 @@ import com.valghora.shrimpl.runtime.icon
 import com.valghora.shrimpl.runtime.label
 import com.valghora.shrimpl.ui.common.AppMenu
 import com.valghora.shrimpl.ui.common.AppMenuItem
+import com.valghora.shrimpl.ui.common.LIST_GAP
 import com.valghora.shrimpl.ui.common.LocalPageScroll
 import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.Tone
@@ -131,7 +132,7 @@ internal fun MenuLines(menu: PressMenu, icons: Boolean, container: Color, onChan
         },
         modifier = Modifier.fillMaxWidth().onPlaced { board.coordinates = it },
     ) { measurables, constraints ->
-        board.gap = LINE_GAP.roundToPx()
+        board.gap = LIST_GAP.roundToPx()
         val (outlines, lines) = measurables.partition { it.layoutId == OUTLINE }
         val placed = lines.map { it.layoutId as MenuSlot to it.measure(constraints.copy(minHeight = 0)) }
         placed.forEach { (slot, placeable) -> board.heights[slot] = placeable.height }
@@ -155,9 +156,6 @@ internal fun MenuLines(menu: PressMenu, icons: Boolean, container: Color, onChan
 }
 
 private const val OUTLINE = "outline"
-
-/** Between the lines, which are each a shape of their own, unlike the items of a group. */
-private val LINE_GAP = 4.dp
 
 /** Where the lines of [MenuLines] are, and the one being dragged. */
 private class Board {

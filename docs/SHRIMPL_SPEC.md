@@ -285,7 +285,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     button, which opens the app's menu.
   - Build numbers are never shown.
   - A tap does what the app's state says (R2.2).
-  - Right-click or long-press opens the same menu as the ⋮ button. A long-press vibrates as it opens,
+  - Right-click or long-press opens the same menu as the ⋮ button, and isn't a tap as well. A long-press vibrates as it opens,
     on rows and tiles alike, unless Haptic feedback is off (R2.5).
 - R2.2 The list and app states.
   - The list comes from Shrimpl's records (R11) joined with the installed state, re-read on resume,
@@ -357,18 +357,18 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   - For an app in a window of Shrimpl's (R16) it offers Open, Add shortcut and Remove, as in R2.2.
   - General starts with the cards of R3.3 that pick how the app opens. Once another is saved, Save asks first, and an app opens
     one way at a time:
-    - An installed app: "Change <name> to a web app?", "You'll need to sign in again, because the native app's data will be
+    - An installed app: "Convert <name> to a web app?", "You'll need to sign in again, because the native app's data will be
       deleted. Its name, icon and settings stay."; with settings in use that a window can't have (R16.5), "These settings won't
       work in a web app: Camera, Microphone and Stay connected."; and "Android will ask you to uninstall the native app.", a
-      paragraph each, then Cancel or Change.
+      paragraph each, then Cancel or Convert.
       Android then asks to uninstall it. Once it is gone, its record is that of a window, and Android asks about a shortcut
       (R16.8). What it becomes is saved before Android asks: when Shrimpl ends meanwhile, or can't save the app after, it becomes a web app
       as soon as Shrimpl runs and finds it uninstalled, with no question about a shortcut. An app that is still installed an hour later was kept, and one that the
       user has edited, built, restored or uninstalled in Shrimpl since is what that made it. Turned down or failed,
       it stays installed, and the page is back at that card. One that isn't installed
       has nothing to uninstall.
-    - An app in a window: "Change <name> to a native app?", "You'll need to sign in again, because the web app's data will be
-      deleted once the native app is installed. Its window closes then. Its name, icon and settings stay.", then Cancel or Change, which builds and
+    - An app in a window: "Convert <name> to a native app?", "You'll need to sign in again, because the web app's data will be
+      deleted once the native app is installed.", then Cancel or Convert, which builds and
       installs it. The window goes with its data only once that has worked, and its shortcut then says
       "<name> is a native app now. Open it from your apps."; until then it stays as it was.
   - Saving the settings of an app in a window builds nothing: the window takes them when it next comes to the front.
@@ -557,8 +557,8 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     (docs/WINDOW_SIZES.md). A window size has two fields, width and height, side by side.
   - The domains dialog says what the domains are for, then has a field that adds one, with a round
     tonal add button beside it as on Create (R3.1), off while the field is blank; the keyboard's
-    Done adds too, and Okay adds what is still in the field. Under it the domains are a group of
-    items (Item corners, 3 dp apart, 56 dp tall as the field is), each with an X that removes it and
+    Done adds too, and Okay adds what is still in the field. Under it are the domains, each a row
+    of its own (Item corners all around, 4 dp apart, 56 dp tall as the field is), with an X that removes it and
     names it to a screen reader. Keyboard focus moves to the field after adding, and to a
     neighboring X after removing.
   - The color dialog has three tabs, buttons of one size and shape side by side, 8 dp apart (one choice,
@@ -628,12 +628,12 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
       default), default and minimum window size.
   - Site keyboard shortcuts (`appShortcuts`) are not editable in the form; a profile keeps any it has.
   - Values discovered with low or medium confidence say where they came from (a permission only when
-    discovery turned it on); discovery's notes appear as Info or Caution notices, and the status code or
+    discovery turned it on); discovery's notes appear as Info or Caution notices at the top, over Variant, and the status code or
     words of a site that refuses web apps go to the log.
   - Every field is validated as the user types, by the core validator (R4.2).
   - Notices (here and on home, R11.7) have Notice corners (R1.5):
     - Every notice has a Dismiss button (never an X) and is also dismissed by swiping it left or
-      right; it fades on the way (`SwipeAway`). Only what asks for a decision, such as a dialog, can't be
+      right, with a finger, a mouse or two fingers on a trackpad; it fades on the way (`SwipeAway`). Only what asks for a decision, such as a dialog, can't be
       swiped away.
     - A notice that goes shrinks and fades away, its spacing with it, so what follows slides up into
       its place. So does one that no longer holds, such as the notice of apps signed with another key
@@ -1649,6 +1649,7 @@ A plugin is an app of its own that does something for Shrimpl, such as making an
   - A plugin's own page opens only when that plugin named it. Android doesn't tell whether the activity is its own.
   - The plugin fails with the name of a row that is wrong, so its author meets that first. Where Shrimpl can't read a row, it leaves out only that one.
   - The plugin's process is kept while the user answers a question of its own.
+  - The page shows its other sections, such as About, together with the plugin's. After half a second they show without it, under a spinner in the place of the settings.
 - R17.7 Shrimpl calls no plugin before the user has allowed it. What is allowed is the plugin with the certificate it had then, for the abilities it
   asked for then. One that had no time to answer before Shrimpl's process ended is asked again at the next start.
   - Another app under its name isn't the plugin, and isn't called: Shrimpl looks before and after it connects. One that wants to do more isn't used either, until the user allows that too.

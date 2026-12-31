@@ -383,7 +383,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T5.11 Hidden elements: what Hide element hid, oldest first, in a sheet or dialog of its own that takes the place of App
   options (T5.8, with its size there), titled "Hidden", with a back
   arrow. That and Back go back to App options; closing it goes to the page.
-  - Each row is an item as on Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3), with the element's label, on at most two lines, and an X, a 48 dp icon
+  - Each row is as those of the domains on Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3): an item's corners all around, 4 dp from the next, with the element's label, on at most two lines, and an X, a 48 dp icon
     button with the tooltip "Show again", which shows the element again and which screen readers
     hear as "Show again:" and the label. Changes apply to the page showing at once, without a
     reload. With a keyboard, focus moves to the next row's X.

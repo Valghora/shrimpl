@@ -77,6 +77,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -778,7 +779,8 @@ private fun Modifier.appGestures(
 ): Modifier = pointerInput(key) {
     awaitPointerEventScope {
         while (true) {
-            val event = awaitPointerEvent()
+            // Before what follows sees the press, as that would take it for a tap.
+            val event = awaitPointerEvent(PointerEventPass.Initial)
             if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
                 event.changes.firstOrNull()?.let { change ->
                     showMenu(change.position)

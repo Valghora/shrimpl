@@ -289,19 +289,26 @@ A dialog's question: the title asks it with the thing's name, however long, and 
 what isn't, a checkbox may offer one choice (the row 48 tall and 8 under the text, 12 between box and words, the whole row selects it), then
 Cancel and the verb. The verb is a plain text button, not red.
 
-## Lists the user puts in order
+## Lists the user changes
+
+**A list the user adds to, takes from or puts in order isn't a group:** every row has an item's 20 on all its corners, whatever its place, and stands
+4 from the next. A row then keeps its shape as others come, go and move. This holds in a dialog as on a page. What only shows things, or offers them to pick, stays a group
+(`size-shape-type.md`, "Shape"). **Fixed.**
+
+**An X at a row's end takes it out,** at once, with a tooltip and a spoken name that say what it does to which row. The focus goes to the next
+row's X. **Default.**
+
+### Lists the user puts in order
 
 All rows here are **Derived**, from the first such list.
 
 - **A handle at the row's start** (six dots, 24, `onSurfaceVariant`, a target of 48) drags the row. The rest of the row scrolls, so nothing is
   moved by accident.
-- **Every row has an item's 20 on all its corners** and stands 4 from the next, unlike the items of a group: a row keeps its shape wherever it goes. (The
-  owner's.)
 - **While it is dragged** the row is `surfaceContainerHighest` and lifted by 4; a dashed outline of 1 in
   `outline` shows the place it would take, and the others slide out of its way with the usual spring (200 ms in Android Views). Near an edge the page scrolls along.
 - **Selecting the handle opens a menu** with Move up and Move down, each only where the row can go, then "Move to" and each submenu's name. A drag is never the
   only way. A screen reader hears the row's place ("2 of 5").
-- **An X takes a row out.** What has to stay has a lock in the X's place, in `onSurfaceVariant`, with a tooltip and a spoken name that say so. (The owner's.)
+- **What has to stay** has a lock in the X's place, in `onSurfaceVariant`, with a tooltip and a spoken name that say so. (The owner's.)
 - **Add** (a plus icon) is the page's main button. It opens a page with everything the list can have, under headers: a plus adds it, and a
   check shows that it is there. (The owner's.)
 - **Reset** is a text button beside the main button, off while nothing is changed. It doesn't ask. On a page that also has Discard and Save it is

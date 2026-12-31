@@ -82,6 +82,9 @@ import com.valghora.shrimpl.ui.theme.AppShapes
 /** The gap between items in a group. */
 internal val ITEM_GAP = 3.dp
 
+/** Between the rows of a list the user adds to, takes from or puts in order, which aren't a group: each has [AppShapes.Item] on all its corners. */
+internal val LIST_GAP = 4.dp
+
 /** The gap between options to pick one of, which stand apart (docs/DESIGN.md, "Where the user picks one of a few"). */
 internal val OPTION_GAP = 8.dp
 

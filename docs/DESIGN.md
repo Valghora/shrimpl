@@ -67,7 +67,7 @@ Under 480 tall all of them are sheets.
 |---|---|---|---|---|
 | Uninstall | asks, with "Keep in app list" | Cancel, Uninstall | R2.2 | `UninstallDialog` in `UninstallDialog.kt` |
 | Remove a web app in a window of Shrimpl's | asks | Cancel, Remove | R2.2 | `ConfirmDialog` in `UninstallDialog.kt` |
-| Save after another way to open was picked | asks | Cancel, Change | R2.3 | `ConfirmDialog` in `UninstallDialog.kt` |
+| Save after another way to open was picked | asks | Cancel, Convert | R2.3 | `ConfirmDialog` in `UninstallDialog.kt` |
 | Build with something else, where the app's plugin was uninstalled | asks | Cancel, Change | R17.10 | `ConfirmDialog` in `UninstallDialog.kt` |
 | Allow updates from GitHub? | asks for one of two answers, over any screen | Cancel, apart at the start, then Disallow, Allow | R14.9 | `UpdateQuestion` in `UpdateQuestion.kt`, `AnswerButtons` |
 | Rebuild after changes | asks | Cancel, Rebuild | R2.3 | `EditScreen` in `EditScreen.kt` |
@@ -239,6 +239,7 @@ lags behind the window (Derived).
 All other text follows the skill's `references/wording.md`.
 
 - **"App"** on screen is an app Shrimpl builds (R1.6).
+- **"Convert"** is what makes a native app a web app, or the other way around. "Change" is for a value. Set by the owner.
 - **"Quick Settings"** is a web app's own sheet, with both words capitalized: it is a name, as My Apps is. The item that opens it in the context menus is "Settings". "All settings" there and "Settings" in
   Shrimpl are other places. Set by the owner.
 - **"Plugin", never "addon":** an app of its own that does something for Shrimpl, or the APK Builder in it. "Addon" is Stremio's word for its own
@@ -392,8 +393,9 @@ Shrimpl's own values:
 | Shrimpl only | Value | In the code |
 |---|---|---|
 | The line that stands for a separator, where the menu is arranged | 120 | `SEPARATOR_WIDTH` in `MenuLines.kt`; `SEPARATOR_DP` in `MenuRows.kt` |
-| Between the lines there: the owner's | 4 | `LINE_GAP` in `MenuLines.kt`; `GAP_DP` in `MenuRows.kt` |
+| Between the rows of a list the user changes (domains, hidden elements, a menu's lines): the owner's | 4 | `LIST_GAP` in `SettingsItems.kt`; `LIST_GAP_DP` in `OptionRows.kt` |
 | An app's context menu: the corners of an item's highlight, a pill | 24 | `ITEM_CORNER_DP` in `ContextMenuPopup.kt` |
+| Over the first item's highlight there, and under the last one's | 8 | `END_DP` in `ContextMenuPopup.kt` |
 | Beside an item's highlight there | 6 | `ITEM_INSET_DP` in `ContextMenuPopup.kt` |
 | From the menu's sides to an item's icon there, or its name without one: the owner's, so an icon has 12 to the highlight on three sides | 18 | `SIDE_DP` in `ContextMenuPopup.kt` |
 | Between an item's icon and its name there | 12 | `ICON_GAP_DP` in `ContextMenuPopup.kt` |

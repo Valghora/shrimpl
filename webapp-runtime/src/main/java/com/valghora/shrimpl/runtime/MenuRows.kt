@@ -215,7 +215,7 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
         }
         order.forEachIndexed { index, row ->
             row.takeShape()
-            (row.layoutParams as MarginLayoutParams).topMargin = if (index > 0) dp(context, GAP_DP) else 0
+            (row.layoutParams as MarginLayoutParams).topMargin = if (index > 0) dp(context, OptionRows.LIST_GAP_DP) else 0
         }
         order.forEachIndexed { index, row -> row.tellPlace(index, order.size) }
         drag?.row?.lift()
@@ -453,12 +453,7 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
             if (!isInTouchMode) (if (isAttachedToWindow) handle else this@MenuRows).requestFocus()
         }
 
-        /** As round at its top as at its end, wherever it is, so that it stays as it is while lines move. */
-        fun takeShape() {
-            background = OptionRows.itemShape(context, first = true, last = true)
-            // The ripple stays inside.
-            clipToOutline = true
-        }
+        fun takeShape() = OptionRows.shapeRow(this)
 
         /** Raises the row over the others while it is dragged. */
         fun lift() {
@@ -483,9 +478,6 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
     private companion object {
         /** The line of a separator's row, about as long as in the menu itself. */
         const val SEPARATOR_DP = 120
-
-        /** Between the lines, which are each a shape of their own, unlike the items of a group. */
-        const val GAP_DP = 4
 
         /** The place of the lock of a line that stays: the X's of the others. */
         const val LOCK_DP = 48

@@ -20,6 +20,7 @@ import androidx.annotation.ColorInt
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.children
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
@@ -28,8 +29,8 @@ import com.google.android.material.shape.ShapeAppearanceModel
 import com.valghora.shrimpl.core.adblock.HiddenElement
 
 /**
- * The list of hidden elements (docs/TEMPLATE_SPEC.md T5.11), which looks like a group of Shrimpl's edit page
- * (docs/SHRIMPL_SPEC.md R3.3): rounded items, the group's outer corners round and the inner ones small. Also the
+ * The list of hidden elements (docs/TEMPLATE_SPEC.md T5.11), and the shapes of rows as Shrimpl's edit page has them
+ * (docs/SHRIMPL_SPEC.md R3.3): the items of a group, and the rows of a list the user changes. Also the
  * texts and the colors the template's other views share. Built in code, like the rest of the template's UI (T3.1).
  */
 object OptionRows {
@@ -41,6 +42,9 @@ object OptionRows {
     private const val INNER_RADIUS_DP = 4
     private const val ITEM_GAP_DP = 3
 
+    /** Between the rows of a list the user adds to, takes from or puts in order, which are each a shape of their own. */
+    const val LIST_GAP_DP = 4
+
     /** Material's state layers (the design standard's `color.md`): how much of what is on the surface shows under a pointer, and for a press and keyboard focus. */
     private const val HOVERED_PERCENT = 8
     private const val PRESSED_PERCENT = 10
@@ -51,6 +55,13 @@ object OptionRows {
 
     /** What a sheet or dialog holds; [refresh] shows it as it is now. */
     class Group(val view: View, val refresh: () -> Unit)
+
+    /** Rounds [row], one of a list the user adds to, takes from or puts in order: the same on all its corners, so that it stays as it is wherever it goes. */
+    fun shapeRow(row: View) {
+        row.background = itemShape(row.context, first = true, last = true)
+        // Its ripple stays inside its rounded shape.
+        row.clipToOutline = true
+    }
 
     /** Rounds [items] as one group, with the gap between them. */
     fun shapeItems(items: List<View>) {
@@ -145,8 +156,13 @@ object OptionRows {
         private fun fill() {
             rows.removeAllViews()
             shown.forEach { element -> rows.addView(hiddenRow(context, element) { showAgain(it, element) }) }
-            shapeItems(rows.children.toList())
+            rows.children.forEach(::shapeRow)
+            separate()
             empty.isVisible = shown.isEmpty()
+        }
+
+        private fun separate() = rows.children.forEachIndexed { index, row ->
+            row.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = if (index > 0) dp(context, LIST_GAP_DP) else 0 }
         }
 
         private fun showAgain(row: View, element: HiddenElement) {
@@ -154,7 +170,7 @@ object OptionRows {
             val focused = row.hasFocus()
             shown = shown - element
             rows.removeView(row)
-            shapeItems(rows.children.toList())
+            separate()
             if (focused) rows.getChildAt(minOf(index, rows.childCount - 1))?.requestFocus()
             empty.isVisible = shown.isEmpty()
             showAgain(element)

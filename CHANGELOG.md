@@ -5,7 +5,7 @@
 ### New
 
 - Create web apps that open in their own window without installing an app.
-- Change an app between a native app and a web app at the top of its General settings. <!-- standard -->
+- Convert an app between a native app and a web app at the top of its General settings. <!-- standard -->
 - Reopen web apps that a crash or an update closed.
 - Arrange your apps' right-click and long-press menus, one for links, one for images and one for everything else, with Menu in the app's settings. Update your apps to get this. <!-- standard -->
 - Add submenus and separators to your apps' menus. Update your apps to get this. <!-- standard -->
@@ -61,6 +61,8 @@
 - The reminder to back up your signing key comes back if Shrimpl closed before you answered it. <!-- standard -->
 - A check for updates that loses its connection no longer stays at "Checking…". <!-- standard -->
 - Settings you change in an app are no longer lost when Android ends the app while they are open. Update your apps to get this.
+- Right-clicking an app in My Apps no longer opens it as well.
+- Swipe notices and messages away with two fingers on a trackpad.
 - Your apps keep the settings you changed when Shrimpl is uninstalled. Update your apps to get this. <!-- standard -->
 
 ## 1.7.1

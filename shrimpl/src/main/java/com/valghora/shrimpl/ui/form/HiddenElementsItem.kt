@@ -19,10 +19,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.adblock.HiddenElement
-import com.valghora.shrimpl.ui.common.ITEM_GAP
+import com.valghora.shrimpl.ui.common.LIST_GAP
 import com.valghora.shrimpl.ui.common.NavigationItem
 import com.valghora.shrimpl.ui.common.WideDialog
-import com.valghora.shrimpl.ui.common.groupShape
 
 /**
  * The edit page's Hidden elements item (docs/SHRIMPL_SPEC.md R3.3): what the app hides (T5.10), shown
@@ -83,13 +82,12 @@ private fun HiddenElementsDialog(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(ITEM_GAP)) {
+        Column(verticalArrangement = Arrangement.spacedBy(LIST_GAP)) {
             hiddenElements.forEachIndexed { index, element ->
                 key(element.selector) {
                     RemovableRow(
                         element.label,
                         stringResource(R.string.hidden_elements_show_again_named, element.label),
-                        groupShape(index, hiddenElements.size),
                         last = index == hiddenElements.lastIndex,
                         tooltip = stringResource(R.string.hidden_elements_show_again),
                         maxLines = 2,

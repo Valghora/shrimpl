@@ -151,6 +151,8 @@ verification metadata ("Dependency verification").
   (OptionsHintTest found it). `Theme.rebase()` isn't enough: `DynamicColors` applied the light overlay by its
   own ID, which a rebase applies again. The app applies its theme and then the dynamic colors anew
   (`SiteActivity.renewTheme`).
+- **Two fingers on a trackpad aren't a drag (2026-12-31).** Compose hands them on as `PanStart`, `PanMove` and `PanEnd`, which its scrolling follows and
+  its `draggable` doesn't, nor what is built on that, such as Material's `SwipeToDismissBox`. `panOffset` is how far the content goes. `SwipeAway` follows them itself.
 - **A theme over the dynamic colors (2026-12-31).** A `ContextThemeWrapper` with a whole Material theme over an activity
   covers the wallpaper's colors with Material's own purple: the context menu, opened from the WebView's context, had them.
   A context that changes one thing gets an overlay with only that (`DarkTheme.siteContext`, `WebPageThemeTest`).

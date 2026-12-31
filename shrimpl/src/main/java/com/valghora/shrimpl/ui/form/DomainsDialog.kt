@@ -28,7 +28,6 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -43,7 +42,7 @@ import com.valghora.shrimpl.ui.common.StringListSaver
 import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.TooltipIconButton
 import com.valghora.shrimpl.ui.common.WithTooltip
-import com.valghora.shrimpl.ui.common.groupShape
+import com.valghora.shrimpl.ui.common.LIST_GAP
 import com.valghora.shrimpl.ui.theme.AppShapes
 
 /** The dialog that edits an app's domains (docs/SHRIMPL_SPEC.md R3.3). A domain still in the field is added by Okay. */
@@ -64,7 +63,7 @@ private fun withDomain(domains: List<String>, typed: String): List<String> {
 
 /**
  * The domains dialog's body (R3.3): a field that adds a domain, with the round button of Create's website
- * search (R3.1), over the domains as a group of items, each with an X that removes it. Apart from the
+ * search (R3.1), over the domains, each with an X that removes it. Apart from the
  * dialog so it can be tested where a text field can take focus.
  */
 @Composable
@@ -96,13 +95,12 @@ internal fun DomainsEditor(domains: List<String>, typed: String, onDomains: (Lis
             }
         }
         if (domains.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(LIST_GAP)) {
                 domains.forEachIndexed { index, domain ->
                     key(domain) {
                         RemovableRow(
                             domain,
                             stringResource(R.string.action_remove_domain, domain),
-                            groupShape(index, domains.size),
                             last = index == domains.lastIndex,
                         ) { onDomains(domains - domain) }
                     }
@@ -121,7 +119,6 @@ internal fun DomainsEditor(domains: List<String>, typed: String, onDomains: (Lis
 internal fun RemovableRow(
     text: String,
     removeLabel: String,
-    shape: Shape,
     last: Boolean,
     tooltip: String = removeLabel,
     maxLines: Int = Int.MAX_VALUE,
@@ -130,7 +127,7 @@ internal fun RemovableRow(
     val focus = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+        Modifier.fillMaxWidth().clip(AppShapes.Item).background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .heightIn(min = FIELD_HEIGHT).padding(start = 20.dp, top = 4.dp, end = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

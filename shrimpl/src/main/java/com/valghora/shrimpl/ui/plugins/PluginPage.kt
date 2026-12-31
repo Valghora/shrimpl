@@ -12,18 +12,27 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,6 +68,8 @@ import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.ToneCard
 import com.valghora.shrimpl.ui.common.TooltipIconButton
 import com.valghora.shrimpl.ui.common.launch
+import com.valghora.shrimpl.ui.common.SPINNER_LINE
+import kotlinx.coroutines.delay
 
 /** The page of a [plugin] that is part of Shrimpl (docs/SHRIMPL_SPEC.md R17.9): its settings, and where it comes from. */
 @Composable
@@ -67,7 +78,9 @@ internal fun IncludedPluginPage(plugin: IncludedPlugin, messages: MessageState, 
     val name = plugin.name(LocalResources.current)
     val model = viewModel(key = "plugin-${plugin.id}") { PluginPageViewModel(plugin.id, IncludedRows(context, plugin.settings), { name }, messages) }
     FormPage(name, onBack, onClose, acts = false) {
-        PluginSettings(model, packageName = null, name)
+        val waited = rememberWaited(model)
+        PluginSettings(model, packageName = null, name, waited)
+        if (!waited && !hasAnswered(model)) return@FormPage
         SettingsSection(stringResource(R.string.settings_about), R.drawable.ic_section_about) {
             SettingsItem(name, summary = stringResource(R.string.plugin_included_about))
         }
@@ -86,10 +99,15 @@ internal fun PluginAppPage(plugin: InstalledPlugin, list: PluginsViewModel, onBa
     var allowing by rememberSaveable { mutableStateOf(false) }
     var stopping by rememberSaveable { mutableStateOf(false) }
     FormPage(name, onBack, onClose, acts = false) {
+        // Once there, the rest stays, also as the user allows the plugin here.
+        var shown by remember { mutableStateOf(!plugin.state.isUsed) }
         if (plugin.state.isUsed) {
             val model = viewModel(key = "plugin-${plugin.packageName}") { PluginPageViewModel(plugin.packageName, list.settings(plugin), { name }, list.messages) }
-            PluginSettings(model, plugin.packageName, name)
+            val waited = rememberWaited(model)
+            PluginSettings(model, plugin.packageName, name, waited)
+            if (waited || hasAnswered(model)) shown = true
         }
+        if (!shown) return@FormPage
         SettingsSection(
             stringResource(R.string.plugin_access), R.drawable.ic_section_permissions,
             notices = { StayingMessage(Modifier.padding(bottom = NOTICE_MARGIN)) { it == plugin.packageName } },
@@ -135,11 +153,41 @@ internal fun PluginAppPage(plugin: InstalledPlugin, list: PluginsViewModel, onBa
     }
 }
 
-/** The settings of the plugin [name], in the order it gives them, and what they ask. [packageName] is null for one that is part of Shrimpl. */
+/**
+ * Whether [model] has told its settings, or that the plugin doesn't. The page waits for that, so that its other sections don't show alone
+ * and then move down.
+ */
 @Composable
-private fun PluginSettings(model: PluginPageViewModel, packageName: String?, name: String) {
-    val context = LocalContext.current
+private fun hasAnswered(model: PluginPageViewModel): Boolean {
     val list by model.list.collectAsStateWithLifecycle()
+    val silent by model.silent.collectAsStateWithLifecycle()
+    return list != null || silent
+}
+
+/** Whether the page has waited for [model] long enough to say so, and to show what doesn't depend on it, such as the switch that stops the plugin. */
+@Composable
+private fun rememberWaited(model: PluginPageViewModel): Boolean = produceState(false, model) {
+    delay(SHOWS_WAITING_MS)
+    value = true
+}.value
+
+/** The place of settings that take long to come. */
+@Composable
+private fun Waiting() {
+    val label = stringResource(R.string.loading)
+    Box(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), Alignment.Center) {
+        CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = label }, strokeWidth = SPINNER_LINE)
+    }
+}
+
+/**
+ * The settings of the plugin [name], in the order it gives them, and what they ask. [packageName] is null for one that is part of Shrimpl. Before
+ * it has told them nothing shows, or that they load once the page has [waited].
+ */
+@Composable
+private fun PluginSettings(model: PluginPageViewModel, packageName: String?, name: String, waited: Boolean) {
+    val context = LocalContext.current
+    val told by model.list.collectAsStateWithLifecycle()
     val silent by model.silent.collectAsStateWithLifecycle()
     val asking by model.asking.collectAsStateWithLifecycle()
     // Again when the user comes back, as from a page of the plugin's own.
@@ -150,6 +198,11 @@ private fun PluginSettings(model: PluginPageViewModel, packageName: String?, nam
     // R17.6: a plugin gives the words of its questions, so they say whose they are.
     val from = packageName?.let { stringResource(R.string.plugin_from, name, it) }
     val files = rememberFileRows(model, from)
+    if (told == null && !silent) {
+        if (waited) Waiting()
+        return
+    }
+    val list = told.orEmpty()
     val (cards, settings) = list.partition { it.kind is SettingKind.Card }
     // R1.7: what is about a row that shows stands over the rows of its section, and all else on top.
     val shown = if (silent) emptySet() else settings.mapTo(mutableSetOf()) { it.key }
@@ -358,3 +411,6 @@ private object CreateFile : ActivityResultContract<Pair<String, String>, Uri?>()
 
 /** Copies [text]; Android confirms the copy itself. */
 private fun Context.copy(label: String, text: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, text))
+
+/** From when on a page says that it waits (the design standard, components.md, "Progress"). */
+private const val SHOWS_WAITING_MS = 500L
