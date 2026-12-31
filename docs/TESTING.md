@@ -259,6 +259,7 @@ Shrimpl's Compose screens run in unit tests under Robolectric (`shrimpl/src/test
 | T6.23: the loading bar shows while a page loads, and Esc stops the load | `LoadingBarTest` |
 | T8.2, T8.4, T8.5: with Stay connected the service runs in the foreground while the window is open, hidden too, and stops when it closes, its notification has no title or buttons, and a hidden page knows it is hidden and keeps running; without it no service starts and the page pauses and runs again when shown; a page shown again gets the online event | `StayConnectedTest`, `AppOptionsTest` |
 | T5.7: the zoom row reflows a window-width page (narrower layout, media queries answer), the zoom is kept after the app closes, and the percentage resets it and ends a pinch; Ctrl+= and Ctrl+0 zoom a page that asks not to be scaled; in a wide overview the text grows and the page keeps its width | `ZoomTest` |
+| T6.1: in the Desktop and the Mobile layout the user agent and the client hints a page reads name the same Chrome version, system and kind of device, and not WebView | `ClientHintsTest` |
 | T5.9: the app uses only the App options provider of the builder named in the APK, signed with its certificate; another app declaring the action is ignored | `BuilderTrustProviderTest` |
 | T5.8: the choices made in the app are kept and forgotten as a whole, apart from the rest of the session | `SessionPrefsTest` |
 | T6.19: a request matching the app's ad list gets the empty 403, and an allowed one goes out; the first page waits for the filter | `AdBlockingTest` |

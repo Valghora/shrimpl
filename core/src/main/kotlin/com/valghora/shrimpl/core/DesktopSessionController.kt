@@ -255,16 +255,9 @@ class DesktopSessionController(
         return if (override.isNotEmpty()) resolution.copy(reason = UaReason.OVERRIDE) else resolution
     }
 
-    /**
-     * The user agent string for [mode]: [override] if set; else the WebView's own without its
-     * WebView markers, or for desktop a Linux Chrome string with the same Chrome version.
-     */
-    fun buildUserAgent(defaultUa: String, mode: UaMode, override: String): String {
-        if (override.isNotEmpty()) return override
-        val mobile = defaultUa.replace("; wv", "").replace(VERSION_TOKEN, "")
-        if (mode != UaMode.DESKTOP) return mobile
-        val chrome = CHROME_VERSION.find(defaultUa)?.groupValues?.get(1) ?: return mobile
-        return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$chrome Safari/537.36"
+    /** The user agent string for [mode]: [override] if set, else [chromeUserAgent], or without a Chrome version the WebView's own without its WebView markers. */
+    fun buildUserAgent(defaultUa: String, mode: UaMode, override: String): String = override.ifEmpty {
+        chromeUserAgent(defaultUa, desktop = mode == UaMode.DESKTOP) ?: defaultUa.replace("; wv", "").replace(VERSION_TOKEN, "")
     }
 
     /**
@@ -311,8 +304,20 @@ class DesktopSessionController(
         private val ZOOM_RESET_KEYS = setOf("KEYCODE_0", "KEYCODE_NUMPAD_0")
         private val KEY_NAME = Regex("^KEYCODE_[A-Z0-9_]+$")
         private val VERSION_TOKEN = Regex(" Version/\\d+(\\.\\d+)*")
-        private val CHROME_VERSION = Regex("Chrome/(\\d[\\d.]*)")
+        private val CHROME_MAJOR = Regex("Chrome/(\\d+)")
         private val FALLBACK_URL = Regex("S\\.browser_fallback_url=([^;]*)")
+
+        /**
+         * Chrome's user agent, with the major version of the WebView whose own is [defaultUa]; null if that has none. For [desktop] Chrome on Windows, as
+         * sites behind Cloudflare such as Discord block Chromium on Linux; else Chrome on Android, for a phone if [defaultUa] is a phone's. Both are
+         * reduced as Chrome's are, to the major version and a fixed Android version and model: such sites also block one that has more.
+         */
+        fun chromeUserAgent(defaultUa: String, desktop: Boolean): String? {
+            val major = CHROME_MAJOR.find(defaultUa)?.groupValues?.get(1) ?: return null
+            val system = if (desktop) "Windows NT 10.0; Win64; x64" else "Linux; Android 10; K"
+            val phone = if (!desktop && " Mobile" in defaultUa) " Mobile" else ""
+            return "Mozilla/5.0 ($system) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$major.0.0.0$phone Safari/537.36"
+        }
 
         /** The zoom level nearest [value], the lower on a tie; null, nothing stored, is 100 %. */
         fun snapZoom(value: Int?): Int {

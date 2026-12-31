@@ -80,8 +80,6 @@ import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.Lifecycle
 import androidx.webkit.ScriptHandler
-import androidx.webkit.UserAgentMetadata
-import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.google.android.material.color.DynamicColors
@@ -113,8 +111,6 @@ import com.valghora.shrimpl.core.records.LiveSettings
 import java.io.File
 import java.net.URISyntaxException
 import java.security.MessageDigest
-import java.util.Collections
-import java.util.WeakHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
@@ -223,10 +219,8 @@ abstract class SiteActivity : AppCompatActivity() {
     private var barsAnimator: ValueAnimator? = null
     private val popups = mutableListOf<Popup>()
 
-    private var originalUaMetadata: UserAgentMetadata? = null
-    private val uaMetadataChanged: MutableSet<WebView> = Collections.newSetFromMap(WeakHashMap())
-    private var uaMetadataState = "default"
-    private var uaMetadataUnsupportedLogged = false
+    /** What became of the client hints (T6.1), for the log. */
+    private var clientHints = "default"
 
     private var storeWindowArmed = true
     private var storeWindowOpenedAt = 0L
@@ -401,7 +395,7 @@ abstract class SiteActivity : AppCompatActivity() {
         configureMainWebView()
         Log.i(
             profile.appId,
-            "UA mode=${resolvedMode.name} reason=${resolution.reason.label} metadata=$uaMetadataState",
+            "UA mode=${resolvedMode.name} reason=${resolution.reason.label} hints=$clientHints",
         )
 
         workspaceMonitor = WorkspaceMonitor(this, controller, ::onWakeEvent)
@@ -728,41 +722,11 @@ abstract class SiteActivity : AppCompatActivity() {
             profile.userAgentOverride,
         )
 
-        if (mode == UaMode.DESKTOP && profile.userAgentOverride.isEmpty()) {
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
-                val current = WebSettingsCompat.getUserAgentMetadata(settings)
-                if (webView !in uaMetadataChanged) originalUaMetadata = originalUaMetadata ?: current
-                val desktop = UserAgentMetadata.Builder(current)
-                    .setPlatform("Linux")
-                    .setPlatformVersion("")
-                    .setMobile(false)
-                    .setModel("")
-                    .build()
-                WebSettingsCompat.setUserAgentMetadata(settings, desktop)
-                uaMetadataChanged += webView
-                uaMetadataState = "applied"
-            } else {
-                if (!uaMetadataUnsupportedLogged) {
-                    uaMetadataUnsupportedLogged = true
-                    Log.w(profile.appId, "WebView lacks USER_AGENT_METADATA; desktop UA metadata not applied")
-                }
-                uaMetadataState = "unsupported"
-            }
-            val overview = !isLargeOrPc
-            settings.useWideViewPort = overview
-            settings.loadWithOverviewMode = overview
-        } else {
-            val original = originalUaMetadata
-            if (webView in uaMetadataChanged && original != null &&
-                WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)
-            ) {
-                WebSettingsCompat.setUserAgentMetadata(settings, original)
-            }
-            uaMetadataChanged -= webView
-            uaMetadataState = "default"
-            settings.useWideViewPort = false
-            settings.loadWithOverviewMode = false
-        }
+        val overridden = profile.userAgentOverride.isNotEmpty()
+        clientHints = if (overridden) "default" else if (ClientHints.apply(settings, desktop = mode == UaMode.DESKTOP)) "applied" else "unsupported"
+        val overview = mode == UaMode.DESKTOP && !overridden && !isLargeOrPc
+        settings.useWideViewPort = overview
+        settings.loadWithOverviewMode = overview
         applyZoom(webView)
     }
 
