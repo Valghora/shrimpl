@@ -32,6 +32,7 @@ import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
@@ -51,7 +52,11 @@ import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.MenuAction
+import com.valghora.shrimpl.core.MenuPress
 import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.profile.MenuEntry
+import com.valghora.shrimpl.core.profile.MenuLayout
+import com.valghora.shrimpl.core.profile.PressMenu
 import com.valghora.shrimpl.core.profile.WindowSize
 import com.valghora.shrimpl.runtime.label
 import com.valghora.shrimpl.ui.TestApps.awaitHome
@@ -624,7 +629,7 @@ class EditChangesTest {
     /** The lines of the menu from the top, by what their handles are heard as. */
     private fun menuOrder(): List<String> {
         val move = string(MenuText.site_menu_move_named, "")
-        return compose.onAllNodes(hasClickAction() and hasContentDescription(move, substring = true)).fetchSemanticsNodes().sortedBy { it.boundsInRoot.top }
+        return compose.onAllNodes(hasClickAction() and hasContentDescription(move, substring = true)).fetchSemanticsNodes().sortedBy { it.positionInRoot.y }
             .map { it.config[SemanticsProperties.ContentDescription].first().removePrefix(move) }
     }
 
@@ -691,6 +696,62 @@ class EditChangesTest {
         assertFalse(string(MenuAction.HIDE_ELEMENT.label) in menuOrder())
         compose.onNodeWithContentDescription(string(MenuText.site_menu_remove_named, "Tools")).performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder().drop(2) == listOf(MenuAction.PRINT, MenuAction.HIDE_ELEMENT, MenuAction.APP_OPTIONS).map { string(it.label) } }
+    }
+
+    /** What the app sends, with Squoosh's page open or not. */
+    private fun arrangeLink(vararg lines: MenuEntry) {
+        val menu = MenuLayout().with(MenuPress.LINK, PressMenu(lines.toList() + MenuEntry(MenuAction.APP_OPTIONS)))
+        runBlocking { TestApps.app.container.store.update(TestApps.squoosh.appId) { it.copy(profile = it.profile.copy(menu = menu)) } }
+        compose.waitForIdle()
+    }
+
+    /** T5.13: an item only another version or a missing plugin has is told, and can be moved and taken out. */
+    @Test
+    fun anUnavailableItemHasALine() {
+        arrangeLink(MenuEntry(MenuAction.COPY_LINK), MenuEntry("qr/show"))
+        openSquoosh(R.string.section_menu)
+        val name = string(MenuText.site_menu_unavailable)
+        compose.onNodeWithContentDescription(string(MenuText.site_menu_move_named, name)).performClick()
+        select(MenuText.site_menu_move_up)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder().first() == name }
+        compose.onNodeWithContentDescription(string(MenuText.site_menu_remove_named, name)).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == listOf(MenuAction.COPY_LINK, MenuAction.APP_OPTIONS).map { string(it.label) } }
+    }
+
+    /** R11.9: a submenu open here is closed when the app puts another one in its place, as it isn't the one the user is arranging. */
+    @Test
+    fun aSubmenuTheAppReplacedCloses() {
+        arrangeLink(MenuEntry.submenu("Tools", listOf(MenuEntry(MenuAction.PRINT))))
+        openSquoosh(R.string.section_menu)
+        compose.onNode(hasClickAction() and hasText("Tools")).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { shown(isDialog()) }
+        arrangeLink(MenuEntry.submenu("Other", listOf(MenuEntry(MenuAction.RELOAD))))
+        compose.waitUntil(LOAD_TIMEOUT_MS) { !shown(isDialog()) && exists("Other") }
+    }
+
+    /** T5.13: a line held still near the end of what is in sight keeps scrolling the page. */
+    @Test
+    fun aLineHeldAtTheEndKeepsScrolling() {
+        arrangeLink(MenuEntry(MenuAction.COPY_LINK), *Array(40) { MenuEntry.separator })
+        openSquoosh(R.string.section_menu)
+        val handle = compose.onNode(hasClickAction() and hasContentDescription(string(MenuText.site_menu_move_named, string(MenuAction.COPY_LINK.label))))
+        val start = handle.fetchSemanticsNode().boundsInRoot
+        val end = compose.onRoot().fetchSemanticsNode().boundsInRoot.bottom - 1
+        // Compose isn't idle as long as it scrolls.
+        compose.mainClock.autoAdvance = false
+        handle.performTouchInput {
+            down(center)
+            moveBy(Offset(0f, 30f))
+            moveBy(Offset(0f, end - start.center.y - 30f))
+        }
+        val place = { menuOrder().indexOf(string(MenuAction.COPY_LINK.label)) }
+        val before = place()
+        compose.mainClock.advanceTimeBy(3_000)
+        val now = place()
+        assertTrue("from $before to $now", now > before + 10)
+        handle.performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitUntil(LOAD_TIMEOUT_MS) { place() == now }
     }
 
     /** T5.13: what counts for all menus is behind the button of the page's title. */

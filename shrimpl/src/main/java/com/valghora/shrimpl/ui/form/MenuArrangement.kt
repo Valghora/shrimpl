@@ -18,14 +18,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -72,6 +75,8 @@ internal fun MenuArrangement(layout: MenuLayout, onChange: (MenuLayout) -> Unit,
     var press by rememberSaveable { mutableStateOf(MenuPress.LINK) }
     var over by rememberSaveable { mutableStateOf(Over.NOTHING) }
     var submenu by rememberSaveable { mutableIntStateOf(NONE) }
+    // The app can put another submenu in its place meanwhile.
+    var submenuName by rememberSaveable { mutableStateOf("") }
     val menu = layout[press]
     val change = { now: PressMenu -> layout.with(press, now).let { if (it.isValid) onChange(it) } }
     val close = {
@@ -83,6 +88,7 @@ internal fun MenuArrangement(layout: MenuLayout, onChange: (MenuLayout) -> Unit,
         GroupTitle(R.string.site_menu_layout)
         MenuLines(menu, layout.icons, MaterialTheme.colorScheme.surfaceContainer, change, onOpen = {
             submenu = it
+            submenuName = menu.entries[it].name
             over = Over.SUBMENU
         })
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
@@ -90,13 +96,20 @@ internal fun MenuArrangement(layout: MenuLayout, onChange: (MenuLayout) -> Unit,
             AddButton { over = Over.ADD }
         }
     }
-    val open = menu.entries.getOrNull(submenu)?.takeIf { it.isSubmenu }
+    val open = menu.entries.getOrNull(submenu)?.takeIf { it.isSubmenu && it.name == submenuName }
+    val gone = submenu != NONE && open == null
+    LaunchedEffect(gone) {
+        // A change made here can take a frame to come back in [layout].
+        repeat(2) { withFrameNanos {} }
+        if (gone) close()
+    }
     when (over) {
         Over.NOTHING -> Unit
         Over.SUBMENU -> if (open != null) SubmenuDialog(open, layout.icons, { change(menu.withItems(submenu, it)) }, { over = Over.ADD }, { over = Over.RENAME }, close)
         Over.ADD -> AddDialog(
-            press, menu, submenu.takeIf { open != null },
-            onToggle = { action ->
+            press, menu, submenu.takeIf { it != NONE },
+            onToggle = onToggle@{ action ->
+                if (gone) return@onToggle
                 val placed = menu.toggled(action, submenu.takeIf { open != null })
                 submenu = placed.submenu ?: NONE
                 change(placed.menu)
@@ -113,11 +126,13 @@ internal fun MenuArrangement(layout: MenuLayout, onChange: (MenuLayout) -> Unit,
             val now = menu.with(new)
             // Right above Settings, so the last one of that name.
             submenu = now.entries.lastIndexOf(new)
+            submenuName = name
             change(now)
             over = Over.SUBMENU
         }, { over = Over.ADD })
         Over.RENAME -> if (open != null) {
             NameDialog(R.string.site_menu_rename_submenu, open.name, { name ->
+                submenuName = name
                 change(menu.renamed(submenu, name))
                 over = Over.SUBMENU
             }, { over = Over.SUBMENU })
@@ -217,10 +232,10 @@ private fun AddRow(@DrawableRes icon: Int, name: String, says: String?, here: Bo
     }
 }
 
-/** The name of a line over what it [says] about itself. */
+/** The name of a line, in [color], over what it [says] about itself. */
 @Composable
-internal fun NameAndMore(name: String, says: String?, modifier: Modifier = Modifier) = Column(modifier) {
-    Text(name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+internal fun NameAndMore(name: String, says: String?, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurface) = Column(modifier) {
+    Text(name, style = MaterialTheme.typography.titleMedium, color = color)
     if (says != null) Text(says, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

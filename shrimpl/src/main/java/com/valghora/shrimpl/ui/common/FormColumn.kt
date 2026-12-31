@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -84,7 +85,7 @@ fun FormColumnLayout(
                 val buttons = room.buttons
                 Column(if (buttons == null) sections.endsAbove(room, maxOf(end, bottom + room.inset)) else sections) {
                     // Only the page itself is under the button, not a row in it that scrolls sideways.
-                    CompositionLocalProvider(LocalBringIntoViewSpec provides usual) {
+                    CompositionLocalProvider(LocalBringIntoViewSpec provides usual, LocalPageScroll provides scrollState) {
                         StayingMessage(Modifier.padding(top = NOTICE_MARGIN, bottom = NOTICE_UNDER), bring = { scrollState.animateScrollTo(0) }, holds = about)
                         content()
                     }
@@ -197,6 +198,9 @@ fun BarredPage(
         content(padding.withoutBottom(), scroll)
     }
 }
+
+/** What the page, sheet, popup or dialog around scrolls with, for what is dragged in it to scroll it; null where it doesn't. */
+val LocalPageScroll = compositionLocalOf<ScrollState?> { null }
 
 /** The space Material's scaffold leaves beside a floating button. */
 private val SCAFFOLD_BUTTON_MARGIN = 16.dp

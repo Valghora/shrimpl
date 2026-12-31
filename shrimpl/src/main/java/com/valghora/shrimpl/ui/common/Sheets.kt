@@ -313,8 +313,7 @@ fun FadingColumn(
                 if (strength > 0f) drawRect(gradient, topLeft = top, alpha = strength)
             }.verticalScroll(scroll).padding(padding),
             verticalArrangement = verticalArrangement,
-            content = content,
-        )
+        ) { CompositionLocalProvider(LocalPageScroll provides scroll) { content() } }
     }
 }
 

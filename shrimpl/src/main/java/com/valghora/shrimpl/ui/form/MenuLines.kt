@@ -2,6 +2,7 @@ package com.valghora.shrimpl.ui.form
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,13 +15,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -42,9 +43,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -66,7 +70,9 @@ import com.valghora.shrimpl.runtime.label
 import com.valghora.shrimpl.ui.common.AppMenu
 import com.valghora.shrimpl.ui.common.AppMenuItem
 import com.valghora.shrimpl.ui.common.ITEM_GAP
+import com.valghora.shrimpl.ui.common.LocalPageScroll
 import com.valghora.shrimpl.ui.common.Symbols
+import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.TooltipIconButton
 import com.valghora.shrimpl.ui.common.groupShape
 import com.valghora.shrimpl.ui.theme.AppShapes
@@ -85,14 +91,19 @@ internal fun MenuLines(menu: PressMenu, icons: Boolean, container: Color, onChan
     if (board.held == null) board.show(menu)
     val latestOnChange by rememberUpdatedState(onChange)
     val scope = rememberCoroutineScope()
-    val shown = board.shown
+    val page = LocalPageScroll.current
+    val edge = with(LocalDensity.current) { SCROLL_EDGE.toPx() }
+    val step = with(LocalDensity.current) { SCROLL_STEP.toPx() }
+    LaunchedEffect(board.held, page) {
+        while (page != null && board.held != null) withFrameNanos { board.scrollAtTheEnds(page, edge, step) }
+    }
+    val shown = board.slots
     if (shown.isEmpty()) return
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     Layout(
         content = {
             shown.forEachIndexed { index, slot ->
                 key(slot) {
-                    val into = remember { BringIntoViewRequester() }
                     var handle by remember { mutableStateOf<LayoutCoordinates?>(null) }
                     MenuLine(
                         slot.entry, board.menu, board.slots.indexOf(slot), Place(index, shown.size), icons, onChange, onOpen,
@@ -101,7 +112,7 @@ internal fun MenuLines(menu: PressMenu, icons: Boolean, container: Color, onChan
                             board.into -> Look(MaterialTheme.colorScheme.primaryContainer, offered = true)
                             else -> Look(container)
                         },
-                        modifier = Modifier.layoutId(slot).bringIntoViewRequester(into),
+                        modifier = Modifier.layoutId(slot),
                         handle = Modifier.onGloballyPositioned { handle = it }.pointerInput(slot) {
                             fun at(position: Offset) = handle?.takeIf { it.isAttached }?.let { board.coordinates?.localPositionOf(it, position)?.y }
                             detectVerticalDragGestures(
@@ -111,8 +122,7 @@ internal fun MenuLines(menu: PressMenu, icons: Boolean, container: Color, onChan
                             ) { change, _ ->
                                 change.consume()
                                 val y = at(change.position) ?: return@detectVerticalDragGestures
-                                board.moveTo(y)
-                                scope.launch { into.bringIntoView() }
+                                board.holdAt(y)
                             }
                         },
                     )
@@ -153,8 +163,6 @@ private class Board {
     var slots by mutableStateOf<List<MenuSlot>>(emptyList())
         private set
 
-    /** Without what only another version has: it is kept, and nothing can be said of it here. */
-    val shown: List<MenuSlot> get() = slots.filter { it.entry.run { isSubmenu || isSeparator || action != null } }
     var coordinates: LayoutCoordinates? = null
 
     /** As last measured. */
@@ -193,7 +201,31 @@ private class Board {
     fun take(slot: MenuSlot, y: Float) {
         heldTop = motion(slot).y
         grip = y - heldTop
+        pointer = coordinates?.localToWindow(Offset(0f, y))?.y ?: 0f
         held = slot
+    }
+
+    /** Where the finger or pointer that holds the line is in the window: it stays there as the page scrolls. */
+    private var pointer = 0f
+
+    /** [moveTo] where the finger or pointer is now. */
+    fun holdAt(y: Float) {
+        pointer = coordinates?.localToWindow(Offset(0f, y))?.y ?: return
+        moveTo(y)
+    }
+
+    /** Scrolls [page] by [step] while the line is held within [edge] of where the lines go on out of sight, and keeps the line under the finger. */
+    fun scrollAtTheEnds(page: ScrollState, edge: Float, step: Float) {
+        val all = coordinates?.takeIf { it.isAttached } ?: return
+        val sight = all.boundsInWindow()
+        val top = all.positionInWindow().y
+        val by = when {
+            pointer < sight.top + edge && top < sight.top -> -step
+            pointer > sight.bottom - edge && top + all.size.height > sight.bottom -> step
+            else -> return
+        }
+        val scrolled = page.dispatchRawDelta(by)
+        if (scrolled != 0f) moveTo(pointer - top + scrolled)
     }
 
     /** Holds the line at [y] and gives it the place it is over, one after the other where it passed several. */
@@ -202,7 +234,7 @@ private class Board {
         heldTop = y - grip
         val height = heights[slot] ?: return
         repeat(slots.size) {
-            val order = shown
+            val order = slots
             val tops = tops(order)
             val last = order.last().let { tops.getValue(it) + (heights[it] ?: 0) - height }
             val heldAt = heldTop.coerceIn(0f, last.toFloat().coerceAtLeast(0f))
@@ -296,7 +328,7 @@ private fun MenuLine(
     handle: Modifier,
 ) {
     val action = entry.action
-    val name = if (entry.isSubmenu) entry.name else stringResource(action?.label ?: R.string.site_menu_separator)
+    val name = if (entry.isSubmenu) entry.name else stringResource(action?.label ?: if (entry.isSeparator) R.string.site_menu_separator else R.string.site_menu_unavailable)
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
     Row(
@@ -315,6 +347,7 @@ private fun MenuLine(
                 NameAndMore(name, pluralStringResource(R.plurals.site_menu_submenu_items, entry.items.size, entry.items.size), Modifier.weight(1f))
                 Icon(Symbols.KeyboardArrowRight, contentDescription = null, tint = colors.onSurface)
             }
+            entry.isUnavailable -> NameAndMore(name, null, Modifier.weight(1f), Tone.ERROR.text)
             else -> NameAndMore(name, action?.detail?.let { stringResource(it) }, Modifier.weight(1f))
         }
         if (action == MenuAction.APP_OPTIONS) {
@@ -355,6 +388,10 @@ private fun Handle(entry: MenuEntry, name: String, menu: PressMenu, at: Int, pla
         }
     }
 }
+
+/** How near the end of what is in sight a dragged line scrolls the page, and by how much in a frame, as in the app itself. */
+private val SCROLL_EDGE = 48.dp
+private val SCROLL_STEP = 6.dp
 
 /** The shadow of a line while it is dragged. */
 private val LIFT = 4.dp
