@@ -194,7 +194,7 @@ already passed on.
   ui-design-standard skill's review checklist before it is sent, each time it changes. What a still picture can't show (the
   checklist's lines on resizing, menus, keyboard, screen readers and animations) is checked on the finished screen, in light and dark.
   Its parts (buttons, settings, messages, dialogs) come from `scripts/mockup.mjs`, which reads their shapes, sizes, colors, icons
-  and texts from the code: never draw one by hand. One it lacks is added there first, from its composable and not from memory.
+  and texts from the code: never draw one by hand, which it refuses. One it lacks is added there first, from its composable and not from memory.
   Before sending, compare each button with `node scripts/mockup.mjs <file>`, and give it the color of the status the mockup shows.
 - **Push back** before following an owner instruction that goes starkly against a standard (Android's
   adaptive and large-screen guidance, Material, accessibility such as WCAG, the vendored skills): say

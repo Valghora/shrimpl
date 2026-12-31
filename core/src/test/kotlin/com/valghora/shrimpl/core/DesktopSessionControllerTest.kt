@@ -1,6 +1,8 @@
 package com.valghora.shrimpl.core
 
 import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.profile.MenuEntry
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.records.LiveChanges
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -273,19 +275,19 @@ class DesktopSessionControllerTest {
 
     // ----- Context menu -----
 
+    /** T5.5: a menu has what the press and the page have something for. */
     @Test
-    fun mapsHitTypesToMenuActions() {
+    fun eachPressHasItsMenu() {
         val c = controller()
-        val options = MenuAction.APP_OPTIONS
-        val hide = MenuAction.HIDE_ELEMENT
-        assertEquals(listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, hide, options), c.contextMenuActions(HitType.ANCHOR))
-        assertEquals(
-            listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE, hide, options),
-            c.contextMenuActions(HitType.IMAGE_ANCHOR),
-        )
-        assertEquals(listOf(MenuAction.SAVE_IMAGE, hide, options), c.contextMenuActions(HitType.IMAGE))
-        assertTrue("no menu, so the page has the press", c.contextMenuActions(HitType.OTHER).isEmpty())
-        assertEquals(listOf(hide, options), c.plainMenuActions())
+        fun ids(hit: HitType, menu: MenuLayout = MenuLayout(), page: DesktopSessionController.PageNow = DesktopSessionController.PageNow(back = false, forward = false, link = true)) =
+            c.contextMenu(hit, menu, page).map { it.id }
+        assertEquals(listOf("copy-link", "open-link", "separator", "hide-element", "settings"), ids(HitType.ANCHOR))
+        assertEquals(listOf("save-image", "copy-link", "open-link", "separator", "hide-element", "settings"), ids(HitType.IMAGE_ANCHOR))
+        assertEquals(listOf("save-image", "separator", "hide-element", "settings"), ids(HitType.IMAGE))
+        assertEquals(listOf("navigation", "share-page", "hide-element", "settings"), ids(HitType.OTHER))
+        val arranged = MenuLayout(empty = listOf("back", "forward", "copy-page-link", "settings").map(::MenuEntry))
+        assertEquals(listOf("copy-page-link", "settings"), ids(HitType.OTHER, arranged))
+        assertEquals(listOf("back", "forward", "settings"), ids(HitType.OTHER, arranged, DesktopSessionController.PageNow(back = true, forward = true, link = false)))
     }
 
     // ----- The app's settings (T5.8) -----

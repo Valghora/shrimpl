@@ -10,6 +10,9 @@ enum class OptionsLayout {
 
     /** A dialog in the middle of the window. */
     DIALOG,
+
+    /** A larger dialog, which grows with what it holds: a window that has two panes in Shrimpl. */
+    POPUP,
     ;
 
     companion object {
@@ -19,8 +22,15 @@ enum class OptionsLayout {
         /** Material's Medium height class; a phone on its side is shorter. */
         const val DIALOG_MIN_HEIGHT_DP = 480
 
-        /** What it shows in, in a window [widthDp] by [heightDp]. */
-        fun of(widthDp: Int, heightDp: Int): OptionsLayout =
-            if (widthDp < DIALOG_MIN_WIDTH_DP || heightDp < DIALOG_MIN_HEIGHT_DP) SHEET else DIALOG
+        /** Material's Expanded width class, for a window that fills the screen, and its Large one for a window that shares it. */
+        const val POPUP_MIN_WIDTH_DP = 840
+        const val SHARED_POPUP_MIN_WIDTH_DP = 1200
+
+        /** What it shows in, in a window [widthDp] by [heightDp], which [shares] the screen or fills it. */
+        fun of(widthDp: Int, heightDp: Int, shares: Boolean): OptionsLayout = when {
+            widthDp < DIALOG_MIN_WIDTH_DP || heightDp < DIALOG_MIN_HEIGHT_DP -> SHEET
+            widthDp < (if (shares) SHARED_POPUP_MIN_WIDTH_DP else POPUP_MIN_WIDTH_DP) -> DIALOG
+            else -> POPUP
+        }
     }
 }

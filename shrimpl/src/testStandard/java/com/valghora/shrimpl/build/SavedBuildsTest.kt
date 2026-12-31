@@ -163,7 +163,7 @@ class SavedBuildsTest : InterruptedBuilds() {
             val (build, state) = shown(container)
             assertEquals(BuildState.Failed(null, name = "New", interrupted = true), state)
             build.dismiss()
-            container.work.release(id, job = null)
+            container.work.release(id, job = null, Job())
             settle("the end to be closed") { build.state.value == null }
             settle("it to be deleted, as it can't be written down that it is closed") { files().isEmpty() }
             assertNull("in the next window", shown(container).second)

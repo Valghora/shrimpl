@@ -59,6 +59,9 @@ class WorkLog(
     /** The runs that a screen follows, as they are now, which is more than storage has when writing one failed. */
     private val followed = mutableMapOf<String, SavedWork>()
 
+    /** The screen that follows each run it got from [interrupted]. */
+    private val screens = mutableMapOf<String, Job>()
+
     /** Held for each read and write, so that two runs' changes can't interleave. */
     private val turns = Mutex()
 
@@ -160,14 +163,20 @@ class WorkLog(
      */
     fun finish(id: String, job: Job?) {
         closed += id
-        leave(id, job) { it.copy(closedAt = System.currentTimeMillis()) }
+        later(id, job) { locked { leave(id) { it.copy(closedAt = System.currentTimeMillis()) } } }
     }
 
-    /** The screen of the run [id] is gone, by which the run has stopped, so [interrupted] can show it on the next one. */
-    fun release(id: String, job: Job?) = leave(id, job) { it }
+    /**
+     * The [screen] of the run [id] is gone, by which the run has stopped, so [interrupted] can show it on the next one. Nothing if
+     * that has happened: a screen can say so twice, the second time once the next one follows the run.
+     */
+    fun release(id: String, job: Job?, screen: Job) = later(id, job) {
+        locked { if (screens[id].let { it == null || it === screen }) leave(id) { it } }
+    }
 
-    private fun leave(id: String, job: Job?, change: (SavedWork) -> SavedWork) = later(id, job) {
-        locked { followed.remove(id)?.let { keep(before = null, checked(change(it))) } ?: Unit }
+    private suspend fun leave(id: String, change: (SavedWork) -> SavedWork) {
+        screens -= id
+        followed.remove(id)?.let { keep(before = null, checked(change(it))) }
     }
 
     /** The app IDs of the new apps whose builds the user hasn't closed: each can still be installed under its ID (R11.2). */
@@ -198,8 +207,9 @@ class WorkLog(
             val work = locked {
                 left().firstOrNull { it.closedAt == null && it.id !in closed }?.also { found ->
                     followed[found.id] = found
+                    screens[found.id] = screen
                     // Here, as the screen can end before it has heard of the run.
-                    screen.invokeOnCompletion { release(found.id, job = null) }
+                    screen.invokeOnCompletion { release(found.id, job = null, screen) }
                 }
             } ?: return null
             // Unlocked: a build that starts meanwhile doesn't wait for it.
@@ -220,6 +230,7 @@ class WorkLog(
                 }
                 if (now.apps.isEmpty()) {
                     followed -= work.id
+                    screens -= work.id
                     delete(work.id)
                     return@locked null
                 }

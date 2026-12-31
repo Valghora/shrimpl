@@ -6,6 +6,7 @@ import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.adblock.HiddenElements
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.LiveChanges
 
@@ -52,8 +53,16 @@ class AppOptions(private val context: Context, private val app: App) {
     /** Shows [element] again (T5.11). */
     fun showAgain(element: HiddenElement) = app.change(LiveChanges(hiddenElements = HiddenElements.remove(hiddenElements, element.selector)))
 
-    /** The settings, whose last one leaves for [onHiddenElements]. */
-    fun all(onHiddenElements: () -> Unit): List<PanelOption> = listOfNotNull(
+    /** The context menu as it is arranged (T5.13). */
+    val menu: MenuLayout get() = profile.menu
+
+    /** Arranges the context menu as [layout] (T5.13). */
+    fun arrange(layout: MenuLayout) {
+        if (layout != menu) app.change(LiveChanges(menu = layout))
+    }
+
+    /** The settings, whose last two leave for [onHiddenElements] and [onMenu]. */
+    fun all(onHiddenElements: () -> Unit, onMenu: () -> Unit): List<PanelOption> = listOfNotNull(
         OptionZoom(context.getString(R.string.site_option_zoom), R.drawable.site_ic_option_zoom, app.zoom, app::zoomBy),
         if (app.offersSiteLayout) {
             val icon = if (app.siteLayout == UaMode.DESKTOP) R.drawable.site_ic_option_desktop else R.drawable.site_ic_option_mobile
@@ -70,6 +79,7 @@ class AppOptions(private val context: Context, private val app: App) {
             AD_BLOCKING_LEVELS.place(profile.adBlocking),
         ) { app.change(LiveChanges(adBlocking = AD_BLOCKING_LEVELS[it])) },
         OptionLink(context.getString(R.string.site_hidden_elements), R.drawable.site_ic_menu_hide_element, onHiddenElements),
+        OptionLink(context.getString(R.string.site_menu), R.drawable.site_ic_option_menu, onMenu),
     )
 
     /** Whether All settings can open Shrimpl. */

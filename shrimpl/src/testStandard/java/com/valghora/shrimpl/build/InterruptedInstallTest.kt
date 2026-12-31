@@ -398,7 +398,7 @@ class InterruptedInstallTest : InterruptedBuilds() {
         runBlocking { container.work.begin(SavedWork("run", startedAt = 1, alone = true, fixing = false, apps = listOf(saved)), emptyMap()) }
         val ending = Job()
         container.work.updateLater("run", ending) { it.with(saved.copy(progress = SavedApp.Progress.CANCELLED)) }
-        container.work.release("run", job = null)
+        container.work.release("run", job = null, Job())
         pass(300) { assertTrue("BUILDING" in text()) }
         ending.complete()
         settle("the cancel to be written down") { "CANCELLED" in text() }

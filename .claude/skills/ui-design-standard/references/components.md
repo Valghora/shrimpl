@@ -289,6 +289,28 @@ A dialog's question: the title asks it with the thing's name, however long, and 
 what isn't, a checkbox may offer one choice (the row 48 tall and 8 under the text, 12 between box and words, the whole row selects it), then
 Cancel and the verb. The verb is a plain text button, not red.
 
+## Lists the user puts in order
+
+All rows here are **Derived**, from the first such list.
+
+- **A handle at the row's start** (six dots, 24, `onSurfaceVariant`, a target of 48) drags the row. The rest of the row scrolls, so nothing is
+  moved by accident.
+- **Every row has an item's 20 on all its corners** and stands 4 from the next, unlike the items of a group: a row keeps its shape wherever it goes. (The
+  owner's.)
+- **While it is dragged** the row is `surfaceContainerHighest` and lifted by 4; a dashed outline of 1 in
+  `outline` shows the place it would take, and the others slide out of its way with the usual spring (200 ms in Android Views). Near an edge the page scrolls along.
+- **Selecting the handle opens a menu** with Move up and Move down, each only where the row can go, then "Move to" and each submenu's name. A drag is never the
+  only way. A screen reader hears the row's place ("2 of 5").
+- **An X takes a row out.** What has to stay has a lock in the X's place, in `onSurfaceVariant`, with a tooltip and a spoken name that say so. (The owner's.)
+- **Add** (a plus icon) is the page's main button. It opens a page with everything the list can have, under headers: a plus adds it, and a
+  check shows that it is there. (The owner's.)
+- **Reset** is a text button beside the main button, off while nothing is changed. It doesn't ask. On a page that also has Discard and Save it is
+  an icon in the top bar, before the gear, and the buttons are Discard, Add (tonal) and Save, together at the end at every size. (The owner's.)
+- **A submenu** is a row with its name, how many items it has and a chevron, and opens as a page of its own. While a row that is dragged is over its middle half
+  it is `primaryContainer` with an outline of 2 in `primary`, and takes the row. Submenus don't go in submenus. (A page of its own is the owner's.)
+- **Rows are 56 tall** and hold an icon and a name, and at most one line about it. A separator is a line in a row as tall as the others, 120 long from where the icons start, never across the row (the owner's).
+- **Settings of the whole list,** not of one row, are behind a gear at the end of the title. (The owner's.)
+
 ## Menus
 
 | What | Value | Label |
@@ -297,8 +319,14 @@ Cancel and the verb. The verb is a plain text button, not red.
 | Items | 48 tall, Label Large in `onSurface`, 18 from the menu's sides. Highlight with corners of 12, 6 in from the sides | Fixed |
 | Width | as the longest item, 112 to 280 | Default |
 | Order | what the thing needs now first, then open, change, anything else (rebuild, share), and what removes it last | Fixed |
-| Divider | only in a menu over content, above what belongs to the app and not to the thing under the pointer (Settings), and only from three items on. `outlineVariant`, 1 | Default |
+| Divider | only in a menu over content, above what belongs to the app and not to the thing under the pointer (Settings), and only from three items on. In a menu whose order the user sets, where the user puts one. `outlineVariant`, 1, 12 in from the menu's sides, so it never reaches the edge | Default |
 | Place | under its button, on the side where Material finds room. At the pointer or finger for a right-click or long-press | Fixed |
+
+**A submenu** opens by the input in use: a finger gets its items in the place of the menu's, under a back arrow with its name; a mouse resting on it or a keyboard opens it
+beside the menu, which grows by it: one shape with one shadow, no line or gap where they meet, and there an inner corner as round as the menu's own. **Fixed** (the owner's).
+
+**A row of buttons in a menu** is for a few actions that belong together, such as back, forward and reload: 40 tall, 8 apart, as wide as each other, with icons
+alone, `primaryContainer`, or `surfaceContainerHighest` on `surfaceContainer` where the user wants them gray. One that can't be used stays, off, so the others keep their place. **Derived.**
 
 An action that can't be used now isn't in the menu. On the thing's own page neither is the one that opens that page. **Default.**
 

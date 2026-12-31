@@ -1,5 +1,7 @@
 package com.valghora.shrimpl.core
 
+import com.valghora.shrimpl.core.profile.MenuEntry
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.records.LiveChanges
 import java.net.URI
 import java.net.URISyntaxException
@@ -153,23 +155,32 @@ class DesktopSessionController(
 
     // ----- Context menu -----
 
-    /**
-     * The context menu items for what was pressed (T5.5): link actions on links and Save image on
-     * images, then Hide element (T5.10), and App options last. Elsewhere there are none, so
-     * the press reaches the page first: text selection, the site's own menu, or [plainMenuActions].
-     */
-    fun contextMenuActions(hit: HitType): List<MenuAction> {
-        val actions = when (hit) {
-            HitType.ANCHOR -> listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK)
-            HitType.IMAGE_ANCHOR -> listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE)
-            HitType.IMAGE -> listOf(MenuAction.SAVE_IMAGE)
-            HitType.OTHER -> emptyList()
-        }
-        return if (actions.isEmpty()) actions else actions + plainMenuActions()
-    }
+    /** What the page showing can do now, for the items that are about it: whether it can go [back] and [forward], and has a [link] of its own. */
+    data class PageNow(val back: Boolean, val forward: Boolean, val link: Boolean)
 
-    /** The menu of every press nothing else shows a menu for (T5.5): Hide element (T5.10) and App options. */
-    fun plainMenuActions(): List<MenuAction> = listOf(MenuAction.HIDE_ELEMENT, MenuAction.APP_OPTIONS)
+    /**
+     * The context menu for what was pressed (T5.5), as the user arranged it in [menu] (T5.13): the link items only on a link, Save image only on
+     * an image, and Back, Forward and the items for the page's link only where they do something. On anything but a link or an image
+     * the press reaches the page first: text selection, or the site's own menu.
+     */
+    fun contextMenu(hit: HitType, menu: MenuLayout, page: PageNow): List<MenuEntry> {
+        val press = when (hit) {
+            HitType.ANCHOR -> MenuPress.LINK
+            HitType.IMAGE_ANCHOR, HitType.IMAGE -> MenuPress.IMAGE
+            HitType.OTHER -> MenuPress.EMPTY
+        }
+        val can = MenuAction.entries.filter { action ->
+            when (action) {
+                MenuAction.COPY_LINK, MenuAction.OPEN_LINK -> hit == HitType.ANCHOR || hit == HitType.IMAGE_ANCHOR
+                MenuAction.SAVE_IMAGE -> hit == HitType.IMAGE_ANCHOR || hit == HitType.IMAGE
+                MenuAction.BACK -> page.back
+                MenuAction.FORWARD -> page.forward
+                MenuAction.COPY_PAGE_LINK, MenuAction.SHARE_PAGE -> page.link
+                else -> true
+            }
+        }
+        return menu[press].shown(can.toSet())
+    }
 
     // ----- App options (T5.8) -----
 

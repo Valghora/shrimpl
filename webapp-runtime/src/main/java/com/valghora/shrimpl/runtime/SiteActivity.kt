@@ -102,6 +102,7 @@ import com.valghora.shrimpl.core.adblock.FilterList
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.adblock.HiddenElements
 import com.valghora.shrimpl.core.profile.HeaderMode
+import com.valghora.shrimpl.core.profile.MenuEntry
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.allowedOriginRules
 import com.valghora.shrimpl.core.profile.newWindowShortcutSpec
@@ -444,6 +445,8 @@ abstract class SiteActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        // App options can still be open, and Android may end the app from here on without a word.
+        sendOptionChanges()
         flushCookies()
         hiddenSinceStop = true
         if (!profile.stayConnected && webViewAlive) {
@@ -474,6 +477,7 @@ abstract class SiteActivity : AppCompatActivity() {
             messages.restyle()
         }
         optionsPanel?.onConfigurationChanged()
+        questionDialog?.let { DialogWidth.fit(it, newConfig) }
     }
 
     /**
@@ -1461,6 +1465,7 @@ abstract class SiteActivity : AppCompatActivity() {
             .setOnCancelListener { onLeft() }
             .setOnDismissListener { gone -> if (questionDialog === gone) questionDialog = null }
             .show()
+        DialogWidth.fit(dialog, resources.configuration)
         // A site's name is part of what is asked, so all of it shows; Material cuts a title off after a line or two.
         dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.showAll()
         questionDialog = dialog
@@ -1712,14 +1717,12 @@ abstract class SiteActivity : AppCompatActivity() {
             WebView.HitTestResult.IMAGE_TYPE -> HitType.IMAGE
             else -> HitType.OTHER
         }
-        val actions = controller.contextMenuActions(hit)
         val fromKey = menuFromKey
-        if (actions.isEmpty()) {
+        if (hit == HitType.OTHER) {
             awaitPressMenu(x, y, fromKey)
             return false
         }
-        val extra = result.extra
-        showMenu(x, y, actions) { action -> performMenuAction(action, hit, extra, x, y, fromKey) }
+        showMenu(x, y, hit, result.extra, fromKey)
         return true
     }
 
@@ -1747,37 +1750,43 @@ abstract class SiteActivity : AppCompatActivity() {
             .also { webView.postDelayed(it, PRESS_MENU_WAIT_MS) }
     }
 
-    /** Shows the menu with Hide element and App options (T5.5), unless a menu is open already. */
+    /** Shows the menu of a press on neither a link nor an image (T5.5), unless a menu is open already. */
     private fun showPlainMenu(x: Float, y: Float, fromKey: Boolean) {
         if (!webViewAlive || webView.textMenuOpen || contextPopup?.isShowing == true || isFinishing) return
-        showMenu(x, y, controller.plainMenuActions()) { action -> performMenuAction(action, HitType.OTHER, null, x, y, fromKey) }
+        showMenu(x, y, HitType.OTHER, null, fromKey)
     }
 
-    /** The menu of [actions] at [x], [y] (T5.5). */
-    private fun showMenu(x: Float, y: Float, actions: List<MenuAction>, perform: (MenuAction) -> Unit) {
-        // Two items need no divider between them.
-        val divided = actions != controller.plainMenuActions()
-        val items = actions.map { action ->
-            val (icon, label) = when (action) {
-                MenuAction.APP_OPTIONS -> R.drawable.site_ic_menu_app_options to R.string.site_menu_settings
-                MenuAction.COPY_LINK -> R.drawable.site_ic_menu_copy_link to R.string.site_menu_copy_link
-                MenuAction.OPEN_LINK -> R.drawable.site_ic_menu_open_link to R.string.site_menu_open_link
-                MenuAction.SAVE_IMAGE -> R.drawable.site_ic_menu_save_image to R.string.site_menu_save_image
-                MenuAction.HIDE_ELEMENT -> R.drawable.site_ic_menu_hide_element to R.string.site_menu_hide_element
+    /** The menu at [x], [y] for the [hit] there and its [extra] (T5.5), as the user arranged it (T5.13). */
+    private fun showMenu(x: Float, y: Float, hit: HitType, extra: String?, fromKey: Boolean) {
+        val layout = profile.menu
+        val page = DesktopSessionController.PageNow(webView.canGoBack(), webView.canGoForward(), pageLink() != null)
+        fun perform(action: MenuAction) = performMenuAction(action, hit, extra, x, y, fromKey)
+        fun button(action: MenuAction, enabled: Boolean = true) = ContextMenuPopup.Button(action.icon, getString(action.label), enabled) { perform(action) }
+        fun lines(entries: List<MenuEntry>): List<ContextMenuPopup.Line> = entries.mapNotNull { entry ->
+            val action = entry.action
+            when {
+                entry.isSeparator -> ContextMenuPopup.Separator
+                entry.isSubmenu -> ContextMenuPopup.Submenu(R.drawable.site_ic_menu_submenu.takeIf { layout.icons }, entry.name, lines(entry.items))
+                action == null -> null
+                action == MenuAction.NAVIGATION ->
+                    ContextMenuPopup.Buttons(layout.widgets, listOf(button(MenuAction.BACK, page.back), button(MenuAction.FORWARD, page.forward), button(MenuAction.RELOAD)))
+                action == MenuAction.ZOOM -> ContextMenuPopup.Zoom(layout.widgets, controller::zoom) { zoom(it) }
+                else -> ContextMenuPopup.Item(action.icon.takeIf { layout.icons }, getString(action.label)) { perform(action) }
             }
-            ContextMenuPopup.Item(icon, getString(label), dividerAbove = divided && action == MenuAction.APP_OPTIONS) { perform(action) }
         }
         contextPopup?.dismiss()
-        contextPopup = ContextMenuPopup.show(webView, x, y, items)
+        contextPopup = ContextMenuPopup.show(webView, x, y, lines(controller.contextMenu(hit, layout, page)), themed = this)
     }
+
+    /** The page's own link, or null for one that is no use elsewhere, such as a blank page's. */
+    private fun pageLink(): String? = webView.url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+
+    private fun copyLink(url: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(getString(R.string.site_menu_copy_link), url))
 
     /** [x], [y] is where the menu opened, for Hide element (T5.10); [fromKey] when the menu key opened it. */
     private fun performMenuAction(action: MenuAction, hit: HitType, extra: String?, x: Float, y: Float, fromKey: Boolean) {
         when (action) {
-            MenuAction.COPY_LINK -> withLinkUrl(hit, extra) { url ->
-                val clipboard = getSystemService(ClipboardManager::class.java)
-                clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.site_menu_copy_link), url))
-            }
+            MenuAction.COPY_LINK -> withLinkUrl(hit, extra, ::copyLink)
             MenuAction.OPEN_LINK -> withLinkUrl(hit, extra, ::openExternal)
             MenuAction.SAVE_IMAGE ->
                 if (extra != null) download(webView, extra, null, null) else fail(R.string.site_download_unsupported)
@@ -1786,6 +1795,14 @@ abstract class SiteActivity : AppCompatActivity() {
                 optionsHintSeen()
                 elementHider.start(x, y, fromKey)
             }
+            MenuAction.BACK -> webView.goBack()
+            MenuAction.FORWARD -> webView.goForward()
+            MenuAction.RELOAD -> reload()
+            MenuAction.COPY_PAGE_LINK -> pageLink()?.let(::copyLink)
+            MenuAction.SHARE_PAGE -> pageLink()?.let { ShareBridge.openSheet(this, it, webView.title.orEmpty()) }
+            MenuAction.PRINT -> printPage()
+            // Their buttons do the rest.
+            MenuAction.NAVIGATION, MenuAction.ZOOM -> Unit
         }
     }
 
@@ -2231,7 +2248,7 @@ abstract class SiteActivity : AppCompatActivity() {
 
     /**
      * Sends App options' changes to Shrimpl when it closes in any way (its close button, Back, a tap
-     * outside, the activity ending) and before it opens a page there, so the edit page never misses a
+     * outside, the activity ending), when the app leaves the screen and before it opens a page there, so the edit page never misses a
      * change that already applies here.
      */
     private fun sendOptionChanges() {
@@ -2250,7 +2267,8 @@ abstract class SiteActivity : AppCompatActivity() {
         val before = profile
         val site = answer.site ?: before
         session.takeSettings(LiveSettings.of(unsent.applyTo(answer.settings.applyTo(site))), site)
-        prefs.liveChoices = unsent
+        // The build has what it was made with, and Shrimpl may be gone the next time. A site that comes with the answer is kept there.
+        prefs.liveChoices = if (answer.site == null) LiveChanges.between(session.built, profile) else unsent
         // Another window of the site may have taken them first, so not compared with what the site was just now.
         if (LiveSettings.of(profile).applyTo(shownAs) != profile) return recreate()
         applyLiveSettings(before)

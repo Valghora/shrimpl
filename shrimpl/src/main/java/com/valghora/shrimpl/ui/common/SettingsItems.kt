@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -110,6 +111,9 @@ private val LocalWrapLine = staticCompositionLocalOf<WrapLine?> { null }
 /** The space between an item's text and the widest trailing element of its section. */
 private val TEXT_GAP = 24.dp
 
+/** The color of a group's items, where the group gives one. */
+private val LocalItemContainer = compositionLocalOf<Color?> { null }
+
 /** Whether an item sits in a [SettingsSection], which shapes it by its place in the group. */
 val LocalInGroup = staticCompositionLocalOf { false }
 
@@ -140,12 +144,15 @@ fun SectionTitle(title: String, @DrawableRes icon: Int) = Row(
     Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.asHeading())
 }
 
-/** A [SettingsSection]'s items without a title over them, for a page whose own title says what they are. */
+/**
+ * A [SettingsSection]'s items without a title over them, for a page or dialog whose own title says what they are. [container] is the items' color, a
+ * dialog's one tone over its own.
+ */
 @Composable
-fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun SettingsGroup(modifier: Modifier = Modifier, container: Color = MaterialTheme.colorScheme.surfaceContainer, content: @Composable () -> Unit) {
     val wrapLine = remember { WrapLine() }
     Layout(
-        content = { CompositionLocalProvider(LocalInGroup provides true, LocalWrapLine provides wrapLine, content = content) },
+        content = { CompositionLocalProvider(LocalInGroup provides true, LocalWrapLine provides wrapLine, LocalItemContainer provides container, content = content) },
         modifier = modifier,
     ) { measurables, constraints ->
         val placeables = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
@@ -213,7 +220,7 @@ fun SettingsItem(
     enabled: Boolean = true,
     role: Role? = null,
     onClick: (() -> Unit)? = null,
-    container: Color = MaterialTheme.colorScheme.surfaceContainer,
+    container: Color = LocalItemContainer.current ?: MaterialTheme.colorScheme.surfaceContainer,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     button: (@Composable () -> Unit)? = null,
@@ -531,19 +538,20 @@ internal fun DialogField(
     )
 }
 
-/** The dialog that edits a setting's text (docs/SHRIMPL_SPEC.md R3.3): a [WideDialog] with Cancel and Okay. */
+/** The dialog that edits a setting's text (docs/SHRIMPL_SPEC.md R3.3): a [WideDialog] with Cancel and Okay, which is off unless it [canOkay]. */
 @Composable
-fun SettingDialog(title: String, onOkay: () -> Unit, onDismiss: () -> Unit, content: @Composable () -> Unit) = WideDialog(
+fun SettingDialog(title: String, onOkay: () -> Unit, onDismiss: () -> Unit, canOkay: Boolean = true, content: @Composable () -> Unit) = WideDialog(
     title,
     onDismiss,
-    confirmButton = { TextButton(onClick = onOkay) { Text(stringResource(R.string.action_ok)) } },
+    confirmButton = { TextButton(onClick = onOkay, enabled = canOkay) { Text(stringResource(R.string.action_ok)) } },
     dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    content,
+    content = content,
 )
 
 /**
  * A setting's dialog (docs/SHRIMPL_SPEC.md R3.3): [content] under [title]. Each is Material's widest, or the window's
- * width less a margin, whatever it holds, and its content scrolls where the window is short.
+ * width less a margin, whatever it holds, and its content scrolls where the window is short. One that holds a [list] has the
+ * size of a popup where those show ([showsPopups]).
  */
 @Composable
 fun WideDialog(
@@ -551,11 +559,17 @@ fun WideDialog(
     onDismiss: () -> Unit,
     confirmButton: @Composable () -> Unit,
     dismissButton: @Composable () -> Unit,
+    list: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val size = if (list && showsPopups()) {
+        Modifier.padding(vertical = POPUP_MARGIN).width(minOf(POPUP_WIDTH, windowWidth() - POPUP_MARGIN * 2)).heightIn(max = POPUP_MAX_HEIGHT)
+    } else {
+        Modifier.width(minOf(DIALOG_WIDTH, windowWidth() - DIALOG_MARGIN * 2))
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.width(minOf(DIALOG_WIDTH, windowWidth() - DIALOG_MARGIN * 2)),
+        modifier = size,
         title = { Text(title) },
         text = { DialogBody(Modifier.fillMaxWidth()) { content() } },
         confirmButton = confirmButton,

@@ -36,6 +36,15 @@ function value(file, pattern) {
 /** A size of a composable, by the name of its constant. */
 const dp = (file, name) => Number(value(UI + file, new RegExp(`val ${name}\\b[^=\\n]*= ([\\d.]+)\\.dp`)));
 
+/** The classes of the parts, which only the parts write: they add [OWN] to each. */
+const OWN = 'part';
+const BY_HAND = /class="(button|item|group|title|switch|choice|field|dialogfield|step|card|dialog|tile|tonal|view|iconbutton|sheet|menu|widget|screen)\b/g;
+/** Stops a mockup that draws a part by hand, or a field as an input: it would miss what the standard says of that part. */
+function noneByHand(given) {
+  const found = JSON.stringify(given)?.replaceAll('\\"', '"').match(new RegExp(`${BY_HAND.source}|<(input|textarea|button|select)\\b`));
+  if (found) throw new Error(`mockup: "${found[1] ?? found[2]}" is drawn by hand; use the part of parts() for it, or add one here from its composable`);
+}
+
 const escape = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 /** The parts, in the dark theme or, with [light], the light one. */
@@ -119,7 +128,8 @@ export function parts({light = false} = {}) {
   const settings = 'common/SettingsItems.kt';
   const item = (title, {summary, tone, detail, end = '', symbol, off = false} = {}) =>
     `<div class="item${off ? ' off' : ''}">${symbol ? icon(symbol) : ''}<div class="grow"><b>${escape(title)}</b>${summary ? `<p${tone ? ` style="color:${tint(tone)}"` : ''}>${escape(summary)}</p>` : ''}${detail ? `<p>${escape(detail)}</p>` : ''}</div>${end}</div>`;
-  const section = (title, symbol, items) => `<div class="title">${icon(symbol)}${escape(title)}</div><div class="group">${items.join('')}</div>`;
+  /** Items as SettingsSection, or without a [title] as SettingsGroup. */
+  const section = (title, symbol, items) => `${title ? `<div class="title">${icon(symbol)}${escape(title)}</div>` : ''}<div class="group">${items.join('')}</div>`;
   const toggle = (on) => `<div class="switch${on ? ' on' : ''}"><i>${on ? icon('Check', 16) : ''}</i></div>`;
   const choice = (label) => `<div class="choice">${escape(label)}${icon('KeyboardArrowDown')}</div>`;
 
@@ -128,6 +138,12 @@ export function parts({light = false} = {}) {
     `<div class="item option${selected ? ' chosen' : ''}">${icon(symbol)}<div class="grow"><b>${escape(name)}</b><p>${escape(detail)}</p></div>${selected ? icon('Check') : '<span style="width:24px"></span>'}</div>`;
   /** A page's text field with [value] in it and its round button. */
   const field = (label, value, symbol) => `<div class="field"><div class="grow"><small>${escape(label)}</small>${escape(value)}</div><div class="round">${icon(symbol)}</div></div>`;
+  /**
+   * The text field of a dialog, as AppTextField inDialog and the web apps' dialogField: its label is the title's words. Empty it has the label alone;
+   * [typing] gives it the edge.
+   */
+  const dialogField = (label, value, {typing = false} = {}) =>
+    `<div class="dialogfield${typing ? ' typing' : ''}">${value || typing ? `<small>${escape(label)}</small><span>${escape(value)}</span>` : `<span class="resting">${escape(label)}</span>`}</div>`;
   /** A step of the search or of a build, by its state in StepState. */
   const step = (label, state) => {
     const mark = {DONE: () => `<span style="color:${tint('SUCCESS')}">${icon('CheckCircle')}</span>`, FAILED: () => `<span style="color:${tint('ERROR')}">${icon('ErrorIcon')}</span>`,
@@ -146,6 +162,9 @@ export function parts({light = false} = {}) {
   /** A dialog with its text buttons. With [cancel], a question with two answers: that one is apart, at the start. */
   const dialog = (title, words, buttons, {cancel} = {}) =>
     `<div class="scrim"></div><div class="dialog"><h2>${escape(title)}</h2><p>${escape(words)}</p><div class="row">${cancel ? `<div class="apart">${button('text', cancel)}</div>` : ''}${buttons.map((b) => button('text', b)).join('')}</div></div>`;
+  /** A dialog that edits a value or a name, as SettingDialog and the web apps' askName: Cancel and Okay under its field. */
+  const editDialog = (title, value, {typing = false, label = title} = {}) =>
+    `<div class="scrim"></div><div class="dialog"><h2>${escape(title)}</h2>${dialogField(label, value, {typing})}<div class="row">${button('text', text('action_cancel'))}${button('text', text('action_ok'))}</div></div>`;
   const buttonFade = dp('common/Sheets.kt', 'BUTTON_FADE');
   const buttonMargin = dp('common/Sheets.kt', 'BUTTON_MARGIN');
   const barHeight = dp('common/FormColumn.kt', 'BAR_HEIGHT');
@@ -166,6 +185,10 @@ export function parts({light = false} = {}) {
   const RUNTIME = 'webapp-runtime/src/main/java/com/valghora/shrimpl/runtime/';
   const viewDp = (file, name) => Number(value(`${RUNTIME}${file}.kt`, new RegExp(`const val ${name} = ([\\d.]+)`)));
   const siteText = (name) => value('webapp-runtime/src/main/res/values/strings.xml', new RegExp(`<string name="${name}"[^>]*>([^<]*)</string>`)).replace(/\\(['"@?])/g, '$1');
+  /** How an item of a menu looks under the pointer ('hover'), while it is selected ('press'), as the design standard has it, or while its submenu is 'open'. */
+  const stated = (state) => (state ? ` data-state="${state}"` : '');
+  const COLORS = '.claude/skills/ui-design-standard/references/color.md';
+  const [hovered, pressed] = [/`onSurface` at (\d+) % for hover/, /(\d+) % for press/].map((share) => Number(value(COLORS, share)) / 100);
   /** A tile of Quick Settings, as OptionTiles.Tile lays it out. A [wide] one has a row of its own. */
   const tile = (title, symbol, {says = '', on = false, wide = false, end = ''} = {}) =>
     `<div class="tile${on ? ' on' : ''}${wide ? ' wide' : ''}">${icon(symbol)}<div class="grow"><b>${escape(title)}</b>${says ? `<p>${escape(says)}</p>` : ''}</div>${end}</div>`;
@@ -173,13 +196,27 @@ export function parts({light = false} = {}) {
   const zoom = () => ['site_ic_zoom_out', '', 'site_ic_zoom_in'].map((name) => (name ? `<div class="tonal">${icon(name)}</div>` : '<div class="percent">100%</div>')).join('');
   /** A row of a page behind a tile, as OptionRows.Row. */
   const row = (title, end = '', {symbol, off = false, detail} = {}) => `<div class="view${off ? ' off' : ''}">${symbol ? icon(symbol) : ''}<div class="grow">${escape(title)}${detail ? `<p>${escape(detail)}</p>` : ''}</div>${end}</div>`;
+  /** An icon alone, as MenuPageRow.iconButton. */
+  const iconButton = (symbol) => `<div class="iconbutton">${icon(symbol)}</div>`;
+  /** A line of the Menu page, as MenuRows.Row: its handle, icon and name, then an arrow for a [submenu], and its X; one that [stays] has a lock. A separator has the name null. */
+  const menuRow = (name, symbol, {detail, submenu = false, stays = false} = {}) =>
+    `<div class="view line">${iconButton('site_ic_drag')}${symbol ? icon(symbol) : ''}<div class="grow">${name === null ? '<hr>' : escape(name)}${detail ? `<p>${escape(detail)}</p>` : ''}</div>${submenu ? icon('site_ic_chevron_right') : ''}${stays ? iconButton('site_ic_lock').replace('class="', 'class="stays ') : iconButton('site_ic_close')}</div>`;
   /** An app's bottom sheet over its page: [body] under [title], with [end] beside that, as AppOptionsPanel. */
   const appSheet = (title, body, {end = '', width = 412, height = 640, tall} = {}) =>
     `<div class="screen" style="width:${width}px;height:${height}px"><div class="scrim"></div><div class="sheet"${tall ? ` style="height:${tall}px"` : ''}><div class="handle"></div><div class="head"><span class="grow">${escape(title)}</span>${end}</div>${body}</div></div>`;
 
+  /** A row of a web app's context menu with the buttons Back, Forward and Reload, or the zoom's; in the menu's grays if [tonal]. */
+  const widget = (name, {tonal: gray = false} = {}) => {
+    const buttons = {navigation: ['site_ic_back', 'site_ic_forward', 'site_ic_option_pull_to_refresh'], zoom: ['site_ic_menu_zoom_out', '', 'site_ic_option_zoom']}[name];
+    return `<div class="widget${gray ? ' plain' : ''}">${buttons.map((b) => (b ? `<i>${icon(b)}</i>` : '<span>100%</span>')).join('')}</div>`;
+  };
+  /** An app's context menu, as ContextMenuPopup: [items] are a name and its icon each, a submenu's with true after them and then any state, or 'separator', or a `widget`. */
+  const contextMenu = (items) => `<div class="menu">${items.map((item) => (item === 'separator' ? '<hr>' : typeof item === 'string' ? item
+    : `<div${stated(item[3])}>${icon(item[1])}<span class="grow">${escape(item[0])}</span>${item[2] ? icon('site_ic_chevron_right') : ''}</div>`)).join('')}</div>`;
+
   const css = `*{box-sizing:border-box;margin:0}svg{display:block;flex:none;fill:currentColor}
 .screen{position:relative;overflow:hidden;background:${role('surface')};color:${role('onSurface')};border-radius:12px;font:400 14px/20px Roboto,sans-serif}
-.grow{flex:1;min-width:0}.button{display:flex;align-items:center;justify-content:center;gap:8px;flex:none;font-weight:500;white-space:nowrap}
+.grow{flex:1;min-width:0}.button{display:flex;align-items:center;justify-content:center;gap:8px;flex:none;font-size:14px;line-height:20px;font-weight:500;white-space:nowrap}
 .page{position:absolute;left:16px;right:16px}.fade{position:absolute;left:0;right:0;bottom:0}
 .bar{position:absolute;inset:0 0 auto;padding:0 24px 0 16px;background:${role('surfaceContainer')};display:flex;align-items:center;gap:20px;font-size:22px;line-height:28px}
 .title{display:flex;align-items:center;gap:10px;color:${role('primary')};font-size:16px;line-height:24px;font-weight:500;padding:24px 4px 12px}
@@ -188,7 +225,8 @@ export function parts({light = false} = {}) {
 .off>*{opacity:${value(UI + settings, /DISABLED_ALPHA = ([\d.]+)f/)}}.item b{display:block;font-size:16px;line-height:24px;font-weight:500}.item p{margin-top:2px;color:${role('onSurfaceVariant')}}
 .option{border-radius:${corner('ItemRadius')}!important;gap:16px}.option svg{color:${role('primary')}}.option+.option{margin-top:${dp(settings, 'OPTION_GAP')}px}
 .chosen{background:${role('primaryContainer')}}.chosen,.chosen p,.chosen svg{color:${role('onPrimaryContainer')}!important}.chosen b{font-weight:700}
-.field{display:flex;gap:8px;font-size:16px;line-height:24px}.field .grow{height:${dp('common/AppTextField.kt', 'FIELD_HEIGHT')}px;padding:8px 24px;border-radius:999px;background:${role('surfaceContainer')}}.field small{display:block;font-size:12px;line-height:16px;color:${role('onSurfaceVariant')}}.round{width:${dp('common/AppTextField.kt', 'FIELD_HEIGHT')}px;border-radius:50%;display:grid;place-items:center;background:${tonal.back};color:${tonal.front}}
+.field{display:flex;gap:8px;font-size:16px;line-height:24px}.field .grow{height:${dp('common/AppTextField.kt', 'FIELD_HEIGHT')}px;padding:8px 16px;border-radius:999px;background:${role('surfaceContainer')}}.field small{display:block;font-size:12px;line-height:16px;color:${role('onSurfaceVariant')}}.dialogfield{height:${dp('common/AppTextField.kt', 'FIELD_HEIGHT')}px;margin-bottom:24px;padding:8px 16px;border-radius:${corner('Search')};background:${role('surfaceContainerHighest')};display:flex;flex-direction:column;justify-content:center;font-size:16px;line-height:24px}.dialogfield small{font-size:12px;line-height:16px}.dialogfield small,.resting{color:${role('onSurfaceVariant')}}.typing{box-shadow:inset 0 0 0 ${viewDp('DialogField', 'EDGE_DP')}px ${role('primary')}}.typing small{color:${role('primary')}}.typing span::after{content:'';display:inline-block;width:2px;height:20px;margin-left:1px;vertical-align:-4px;background:${role('primary')}}
+.round{width:${dp('common/AppTextField.kt', 'FIELD_HEIGHT')}px;border-radius:50%;display:grid;place-items:center;background:${tonal.back};color:${tonal.front}}
 .step{display:flex;align-items:center;gap:${dp('common/StepLine.kt', 'STEP_GAP')}px;font-size:16px;line-height:24px;margin-top:12px}.step i{width:24px;height:24px;border-radius:50%}
 .switch{width:52px;height:32px;flex:none;border-radius:16px;border:2px solid ${role('outline')};background:${role('surfaceContainerHighest')};display:flex;align-items:center;padding:6px}.switch i{width:16px;height:16px;border-radius:8px;background:${role('outline')};display:grid;place-items:center}
 .switch.on{border-color:${role('primary')};background:${role('primary')};justify-content:flex-end;padding:2px}.switch.on i{width:24px;height:24px;border-radius:12px;background:${role('onPrimary')};color:${role('primary')}}
@@ -201,12 +239,23 @@ export function parts({light = false} = {}) {
 .tonal{width:40px;height:40px;margin:4px;border-radius:50%;display:grid;place-items:center;background:${tonal.back};color:${tonal.front}}.percent{min-width:64px;text-align:center;font-weight:500;font-size:16px;line-height:24px}.tile:has(.percent){gap:0}.tile:has(.percent)>.grow{margin-left:12px}
 .view{min-height:72px;margin-top:${viewDp('OptionRows', 'ITEM_GAP_DP')}px;padding:8px 20px;display:flex;align-items:center;gap:16px;background:${role('surfaceContainerHigh')};border-radius:${viewDp('OptionRows', 'INNER_RADIUS_DP')}px;font-size:16px;line-height:24px;font-weight:500}.view p{font-size:14px;line-height:20px;font-weight:400;color:${role('onSurfaceVariant')}}
 .view:first-child{border-top-left-radius:${viewDp('OptionRows', 'OUTER_RADIUS_DP')}px;border-top-right-radius:${viewDp('OptionRows', 'OUTER_RADIUS_DP')}px}.view:last-child{border-bottom-left-radius:${viewDp('OptionRows', 'OUTER_RADIUS_DP')}px;border-bottom-right-radius:${viewDp('OptionRows', 'OUTER_RADIUS_DP')}px}
+.view.line{margin-top:${viewDp('MenuRows', 'GAP_DP')}px;border-radius:${viewDp('OptionRows', 'OUTER_RADIUS_DP')}px;min-height:${viewDp('MenuRows', 'HEIGHT_DP')}px;padding:${viewDp('MenuRows', 'EDGE_DP')}px 8px ${viewDp('MenuRows', 'EDGE_DP')}px 0;gap:0}.line>svg{margin-right:${viewDp('MenuRows', 'ICON_GAP_DP')}px}.line>.grow~svg{margin-right:0}.line hr{height:1px;border:0;margin:0;width:${viewDp('MenuRows', 'SEPARATOR_DP')}px;background:${role('outline')}}.stays{color:${role('onSurfaceVariant')}}.iconbutton{width:40px;height:40px;margin:4px;border-radius:50%;display:grid;place-items:center;flex:none}
+[data-state]{position:relative}[data-state]::after{content:"";position:absolute;inset:0;border-radius:inherit;background:currentColor;opacity:${hovered}}[data-state=press]::after{opacity:${pressed}}[data-state=open]::after{opacity:0}.menu [data-state]{background:${role('secondaryContainer')};color:${role('onSecondaryContainer')};margin:0 ${viewDp('ContextMenuPopup', 'ITEM_INSET_DP')}px;padding:0 ${viewDp('ContextMenuPopup', 'SIDE_DP') - viewDp('ContextMenuPopup', 'ITEM_INSET_DP')}px;border-radius:${viewDp('ContextMenuPopup', 'ITEM_CORNER_DP')}px}
+.menu{display:inline-block;font-size:14px;line-height:20px;min-width:${viewDp('ContextMenuPopup', 'MIN_WIDTH_DP')}px;max-width:${viewDp('ContextMenuPopup', 'MAX_WIDTH_DP')}px;padding:4px 0;border-radius:${viewDp('ContextMenuPopup', 'CORNER_DP')}px;background:${role('surfaceContainer')};box-shadow:0 2px 6px #0008}.menu div{min-height:${viewDp('ContextMenuPopup', 'ITEM_HEIGHT_DP')}px;padding:0 ${viewDp('ContextMenuPopup', 'SIDE_DP')}px;display:flex;align-items:center;gap:${viewDp('ContextMenuPopup', 'ICON_GAP_DP')}px;font-weight:500}.menu svg{color:${role('primary')}}.menu [data-state] svg{color:inherit}.menu hr{height:1px;border:0;margin:${viewDp('ContextMenuPopup', 'EDGE_DP')}px ${viewDp('ContextMenuPopup', 'SEPARATOR_INSET_DP')}px;background:${role('outlineVariant')}}
+.menu .widget{padding:0 ${viewDp('ContextMenuPopup', 'EDGE_DP') + 4}px;gap:8px}.widget>*{flex:1;min-width:${viewDp('ContextMenuPopup', 'WIDGET_PART_DP') - 8}px;height:40px;border-radius:20px;display:grid;place-items:center}.widget i{background:${role('primaryContainer')}}.menu .widget i svg{color:${role('onPrimaryContainer')}}.plain i{background:${role('surfaceContainerHighest')}}.menu .plain i svg{color:${role('onSurface')}}
 .sheet{position:absolute;left:0;right:0;bottom:0;padding:0 ${viewDp('AppOptionsPanel', 'SIDE_DP')}px ${viewDp('AppOptionsPanel', 'SHEET_BOTTOM_DP')}px;border-radius:28px 28px 0 0;background:${role('surfaceContainer')}}.handle{width:32px;height:4px;border-radius:2px;margin:${viewDp('AppOptionsPanel', 'HANDLE_ROOM_DP')}px auto;background:${role('onSurfaceVariant')}}.head{min-height:${viewDp('AppOptionsPanel', 'TITLE_HEIGHT_DP')}px;padding-left:${viewDp('AppOptionsPanel', 'TITLE_SIDE_DP') - viewDp('AppOptionsPanel', 'SIDE_DP')}px;margin-bottom:${viewDp('AppOptionsPanel', 'TITLE_BOTTOM_DP')}px;display:flex;align-items:center;font-size:22px;line-height:28px}`;
-  return {css, role, text, icon, button, item, section, toggle, choice, optionCard, field, step, message, dialog, screen, siteText, tile, zoom, row, appSheet};
+  const drawn = {button, item, section, toggle, choice, optionCard, field, dialogField, step, message, dialog, editDialog, screen, tile, zoom, row, iconButton, menuRow, appSheet, contextMenu, widget};
+  // What a part is given may hold other parts, never one drawn by hand; then what it made is known as a part's.
+  const checked = Object.fromEntries(Object.entries(drawn).map(([name, part]) => [name, (...given) => {
+    noneByHand(given);
+    return part(...given).replaceAll(BY_HAND, `class="${OWN} $1`);
+  }]));
+  return {css, role, text, icon, siteText, ...checked};
 }
 
 /** Writes [frames], each a caption and a screen, side by side as `<file>.jpg`, small enough to be looked at anywhere. */
 export async function picture(file, frames, {light = false} = {}) {
+  noneByHand(frames);
   const {chromium} = createRequire(import.meta.url)('playwright');
   const fonts = process.env.MOCKUP_FONTS;
   if (!fonts) console.error('mockup: MOCKUP_FONTS is not set, so the text is not in Roboto');
@@ -238,8 +287,8 @@ function all(p) {
     p.optionCard(p.text('open_as_native'), p.text('open_as_native_detail'), 'ic_section_install', true), p.optionCard(p.text('open_as_web'), p.text('open_as_web_detail'), 'ic_section_window', false),
     `<div style="height:16px"></div>${p.field(p.text('field_website'), 'example.com', 'Search')}`, ...['DONE', 'CURRENT', 'FAILED', 'WAITING'].map((state) => p.step(state, state)),
     ...['SUCCESS', 'ERROR', 'UPDATE', 'CAUTION', 'INFO'].map((tone) => `<div style="margin-top:8px">${p.message(tone, tone, tone === 'ERROR' ? [p.text('action_dismiss')] : [])}</div>`),
-    `<div style="height:16px"></div><div class="tiles">${p.tile(p.siteText('site_option_zoom'), 'site_ic_option_zoom', {wide: true, end: p.zoom()})}${p.tile('on', 'site_ic_option_dark_mode', {says: 'On', on: true})}${p.tile('off', 'site_ic_option_dark_mode', {says: 'Off'})}</div><div style="margin-top:16px">${p.row('row', p.toggle(true))}${p.row('row')}</div>`,
-  ], {height: 2200});
+    `<div style="height:16px"></div><div class="tiles">${p.tile(p.siteText('site_option_zoom'), 'site_ic_option_zoom', {wide: true, end: p.zoom()})}${p.tile('on', 'site_ic_option_dark_mode', {says: 'On', on: true})}${p.tile('off', 'site_ic_option_dark_mode', {says: 'Off'})}</div><div style="margin-top:16px">${p.row('row', p.toggle(true))}${p.row('row')}</div><div style="margin-top:16px">${p.menuRow('line', 'site_ic_menu_print')}${p.menuRow('submenu', 'site_ic_menu_submenu', {submenu: true})}</div><div style="margin-top:16px">${p.contextMenu([p.widget('navigation'), p.widget('zoom', {tonal: true}), ['submenu', 'site_ic_menu_submenu', true], 'separator', ['item', 'site_ic_menu_app_options']])}</div>`,
+  ], {height: 2500});
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
@@ -249,11 +298,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
     process.exit(2);
   }
   const both = [['Dark', parts()], ['Light', parts({light: true})]];
+  const edit = both.map(([, p]) => ['', 'Tools'].map((value) => ['Dialog that edits', p.screen('Menu', [], {height: 320, dialog: p.editDialog(p.siteText('site_menu_new_submenu'), value, {typing: Boolean(value)})})]));
   const dialog = both.map(([name, p]) => [name, p.screen('Settings', [], {dialog: p.dialog(p.text('update_allow_title'), p.text('update_allow_text'), [p.text('action_disallow'), p.text('action_allow')], {cancel: p.text('action_cancel')})})]);
   if (option === '--check') {
     both.forEach(([, p]) => all(p));
     console.log('mockup: every part has its values in the code');
   } else {
-    for (const light of [false, true]) await picture(`${option}-${light ? 'light' : 'dark'}`, [['Parts', all(parts({light}))], ['Dialog', dialog[Number(light)][1]]], {light});
+    for (const light of [false, true]) await picture(`${option}-${light ? 'light' : 'dark'}`, [['Parts', all(parts({light}))], ['Dialog', dialog[Number(light)][1]], ...edit[Number(light)]], {light});
   }
 }

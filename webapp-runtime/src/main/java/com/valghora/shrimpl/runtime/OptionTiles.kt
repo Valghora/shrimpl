@@ -89,21 +89,25 @@ internal object OptionTiles {
 
     /**
      * The tiles in rows: two beside each other, and a wide one, or one left over, in a row of its own. In a window too
-     * short for a dialog two wide ones share the first row where both fit, so that nothing has to scroll. Text too large
+     * short for a dialog three share a row where they fit, so that nothing has to scroll. Text too large
      * for two columns gets one. Of its padding it keeps the bottom, the only one it is given.
      */
     private class Grid(context: Context) : ViewGroup(context) {
         private val gap = dp(context, GAP_DP)
 
+        /** The width of each of [count] tiles in a row [width] pixels wide. */
+        private fun share(width: Int, count: Int) = (width - (count - 1) * gap) / count
+
         /** The rows as last measured. */
         private var rows: List<List<Tile>> = emptyList()
 
-        private fun arrange(half: Int): List<List<Tile>> {
+        private fun arrange(width: Int): List<List<Tile>> {
+            val half = share(width, 2)
             val tiles = children.filterIsInstance<Tile>().toList()
             val window = resources.configuration
             val (wide, small) = tiles.partition { it.wide }
             if (window.fontScale > LARGE_TEXT && small.any { !it.fitsOnALine(half) }) return tiles.map { listOf(it) }
-            if (window.screenHeightDp < OptionsLayout.DIALOG_MIN_HEIGHT_DP && wide.size == 2 && wide.all { it.fitsOnALine(half) }) return listOf(wide) + small.chunked(2)
+            if (window.screenHeightDp < OptionsLayout.DIALOG_MIN_HEIGHT_DP && small.all { it.fitsOnALine(share(width, 3)) }) return wide.map { listOf(it) } + small.chunked(3)
             return buildList {
                 tiles.forEach { tile ->
                     val row = lastOrNull()
@@ -114,11 +118,10 @@ internal object OptionTiles {
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val width = MeasureSpec.getSize(widthMeasureSpec)
-            val half = (width - gap) / 2
-            rows = arrange(half)
+            rows = arrange(width)
             var height = -gap
             rows.forEach { row ->
-                val across = MeasureSpec.makeMeasureSpec(if (row.size == 2) half else width, MeasureSpec.EXACTLY)
+                val across = MeasureSpec.makeMeasureSpec(share(width, row.size), MeasureSpec.EXACTLY)
                 row.forEach { it.measure(across, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)) }
                 val tallest = row.maxOf { it.measuredHeight }
                 row.filter { it.measuredHeight < tallest }.forEach { it.measure(across, MeasureSpec.makeMeasureSpec(tallest, MeasureSpec.EXACTLY)) }
@@ -131,8 +134,8 @@ internal object OptionTiles {
             var top = 0
             rows.forEach { row ->
                 row.forEachIndexed { index, tile ->
-                    val atStart = index == 0
-                    val left = if (atStart == (layoutDirection == LAYOUT_DIRECTION_LTR)) 0 else width - tile.measuredWidth
+                    val start = index * (tile.measuredWidth + gap)
+                    val left = if (layoutDirection == LAYOUT_DIRECTION_LTR) start else width - start - tile.measuredWidth
                     tile.layout(left, top, left + tile.measuredWidth, top + tile.measuredHeight)
                 }
                 top += row.maxOf { it.measuredHeight } + gap
@@ -144,7 +147,7 @@ internal object OptionTiles {
      * An icon, then the title over any value, then any [trailing] control. [wide]: it takes a row of its own, with a
      * larger title.
      */
-    private class Tile(context: Context, private val trailing: View? = null, val wide: Boolean = trailing != null) : LinearLayout(context) {
+    private class Tile(context: Context, private val trailing: View? = null, val wide: Boolean = false) : LinearLayout(context) {
         private val icon = ImageView(context)
         private val title = text(context, "", if (wide) com.google.android.material.R.attr.textAppearanceTitleMedium else com.google.android.material.R.attr.textAppearanceLabelLarge)
         private val value = text(context, "", com.google.android.material.R.attr.textAppearanceBodyMedium)
@@ -306,23 +309,7 @@ internal object OptionTiles {
             }
         val zoomOut = button(R.drawable.site_ic_zoom_out, context.getString(R.string.site_shortcut_zoom_out))
         val zoomIn = button(R.drawable.site_ic_zoom_in, context.getString(R.string.site_shortcut_zoom_in))
-        val reset = text(context, "", com.google.android.material.R.attr.textAppearanceTitleMedium).apply {
-            gravity = Gravity.CENTER
-            maxLines = 1
-            minWidth = dp(context, 64)
-            minHeight = dp(context, 48)
-            isClickable = true
-            isFocusable = true
-            background = OptionRows.selectableBackground(context)
-            tooltipText = context.getString(R.string.site_option_zoom_reset)
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
-                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
-                    super.onInitializeAccessibilityNodeInfo(host, info)
-                    info.className = Button::class.java.name
-                }
-            })
-        }
+        val reset = percentButton(context, 64, com.google.android.material.R.attr.textAppearanceTitleMedium)
         val controls = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -331,14 +318,11 @@ internal object OptionTiles {
             addView(zoomIn)
         }
         // The tile is no control: its title and its buttons are heard on their own.
-        val tile = Tile(context, controls).apply { updatePaddingRelative(end = dp(context, GAP_DP)) }
+        val tile = Tile(context, controls, wide = true).apply { updatePaddingRelative(end = dp(context, GAP_DP)) }
         val show = { now: OptionZoom ->
             option = now
             tile.show(now)
-            val percent = context.getString(R.string.site_option_zoom_percent, now.zoom)
-            // Set only when it changes: setting a live region's text is heard.
-            if (reset.text.toString() != percent) reset.text = percent
-            reset.contentDescription = "${now.title} $percent, ${context.getString(R.string.site_option_zoom_reset)}"
+            showPercent(reset, now.title, now.zoom)
             zoomOut.isEnabled = now.zoom > DesktopSessionController.ZOOM_LEVELS.first()
             zoomIn.isEnabled = now.zoom < DesktopSessionController.ZOOM_LEVELS.last()
         }
@@ -350,5 +334,31 @@ internal object OptionTiles {
             }
         }
         return Bound(tile) { show(it as OptionZoom) }
+    }
+
+    /** The zoom between the buttons that change it, which resets it to 100 % when selected; [showPercent] gives it its text. */
+    fun percentButton(context: Context, leastWidth: Int, @AttrRes appearance: Int): TextView = text(context, "", appearance).apply {
+        gravity = Gravity.CENTER
+        maxLines = 1
+        minWidth = dp(context, leastWidth)
+        minHeight = dp(context, 48)
+        isClickable = true
+        isFocusable = true
+        background = OptionRows.selectableBackground(context)
+        tooltipText = context.getString(R.string.site_option_zoom_reset)
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = Button::class.java.name
+            }
+        })
+    }
+
+    fun showPercent(button: TextView, title: String, zoom: Int) {
+        val percent = button.context.getString(R.string.site_option_zoom_percent, zoom)
+        // Set only when it changes: setting a live region's text is heard.
+        if (button.text.toString() != percent) button.text = percent
+        button.contentDescription = "$title $percent, ${button.context.getString(R.string.site_option_zoom_reset)}"
     }
 }

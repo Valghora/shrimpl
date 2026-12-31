@@ -2,6 +2,12 @@ package com.valghora.shrimpl.runtime
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -11,6 +17,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.AttrRes
 import androidx.annotation.ColorInt
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
@@ -30,9 +37,13 @@ object OptionRows {
     private const val TEXT_GAP_DP = 24
 
     /** The edit page's item shape: 20 dp outer corners, 4 dp inner ones, 3 dp between items. */
-    private const val OUTER_RADIUS_DP = 20
+    const val OUTER_RADIUS_DP = 20
     private const val INNER_RADIUS_DP = 4
     private const val ITEM_GAP_DP = 3
+
+    /** Material's state layers (the design standard's `color.md`): how much of what is on the surface shows under a pointer, and for a press and keyboard focus. */
+    private const val HOVERED_PERCENT = 8
+    private const val PRESSED_PERCENT = 10
 
     /** The color of the items, a tone over the sheet's or dialog's. */
     @AttrRes
@@ -41,19 +52,18 @@ object OptionRows {
     /** What a sheet or dialog holds; [refresh] shows it as it is now. */
     class Group(val view: View, val refresh: () -> Unit)
 
-    /** Rounds [group]'s items as one group, with the gap between them. */
-    private fun shapeItems(group: ViewGroup) {
-        val items = group.children.toList()
+    /** Rounds [items] as one group, with the gap between them. */
+    fun shapeItems(items: List<View>) {
         items.forEachIndexed { index, item ->
-            item.background = itemShape(group.context, first = index == 0, last = index == items.lastIndex)
+            item.background = itemShape(item.context, first = index == 0, last = index == items.lastIndex)
             // The item's ripple stays inside its rounded shape.
             item.clipToOutline = true
-            (item.layoutParams as ViewGroup.MarginLayoutParams).topMargin = if (index > 0) dp(group.context, ITEM_GAP_DP) else 0
+            (item.layoutParams as ViewGroup.MarginLayoutParams).topMargin = if (index > 0) dp(item.context, ITEM_GAP_DP) else 0
         }
     }
 
     /** An item's background: [first] and [last] round its outer corners, as the edit page's groups do. */
-    private fun itemShape(context: Context, first: Boolean, last: Boolean): MaterialShapeDrawable {
+    fun itemShape(context: Context, first: Boolean, last: Boolean, @AttrRes container: Int = ITEM_COLOR): MaterialShapeDrawable {
         val outer = dp(context, OUTER_RADIUS_DP).toFloat()
         val inner = dp(context, INNER_RADIUS_DP).toFloat()
         val top = if (first) outer else inner
@@ -63,7 +73,7 @@ object OptionRows {
             .setBottomLeftCornerSize(bottom).setBottomRightCornerSize(bottom)
             .build()
         return MaterialShapeDrawable(shape).apply {
-            fillColor = ColorStateList.valueOf(color(context, ITEM_COLOR))
+            fillColor = ColorStateList.valueOf(color(context, container))
         }
     }
 
@@ -88,24 +98,29 @@ object OptionRows {
 
     // ----- Hidden elements (T5.11) -----
 
-    /** A row for each element [read] returns, whose X shows it again through [showAgain]. */
-    fun hiddenElements(context: Context, read: () -> List<HiddenElement>, showAgain: (HiddenElement) -> Unit): Group {
-        val rows = HiddenRows(context, read(), showAgain)
-        return Group(rows.view) { rows.show(read()) }
+    /**
+     * A row for each element [read] returns, whose X shows it again through [showAgain]. Without any it says how to hide one, which
+     * [inMenu] tells: whether the context menu has Hide element (T5.13).
+     */
+    fun hiddenElements(context: Context, read: () -> List<HiddenElement>, inMenu: () -> Boolean, showAgain: (HiddenElement) -> Unit): Group {
+        val rows = HiddenRows(context, read(), inMenu(), showAgain)
+        return Group(rows.view) { rows.show(read(), inMenu()) }
     }
 
     /**
      * A row for each hidden element, and the text that shows once none is left. A row goes as soon as its
      * element shows again, and keyboard focus moves to the next row's X.
      */
-    private class HiddenRows(private val context: Context, first: List<HiddenElement>, private val showAgain: (HiddenElement) -> Unit) {
+    private class HiddenRows(private val context: Context, first: List<HiddenElement>, inMenu: Boolean, private val showAgain: (HiddenElement) -> Unit) {
         private val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        private val empty = text(context, context.getString(R.string.site_hidden_empty), com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
+        private val empty = text(context, howToHide(inMenu), com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true).apply {
             // Where the title starts.
             updatePadding(left = dp(context, 8), right = dp(context, 8), top = dp(context, 8), bottom = dp(context, 8))
             // Heard when the last row goes and it shows.
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
+
+        private fun howToHide(inMenu: Boolean) = context.getString(if (inMenu) R.string.site_hidden_empty else R.string.site_hidden_empty_not_in_menu)
 
         /** The elements the rows show. */
         private var shown = first
@@ -120,7 +135,8 @@ object OptionRows {
             fill()
         }
 
-        fun show(now: List<HiddenElement>) {
+        fun show(now: List<HiddenElement>, inMenu: Boolean) {
+            empty.text = howToHide(inMenu)
             if (now == shown) return
             shown = now
             fill()
@@ -129,7 +145,7 @@ object OptionRows {
         private fun fill() {
             rows.removeAllViews()
             shown.forEach { element -> rows.addView(hiddenRow(context, element) { showAgain(it, element) }) }
-            shapeItems(rows)
+            shapeItems(rows.children.toList())
             empty.isVisible = shown.isEmpty()
         }
 
@@ -138,7 +154,7 @@ object OptionRows {
             val focused = row.hasFocus()
             shown = shown - element
             rows.removeView(row)
-            shapeItems(rows)
+            shapeItems(rows.children.toList())
             if (focused) rows.getChildAt(minOf(index, rows.childCount - 1))?.requestFocus()
             empty.isVisible = shown.isEmpty()
             showAgain(element)
@@ -182,9 +198,24 @@ object OptionRows {
     /** [value] dp in pixels. */
     fun dp(context: Context, value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
 
-    /** What shows under a pointer, a press and keyboard focus on a control. */
-    fun selectableBackground(context: Context) =
-        context.obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackground)).use { it.getDrawable(0) }
+    /**
+     * What shows under a pointer, a press and keyboard focus on a control, in the [shape] that gets a color: the design standard's state layers over
+     * any [fill], and the ripple of a press.
+     *
+     * Invariant: the layers are drawn here, as a ripple shows its color at a fifth of its strength under a pointer (`WebAppHighlightTest`). Under
+     * one it adds that fifth to a press too, which [PRESSED_PERCENT] then comes to.
+     */
+    fun selectableBackground(context: Context, fill: Drawable? = null, shape: (Int) -> Drawable = ::ColorDrawable): Drawable {
+        val on = color(context, com.google.android.material.R.attr.colorOnSurface)
+        fun layer(percent: Int) = ColorUtils.setAlphaComponent(on, percent * 255 / 100)
+        val states = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), shape(layer(HOVERED_PERCENT)))
+            addState(intArrayOf(android.R.attr.state_focused), shape(layer(PRESSED_PERCENT)))
+            addState(intArrayOf(android.R.attr.state_hovered), shape(layer(HOVERED_PERCENT)))
+        }
+        val ripple = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf()), intArrayOf(layer(PRESSED_PERCENT), Color.TRANSPARENT))
+        return RippleDrawable(ripple, LayerDrawable(listOfNotNull(fill, states).toTypedArray()), shape(Color.WHITE))
+    }
 
     private fun resolve(context: Context, attr: Int): Int =
         TypedValue().also { context.theme.resolveAttribute(attr, it, true) }.resourceId

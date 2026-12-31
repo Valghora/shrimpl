@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -29,7 +30,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -39,9 +39,10 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.core.MenuPress
+import com.valghora.shrimpl.runtime.R.string as MenuText
 import com.valghora.shrimpl.backend.Away
 import com.valghora.shrimpl.backend.BuildingBackend
-import com.valghora.shrimpl.backend.DirectBackend
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.AppOptionGroup
@@ -75,6 +76,8 @@ import com.valghora.shrimpl.ui.common.dataLater
 import com.valghora.shrimpl.ui.common.showAppInfo
 import com.valghora.shrimpl.ui.common.windowMenu
 import com.valghora.shrimpl.ui.form.categoriesWithErrors
+import com.valghora.shrimpl.ui.form.MenuArranging
+import com.valghora.shrimpl.ui.form.MenuPages
 import com.valghora.shrimpl.ui.form.rememberAppSettings
 import com.valghora.shrimpl.ui.form.title
 import com.valghora.shrimpl.ui.rememberPageMotion
@@ -89,6 +92,21 @@ internal data object CategoriesKey : NavKey
 /** One category's settings, over the categories. */
 @Serializable
 internal data class CategoryKey(val group: AppOptionGroup) : NavKey
+
+/** What counts for all of the app's menus, over Menu. */
+@Serializable
+internal data object MenuSettingsKey : NavKey
+
+/** The open submenu of one of the app's menus, over Menu. */
+@Serializable
+internal data object SubmenuKey : NavKey
+
+/** What can be added to one of the app's menus, or [inSubmenu] to its open submenu, over the page of that. */
+@Serializable
+internal data class MenuAddKey(val inSubmenu: Boolean) : NavKey
+
+/** Which buttons float over the page: Add, and Discard and Save. */
+private data class Floating(val adds: Boolean, val saves: Boolean)
 
 /**
  * A web app's settings (docs/SHRIMPL_SPEC.md R2.3): change, save as the next build, uninstall. They are two
@@ -175,9 +193,32 @@ fun EditScreen(
     }
 
     val onLater: (String) -> Unit = { sharedMessages.show(dataLater(it)) }
+    // R3.3: shown at once, as nothing is saved yet, and Undo hides them again.
+    val showAll: () -> Unit = {
+        model.showAllHidden()?.let { changes ->
+            model.messages.show(AppMessage(Tone.SUCCESS, undo = { model.bringBack(changes) }) { it.getString(R.string.hidden_elements_shown) })
+        }
+    }
     val pages = rememberNavBackStack(CategoriesKey)
+    val arranging = rememberSaveable(appId, saver = MenuArranging.Saver) { MenuArranging() }
+    val menuPages = remember(pages, arranging) {
+        // A page that is sliding away can still be selected on, as with a double click.
+        val add = { page: NavKey -> if (pages.last() is CategoryKey) pages.add(page) }
+        MenuPages(arranging, { add(MenuSettingsKey) }, { add(SubmenuKey) })
+    }
+    val settings by rememberUpdatedState(
+        rememberAppSettings(form, model::update, model::storedImage, current.appId to current.updatedAt, onShowAll = showAll, atHome = atHome, own = current.backend),
+    )
+    // R11.9: a submenu that isn't there any more, as the app put another in its place or its making was discarded, takes its pages with it.
+    val gone = pages.any { it == SubmenuKey || it == MenuAddKey(inSubmenu = true) } && arranging.openIn(form.form.menu) == null
+    LaunchedEffect(gone) {
+        // A change made here can take a frame to come back in the draft.
+        repeat(2) { withFrameNanos {} }
+        if (gone) while (pages.last() is SubmenuKey || pages.last() is MenuAddKey) pages.removeAt(pages.lastIndex)
+    }
     val open: (AppOptionGroup) -> Unit = { group ->
         while (pages.size > 1) pages.removeAt(pages.lastIndex)
+        arranging.press = MenuPress.EMPTY
         pages.add(CategoryKey(group))
     }
     // Saved, so a request is answered once, not again when the window is recreated.
@@ -214,12 +255,6 @@ fun EditScreen(
             dirty
         },
     )
-    // R3.3: shown at once, as nothing is saved yet, and Undo hides them again.
-    val showAll: () -> Unit = {
-        model.showAllHidden()?.let { changes ->
-            model.messages.show(AppMessage(Tone.SUCCESS, undo = { model.bringBack(changes) }) { it.getString(R.string.hidden_elements_shown) })
-        }
-    }
     val awayNotes = listOfNotNull(away?.let { Notice(Notice.Kind.CAUTION, awayNote(it, instead)) })
     val useInstead = instead?.let { stringResource(R.string.action_build_with, nameOf(it)) to { confirmInstead = true } }
     val currentSave by rememberUpdatedState(save)
@@ -232,9 +267,11 @@ fun EditScreen(
         focus = focus,
         // R2.3: once something is changed, Discard and Save float at the bottom, where Create does.
         buttons = { paneWidth ->
-            ActionButtons(Unit.takeIf { dirty }, Modifier.atContentEnd(paneWidth).onFocusChanged { buttonsHaveFocus = it.hasFocus }) {
-                SideActionButton(stringResource(R.string.action_discard)) { model.discard()?.let { changes -> model.messages.show(discardedMessage { model.bringBack(changes) }) } }
-                WithTooltip(stringResource(R.string.tooltip_save)) { ActionButton(stringResource(R.string.action_save), Symbols.Check, save) }
+            val adds = pages.last() == SubmenuKey || pages.last() == CategoryKey(AppOptionGroup.MENU) && settings.arrangesMenus
+            ActionButtons(Floating(adds, dirty).takeIf { adds || dirty }, Modifier.atContentEnd(paneWidth).onFocusChanged { buttonsHaveFocus = it.hasFocus }) { shown ->
+                if (shown.saves) SideActionButton(stringResource(R.string.action_discard)) { model.discard()?.let { changes -> model.messages.show(discardedMessage { model.bringBack(changes) }) } }
+                if (shown.adds) ActionButton(stringResource(MenuText.site_menu_add), Symbols.Add, tonal = true) { if (pages.last() !is MenuAddKey) pages.add(MenuAddKey(inSubmenu = pages.last() == SubmenuKey)) }
+                if (shown.saves) WithTooltip(stringResource(R.string.tooltip_save)) { ActionButton(stringResource(R.string.action_save), Symbols.Check, onClick = save) }
             }
         },
     ) {
@@ -251,7 +288,7 @@ fun EditScreen(
                 entry<CategoriesKey> {
                     CategoriesPage(
                         title = record?.profile?.name.orEmpty(),
-                        settings = rememberAppSettings(draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt }, onShowAll = showAll, atHome = atHome, own = current.backend),
+                        settings = settings,
                         notes = when {
                             away != null -> awayNotes
                             installed == false -> listOf(Notice(Notice.Kind.INFO, stringResource(R.string.edit_not_installed)))
@@ -305,12 +342,19 @@ fun EditScreen(
                         notes = awayNotes,
                         noteAction = useInstead,
                         messages = model.messages,
-                        settings = rememberAppSettings(
-                            draft ?: form, model::update, model::storedImage, record?.let { it.appId to it.updatedAt }, onShowAll = showAll, atHome = atHome, own = current.backend,
-                        ),
+                        settings = settings,
+                        menuPages = menuPages,
+                        focus = focus,
                         onBack = { pages.removeLastOrNull() },
                         onClose = currentOnClose,
                     )
+                }
+                entry<MenuSettingsKey> { MenuSettingsPage(settings, { pages.removeLastOrNull() }, currentOnClose) }
+                entry<SubmenuKey> { SubmenuPage(settings, arranging, { pages.removeLastOrNull() }, currentOnClose) }
+                entry<MenuAddKey> { key ->
+                    // A new submenu opens in the place of this page.
+                    val onSubmenu = { pages[pages.lastIndex] = SubmenuKey }
+                    MenuAddPage(settings, arranging, key.inSubmenu, onSubmenu, { pages.removeLastOrNull() }, currentOnClose)
                 }
             },
         )

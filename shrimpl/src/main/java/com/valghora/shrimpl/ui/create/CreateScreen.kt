@@ -19,7 +19,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -136,7 +135,7 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
             ActionButtons(action, Modifier.atContentEnd(paneWidth)) {
                 when (it) {
                     CreateAction.CREATE -> ActionButton(stringResource(R.string.action_create), Symbols.Check) { if (!model.create()) model.messages.show(AppMessage.fixFirst()) }
-                    CreateAction.CONTINUE -> ActionButton(stringResource(R.string.action_continue), Symbols.ArrowForward, model::continueWithoutDiscovery)
+                    CreateAction.CONTINUE -> ActionButton(stringResource(R.string.action_continue), Symbols.ArrowForward, onClick = model::continueWithoutDiscovery)
                     CreateAction.CANCEL -> SideActionButton(stringResource(R.string.action_cancel), model::cancelSearch)
                 }
             }

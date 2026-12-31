@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.runtime.R.string as MenuText
 import com.valghora.shrimpl.core.AppOptionGroup
 import com.valghora.shrimpl.ui.common.AppTextField
 import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
@@ -50,18 +51,25 @@ import com.valghora.shrimpl.ui.common.LocalInPane
 import com.valghora.shrimpl.ui.common.NavigationItem
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Notice
-import com.valghora.shrimpl.ui.common.PageScaffold
+import com.valghora.shrimpl.ui.common.PageFocus
 import com.valghora.shrimpl.ui.common.SECTION_LABEL_INSET
 import com.valghora.shrimpl.ui.common.SettingsGroup
 import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.form.AppSettings
 import com.valghora.shrimpl.ui.form.CategorySettings
+import com.valghora.shrimpl.ui.form.MenuAdditions
+import com.valghora.shrimpl.ui.form.MenuArranging
+import com.valghora.shrimpl.ui.form.MenuPages
+import com.valghora.shrimpl.ui.form.MenuRenameButton
+import com.valghora.shrimpl.ui.form.MenuResetButton
+import com.valghora.shrimpl.ui.form.MenuSettings
+import com.valghora.shrimpl.ui.form.MenuSettingsButton
 import com.valghora.shrimpl.ui.form.Notes
+import com.valghora.shrimpl.ui.form.SubmenuLines
 import com.valghora.shrimpl.ui.form.findSettings
 import com.valghora.shrimpl.ui.form.icon
 import com.valghora.shrimpl.ui.form.itemsTitle
-import com.valghora.shrimpl.ui.form.settings
 import com.valghora.shrimpl.ui.form.title
 import com.valghora.shrimpl.ui.theme.AppShapes
 
@@ -125,7 +133,16 @@ internal fun CategoriesPage(
         if (searching) {
             val context = LocalContext.current
             val found = findSettings(context, query, settings.opensAs::shows)
-            found.forEach { (group, options) -> key(group) { CategorySettings(group, settings, group.title, options) } }
+            found.forEach { (group, options) ->
+                key(group) {
+                    // The menus are arranged on their own page only, whose bar and buttons are theirs.
+                    if (group == AppOptionGroup.MENU && settings.arrangesMenus) {
+                        SettingsGroup(Modifier.padding(top = 16.dp)) { NavigationItem(stringResource(group.title), { onOpen(group) }, icon = group.icon) }
+                    } else {
+                        CategorySettings(group, settings, group.title, options)
+                    }
+                }
+            }
             if (found.isEmpty()) Line(R.string.settings_search_empty, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         } else {
             SettingsGroup(Modifier.padding(top = 16.dp)) {
@@ -143,18 +160,46 @@ internal fun CategoryPage(
     notes: List<Notice>,
     noteAction: Pair<String, () -> Unit>?,
     messages: MessageState,
+    menuPages: MenuPages,
+    focus: PageFocus,
     onBack: () -> Unit,
     onClose: () -> Unit,
 ) {
-    FormPage(stringResource(group.title), onBack, onClose) {
+    val actions: @Composable RowScope.() -> Unit = {
+        if (group == AppOptionGroup.MENU && settings.arrangesMenus) {
+            MenuResetButton(settings.draft.form.menu, menuPages.arranging.press, focus::hold, settings.updateMenus)
+            MenuSettingsButton(menuPages.onSettings)
+        }
+    }
+    FormPage(stringResource(group.title), onBack, onClose, actions = actions) {
         if (group == AppOptionGroup.GENERAL) {
             Notes(notes, messages, under = 4.dp, noteAction)
             settings.OpensAsCards()
         }
-        CategorySettings(group, settings, group.itemsTitle)
-        if (group.settings.isEmpty()) Line(R.string.section_empty)
+        CategorySettings(group, settings, group.itemsTitle, menuPages = menuPages)
     }
 }
+
+/** The page of the open submenu of one of the app's menus (T5.13), with its name as the title. */
+@Composable
+internal fun SubmenuPage(settings: AppSettings, arranging: MenuArranging, onBack: () -> Unit, onClose: () -> Unit) {
+    val menus = settings.draft.form.menu
+    FormPage(arranging.submenuName, onBack, onClose, actions = { MenuRenameButton(menus, arranging, settings.updateMenus) }) {
+        SubmenuLines(menus, arranging, settings.updateMenus)
+    }
+}
+
+/** The page of what the menu, or with [inSubmenu] its open submenu, can have (T5.13). [onSubmenu] opens a new submenu. */
+@Composable
+internal fun MenuAddPage(settings: AppSettings, arranging: MenuArranging, inSubmenu: Boolean, onSubmenu: () -> Unit, onBack: () -> Unit, onClose: () -> Unit) =
+    FormPage(stringResource(MenuText.site_menu_add), onBack, onClose) {
+        MenuAdditions(settings.draft.form.menu, arranging, inSubmenu, settings.updateMenus, onSubmenu, onBack)
+    }
+
+/** The page of what counts for all of the app's menus (T5.13). */
+@Composable
+internal fun MenuSettingsPage(settings: AppSettings, onBack: () -> Unit, onClose: () -> Unit) =
+    FormPage(stringResource(MenuText.site_menu_page_settings), onBack, onClose) { MenuSettings(settings.draft.form.menu, settings.updateMenus) }
 
 /** The search of the settings: a pill, and a round button of its height, a magnifier until there is something to clear, as on Create (R3.1). */
 @Composable

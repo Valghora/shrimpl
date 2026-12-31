@@ -5,9 +5,12 @@ import android.hardware.input.InputManager
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.WindowInsets
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -18,6 +21,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -25,26 +29,37 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.ShrimplActivity
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.core.MenuAction
+import com.valghora.shrimpl.core.MenuPress
 import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.profile.MenuEntry
+import com.valghora.shrimpl.core.profile.MenuLayout
+import com.valghora.shrimpl.core.profile.PressMenu
 import com.valghora.shrimpl.core.profile.WindowSize
+import com.valghora.shrimpl.runtime.label
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.openCategory
 import com.valghora.shrimpl.ui.TestApps.string
@@ -62,6 +77,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import com.valghora.shrimpl.runtime.R.plurals as MenuPlurals
+import com.valghora.shrimpl.runtime.R.string as MenuText
 
 /**
  * R2.3: changes on an app's settings page wait for Save. They survive the window being recreated
@@ -294,7 +311,7 @@ class EditChangesTest {
         openSquoosh()
         val categories = listOf(
             R.string.section_general to R.string.field_name, R.string.section_page to R.string.field_user_agent,
-            R.string.section_blocking to R.string.field_ad_blocking, R.string.section_menu to R.string.section_empty,
+            R.string.section_blocking to R.string.field_ad_blocking, R.string.section_menu to MenuText.site_menu_press_empty,
             R.string.section_permissions to R.string.field_camera, R.string.section_power to R.string.field_stay_connected,
             R.string.section_window to R.string.field_multi_window,
         )
@@ -607,6 +624,202 @@ class EditChangesTest {
         assertTrue("the change waits for Save", saveShown)
     }
 
+    /** The arrangement that Save would store, by what each item's handle or button is heard as. */
+    private fun menuItem(label: Int, item: MenuAction) = compose.onNode(hasClickAction() and hasContentDescription(TestApps.app.getString(label, string(item.label))))
+
+    /** The lines of the menu from the top, by what their handles are heard as. */
+    private fun menuOrder(): List<String> {
+        val move = string(MenuText.site_menu_move_named, "")
+        return compose.onAllNodes(hasClickAction() and hasContentDescription(move, substring = true)).fetchSemanticsNodes().sortedBy { it.positionInRoot.y }
+            .map { it.config[SemanticsProperties.ContentDescription].first().removePrefix(move) }
+    }
+
+    private fun dragLine(name: String, by: Dp) {
+        compose.onNode(hasClickAction() and hasContentDescription(string(MenuText.site_menu_move_named, name))).performScrollTo().performTouchInput {
+            down(center)
+            repeat(20) { moveBy(Offset(0f, by.toPx() / 20)) }
+            up()
+        }
+        compose.waitForIdle()
+    }
+
+    private fun select(label: Int) = compose.onNode(button(label)).performClick()
+
+    /** R3.3, T5.13: a menu for each kind of press, whose lines are dragged, moved and taken out; Reset undoes that for the one in view, and all wait for Save. */
+    @Test
+    fun theAppsMenusCanBeArranged() {
+        openSquoosh(R.string.section_menu)
+        val names = { actions: List<Any> -> actions.map { if (it is MenuAction) string(it.label) else it as String } }
+        val line = string(MenuText.site_menu_separator)
+        val ofALink = names(listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, line, MenuAction.HIDE_ELEMENT, MenuAction.APP_OPTIONS))
+        val ofNothing = names(listOf(MenuAction.NAVIGATION, MenuAction.SHARE_PAGE, MenuAction.HIDE_ELEMENT, MenuAction.APP_OPTIONS))
+        assertEquals("the menu it opens with", ofNothing, menuOrder())
+        select(MenuText.site_menu_press_link)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == ofALink }
+        dragLine(string(MenuAction.HIDE_ELEMENT.label), (-200).dp)
+        assertEquals(listOf(ofALink[3]) + ofALink.take(3) + ofALink[4], menuOrder())
+        assertTrue("the change waits for Save", saveShown)
+        assertTrue("Settings can leave", shown(hasContentDescription(string(MenuText.site_menu_always))))
+        menuItem(MenuText.site_menu_remove_named, MenuAction.OPEN_LINK).performClick()
+        menuItem(MenuText.site_menu_move_named, MenuAction.COPY_LINK).performClick()
+        select(MenuText.site_menu_move_up)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == names(listOf(MenuAction.COPY_LINK, MenuAction.HIDE_ELEMENT, line, MenuAction.APP_OPTIONS)) }
+
+        select(MenuText.site_menu_press_empty)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == ofNothing }
+        val reset = compose.onNode(hasClickAction() and hasContentDescription(string(MenuText.site_action_reset)))
+        reset.assertIsNotEnabled()
+        select(MenuText.site_menu_press_link)
+        reset.performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == ofALink }
+        assertFalse("something is left to save", saveShown)
+    }
+
+    /** T5.13: a new submenu opens, takes what is added or dropped on it, and gives it back when it goes. */
+    @Test
+    fun aMenuCanHaveSubmenus() {
+        openSquoosh(R.string.section_menu)
+        select(MenuText.site_menu_add)
+        select(MenuText.site_menu_submenu)
+        compose.onNode(button(R.string.action_ok)).assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextInput("Tools")
+        select(R.string.action_ok)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_submenu_empty)) }
+        select(MenuText.site_menu_add)
+        compose.onNode(button(MenuText.site_menu_submenu)).assertDoesNotExist()
+        compose.onNode(button(MenuAction.PRINT.label)).performScrollTo().performClick()
+        // Back to the submenu, then to the page.
+        back()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == listOf(string(MenuAction.PRINT.label)) }
+        assertTrue("no Discard, Add and Save", listOf(R.string.action_discard, MenuText.site_menu_add, R.string.action_save).all { shown(button(it)) })
+        back()
+        val count = { n: Int -> TestApps.app.resources.getQuantityString(MenuPlurals.site_menu_submenu_items, n, n) }
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(count(1)) }
+
+        // Hide element is right above the submenu: half a row down, after what it takes to start a drag, it is over its middle.
+        dragLine(string(MenuAction.HIDE_ELEMENT.label), 50.dp)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(count(2)) }
+        assertFalse(string(MenuAction.HIDE_ELEMENT.label) in menuOrder())
+        compose.onNodeWithContentDescription(string(MenuText.site_menu_remove_named, "Tools")).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder().drop(2) == listOf(MenuAction.PRINT, MenuAction.HIDE_ELEMENT, MenuAction.APP_OPTIONS).map { string(it.label) } }
+    }
+
+    /** What the app sends, with Squoosh's page open or not. */
+    private fun arrangeLink(vararg lines: MenuEntry) {
+        val menu = MenuLayout().with(MenuPress.LINK, PressMenu(lines.toList() + MenuEntry(MenuAction.APP_OPTIONS)))
+        runBlocking { TestApps.app.container.store.update(TestApps.squoosh.appId) { it.copy(profile = it.profile.copy(menu = menu)) } }
+        compose.waitForIdle()
+    }
+
+    /** T5.13: an item only another version or a missing plugin has is told, and can be moved and taken out. */
+    @Test
+    fun anUnavailableItemHasALine() {
+        arrangeLink(MenuEntry(MenuAction.COPY_LINK), MenuEntry("qr/show"))
+        openSquoosh(R.string.section_menu)
+        select(MenuText.site_menu_press_link)
+        val name = string(MenuText.site_menu_unavailable)
+        compose.onNodeWithContentDescription(string(MenuText.site_menu_move_named, name)).performClick()
+        select(MenuText.site_menu_move_up)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder().first() == name }
+        compose.onNodeWithContentDescription(string(MenuText.site_menu_remove_named, name)).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == listOf(MenuAction.COPY_LINK, MenuAction.APP_OPTIONS).map { string(it.label) } }
+    }
+
+    /** R11.9: the page of a submenu closes when the app puts another one in its place, as it isn't the one the user is arranging. */
+    @Test
+    fun aSubmenuTheAppReplacedCloses() {
+        arrangeLink(MenuEntry.submenu("Tools", listOf(MenuEntry(MenuAction.PRINT))))
+        openSquoosh(R.string.section_menu)
+        select(MenuText.site_menu_press_link)
+        compose.onNode(hasClickAction() and hasText("Tools")).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == listOf(string(MenuAction.PRINT.label)) }
+        arrangeLink(MenuEntry.submenu("Other", listOf(MenuEntry(MenuAction.RELOAD))))
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists("Other") && exists(string(MenuText.site_menu_press_empty)) }
+    }
+
+    /** T5.13: a double click on what goes to another page counts once, though the page is there until the other is in its place. */
+    @Test
+    fun aDoubleClickAddsOneSeparatorAndOpensOnePage() {
+        arrangeLink(MenuEntry.submenu("Tools", listOf(MenuEntry(MenuAction.PRINT))))
+        openSquoosh(R.string.section_menu)
+        select(MenuText.site_menu_press_link)
+        fun twice(node: SemanticsNodeInteraction) {
+            node.performTouchInput {
+                click()
+                click()
+            }
+            compose.waitForIdle()
+        }
+        twice(compose.onNode(hasClickAction() and hasText("Tools")))
+        select(MenuText.site_menu_add)
+        twice(compose.onNode(button(MenuText.site_menu_separator)))
+        val line = string(MenuText.site_menu_separator)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == listOf(string(MenuAction.PRINT.label), line) }
+        back()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_press_empty)) && menuOrder().last() == string(MenuAction.APP_OPTIONS.label) }
+    }
+
+    /** T5.13: a line held still near the end of what is in sight keeps scrolling the page. */
+    @Test
+    fun aLineHeldAtTheEndKeepsScrolling() {
+        arrangeLink(MenuEntry(MenuAction.COPY_LINK), *Array(40) { MenuEntry.separator })
+        openSquoosh(R.string.section_menu)
+        select(MenuText.site_menu_press_link)
+        val handle = compose.onNode(hasClickAction() and hasContentDescription(string(MenuText.site_menu_move_named, string(MenuAction.COPY_LINK.label))))
+        val start = handle.fetchSemanticsNode().boundsInRoot
+        val end = compose.onRoot().fetchSemanticsNode().boundsInRoot.bottom - 1
+        // Compose isn't idle as long as it scrolls.
+        compose.mainClock.autoAdvance = false
+        handle.performTouchInput {
+            down(center)
+            moveBy(Offset(0f, 30f))
+            moveBy(Offset(0f, end - start.center.y - 30f))
+        }
+        val place = { menuOrder().indexOf(string(MenuAction.COPY_LINK.label)) }
+        val before = place()
+        compose.mainClock.advanceTimeBy(3_000)
+        val now = place()
+        assertTrue("from $before to $now", now > before + 10)
+        handle.performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        // It scrolls until the finger is up, which can pass one more line.
+        compose.waitUntil(LOAD_TIMEOUT_MS) { place() in now..now + 1 }
+    }
+
+    /** T5.13: what counts for all menus is behind the button of the page's title. */
+    @Test
+    fun theMenusLooksAreOnTheirOwnPage() {
+        openSquoosh(R.string.section_menu)
+        compose.onNodeWithContentDescription(string(MenuText.site_menu_page_settings)).performClick()
+        compose.onNode(button(MenuText.site_menu_icons)).assertIsOn().performClick().assertIsOff()
+        select(MenuText.site_menu_widget_colors)
+        compose.onNode(button(MenuText.site_menu_widget_colors_tonal) and hasAnyAncestor(isPopup())).performClick()
+        assertTrue("the change waits for Save", saveShown)
+        assertFalse("Add has nothing to do here", shown(button(MenuText.site_menu_add)))
+        back()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_press_empty)) }
+    }
+
+    /** R2.3, T5.13: a new submenu that is discarded takes its page with it, and a search leads to the menus' page. */
+    @Test
+    fun aDiscardedSubmenusPageClosesAndSearchLeadsToMenu() {
+        openSquoosh()
+        compose.onNode(hasSetTextAction()).performTextInput(string(R.string.section_menu))
+        compose.waitUntil(LOAD_TIMEOUT_MS) { !exists(string(R.string.section_general)) }
+        assertFalse("the menus are among what was found", exists(string(MenuText.site_menu_press_empty)))
+        compose.onNode(button(R.string.section_menu) and !hasSetTextAction()).performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_press_empty)) }
+        select(MenuText.site_menu_add)
+        select(MenuText.site_menu_submenu)
+        compose.onNode(hasSetTextAction()).performTextInput("Tools")
+        select(R.string.action_ok)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_submenu_empty)) }
+        scenario.recreate()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_submenu_empty)) }
+        select(R.string.action_discard)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_press_empty)) && !exists("Tools") }
+    }
+
     /**
      * R3.3: Show all again, in sight however many there are, asks nothing; the page says what it did, and Undo hides them
      * all again.
@@ -632,7 +845,7 @@ class EditChangesTest {
 
     /**
      * R3.3: Hidden elements is the last item of Blocking; with nothing hidden, it says
-     * None and its dialog says how to hide something in the app.
+     * None and its dialog says how to hide something in the app, or how to get Hide element back in its menu (T5.13).
      */
     @Test
     fun withNothingHiddenTheItemSaysHowToHide() {
@@ -647,6 +860,17 @@ class EditChangesTest {
         assertFalse("Show all again with nothing hidden", exists(string(R.string.hidden_elements_show_all)))
         compose.onNode(hasClickAction() and hasText(string(R.string.action_done))).performClick()
         assertFalse("opening the item made a change", saveShown)
+
+        back()
+        compose.openCategory(R.string.section_menu)
+        listOf(MenuText.site_menu_press_link, MenuText.site_menu_press_image, MenuText.site_menu_press_empty).forEach {
+            select(it)
+            menuItem(MenuText.site_menu_remove_named, MenuAction.HIDE_ELEMENT).performClick()
+        }
+        back()
+        compose.openCategory(R.string.section_blocking)
+        compose.onNode(button(R.string.field_hidden_elements)).performScrollTo().performClick()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(R.string.hidden_elements_empty_not_in_menu)) }
     }
 
     /** R2.3, R11.10: a change that needs a rebuild asks first; Cancel keeps the change unsaved. */

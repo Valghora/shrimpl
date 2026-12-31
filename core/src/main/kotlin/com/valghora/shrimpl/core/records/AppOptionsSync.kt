@@ -5,6 +5,7 @@ import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.HeaderMode
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.profile.Profile
 import kotlinx.serialization.Serializable
 
@@ -51,6 +52,9 @@ object AppOptionsSync {
      * [com.valghora.shrimpl.core.adblock.HiddenElements.encode] writes it.
      */
     const val KEY_HIDDEN_ELEMENTS = "hidden_elements"
+
+    /** The context menu's arrangement (T5.13), and [LiveSettings.menu], as [MenuLayout.encode] writes it. */
+    const val KEY_MENU = "menu"
 
     /** [LiveSettings.headerMode], as the [HeaderMode] name. */
     const val KEY_HEADER_MODE = "header_mode"
@@ -107,6 +111,7 @@ data class LiveChanges(
     val pauseOnPowerSave: Boolean? = null,
     /** What is hidden (T5.10, T5.11): the whole list. */
     val hiddenElements: List<HiddenElement>? = null,
+    val menu: MenuLayout? = null,
 ) {
     /** [profile] with these changes. */
     fun applyTo(profile: Profile): Profile = profile.copy(
@@ -120,6 +125,7 @@ data class LiveChanges(
         pauseWhenScreenOff = pauseWhenScreenOff ?: profile.pauseWhenScreenOff,
         pauseOnPowerSave = pauseOnPowerSave ?: profile.pauseOnPowerSave,
         hiddenElements = hiddenElements ?: profile.hiddenElements,
+        menu = menu ?: profile.menu,
     )
 
     /** These changes with [newer] ones over them. */
@@ -134,6 +140,7 @@ data class LiveChanges(
         pauseWhenScreenOff = newer.pauseWhenScreenOff ?: pauseWhenScreenOff,
         pauseOnPowerSave = newer.pauseOnPowerSave ?: pauseOnPowerSave,
         hiddenElements = newer.hiddenElements ?: hiddenElements,
+        menu = newer.menu ?: menu,
     )
 
     /** These changes as the app stores them; [decode] reads them back. */
@@ -152,6 +159,7 @@ data class LiveChanges(
             pauseWhenScreenOff = profile.pauseWhenScreenOff,
             pauseOnPowerSave = profile.pauseOnPowerSave,
             hiddenElements = profile.hiddenElements,
+            menu = profile.menu,
         )
 
         /** The live settings that [after] has and [before] doesn't. */
@@ -169,6 +177,7 @@ data class LiveChanges(
                     pauseWhenScreenOff = pauseWhenScreenOff.takeIf { it != old.pauseWhenScreenOff },
                     pauseOnPowerSave = pauseOnPowerSave.takeIf { it != old.pauseOnPowerSave },
                     hiddenElements = hiddenElements.takeIf { it != old.hiddenElements },
+                    menu = menu.takeIf { it != old.menu },
                 )
             }
         }
@@ -196,6 +205,7 @@ data class LiveSettings(
     val pullToRefresh: Boolean? = null,
     val headerMode: HeaderMode = HeaderMode.DYNAMIC,
     val headerColor: String = Profile.DEFAULT_HEADER_COLOR,
+    val menu: MenuLayout = MenuLayout(),
 ) {
     /** [profile] with these settings. */
     fun applyTo(profile: Profile): Profile = profile.copy(
@@ -209,6 +219,7 @@ data class LiveSettings(
         pullToRefresh = pullToRefresh,
         headerMode = headerMode,
         headerColor = headerColor,
+        menu = menu,
     )
 
     companion object {
@@ -224,6 +235,7 @@ data class LiveSettings(
             profile.pullToRefresh,
             profile.headerMode,
             profile.headerColor,
+            profile.menu,
         )
 
         /**

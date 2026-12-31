@@ -151,6 +151,9 @@ verification metadata ("Dependency verification").
   (OptionsHintTest found it). `Theme.rebase()` isn't enough: `DynamicColors` applied the light overlay by its
   own ID, which a rebase applies again. The app applies its theme and then the dynamic colors anew
   (`SiteActivity.renewTheme`).
+- **A theme over the dynamic colors (2026-12-31).** A `ContextThemeWrapper` with a whole Material theme over an activity
+  covers the wallpaper's colors with Material's own purple: the context menu, opened from the WebView's context, had them.
+  A context that changes one thing gets an overlay with only that (`DarkTheme.siteContext`, `WebPageThemeTest`).
 - **Package visibility.** `<queries>` (launcher apps, icon packs, Shevery) instead of
   `QUERY_ALL_PACKAGES` (R6.1): narrower, and enough, since every web app has a launcher entry.
 - **Network state.** `ACCESS_NETWORK_STATE` (a normal permission) lets discovery tell "No internet

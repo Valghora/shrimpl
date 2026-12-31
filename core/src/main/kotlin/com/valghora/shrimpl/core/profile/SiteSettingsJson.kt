@@ -39,6 +39,7 @@ object SiteSettingsJson {
         "hide-app-banners" to "hideAppBanners",
         "pull-to-refresh" to "pullToRefresh",
         "hidden-elements" to "hiddenElements",
+        "menu" to "menu",
         "window-size" to "defaultWindowDp",
         "smallest-window" to "minWindowDp",
         "shortcuts" to "appShortcuts",
@@ -62,6 +63,7 @@ object SiteSettingsJson {
         AppOption.AD_BLOCKING -> setOf("ad-blocking")
         AppOption.APP_BANNERS -> setOf("hide-app-banners")
         AppOption.HIDDEN_ELEMENTS -> setOf("hidden-elements")
+        AppOption.CONTEXT_MENU -> setOf("menu")
         AppOption.MICROPHONE -> setOf("microphone")
         AppOption.CAMERA -> setOf("camera")
         AppOption.NOTIFICATIONS -> setOf("notifications")

@@ -29,8 +29,9 @@
     <string name="site_hide_kind_element">Page element</string>
 
     <!-- Hidden elements (TEMPLATE_SPEC T5.11), opened from App options. -->
-    <string name="site_hidden_elements">Hidden elements</string>
+    <string name="site_hidden_elements">Hidden</string>
     <string name="site_hidden_empty">Nothing is hidden. To hide part of a page, right-click or long-press it. Then select Hide element.</string>
+    <string name="site_hidden_empty_not_in_menu">Nothing is hidden. Hide element isn\'t in the menu. To put it back, select Menu in Quick Settings.</string>
     <string name="site_hidden_show_again">Show again</string>
     <!-- Show again as a screen reader hears it; %1$s is the element's label. -->
     <string name="site_hidden_show_again_named">Show again: %1$s</string>
@@ -44,6 +45,59 @@
     <string name="site_shortcut_print">Print</string>
     <string name="site_shortcut_new_window">New window</string>
 
+    <!-- What the context menu can have about the page itself, and its two widgets (TEMPLATE_SPEC T5.5). Reload, Print and Zoom are above and below. -->
+    <string name="site_menu_back">Back</string>
+    <string name="site_menu_forward">Forward</string>
+    <string name="site_menu_copy_page_link">Copy page link</string>
+    <string name="site_menu_share_page">Share page</string>
+    <string name="site_menu_navigation">Navigation</string>
+    <!-- What the widgets hold, under their names. -->
+    <string name="site_menu_navigation_detail">Back, forward and reload</string>
+    <string name="site_menu_zoom_detail">Zoom in, zoom out and reset</string>
+
+    <!-- The Menu page (TEMPLATE_SPEC T5.13): a menu for each kind of press, its submenus and what can be added. -->
+    <string name="site_menu">Menu</string>
+    <string name="site_menu_press_link">Link</string>
+    <string name="site_menu_press_image">Image</string>
+    <!-- A press on neither a link nor an image. -->
+    <string name="site_menu_press_empty">Empty</string>
+    <string name="site_menu_submenu">Submenu</string>
+    <string name="site_menu_separator">Separator</string>
+    <plurals name="site_menu_submenu_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="site_menu_submenu_empty">This submenu is empty. While it is, the menu leaves it out.</string>
+    <string name="site_menu_new_submenu">New submenu</string>
+    <string name="site_menu_rename_submenu">Rename submenu</string>
+    <string name="site_menu_organization">Organization</string>
+    <string name="site_menu_widgets">Widgets</string>
+    <string name="site_menu_actions">Actions</string>
+    <string name="site_menu_added">In the menu</string>
+    <!-- %1$s is the submenu's name. -->
+    <string name="site_menu_in_submenu">In %1$s</string>
+    <string name="site_menu_move_to">Move to %1$s</string>
+    <!-- Its settings, which count for all three menus. -->
+    <string name="site_menu_page_settings">Menu settings</string>
+    <string name="site_menu_icons">Icons</string>
+    <string name="site_menu_icons_detail">In all menus of this app</string>
+    <string name="site_menu_widget_colors">Widget colors</string>
+    <string name="site_menu_widget_colors_theme">Theme</string>
+    <string name="site_menu_widget_colors_tonal">Tonal</string>
+    <string name="site_menu_always">Always on</string>
+    <!-- In the place of the name of an item that this version, or a missing plugin, doesn't bring. -->
+    <string name="site_menu_unavailable">Not available here</string>
+    <string name="site_menu_move">Move</string>
+    <!-- Heard for the handle of an item, such as Copy link. -->
+    <string name="site_menu_move_named">Move %1$s</string>
+    <!-- Where the item is in its menu or submenu. -->
+    <string name="site_menu_place">%1$d of %2$d</string>
+    <string name="site_menu_move_up">Move up</string>
+    <string name="site_menu_move_down">Move down</string>
+    <string name="site_menu_remove">Remove</string>
+    <string name="site_menu_remove_named">Remove %1$s</string>
+    <string name="site_menu_add">Add</string>
+    <string name="site_action_reset">Reset</string>
     <!-- App options (TEMPLATE_SPEC T5.8), which users see as Quick Settings. The words are those of Shrimpl's edit page. -->
     <string name="site_app_options">Quick Settings</string>
     <!-- What opens them in the context menus (TEMPLATE_SPEC T5.5). -->
@@ -75,6 +129,7 @@
     <!-- What screen readers hear of an error message (TEMPLATE_SPEC T3.5), which only its icon marks as one; %1$s is its text. -->
     <string name="site_message_error_spoken">Error: %1$s</string>
     <string name="site_action_cancel">Cancel</string>
+    <string name="site_action_okay">Okay</string>
     <string name="site_action_undo">Undo</string>
 
     <!-- Downloads (TEMPLATE_SPEC T6.3, T6.15); %1$s is the file's name. -->

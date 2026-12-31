@@ -73,12 +73,38 @@ enum class KeyAction { RELOAD, ZOOM_IN, ZOOM_OUT, ZOOM_RESET, NEW_WINDOW, PRINT,
 /** What a long press or right-click landed on, for the native context menu (T5.5). */
 enum class HitType { ANCHOR, IMAGE_ANCHOR, IMAGE, OTHER }
 
-/** An item of the native context menu (T5.5); HIDE_ELEMENT starts Hide element (T5.10). */
-enum class MenuAction { APP_OPTIONS, COPY_LINK, OPEN_LINK, SAVE_IMAGE, HIDE_ELEMENT }
+/** What a press can be on that has a context menu of its own, which the user arranges (T5.13), in the order of their buttons: a link, an image, or [EMPTY], anything else. */
+enum class MenuPress { EMPTY, LINK, IMAGE }
+
+/**
+ * An item of the native context menu (T5.5), in the order the Add page lists it in (T5.13). [id] is what a stored
+ * [com.valghora.shrimpl.core.profile.MenuLayout] knows it by, so it never changes. HIDE_ELEMENT starts Hide element (T5.10), and APP_OPTIONS
+ * is called Settings. A [widget] is a row of buttons.
+ */
+enum class MenuAction(val id: String, val widget: Boolean = false) {
+    NAVIGATION("navigation", widget = true),
+    ZOOM("zoom", widget = true),
+    COPY_LINK("copy-link"),
+    OPEN_LINK("open-link"),
+    SAVE_IMAGE("save-image"),
+    HIDE_ELEMENT("hide-element"),
+    BACK("back"),
+    FORWARD("forward"),
+    RELOAD("reload"),
+    COPY_PAGE_LINK("copy-page-link"),
+    SHARE_PAGE("share-page"),
+    PRINT("print"),
+    APP_OPTIONS("settings"),
+    ;
+
+    companion object {
+        fun of(id: String): MenuAction? = entries.firstOrNull { it.id == id }
+    }
+}
 
 /**
  * One of an app's settings, in the order Shrimpl's edit page shows them (docs/SHRIMPL_SPEC.md R3.3), with its category;
- * HIDDEN_ELEMENTS stands for the list of what the user hid (docs/TEMPLATE_SPEC.md T5.11).
+ * HIDDEN_ELEMENTS stands for the list of what the user hid (docs/TEMPLATE_SPEC.md T5.11), CONTEXT_MENU for the arrangement of the menu (T5.13).
  */
 enum class AppOption(val group: AppOptionGroup) {
     NAME(AppOptionGroup.GENERAL),
@@ -93,6 +119,7 @@ enum class AppOption(val group: AppOptionGroup) {
     AD_BLOCKING(AppOptionGroup.BLOCKING),
     APP_BANNERS(AppOptionGroup.BLOCKING),
     HIDDEN_ELEMENTS(AppOptionGroup.BLOCKING),
+    CONTEXT_MENU(AppOptionGroup.MENU),
     MICROPHONE(AppOptionGroup.PERMISSIONS),
     CAMERA(AppOptionGroup.PERMISSIONS),
     NOTIFICATIONS(AppOptionGroup.PERMISSIONS),
@@ -105,7 +132,7 @@ enum class AppOption(val group: AppOptionGroup) {
     MIN_WINDOW(AppOptionGroup.WINDOW),
 }
 
-/** The categories of Shrimpl's edit page (docs/SHRIMPL_SPEC.md R2.3), in order. MENU has no settings yet. */
+/** The categories of Shrimpl's edit page (docs/SHRIMPL_SPEC.md R2.3), in order. */
 enum class AppOptionGroup { GENERAL, PAGE, BLOCKING, MENU, PERMISSIONS, POWER, WINDOW }
 
 /** A change of the workspace's wake state (T8.3); NONE when nothing changed. */

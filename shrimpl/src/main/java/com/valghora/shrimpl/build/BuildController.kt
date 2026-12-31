@@ -102,7 +102,7 @@ class BuildController(private val container: AppContainer, private val scope: Co
 
     init {
         // The screen is gone and nobody has seen how the run ended, so the next one shows it.
-        scope.coroutineContext[Job]?.invokeOnCompletion { written.forEach { container.work.release(it, job) } }
+        scope.coroutineContext[Job]?.let { screen -> screen.invokeOnCompletion { written.forEach { container.work.release(it, job, screen) } } }
         scope.launch { container.work.found.collect { if (it.run in written) found(it.record) } }
     }
 

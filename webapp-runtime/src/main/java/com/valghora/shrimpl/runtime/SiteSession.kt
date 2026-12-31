@@ -126,6 +126,9 @@ class SiteSession(
     profile: Profile,
     val host: SiteHost,
 ) {
+    /** What the site came with: in an installed app its build, which the live settings are kept over (T5.9). */
+    val built: Profile = profile
+
     /** The site and its settings. Replaced on the main thread (T5.9) and read on WebView's network thread and the ad blocker's, so it is volatile. */
     @Volatile
     var profile: Profile = profile

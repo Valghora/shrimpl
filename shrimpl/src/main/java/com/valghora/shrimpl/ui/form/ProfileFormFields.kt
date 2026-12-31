@@ -26,6 +26,8 @@ import androidx.core.graphics.toColorInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
+import com.valghora.shrimpl.core.MenuAction
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.AppOption
@@ -62,8 +64,8 @@ import com.valghora.shrimpl.ui.icons.CustomIconSheet
 import com.valghora.shrimpl.ui.icons.IconTiles
 
 /**
- * The settings of a web app that isn't built yet (docs/SHRIMPL_SPEC.md R3.3), every category's on the
- * configuration page. [hints] are discovery sources shown under low- and medium-confidence values; [messages] are
+ * The settings of a web app that isn't built yet (docs/SHRIMPL_SPEC.md R3.3), every category's but Menu on the
+ * configuration page: what to leave out of a menu shows once the app is used. [hints] are discovery sources shown under low- and medium-confidence values; [messages] are
  * the page's. [atHome]: the site is on the local network.
  * Wide enough (R3.5), they form the settings column ([FormColumnLayout]).
  */
@@ -83,7 +85,7 @@ fun ProfileFormFields(
     FormColumnLayout(modifier, scrollState) {
         settings.OpensAsCards()
         Notes(notes, messages)
-        AppOptionGroup.entries.forEach { CategorySettings(it, settings, title = it.itemsTitle ?: it.title) }
+        (AppOptionGroup.entries - AppOptionGroup.MENU).forEach { CategorySettings(it, settings, title = it.itemsTitle ?: it.title) }
     }
 }
 
@@ -101,6 +103,12 @@ internal class AppSettings(
     val onShowAll: () -> Unit,
     val opensAs: OpensAs,
 ) {
+    /** Whether the app's context menus are arranged here (R3.3): one whose builder doesn't follow that has a greyed item. */
+    val arrangesMenus get() = opensAs.supports(AppOption.CONTEXT_MENU)
+
+    /** Changes the app's context menus, unless they would be none that an app can have. */
+    val updateMenus: (MenuLayout) -> Unit = { now -> if (now.isValid) update { it.copy(menu = now) } }
+
     /** The cards that pick how the app opens (R3.3). */
     @Composable
     fun OpensAsCards() = opensAs.Cards { onChange(draft.copy(backend = it)) }
@@ -142,18 +150,20 @@ internal fun rememberAppSettings(
 
 /**
  * [group]'s [options], in order (R3.3): one group of items, under [title] if they have one, then the
- * icon's options as a section of their own. Nothing for a category without settings. Those the app can't have the way it opens
- * are greyed out, or left out where no other way has them either.
+ * menu's arrangement and the icon's options as sections of their own. Nothing for a category without settings. Those the app can't have the way it opens
+ * are greyed out, or left out where no other way has them either. The menu is arranged only with its [menuPages].
  */
 @Composable
-internal fun CategorySettings(group: AppOptionGroup, settings: AppSettings, title: Int?, options: List<AppOption> = group.settings) {
-    val items = options.filter { it != AppOption.ICON && settings.opensAs.shows(it) }
+internal fun CategorySettings(group: AppOptionGroup, settings: AppSettings, title: Int?, options: List<AppOption> = group.settings, menuPages: MenuPages? = null) {
+    val arranges = AppOption.CONTEXT_MENU in options && settings.arrangesMenus
+    val items = options.filter { it != AppOption.ICON && !(it == AppOption.CONTEXT_MENU && arranges) && settings.opensAs.shows(it) }
     val rows: @Composable () -> Unit = { items.forEach { option -> key(option) { Setting(option, settings) } } }
     when {
         items.isEmpty() -> Unit
         title != null -> SettingsSection(stringResource(title), group.icon, content = rows)
-        else -> SettingsGroup(Modifier.padding(top = 8.dp), rows)
+        else -> SettingsGroup(Modifier.padding(top = 8.dp), content = rows)
     }
+    if (arranges && menuPages != null) MenuArrangement(settings.draft.form.menu, settings.updateMenus, menuPages)
     if (AppOption.ICON in options) {
         IconSection(settings.draft, settings.onChange, settings.loadImage, settings.storedVersion, settings.result::errorFor, settings.hints)
     }
@@ -199,7 +209,7 @@ private fun Setting(option: AppOption, settings: AppSettings) {
             summary = stringResource(R.string.field_app_banners_detail),
         )
         // T5.10: hidden in the app; these pages only show elements again.
-        AppOption.HIDDEN_ELEMENTS -> HiddenElementsItem(form.hiddenElements, settings.onShowAll) { list -> update { it.copy(hiddenElements = list) } }
+        AppOption.HIDDEN_ELEMENTS -> HiddenElementsItem(form.hiddenElements, inMenu = form.menu.has(MenuAction.HIDE_ELEMENT), settings.onShowAll) { list -> update { it.copy(hiddenElements = list) } }
         AppOption.MICROPHONE -> SwitchItem(
             stringResource(R.string.field_microphone), form.allowMicrophone, { on -> update { it.copy(allowMicrophone = on) } },
             summary = needs ?: stringResource(R.string.field_microphone_detail), hint = hints["allowMicrophone"], enabled = needs == null,
@@ -246,6 +256,8 @@ private fun Setting(option: AppOption, settings: AppSettings) {
             stringResource(R.string.field_window_min), form.minWidth, form.minHeight,
             { w, h -> update { it.copy(minWidth = w, minHeight = h) } }, error("minWindowDp"), needs,
         )
+        // Where the app can have it, a MenuArrangement stands in its place.
+        AppOption.CONTEXT_MENU -> SettingsItem(stringResource(R.string.field_context_menu), summary = needs, enabled = false)
         // The icon is a section (IconSection), and the zoom the app's own (T5.7).
         AppOption.ICON -> Unit
     }

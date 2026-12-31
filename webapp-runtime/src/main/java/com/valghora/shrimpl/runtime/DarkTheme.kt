@@ -188,13 +188,18 @@ class DarkTheme(private val context: Context, private val session: SiteSession, 
          * The context to build the WebView with: [activity], whose theme follows the device, under a
          * theme of the WebView's own that says light or [dark], as the site's Dark mode does (T6.21).
          * [apply] changes it with Dark mode.
+         *
+         * Invariant: it adds only that to the activity's theme. `SiteTheme` applied again would bring back Material's own colors in place of the wallpaper's
+         * (`WebPageThemeTest`).
          */
         fun siteContext(activity: Context, dark: Boolean): Context =
-            ContextThemeWrapper(activity, R.style.SiteTheme).also { siteTheme(it.theme, dark) }
+            ContextThemeWrapper(activity, overlay(dark))
 
         /** Sets [theme]'s `isLightTheme`, which WebView reports to the page as `prefers-color-scheme`. */
         private fun siteTheme(theme: Resources.Theme, dark: Boolean) =
-            theme.applyStyle(if (dark) R.style.SiteThemeOverlay_Dark else R.style.SiteThemeOverlay_Light, true)
+            theme.applyStyle(overlay(dark), true)
+
+        private fun overlay(dark: Boolean) = if (dark) R.style.SiteThemeOverlay_Dark else R.style.SiteThemeOverlay_Light
 
         /**
          * Runs after the library, in the same function, so `DarkReader` stays out of the page's globals.

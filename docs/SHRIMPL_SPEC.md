@@ -396,7 +396,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     in front and Undo opens the page again. It isn't said for an app that has left the list.
   - Keyboard focus stays on the page when Discard, Save or Undo go with it (R1.1).
   - The top bar of the categories has Backup or restore (R11.12) before the ⋮ button; a category's
-    has neither.
+    has neither. Menu's has its own (R3.3).
   - The page closes when its app leaves the list while it is open, from home or anywhere else.
 - R2.4 New app, Update all.
   - "New app" opens the configuration page (R3), titled "Create app". Its tooltip names Ctrl+N.
@@ -606,10 +606,15 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
       each element's label with an X, as the domains' does ("Show again" in its tooltip, heard with the
       label after it); its buttons are
       Show all again, which closes the dialog and says "Every hidden element shows again" with Undo
-      (R1.7), and Done. With nothing hidden it says how to hide something in the app. Elements are
+      (R1.7), and Done. With nothing hidden it says how to hide something in the app, or that
+      Hide element isn't in any of the app's menus and where to put it back (T5.13). Elements are
       hidden only in the app; the page shows them again, and like any change, that waits for Save.
-    - **Menu:** no settings yet. The edit page's category says so ("There are no settings here yet"), and the
-      configuration page leaves it out. The context menu is always Shrimpl's (T5.5) and has no setting.
+    - **Menu:** the app's context menus, arranged as on the Menu page in the app (T5.13): the buttons Empty, Link and Image, the lines of the
+      menu they pick. A submenu, Add and "Menu settings" are pages under it, as in the app. Reset is an icon in the page's top bar, before the gear that opens "Menu settings".
+      Add floats at the bottom end of the menu's page and of a submenu's, between Discard and Save once something is changed (R2.3).
+      In search results Menu is one item that opens its page. As with any setting a change waits for Save (R2.3), and an installed app takes it without a rebuild (R11.10).
+      With a plugin that doesn't follow the setting it is one greyed item, "Context menu", with the reason.
+      The configuration page leaves the category out.
     - **Permissions:** Microphone ("Lets the site ask to use the microphone"), Camera, Notifications and
       Location, off by default, described as in the app's own settings (T5.8); one that discovery turned
       on shows the line naming where that came from instead.
@@ -1052,15 +1057,17 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   shows them: Site layout sets the user agent to Desktop or Mobile, and Dark mode, Pull to refresh and Ad blocking set
   theirs, as does Hide app banners from an app that still has it in App options. Hide element and the
   app's Hidden elements (T5.10, T5.11) send the whole list of hidden elements at once, which
-  replaces the record's; only entries the app could have made are kept (the checks of T5.10). A web
+  replaces the record's; only entries the app could have made are kept (the checks of T5.10). The Menu page (T5.13) sends the
+  whole arrangement, of which only the lines that a menu can have are taken. A web
   app sends them to Shrimpl's exported App options provider. It saves a change only for the caller
   itself: a package of one of its records, signed with the key that record names. An edit page that
-  is open takes the new settings at once; with edits of its own, it takes only what the app changed.
+  is open takes the new settings at once; with edits of its own, it takes only what the app changed: of
+  the arrangement each of the three menus, the icons and the widget colors by itself, and the app's where both changed the same one.
   The change applies in the app already, so saving it needs no rebuild. One that can't be saved, as
   with full storage, lasts until the app next asks for its settings (R11.10).
 - R11.10 Live settings: the settings of Page, Blocking and Power that need no rebuild (Site layout,
   Pull to refresh, Ad blocking, Hide app banners, Pause when the screen is off, Pause in battery
-  saver), Header color, Custom header color, Hidden elements and Dark mode reach an installed app
+  saver), Header color, Custom header color, Hidden elements, the arrangement of the context menu (T5.13) and Dark mode reach an installed app
   without a rebuild; Pull to refresh is left out of the answer while the record has no choice, so
   the app follows the input connected (T5.12); Stay connected, which changes the manifest (R7.3),
   needs one. Older apps require some values in the answer: the old Run in background, sent as off

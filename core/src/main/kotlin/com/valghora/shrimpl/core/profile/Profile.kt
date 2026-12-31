@@ -69,6 +69,8 @@ data class Profile(
      * setting (R11.10).
      */
     val hiddenElements: List<HiddenElement> = emptyList(),
+    /** The context menu as the user arranged it (T5.13); a live setting (R11.10). */
+    val menu: MenuLayout = MenuLayout(),
     val defaultWindowDp: WindowSize = WindowSize(1280, 800),
     val minWindowDp: WindowSize = DEFAULT_MIN_WINDOW,
     /** The site's own shortcuts, listed in the Keyboard Shortcuts Helper; the keys still reach the page. */

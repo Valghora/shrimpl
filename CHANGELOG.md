@@ -7,6 +7,10 @@
 - Create web apps that open in their own window without installing an app.
 - Change an app between a native app and a web app at the top of its General settings. <!-- standard -->
 - Reopen web apps that a crash or an update closed.
+- Arrange your apps' right-click and long-press menus, one for links, one for images and one for everything else, with Menu in the app's settings. Update your apps to get this. <!-- standard -->
+- Add submenus and separators to your apps' menus. Update your apps to get this. <!-- standard -->
+- Go back, forward, reload, zoom, share, print and copy the page's link from your apps' menus. Update your apps to get this. <!-- standard -->
+- Turn off the icons in your apps' menus, or change the colors of their buttons. Update your apps to get this. <!-- standard -->
 - Open all of an app's settings in Shrimpl with All settings in the app. Update your apps to get this. <!-- standard -->
 - Restoring a backup also adds the apps this device doesn't have, with their icons.
 - Migrate apps that a different Shrimpl version on this device created. <!-- standard -->
@@ -22,6 +26,7 @@
 
 ### Changed
 
+- Quick Settings, and the lists of hidden elements and menu items in Shrimpl, are larger in large windows. Update your apps to get this.
 - Save, Create and the other buttons at the bottom of an app's settings are smaller, and fade in and out with the shade under them.
 - An app's General settings have titles: Variant over Native app and Web app, and Identity over the name, address and domains. <!-- standard -->
 - The signing key is on the page of the APK Builder, under Plugins at the top of Settings. <!-- standard -->
@@ -31,7 +36,10 @@
 - Quick Settings in your apps are tiles that show each setting at a glance. Update your apps to get this. <!-- standard -->
 - Site layout and Ad blocking in Quick Settings change to their next value each time you select them. Update your apps to get this. <!-- standard -->
 - Quick Settings in your apps are only as tall as they need to be, so the page stays in view. Update your apps to get this. <!-- standard -->
-- Quick Settings and Hidden elements in your apps can be dragged taller. Update your apps to get this. <!-- standard -->
+- Quick Settings in your apps can be dragged taller. Update your apps to get this. <!-- standard -->
+- Hidden elements in your apps are now under Hidden, and open as tall as their list. Update your apps to get this. <!-- standard -->
+- Back in the list of hidden elements in your apps goes back to Quick Settings. Update your apps to get this. <!-- standard -->
+- The menus in your apps show more of your theme's colors. Update your apps to get this. <!-- standard -->
 - Hide app banners is now only in Shrimpl, on the app's edit page. Update your apps to get this. <!-- standard -->
 - Settings that turn on or off grow and shrink smoothly.
 - Bottom sheets stop a little below the status bar or title bar, so the page stays in sight.
@@ -52,6 +60,8 @@
 - Updating Shrimpl no longer hangs at Installing when Android's question was closed without an answer. <!-- standard -->
 - The reminder to back up your signing key comes back if Shrimpl closed before you answered it. <!-- standard -->
 - A check for updates that loses its connection no longer stays at "Checking…". <!-- standard -->
+- Settings you change in an app are no longer lost when Android ends the app while they are open. Update your apps to get this.
+- Your apps keep the settings you changed when Shrimpl is uninstalled. Update your apps to get this. <!-- standard -->
 
 ## 1.7.1
 

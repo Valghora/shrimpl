@@ -36,25 +36,26 @@ class ShareBridge(private val activity: Activity, private val session: SiteSessi
      * whether the user went on to share.
      */
     private fun share(content: ShareContent, reply: JavaScriptReplyProxy) {
-        val send = Intent(Intent.ACTION_SEND)
-            .setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, content.text)
-        if (content.subject.isNotEmpty()) {
-            send.putExtra(Intent.EXTRA_SUBJECT, content.subject).putExtra(Intent.EXTRA_TITLE, content.subject)
-        }
-        val opened = try {
-            activity.startActivity(Intent.createChooser(send, null))
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
-        }
+        val opened = openSheet(activity, content.text, content.subject)
         reply.postToPage(JSONObject().put("id", content.id).put("ok", opened).toString())
     }
 
-    private companion object {
-        const val BRIDGE = "AndroidShare"
+    companion object {
+        /** Opens Android's share sheet for [text] called [subject], if it has a name. False when nothing can. */
+        fun openSheet(activity: Activity, text: String, subject: String): Boolean {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+            if (subject.isNotEmpty()) send.putExtra(Intent.EXTRA_SUBJECT, subject).putExtra(Intent.EXTRA_TITLE, subject)
+            return try {
+                activity.startActivity(Intent.createChooser(send, null))
+                true
+            } catch (_: ActivityNotFoundException) {
+                false
+            }
+        }
 
-        const val SCRIPT = """
+        private const val BRIDGE = "AndroidShare"
+
+        private const val SCRIPT = """
 (function () {
   // Replaces a native navigator.share too: one WebView version's can't open Android's share sheet.
   if (window.__shrimplShare || !window.AndroidShare) return;

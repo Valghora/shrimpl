@@ -13,6 +13,7 @@ import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.FilterList
 import com.valghora.shrimpl.core.adblock.HiddenElements
 import com.valghora.shrimpl.core.profile.HeaderMode
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.records.AppOptionsSync
 import com.valghora.shrimpl.core.records.BuilderIdentity
 import com.valghora.shrimpl.core.records.LiveChanges
@@ -43,6 +44,7 @@ class AppOptionsSender(private val session: SiteSession, private val builder: Bu
             changes.pullToRefresh?.let { putBoolean(AppOptionsSync.KEY_PULL_TO_REFRESH, it) }
             changes.adBlocking?.let { putString(AppOptionsSync.KEY_AD_BLOCKING, it.name) }
             changes.hiddenElements?.let { putString(AppOptionsSync.KEY_HIDDEN_ELEMENTS, HiddenElements.encode(it)) }
+            changes.menu?.let { putString(AppOptionsSync.KEY_MENU, it.encode()) }
         }
         io.execute {
             val saved = builderAuthorities().any { call(it, AppOptionsSync.METHOD, extras)?.getBoolean(AppOptionsSync.KEY_SAVED) == true }
@@ -128,6 +130,8 @@ class AppOptionsSender(private val session: SiteSession, private val builder: Bu
             pullToRefresh = if (answer.containsKey(AppOptionsSync.KEY_PULL_TO_REFRESH)) answer.getBoolean(AppOptionsSync.KEY_PULL_TO_REFRESH) else null,
             headerMode = HeaderMode.entries.firstOrNull { it.name == answer.getString(AppOptionsSync.KEY_HEADER_MODE) } ?: session.profile.headerMode,
             headerColor = answer.getString(AppOptionsSync.KEY_HEADER_COLOR) ?: session.profile.headerColor,
+            // An older Shrimpl doesn't have it: the app's own stays.
+            menu = answer.getString(AppOptionsSync.KEY_MENU)?.let(MenuLayout::decode) ?: session.profile.menu,
         )
     }
 

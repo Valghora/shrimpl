@@ -110,6 +110,22 @@ class InterruptedBuildWindowsTest : InterruptedBuilds() {
         settle("the build to be let go") { waiting(container) }
     }
 
+    /** Both the window and its build let go of the run (R11.13), the second possibly once the next window has it. */
+    @Test
+    fun aClosedWindowDoesntTakeABuildFromTheNext() = keystore {
+        ends(listOf(BuildOrder.create(new, backend = BackendRef.APK_BUILDER))) { it.next(0) }
+        val container = started()
+        val screen = Job()
+        val id = requireNotNull(runBlocking { container.work.interrupted(screen) }).id
+        screen.cancel()
+        settle("the build to be let go") { waiting(container) }
+        requireNotNull(runBlocking { container.work.interrupted(Job()) })
+        container.work.release(id, job = null, screen)
+        val followed = CompletableDeferred<Unit>()
+        container.work.updateLater(id, job = null) { work -> work.also { followed.complete(Unit) } }
+        settle("the next window's build") { followed.isCompleted }
+    }
+
     /** Full storage: what is installed and can't be saved is kept, and yet doesn't come back in this process once it is closed. */
     @Test
     fun aClosedBuildStaysClosedWithFullStorage() = keystore {

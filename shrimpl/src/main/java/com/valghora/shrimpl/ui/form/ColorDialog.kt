@@ -147,7 +147,7 @@ internal fun ColorPicker(initial: String, text: String, reset: String, emptyLabe
         }
     }
     DialogBody(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TabGroup(ColorTab.entries[tab]) { tab = it.ordinal }
+        OptionButtons(ColorTab.entries, ColorTab.entries[tab], { stringResource(it.label) }) { tab = it.ordinal }
         // Every tab's picker fills the same area, so switching tabs doesn't resize the dialog.
         val area = Modifier.fillMaxWidth().aspectRatio(PICKER_RATIO).clip(AppShapes.Picker)
         when (ColorTab.entries[tab]) {
@@ -163,36 +163,6 @@ internal fun ColorPicker(initial: String, text: String, reset: String, emptyLabe
 private fun parse(text: String): Hsv? = HexColor.normalize(text)?.let(Hsv::of)
 
 private fun swatchColor(hex: String?): Color? = hex?.let(HexColor::normalize)?.let { Color(it.toColorInt()) }
-
-/**
- * The tabs as buttons side by side: one choice, each at least 48 dp tall and read as a radio button. They stand apart
- * with the same corners, selected or not, unlike Material's connected button group (docs/DEVIATIONS.md).
- */
-@Composable
-private fun TabGroup(selected: ColorTab, onSelect: (ColorTab) -> Unit) {
-    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(OPTION_GAP)) {
-        ColorTab.entries.forEach { tab ->
-            ToggleButton(
-                checked = tab == selected,
-                onCheckedChange = { onSelect(tab) },
-                shapes = ToggleButtonShapes(AppShapes.Control, AppShapes.Control, AppShapes.Control),
-                modifier = Modifier.weight(1f).heightIn(min = TOUCH).semantics { role = Role.RadioButton },
-                contentPadding = PaddingValues(horizontal = TAB_PADDING),
-            ) {
-                // A third of a phone's dialog is narrow for a label at a large font size: it shrinks to
-                // fit on its line rather than being cut off.
-                val style = LocalTextStyle.current
-                Text(
-                    stringResource(tab.label),
-                    fontWeight = if (tab == selected) FontWeight.Bold else null,
-                    maxLines = 1,
-                    softWrap = false,
-                    autoSize = TextAutoSize.StepBased(minFontSize = MIN_TAB_TEXT, maxFontSize = style.fontSize),
-                )
-            }
-        }
-    }
-}
 
 /**
  * The chosen color in a circle, the hex field as a pill, and the reset button, a round button the
@@ -391,11 +361,6 @@ private val SWATCH_HUES = listOf(
 private val FIELD = 56.dp
 private val TOUCH = 48.dp
 
-/** The tabs' side padding, under the default 24 dp so three labels fit across a phone's dialog. */
-private val TAB_PADDING = 8.dp
-
-/** The smallest a tab's label shrinks to. */
-private val MIN_TAB_TEXT = 11.sp
 private val HANDLE = 28.dp
 /** Every tab's picker area: the grid's shape, so its swatches are square. */
 private val PICKER_RATIO = Swatches.COLUMNS / Swatches.ROWS.toFloat()

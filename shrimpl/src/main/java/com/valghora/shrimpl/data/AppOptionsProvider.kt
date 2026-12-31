@@ -15,6 +15,7 @@ import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.FilterList
 import com.valghora.shrimpl.core.adblock.HiddenElements
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.records.AppOptionsSync
 import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.core.records.LiveSettings
@@ -62,6 +63,7 @@ class AppOptionsProvider : ContentProvider() {
             putString(AppOptionsSync.KEY_HEADER_MODE, settings.headerMode.name)
             putString(AppOptionsSync.KEY_HEADER_COLOR, settings.headerColor)
             putString(AppOptionsSync.KEY_HIDDEN_ELEMENTS, HiddenElements.encode(settings.hiddenElements))
+            putString(AppOptionsSync.KEY_MENU, settings.menu.encode())
             // R15.3: the version of each list the app's settings use; 0 until Shrimpl has a copy.
             FilterList.forSettings(settings.adBlocking, settings.hideAppBanners).forEach { list ->
                 putLong(AppOptionsSync.KEY_LIST_VERSION + list.id, context.container.filterLists.version(list))
@@ -97,6 +99,7 @@ class AppOptionsProvider : ContentProvider() {
             hideAppBanners = extras.flag(AppOptionsSync.KEY_APP_BANNERS),
             // T5.10: decode keeps only entries the app could have made, so a caller can't store anything else.
             hiddenElements = extras.getString(AppOptionsSync.KEY_HIDDEN_ELEMENTS)?.let(HiddenElements::decode),
+            menu = extras.getString(AppOptionsSync.KEY_MENU)?.let(MenuLayout::decode),
         )
         val kept = update(caller) { record ->
             val profile = changes.applyTo(record.profile)
