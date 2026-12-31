@@ -97,7 +97,7 @@ Under 480 tall all of them are sheets.
 |---|---|---|---|---|---|
 | Quick Settings: tiles, with All settings at the end of the title | sheet, as tall as its tiles, and can be dragged taller. No Done | dialog, 560 wide, as tall as its tiles. Done | popup, 720 wide, as tall as its tiles. Done | T5.8 | `sheet` in `AppOptionsPanel.kt`; `dialog` in `AppOptionsPanel.kt` |
 | Hidden: the hidden elements | the same, in the place of Quick Settings: as tall as its contents, at least as Quick Settings, at most up to 24 below the status or title bar; then it scrolls | the same, exactly as large as Quick Settings; a longer list scrolls | popup, as tall as its contents, at least as Quick Settings, at most 800; then it scrolls. Done | T5.11 | the same |
-| Menu: Link, Image and Empty as options, the lines of that menu under "Layout". A gear at the end of the title. Reset and Add at the bottom over a fade | the same as Hidden | the same as Hidden, without Done | the same popup, without Done | T5.13 | the same, with `MenuPages.kt` and `MenuRows.kt` |
+| Menu: Link, Image and Empty as options, the lines of that menu under "Layout". A gear at the end of the title. A line that isn't available here says so in the Error color, as status text (the owner's). Reset and Add at the bottom over a fade | the same as Hidden | the same as Hidden, without Done | the same popup, without Done | T5.13 | the same, with `MenuPages.kt` and `MenuRows.kt` |
 | Menu settings, a submenu of the menu, and Add: pages under Menu, with a back arrow. A submenu has a pencil at the end of its title and Add at the bottom | in the place of Menu, never shorter | in the place of Menu, as large, without Done | in the place of Menu, never shorter, without Done | T5.13 | the same |
 
 | What | Where, at every size | Spec | In the code |
@@ -448,6 +448,7 @@ Colors of statuses, in the standard's order of shades:
 | The same, dark | `#94D699` | `SUCCESS_DARK` in `runtime/MessageCard.kt` |
 | Icon of an Error message in a web app, light | `#8C1D18` | `ERROR_LIGHT` in `runtime/MessageCard.kt` |
 | The same, dark | `#FFB4AA` | `ERROR_DARK` in `runtime/MessageCard.kt` |
+| Text of an Error in a web app, dark; in the light theme it is the icon's color | `#FFDAD6` | `ERROR_TEXT_DARK` in `runtime/MessageCard.kt` |
 | Squares behind an icon without a background, darker | `#3C4043` | `CHECKER_DARK` in `AppIconPicker.kt` |
 | The same, lighter | `#5F6368` | `CHECKER_LIGHT` in `AppIconPicker.kt` |
 | Cover over a page until it is dark | `#181A1B` | without a name, in the page's script in `DarkTheme.kt` |

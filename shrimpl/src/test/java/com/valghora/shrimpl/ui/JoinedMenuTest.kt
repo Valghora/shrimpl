@@ -31,10 +31,11 @@ import org.robolectric.annotation.GraphicsMode
 class JoinedMenuTest {
     private fun item(name: String) = ContextMenuPopup.Item(null, name) {}
 
-    /** Opens the submenu of a menu at [x] with the pointer, and checks what is drawn around where they meet. */
-    private fun assertJoined(x: Float) {
+    /** Opens the submenu of a menu at [x] with the pointer, and checks what is drawn around where they meet. With [longer], the submenu ends under the menu. */
+    private fun assertJoined(x: Float, longer: Boolean = false) {
         val activity = Robolectric.buildActivity(AppCompatActivity::class.java).apply { get().setTheme(R.style.SiteTheme) }.setup().get()
-        ContextMenuPopup.show(activity.window.decorView, x, 60f, listOf(item("One"), ContextMenuPopup.Submenu(null, "Tools", listOf(item("Print"), item("Reload"))), item("Two"), item("Three")))
+        val tools = ContextMenuPopup.Submenu(null, "Tools", listOf("Print", "Reload").plus(if (longer) listOf("Find", "Save") else emptyList()).map(::item))
+        ContextMenuPopup.show(activity.window.decorView, x, 60f, listOf(item("One"), tools) + if (longer) emptyList() else listOf(item("Two"), item("Three")))
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
         val board = WindowInspector.getGlobalWindowViews().last() as ViewGroup
         val row = generateSequence(find(board, "Tools")) { it.parent as? View }.first { it.hasOnClickListeners() }
@@ -50,12 +51,17 @@ class JoinedMenuTest {
         board.draw(Canvas(drawn))
         val fill = OptionRows.color(activity, com.google.android.material.R.attr.colorSurfaceContainer)
         // The highlights are 6 from both sides.
-        val across = (side[1] + 16 until side[1] + side[3] - 16).flatMap { y -> (meet - 5 until meet + 5).map { drawn.getPixel(it, y) } }.toSet()
+        val across = (side[1] + 16 until minOf(side[1] + side[3], menu[1] + menu[3]) - 16).flatMap { y -> (meet - 5 until meet + 5).map { drawn.getPixel(it, y) } }.toSet()
         assertEquals("something shows where they meet", setOf(fill), across)
         val out = if (side[0] > menu[0]) 1 else -1
         val beside = if (out == 1) meet else meet - 1
         assertEquals("no round corner over the submenu", fill, drawn.getPixel(beside, side[1] - 2))
         assertEquals("more than a corner over the submenu", Color.TRANSPARENT, drawn.getPixel(beside + 12 * out, side[1] - 12))
+        // Under the shorter of the two the corner is on the other's side.
+        val (under, into) = if (longer) menu[1] + menu[3] to -out else side[1] + side[3] to out
+        val corner = if (longer) meet - (if (out == 1) 1 else 0) else beside
+        assertEquals("no round corner under the shorter one", fill, drawn.getPixel(corner, under + 1))
+        assertEquals("more than a corner under the shorter one", Color.TRANSPARENT, drawn.getPixel(corner + 12 * into, under + 11))
         activity.finish()
     }
 
@@ -70,6 +76,9 @@ class JoinedMenuTest {
 
     @Test
     fun aSubmenuAfterItsMenuIsPartOfIt() = assertJoined(40f)
+
+    @Test
+    fun aSubmenuThatEndsUnderItsMenuIsPartOfIt() = assertJoined(40f, longer = true)
 
     /** At the window's end, where there is room only before it. */
     @Test

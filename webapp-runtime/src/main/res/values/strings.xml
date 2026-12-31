@@ -86,6 +86,8 @@
     <string name="site_menu_widget_colors_tonal">Tonal</string>
     <string name="site_menu_widget_colors_menu">Menu</string>
     <string name="site_menu_always">Always on</string>
+    <!-- In the place of the name of an item that this version, or a missing plugin, doesn't bring. -->
+    <string name="site_menu_unavailable">Not available here</string>
     <string name="site_menu_move">Move</string>
     <!-- Heard for the handle of an item, such as Copy link. -->
     <string name="site_menu_move_named">Move %1$s</string>

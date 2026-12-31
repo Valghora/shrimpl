@@ -284,6 +284,11 @@ class MessageHost(private val context: Context) {
         private val SUCCESS_DARK = "#94D699".toColorInt()
         private val ERROR_LIGHT = "#8C1D18".toColorInt()
         private val ERROR_DARK = "#FFB4AA".toColorInt()
+        private val ERROR_TEXT_DARK = "#FFDAD6".toColorInt()
+
+        /** What says that something is wrong on an ordinary surface (docs/DESIGN.md). */
+        @ColorInt
+        internal fun errorText(context: Context): Int = if (OptionRows.isLight(context)) ERROR_LIGHT else ERROR_TEXT_DARK
 
         private val UNBOUNDED = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
 

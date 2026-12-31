@@ -78,12 +78,17 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
 
     // ----- The menu's pages (T5.13) -----
 
-    /** The menu they are about, and where its open submenu is. */
+    /** The menu they are about, and where its open submenu is and what it is called: Shrimpl can put another one in its place. */
     private var press = MenuPress.LINK
     private var submenu: Int? = null
+    private var submenuName = ""
+    private val openSubmenu: MenuEntry? get() = submenu?.let { options.menu[press].entries.getOrNull(it) }?.takeIf { it.isSubmenu && it.name == submenuName }
 
-    /** The dialog that asks a submenu's name, the last one shown. */
-    private var naming: Dialog? = null
+    /** Asks a submenu's name, and can ask [again], over new pages, with what was typed so far. */
+    private class Naming(val question: MenuPages.NameQuestion, val again: (String) -> Unit)
+
+    /** The last one shown. */
+    private var naming: Naming? = null
 
     /** How far the menu was scrolled down as another of its pages took its place. */
     private var menuScrolled = 0
@@ -107,7 +112,10 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     /** Shows the settings as they are now. */
     fun refresh() {
         // The submenu went as Shrimpl arranged the menu.
-        if (submenu?.let { options.menu[press].entries.getOrNull(it)?.isSubmenu } == false) return open(Page.MENU)
+        if (submenu != null && openSubmenu == null) {
+            naming?.question?.dialog?.dismiss()
+            return open(Page.MENU)
+        }
         shown?.body?.refresh()
         shown?.end?.refresh()
         shown?.foot?.refresh()
@@ -116,8 +124,16 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     /** Fits the window's new size, or takes the form or the theme it needs now, keeping its place. */
     fun onConfigurationChanged() {
         val now = shown ?: return
-        naming?.let { DialogWidth.fit(it, activity.resources.configuration) }
-        if (now.form == form()) fit(now) else open(now.page, now.scroll.scrollY)
+        val asked = naming?.takeIf { it.question.dialog.isShowing }
+        if (now.form == form()) {
+            fit(now)
+            asked?.let { DialogWidth.fit(it.question.dialog, activity.resources.configuration) }
+            return
+        }
+        // The new sheet or dialog would cover it.
+        asked?.question?.dialog?.dismiss()
+        open(now.page, now.scroll.scrollY)
+        if (shown?.page == now.page) asked?.run { again(question.typed) }
     }
 
     /** Goes back to the page this one was opened from. */
@@ -130,8 +146,11 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         Form(OptionsLayout.of(screenWidthDp, screenHeightDp, shares = (activity as? Activity)?.isInMultiWindowMode == true), screenHeightDp < OptionsLayout.DIALOG_MIN_HEIGHT_DP, uiMode and Configuration.UI_MODE_NIGHT_MASK, densityDpi, fontScale)
     }
 
+    private fun menuPages(context: Context = themed()) = MenuPages(context, options::menu, ::arrange)
+
     /** Shows [page], scrolled down by [scrolled], in place of the one showing. */
     private fun open(page: Page, scrolled: Int = 0) {
+        if (page == Page.SUBMENU && openSubmenu == null) return open(Page.MENU)
         val before = shown
         if (before?.page == Page.MENU && page != Page.MENU) menuScrolled = before.scroll.scrollY
         if (page == Page.MENU) submenu = null
@@ -139,7 +158,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         // The same sheet or dialog goes on with the new page in it, unless the window needs another form.
         val going = before?.takeIf { it.form == form }
         val context = themed()
-        val menus = MenuPages(context, options::menu, ::arrange)
+        val menus = menuPages(context)
         val body = when (page) {
             Page.OPTIONS -> tiles(context)
             Page.HIDDEN_ELEMENTS -> OptionRows.hiddenElements(context, options::hiddenElements, { options.menu.has(MenuAction.HIDE_ELEMENT) }, options::showAgain)
@@ -151,23 +170,24 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
                 },
                 onOpen = {
                     submenu = it
+                    submenuName = options.menu[press].entries[it].name
                     open(Page.SUBMENU)
                 },
             )
             Page.MENU_SETTINGS -> menus.settings()
             Page.SUBMENU -> menus.submenu(press, checkNotNull(submenu))
-            Page.ADD -> menus.add(press, { submenu }, { submenu = it }, onNewSubmenu = { nameNewSubmenu(menus) }, onSeparator = ::leave)
+            Page.ADD -> menus.add(press, { submenu }, { submenu = it }, onNewSubmenu = { nameNewSubmenu() }, onSeparator = ::leave)
         }
         val sheet = form.layout == OptionsLayout.SHEET
         val scroll = FadingScroll(context).apply { addView(body.view) }
         val end = when (page) {
             Page.OPTIONS -> AllSettings(context, ::leaveForShrimpl)
             Page.MENU -> IconEnd(context, R.drawable.site_ic_settings, R.string.site_menu_page_settings) { open(Page.MENU_SETTINGS) }
-            Page.SUBMENU -> IconEnd(context, R.drawable.site_ic_edit, R.string.site_menu_rename_submenu) { renameSubmenu(menus) }
+            Page.SUBMENU -> IconEnd(context, R.drawable.site_ic_edit, R.string.site_menu_rename_submenu) { renameSubmenu(submenuName) }
             Page.HIDDEN_ELEMENTS, Page.MENU_SETTINGS, Page.ADD -> null
         }
         val foot = if (page == Page.MENU || page == Page.SUBMENU) Foot(context, resets = page == Page.MENU) { open(Page.ADD) } else null
-        val title = if (page == Page.SUBMENU) options.menu[press].entries[checkNotNull(submenu)].name else context.getString(page.title)
+        val title = if (page == Page.SUBMENU) submenuName else context.getString(page.title)
         val content = content(context, title, scroll, sheet, end, foot, onBack = if (page.parent == null) null else ::leave)
         val holder = going?.holder ?: if (sheet) TallSheet(context) else FrameLayout(context)
         holder.removeAllViews()
@@ -176,6 +196,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         if (going == null) {
             dialog.setOnDismissListener {
                 shown = null
+                naming?.question?.dialog?.dismiss()
                 onDismiss(this)
             }
             // The same page in another form is already there.
@@ -196,6 +217,8 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         }
         if (going != null && going.page != page && !content.isInTouchMode) content.requestFocus()
         scroll.post { scroll.scrollTo(0, scrolled) }
+        // A drag ends as its page goes, and what comes of it is newer than this one.
+        if (before != null) body.refresh()
     }
 
     /** The new page comes from the side it lies on. */
@@ -206,23 +229,28 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         content.animate().translationX(0f).alpha(1f).setDuration(SLIDE_MS).start()
     }
 
-    private fun nameNewSubmenu(menus: MenuPages) {
-        naming = menus.askName(R.string.site_menu_new_submenu, "") { name ->
+    private fun nameNewSubmenu(typed: String = "") {
+        val question = menuPages().askName(R.string.site_menu_new_submenu, typed) { name ->
             val new = MenuEntry.submenu(name)
             val menu = options.menu[press].with(new)
             arrange(options.menu.with(press, menu))
             // Right above Settings, so the last one of that name.
             submenu = menu.entries.lastIndexOf(new)
+            submenuName = name
             open(Page.SUBMENU)
         }
+        naming = Naming(question, ::nameNewSubmenu)
     }
 
-    private fun renameSubmenu(menus: MenuPages) {
+    private fun renameSubmenu(typed: String) {
         val at = submenu ?: return
-        naming = menus.askName(R.string.site_menu_rename_submenu, options.menu[press].entries[at].name) { name ->
+        val question = menuPages().askName(R.string.site_menu_rename_submenu, typed) { name ->
+            if (openSubmenu == null) return@askName
+            submenuName = name
             arrange(options.menu.with(press, options.menu[press].renamed(at, name)))
             open(Page.SUBMENU, shown?.scroll?.scrollY ?: 0)
         }
+        naming = Naming(question, ::renameSubmenu)
     }
 
     private fun leaveForShrimpl() {

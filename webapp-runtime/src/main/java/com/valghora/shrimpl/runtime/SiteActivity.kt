@@ -445,6 +445,8 @@ abstract class SiteActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        // App options can still be open, and Android may end the app from here on without a word.
+        sendOptionChanges()
         flushCookies()
         hiddenSinceStop = true
         if (!profile.stayConnected && webViewAlive) {
@@ -2246,7 +2248,7 @@ abstract class SiteActivity : AppCompatActivity() {
 
     /**
      * Sends App options' changes to Shrimpl when it closes in any way (its close button, Back, a tap
-     * outside, the activity ending) and before it opens a page there, so the edit page never misses a
+     * outside, the activity ending), when the app leaves the screen and before it opens a page there, so the edit page never misses a
      * change that already applies here.
      */
     private fun sendOptionChanges() {
@@ -2265,7 +2267,8 @@ abstract class SiteActivity : AppCompatActivity() {
         val before = profile
         val site = answer.site ?: before
         session.takeSettings(LiveSettings.of(unsent.applyTo(answer.settings.applyTo(site))), site)
-        prefs.liveChoices = unsent
+        // The build has what it was made with, and Shrimpl may be gone the next time. A site that comes with the answer is kept there.
+        prefs.liveChoices = if (answer.site == null) LiveChanges.between(session.built, profile) else unsent
         // Another window of the site may have taken them first, so not compared with what the site was just now.
         if (LiveSettings.of(profile).applyTo(shownAs) != profile) return recreate()
         applyLiveSettings(before)

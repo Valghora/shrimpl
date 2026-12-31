@@ -58,6 +58,8 @@
 - Updating Shrimpl no longer hangs at Installing when Android's question was closed without an answer. <!-- standard -->
 - The reminder to back up your signing key comes back if Shrimpl closed before you answered it. <!-- standard -->
 - A check for updates that loses its connection no longer stays at "Checking…". <!-- standard -->
+- Settings you change in an app are no longer lost when Android ends the app while they are open. Update your apps to get this.
+- Your apps keep the settings you changed when Shrimpl is uninstalled. Update your apps to get this. <!-- standard -->
 
 ## 1.7.1
 

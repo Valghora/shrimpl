@@ -224,12 +224,13 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     container on the surface container color, as wide as its longest item (112 to 280 dp), 48 dp
     items whose highlight is a pill 6 dp from the menu's sides, and a Material Symbols icon each, unless the user turned icons off. The buttons of Navigation
     and Zoom always have theirs. Long-press, right-click
-    and the keyboard open the same popup, at the finger or pointer, kept inside the window;
+    and the keyboard open the same popup, at the finger or pointer, kept inside the window, and closed when that changes size or theme;
     `DesktopWebView` hands the system's context menu call to it, and a call that opens nothing goes on as
     WebView's own.
   - A submenu opens by the input in use at that moment. A finger that selects it gets its items in the place of the menu's, under a back
     arrow with its name. A mouse or touchpad opens it beside the menu by resting on it, on the side with room, and moving to
-    another item closes it. There the menu grows by the submenu: one shape with one shadow, its first item beside its own, and rounded where the two meet; without room on either side it opens as with a finger. On a keyboard Right or Enter opens it, and Left or Esc closes it alone.
+    another item closes it. There the menu grows by the submenu: one shape with one shadow, its first item beside its own, and rounded where the two meet; without room on either side it opens as with a finger. On a keyboard Right or Enter opens it and moves the focus into it, and Left or Esc closes it alone, with the
+    focus back on its item. Left moves between the buttons of a widget first.
   - The menu key and Shift+F10 open it for the link or image in focus, or the menu for empty. Arrow keys move, Enter selects, Esc or Back closes; accessibility services hear a pane
     titled "Context menu".
 - T5.6 Back goes back in the page history while it can (`OnBackPressedCallback` kept in sync in
@@ -300,7 +301,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     It stays until its Dismiss, App options opened any other way, or Hide element (T5.10) chosen from the
     menu it names; then it never shows again in that app (kept in `SessionPrefs`, which a new build
     keeps). Apps built before it show it once too.
-  - Changes are sent together as App options closes, however it closes, off the main thread, to the App options provider
+  - Changes are sent together as App options closes, however it closes, and when the app leaves the screen, as Android can end it there without a word, off the main thread, to the App options provider
     (found by the action `com.valghora.shrimpl.action.APP_OPTIONS`) of the Shrimpl that built the app (T5.9), which saves
     them, so the edit page always matches (docs/SHRIMPL_SPEC.md R11.9). Without it, the choice holds in the app until its next build.
   - A new build (a new versionCode) forgets these choices: Shrimpl saved them, so the build
@@ -315,7 +316,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   when the screen is off and Pause in battery saver (at the next wake event, T8.3), ad blocking and
   Hide app banners (T6.19, T6.22, with any newer list copied), the hidden elements (T5.10, without a
   reload), the arrangement of the context menu (T5.13, from the next time it opens), dark mode (T6.21, reloading the page when it changed) and pull to refresh (T5.12, from
-  the next touch) apply at once, and App options shows them if open. Without an answer the app keeps what it has; an answer from a
+  the next touch) apply at once, and App options shows them if open. What differs from the build is kept in the app (`SessionPrefs`), so without an answer,
+  as when Shrimpl was uninstalled, it keeps what it has, also when it starts again, until its next build; an answer from a
   Shrimpl older than Pause when the screen is off leaves that setting as the app has it, and one
   without Pull to refresh (no choice stored yet, or an older Shrimpl) leaves the app following the
   input connected.
@@ -432,9 +434,13 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     it, its lines and Add. A submenu can't have submenus. Taking one out puts its items in its place.
   - The gear at the end of the title opens "Menu settings", which counts for all menus of the app: Icons, on as it comes, and Widget colors, the buttons of Navigation and Zoom in
     "Tonal", as buttons beside each other are elsewhere, or "Menu", in the grays of the menu.
+  - A submenu that Shrimpl takes out or puts another in the place of while its page is open closes with any question about its name. The question for a name goes on
+    with what was typed when the window takes another form.
   - Each of these pages has a back arrow, and Back goes to the page before. The sheet or popup never gets shorter on the way.
   - Items are kept by identifiers that keep their meaning, not by their place in a list, such as "copy-link" and "settings". One that this app
-    doesn't know, as from a newer Shrimpl, is kept in its place and not shown. A menu nobody changed isn't stored, so it follows what later versions bring.
+    doesn't know, as from a newer Shrimpl, is kept in its place: the menu leaves it out, and the page has a line for it that says "Not available here" in the red of an error, to move or take out like
+    the others. What is wrong with a line of a stored arrangement, such as an item that is there
+    twice, costs that line alone, in the app, in Shrimpl and in a backup. A menu nobody changed isn't stored, so it follows what later versions bring.
   - Each change applies the next time the menu opens, is remembered and sent as App options' other changes are (T5.8), and comes back
     with the live settings (T5.9). An answer without it, from an older Shrimpl, leaves the app's own.
 

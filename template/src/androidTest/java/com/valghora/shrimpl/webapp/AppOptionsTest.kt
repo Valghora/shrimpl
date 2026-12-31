@@ -11,7 +11,14 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.valghora.shrimpl.core.AdBlocking
+import com.valghora.shrimpl.core.profile.MenuLayout
+import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.records.LiveChanges
+import com.valghora.shrimpl.core.records.LiveSettings
 import com.valghora.shrimpl.runtime.R
+import com.valghora.shrimpl.runtime.SessionPrefs
+import com.valghora.shrimpl.runtime.SettingsLink
+import com.valghora.shrimpl.runtime.SiteActivity
 import java.util.regex.Pattern
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -122,6 +129,43 @@ class AppOptionsTest {
                 scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
                 val before = page.js("window.ticks").toDouble()
                 page.awaitJs("window.ticks > ${before + 5}", "the page's timers to run again", 10_000)
+            }
+        }
+    }
+
+    private fun field(activity: MainActivity, name: String) = SiteActivity::class.java.getDeclaredField(name).apply { isAccessible = true }.get(activity)
+
+    /** T5.8: Android can end the app without a word once it is off the screen, so what App options changed goes to Shrimpl before. */
+    @Test
+    fun leavingTheAppWithTheSettingsOpenSendsWhatChanged() = withProfile(WebApp.profile.copy(adBlocking = AdBlocking.OFF)) {
+        SessionPrefs(context).liveChoices = LiveChanges()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            answerPermissionPrompt("^allow$", 5_000)
+            openAppOptions(scenario)
+            step(R.string.site_option_ad_blocking, context.getString(R.string.site_option_ad_blocking_standard))
+            // Through reflection, as no Shrimpl built this app to take them.
+            scenario.onActivity { assertEquals(LiveChanges(adBlocking = AdBlocking.ADS), field(it, "unsent")) }
+            scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+            scenario.onActivity { assertEquals(LiveChanges(), field(it, "unsent")) }
+        }
+    }
+
+    /** T5.9: what Shrimpl answered holds without Shrimpl too, from the next start on; what the build has isn't kept twice. */
+    @Test
+    fun whatShrimplAnsweredIsKept() {
+        val menu = MenuLayout(icons = false)
+        val built = WebApp.profile
+        withProfile(built) {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                answerPermissionPrompt("^allow$", 5_000)
+                fun answer(profile: Profile) = scenario.onActivity { activity ->
+                    SiteActivity::class.java.getDeclaredMethod("applyAnswer", SettingsLink.Answer::class.java).apply { isAccessible = true }
+                        .invoke(activity, SettingsLink.Answer(LiveSettings.of(profile)))
+                }
+                answer(built.copy(menu = menu, headerColor = "#112233"))
+                assertEquals(LiveChanges(menu = menu, headerColor = "#112233"), SessionPrefs(context).liveChoices)
+                answer(built)
+                assertEquals(LiveChanges(), SessionPrefs(context).liveChoices)
             }
         }
     }

@@ -1057,10 +1057,11 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
   theirs, as does Hide app banners from an app that still has it in App options. Hide element and the
   app's Hidden elements (T5.10, T5.11) send the whole list of hidden elements at once, which
   replaces the record's; only entries the app could have made are kept (the checks of T5.10). The Menu page (T5.13) sends the
-  whole arrangement, which is taken only if it is one the page could have made. A web
+  whole arrangement, of which only the lines that a menu can have are taken. A web
   app sends them to Shrimpl's exported App options provider. It saves a change only for the caller
   itself: a package of one of its records, signed with the key that record names. An edit page that
-  is open takes the new settings at once; with edits of its own, it takes only what the app changed.
+  is open takes the new settings at once; with edits of its own, it takes only what the app changed: of
+  the arrangement each of the three menus, the icons and the widget colors by itself, and the app's where both changed the same one.
   The change applies in the app already, so saving it needs no rebuild. One that can't be saved, as
   with full storage, lasts until the app next asks for its settings (R11.10).
 - R11.10 Live settings: the settings of Page, Blocking and Power that need no rebuild (Site layout,

@@ -81,10 +81,10 @@ val MenuAction.icon: Int
     }
 
 /** What a page calls the line, or null for an item that only another version has. */
-internal fun MenuEntry.title(context: Context): String? = when {
+internal fun MenuEntry.title(context: Context): String = when {
     isSubmenu -> name
     isSeparator -> context.getString(R.string.site_menu_separator)
-    else -> action?.let { context.getString(it.label) }
+    else -> context.getString(action?.label ?: R.string.site_menu_unavailable)
 }
 
 /** The title of a group of rows on the pages that arrange the menus, a heading. */
@@ -103,6 +103,8 @@ internal open class MenuPageRow @JvmOverloads constructor(
     says: String? = null,
     before: View? = null,
 ) : LinearLayout(context) {
+    protected val nameView: TextView = text(context, name, com.google.android.material.R.attr.textAppearanceTitleMedium)
+
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -113,7 +115,7 @@ internal open class MenuPageRow @JvmOverloads constructor(
         addView(
             LinearLayout(context).apply {
                 orientation = VERTICAL
-                addView(text(context, name, com.google.android.material.R.attr.textAppearanceTitleMedium))
+                addView(nameView)
                 says?.let { addView(text(context, it, com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true)) }
             },
             LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f),
@@ -204,8 +206,7 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
     private fun arrange() {
         slots = MenuSlot.of(menu.entries, slots)
         rows.keys.retainAll(slots.toSet())
-        // What only another version has is kept, and nothing can be said of it here.
-        val order = slots.filter { it.entry.title(context) != null }.map { slot -> rows.getOrPut(slot) { Row(slot) } }
+        val order = slots.map { slot -> rows.getOrPut(slot) { Row(slot) } }
         children.toList().filter { it !in order }.forEach(::removeView)
         order.forEachIndexed { index, view ->
             if (getChildAt(index) === view) return@forEachIndexed
@@ -371,7 +372,7 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
     private inner class Row(
         val slot: MenuSlot,
         private val entry: MenuEntry = slot.entry,
-        private val name: String = entry.title(context).orEmpty(),
+        private val name: String = entry.title(context),
         private val handle: MaterialButton = handle(name),
     ) : MenuPageRow(context, iconOf(entry).takeIf { icons && !entry.isSeparator }, if (entry.isSeparator) "" else name, says(entry), handle) {
         /** Where it is in [menu]. */
@@ -386,6 +387,7 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
 
         init {
             handle.setOnClickListener { chooseMove() }
+            if (entry.isUnavailable) nameView.setTextColor(MessageHost.errorText(context))
             if (entry.isSeparator) {
                 minimumHeight = 0
                 updatePadding(top = 0, bottom = 0)

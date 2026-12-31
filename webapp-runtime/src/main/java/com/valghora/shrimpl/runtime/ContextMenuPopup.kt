@@ -2,6 +2,7 @@ package com.valghora.shrimpl.runtime
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Outline
@@ -23,6 +24,7 @@ import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import androidx.core.view.doOnLayout
 import kotlin.math.abs
 import kotlin.math.sign
 import androidx.annotation.AttrRes
@@ -141,7 +143,7 @@ object ContextMenuPopup {
             }
             addView(main)
             main.fill(lines)
-            post { main.focusFirst() }
+            main.focusFirst()
         }
 
         // ----- Submenus -----
@@ -232,7 +234,9 @@ object ContextMenuPopup {
                 if (event.keyCode == into && focused is MenuLine && focused.submenu != null) return focused.performClick()
                 val card = beside?.first?.takeIf { it.hasFocus() } ?: main.takeIf { inPlace != null }
                 // Left also moves between a widget's buttons.
-                if (event.keyCode == out && card != null && card.next(focused, if (out == KeyEvent.KEYCODE_DPAD_LEFT) FOCUS_LEFT else FOCUS_RIGHT) == null) {
+                val widget = (focused.parent as? ViewGroup)?.takeIf { focused !is MenuLine }
+                val beforeIt = widget?.let { FocusFinder.getInstance().findNextFocus(it, focused, if (out == KeyEvent.KEYCODE_DPAD_LEFT) FOCUS_LEFT else FOCUS_RIGHT) }
+                if (event.keyCode == out && card != null && beforeIt == null) {
                     closeSubmenu()
                     return true
                 }
@@ -241,6 +245,12 @@ object ContextMenuPopup {
         }
 
         // ----- Places -----
+
+        /** What it was opened on is elsewhere in a window of another size, and in another theme its colors are wrong. */
+        override fun onConfigurationChanged(newConfig: Configuration) {
+            super.onConfigurationChanged(newConfig)
+            dismiss()
+        }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val width = MeasureSpec.getSize(widthMeasureSpec)
@@ -255,9 +265,10 @@ object ContextMenuPopup {
             var left = pressX - origin[0]
             var top = pressY - origin[1]
             // It opens below and after the point, and flips when it would run past an edge.
-            if (left + main.measuredWidth > width) left = (left - main.measuredWidth).coerceAtLeast(0)
-            if (top + main.measuredHeight > height) top = (top - main.measuredHeight).coerceAtLeast(0)
-            main.placeAt(left, top)
+            if (left + main.measuredWidth > width) left -= main.measuredWidth
+            if (top + main.measuredHeight > height) top -= main.measuredHeight
+            // The point itself can be outside, beside a bar or in a window that got smaller.
+            main.placeAt(left.coerceIn(0, width - main.measuredWidth), top.coerceIn(0, height - main.measuredHeight))
             beside?.let { (card, row) -> place(card, row) }
             shape.rewind()
             shape.outline(beside?.first)
@@ -386,13 +397,10 @@ object ContextMenuPopup {
 
             fun placeAt(left: Int, top: Int) = layout(left, top, left + measuredWidth, top + measuredHeight)
 
-            fun focusFirst() {
-                if (!isInTouchMode) next(null, FOCUS_DOWN)?.requestFocus()
-            }
+            /** Once it has its place, as a line without a size can't have the focus. */
+            fun focusFirst() = doOnLayout { if (!isInTouchMode) next(null, FOCUS_DOWN)?.requestFocus() }
 
-            fun focus(index: Int) {
-                if (!isInTouchMode) list.getChildAt(index)?.requestFocus()
-            }
+            fun focus(index: Int) = doOnLayout { if (!isInTouchMode) list.getChildAt(index)?.requestFocus() }
 
             fun next(from: View?, direction: Int): View? = FocusFinder.getInstance().findNextFocus(list, from, direction)
 

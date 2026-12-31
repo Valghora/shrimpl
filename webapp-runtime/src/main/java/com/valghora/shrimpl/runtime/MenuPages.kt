@@ -178,8 +178,13 @@ internal class MenuPages(private val context: Context, private val read: () -> M
         return OptionRows.Group(group(listOf(icons, colors)), refresh)
     }
 
+    /** The [dialog] that asks a name in [box]. */
+    class NameQuestion(val dialog: AlertDialog, private val box: TextView) {
+        val typed: String get() = box.text.toString()
+    }
+
     /** Asks for a submenu's name, now [name], and hands on the new one. */
-    fun askName(@StringRes title: Int, name: String, onName: (String) -> Unit): AlertDialog {
+    fun askName(@StringRes title: Int, name: String, onName: (String) -> Unit): NameQuestion {
         val box = dialogField(context, context.getString(title), name, MenuEntry.MAX_NAME)
         val field = checkNotNull(box.editText)
         val dialog = MaterialAlertDialogBuilder(context)
@@ -205,7 +210,7 @@ internal class MenuPages(private val context: Context, private val read: () -> M
             okay.performClick()
             true
         }
-        return dialog
+        return NameQuestion(dialog, field)
     }
 
     private fun typed(field: TextView) = field.text.filterNot(Char::isISOControl).trim().toString()
