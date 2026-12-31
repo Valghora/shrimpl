@@ -137,16 +137,18 @@ class AppOptionsTest {
 
     /** T5.8: Android can end the app without a word once it is off the screen, so what App options changed goes to Shrimpl before. */
     @Test
-    fun leavingTheAppWithTheSettingsOpenSendsWhatChanged() = withProfile(WebApp.profile.copy(adBlocking = AdBlocking.OFF)) {
-        SessionPrefs(context).liveChoices = LiveChanges()
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            answerPermissionPrompt("^allow$", 5_000)
-            openAppOptions(scenario)
-            step(R.string.site_option_ad_blocking, context.getString(R.string.site_option_ad_blocking_standard))
-            // Through reflection, as no Shrimpl built this app to take them.
-            scenario.onActivity { assertEquals(LiveChanges(adBlocking = AdBlocking.ADS), field(it, "unsent")) }
-            scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
-            scenario.onActivity { assertEquals(LiveChanges(), field(it, "unsent")) }
+    fun leavingTheAppWithTheSettingsOpenSendsWhatChanged() {
+        withProfile(WebApp.profile.copy(adBlocking = AdBlocking.OFF)) {
+            SessionPrefs(context).liveChoices = LiveChanges()
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                answerPermissionPrompt("^allow$", 5_000)
+                openAppOptions(scenario)
+                step(R.string.site_option_ad_blocking, context.getString(R.string.site_option_ad_blocking_standard))
+                // Through reflection, as no Shrimpl built this app to take them.
+                scenario.onActivity { assertEquals(LiveChanges(adBlocking = AdBlocking.ADS), field(it, "unsent")) }
+                scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+                scenario.onActivity { assertEquals(LiveChanges(), field(it, "unsent")) }
+            }
         }
     }
 
