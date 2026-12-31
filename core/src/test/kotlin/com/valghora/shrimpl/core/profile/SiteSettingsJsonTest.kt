@@ -32,7 +32,7 @@ class SiteSettingsJsonTest {
         "layout-switch":false,"icon-background":"#112233","icon-foreground":"auto","title-bar":"custom","title-bar-color":"#445566","microphone":true,
         "camera":true,"notifications":false,"location":true,"protected-media":true,"windows":true,"stay-connected":true,"pause-with-screen-off":false,
         "pause-in-battery-saver":true,"ad-blocking":"ads_and_trackers","dark-mode":"dark","hide-app-banners":true,"pull-to-refresh":false,
-        "hidden-elements":[{"selector":".ad","label":"Ad"}],"menu":{"link":[{"id":"settings"},{"id":"submenu","name":"Tools","items":[{"id":"print"}]}],"icons":false,"widgets":"tonal"},"window-size":{"width":900,"height":700},"smallest-window":{"width":410,"height":510},
+        "hidden-elements":[{"selector":".ad","label":"Ad"}],"menu":{"link":[{"id":"settings"},{"id":"submenu","name":"Tools","items":[{"id":"print"}]}],"icons":false,"widgets":"theme"},"window-size":{"width":900,"height":700},"smallest-window":{"width":410,"height":510},
         "shortcuts":[{"label":"Send","key":"KEYCODE_ENTER","modifiers":["CTRL"]}],"new-window-shortcut":{"key":"KEYCODE_N","modifiers":["CTRL"]}}
     """
 

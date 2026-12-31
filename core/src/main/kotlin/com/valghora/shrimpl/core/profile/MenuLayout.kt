@@ -57,7 +57,7 @@ data class MenuEntry(
 @Serializable(with = WidgetColorsSerializer::class)
 enum class WidgetColors(internal val id: String) {
     THEME("theme"),
-    TONAL("tonal"),
+    TONAL("menu"),
 }
 
 /** Reads colors that only another version has as the ones a menu comes with. */
