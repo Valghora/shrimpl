@@ -358,7 +358,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
   - General starts with the cards of R3.3 that pick how the app opens. Once another is saved, Save asks first, and an app opens
     one way at a time:
     - An installed app: "Convert <name> to a web app?", "You'll need to sign in again, because the native app's data will be
-      deleted. Its name, icon and settings stay."; with settings in use that a window can't have (R16.5), "These settings won't
+      deleted."; with settings in use that a window can't have (R16.5), "These settings won't
       work in a web app: Camera, Microphone and Stay connected."; and "Android will ask you to uninstall the native app.", a
       paragraph each, then Cancel or Convert.
       Android then asks to uninstall it. Once it is gone, its record is that of a window, and Android asks about a shortcut
