@@ -20,6 +20,7 @@ import com.valghora.shrimpl.runtime.SessionPrefs
 import com.valghora.shrimpl.runtime.SettingsLink
 import com.valghora.shrimpl.runtime.SiteActivity
 import java.util.regex.Pattern
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -55,6 +56,12 @@ class AppOptionsTest {
     private fun step(title: Int, value: String) {
         findOptionRow(title).click()
         awaitUntil("${context.getString(title)} to say $value", 10_000) { says(title) == listOf(value, value) }
+    }
+
+    /** What a test chose is kept in the app, and would be the next one's start. */
+    @After
+    fun forgetWhatWasChosen() {
+        SessionPrefs(context).liveChoices = LiveChanges()
     }
 
     @Test
@@ -139,7 +146,6 @@ class AppOptionsTest {
     @Test
     fun leavingTheAppWithTheSettingsOpenSendsWhatChanged() {
         withProfile(WebApp.profile.copy(adBlocking = AdBlocking.OFF)) {
-            SessionPrefs(context).liveChoices = LiveChanges()
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 answerPermissionPrompt("^allow$", 5_000)
                 openAppOptions(scenario)
