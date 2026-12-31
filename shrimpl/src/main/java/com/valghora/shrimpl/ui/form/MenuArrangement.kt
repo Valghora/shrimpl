@@ -96,7 +96,7 @@ internal class MenuArranging(press: MenuPress = MenuPress.LINK, submenu: Int = N
 }
 
 /** What the pages of an app's menus open. */
-internal class MenuPages(val arranging: MenuArranging, val onSettings: () -> Unit, val onSubmenu: () -> Unit, val onAdd: () -> Unit)
+internal class MenuPages(val arranging: MenuArranging, val onSettings: () -> Unit, val onSubmenu: () -> Unit)
 
 /**
  * The context menus of a web app, to arrange (docs/SHRIMPL_SPEC.md R3.3, docs/TEMPLATE_SPEC.md T5.13): one for each kind of press, with the buttons

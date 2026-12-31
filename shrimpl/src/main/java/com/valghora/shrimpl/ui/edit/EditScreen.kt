@@ -204,7 +204,7 @@ fun EditScreen(
     val menuPages = remember(pages, arranging) {
         // A page that is sliding away can still be selected on, as with a double click.
         val add = { page: NavKey -> if (pages.last() is CategoryKey) pages.add(page) }
-        MenuPages(arranging, { add(MenuSettingsKey) }, { add(SubmenuKey) }, { add(MenuAddKey(inSubmenu = false)) })
+        MenuPages(arranging, { add(MenuSettingsKey) }, { add(SubmenuKey) })
     }
     val settings by rememberUpdatedState(
         rememberAppSettings(form, model::update, model::storedImage, current.appId to current.updatedAt, onShowAll = showAll, atHome = atHome, own = current.backend),
