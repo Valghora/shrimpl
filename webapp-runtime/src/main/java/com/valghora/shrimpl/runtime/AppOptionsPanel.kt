@@ -80,7 +80,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     // ----- The menu's pages (T5.13) -----
 
     /** The menu they are about, and where its open submenu is and what it is called: Shrimpl can put another one in its place. */
-    private var press = MenuPress.LINK
+    private var press = MenuPress.EMPTY
     private var submenu: Int? = null
     private var submenuName = ""
     private val openSubmenu: MenuEntry? get() = submenu?.let { options.menu[press].entries.getOrNull(it) }?.takeIf { it.isSubmenu && it.name == submenuName }

@@ -419,10 +419,10 @@ class AppOptionsLookTest {
 
     private fun named(label: Int, item: String) = requireNotNull(find { it.contentDescription?.toString() == context.getString(label, item) }) { "no ${context.getString(label, item)}" }
 
+    /** Opens the Menu page with the menu of a link, which has a line of every kind. */
     private fun openMenuPage() {
         click(row(R.string.site_menu))
-        awaitText(R.string.site_menu_press_empty)
-        instrumentation.waitForIdleSync()
+        select(R.string.site_menu_press_link)
         awaitStill()
     }
 

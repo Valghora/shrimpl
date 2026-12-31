@@ -218,7 +218,7 @@ fun EditScreen(
     }
     val open: (AppOptionGroup) -> Unit = { group ->
         while (pages.size > 1) pages.removeAt(pages.lastIndex)
-        arranging.press = MenuPress.LINK
+        arranging.press = MenuPress.EMPTY
         pages.add(CategoryKey(group))
     }
     // Saved, so a request is answered once, not again when the window is recreated.

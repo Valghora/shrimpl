@@ -609,7 +609,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
       (R1.7), and Done. With nothing hidden it says how to hide something in the app, or that
       Hide element isn't in any of the app's menus and where to put it back (T5.13). Elements are
       hidden only in the app; the page shows them again, and like any change, that waits for Save.
-    - **Menu:** the app's context menus, arranged as on the Menu page in the app (T5.13): the buttons Link, Image and Empty, the lines of the
+    - **Menu:** the app's context menus, arranged as on the Menu page in the app (T5.13): the buttons Empty, Link and Image, the lines of the
       menu they pick. A submenu, Add and "Menu settings" are pages under it, as in the app. Reset is an icon in the page's top bar, before the gear that opens "Menu settings".
       Add floats at the bottom end of the menu's page and of a submenu's, between Discard and Save once something is changed (R2.3).
       In search results Menu is one item that opens its page. As with any setting a change waits for Save (R2.3), and an installed app takes it without a rebuild (R11.10).

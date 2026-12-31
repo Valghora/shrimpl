@@ -392,8 +392,6 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
             handle.setOnClickListener { chooseMove() }
             if (entry.isUnavailable) nameView.setTextColor(MessageHost.errorText(context))
             if (entry.isSeparator) {
-                minimumHeight = 0
-                updatePadding(top = 0, bottom = 0)
                 removeViewAt(1)
                 addView(
                     View(context).apply { setBackgroundColor(color(context, com.google.android.material.R.attr.colorOutline)) },

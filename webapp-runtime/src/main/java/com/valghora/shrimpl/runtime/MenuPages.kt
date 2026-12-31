@@ -134,7 +134,7 @@ internal class MenuPages(private val context: Context, private val read: () -> M
                 group(listOfNotNull(newSubmenu.takeIf { submenu() == null }, separator)),
                 groupTitle(context, R.string.site_menu_widgets),
                 group(widgets.map(rows::getValue)),
-                groupTitle(context, R.string.site_menu_items),
+                groupTitle(context, R.string.site_menu_actions),
                 group(single.map(rows::getValue)),
             ),
             refresh,

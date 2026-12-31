@@ -72,7 +72,7 @@
     <string name="site_menu_rename_submenu">Rename submenu</string>
     <string name="site_menu_organization">Organization</string>
     <string name="site_menu_widgets">Widgets</string>
-    <string name="site_menu_items">Items</string>
+    <string name="site_menu_actions">Actions</string>
     <string name="site_menu_added">In the menu</string>
     <!-- %1$s is the submenu's name. -->
     <string name="site_menu_in_submenu">In %1$s</string>

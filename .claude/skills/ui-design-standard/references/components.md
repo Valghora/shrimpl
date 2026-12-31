@@ -308,7 +308,7 @@ All rows here are **Derived**, from the first such list.
   an icon in the top bar, before the gear, and the buttons are Discard, Add (tonal) and Save, together at the end at every size. (The owner's.)
 - **A submenu** is a row with its name, how many items it has and a chevron, and opens as a page of its own. While a row that is dragged is over its middle half
   it is `primaryContainer` with an outline of 2 in `primary`, and takes the row. Submenus don't go in submenus. (A page of its own is the owner's.)
-- **Rows are 56 tall** and hold an icon and a name, and at most one line about it. A separator is a line in a row of 48, 120 long from where the icons start, never across the row (the owner's).
+- **Rows are 56 tall** and hold an icon and a name, and at most one line about it. A separator is a line in a row as tall as the others, 120 long from where the icons start, never across the row (the owner's).
 - **Settings of the whole list,** not of one row, are behind a gear at the end of the title. (The owner's.)
 
 ## Menus

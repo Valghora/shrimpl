@@ -338,7 +338,7 @@ private fun MenuLine(
         modifier.fillMaxWidth().background(look.container)
             .then(if (look.offered) Modifier.border(2.dp, colors.primary, AppShapes.Item) else Modifier)
             .then(if (entry.isSubmenu) Modifier.clickable(role = Role.Button) { onOpen(at) } else Modifier)
-            .heightIn(min = if (entry.isSeparator) 48.dp else 56.dp).padding(vertical = if (entry.isSeparator) 0.dp else 4.dp).padding(end = 8.dp),
+            .heightIn(min = 56.dp).padding(vertical = 4.dp).padding(end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Handle(entry, name, menu, at, place, onChange, handle)

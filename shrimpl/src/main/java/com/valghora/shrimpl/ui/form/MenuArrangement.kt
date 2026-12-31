@@ -62,7 +62,7 @@ import com.valghora.shrimpl.ui.common.groupShape
 
 /** Which of an app's menus its pages show: the one of [press], and in it the open submenu. */
 @Stable
-internal class MenuArranging(press: MenuPress = MenuPress.LINK, submenu: Int = NONE, submenuName: String = "") {
+internal class MenuArranging(press: MenuPress = MenuPress.EMPTY, submenu: Int = NONE, submenuName: String = "") {
     var press by mutableStateOf(press)
 
     /** The submenu's place in its menu. */
@@ -228,7 +228,7 @@ internal fun MenuAdditions(layout: MenuLayout, arranging: MenuArranging, inSubme
         val (widgets, items) = (MenuLayout.itemsFor(press) - MenuAction.APP_OPTIONS).partition { it.widget }
         GroupTitle(R.string.site_menu_widgets)
         Items(widgets)
-        GroupTitle(R.string.site_menu_items)
+        GroupTitle(R.string.site_menu_actions)
         Items(items)
     }
     if (names) {

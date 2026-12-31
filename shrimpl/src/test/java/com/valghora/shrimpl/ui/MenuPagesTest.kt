@@ -74,6 +74,7 @@ class MenuPagesTest {
     fun openTheMenu() {
         panel.show()
         select(R.string.site_menu)
+        select(R.string.site_menu_press_link)
     }
 
     @After

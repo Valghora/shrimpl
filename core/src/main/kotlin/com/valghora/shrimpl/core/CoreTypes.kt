@@ -73,8 +73,8 @@ enum class KeyAction { RELOAD, ZOOM_IN, ZOOM_OUT, ZOOM_RESET, NEW_WINDOW, PRINT,
 /** What a long press or right-click landed on, for the native context menu (T5.5). */
 enum class HitType { ANCHOR, IMAGE_ANCHOR, IMAGE, OTHER }
 
-/** What a press can be on that has a context menu of its own, which the user arranges (T5.13): a link, an image, or anything else. */
-enum class MenuPress { LINK, IMAGE, EMPTY }
+/** What a press can be on that has a context menu of its own, which the user arranges (T5.13), in the order of their buttons: a link, an image, or [EMPTY], anything else. */
+enum class MenuPress { EMPTY, LINK, IMAGE }
 
 /**
  * An item of the native context menu (T5.5), in the order the Add page lists it in (T5.13). [id] is what a stored

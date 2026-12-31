@@ -419,12 +419,12 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T5.13 Menu: the context menus as the user arranges them (`profile.menu`, `core/.../profile/MenuLayout.kt`), on a page that takes the
   place of App options (T5.8, with its size there), titled "Menu", and on the app's edit page in Shrimpl (docs/SHRIMPL_SPEC.md
   R3.3), which has the same parts.
-  - Three buttons over the page pick the menu it shows, one for each kind of press: "Link", "Image" and "Empty". An image that is a link has the
+  - Three buttons over the page pick the menu it shows, one for each kind of press: "Empty", which it opens with, "Link" and "Image". An image that is a link has the
     menu of "Image". The page's own items (Back, Forward, Reload, Copy page link, Share page, Print) can be in any of them, link items not in "Empty", and Save image
     only in "Image".
-  - As they come: Link has Copy link, Open in browser, a separator, Hide element, Settings; Image has Save image before these; Empty has
-    Navigation, Share page, Hide element, Settings. An item that a later version brings is only under Add.
-  - Under the buttons are the menu's lines in order, each with a handle, its icon, its name and an X that takes it out. Every line has the same corners, wherever it is. A separator shows as a line. A submenu says
+  - As they come: Empty has Navigation, Share page, Hide element, Settings; Link has Copy link, Open in browser, a separator, Hide element,
+    Settings; Image has Save image before these. An item that a later version brings is only under Add.
+  - Under the buttons are the menu's lines in order, each with a handle, its icon, its name and an X that takes it out. Every line has the same height and corners, wherever it is. A separator shows as a line. A submenu says
     how many items it has. Settings can be moved but never taken out or put in a submenu, and has a lock in the place of the X, which is heard and has the tooltip "Always on", so that App options can always be reached.
   - The handle drags its line to any place. The line lifts, a dashed outline shows the place it would take, and
     the others slide out of its way. Held over the middle of a submenu it goes into it, which the submenu's highlight says. Near the top or bottom of what scrolls the
@@ -432,7 +432,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - Selecting a handle opens a menu with Move up and Move down, each only where the line can go, and "Move to" with each submenu's name: the way to
     arrange with a keyboard or a screen reader, which hears the line's place with its name ("2 of 5").
   - Add, at the bottom over a fade, opens a page with what the menu can have: under "Organization" Submenu and Separator, under "Widgets" Navigation and Zoom, and under
-    "Items" the rest. A plus adds one right above Settings, or at a submenu's end, from wherever else it is in the menu; a check says that it is here, and selecting it again takes it out. A menu
+    "Actions" the rest. A plus adds one right above Settings, or at a submenu's end, from wherever else it is in the menu; a check says that it is here, and selecting it again takes it out. A menu
     can have any number of submenus and separators, and every other item once.
   - Reset, beside Add, brings back the menu in view as it comes, and is off while it is that. It leaves the other menus, and the settings of all menus.
   - A submenu is asked its name first ("New submenu"), at most 40 characters, in a dialog 560 dp wide at most. Selecting it opens a page of its own, titled with its name, with a pencil that renames

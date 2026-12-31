@@ -652,7 +652,10 @@ class EditChangesTest {
         val names = { actions: List<Any> -> actions.map { if (it is MenuAction) string(it.label) else it as String } }
         val line = string(MenuText.site_menu_separator)
         val ofALink = names(listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, line, MenuAction.HIDE_ELEMENT, MenuAction.APP_OPTIONS))
-        assertEquals(ofALink, menuOrder())
+        val ofNothing = names(listOf(MenuAction.NAVIGATION, MenuAction.SHARE_PAGE, MenuAction.HIDE_ELEMENT, MenuAction.APP_OPTIONS))
+        assertEquals("the menu it opens with", ofNothing, menuOrder())
+        select(MenuText.site_menu_press_link)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == ofALink }
         dragLine(string(MenuAction.HIDE_ELEMENT.label), (-200).dp)
         assertEquals(listOf(ofALink[3]) + ofALink.take(3) + ofALink[4], menuOrder())
         assertTrue("the change waits for Save", saveShown)
@@ -663,7 +666,6 @@ class EditChangesTest {
         compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == names(listOf(MenuAction.COPY_LINK, MenuAction.HIDE_ELEMENT, line, MenuAction.APP_OPTIONS)) }
 
         select(MenuText.site_menu_press_empty)
-        val ofNothing = names(listOf(MenuAction.NAVIGATION, MenuAction.SHARE_PAGE, MenuAction.HIDE_ELEMENT, MenuAction.APP_OPTIONS))
         compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == ofNothing }
         val reset = compose.onNode(hasClickAction() and hasContentDescription(string(MenuText.site_action_reset)))
         reset.assertIsNotEnabled()
@@ -677,7 +679,6 @@ class EditChangesTest {
     @Test
     fun aMenuCanHaveSubmenus() {
         openSquoosh(R.string.section_menu)
-        select(MenuText.site_menu_press_empty)
         select(MenuText.site_menu_add)
         select(MenuText.site_menu_submenu)
         compose.onNode(button(R.string.action_ok)).assertIsNotEnabled()
@@ -715,6 +716,7 @@ class EditChangesTest {
     fun anUnavailableItemHasALine() {
         arrangeLink(MenuEntry(MenuAction.COPY_LINK), MenuEntry("qr/show"))
         openSquoosh(R.string.section_menu)
+        select(MenuText.site_menu_press_link)
         val name = string(MenuText.site_menu_unavailable)
         compose.onNodeWithContentDescription(string(MenuText.site_menu_move_named, name)).performClick()
         select(MenuText.site_menu_move_up)
@@ -728,6 +730,7 @@ class EditChangesTest {
     fun aSubmenuTheAppReplacedCloses() {
         arrangeLink(MenuEntry.submenu("Tools", listOf(MenuEntry(MenuAction.PRINT))))
         openSquoosh(R.string.section_menu)
+        select(MenuText.site_menu_press_link)
         compose.onNode(hasClickAction() and hasText("Tools")).performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == listOf(string(MenuAction.PRINT.label)) }
         arrangeLink(MenuEntry.submenu("Other", listOf(MenuEntry(MenuAction.RELOAD))))
@@ -739,6 +742,7 @@ class EditChangesTest {
     fun aDoubleClickAddsOneSeparatorAndOpensOnePage() {
         arrangeLink(MenuEntry.submenu("Tools", listOf(MenuEntry(MenuAction.PRINT))))
         openSquoosh(R.string.section_menu)
+        select(MenuText.site_menu_press_link)
         fun twice(node: SemanticsNodeInteraction) {
             node.performTouchInput {
                 click()
@@ -760,6 +764,7 @@ class EditChangesTest {
     fun aLineHeldAtTheEndKeepsScrolling() {
         arrangeLink(MenuEntry(MenuAction.COPY_LINK), *Array(40) { MenuEntry.separator })
         openSquoosh(R.string.section_menu)
+        select(MenuText.site_menu_press_link)
         val handle = compose.onNode(hasClickAction() and hasContentDescription(string(MenuText.site_menu_move_named, string(MenuAction.COPY_LINK.label))))
         val start = handle.fetchSemanticsNode().boundsInRoot
         val end = compose.onRoot().fetchSemanticsNode().boundsInRoot.bottom - 1
@@ -777,7 +782,8 @@ class EditChangesTest {
         assertTrue("from $before to $now", now > before + 10)
         handle.performTouchInput { up() }
         compose.mainClock.autoAdvance = true
-        compose.waitUntil(LOAD_TIMEOUT_MS) { place() == now }
+        // It scrolls until the finger is up, which can pass one more line.
+        compose.waitUntil(LOAD_TIMEOUT_MS) { place() in now..now + 1 }
     }
 
     /** T5.13: what counts for all menus is behind the button of the page's title. */
