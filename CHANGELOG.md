@@ -46,6 +46,7 @@
 
 ### Fixed
 
+- Sites such as Discord no longer reject the Desktop site layout with a temporary network error. Update your apps to get this.
 - Fix no longer uninstalls an app whose signing key you just imported. <!-- standard -->
 - An import of a signing key that is cut short no longer loses the current one. <!-- standard -->
 - Import a copy of the signing key when the current one can't be read. <!-- standard -->

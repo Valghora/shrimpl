@@ -257,14 +257,16 @@ class DesktopSessionController(
 
     /**
      * The user agent string for [mode]: [override] if set; else the WebView's own without its
-     * WebView markers, or for desktop a Linux Chrome string with the same Chrome version.
+     * WebView markers, or for desktop a reduced Windows Chrome string with the WebView's major
+     * Chrome version (sites behind Cloudflare such as Discord block Linux Chromium and unreduced
+     * desktop versions).
      */
     fun buildUserAgent(defaultUa: String, mode: UaMode, override: String): String {
         if (override.isNotEmpty()) return override
         val mobile = defaultUa.replace("; wv", "").replace(VERSION_TOKEN, "")
         if (mode != UaMode.DESKTOP) return mobile
-        val chrome = CHROME_VERSION.find(defaultUa)?.groupValues?.get(1) ?: return mobile
-        return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$chrome Safari/537.36"
+        val major = CHROME_MAJOR.find(defaultUa)?.groupValues?.get(1) ?: return mobile
+        return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$major.0.0.0 Safari/537.36"
     }
 
     /**
@@ -311,7 +313,7 @@ class DesktopSessionController(
         private val ZOOM_RESET_KEYS = setOf("KEYCODE_0", "KEYCODE_NUMPAD_0")
         private val KEY_NAME = Regex("^KEYCODE_[A-Z0-9_]+$")
         private val VERSION_TOKEN = Regex(" Version/\\d+(\\.\\d+)*")
-        private val CHROME_VERSION = Regex("Chrome/(\\d[\\d.]*)")
+        private val CHROME_MAJOR = Regex("Chrome/(\\d+)")
         private val FALLBACK_URL = Regex("S\\.browser_fallback_url=([^;]*)")
 
         /** The zoom level nearest [value], the lower on a tie; null, nothing stored, is 100 %. */

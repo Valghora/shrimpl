@@ -82,7 +82,7 @@ Constructed with a `ZoomStore`, a `UaStore` and a `SessionConfig` built from the
   save). Starts awake; emits SLEEP or WAKE only on change.
 - f. User agent: `resolveUa` (user choice > learned desktop > `profile.userAgentMode`; AUTO is
   desktop on large screens or PCs, else mobile; reason "override" when `profile.userAgentOverride` is
-  set), `buildUserAgent` (the override; desktop = Linux Chrome with the WebView's Chrome version;
+  set), `buildUserAgent` (the override; desktop = reduced Windows Chrome with the WebView's major Chrome version;
   mobile = the WebView agent without `; wv` and `Version/x.y`) and `isStoreRedirect` (market:, Play
   Store intent: and https URLs).
 - g. `validateShortcuts()`: key names `KEYCODE_[A-Z0-9_]+`, non-blank labels, and no site shortcut
@@ -454,8 +454,10 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
 - T6.1 One function, `applyWebSettings(webView, mode)`, configures every WebView (main, popups, user
   agent switches): JavaScript, DOM storage, media without a gesture, multiple windows, no file or
   content access, zoom and text zoom (T5.7), and the user agent (`userAgentString` is assigned nowhere
-  else). In desktop mode without an override it also sets user agent metadata to a non-mobile Linux
-  platform when `USER_AGENT_METADATA` is supported, and uses a wide viewport on small screens; mobile
+  else). In desktop mode without an override it also sets user agent metadata to a non-mobile 64-bit
+  Windows desktop Chrome platform (replacing the Android WebView brand with Google Chrome, and setting
+  the Desktop form factor when `USER_AGENT_METADATA_FORM_FACTORS` is supported) when `USER_AGENT_METADATA`
+  is supported, and uses a wide viewport on small screens; mobile
   mode restores the original metadata. The mode is resolved once in `onCreate` and changes only by
   T6.10 and T6.11, never on resize.
 - T6.2 Cookies, including third-party ones, are accepted; they are flushed to disk in onStop and on
