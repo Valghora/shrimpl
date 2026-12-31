@@ -205,7 +205,7 @@ object OptionRows {
      * Invariant: the layers are drawn here, as a ripple shows its color at a fifth of its strength under a pointer (`WebAppHighlightTest`). Under
      * one it adds that fifth to a press too, which [PRESSED_PERCENT] then comes to.
      */
-    fun selectableBackground(context: Context, @ColorInt fill: Int = Color.TRANSPARENT, shape: (Int) -> Drawable = ::ColorDrawable): Drawable {
+    fun selectableBackground(context: Context, fill: Drawable? = null, shape: (Int) -> Drawable = ::ColorDrawable): Drawable {
         val on = color(context, com.google.android.material.R.attr.colorOnSurface)
         fun layer(percent: Int) = ColorUtils.setAlphaComponent(on, percent * 255 / 100)
         val states = StateListDrawable().apply {
@@ -214,7 +214,7 @@ object OptionRows {
             addState(intArrayOf(android.R.attr.state_hovered), shape(layer(HOVERED_PERCENT)))
         }
         val ripple = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf()), intArrayOf(layer(PRESSED_PERCENT), Color.TRANSPARENT))
-        return RippleDrawable(ripple, LayerDrawable(arrayOf(shape(fill), states)), shape(Color.WHITE))
+        return RippleDrawable(ripple, LayerDrawable(listOfNotNull(fill, states).toTypedArray()), shape(Color.WHITE))
     }
 
     private fun resolve(context: Context, attr: Int): Int =

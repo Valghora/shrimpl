@@ -45,7 +45,7 @@ import com.valghora.shrimpl.runtime.OptionRows.text
 
 /**
  * The app's context menu (docs/TEMPLATE_SPEC.md T5.5), drawn as Android 17 draws its own menus: Material 3 Expressive's menu on the theme's
- * dynamic colors (T3.1), a 16 dp container on the surface container color with pills as item highlights. It opens at the pointer or
+ * dynamic colors (T3.1), a 16 dp container on the surface container color with the theme's main color on the icons and pills as item highlights. It opens at the pointer or
  * finger, for right-click and long press alike, and keeps inside the window. The menus of the page that arranges it look the same.
  */
 object ContextMenuPopup {
@@ -155,7 +155,7 @@ object ContextMenuPopup {
             card.fit(width, height)
             if (maxOf(width - main.right, main.left) >= card.measuredWidth && (hovered || opensBeside)) {
                 beside = card to row
-                row.highlight(true)
+                row.isActivated = true
                 addView(card)
             } else if (!hovered) {
                 enter(submenu)
@@ -166,7 +166,7 @@ object ContextMenuPopup {
             val (card, row) = beside ?: return
             val focused = card.hasFocus()
             beside = null
-            row.highlight(false)
+            row.isActivated = false
             removeView(card)
             if (focused) row.requestFocus()
         }
@@ -434,10 +434,13 @@ object ContextMenuPopup {
                 setPaddingRelative(dp(context, (if (icon == null) END_DP else SIDE_DP) - ITEM_INSET_DP), 0, dp(context, (if (trailing == null) END_DP else SIDE_DP) - ITEM_INSET_DP), 0)
                 isClickable = true
                 isFocusable = true
-                highlight(false)
+                // An open submenu's line keeps the highlight.
+                background = OptionRows.selectableBackground(context, rounded(ITEM_CORNER_DP, onHighlight(com.google.android.material.R.attr.colorSecondaryContainer, Color.TRANSPARENT))) { rounded(ITEM_CORNER_DP, ColorStateList.valueOf(it)) }
                 icon?.let { addView(image(it), LayoutParams(dp(context, ICON_DP), dp(context, ICON_DP)).apply { marginEnd = dp(context, SIDE_DP) }) }
                 addView(
                     text(context, label, com.google.android.material.R.attr.textAppearanceLabelLarge).apply {
+                        setTextColor(onHighlight(com.google.android.material.R.attr.colorOnSecondaryContainer, color(context, com.google.android.material.R.attr.colorOnSurface)))
+                        isDuplicateParentStateEnabled = true
                         // The user names submenus.
                         maxLines = 2
                         ellipsize = TextUtils.TruncateAt.END
@@ -450,14 +453,15 @@ object ContextMenuPopup {
 
             private fun image(icon: Int) = ImageView(context).apply {
                 setImageResource(icon)
-                imageTintList = ColorStateList.valueOf(color(context, com.google.android.material.R.attr.colorOnSurfaceVariant))
+                imageTintList = onHighlight(com.google.android.material.R.attr.colorOnSecondaryContainer, color(context, androidx.appcompat.R.attr.colorPrimary))
+                isDuplicateParentStateEnabled = true
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             }
 
-            /** The ripple and the hover and focus highlight share the item's shape, a pill; an open submenu keeps it filled. */
-            fun highlight(on: Boolean) {
-                val fill = if (on) color(context, com.google.android.material.R.attr.colorSurfaceContainerHighest) else Color.TRANSPARENT
-                background = OptionRows.selectableBackground(context, fill) { rounded(ITEM_CORNER_DP, it) }
+            /** The theme's color [on] while the line is highlighted, else [off]. */
+            private fun onHighlight(@AttrRes on: Int, off: Int): ColorStateList {
+                val states = listOf(android.R.attr.state_activated, android.R.attr.state_hovered, android.R.attr.state_focused, android.R.attr.state_pressed)
+                return ColorStateList((states.map { intArrayOf(it) } + intArrayOf()).toTypedArray(), IntArray(states.size) { color(context, on) } + off)
             }
         }
 
@@ -478,11 +482,13 @@ object ContextMenuPopup {
                 contentDescription = label
                 tooltipText = label
                 minimumWidth = dp(context, WIDGET_PART_DP)
-                if (colors == WidgetColors.MENU) {
-                    val on = color(context, com.google.android.material.R.attr.colorOnSurface)
-                    backgroundTintList = whileOn(color(context, com.google.android.material.R.attr.colorSurfaceContainerHighest), ColorUtils.setAlphaComponent(on, OFF_FILL))
-                    iconTint = whileOn(color(context, com.google.android.material.R.attr.colorOnSurfaceVariant), ColorUtils.setAlphaComponent(on, OFF_ICON))
+                val (fill, front) = when (colors) {
+                    WidgetColors.THEME -> com.google.android.material.R.attr.colorPrimaryContainer to com.google.android.material.R.attr.colorOnPrimaryContainer
+                    WidgetColors.TONAL -> com.google.android.material.R.attr.colorSurfaceContainerHighest to com.google.android.material.R.attr.colorOnSurface
                 }
+                val off = color(context, com.google.android.material.R.attr.colorOnSurface)
+                backgroundTintList = whileOn(color(context, fill), ColorUtils.setAlphaComponent(off, OFF_FILL))
+                iconTint = whileOn(color(context, front), ColorUtils.setAlphaComponent(off, OFF_ICON))
                 setOnClickListener { onClick() }
             }
 
@@ -510,8 +516,8 @@ object ContextMenuPopup {
             return widget(listOf(zoomOut, percent, zoomIn))
         }
 
-        private fun rounded(corner: Int, fill: Int) = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(context, corner).toFloat()).build()).apply {
-            fillColor = ColorStateList.valueOf(fill)
+        private fun rounded(corner: Int, fill: ColorStateList) = MaterialShapeDrawable(ShapeAppearanceModel.builder().setAllCornerSizes(dp(context, corner).toFloat()).build()).apply {
+            fillColor = fill
         }
 
         private companion object {
@@ -536,7 +542,9 @@ object ContextMenuPopup {
 
             /** Beside an icon, and beside a label without one. */
             const val SIDE_DP = 12
-            const val SEPARATOR_INSET_DP = 24
+
+            /** A separator begins where the icons do. */
+            const val SEPARATOR_INSET_DP = 12
             const val END_DP = 16
             const val ICON_DP = 24
 

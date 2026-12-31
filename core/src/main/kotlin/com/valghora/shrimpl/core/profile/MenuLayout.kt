@@ -53,18 +53,18 @@ data class MenuEntry(
     }
 }
 
-/** The colors of a menu's widgets (T5.13): Material's tonal buttons, or grays of the menu's own. */
+/** The colors of a menu's widgets (T5.13): the theme's main one, or grays of the menu's own. */
 @Serializable(with = WidgetColorsSerializer::class)
 enum class WidgetColors(internal val id: String) {
+    THEME("theme"),
     TONAL("tonal"),
-    MENU("menu"),
 }
 
 /** Reads colors that only another version has as the ones a menu comes with. */
 private object WidgetColorsSerializer : KSerializer<WidgetColors> {
     override val descriptor = PrimitiveSerialDescriptor("WidgetColors", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: WidgetColors) = encoder.encodeString(value.id)
-    override fun deserialize(decoder: Decoder): WidgetColors = decoder.decodeString().let { id -> WidgetColors.entries.firstOrNull { it.id == id } ?: WidgetColors.TONAL }
+    override fun deserialize(decoder: Decoder): WidgetColors = decoder.decodeString().let { id -> WidgetColors.entries.firstOrNull { it.id == id } ?: WidgetColors.THEME }
 }
 
 /**
@@ -86,7 +86,7 @@ data class MenuLayout(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val image: List<MenuEntry>? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val empty: List<MenuEntry>? = null,
     val icons: Boolean = true,
-    val widgets: WidgetColors = WidgetColors.TONAL,
+    val widgets: WidgetColors = WidgetColors.THEME,
 ) {
     /** The menu of [press], as arranged or as it comes. Settings is always in it: it is the way back to this layout. */
     operator fun get(press: MenuPress): PressMenu {

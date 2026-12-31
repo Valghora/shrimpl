@@ -43,8 +43,8 @@ val MenuPress.label: Int
 @get:StringRes
 val WidgetColors.label: Int
     get() = when (this) {
+        WidgetColors.THEME -> R.string.site_menu_widget_colors_theme
         WidgetColors.TONAL -> R.string.site_menu_widget_colors_tonal
-        WidgetColors.MENU -> R.string.site_menu_widget_colors_menu
     }
 
 /**

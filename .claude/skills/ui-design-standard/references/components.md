@@ -316,14 +316,14 @@ All rows here are **Derived**, from the first such list.
 | Items | 48 tall, Label Large in `onSurface`, 18 from the menu's sides. Highlight with corners of 12, 6 in from the sides | Fixed |
 | Width | as the longest item, 112 to 280 | Default |
 | Order | what the thing needs now first, then open, change, anything else (rebuild, share), and what removes it last | Fixed |
-| Divider | only in a menu over content, above what belongs to the app and not to the thing under the pointer (Settings), and only from three items on. In a menu whose order the user sets, where the user puts one. `outlineVariant`, 1, 24 in from the menu's sides | Default |
+| Divider | only in a menu over content, above what belongs to the app and not to the thing under the pointer (Settings), and only from three items on. In a menu whose order the user sets, where the user puts one. `outlineVariant`, 1, 12 in from the menu's sides, so it never reaches the edge | Default |
 | Place | under its button, on the side where Material finds room. At the pointer or finger for a right-click or long-press | Fixed |
 
 **A submenu** opens by the input in use: a finger gets its items in the place of the menu's, under a back arrow with its name; a mouse resting on it or a keyboard opens it
 beside the menu, which grows by it: one shape with one shadow, no line or gap where they meet, and there an inner corner as round as the menu's own. **Fixed** (the owner's).
 
 **A row of buttons in a menu** is for a few actions that belong together, such as back, forward and reload: 40 tall, 8 apart, as wide as each other, with icons
-alone, `secondaryContainer`, or `surfaceContainerHighest` on `surfaceContainer`. One that can't be used stays, off, so the others keep their place. **Derived.**
+alone, `primaryContainer`, or `surfaceContainerHighest` on `surfaceContainer` where the user wants them gray. One that can't be used stays, off, so the others keep their place. **Derived.**
 
 An action that can't be used now isn't in the menu. On the thing's own page neither is the one that opens that page. **Default.**
 

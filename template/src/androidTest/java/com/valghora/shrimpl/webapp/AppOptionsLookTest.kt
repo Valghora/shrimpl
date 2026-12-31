@@ -530,9 +530,9 @@ class AppOptionsLookTest {
         select(R.string.site_menu_icons)
         awaitUntil("the icons to go", 5_000) { !app.menu.icons }
         select(R.string.site_menu_widget_colors)
-        val menu = By.text(string(R.string.site_menu_widget_colors_menu))
+        val menu = By.text(string(R.string.site_menu_widget_colors_tonal))
         requireNotNull(device.wait(Until.findObject(menu), 5_000)) { "no colors to pick" }.click()
-        awaitUntil("the other colors", 5_000) { app.menu.widgets == WidgetColors.MENU }
+        awaitUntil("the other colors", 5_000) { app.menu.widgets == WidgetColors.TONAL }
     }
 
     private fun awaitUntilFound(what: String, matches: (View) -> Boolean): View {

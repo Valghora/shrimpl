@@ -108,7 +108,7 @@ class MenuLayoutTest {
 
     @Test
     fun onlyALayoutIsRead() {
-        val layout = asItComes.copy(icons = false, widgets = WidgetColors.MENU).with(EMPTY, menu(submenu("Tools", PRINT), separator, separator, APP_OPTIONS))
+        val layout = asItComes.copy(icons = false, widgets = WidgetColors.TONAL).with(EMPTY, menu(submenu("Tools", PRINT), separator, separator, APP_OPTIONS))
         assertEquals(layout, MenuLayout.decode(layout.encode()))
         listOf("", "[]", """{"link":3}""").forEach { assertNull(it, MenuLayout.decode(it)) }
         assertEquals(listOf("menu"), errorFields(MenuLayout(empty = listOf(MenuEntry("a b")))))
@@ -146,7 +146,7 @@ class MenuLayoutTest {
         val before = asItComes
         val mine = before.with(EMPTY, menu(BACK, APP_OPTIONS))
         assertEquals(mine.copy(icons = false), mine.withChanges(before, before.copy(icons = false)))
-        val theirs = before.with(EMPTY, menu(PRINT, APP_OPTIONS)).copy(widgets = WidgetColors.MENU)
+        val theirs = before.with(EMPTY, menu(PRINT, APP_OPTIONS)).copy(widgets = WidgetColors.TONAL)
         assertEquals("the same menu is the newer one's", theirs, mine.withChanges(before, theirs))
         assertEquals(mine, mine.withChanges(theirs, theirs))
     }

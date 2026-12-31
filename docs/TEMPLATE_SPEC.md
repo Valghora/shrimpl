@@ -222,7 +222,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     selection, such as to a whole email address, or its handles are moved.
   - Drawn as Android's own menus (`ContextMenuPopup`): the theme's dynamic colors (T3.1), a 16 dp
     container on the surface container color, as wide as its longest item (112 to 280 dp), 48 dp
-    items whose highlight is a pill 6 dp from the menu's sides, and a Material Symbols icon each, unless the user turned icons off. The buttons of Navigation
+    items whose highlight is a pill of the theme's secondary container 6 dp from the menu's sides, and a Material Symbols icon each in the theme's primary color, unless the user turned icons off. The buttons of Navigation
     and Zoom always have theirs. Long-press, right-click
     and the keyboard open the same popup, at the finger or pointer, kept inside the window, and closed when that changes size or theme;
     `DesktopWebView` hands the system's context menu call to it, and a call that opens nothing goes on as
@@ -433,7 +433,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - A submenu is asked its name first ("New submenu"), at most 40 characters, in a dialog 560 dp wide at most. Selecting it opens a page of its own, titled with its name, with a pencil that renames
     it, its lines and Add. A submenu can't have submenus. Taking one out puts its items in its place.
   - The gear at the end of the title opens "Menu settings", which counts for all menus of the app: Icons, on as it comes, and Widget colors, the buttons of Navigation and Zoom in
-    "Tonal", as buttons beside each other are elsewhere, or "Menu", in the grays of the menu.
+    "Theme", the primary container of the theme, or "Tonal", in the grays of the menu.
   - A submenu that Shrimpl takes out or puts another in the place of while its page is open closes with any question about its name. The question for a name goes on
     with what was typed when the window takes another form.
   - Each of these pages has a back arrow, and Back goes to the page before. The sheet or popup never gets shorter on the way.

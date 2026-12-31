@@ -761,7 +761,7 @@ class EditChangesTest {
         compose.onNodeWithContentDescription(string(MenuText.site_menu_page_settings)).performClick()
         compose.onNode(button(MenuText.site_menu_icons)).assertIsOn().performClick().assertIsOff()
         select(MenuText.site_menu_widget_colors)
-        compose.onNode(button(MenuText.site_menu_widget_colors_menu) and hasAnyAncestor(isPopup())).performClick()
+        compose.onNode(button(MenuText.site_menu_widget_colors_tonal) and hasAnyAncestor(isPopup())).performClick()
         select(R.string.action_done)
         assertTrue("the change waits for Save", saveShown)
     }

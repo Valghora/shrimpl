@@ -255,13 +255,13 @@ All other text follows the skill's `references/wording.md`.
 
 | What | Shrimpl | The standard | Why |
 |---|---|---|---|
-| Right-click menu in web apps | `surfaceContainer`, icons before the items, shadow 3 | `surfaceContainerHigh`, no icons, shadow 8 | It takes the place of Android's own menu over the site (T5.5) |
+| Right-click menu in web apps | `surfaceContainer`, icons in `primary` before the items, a highlight in `secondaryContainer`, shadow 3 | `surfaceContainerHigh`, no icons, shadow 8 | It takes the place of Android's own menu over the site (T5.5). The colors are the owner's: the menu shows the wallpaper's theme |
 | Icons of Reinstall and Rebuild | Material's older "replay" and "refresh" | the drawings of their Material Symbols | with the outline that makes them as heavy as the wrench beside them, the arrow of the current ones is hard to make out |
 | The "Hide this?" bar | `surfaceContainerHigh`, shadow 3 | a card has no shadow | not recorded. It floats over a site |
 | Rows of an app's context menu, where it is arranged | 56 tall, 48 for a separator, the X and the plus without a color of their own | items of settings are 72 | The owner's: a name alone, and as many as possible in sight to drag |
 | The highlight of an item in an app's context menu | a pill | corners of 12 | The owner's choice, as the buttons of Navigation and Zoom over it are |
 | Add under an app's context menu in Shrimpl | a tonal button in a row under the list | a page's main button floats and is filled | Derived: the page's main button is Save |
-| Navigation and Zoom in web apps' menus | buttons 40 tall and 8 apart in one row, always with icons | a menu has items only | The owner's choice: what is used most in one press, and one line |
+| Navigation and Zoom in web apps' menus | buttons 40 tall and 8 apart in one row, always with icons, `primaryContainer`, or `surfaceContainerHighest` with Widget colors on Tonal | a menu has items only | The owner's choice: what is used most in one press, and one line |
 | Quick Settings in web apps | tiles, two to a row, each with an icon; one that is on has `primaryContainer` | rows without icons, with the control at the end | The owner's choice: six settings in sight without scrolling, over as much of the page as can stay |
 | Site layout and Ad blocking in Quick Settings | a press takes the next value: the other of Desktop and Mobile, or the next of Off, Standard and Strict | one of a few is picked from a menu or options | The owner's choice: one press in place of two |
 | Done in Quick Settings, Hidden and Menu in web apps | only in the dialog | a sheet and what stands in for it have the same buttons | The owner's choice: the sheet has a handle to swipe, and stays shorter |
@@ -394,7 +394,7 @@ Shrimpl's own values:
 | The line that stands for a separator, where the menu is arranged | 120 | `SEPARATOR_WIDTH` in `MenuLines.kt`; `SEPARATOR_DP` in `MenuRows.kt` |
 | An app's context menu: the corners of an item's highlight, a pill | 24 | `ITEM_CORNER_DP` in `ContextMenuPopup.kt` |
 | Beside an item's highlight there | 6 | `ITEM_INSET_DP` in `ContextMenuPopup.kt` |
-| Beside a separator in an app's context menu | 24 | `SEPARATOR_INSET_DP` in `ContextMenuPopup.kt` |
+| Beside a separator in an app's context menu, where the icons begin | 12 | `SEPARATOR_INSET_DP` in `ContextMenuPopup.kt` |
 | Corners where items meet | 4 | `ItemInnerRadius` in `theme/Shapes.kt`; `INNER_RADIUS_DP` in `OptionRows.kt` |
 | Space at the sides of an item in the list of apps to back up or restore | 20 | `ROW_SIDE` in `BackupPage.kt` |
 | Between the parts of such an item | 16 | `ROW_GAP` in `BackupPage.kt` |

@@ -38,7 +38,7 @@ class MenuKeysTest {
 
     private val tools = ContextMenuPopup.Submenu(
         null, "Tools",
-        listOf(ContextMenuPopup.Buttons(WidgetColors.TONAL, listOf("Back", "Forward").map { ContextMenuPopup.Button(R.drawable.site_ic_back, it, enabled = true) {} }), item("Print"), item("Reload")),
+        listOf(ContextMenuPopup.Buttons(WidgetColors.THEME, listOf("Back", "Forward").map { ContextMenuPopup.Button(R.drawable.site_ic_back, it, enabled = true) {} }), item("Print"), item("Reload")),
     )
 
     @After
