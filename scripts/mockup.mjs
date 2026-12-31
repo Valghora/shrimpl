@@ -128,7 +128,8 @@ export function parts({light = false} = {}) {
   const settings = 'common/SettingsItems.kt';
   const item = (title, {summary, tone, detail, end = '', symbol, off = false} = {}) =>
     `<div class="item${off ? ' off' : ''}">${symbol ? icon(symbol) : ''}<div class="grow"><b>${escape(title)}</b>${summary ? `<p${tone ? ` style="color:${tint(tone)}"` : ''}>${escape(summary)}</p>` : ''}${detail ? `<p>${escape(detail)}</p>` : ''}</div>${end}</div>`;
-  const section = (title, symbol, items) => `<div class="title">${icon(symbol)}${escape(title)}</div><div class="group">${items.join('')}</div>`;
+  /** Items as SettingsSection, or without a [title] as SettingsGroup. */
+  const section = (title, symbol, items) => `${title ? `<div class="title">${icon(symbol)}${escape(title)}</div>` : ''}<div class="group">${items.join('')}</div>`;
   const toggle = (on) => `<div class="switch${on ? ' on' : ''}"><i>${on ? icon('Check', 16) : ''}</i></div>`;
   const choice = (label) => `<div class="choice">${escape(label)}${icon('KeyboardArrowDown')}</div>`;
 
