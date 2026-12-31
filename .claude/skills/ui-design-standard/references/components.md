@@ -295,14 +295,17 @@ All rows here are **Derived**, from the first such list.
 
 - **A handle at the row's start** (six dots, 24, `onSurfaceVariant`, a target of 48) drags the row. The rest of the row scrolls, so nothing is
   moved by accident.
-- **While it is dragged** the row is `surfaceContainerHighest`, lifted by 4 and with an item's outer corners all around; a dashed outline of 1 in
+- **Every row has an item's 20 on all its corners** and stands 4 from the next, unlike the items of a group: a row keeps its shape wherever it goes. (The
+  owner's.)
+- **While it is dragged** the row is `surfaceContainerHighest` and lifted by 4; a dashed outline of 1 in
   `outline` shows the place it would take, and the others slide out of its way with the usual spring (200 ms in Android Views). Near an edge the page scrolls along.
 - **Selecting the handle opens a menu** with Move up and Move down, each only where the row can go, then "Move to" and each submenu's name. A drag is never the
   only way. A screen reader hears the row's place ("2 of 5").
-- **An X takes a row out.** What has to stay says so in the X's place.
+- **An X takes a row out.** What has to stay has a lock in the X's place, in `onSurfaceVariant`, with a tooltip and a spoken name that say so. (The owner's.)
 - **Add** (a plus icon) is the page's main button. It opens a page with everything the list can have, under headers: a plus adds it, and a
   check shows that it is there. (The owner's.)
-- **Reset** is a text button beside the main button, off while nothing is changed. It doesn't ask. (The owner's.)
+- **Reset** is a text button beside the main button, off while nothing is changed. It doesn't ask. On a page that also has Discard and Save it is
+  an icon in the top bar, before the gear, and the buttons are Discard, Add (tonal) and Save, together at the end at every size. (The owner's.)
 - **A submenu** is a row with its name, how many items it has and a chevron, and opens as a page of its own. While a row that is dragged is over its middle half
   it is `primaryContainer` with an outline of 2 in `primary`, and takes the row. Submenus don't go in submenus. (A page of its own is the owner's.)
 - **Rows are 56 tall** and hold an icon and a name, and at most one line about it. A separator is a line in a row of 48, 120 long from where the icons start, never across the row (the owner's).

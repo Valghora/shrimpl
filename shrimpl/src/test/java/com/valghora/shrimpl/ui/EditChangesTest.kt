@@ -9,6 +9,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -26,7 +28,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -655,7 +656,7 @@ class EditChangesTest {
         dragLine(string(MenuAction.HIDE_ELEMENT.label), (-200).dp)
         assertEquals(listOf(ofALink[3]) + ofALink.take(3) + ofALink[4], menuOrder())
         assertTrue("the change waits for Save", saveShown)
-        assertTrue("Settings can leave", shown(hasText(string(MenuText.site_menu_always))))
+        assertTrue("Settings can leave", shown(hasContentDescription(string(MenuText.site_menu_always))))
         menuItem(MenuText.site_menu_remove_named, MenuAction.OPEN_LINK).performClick()
         menuItem(MenuText.site_menu_move_named, MenuAction.COPY_LINK).performClick()
         select(MenuText.site_menu_move_up)
@@ -664,9 +665,10 @@ class EditChangesTest {
         select(MenuText.site_menu_press_empty)
         val ofNothing = names(listOf(MenuAction.NAVIGATION, MenuAction.SHARE_PAGE, MenuAction.HIDE_ELEMENT, MenuAction.APP_OPTIONS))
         compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == ofNothing }
-        compose.onNode(button(MenuText.site_action_reset)).assertIsNotEnabled()
+        val reset = compose.onNode(hasClickAction() and hasContentDescription(string(MenuText.site_action_reset)))
+        reset.assertIsNotEnabled()
         select(MenuText.site_menu_press_link)
-        select(MenuText.site_action_reset)
+        reset.performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == ofALink }
         assertFalse("something is left to save", saveShown)
     }
@@ -676,17 +678,20 @@ class EditChangesTest {
     fun aMenuCanHaveSubmenus() {
         openSquoosh(R.string.section_menu)
         select(MenuText.site_menu_press_empty)
-        compose.onNode(button(MenuText.site_menu_add)).performScrollTo().performClick()
+        select(MenuText.site_menu_add)
         select(MenuText.site_menu_submenu)
         compose.onNode(button(R.string.action_ok)).assertIsNotEnabled()
         compose.onNode(hasSetTextAction()).performTextInput("Tools")
         select(R.string.action_ok)
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_submenu_empty)) }
-        compose.onNode(button(MenuText.site_menu_add) and hasAnyAncestor(isDialog())).performClick()
+        select(MenuText.site_menu_add)
         compose.onNode(button(MenuText.site_menu_submenu)).assertDoesNotExist()
         compose.onNode(button(MenuAction.PRINT.label)).performScrollTo().performClick()
         // Back to the submenu, then to the page.
-        repeat(2) { select(R.string.action_done) }
+        back()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == listOf(string(MenuAction.PRINT.label)) }
+        assertTrue("no Discard, Add and Save", listOf(R.string.action_discard, MenuText.site_menu_add, R.string.action_save).all { shown(button(it)) })
+        back()
         val count = { n: Int -> TestApps.app.resources.getQuantityString(MenuPlurals.site_menu_submenu_items, n, n) }
         compose.waitUntil(LOAD_TIMEOUT_MS) { exists(count(1)) }
 
@@ -718,15 +723,36 @@ class EditChangesTest {
         compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == listOf(MenuAction.COPY_LINK, MenuAction.APP_OPTIONS).map { string(it.label) } }
     }
 
-    /** R11.9: a submenu open here is closed when the app puts another one in its place, as it isn't the one the user is arranging. */
+    /** R11.9: the page of a submenu closes when the app puts another one in its place, as it isn't the one the user is arranging. */
     @Test
     fun aSubmenuTheAppReplacedCloses() {
         arrangeLink(MenuEntry.submenu("Tools", listOf(MenuEntry(MenuAction.PRINT))))
         openSquoosh(R.string.section_menu)
         compose.onNode(hasClickAction() and hasText("Tools")).performClick()
-        compose.waitUntil(LOAD_TIMEOUT_MS) { shown(isDialog()) }
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == listOf(string(MenuAction.PRINT.label)) }
         arrangeLink(MenuEntry.submenu("Other", listOf(MenuEntry(MenuAction.RELOAD))))
-        compose.waitUntil(LOAD_TIMEOUT_MS) { !shown(isDialog()) && exists("Other") }
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists("Other") && exists(string(MenuText.site_menu_press_empty)) }
+    }
+
+    /** T5.13: a double click on what goes to another page counts once, though the page is there until the other is in its place. */
+    @Test
+    fun aDoubleClickAddsOneSeparatorAndOpensOnePage() {
+        arrangeLink(MenuEntry.submenu("Tools", listOf(MenuEntry(MenuAction.PRINT))))
+        openSquoosh(R.string.section_menu)
+        fun twice(node: SemanticsNodeInteraction) {
+            node.performTouchInput {
+                click()
+                click()
+            }
+            compose.waitForIdle()
+        }
+        twice(compose.onNode(hasClickAction() and hasText("Tools")))
+        select(MenuText.site_menu_add)
+        twice(compose.onNode(button(MenuText.site_menu_separator)))
+        val line = string(MenuText.site_menu_separator)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { menuOrder() == listOf(string(MenuAction.PRINT.label), line) }
+        back()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_press_empty)) && menuOrder().last() == string(MenuAction.APP_OPTIONS.label) }
     }
 
     /** T5.13: a line held still near the end of what is in sight keeps scrolling the page. */
@@ -756,14 +782,33 @@ class EditChangesTest {
 
     /** T5.13: what counts for all menus is behind the button of the page's title. */
     @Test
-    fun theMenusLooksAreInTheirOwnDialog() {
+    fun theMenusLooksAreOnTheirOwnPage() {
         openSquoosh(R.string.section_menu)
         compose.onNodeWithContentDescription(string(MenuText.site_menu_page_settings)).performClick()
         compose.onNode(button(MenuText.site_menu_icons)).assertIsOn().performClick().assertIsOff()
         select(MenuText.site_menu_widget_colors)
         compose.onNode(button(MenuText.site_menu_widget_colors_tonal) and hasAnyAncestor(isPopup())).performClick()
-        select(R.string.action_done)
         assertTrue("the change waits for Save", saveShown)
+        assertFalse("Add has nothing to do here", shown(button(MenuText.site_menu_add)))
+        back()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_press_empty)) }
+    }
+
+    /** R2.3, T5.13: a new submenu that is discarded takes its page with it, and what a search found of the menus leads to their pages too. */
+    @Test
+    fun aDiscardedSubmenusPageClosesAndSearchLeadsToAdd() {
+        openSquoosh()
+        compose.onNode(hasSetTextAction()).performTextInput(string(R.string.section_menu))
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_press_empty)) }
+        compose.onNode(button(MenuText.site_menu_add)).performScrollTo().performClick()
+        select(MenuText.site_menu_submenu)
+        compose.onNode(hasSetTextAction()).performTextInput("Tools")
+        select(R.string.action_ok)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_submenu_empty)) }
+        scenario.recreate()
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_submenu_empty)) }
+        select(R.string.action_discard)
+        compose.waitUntil(LOAD_TIMEOUT_MS) { exists(string(MenuText.site_menu_press_empty)) && !exists("Tools") }
     }
 
     /**

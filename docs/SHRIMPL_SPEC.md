@@ -396,7 +396,7 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
     in front and Undo opens the page again. It isn't said for an app that has left the list.
   - Keyboard focus stays on the page when Discard, Save or Undo go with it (R1.1).
   - The top bar of the categories has Backup or restore (R11.12) before the ⋮ button; a category's
-    has neither.
+    has neither. Menu's has its own (R3.3).
   - The page closes when its app leaves the list while it is open, from home or anywhere else.
 - R2.4 New app, Update all.
   - "New app" opens the configuration page (R3), titled "Create app". Its tooltip names Ctrl+N.
@@ -610,8 +610,9 @@ two Googlebooks use. Every APK it produces MUST run natively on both, with no tr
       Hide element isn't in any of the app's menus and where to put it back (T5.13). Elements are
       hidden only in the app; the page shows them again, and like any change, that waits for Save.
     - **Menu:** the app's context menus, arranged as on the Menu page in the app (T5.13): the buttons Link, Image and Empty, the lines of the
-      menu they pick, and Reset and Add under it. What are pages in the app are dialogs here: a submenu with "Rename submenu", Add, and "Menu settings", which the gear at the end of
-      the page's title opens, or at the end of the category's title in search results. As with any setting a change waits for Save (R2.3), and an installed app takes it without a rebuild (R11.10).
+      menu they pick. A submenu, Add and "Menu settings" are pages under it, as in the app. Reset is an icon in the page's top bar, before the gear that opens "Menu settings".
+      Add floats at the bottom end of the menu's page and of a submenu's, between Discard and Save once something is changed (R2.3).
+      In search results the gear is at the end of the category's title, and Reset and Add are under the lines. As with any setting a change waits for Save (R2.3), and an installed app takes it without a rebuild (R11.10).
       With a plugin that doesn't follow the setting it is one greyed item, "Context menu", with the reason.
       The configuration page leaves the category out.
     - **Permissions:** Microphone ("Lets the site ask to use the microphone"), Camera, Notifications and

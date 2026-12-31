@@ -39,6 +39,10 @@ page, sheet, popup, dialog or menu that has no row here, and when a row names on
 | Create app: configuration | page under a page | none | Create | back arrow | R3.3, R3.4 | the same |
 | An app's settings: categories | page | Backup or restore, "more" | Discard, Save, once something changed | no back arrow | R2.3 | `EditKey` in `ShrimplNavigation.kt`, `CategoriesKey` in `EditScreen.kt` |
 | An app's settings: one category | page under a page | none | the same | back arrow | R2.3 | `CategoryKey` in `EditScreen.kt` |
+| An app's settings: Menu | the same page: Link, Image and Empty as options over the lines of that menu | Reset, off while the menu is as it comes, then the gear of Menu settings (the owner's) | Add, tonal. Discard, Add, Save once something changed (the owner's) | back arrow | R3.3, T5.13 | the same |
+| A submenu of an app's context menu | page under Menu | a pencil that renames it | the same as Menu | back arrow | R3.3, T5.13 | `SubmenuKey` in `EditScreen.kt` |
+| Add to an app's context menu | page under Menu or a submenu: a plus or a check at each | none | Discard, Save, once something changed | back arrow | R3.3, T5.13 | `MenuAddKey` in `EditScreen.kt` |
+| Menu settings | page under Menu: Icons, Widget colors | none | the same as Add | back arrow | R3.3, T5.13 | `MenuSettingsKey` in `EditScreen.kt` |
 | Settings | page | Plugins, Backup or restore | none, all applies at once | no back arrow | R2.5 | `SettingsKey` in `ShrimplNavigation.kt`, `SettingsListKey` in `SettingsScreen.kt` |
 | Plugins | page under Settings | none | none, each plugin has a button of its own where it needs the user | back arrow | R17.9 | `PluginsKey` in `SettingsScreen.kt` |
 | A plugin's page | page under Plugins | none | none, all applies at once | back arrow | R17.9 | `PluginKey` in `SettingsScreen.kt` |
@@ -78,9 +82,6 @@ Under 480 tall all of them are sheets.
 | A text value, domains, window size | edits, 560 wide | Cancel, Okay | R3.3 | `TextDialog` in `SettingsItems.kt`; `DomainsDialog` in `DomainsDialog.kt`; `SizeDialog` in `ProfileFormFields.kt` |
 | Color | edits: Hues, Grid and Slider as option buttons | Cancel, Okay | R10.1 | `ColorDialog` in `ColorDialog.kt` |
 | Hidden elements | a list, as large as a popup where those show | Show all again, Done | R3.3 | `HiddenElementsDialog` in `HiddenElementsItem.kt` |
-| A submenu of an app's context menu | a list in the user's order, with Add under it, as large as Hidden elements. Derived | Rename submenu, Done | R3.3, T5.13 | `SubmenuDialog` in `MenuArrangement.kt` |
-| Add to an app's context menu | a list, a plus or a check at each, as large as Hidden elements. Derived | Done | R3.3, T5.13 | `AddDialog` in `MenuArrangement.kt` |
-| Menu settings | Icons, Widget colors, as large as Hidden elements. Derived | Done | R3.3, T5.13 | `MenuSettingsButton` in `MenuArrangement.kt` |
 | New submenu, Rename submenu | edits | Cancel, Okay | R3.3, T5.13 | `NameDialog` in `MenuArrangement.kt` |
 
 | Menu | Opens with | Items, in order | Spec | In the code |
@@ -260,7 +261,7 @@ All other text follows the skill's `references/wording.md`.
 | The "Hide this?" bar | `surfaceContainerHigh`, shadow 3 | a card has no shadow | not recorded. It floats over a site |
 | Rows of an app's context menu, where it is arranged | 56 tall, 48 for a separator, the X and the plus without a color of their own | items of settings are 72 | The owner's: a name alone, and as many as possible in sight to drag |
 | The highlight of an item in an app's context menu | a pill | corners of 12 | The owner's choice, as the buttons of Navigation and Zoom over it are |
-| Add under an app's context menu in Shrimpl | a tonal button in a row under the list | a page's main button floats and is filled | Derived: the page's main button is Save |
+| Add under what a search found of an app's context menus in Shrimpl | a tonal button in a row under the list, after Reset | a page's main button floats | Derived: the buttons that float there are Discard and Save, for all that was found |
 | Navigation and Zoom in web apps' menus | buttons 40 tall and 8 apart in one row, always with icons, `primaryContainer`, or `surfaceContainerHighest` with Widget colors on Tonal | a menu has items only | The owner's choice: what is used most in one press, and one line |
 | Quick Settings in web apps | tiles, two to a row, each with an icon; one that is on has `primaryContainer` | rows without icons, with the control at the end | The owner's choice: six settings in sight without scrolling, over as much of the page as can stay |
 | Site layout and Ad blocking in Quick Settings | a press takes the next value: the other of Desktop and Mobile, or the next of Off, Standard and Strict | one of a few is picked from a menu or options | The owner's choice: one press in place of two |
@@ -392,6 +393,7 @@ Shrimpl's own values:
 | Shrimpl only | Value | In the code |
 |---|---|---|
 | The line that stands for a separator, where the menu is arranged | 120 | `SEPARATOR_WIDTH` in `MenuLines.kt`; `SEPARATOR_DP` in `MenuRows.kt` |
+| Between the lines there: the owner's | 4 | `LINE_GAP` in `MenuLines.kt`; `GAP_DP` in `MenuRows.kt` |
 | An app's context menu: the corners of an item's highlight, a pill | 24 | `ITEM_CORNER_DP` in `ContextMenuPopup.kt` |
 | Beside an item's highlight there | 6 | `ITEM_INSET_DP` in `ContextMenuPopup.kt` |
 | From the menu's sides to an item's icon there, or its name without one: the owner's, so an icon has 12 to the highlight on three sides | 18 | `SIDE_DP` in `ContextMenuPopup.kt` |

@@ -69,12 +69,11 @@ import com.valghora.shrimpl.runtime.icon
 import com.valghora.shrimpl.runtime.label
 import com.valghora.shrimpl.ui.common.AppMenu
 import com.valghora.shrimpl.ui.common.AppMenuItem
-import com.valghora.shrimpl.ui.common.ITEM_GAP
 import com.valghora.shrimpl.ui.common.LocalPageScroll
 import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.Tone
 import com.valghora.shrimpl.ui.common.TooltipIconButton
-import com.valghora.shrimpl.ui.common.groupShape
+import com.valghora.shrimpl.ui.common.WithTooltip
 import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -132,7 +131,7 @@ internal fun MenuLines(menu: PressMenu, icons: Boolean, container: Color, onChan
         },
         modifier = Modifier.fillMaxWidth().onPlaced { board.coordinates = it },
     ) { measurables, constraints ->
-        board.gap = ITEM_GAP.roundToPx()
+        board.gap = LINE_GAP.roundToPx()
         val (outlines, lines) = measurables.partition { it.layoutId == OUTLINE }
         val placed = lines.map { it.layoutId as MenuSlot to it.measure(constraints.copy(minHeight = 0)) }
         placed.forEach { (slot, placeable) -> board.heights[slot] = placeable.height }
@@ -141,11 +140,12 @@ internal fun MenuLines(menu: PressMenu, icons: Boolean, container: Color, onChan
         val outline = board.held?.let { held -> outlines.firstOrNull()?.measure(Constraints.fixed(constraints.maxWidth, board.heights.getValue(held))) }
         layout(constraints.maxWidth, height) {
             outline?.place(0, tops.getValue(checkNotNull(board.held)))
-            placed.forEachIndexed { index, (slot, placeable) ->
+            placed.forEach { (slot, placeable) ->
                 val held = board.held == slot
                 val y = if (held) board.heldTop.coerceIn(0f, (height - placeable.height).toFloat().coerceAtLeast(0f)) else board.motion(slot).towards(tops.getValue(slot), spec, scope)
                 placeable.placeWithLayer(0, y.toInt(), zIndex = if (held) 1f else 0f) {
-                    shape = if (held || board.into == slot) groupShape(0, 1) else groupShape(index, placed.size)
+                    // The same wherever it is, so that a line stays as it is while others move.
+                    shape = AppShapes.Item
                     clip = true
                     shadowElevation = if (held) LIFT.toPx() else 0f
                 }
@@ -155,6 +155,9 @@ internal fun MenuLines(menu: PressMenu, icons: Boolean, container: Color, onChan
 }
 
 private const val OUTLINE = "outline"
+
+/** Between the lines, which are each a shape of their own, unlike the items of a group. */
+private val LINE_GAP = 4.dp
 
 /** Where the lines of [MenuLines] are, and the one being dragged. */
 private class Board {
@@ -351,7 +354,10 @@ private fun MenuLine(
             else -> NameAndMore(name, action?.detail?.let { stringResource(it) }, Modifier.weight(1f))
         }
         if (action == MenuAction.APP_OPTIONS) {
-            Text(stringResource(R.string.site_menu_always), Modifier.padding(start = 16.dp, end = 12.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            val always = stringResource(R.string.site_menu_always)
+            WithTooltip(always) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.site_ic_lock), always, tint = colors.onSurfaceVariant) }
+            }
         } else {
             val label = stringResource(R.string.site_menu_remove_named, name)
             var focused by remember { mutableStateOf(false) }

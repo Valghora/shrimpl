@@ -106,6 +106,12 @@ internal class AppSettings(
     val onShowAll: () -> Unit,
     val opensAs: OpensAs,
 ) {
+    /** Whether the app's context menus are arranged here (R3.3): one whose builder doesn't follow that has a greyed item. */
+    val arrangesMenus get() = opensAs.supports(AppOption.CONTEXT_MENU)
+
+    /** Changes the app's context menus, unless they would be none that an app can have. */
+    val updateMenus: (MenuLayout) -> Unit = { now -> if (now.isValid) update { it.copy(menu = now) } }
+
     /** The cards that pick how the app opens (R3.3). */
     @Composable
     fun OpensAsCards() = opensAs.Cards { onChange(draft.copy(backend = it)) }
@@ -148,11 +154,11 @@ internal fun rememberAppSettings(
 /**
  * [group]'s [options], in order (R3.3): one group of items, under [title] if they have one, then the
  * menu's arrangement and the icon's options as sections of their own. Nothing for a category without settings. Those the app can't have the way it opens
- * are greyed out, or left out where no other way has them either.
+ * are greyed out, or left out where no other way has them either. The menu is arranged only with its [menuPages].
  */
 @Composable
-internal fun CategorySettings(group: AppOptionGroup, settings: AppSettings, title: Int?, options: List<AppOption> = group.settings) {
-    val arranges = AppOption.CONTEXT_MENU in options && settings.opensAs.supports(AppOption.CONTEXT_MENU)
+internal fun CategorySettings(group: AppOptionGroup, settings: AppSettings, title: Int?, options: List<AppOption> = group.settings, menuPages: MenuPages? = null) {
+    val arranges = AppOption.CONTEXT_MENU in options && settings.arrangesMenus
     val items = options.filter { it != AppOption.ICON && !(it == AppOption.CONTEXT_MENU && arranges) && settings.opensAs.shows(it) }
     val rows: @Composable () -> Unit = { items.forEach { option -> key(option) { Setting(option, settings) } } }
     when {
@@ -160,16 +166,15 @@ internal fun CategorySettings(group: AppOptionGroup, settings: AppSettings, titl
         title != null -> SettingsSection(stringResource(title), group.icon, content = rows)
         else -> SettingsGroup(Modifier.padding(top = 8.dp), content = rows)
     }
-    if (arranges) {
-        val menu = settings.draft.form.menu
-        val onMenu = { now: MenuLayout -> settings.update { it.copy(menu = now) } }
+    if (arranges && menuPages != null) {
         if (title != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { SectionTitle(stringResource(title), group.icon) }
-                MenuSettingsButton(menu, onMenu)
+                MenuSettingsButton(menuPages.onSettings)
             }
         }
-        MenuArrangement(menu, onMenu)
+        // Under a title it is among what a search found, where the page has no buttons for it.
+        MenuArrangement(settings.draft.form.menu, settings.updateMenus, menuPages, withButtons = title != null)
     }
     if (AppOption.ICON in options) {
         IconSection(settings.draft, settings.onChange, settings.loadImage, settings.storedVersion, settings.result::errorFor, settings.hints)

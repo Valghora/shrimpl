@@ -38,6 +38,7 @@
 - Quick Settings in your apps are only as tall as they need to be, so the page stays in view. Update your apps to get this. <!-- standard -->
 - Quick Settings in your apps can be dragged taller. Update your apps to get this. <!-- standard -->
 - Hidden elements in your apps are now under Hidden, and open as tall as their list. Update your apps to get this. <!-- standard -->
+- Back in the list of hidden elements in your apps goes back to Quick Settings. Update your apps to get this. <!-- standard -->
 - The menus in your apps show more of your theme's colors. Update your apps to get this. <!-- standard -->
 - Hide app banners is now only in Shrimpl, on the app's edit page. Update your apps to get this. <!-- standard -->
 - Settings that turn on or off grow and shrink smoothly.

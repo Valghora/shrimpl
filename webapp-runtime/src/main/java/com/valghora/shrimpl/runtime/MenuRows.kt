@@ -213,7 +213,10 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
             removeView(view)
             addView(view, index, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
-        OptionRows.shapeItems(order)
+        order.forEachIndexed { index, row ->
+            row.takeShape()
+            (row.layoutParams as MarginLayoutParams).topMargin = if (index > 0) dp(context, GAP_DP) else 0
+        }
         order.forEachIndexed { index, row -> row.tellPlace(index, order.size) }
         drag?.row?.lift()
     }
@@ -407,10 +410,15 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
                 remove.setOnClickListener { leave() }
                 addView(remove)
             } else {
-                addView(
-                    text(context, context.getString(R.string.site_menu_always), com.google.android.material.R.attr.textAppearanceBodyMedium, secondary = true),
-                    LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(context, ICON_GAP_DP); marginEnd = dp(context, 12) },
-                )
+                val always = context.getString(R.string.site_menu_always)
+                val lock = ImageView(context).apply {
+                    setImageResource(R.drawable.site_ic_lock)
+                    imageTintList = ColorStateList.valueOf(color(context, com.google.android.material.R.attr.colorOnSurfaceVariant))
+                    scaleType = ImageView.ScaleType.CENTER
+                    contentDescription = always
+                    tooltipText = always
+                }
+                addView(lock, LayoutParams(dp(context, LOCK_DP), dp(context, LOCK_DP)))
             }
         }
 
@@ -447,6 +455,13 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
             if (!isInTouchMode) (if (isAttachedToWindow) handle else this@MenuRows).requestFocus()
         }
 
+        /** As round at its top as at its end, wherever it is, so that it stays as it is while lines move. */
+        fun takeShape() {
+            background = OptionRows.itemShape(context, first = true, last = true)
+            // The ripple stays inside.
+            clipToOutline = true
+        }
+
         /** Raises the row over the others while it is dragged. */
         fun lift() {
             background = OptionRows.itemShape(context, first = true, last = true, com.google.android.material.R.attr.colorSurfaceContainerHighest)
@@ -462,8 +477,7 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
         /** Lets the row down in its place. */
         fun settle() {
             elevation = 0f
-            val at = this@MenuRows.indexOfChild(this)
-            background = OptionRows.itemShape(context, first = at == 0, last = at == this@MenuRows.childCount - 1)
+            takeShape()
             animate().translationY(0f).setDuration(SLIDE_MS).start()
         }
     }
@@ -471,6 +485,12 @@ internal class MenuRows(context: Context) : LinearLayout(context) {
     private companion object {
         /** The line of a separator's row, about as long as in the menu itself. */
         const val SEPARATOR_DP = 120
+
+        /** Between the lines, which are each a shape of their own, unlike the items of a group. */
+        const val GAP_DP = 4
+
+        /** The place of the lock of a line that stays: the X's of the others. */
+        const val LOCK_DP = 48
 
         const val LIFT_DP = 4
         const val SLIDE_MS = 200L

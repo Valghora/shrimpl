@@ -8,7 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -65,22 +65,28 @@ fun <T : Any> ActionButtons(showing: T?, modifier: Modifier = Modifier, buttons:
         contentAlignment = Alignment.BottomEnd,
     ) { shown ->
         if (shown != null) {
-            Row(
+            // In more than one row where large text needs it.
+            FlowRow(
                 // What fades is cut off at its edges, and the buttons cast a shadow outside theirs.
                 (if (shown == transition.targetState) Modifier else LEAVING).padding(SHADOW_ROOM),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) { buttons(shown) }
         }
     }
 }
 
-/** One of the [ActionButtons]: the one that carries on, filled, with an [icon]. A page has one at a time. */
+/**
+ * One of the [ActionButtons]: the one that carries on, filled, with an [icon]. A page has one at a time; one that adds to what is saved is
+ * [tonal], as the filled one is Save.
+ */
 @Composable
-fun ActionButton(text: String, icon: ImageVector, onClick: () -> Unit) = Button(
+fun ActionButton(text: String, icon: ImageVector, tonal: Boolean = false, onClick: () -> Unit) = Button(
     onClick = onClick,
     modifier = Modifier.keepsFocus(text),
     shape = AppShapes.Control,
+    colors = if (tonal) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.buttonColors(),
     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
     elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
 ) {

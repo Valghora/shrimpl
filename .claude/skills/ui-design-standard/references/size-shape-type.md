@@ -123,7 +123,8 @@ How the items of a group meet: the first is round at the top, the last at the bo
 one alone is round all around. They stand 3 apart, and there is no line between them. When an item comes or goes, the others take
 the corners of their new place.
 
-**Options aren't a group.** Where the user picks one of a few, every option has the same corners all around (`components.md`, "Options").
+**Options aren't a group.** Where the user picks one of a few, every option has the same corners all around (`components.md`, "Options"). Nor are
+rows that the user puts in order (`components.md`, "Lists the user puts in order").
 
 Why a card is a pill with one line and 28 with more: 28 is half its height of 56, so the ends look alike in both.
 
@@ -197,6 +198,8 @@ A section or category of settings has an icon of its own that shows its subject.
 | Try again | circling arrow |
 | Update, one or all | arrow up |
 | Bring back what is gone | arrow circling to the start (Material's "replay") |
+| Can't be taken out | lock |
+| Reset to how it comes | an open circle with its arrow to the start (Material's "restart_alt") |
 | Repair | wrench |
 | Copy | two sheets |
 | Show as a list, as tiles | rows, a grid: the icon of what it changes to |

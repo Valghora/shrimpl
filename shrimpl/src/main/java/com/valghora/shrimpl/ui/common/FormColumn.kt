@@ -160,7 +160,8 @@ fun formColumn(paneWidth: Dp, inPane: Boolean): FormColumn? {
 fun Modifier.atContentEnd(paneWidth: Dp): Modifier {
     val inPane = LocalInPane.current
     val side = formColumn(paneWidth, inPane)?.start ?: if (inPane) FULL_WIDTH_MARGIN else onePaneMargin(paneWidth)
-    return padding(end = (side - SCAFFOLD_BUTTON_MARGIN).coerceAtLeast(0.dp))
+    // At the start as well, so buttons that need all the width end at the column's other edge.
+    return padding(start = side + SCAFFOLD_BUTTON_MARGIN, end = (side - SCAFFOLD_BUTTON_MARGIN).coerceAtLeast(0.dp))
 }
 
 /**
