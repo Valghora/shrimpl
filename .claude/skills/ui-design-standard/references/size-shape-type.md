@@ -123,8 +123,8 @@ How the items of a group meet: the first is round at the top, the last at the bo
 one alone is round all around. They stand 3 apart, and there is no line between them. When an item comes or goes, the others take
 the corners of their new place.
 
-**Options aren't a group.** Where the user picks one of a few, every option has the same corners all around (`components.md`, "Options"). Nor are
-rows that the user puts in order (`components.md`, "Lists the user puts in order").
+**Options aren't a group.** Where the user picks one of a few, every option has the same corners all around (`components.md`, "Options"). Nor are the
+rows of a list that the user adds to, takes from or puts in order (`components.md`, "Lists the user changes").
 
 Why a card is a pill with one line and 28 with more: 28 is half its height of 56, so the ends look alike in both.
 

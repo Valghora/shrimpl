@@ -83,8 +83,8 @@ fun ProfileFormFields(
     // Nothing is stored yet: every image is in the draft.
     val settings = rememberAppSettings(draft, onChange, storedImage = null, hints = hints, atHome = atHome)
     FormColumnLayout(modifier, scrollState) {
+        Notes(notes, messages, under = 4.dp)
         settings.OpensAsCards()
-        Notes(notes, messages)
         (AppOptionGroup.entries - AppOptionGroup.MENU).forEach { CategorySettings(it, settings, title = it.itemsTitle ?: it.title) }
     }
 }

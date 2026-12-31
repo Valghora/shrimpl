@@ -6,6 +6,8 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.rightClick
 import androidx.test.core.app.ActivityScenario
 import com.valghora.shrimpl.BothStores
 import com.valghora.shrimpl.R
@@ -20,6 +22,7 @@ import org.junit.Test
 import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** My Apps with a web app in a window of Shrimpl's (R2.2, R16.6): it is always there, nothing is built for it, and Remove asks first. */
@@ -29,6 +32,8 @@ import org.robolectric.annotation.Config
 class WebAppMenuTest {
     @get:Rule
     val compose = createEmptyComposeRule()
+
+    private fun shown(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
     private fun shown(text: Int, vararg args: Any) = compose.onAllNodes(hasText(string(text, *args))).fetchSemanticsNodes().isNotEmpty()
 
@@ -50,6 +55,21 @@ class WebAppMenuTest {
             compose.onNodeWithText(string(R.string.action_remove)).performClick()
             compose.waitUntil(LOAD_TIMEOUT_MS) { TestApps.app.container.store.get(app.appId) == null }
             assertNull(TestApps.app.container.store.get(app.appId))
+        }
+    }
+
+    /** R2.2: a right-click is no tap as well, which would open the app under its menu. */
+    @Test
+    fun aRightClickOnlyOpensTheMenu() {
+        runBlocking { TestApps.app.container.store.save(TestApps.window(TestApps.squoosh), emptyMap()) }
+        ActivityScenario.launch(ShrimplActivity::class.java).use {
+            compose.waitUntil(LOAD_TIMEOUT_MS) { shown(TestApps.squoosh.profile.name) }
+            val started = shadowOf(TestApps.app)
+            while (started.nextStartedActivity != null) Unit
+            compose.onNodeWithText("Squoosh").performMouseInput { rightClick() }
+            compose.waitForIdle()
+            assertTrue("no menu", shown(R.string.action_edit))
+            assertNull("it opened the app", started.nextStartedActivity)
         }
     }
 

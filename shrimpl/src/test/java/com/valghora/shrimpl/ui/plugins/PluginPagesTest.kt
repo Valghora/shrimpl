@@ -41,6 +41,7 @@ import com.valghora.shrimpl.ui.TestApps
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.PageScaffold
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -153,6 +154,30 @@ class PluginPagesTest {
         await("Too old")
         compose.mainClock.advanceTimeBy(1_000)
         assertEquals(listOf("Things", "Too old", "Clean up soon", "Shiny"), listOf("Shiny", "Clean up soon", "Too old", "Things").sortedBy(::top))
+    }
+
+    /** R17.6: the page comes as a whole, and only settings that take long show that they load, with the rest under that. */
+    @Test
+    fun thePageWaitsForTheSettings() {
+        val told = CompletableDeferred<Unit>()
+        val settings = object : TestSettings() {
+            override suspend fun list() = super.list().also { told.await() }
+        }
+        compose.mainClock.autoAdvance = false
+        show { IncludedPluginPage(IncludedPlugin("example", { "Example" }, settings), messages, onBack = {}, onClose = {}) }
+        val about = compose.onNodeWithText(string(R.string.settings_about))
+        val loading = compose.onNodeWithContentDescription(string(R.string.loading))
+        compose.mainClock.advanceTimeBy(300)
+        about.assertDoesNotExist()
+        loading.assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(400)
+        about.assertExists()
+        loading.assertExists()
+        told.complete(Unit)
+        compose.mainClock.autoAdvance = true
+        await("Dull")
+        loading.assertDoesNotExist()
+        about.assertExists()
     }
 
     /** R17.7: nothing works before the user has read what it can do and who made it, and all of it ends when they stop it. */

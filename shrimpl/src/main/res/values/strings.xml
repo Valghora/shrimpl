@@ -78,6 +78,7 @@
     <string name="search_certificate">The site\'s certificate is invalid</string>
     <string name="search_certificate_private">Android can\'t confirm this site\'s certificate. You can still continue, and the app will ask when it opens the site.</string>
     <string name="search_not_loaded">The site couldn\'t be loaded</string>
+    <string name="loading">Loading</string>
     <string name="discovery_fetching">Loading the site</string>
     <string name="discovery_manifest">Consulting the manifest</string>
     <string name="discovery_rendering">Researching permissions</string>
@@ -92,14 +93,15 @@
     <string name="edit_not_installed">This app isn\'t installed. Reinstall it from the menu, or remove it.</string>
     <string name="rebuild_title">Rebuild %1$s?</string>
     <string name="rebuild_text">Some of these changes only take effect once %1$s is rebuilt. Shrimpl builds it again and updates it; the app\'s data stays.</string>
-    <string name="change_to_web_title">Change %1$s to a web app?</string>
-    <string name="change_to_web_text">You\'ll need to sign in again, because the native app\'s data will be deleted. Its name, icon and settings stay.</string>
+    <string name="convert_to_web_title">Convert %1$s to a web app?</string>
+    <string name="convert_to_web_text">You\'ll need to sign in again, because the native app\'s data will be deleted.</string>
     <!-- %1$s is a list of settings, such as "Camera and Stay connected". -->
-    <string name="change_to_web_lost">These settings won\'t work in a web app: %1$s.</string>
-    <string name="change_to_web_asks">Android will ask you to uninstall the native app.</string>
-    <string name="change_to_native_title">Change %1$s to a native app?</string>
-    <string name="change_to_native_text">You\'ll need to sign in again, because the web app\'s data will be deleted once the native app is installed. Its window closes then. Its name, icon and settings stay.</string>
+    <string name="convert_to_web_lost">These settings won\'t work in a web app: %1$s.</string>
+    <string name="convert_to_web_asks">Android will ask you to uninstall the native app.</string>
+    <string name="convert_to_native_title">Convert %1$s to a native app?</string>
+    <string name="convert_to_native_text">You\'ll need to sign in again, because the web app\'s data will be deleted once the native app is installed.</string>
     <string name="action_change">Change</string>
+    <string name="action_convert">Convert</string>
     <string name="action_add_shortcut">Add shortcut</string>
     <string name="remove_title">Remove %1$s?</string>
     <string name="remove_text">The app and its data will be completely removed from your device. Its window closes, and its shortcut will stop working.</string>
@@ -339,7 +341,7 @@
     <string name="change_builder_lost">%1$s can\'t take over these settings: %2$s.</string>
     <string name="edit_plugin_not_allowed">Shrimpl isn\'t allowed to use %1$s. Settings that need a rebuild wait until you allow it.</string>
     <string name="edit_plugin_needs_newer">%1$s needs a newer Shrimpl. Settings that need a rebuild wait until Shrimpl is updated.</string>
-    <string name="change_to_web_missing">Shrimpl can\'t uninstall the native app without %1$s. Uninstall it in Android\'s settings, then save again.</string>
+    <string name="convert_to_web_missing">Shrimpl can\'t uninstall the native app without %1$s. Uninstall it in Android\'s settings, then save again.</string>
     <string name="open_as_plugin_detail">Installed on your device by %1$s</string>
     <string name="build_uninstalled">The app is uninstalled. Try again to install it.</string>
     <string name="stage_uninstalling">Uninstalling</string>
