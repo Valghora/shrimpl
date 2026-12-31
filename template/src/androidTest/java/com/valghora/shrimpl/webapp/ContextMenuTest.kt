@@ -1,11 +1,16 @@
 package com.valghora.shrimpl.webapp
 
+import android.view.ViewGroup
+import android.view.inspector.WindowInspector
+import android.widget.ImageView
+import androidx.core.view.descendants
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import com.google.android.material.color.MaterialColors
 import com.valghora.shrimpl.core.profile.MenuEntry
 import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.runtime.R
@@ -229,6 +234,12 @@ class ContextMenuTest {
             val options = device.findObject(By.text(context.getString(R.string.site_menu_settings))).visibleBounds.centerY()
             val row = 48 * context.resources.displayMetrics.density
             assertTrue("a divider over Settings", options - hide <= row + 2)
+            // T3.1: the icons have the wallpaper's color.
+            scenario.onActivity { activity ->
+                val menu = WindowInspector.getGlobalWindowViews().last() as ViewGroup
+                val icon = menu.descendants.filterIsInstance<ImageView>().first()
+                assertEquals(MaterialColors.getColor(activity, androidx.appcompat.R.attr.colorPrimary, 0), checkNotNull(icon.imageTintList).defaultColor)
+            }
             device.pressBack()
         }
     }

@@ -1775,7 +1775,7 @@ abstract class SiteActivity : AppCompatActivity() {
             }
         }
         contextPopup?.dismiss()
-        contextPopup = ContextMenuPopup.show(webView, x, y, lines(controller.contextMenu(hit, layout, page)))
+        contextPopup = ContextMenuPopup.show(webView, x, y, lines(controller.contextMenu(hit, layout, page)), themed = this)
     }
 
     /** The page's own link, or null for one that is no use elsewhere, such as a blank page's. */

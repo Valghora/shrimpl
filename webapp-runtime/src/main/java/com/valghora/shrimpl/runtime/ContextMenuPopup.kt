@@ -73,7 +73,8 @@ object ContextMenuPopup {
     /**
      * Shows [lines] at [x], [y] in [anchor]'s coordinates and returns the popup, to dismiss later. Focusable,
      * so arrow keys move between items, Enter selects and Esc or Back closes it. [title] is what a screen reader hears it called, and
-     * [container] its color, a tone over what it opens on.
+     * [container] its color, a tone over what it opens on. Its colors are those of [themed]: a WebView's own context keeps the ones it was made with when the
+     * device changes between light and dark.
      */
     fun show(
         anchor: View,
@@ -82,8 +83,9 @@ object ContextMenuPopup {
         lines: List<Line>,
         @StringRes title: Int = R.string.site_context_menu_title,
         @AttrRes container: Int = com.google.android.material.R.attr.colorSurfaceContainer,
+        themed: Context = anchor.context,
     ): PopupWindow {
-        val context = ContextThemeWrapper(anchor.context, R.style.SiteThemeOverlay_Options)
+        val context = ContextThemeWrapper(themed, R.style.SiteThemeOverlay_Options)
         val popup = PopupWindow(context)
         val origin = IntArray(2).also(anchor::getLocationOnScreen)
         popup.apply {
