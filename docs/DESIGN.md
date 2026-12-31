@@ -394,7 +394,9 @@ Shrimpl's own values:
 | The line that stands for a separator, where the menu is arranged | 120 | `SEPARATOR_WIDTH` in `MenuLines.kt`; `SEPARATOR_DP` in `MenuRows.kt` |
 | An app's context menu: the corners of an item's highlight, a pill | 24 | `ITEM_CORNER_DP` in `ContextMenuPopup.kt` |
 | Beside an item's highlight there | 6 | `ITEM_INSET_DP` in `ContextMenuPopup.kt` |
-| Beside a separator in an app's context menu, where the icons begin | 12 | `SEPARATOR_INSET_DP` in `ContextMenuPopup.kt` |
+| From the menu's sides to an item's icon there, or its name without one: the owner's, so an icon has 12 to the highlight on three sides | 18 | `SIDE_DP` in `ContextMenuPopup.kt` |
+| Between an item's icon and its name there | 12 | `ICON_GAP_DP` in `ContextMenuPopup.kt` |
+| Beside a separator in an app's context menu | 12 | `SEPARATOR_INSET_DP` in `ContextMenuPopup.kt` |
 | Corners where items meet | 4 | `ItemInnerRadius` in `theme/Shapes.kt`; `INNER_RADIUS_DP` in `OptionRows.kt` |
 | Space at the sides of an item in the list of apps to back up or restore | 20 | `ROW_SIDE` in `BackupPage.kt` |
 | Between the parts of such an item | 16 | `ROW_GAP` in `BackupPage.kt` |

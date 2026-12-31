@@ -602,12 +602,12 @@ object ContextMenuPopup {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(context, ITEM_HEIGHT_DP)
                 layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { setMargins(dp(context, ITEM_INSET_DP), 0, dp(context, ITEM_INSET_DP), 0) }
-                setPaddingRelative(dp(context, (if (icon == null) END_DP else SIDE_DP) - ITEM_INSET_DP), 0, dp(context, (if (trailing == null) END_DP else SIDE_DP) - ITEM_INSET_DP), 0)
+                setPaddingRelative(dp(context, SIDE_DP - ITEM_INSET_DP), 0, dp(context, SIDE_DP - ITEM_INSET_DP), 0)
                 isClickable = true
                 isFocusable = true
                 // An open submenu's line keeps the highlight.
                 background = OptionRows.selectableBackground(context, rounded(ITEM_CORNER_DP, onHighlight(com.google.android.material.R.attr.colorSecondaryContainer, Color.TRANSPARENT))) { rounded(ITEM_CORNER_DP, ColorStateList.valueOf(it)) }
-                icon?.let { addView(image(it), LayoutParams(dp(context, ICON_DP), dp(context, ICON_DP)).apply { marginEnd = dp(context, SIDE_DP) }) }
+                icon?.let { addView(image(it), LayoutParams(dp(context, ICON_DP), dp(context, ICON_DP)).apply { marginEnd = dp(context, ICON_GAP_DP) }) }
                 addView(
                     text(context, label, com.google.android.material.R.attr.textAppearanceLabelLarge).apply {
                         setTextColor(onHighlight(com.google.android.material.R.attr.colorOnSecondaryContainer, color(context, com.google.android.material.R.attr.colorOnSurface)))
@@ -618,7 +618,7 @@ object ContextMenuPopup {
                     },
                     LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f),
                 )
-                trailing?.let { addView(image(it), LayoutParams(dp(context, ICON_DP), dp(context, ICON_DP)).apply { marginStart = dp(context, SIDE_DP) }) }
+                trailing?.let { addView(image(it), LayoutParams(dp(context, ICON_DP), dp(context, ICON_DP)).apply { marginStart = dp(context, ICON_GAP_DP) }) }
                 setOnClickListener { onSelect(this) }
             }
 
@@ -713,12 +713,13 @@ object ContextMenuPopup {
             /** Over the first and under the last line, around a separator, and beside a widget's targets. */
             const val EDGE_DP = 4
 
-            /** Beside an icon, and beside a label without one. */
-            const val SIDE_DP = 12
+            /** From the menu's sides to an item's icon, or its name without one. An icon is then as far from the highlight's end as from its top and bottom. */
+            const val SIDE_DP = 18
 
-            /** A separator begins where the icons do. */
+            /** Between an icon and the name. */
+            const val ICON_GAP_DP = 12
+
             const val SEPARATOR_INSET_DP = 12
-            const val END_DP = 16
             const val ICON_DP = 24
 
             /** The least width of a widget's parts. */
