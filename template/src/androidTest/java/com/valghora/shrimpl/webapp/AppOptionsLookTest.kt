@@ -533,6 +533,12 @@ class AppOptionsLookTest {
         val menu = By.text(string(R.string.site_menu_widget_colors_tonal))
         requireNotNull(device.wait(Until.findObject(menu), 5_000)) { "no colors to pick" }.click()
         awaitUntil("the other colors", 5_000) { app.menu.widgets == WidgetColors.TONAL }
+        device.wait(Until.gone(menu), 5_000)
+        device.pressBack()
+        awaitText(R.string.site_menu_press_empty)
+        device.pressBack()
+        awaitText(R.string.site_app_options)
+        assertEquals("Back closed the sheet", 0, closed)
     }
 
     private fun awaitUntilFound(what: String, matches: (View) -> Boolean): View {
@@ -570,13 +576,17 @@ class AppOptionsLookTest {
     }
 
     @Test
-    fun hiddenElementsOpenInTheirPlaceAndDoneCloses() = withProfile(WebApp.profile.copy(hiddenElements = listOf(HiddenElement("#banner", "Banner")))) {
+    fun hiddenElementsOpenInTheirPlaceAndGoBackToThem() = withProfile(WebApp.profile.copy(hiddenElements = listOf(HiddenElement("#banner", "Banner")))) {
         withOptions(881, 891) { _, _ ->
             click(row(R.string.site_hidden_elements))
             awaitUntil("the hidden element", 10_000) { find { it is TextView && it.text.toString() == "Banner" } != null }
             assertNull("App options still show", textView(R.string.site_app_options))
             awaitText(R.string.site_hidden_elements)
             assertEquals("App options say they closed", 0, closed)
+            assertNull("Done beside the back arrow", textView(R.string.site_action_done))
+            device.pressBack()
+            awaitText(R.string.site_app_options)
+            assertEquals("Back closed them", 0, closed)
             click(awaitText(R.string.site_action_done))
             awaitUntil("Done to close them", 10_000) { closed == 1 }
         }

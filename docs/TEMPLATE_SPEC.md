@@ -276,7 +276,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     Shrimpl gives no page, as an older one doesn't, or one that doesn't know the app, a message (T3.5) says "Shrimpl can't
     open this app". Without the Shrimpl that built the app the button is greyed out and "Shrimpl isn't installed" is under
     the title.
-  - The dialog and the popup have Done under the tiles. The sheet has none: swiping it down closes it, with a mouse too. The title and Done are always in
+  - Hidden and Menu have a back arrow before their title, and Back does the same: App options are there again, as tall as they were.
+  - The dialog and the popup have Done under the tiles, and none on the pages with a back arrow. The sheet has none: swiping it down closes it, with a mouse too. The title and Done are always in
     sight; only the tiles scroll, fading out at the end while there is more.
   - Its tiles, in order:
     - Zoom (T5.7), which only the app has and Shrimpl never sees, in a row of its own.
@@ -284,7 +285,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
       Pull to refresh (T5.12), which selecting turns on or off.
     - Dark mode (T6.21), which selecting turns on or off; Ad blocking, whose every press takes the next of Off, Standard (EasyList) and Strict (EasyList and EasyPrivacy, T6.19), then Off again.
     - Hidden, which opens the list of hidden elements (T5.11); Menu, which opens the arrangement of the context menus (T5.13).
-  - Closing: Esc, Back, selecting outside, swiping the sheet down, or Done in the dialog.
+  - Closing: Esc, on any of its pages, Back on App options, selecting outside, swiping the sheet down, or Done in the dialog.
   - It is in the app's own theme, the device's light or dark one (T3.1), whatever Dark mode (T6.21) is: on the surface container
     color, with its tiles on surface container high.
   - Tiles are two to a row, 8 dp apart, with 20 dp corners and at least 72 dp tall; one left over takes the whole row. Each has an
@@ -380,7 +381,8 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     (docs/SHRIMPL_SPEC.md R11.9) and a rebuild keeps it. Live settings carry it back; an answer
     without it, from an older Shrimpl, leaves the app's own list and its choice in place.
 - T5.11 Hidden elements: what Hide element hid, oldest first, in a sheet or dialog of its own that takes the place of App
-  options (T5.8, with its size there), titled "Hidden". Closing it goes to the page, not to App options.
+  options (T5.8, with its size there), titled "Hidden", with a back
+  arrow. That and Back go back to App options; closing it goes to the page.
   - Each row is an item as on Shrimpl's edit page (docs/SHRIMPL_SPEC.md R3.3), with the element's label, on at most two lines, and an X, a 48 dp icon
     button with the tooltip "Show again", which shows the element again and which screen readers
     hear as "Show again:" and the label. Changes apply to the page showing at once, without a

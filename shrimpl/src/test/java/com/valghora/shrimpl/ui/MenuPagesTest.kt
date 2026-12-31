@@ -25,6 +25,7 @@ import com.valghora.shrimpl.runtime.label
 import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -112,6 +113,25 @@ class MenuPagesTest {
     private fun rename() {
         select("Tools")
         select(R.string.site_menu_rename_submenu)
+    }
+
+    /** In the sheet and in the popup: the arrow leads to Quick Settings, which are as tall as they were. */
+    @Test
+    fun menuAndHiddenGoBackToQuickSettings() {
+        fun height() = generateSequence(find(activity.getString(R.string.site_app_options))) { it.parent as? View }.first { it.javaClass.simpleName == "Content" }.height
+        listOf(411, 1000).forEach { width ->
+            resize(width)
+            select(R.string.site_menu_back)
+            val opened = height()
+            listOf(R.string.site_hidden_elements, R.string.site_menu).forEach { page ->
+                select(page)
+                assertFalse(shows(activity.getString(R.string.site_app_options)))
+                select(R.string.site_menu_back)
+                assertEquals("at $width", opened, height())
+            }
+            assertFalse(closed)
+            select(R.string.site_menu)
+        }
     }
 
     @Test

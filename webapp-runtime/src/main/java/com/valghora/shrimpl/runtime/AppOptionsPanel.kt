@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.runtime
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
@@ -90,13 +91,14 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     /** The last one shown. */
     private var naming: Naming? = null
 
-    /** How far the menu was scrolled down as another of its pages took its place. */
-    private var menuScrolled = 0
+    /** How far a page was scrolled down as one that it leads to took its place. */
+    private val scrolledTo = mutableMapOf<Page, Int>()
 
     /** Where the back arrow leads. */
     private val Page.parent: Page?
         get() = when (this) {
-            Page.OPTIONS, Page.HIDDEN_ELEMENTS, Page.MENU -> null
+            Page.OPTIONS -> null
+            Page.HIDDEN_ELEMENTS, Page.MENU -> Page.OPTIONS
             Page.MENU_SETTINGS, Page.SUBMENU -> Page.MENU
             Page.ADD -> if (submenu == null) Page.MENU else Page.SUBMENU
         }
@@ -139,7 +141,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     /** Goes back to the page this one was opened from. */
     private fun leave() {
         val to = shown?.page?.parent ?: return
-        open(to, if (to == Page.MENU) menuScrolled else 0)
+        open(to, scrolledTo[to] ?: 0)
     }
 
     private fun form() = activity.resources.configuration.run {
@@ -152,7 +154,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
     private fun open(page: Page, scrolled: Int = 0) {
         if (page == Page.SUBMENU && openSubmenu == null) return open(Page.MENU)
         val before = shown
-        if (before?.page == Page.MENU && page != Page.MENU) menuScrolled = before.scroll.scrollY
+        if (before != null && page != before.page) scrolledTo[before.page] = before.scroll.scrollY
         if (page == Page.MENU) submenu = null
         val form = form()
         // The same sheet or dialog goes on with the new page in it, unless the window needs another form.
@@ -210,6 +212,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         if (going == null) dialog.show() else if (going.page != page) slideIn(content, back = going.page.parent == page)
         // What a page is swapped with never makes the sheet or popup shorter.
         fit(checkNotNull(shown), atLeast = if (going == null || page == Page.OPTIONS) 0 else going.content.tallest)
+        if (going != null && going.page != page && page == Page.OPTIONS && sheet) content.shrinkFrom(going.content.height)
         dialog.onBackInvokedDispatcher.run {
             unregisterOnBackInvokedCallback(goBack)
             // Before the dialog's own, which closes it.
@@ -387,6 +390,16 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         fun keepFrom(height: Int) {
             least = height
             requestLayout()
+        }
+
+        /** Comes down from [height] pixels to its own height, where it is less tall. */
+        fun shrinkFrom(height: Int) {
+            if (!ValueAnimator.areAnimatorsEnabled()) return
+            keepFrom(height)
+            ValueAnimator.ofInt(height, 0).setDuration(SLIDE_MS).apply {
+                addUpdateListener { keepFrom(it.animatedValue as Int) }
+                start()
+            }
         }
 
         init {
