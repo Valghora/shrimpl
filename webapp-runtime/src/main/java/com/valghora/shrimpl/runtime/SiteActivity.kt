@@ -80,8 +80,6 @@ import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.Lifecycle
 import androidx.webkit.ScriptHandler
-import androidx.webkit.UserAgentMetadata
-import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.google.android.material.color.DynamicColors
@@ -113,8 +111,6 @@ import com.valghora.shrimpl.core.records.LiveSettings
 import java.io.File
 import java.net.URISyntaxException
 import java.security.MessageDigest
-import java.util.Collections
-import java.util.WeakHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
@@ -223,10 +219,8 @@ abstract class SiteActivity : AppCompatActivity() {
     private var barsAnimator: ValueAnimator? = null
     private val popups = mutableListOf<Popup>()
 
-    private var originalUaMetadata: UserAgentMetadata? = null
-    private val uaMetadataChanged: MutableSet<WebView> = Collections.newSetFromMap(WeakHashMap())
-    private var uaMetadataState = "default"
-    private var uaMetadataUnsupportedLogged = false
+    /** What became of the client hints (T6.1), for the log. */
+    private var clientHints = "default"
 
     private var storeWindowArmed = true
     private var storeWindowOpenedAt = 0L
@@ -401,7 +395,7 @@ abstract class SiteActivity : AppCompatActivity() {
         configureMainWebView()
         Log.i(
             profile.appId,
-            "UA mode=${resolvedMode.name} reason=${resolution.reason.label} metadata=$uaMetadataState",
+            "UA mode=${resolvedMode.name} reason=${resolution.reason.label} hints=$clientHints",
         )
 
         workspaceMonitor = WorkspaceMonitor(this, controller, ::onWakeEvent)
@@ -728,52 +722,11 @@ abstract class SiteActivity : AppCompatActivity() {
             profile.userAgentOverride,
         )
 
-        if (mode == UaMode.DESKTOP && profile.userAgentOverride.isEmpty()) {
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
-                val current = WebSettingsCompat.getUserAgentMetadata(settings)
-                if (webView !in uaMetadataChanged) originalUaMetadata = originalUaMetadata ?: current
-                val brands = desktopBrands(current.brandVersionList)
-                val desktop = UserAgentMetadata.Builder(current)
-                    .apply { if (brands.isNotEmpty()) setBrandVersionList(brands) }
-                    .setPlatform("Windows")
-                    .setPlatformVersion("10.0.0")
-                    .setArchitecture("x86")
-                    .setBitness(64)
-                    .setMobile(false)
-                    .setModel("")
-                    .setWow64(false)
-                    .apply {
-                        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
-                        if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA_FORM_FACTORS)) {
-                            setFormFactors(listOf(UserAgentMetadata.FORM_FACTOR_DESKTOP))
-                        }
-                    }
-                    .build()
-                WebSettingsCompat.setUserAgentMetadata(settings, desktop)
-                uaMetadataChanged += webView
-                uaMetadataState = "applied"
-            } else {
-                if (!uaMetadataUnsupportedLogged) {
-                    uaMetadataUnsupportedLogged = true
-                    Log.w(profile.appId, "WebView lacks USER_AGENT_METADATA; desktop UA metadata not applied")
-                }
-                uaMetadataState = "unsupported"
-            }
-            val overview = !isLargeOrPc
-            settings.useWideViewPort = overview
-            settings.loadWithOverviewMode = overview
-        } else {
-            val original = originalUaMetadata
-            if (webView in uaMetadataChanged && original != null &&
-                WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)
-            ) {
-                WebSettingsCompat.setUserAgentMetadata(settings, original)
-            }
-            uaMetadataChanged -= webView
-            uaMetadataState = "default"
-            settings.useWideViewPort = false
-            settings.loadWithOverviewMode = false
-        }
+        val overridden = profile.userAgentOverride.isNotEmpty()
+        clientHints = if (overridden) "default" else if (ClientHints.apply(settings, desktop = mode == UaMode.DESKTOP)) "applied" else "unsupported"
+        val overview = mode == UaMode.DESKTOP && !overridden && !isLargeOrPc
+        settings.useWideViewPort = overview
+        settings.loadWithOverviewMode = overview
         applyZoom(webView)
     }
 
@@ -2384,19 +2337,6 @@ abstract class SiteActivity : AppCompatActivity() {
 
         /** How long another menu has to open before the app shows its own (T5.5); longer than the page takes to answer. */
         const val PRESS_MENU_WAIT_MS = 600L
-
-        /** Replaces the WebView brand with Chrome so Client Hints match the desktop user agent (T6.1). */
-        private fun desktopBrands(brands: List<UserAgentMetadata.BrandVersion>): List<UserAgentMetadata.BrandVersion> =
-            brands.map { entry ->
-                if (entry.brand == WEBVIEW_BRAND) {
-                    UserAgentMetadata.BrandVersion.Builder(entry).setBrand(CHROME_BRAND).build()
-                } else {
-                    entry
-                }
-            }
-
-        const val WEBVIEW_BRAND = "Android WebView"
-        const val CHROME_BRAND = "Google Chrome"
 
         const val WAKE_SCRIPT =
             "window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'));"

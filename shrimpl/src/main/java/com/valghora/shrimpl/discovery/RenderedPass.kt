@@ -13,9 +13,11 @@ import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.valghora.shrimpl.core.DesktopSessionController
 import com.valghora.shrimpl.core.PublicAddress
 import com.valghora.shrimpl.core.discovery.PageInfo
 import com.valghora.shrimpl.core.discovery.Request
+import com.valghora.shrimpl.runtime.ClientHints
 import java.io.ByteArrayInputStream
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicReference
@@ -169,7 +171,10 @@ class RenderedPass(private val context: Context, private val localNetwork: Boole
         settings.allowContentAccess = false
         settings.blockNetworkImage = true // discovery reads metadata, not pixels of images
         settings.cacheMode = WebSettings.LOAD_NO_CACHE
-        if (mode.desktopAgent) settings.userAgentString = desktopUserAgent(WebSettings.getDefaultUserAgent(context))
+        if (mode.desktopAgent) {
+            settings.userAgentString = desktopUserAgent(WebSettings.getDefaultUserAgent(context))
+            ClientHints.apply(settings, desktop = true)
+        }
         // Lay the view out offscreen at the viewport size the page should see.
         val density = context.resources.displayMetrics.density
         val width = (mode.widthDp * density).toInt()
@@ -202,12 +207,9 @@ class RenderedPass(private val context: Context, private val localNetwork: Boole
         private const val SETTLE_MS = 2_500L
         private const val EVALUATE_TIMEOUT_MS = 3_000L
         private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
-        private val CHROME_MAJOR = Regex("Chrome/(\\d+)")
 
-        /** A reduced desktop Windows Chrome user agent with the WebView's major Chrome version (as the template uses). */
-        fun desktopUserAgent(defaultUserAgent: String): String {
-            val major = CHROME_MAJOR.find(defaultUserAgent)?.groupValues?.get(1) ?: "140"
-            return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$major.0.0.0 Safari/537.36"
-        }
+        /** The desktop user agent that web apps have too, for a WebView whose own is [defaultUserAgent]. */
+        fun desktopUserAgent(defaultUserAgent: String): String =
+            DesktopSessionController.chromeUserAgent(defaultUserAgent, desktop = true) ?: checkNotNull(DesktopSessionController.chromeUserAgent("Chrome/140", desktop = true))
     }
 }

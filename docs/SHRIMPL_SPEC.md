@@ -906,7 +906,7 @@ The template's behavior is docs/TEMPLATE_SPEC.md. What Shrimpl relies on:
     site is google.com or one of its subdomains, the WebView pass went to accounts.google.com, or the
     rendered page shows Google's refusal (`disallowed_useragent`, `Couldn't sign you in`, `This
     browser or app may not be secure`).
-- R9.3 Rendered pass (SHOULD), in a hidden WebView with desktop (light and dark) and phone viewports:
+- R9.3 Rendered pass (SHOULD), in a hidden WebView with desktop (light and dark, as a web app's Desktop layout presents itself, docs/TEMPLATE_SPEC.md T6.1) and phone viewports:
   CSS custom properties named brand, primary or accent (ranked in `:core`), visible button colors,
   and use of getUserMedia, Notification, Push, WebRTC and geolocation (suggesting microphone,
   camera, notifications and location). At most 20 s in total; on timeout the static result stands.

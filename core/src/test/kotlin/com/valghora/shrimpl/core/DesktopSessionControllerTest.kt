@@ -429,16 +429,12 @@ class DesktopSessionControllerTest {
         )
     }
 
+    /** T6.1: as Chrome on Android has it, where a tablet's lacks "Mobile". */
     @Test
-    fun mobileUserAgentDropsWebViewMarkers() {
-        val mobile = controller().buildUserAgent(webViewUa, UaMode.MOBILE, "")
-        assertEquals(
-            "Mozilla/5.0 (Linux; Android 17; Pixel 10 Build/AP4A) AppleWebKit/537.36 " +
-                "(KHTML, like Gecko) Chrome/141.0.7390.54 Mobile Safari/537.36",
-            mobile,
-        )
-        assertFalse(mobile.contains("; wv"))
-        assertFalse(mobile.contains("Version/"))
+    fun mobileUserAgentIsChromesOwn() {
+        val chrome = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0"
+        assertEquals("$chrome Mobile Safari/537.36", controller().buildUserAgent(webViewUa, UaMode.MOBILE, ""))
+        assertEquals("$chrome Safari/537.36", controller().buildUserAgent(webViewUa.replace(" Mobile", ""), UaMode.MOBILE, ""))
     }
 
     @Test
