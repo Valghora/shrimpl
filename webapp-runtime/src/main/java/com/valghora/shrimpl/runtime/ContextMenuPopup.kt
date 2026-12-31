@@ -227,6 +227,12 @@ object ContextMenuPopup {
             }
         }
 
+        /** A submenu without a width ends between the menu's corners. Else the menu's own would be gone, or back, in one step (`JoinedMenuTest`). */
+        private fun Extent.keepCorners() {
+            sideTop = sideTop.coerceAtLeast(main.top + corner)
+            sideBottom = sideBottom.coerceAtMost(main.bottom - corner)
+        }
+
         private fun come(card: Card) {
             card.presence = 0f
             addView(card)
@@ -261,6 +267,8 @@ object ContextMenuPopup {
                 to.sideTop = side.top.toFloat()
                 to.sideBottom = side.bottom.toFloat()
                 to.after = side.left >= main.right
+            } else {
+                to.keepCorners()
             }
             if (!changes) return show(animator?.animatedFraction ?: 1f)
             changes = false
@@ -272,6 +280,7 @@ object ContextMenuPopup {
                 from.sideWidth = 0f
                 from.sideTop = to.sideTop
                 from.sideBottom = to.sideBottom
+                from.keepCorners()
             }
             cards().forEach { it.presenceFrom = it.presence }
             if (!ValueAnimator.areAnimatorsEnabled() || from.main.isEmpty) return settle()
@@ -447,9 +456,10 @@ object ContextMenuPopup {
          * where the edges are close.
          */
         private fun Path.step(x: Float, from: Float, to: Float, on: Float, first: Float, last: Float) {
-            val room = abs(to - from) / 2
-            val before = minOf(first, room)
-            val after = minOf(last, room)
+            // The smaller one leaves the other its room.
+            val room = abs(to - from)
+            val before = minOf(first, maxOf(room / 2, room - last))
+            val after = minOf(last, maxOf(room / 2, room - first))
             val down = sign(to - from)
             lineTo(x - on * before, from)
             turn(x, from, x, from + down * before)

@@ -16,6 +16,7 @@ import com.valghora.shrimpl.runtime.OptionRows
 import com.valghora.shrimpl.runtime.R
 import java.time.Duration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -23,6 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
 
 /** docs/TEMPLATE_SPEC.md T5.5: a submenu beside its menu is a part of it, with nothing to see where they meet. */
 @RunWith(RobolectricTestRunner::class)
@@ -62,6 +64,36 @@ class JoinedMenuTest {
         val corner = if (longer) meet - (if (out == 1) 1 else 0) else beside
         assertEquals("no round corner under the shorter one", fill, drawn.getPixel(corner, under + 1))
         assertEquals("more than a corner under the shorter one", Color.TRANSPARENT, drawn.getPixel(corner + 12 * into, under + 11))
+        activity.finish()
+    }
+
+    /** One that ends under its menu took the menu's round corner with it, which came back at once in the last frame. */
+    @Test
+    fun theMenusCornerComesBackAsASubmenuCloses() {
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        val activity = Robolectric.buildActivity(AppCompatActivity::class.java).apply { get().setTheme(R.style.SiteTheme) }.setup().get()
+        ContextMenuPopup.show(activity.window.decorView, 40f, 60f, listOf(item("One"), ContextMenuPopup.Submenu(null, "Tools", listOf("Print", "Reload", "Find", "Save").map(::item))))
+        fun wait(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+        wait(1_000)
+        val board = WindowInspector.getGlobalWindowViews().last() as ViewGroup
+        fun hover(name: String) = generateSequence(find(board, name)) { it.parent as? View }.first { it.hasOnClickListeners() }
+            .dispatchGenericMotionEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_HOVER_ENTER, 5f, 5f, 0).apply { source = InputDevice.SOURCE_MOUSE })
+        hover("Tools")
+        wait(1_000)
+        val menu = card(find(board, "One"))
+        val (right, bottom) = menu[0] + menu[2] to menu[1] + menu[3]
+        // What is drawn around the menu's corner, frame by frame.
+        fun corner(): List<Boolean> {
+            val drawn = Bitmap.createBitmap(board.width, board.height, Bitmap.Config.ARGB_8888)
+            board.draw(Canvas(drawn))
+            return (bottom - 20 until bottom + 40).flatMap { y -> (right - 20 until right + 4).map { x -> Color.alpha(drawn.getPixel(x, y)) > 127 } }
+        }
+        hover("One")
+        val frames = List(30) { wait(16).let { corner() } }
+        val jumps = frames.zipWithNext { one, next -> one.indices.count { one[it] != next[it] } }
+        assertTrue("it never closed", jumps.any { it > 0 })
+        assertTrue("the last step is a jump: $jumps", jumps.last { it > 0 } < 40)
         activity.finish()
     }
 
