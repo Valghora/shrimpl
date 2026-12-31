@@ -26,6 +26,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowChoreographer
 
 /** docs/TEMPLATE_SPEC.md T5.5: submenus with the keyboard and the pointer, and a window that changes size under a menu. */
 @RunWith(RobolectricTestRunner::class)
@@ -127,6 +128,34 @@ class MenuKeysTest {
         focusOn("Reload")
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         assertEquals("Tools", focused)
+    }
+
+    @Test
+    @Config(qualifiers = "w200dp-h500dp-mdpi")
+    fun theArrowOverASubmenuGoesBackToItsMenu() {
+        show()
+        checkNotNull(row("Tools")).performClick()
+        idle()
+        checkNotNull(row("${activity.getString(R.string.site_menu_back)}, Tools")).performClick()
+        idle()
+        assertTrue(row("One") != null)
+        assertEquals(null, row("Print"))
+    }
+
+    /** One that closes still shows for a moment, and nothing in it can be reached. */
+    @Test
+    fun aSubmenuOpenedAgainWhileItClosesIsThereOnce() {
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        show()
+        focusOn("Tools")
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        board.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(60))
+        assertFalse("the one that closes takes the focus", checkNotNull(row("Print")).requestFocus())
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals("Back", focused)
+        assertEquals(1, board.descendants.count { it.isClickable && it.isFocusable && name(it) == "Print" })
     }
 
     @Test

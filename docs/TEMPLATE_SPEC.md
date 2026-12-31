@@ -231,6 +231,9 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
     arrow with its name. A mouse or touchpad opens it beside the menu by resting on it, on the side with room, and moving to
     another item closes it. There the menu grows by the submenu: one shape with one shadow, its first item beside its own, and rounded where the two meet; without room on either side it opens as with a finger. On a keyboard Right or Enter opens it and moves the focus into it, and Left or Esc closes it alone, with the
     focus back on its item. Left moves between the buttons of a widget first.
+  - Opening and closing one moves for 0.2 s: beside the menu the shape grows out of it and shrinks back into it, or changes to the next submenu's, and the
+    items slide with its edge; in the menu's place the submenu comes from the end and the menu goes to the start, and back the other way, as the shape takes
+    the new size. What closes takes no presses or focus meanwhile. With the system's animations off it happens at once.
   - The menu key and Shift+F10 open it for the link or image in focus, or the menu for empty. Arrow keys move, Enter selects, Esc or Back closes; accessibility services hear a pane
     titled "Context menu".
 - T5.6 Back goes back in the page history while it can (`OnBackPressedCallback` kept in sync in

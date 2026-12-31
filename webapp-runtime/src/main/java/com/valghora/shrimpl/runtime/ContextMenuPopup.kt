@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.runtime
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -9,6 +10,7 @@ import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
+import android.graphics.RectF
 import android.text.TextUtils
 import android.view.FocusFinder
 import android.view.Gravity
@@ -18,12 +20,14 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import android.view.animation.AnimationUtils
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import androidx.core.animation.doOnEnd
 import androidx.core.view.doOnLayout
 import kotlin.math.abs
 import kotlin.math.sign
@@ -111,7 +115,8 @@ object ContextMenuPopup {
         @AttrRes container: Int,
         private val dismiss: () -> Unit,
     ) : ViewGroup(context) {
-        private val main = Card(title)
+        /** The menu, or the submenu in its place. */
+        private var main = Card(title, isBeside = false)
 
         /** The submenu open beside the menu, and its row there. */
         private var beside: Pair<Card, MenuLine>? = null
@@ -130,6 +135,18 @@ object ContextMenuPopup {
         // Where this window and a submenu's row are, for each layout.
         private val origin = IntArray(2)
         private val rowPlace = Rect()
+
+        /** The size of what is drawn: the places of the menus themselves, but for while one opens or closes. */
+        private val now = Extent()
+        private val from = Extent()
+        private val to = Extent()
+        private var animator: ValueAnimator? = null
+
+        /** Whether a menu opened or closed since the last layout. */
+        private var changes = false
+
+        /** The menus that are going, until they are gone. */
+        private val leaving = mutableListOf<Card>()
 
         private val shape = Path()
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(context, container) }
@@ -151,12 +168,12 @@ object ContextMenuPopup {
         private fun open(row: MenuLine, submenu: ContextMenuPopup.Submenu, hovered: Boolean) {
             if (beside?.second === row) return
             closeBeside()
-            val card = Card(submenu.name).apply { fill(submenu.lines) }
+            val card = Card(submenu.name, isBeside = true).apply { fill(submenu.lines) }
             card.fit(width, height)
             if (maxOf(width - main.right, main.left) >= card.measuredWidth && (hovered || opensBeside)) {
                 beside = card to row
                 row.isActivated = true
-                addView(card)
+                come(card)
             } else if (!hovered) {
                 enter(submenu)
             }
@@ -167,13 +184,13 @@ object ContextMenuPopup {
             val focused = card.hasFocus()
             beside = null
             row.isActivated = false
-            removeView(card)
             if (focused) row.requestFocus()
+            go(card)
         }
 
         private fun enter(submenu: ContextMenuPopup.Submenu) {
             inPlace = submenu
-            main.fill(submenu.lines, submenu)
+            replaceMain(Card(submenu.name, isBeside = false).apply { fill(submenu.lines, submenu) }, deeper = true)
             main.focusFirst()
             findOnBackInvokedDispatcher()?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, back)
         }
@@ -183,8 +200,122 @@ object ContextMenuPopup {
             val submenu = inPlace ?: return
             inPlace = null
             findOnBackInvokedDispatcher()?.unregisterOnBackInvokedCallback(back)
-            main.fill(lines)
+            replaceMain(Card(title, isBeside = false).apply { fill(lines) }, deeper = false)
             main.focus(lines.indexOf(submenu))
+        }
+
+        // ----- Motion -----
+
+        /** What is drawn of the menu, and of the part of it beside it that a submenu is. */
+        private class Extent {
+            val main = RectF()
+            var sideTop = 0f
+            var sideBottom = 0f
+            var sideWidth = 0f
+
+            /** Whether the submenu is on the menu's right. */
+            var after = true
+
+            fun set(other: Extent) = between(other, other, 0f)
+
+            fun between(one: Extent, other: Extent, done: Float) {
+                main.set(lerp(one.main.left, other.main.left, done), lerp(one.main.top, other.main.top, done), lerp(one.main.right, other.main.right, done), lerp(one.main.bottom, other.main.bottom, done))
+                sideTop = lerp(one.sideTop, other.sideTop, done)
+                sideBottom = lerp(one.sideBottom, other.sideBottom, done)
+                sideWidth = lerp(one.sideWidth, other.sideWidth, done)
+                after = other.after
+            }
+        }
+
+        private fun come(card: Card) {
+            card.presence = 0f
+            addView(card)
+            changes = true
+        }
+
+        /** Nothing in [card] can be selected, reached or heard from here on. */
+        private fun go(card: Card) {
+            card.retire()
+            leaving += card
+            changes = true
+            requestLayout()
+        }
+
+        /** [card] comes from the end where it is [deeper], and the menu goes to the start; else the other way round. */
+        private fun replaceMain(card: Card, deeper: Boolean) {
+            val way = if (deeper == (layoutDirection == LAYOUT_DIRECTION_LTR)) 1 else -1
+            card.shiftFrom = way * SHIFT
+            main.shiftTo = -way * SHIFT
+            val old = main
+            main = card
+            come(card)
+            go(old)
+        }
+
+        /** Goes from what is drawn to where the menus are now, if one opened or closed; else follows them. */
+        private fun move() {
+            to.main.set(main.left.toFloat(), main.top.toFloat(), main.right.toFloat(), main.bottom.toFloat())
+            val side = beside?.first
+            to.sideWidth = side?.width?.toFloat() ?: 0f
+            if (side != null) {
+                to.sideTop = side.top.toFloat()
+                to.sideBottom = side.bottom.toFloat()
+                to.after = side.left >= main.right
+            }
+            if (!changes) return show(animator?.animatedFraction ?: 1f)
+            changes = false
+            animator?.removeAllListeners()
+            animator?.cancel()
+            animator = null
+            from.set(now)
+            if (side != null && (from.sideWidth == 0f || from.after != to.after)) {
+                from.sideWidth = 0f
+                from.sideTop = to.sideTop
+                from.sideBottom = to.sideBottom
+            }
+            cards().forEach { it.presenceFrom = it.presence }
+            if (!ValueAnimator.areAnimatorsEnabled() || from.main.isEmpty) return settle()
+            show(0f)
+            animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = CHANGE_MS
+                interpolator = AnimationUtils.loadInterpolator(context, android.R.interpolator.fast_out_slow_in)
+                addUpdateListener { show(it.animatedFraction) }
+                doOnEnd { settle() }
+                start()
+            }
+        }
+
+        private fun settle() {
+            animator = null
+            show(1f)
+            // Not in a layout, which may be what ended it.
+            val gone = leaving.toList()
+            leaving.clear()
+            if (gone.isNotEmpty()) post { gone.forEach(::removeView) }
+        }
+
+        private fun cards() = children.filterIsInstance<Card>()
+
+        private fun show(done: Float) {
+            now.between(from, to, done)
+            if (done == 1f) now.set(to)
+            cards().forEach { it.show(done) }
+            shape.rewind()
+            shape.outline()
+            invalidateOutline()
+            invalidate()
+        }
+
+        /** Each menu shows only in its own part of the [shape], which can be smaller than it is. */
+        override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+            val saved = canvas.save()
+            if ((child as Card).isBeside) {
+                val meet = if (now.after) now.main.right else now.main.left
+                canvas.clipRect(if (now.after) meet else meet - now.sideWidth, now.sideTop, if (now.after) meet + now.sideWidth else meet, now.sideBottom)
+            } else {
+                canvas.clipRect(now.main)
+            }
+            return super.drawChild(canvas, child, drawingTime).also { canvas.restoreToCount(saved) }
         }
 
         private fun onHover(row: MenuLine?, inMain: Boolean) {
@@ -270,10 +401,9 @@ object ContextMenuPopup {
             // The point itself can be outside, beside a bar or in a window that got smaller.
             main.placeAt(left.coerceIn(0, width - main.measuredWidth), top.coerceIn(0, height - main.measuredHeight))
             beside?.let { (card, row) -> place(card, row) }
-            shape.rewind()
-            shape.outline(beside?.first)
-            invalidateOutline()
-            invalidate()
+            // Where they were, as they go.
+            leaving.forEach { it.layout(it.left, it.top, it.right, it.bottom) }
+            move()
         }
 
         private fun place(card: Card, row: MenuLine) {
@@ -288,40 +418,43 @@ object ContextMenuPopup {
 
         override fun onDraw(canvas: Canvas) = canvas.drawPath(shape, fill)
 
-        /** The outline of the menu, with the submenu in [side] as a part of it that sticks out where they meet. */
-        private fun Path.outline(side: Card?) {
-            val top = main.top.toFloat()
-            val bottom = main.bottom.toFloat()
-            if (side == null) return addRoundRect(main.left.toFloat(), top, main.right.toFloat(), bottom, corner, corner, Path.Direction.CW)
-            val after = side.left >= main.right
+        /** The outline of the menu, with any submenu beside it as a part of it that sticks out where they meet. */
+        private fun Path.outline() {
+            val menu = now.main
+            if (now.sideWidth <= 0f) return addRoundRect(menu, corner, corner, Path.Direction.CW)
             // From the menu to the submenu, on whichever side that is.
-            val on = if (after) 1f else -1f
-            val start = (if (after) main.left else main.right).toFloat()
-            val meet = (if (after) main.right else main.left).toFloat()
-            val end = (if (after) side.right else side.left).toFloat()
-            val sideTop = side.top.toFloat()
-            val sideBottom = side.bottom.toFloat()
-            moveTo(start, top + corner)
-            turn(start, top, start + on * corner, top)
-            step(meet, top, sideTop, on)
-            lineTo(end - on * corner, sideTop)
-            turn(end, sideTop, end, sideTop + corner)
-            lineTo(end, sideBottom - corner)
-            turn(end, sideBottom, end - on * corner, sideBottom)
-            step(meet, sideBottom, bottom, -on)
-            lineTo(start + on * corner, bottom)
-            turn(start, bottom, start, bottom - corner)
+            val on = if (now.after) 1f else -1f
+            val start = if (now.after) menu.left else menu.right
+            val meet = if (now.after) menu.right else menu.left
+            val end = meet + on * now.sideWidth
+            // While it is narrow there is no room for whole corners.
+            val round = minOf(corner, now.sideWidth / 2)
+            moveTo(start, menu.top + corner)
+            turn(start, menu.top, start + on * corner, menu.top)
+            step(meet, menu.top, now.sideTop, on, corner, round)
+            lineTo(end - on * round, now.sideTop)
+            turn(end, now.sideTop, end, now.sideTop + round)
+            lineTo(end, now.sideBottom - round)
+            turn(end, now.sideBottom, end - on * round, now.sideBottom)
+            step(meet, now.sideBottom, menu.bottom, -on, round, corner)
+            lineTo(start + on * corner, menu.bottom)
+            turn(start, menu.bottom, start, menu.bottom - corner)
             close()
         }
 
-        /** Goes from an edge at the height [from] to one at [to], at [x], with a corner out and one in; both are smaller where the edges are close. */
-        private fun Path.step(x: Float, from: Float, to: Float, on: Float) {
-            val size = minOf(corner, abs(to - from) / 2)
+        /**
+         * Goes from an edge at the height [from] to one at [to], at [x], with a corner of [first] and then one of [last], one out and one in; both are smaller
+         * where the edges are close.
+         */
+        private fun Path.step(x: Float, from: Float, to: Float, on: Float, first: Float, last: Float) {
+            val room = abs(to - from) / 2
+            val before = minOf(first, room)
+            val after = minOf(last, room)
             val down = sign(to - from)
-            lineTo(x - on * size, from)
-            turn(x, from, x, from + down * size)
-            lineTo(x, to - down * size)
-            turn(x, to, x + on * size, to)
+            lineTo(x - on * before, from)
+            turn(x, from, x, from + down * before)
+            lineTo(x, to - down * after)
+            turn(x, to, x + on * after, to)
         }
 
         /** A quarter of a circle to [x], [y] around the corner at [cornerX], [cornerY], which is as far from here as from there. */
@@ -329,13 +462,24 @@ object ContextMenuPopup {
 
         override fun onDetachedFromWindow() {
             hover?.let(::removeCallbacks)
+            animator?.removeAllListeners()
+            animator?.cancel()
             super.onDetachedFromWindow()
         }
 
         // ----- A menu -----
 
-        /** One menu, as wide as its longest line and scrolling where the window is too short for it. */
-        private inner class Card(name: String) : ScrollView(context) {
+        /** One menu, as wide as its longest line and scrolling where the window is too short for it; a submenu beside the menu ([isBeside]) or what is in its place. */
+        private inner class Card(name: String, val isBeside: Boolean) : ScrollView(context) {
+            /** How much of it shows, from 0 to 1. */
+            var presence = 1f
+            var presenceFrom = 1f
+
+            /** Where it comes from and goes to, in its widths. */
+            var shiftFrom = 0f
+            var shiftTo = 0f
+            private var leaves = false
+
             private val list = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 minimumWidth = dp(context, MIN_WIDTH_DP)
@@ -356,17 +500,34 @@ object ContextMenuPopup {
                 addView(list)
             }
 
+            fun retire() {
+                leaves = true
+                descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            }
+
+            /** Moves with the edge of what is drawn, or by its shift, [done] from 0 to 1 of the way. */
+            fun show(done: Float) {
+                presence = lerp(presenceFrom, if (leaves) 0f else 1f, done)
+                // One is nearly gone before the other shows, so their texts don't mix. Accessibility services skip what is fully transparent.
+                alpha = ((presence - MIX) / (1 - MIX)).coerceIn(LEAST_ALPHA, 1f)
+                list.translationX = if (isBeside) (now.sideWidth - width).coerceAtMost(0f) * (if (now.after) 1 else -1)
+                else width * (if (leaves) shiftTo else shiftFrom) * (1 - presence)
+            }
+
+            /** Nothing is selected in one that goes, nor does a press on it go on to what is under it. */
+            override fun dispatchTouchEvent(event: MotionEvent) = leaves || super.dispatchTouchEvent(event)
+
+            override fun dispatchHoverEvent(event: MotionEvent) = !leaves && super.dispatchHoverEvent(event)
+
             /** Shows [lines], under the way back from [submenu] where they are what it holds. */
             fun fill(lines: List<ContextMenuPopup.Line>, submenu: ContextMenuPopup.Submenu? = null) {
-                accessibilityPaneTitle = submenu?.name ?: if (this === main) title else accessibilityPaneTitle
-                list.removeAllViews()
                 if (submenu != null) {
                     val name = submenu.name
                     list.addView(MenuLine(R.drawable.site_ic_back, name) { leave() }.apply { contentDescription = "${context.getString(R.string.site_menu_back)}, $name" })
                     list.addView(separator())
                 }
                 lines.forEach { list.addView(line(it)) }
-                scrollTo(0, 0)
             }
 
             private fun line(line: ContextMenuPopup.Line): View = when (line) {
@@ -521,6 +682,8 @@ object ContextMenuPopup {
         }
 
         private companion object {
+            fun lerp(from: Float, to: Float, done: Float) = from + (to - from) * done
+
             const val CORNER_DP = 16
 
             /** The weight that makes a conic a quarter of a circle: half of the root of 2. */
@@ -556,6 +719,14 @@ object ContextMenuPopup {
             const val OFF_ICON = 97
 
             const val HOVER_MS = 150L
+
+            /** What grows and shrinks in web apps takes this long (`Unfolding`). */
+            const val CHANGE_MS = 200L
+
+            /** A quarter of its width, as a page that is left. */
+            const val SHIFT = 0.25f
+            const val MIX = 0.3f
+            const val LEAST_ALPHA = 0.01f
         }
     }
 }
