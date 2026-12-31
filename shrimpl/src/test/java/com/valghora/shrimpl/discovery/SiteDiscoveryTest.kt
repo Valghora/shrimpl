@@ -32,7 +32,7 @@ class SiteDiscoveryTest {
     fun desktopUserAgentKeepsTheChromeVersion() {
         val webView = "Mozilla/5.0 (Linux; Android 17; Pixel 9; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/145.0.7632.218 Mobile Safari/537.36"
         assertEquals(
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.7632.218 Safari/537.36",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
             RenderedPass.desktopUserAgent(webView),
         )
         assertEquals(true, RenderedPass.desktopUserAgent("Unknown/1.0").contains("Chrome/140.0.0.0"))

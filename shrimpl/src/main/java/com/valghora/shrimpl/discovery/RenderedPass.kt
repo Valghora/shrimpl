@@ -202,12 +202,12 @@ class RenderedPass(private val context: Context, private val localNetwork: Boole
         private const val SETTLE_MS = 2_500L
         private const val EVALUATE_TIMEOUT_MS = 3_000L
         private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
-        private val CHROME_VERSION = Regex("Chrome/(\\d[\\d.]*)")
+        private val CHROME_MAJOR = Regex("Chrome/(\\d+)")
 
-        /** A desktop Linux Chrome user agent with the WebView's own Chrome version (as the template uses). */
+        /** A reduced desktop Windows Chrome user agent with the WebView's major Chrome version (as the template uses). */
         fun desktopUserAgent(defaultUserAgent: String): String {
-            val version = CHROME_VERSION.find(defaultUserAgent)?.groupValues?.get(1) ?: "140.0.0.0"
-            return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$version Safari/537.36"
+            val major = CHROME_MAJOR.find(defaultUserAgent)?.groupValues?.get(1) ?: "140"
+            return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$major.0.0.0 Safari/537.36"
         }
     }
 }

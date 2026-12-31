@@ -732,11 +732,22 @@ abstract class SiteActivity : AppCompatActivity() {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
                 val current = WebSettingsCompat.getUserAgentMetadata(settings)
                 if (webView !in uaMetadataChanged) originalUaMetadata = originalUaMetadata ?: current
+                val brands = desktopBrands(current.brandVersionList)
                 val desktop = UserAgentMetadata.Builder(current)
-                    .setPlatform("Linux")
-                    .setPlatformVersion("")
+                    .apply { if (brands.isNotEmpty()) setBrandVersionList(brands) }
+                    .setPlatform("Windows")
+                    .setPlatformVersion("10.0.0")
+                    .setArchitecture("x86")
+                    .setBitness(64)
                     .setMobile(false)
                     .setModel("")
+                    .setWow64(false)
+                    .apply {
+                        // Invariant: one nested isFeatureSupported check per androidx.webkit call (T1.3).
+                        if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA_FORM_FACTORS)) {
+                            setFormFactors(listOf(UserAgentMetadata.FORM_FACTOR_DESKTOP))
+                        }
+                    }
                     .build()
                 WebSettingsCompat.setUserAgentMetadata(settings, desktop)
                 uaMetadataChanged += webView
@@ -2373,6 +2384,19 @@ abstract class SiteActivity : AppCompatActivity() {
 
         /** How long another menu has to open before the app shows its own (T5.5); longer than the page takes to answer. */
         const val PRESS_MENU_WAIT_MS = 600L
+
+        /** Replaces the WebView brand with Chrome so Client Hints match the desktop user agent (T6.1). */
+        private fun desktopBrands(brands: List<UserAgentMetadata.BrandVersion>): List<UserAgentMetadata.BrandVersion> =
+            brands.map { entry ->
+                if (entry.brand == WEBVIEW_BRAND) {
+                    UserAgentMetadata.BrandVersion.Builder(entry).setBrand(CHROME_BRAND).build()
+                } else {
+                    entry
+                }
+            }
+
+        const val WEBVIEW_BRAND = "Android WebView"
+        const val CHROME_BRAND = "Google Chrome"
 
         const val WAKE_SCRIPT =
             "window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'));"
