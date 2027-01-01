@@ -56,6 +56,9 @@ class StandardBuildTest {
 
     private val app get() = TestApps.app
 
+    /** Waits for [text]: a plugin's page shows nothing before it has read its settings, on another thread. */
+    private fun await(text: Int) = compose.waitUntil(10_000) { compose.onAllNodesWithText(string(text)).fetchSemanticsNodes().isNotEmpty() }
+
     @Test
     fun offersEveryInstallMethodAndUpdatesItself() {
         assertEquals(InstallMethod.entries, app.container.installMethods.methods)
@@ -115,11 +118,11 @@ class StandardBuildTest {
             owner = LocalViewModelStoreOwner.current
             MaterialTheme { SettingsScreen(onBack = null, onClose = {}, onBackup = {}, plugin = "apk-builder", request = "1") }
         }
-        compose.onNodeWithText(string(R.string.plugin_included_about)).assertExists()
+        await(R.string.plugin_included_about)
         restoration.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText(string(R.string.plugin_included_about)).assertExists()
+        await(R.string.plugin_included_about)
         ViewModelProvider(owner!!)["plugin-apk-builder", PluginPageViewModel::class.java].noPicker("import")
-        compose.waitUntil(5_000) { compose.onAllNodesWithText(string(R.string.no_file_picker)).fetchSemanticsNodes().isNotEmpty() }
+        await(R.string.no_file_picker)
     }
 
     /** R17.11: the APK Builder that is an app of its own is never called here, and an app of its is the included one's. */
