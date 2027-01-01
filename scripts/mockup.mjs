@@ -38,7 +38,7 @@ const dp = (file, name) => Number(value(UI + file, new RegExp(`val ${name}\\b[^=
 
 /** The classes of the parts, which only the parts write: they add [OWN] to each. */
 const OWN = 'part';
-const BY_HAND = /class="(button|item|group|title|switch|choice|field|dialogfield|step|card|dialog|tile|tonal|view|iconbutton|sheet|menu|widget|screen)\b/g;
+const BY_HAND = /class="(button|item|group|title|switch|choice|field|dialogfield|step|card|dialog|tile|tonal|view|iconbutton|sheet|menu|widget|screen|apptile|pane)\b/g;
 /** Stops a mockup that draws a part by hand, or a field as an input: it would miss what the standard says of that part. */
 function noneByHand(given) {
   const found = JSON.stringify(given)?.replaceAll('\\"', '"').match(new RegExp(`${BY_HAND.source}|<(input|textarea|button|select)\\b`));
@@ -136,8 +136,8 @@ export function parts({light = false} = {}) {
   /** One of the options of which the user picks one, as OptionCard lays it out. */
   const optionCard = (name, detail, symbol, selected) =>
     `<div class="item option${selected ? ' chosen' : ''}">${icon(symbol)}<div class="grow"><b>${escape(name)}</b><p>${escape(detail)}</p></div>${selected ? icon('Check') : '<span style="width:24px"></span>'}</div>`;
-  /** A page's text field with [value] in it and its round button. */
-  const field = (label, value, symbol) => `<div class="field"><div class="grow"><small>${escape(label)}</small>${escape(value)}</div><div class="round">${icon(symbol)}</div></div>`;
+  /** A page's text field with [value] in it and its round button. Empty, it has the label alone, and its button can't be used. */
+  const field = (label, value, symbol) => `<div class="field${value ? '' : ' empty'}"><div class="grow">${value ? `<small>${escape(label)}</small>${escape(value)}` : escape(label)}</div><div class="round">${icon(symbol)}</div></div>`;
   /**
    * The text field of a dialog, as AppTextField inDialog and the web apps' dialogField: its label is the title's words. Empty it has the label alone;
    * [typing] gives it the edge.
@@ -181,6 +181,33 @@ export function parts({light = false} = {}) {
       + `<div class="bar" style="height:${status + barHeight}px;padding-top:${status}px;${atTop ? `font-size:32px;line-height:40px;background:${color}` : ''}">${icon('ArrowBack')}<span class="grow">${escape(title)}</span>${icons.map((i) => icon(i)).join('')}</div>${said || floating ? `<div class="bottom">${floating}${said}</div>` : ''}${asked}</div>`;
   };
 
+  const HOME = 'home/HomeScreen.kt';
+  const NAVIGATION = 'ShrimplNavigation.kt';
+  const tileIcon = dp(HOME, 'TILE_ICON_SIZE');
+  /** An app as a tile of My Apps, as AppTile: its [name] and [image], the picture of its icon. */
+  const appTile = (name, image, {selected = false} = {}) =>
+    `<div class="apptile" style="background:${role(selected ? 'surfaceContainerHighest' : 'surfaceContainer')}"><img src="${image}" alt="">${escape(name)}</div>`;
+  /**
+   * A window with two panes, as PaneCard: My Apps with [tiles], and the page [title] with [body] and [floating] buttons in the page's column. New app
+   * isn't there beside the page that it opens ([creates]). [top] is what the status or title bar takes, [bottom] what the navigation bar does.
+   */
+  const twoPanes = (tiles, title, body, {icons = [], floating = '', creates = false, width = 1280, height = 800, top = 24, bottom = 0} = {}) => {
+    const margin = dp('common/PaneCard.kt', 'PANE_MARGIN');
+    const over = top + dp('common/PaneCard.kt', 'PANE_TOP_MARGIN');
+    const list = dp(NAVIGATION, width < 1600 ? 'LIST_PANE_WIDTH' : 'WIDE_LIST_PANE_WIDTH') - margin;
+    const inset = dp(HOME, 'TILE_INSET');
+    const gap = dp(HOME, 'GRID_GAP');
+    const across = Math.floor((list - 2 * inset + gap) / (dp(HOME, 'WIDE_MIN_TILE_WIDTH') + gap));
+    const page = width - 2 * margin - list - dp(NAVIGATION, 'PANE_GAP');
+    const side = Math.max(24, (page - dp('common/FormColumn.kt', 'MAX_COLUMN')) / 2);
+    const bar = (name, edge, symbols) => `<div class="panebar" style="padding:0 ${edge}px"><span class="grow">${escape(name)}</span>${symbols.map((i) => icon(i)).join('')}</div>`;
+    const pane = (edge, wide, inside) => `<div class="pane" style="${edge}:${margin}px;top:${over}px;bottom:${bottom + margin}px;width:${wide}px">${inside}</div>`;
+    return `<div class="screen two" style="width:${width}px;height:${height}px">`
+      + pane('left', list, `${bar(text('home_title'), 16, ['ic_view_list', 'Settings'])}<div class="apps" style="grid-template-columns:repeat(${across},1fr);gap:${dp(HOME, 'TILE_GAP')}px ${gap}px;padding:${dp(HOME, 'LIST_TOP')}px ${inset}px">${tiles.join('')}</div>${creates ? '' : `<div class="bottom">${button('main', text('action_new_web_app'), {symbol: 'Add'})}</div>`}`)
+      + pane('right', page, `${bar(title, side + 4, icons)}<div style="padding:0 ${side}px">${body.join('')}</div><div class="bottom" style="left:${side}px;right:${side}px">${floating}</div>`)
+      + '</div>';
+  };
+
   // What an installed app draws with Views (docs/TEMPLATE_SPEC.md T5.8): sizes by the name of their constant.
   const RUNTIME = 'webapp-runtime/src/main/java/com/valghora/shrimpl/runtime/';
   const viewDp = (file, name) => Number(value(`${RUNTIME}${file}.kt`, new RegExp(`const val ${name} = ([\\d.]+)`)));
@@ -216,6 +243,8 @@ export function parts({light = false} = {}) {
 
   const css = `*{box-sizing:border-box;margin:0}svg{display:block;flex:none;fill:currentColor}
 .screen{position:relative;overflow:hidden;background:${role('surface')};color:${role('onSurface')};border-radius:12px;font:400 14px/20px Roboto,sans-serif}
+.two{background:${role('surfaceContainer')}}.pane{position:absolute;overflow:hidden;background:${role('surface')};border-radius:${corner('Pane')}}.panebar{height:${barHeight}px;display:flex;align-items:center;gap:24px;font-size:32px;line-height:40px}.apps{display:grid}
+.apptile{padding:16px 8px;border-radius:${corner('ItemRadius')};display:flex;flex-direction:column;align-items:center;gap:8px;white-space:nowrap}.apptile img{width:${tileIcon}px;height:${tileIcon}px}
 .grow{flex:1;min-width:0}.button{display:flex;align-items:center;justify-content:center;gap:8px;flex:none;font-size:14px;line-height:20px;font-weight:500;white-space:nowrap}
 .page{position:absolute;left:16px;right:16px}.fade{position:absolute;left:0;right:0;bottom:0}
 .bar{position:absolute;inset:0 0 auto;padding:0 24px 0 16px;background:${role('surfaceContainer')};display:flex;align-items:center;gap:20px;font-size:22px;line-height:28px}
@@ -223,9 +252,10 @@ export function parts({light = false} = {}) {
 .group{display:grid;gap:${dp(settings, 'ITEM_GAP')}px}.item{min-height:72px;padding:14px 20px;display:flex;align-items:center;gap:${dp(settings, 'TEXT_GAP')}px;background:${role('surfaceContainer')};border-radius:${corner('ItemInnerRadius')}}
 .item:first-child{border-top-left-radius:${corner('ItemRadius')};border-top-right-radius:${corner('ItemRadius')}}.item:last-child{border-bottom-left-radius:${corner('ItemRadius')};border-bottom-right-radius:${corner('ItemRadius')}}
 .off>*{opacity:${value(UI + settings, /DISABLED_ALPHA = ([\d.]+)f/)}}.item b{display:block;font-size:16px;line-height:24px;font-weight:500}.item p{margin-top:2px;color:${role('onSurfaceVariant')}}
-.option{border-radius:${corner('ItemRadius')}!important;gap:16px}.option svg{color:${role('primary')}}.option+.option{margin-top:${dp(settings, 'OPTION_GAP')}px}
+.item>svg:first-child{color:${role('primary')}}.option{border-radius:${corner('ItemRadius')}!important;gap:16px}.option svg{color:${role('primary')}}.option+.option{margin-top:${dp(settings, 'OPTION_GAP')}px}
 .chosen{background:${role('primaryContainer')}}.chosen,.chosen p,.chosen svg{color:${role('onPrimaryContainer')}!important}.chosen b{font-weight:700}
 .field{display:flex;gap:8px;font-size:16px;line-height:24px}.field .grow{height:${dp('common/AppTextField.kt', 'FIELD_HEIGHT')}px;padding:8px 16px;border-radius:999px;background:${role('surfaceContainer')}}.field small{display:block;font-size:12px;line-height:16px;color:${role('onSurfaceVariant')}}.dialogfield{height:${dp('common/AppTextField.kt', 'FIELD_HEIGHT')}px;margin-bottom:24px;padding:8px 16px;border-radius:${corner('Search')};background:${role('surfaceContainerHighest')};display:flex;flex-direction:column;justify-content:center;font-size:16px;line-height:24px}.dialogfield small{font-size:12px;line-height:16px}.dialogfield small,.resting{color:${role('onSurfaceVariant')}}.typing{box-shadow:inset 0 0 0 ${viewDp('DialogField', 'EDGE_DP')}px ${role('primary')}}.typing small{color:${role('primary')}}.typing span::after{content:'';display:inline-block;width:2px;height:20px;margin-left:1px;vertical-align:-4px;background:${role('primary')}}
+.empty .grow{display:flex;align-items:center;color:${role('onSurfaceVariant')}}.field.empty .round{background:${role('onSurface')}1a;color:${role('onSurface')}61}
 .round{width:${dp('common/AppTextField.kt', 'FIELD_HEIGHT')}px;border-radius:50%;display:grid;place-items:center;background:${tonal.back};color:${tonal.front}}
 .step{display:flex;align-items:center;gap:${dp('common/StepLine.kt', 'STEP_GAP')}px;font-size:16px;line-height:24px;margin-top:12px}.step i{width:24px;height:24px;border-radius:50%}
 .switch{width:52px;height:32px;flex:none;border-radius:16px;border:2px solid ${role('outline')};background:${role('surfaceContainerHighest')};display:flex;align-items:center;padding:6px}.switch i{width:16px;height:16px;border-radius:8px;background:${role('outline')};display:grid;place-items:center}
@@ -244,7 +274,7 @@ export function parts({light = false} = {}) {
 .menu{display:inline-block;font-size:14px;line-height:20px;min-width:${viewDp('ContextMenuPopup', 'MIN_WIDTH_DP')}px;max-width:${viewDp('ContextMenuPopup', 'MAX_WIDTH_DP')}px;padding:${viewDp('ContextMenuPopup', 'END_DP')}px 0;border-radius:${viewDp('ContextMenuPopup', 'CORNER_DP')}px;background:${role('surfaceContainer')};box-shadow:0 2px 6px #0008}.menu div{min-height:${viewDp('ContextMenuPopup', 'ITEM_HEIGHT_DP')}px;padding:0 ${viewDp('ContextMenuPopup', 'SIDE_DP')}px;display:flex;align-items:center;gap:${viewDp('ContextMenuPopup', 'ICON_GAP_DP')}px;font-weight:500}.menu svg{color:${role('primary')}}.menu [data-state] svg{color:inherit}.menu hr{height:1px;border:0;margin:${viewDp('ContextMenuPopup', 'EDGE_DP')}px ${viewDp('ContextMenuPopup', 'SEPARATOR_INSET_DP')}px;background:${role('outlineVariant')}}
 .menu .widget{padding:0 ${viewDp('ContextMenuPopup', 'EDGE_DP') + 4}px;gap:8px}.widget>*{flex:1;min-width:${viewDp('ContextMenuPopup', 'WIDGET_PART_DP') - 8}px;height:40px;border-radius:20px;display:grid;place-items:center}.widget i{background:${role('primaryContainer')}}.menu .widget i svg{color:${role('onPrimaryContainer')}}.plain i{background:${role('surfaceContainerHighest')}}.menu .plain i svg{color:${role('onSurface')}}
 .sheet{position:absolute;left:0;right:0;bottom:0;padding:0 ${viewDp('AppOptionsPanel', 'SIDE_DP')}px ${viewDp('AppOptionsPanel', 'SHEET_BOTTOM_DP')}px;border-radius:28px 28px 0 0;background:${role('surfaceContainer')}}.handle{width:32px;height:4px;border-radius:2px;margin:${viewDp('AppOptionsPanel', 'HANDLE_ROOM_DP')}px auto;background:${role('onSurfaceVariant')}}.head{min-height:${viewDp('AppOptionsPanel', 'TITLE_HEIGHT_DP')}px;padding-left:${viewDp('AppOptionsPanel', 'TITLE_SIDE_DP') - viewDp('AppOptionsPanel', 'SIDE_DP')}px;margin-bottom:${viewDp('AppOptionsPanel', 'TITLE_BOTTOM_DP')}px;display:flex;align-items:center;font-size:22px;line-height:28px}`;
-  const drawn = {button, item, section, toggle, choice, optionCard, field, dialogField, step, message, dialog, editDialog, screen, tile, zoom, row, iconButton, menuRow, appSheet, contextMenu, widget};
+  const drawn = {button, item, section, toggle, choice, optionCard, field, dialogField, step, message, dialog, editDialog, screen, appTile, twoPanes, tile, zoom, row, iconButton, menuRow, appSheet, contextMenu, widget};
   // What a part is given may hold other parts, never one drawn by hand; then what it made is known as a part's.
   const checked = Object.fromEntries(Object.entries(drawn).map(([name, part]) => [name, (...given) => {
     noneByHand(given);
@@ -301,7 +331,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
   const edit = both.map(([, p]) => ['', 'Tools'].map((value) => ['Dialog that edits', p.screen('Menu', [], {height: 320, dialog: p.editDialog(p.siteText('site_menu_new_submenu'), value, {typing: Boolean(value)})})]));
   const dialog = both.map(([name, p]) => [name, p.screen('Settings', [], {dialog: p.dialog(p.text('update_allow_title'), p.text('update_allow_text'), [p.text('action_disallow'), p.text('action_allow')], {cancel: p.text('action_cancel')})})]);
   if (option === '--check') {
-    both.forEach(([, p]) => all(p));
+    both.forEach(([, p]) => { all(p); p.twoPanes([p.appTile('App', '')], p.text('create_title'), []); });
     console.log('mockup: every part has its values in the code');
   } else {
     for (const light of [false, true]) await picture(`${option}-${light ? 'light' : 'dark'}`, [['Parts', all(parts({light}))], ['Dialog', dialog[Number(light)][1]], ...edit[Number(light)]], {light});
