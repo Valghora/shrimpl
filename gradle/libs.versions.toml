@@ -10,7 +10,7 @@ agp = "9.5.3"
 # Newer than AGP 9.5.3's own R8 (9.5.29), whose output can differ between runs (docs/BUILD_NOTES.md, "R8").
 r8 = "9.6.1"
 kotlin = "2.5.0"
-coreKtx = "1.19.1"
+coreKtx = "1.20.0"
 appcompat = "1.8.0"
 material = "1.14.0"
 activityKtx = "1.13.0"
@@ -29,7 +29,7 @@ apksig = "9.5.3"
 kotlinxSerialization = "1.13.0"
 lifecycle = "2.11.1"
 # The version AndroidX's lifecycle already brings.
-coroutines = "1.9.0"
+coroutines = "1.11.0"
 # Background update checks (docs/SHRIMPL_SPEC.md R14.2); no native code.
 work = "2.12.0"
 composeBom = "2026.12.00"
