@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Quick Settings grows smoothly when another menu or page needs more room, instead of jumping to its new size. Update your apps to get this.
+
 ## 1.8.0
 
 ### New

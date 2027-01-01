@@ -18,6 +18,7 @@ The labels are explained in `../SKILL.md`. Contents: [Motion](#motion) · [Touch
 | Any other button that comes or goes | fades where it stands, at Material's default | Default |
 | Rows and tiles that come, go or move, contents that have loaded | at once, without motion | Default |
 | A sheet or popup whose contents change at the end of a task | eases to its new height | Default |
+| A sheet that needs more room for another option or step | grows into its new height, never jumps to it | Default |
 | A large title | shrinks with the scroll itself, not on a timer | Fixed |
 | Resizing the window | no motion of its own. What already moved doesn't move again | Default |
 | Right-to-left | every slide is mirrored | Fixed |

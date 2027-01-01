@@ -37,6 +37,7 @@ import com.valghora.shrimpl.runtime.DialogWidth.POPUP_MARGIN_DP
 import com.valghora.shrimpl.runtime.DialogWidth.POPUP_MAX_HEIGHT_DP
 import com.valghora.shrimpl.runtime.DialogWidth.POPUP_WIDTH_DP
 import com.valghora.shrimpl.runtime.OptionRows.dp
+import kotlin.math.roundToInt
 
 /**
  * App options (docs/TEMPLATE_SPEC.md T5.8) over the page, and the hidden elements (T5.11) or the menu's pages (T5.13) in its place once their tile is
@@ -167,8 +168,10 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
             Page.MENU -> menus.menu(
                 { press },
                 onPress = {
-                    press = it
-                    refresh()
+                    growing {
+                        press = it
+                        refresh()
+                    }
                 },
                 onOpen = {
                     submenu = it
@@ -212,7 +215,9 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         if (going == null) dialog.show() else if (going.page != page) slideIn(content, back = going.page.parent == page)
         // What a page is swapped with never makes the sheet or popup shorter.
         fit(checkNotNull(shown), atLeast = if (going == null || page == Page.OPTIONS) 0 else going.content.tallest)
-        if (going != null && going.page != page && page == Page.OPTIONS && sheet) content.shrinkFrom(going.content.height)
+        if (going != null && going.page != page && sheet) {
+            if (page == Page.OPTIONS) content.shrinkFrom(going.content.height) else content.growFrom(going.content.height)
+        }
         dialog.onBackInvokedDispatcher.run {
             unregisterOnBackInvokedCallback(goBack)
             // Before the dialog's own, which closes it.
@@ -222,6 +227,14 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
         scroll.post { scroll.scrollTo(0, scrolled) }
         // A drag ends as its page goes, and what comes of it is newer than this one.
         if (before != null) body.refresh()
+    }
+
+    /** Runs [change], and has a sheet grow into the height it needs for that. */
+    private fun growing(change: () -> Unit) {
+        val content = shown?.takeIf { it.form.layout == OptionsLayout.SHEET }?.content
+        val before = content?.height ?: 0
+        change()
+        content?.growFrom(before)
     }
 
     /** The new page comes from the side it lies on. */
@@ -322,7 +335,7 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
 
     /** What stays under a page of the menu: Add, after a Reset that arranges this menu as it comes (T5.13) where it [resets], off while it is. */
     private inner class Foot(context: Context, resets: Boolean, onAdd: () -> Unit) : LinearLayout(context) {
-        private val reset = if (!resets) null else textButton(context, context.getString(R.string.site_action_reset)) { arrange(options.menu.with(press, null)) }
+        private val reset = if (!resets) null else textButton(context, context.getString(R.string.site_action_reset)) { growing { arrange(options.menu.with(press, null)) } }
 
         init {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
@@ -402,6 +415,27 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
             }
         }
 
+        /** The height it grows from, and how much of the way is done. */
+        private var growsFrom = 0
+        private var grown = 1f
+        private var growth: ValueAnimator? = null
+
+        /** Grows from [height] pixels to its own height, where it is taller. */
+        fun growFrom(height: Int) {
+            if (!ValueAnimator.areAnimatorsEnabled()) return
+            growth?.cancel()
+            growsFrom = height
+            grown = 0f
+            requestLayout()
+            growth = ValueAnimator.ofFloat(0f, 1f).setDuration(SLIDE_MS).apply {
+                addUpdateListener {
+                    grown = it.animatedValue as Float
+                    requestLayout()
+                }
+                start()
+            }
+        }
+
         init {
             orientation = VERTICAL
         }
@@ -413,7 +447,9 @@ class AppOptionsPanel(private val activity: Context, private val options: AppOpt
             super.onMeasure(widthMeasureSpec, if (fixed == null) MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST) else MeasureSpec.makeMeasureSpec(minOf(fixed, room), MeasureSpec.EXACTLY))
             if (least == 0) return
             least = maxOf(least, measuredHeight)
-            if (measuredHeight < minOf(least, room)) super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(minOf(least, room), MeasureSpec.EXACTLY))
+            val whole = maxOf(measuredHeight, minOf(least, room))
+            val now = if (whole > growsFrom) growsFrom + ((whole - growsFrom) * grown).roundToInt() else whole
+            if (measuredHeight != now) super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(now, MeasureSpec.EXACTLY))
         }
     }
 

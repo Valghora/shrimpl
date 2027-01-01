@@ -442,6 +442,7 @@ Unit tests cover every branch with a fixed fixture config, including look-alike 
   - A submenu that Shrimpl takes out or puts another in the place of while its page is open closes with any question about its name. The question for a name goes on
     with what was typed when the window takes another form.
   - Each of these pages has a back arrow, and Back goes to the page before. The sheet or popup never gets shorter on the way.
+    Where a page, another kind of press or Reset needs a taller sheet, it grows into that height in 0.2 s, and at once with the system's animations off.
   - Items are kept by identifiers that keep their meaning, not by their place in a list, such as "copy-link" and "settings". One that this app
     doesn't know, as from a newer Shrimpl, is kept in its place: the menu leaves it out, and the page has a line for it that says "Not available here" in the red of an error, to move or take out like
     the others. What is wrong with a line of a stored arrangement, such as an item that is there

@@ -135,6 +135,28 @@ class MenuPagesTest {
         }
     }
 
+    /** How tall the sheet is in each frame once [act] ran. */
+    private fun heights(act: () -> Unit): List<Int> {
+        val content = generateSequence(find(activity.getString(R.string.site_menu_press_link))) { it.parent as? View }.first { it.javaClass.simpleName == "Content" }
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        act()
+        return List(40) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)).let { content.height } }
+    }
+
+    /** T5.13: a taller menu makes the sheet grow into its height, where it used to jump to it. */
+    @Test
+    fun theSheetGrowsSmoothlyIntoATallerMenu() {
+        select(R.string.site_menu_press_empty)
+        answer(MenuLayout().with(MenuPress.LINK, PressMenu(MenuLayout.itemsFor(MenuPress.LINK).map(::MenuEntry))))
+        val before = heights {}.last()
+        val frames = heights { find(activity.getString(R.string.site_menu_press_link)).performClick() }
+        assertTrue("the sheet didn't grow: $before to ${frames.last()}", frames.last() > before)
+        assertEquals("it went back and forth", frames.sorted(), frames)
+        val steps = (listOf(before) + frames).zipWithNext { one, next -> next - one }
+        assertTrue("it jumped: $steps", steps.max() < (frames.last() - before) / 2)
+    }
+
     @Test
     fun aSubmenuThatWentTakesItsNamesQuestionWithIt() {
         rename()
