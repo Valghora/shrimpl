@@ -26,21 +26,12 @@ Shrimpl is a PWA generator and manager. Provide a website and it will pick a nam
 
 <table>
   <tr>
-    <td><a href="docs/screenshots/home-searching-blue.png"><img src="docs/screenshots/home-searching-blue.png" alt="Shrimpl finding settings for excalidraw.com, beside the app list" width="210"></a></td>
-    <td><a href="docs/screenshots/home-create-blue.png"><img src="docs/screenshots/home-create-blue.png" alt="Create app" width="210"></a></td>
-    <td><a href="docs/screenshots/edit-telegram-blue.png"><img src="docs/screenshots/edit-telegram-blue.png" alt="Editing Telegram's icon and colors" width="210"></a></td>
-    <td><a href="docs/screenshots/list-settings-blue.png"><img src="docs/screenshots/list-settings-blue.png" alt="List view with Settings" width="210"></a></td>
+    <td><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="My Apps, with the apps made from sites" width="210"></a></td>
+    <td><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Create app, while Shrimpl finds the settings of wikipedia.org" width="210"></a></td>
+    <td><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Quick Settings over a site" width="210"></a></td>
+    <td><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="The settings of an app" width="210"></a></td>
   </tr>
 </table>
-
-<details>
-<summary>More themes</summary>
-
-| Red | Yellow | Green |
-|---|---|
-| <img src="docs/screenshots/edit-telegram-red.png" alt="Red theme" width="280"> | <img src="docs/screenshots/edit-telegram-yellow.png" alt="Yellow theme" width="280"> | <img src="docs/screenshots/edit-telegram-green.png" alt="Green theme" width="280"> |
-
-</details>
 
 ## How is Shrimpl different from installing apps via Chrome or another wrapper?
 
