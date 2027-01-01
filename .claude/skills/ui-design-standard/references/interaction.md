@@ -12,7 +12,7 @@ The labels are explained in `../SKILL.md`. Contents: [Motion](#motion) · [Touch
 | A page at L and XL | slides in from the end of the page pane. The list stays still | Fixed |
 | Steps in a sheet or popup | slide as pages do, inside it. Its handle and buttons stay | Fixed |
 | A sheet | slides up, and slides away before it is gone, however it is closed | Fixed |
-| A submenu | beside its menu it grows out of it and shrinks back into it, its items sliding with its edge; in its menu's place it slides a quarter of its width and fades, as the menu takes its size. 0.2 s | Derived |
+| A submenu | beside its menu it grows out of it and shrinks back into it, its items sliding with its edge; in its menu's place it slides a quarter of its width and fades, as the menu takes its size. 0.2 s | Default |
 | A notice or message | grows and fades in, shrinks and fades out, so what is around it slides into its place | Fixed |
 | Action buttons that come or go (`actionFading`) | fade where they stand, with the fade under them, at a third of the speed of Material's default for fades: damping 1, stiffness 178, about 0.45 s | Fixed |
 | Any other button that comes or goes | fades where it stands, at Material's default | Default |

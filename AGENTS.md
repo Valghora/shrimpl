@@ -211,7 +211,7 @@ already passed on.
   after an update (R14.7), and the release's notes are that section (R12.6), so it holds only what
   users notice: nothing about the repository, its documents, tests or tooling. A change users' web
   apps get only once they are updated ends with the exact sentence "Update your apps to get this.",
-  which the Changelog shows as its app update mark (R14.7). A release renames
+  which nobody reads: the Changelog shows its app update mark instead (R14.7), and the release's notes leave it out. F-Droid's text never has it. A release renames
   `## Unreleased` to its version. A note about something only one store's build has (installing, the signing key, Shizuku,
   Root, Shrimpl's own updates, GitHub) ends with `<!-- standard -->`, or `<!-- play -->` (R12.8).
 - **Findings.** Record new toolchain or platform findings in `docs/BUILD_NOTES.md`.

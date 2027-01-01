@@ -333,7 +333,7 @@ All rows here are **Derived**, from the first such list.
 beside the menu, which grows by it: one shape with one shadow, no line or gap where they meet, and there an inner corner as round as the menu's own. **Fixed** (the owner's).
 
 **A row of buttons in a menu** is for a few actions that belong together, such as back, forward and reload: 40 tall, 8 apart, as wide as each other, with icons
-alone, `primaryContainer`, or `surfaceContainerHighest` on `surfaceContainer` where the user wants them gray. One that can't be used stays, off, so the others keep their place. **Derived.**
+alone, `primaryContainer`, or `surfaceContainerHighest` on `surfaceContainer` where the user wants them gray. One that can't be used stays, off, so the others keep their place. **Default.**
 
 An action that can't be used now isn't in the menu. On the thing's own page neither is the one that opens that page. **Default.**
 

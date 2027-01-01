@@ -819,7 +819,7 @@ class BackupPageTest {
     fun aListsSheetIsAsTallAsTheOtherStepsAndGrowsToTheTop() {
         open(restore = false)
         await(string(R.string.backup_select_all))
-        assertEquals("one app", shortListHeight, height(string(R.string.backup_select_all)), 1f)
+        assertEquals("one app", stepSheetHeight, height(string(R.string.backup_select_all)), 1f)
         scenario?.close()
         install(20)
         open(restore = false)
@@ -848,11 +848,8 @@ class BackupPageTest {
         /** About a third of the way through the spring. */
         const val MIDWAY_MS = 100L
 
-        /** Every step but the list from Settings, in a sheet and in a popup (docs/WINDOW_SIZES.md), which the note makes taller. */
+        /** Every step from Settings, and the list with one app, in a sheet and in a popup (docs/WINDOW_SIZES.md), which the note makes taller. */
         val stepSheetHeight = if (Store.beforeMoving == null) 340f else 530f
-
-        /** The list with one app: as tall as those, or where nothing is said of moving what it takes itself. */
-        val shortListHeight = if (Store.beforeMoving == null) 348f else stepSheetHeight
         val stepPopupHeight = if (Store.beforeMoving == null) STEP_POPUP_HEIGHT.value else 486f
 
         /** The same from an app's page, whose question has a third row. */

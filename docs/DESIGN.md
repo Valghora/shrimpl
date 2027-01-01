@@ -104,14 +104,14 @@ Under 480 tall all of them are sheets.
 | What | Where, at every size | Spec | In the code |
 |---|---|---|---|
 | The site | the whole window. No bar of the app's own | T3.1 | not a window of its own |
-| Title bar of a web app's window | only in Shrimpl's own windows on a desktop, after Android's icon and arrow: 8, the site's icon 24 and round, 8, its name in `titleSmall`, cut off with an ellipsis. `onSurface`, or `onSurfaceVariant` while the window isn't in front; black or white on a Custom color. Derived | R16.4 | `SiteTitleBar.kt` |
+| Title bar of a web app's window | only in Shrimpl's own windows on a desktop, after Android's icon and arrow: 8, the site's icon 24 and round, 8, its name in `titleSmall`, cut off with an ellipsis. `onSurface`, or `onSurfaceVariant` while the window isn't in front; black or white on a Custom color. Default | R16.4 | `SiteTitleBar.kt` |
 | Messages, those that stay too | bottom, 16 from the edges, at most 600, as the top is the website's (the owner's). One that comes while Quick Settings is open shows once it closes | T3.5 | the same |
 | The hint on first start | a message that stays: Info, Dismiss. It comes back after another message took its place | T5.8 | the same |
 | "Shrimpl isn't installed" | under the title Quick Settings, with All settings greyed out | T5.8 | not a window of its own |
 | Right-click menu | at the pointer or finger, in the user's order. A submenu opens in its place for a finger, and for a mouse and a keyboard beside it, as a part of the menu that sticks out | T5.5, T5.13 | `show` in `ContextMenuPopup.kt` |
 | New submenu, Rename submenu | dialog with a field: Cancel, Okay | T5.13 | `askName` in `MenuPages.kt` |
 | "Hide this?" bar | bottom, 16 from the edges, at most 600. Smaller and Larger, under them Cancel and Hide | T5.10 | not a window of its own |
-| Questions of the site and permissions | dialogs with an icon before the title. In Shrimpl's own windows, the one for the site first: Don't allow, Allow (Derived) | T6.5, T6.24 | `askOverPage` in `SiteActivity.kt` |
+| Questions of the site and permissions | dialogs with an icon before the title. In Shrimpl's own windows, the one for the site first: Don't allow, Allow (Default) | T6.5, T6.24 | `askOverPage` in `SiteActivity.kt` |
 | "Continue to 192.168.0.1?" | the same, its icon a shield with an exclamation mark (Material's `gpp_maybe`): Cancel, Continue | T6.25 | the same |
 | A site that didn't open for its certificate | a message: Info with Try again after Cancel, Error with Dismiss and Try again on the internet | T6.25 | not a window of its own |
 | A window the site opens | over the site, 90 % of its width and height | T6.6 | `show` in `SiteActivity.kt` |
@@ -174,7 +174,7 @@ The Badge theme setting (R2.5) changes badges and status buttons, never notices 
   change and go together, over about 0.45 s, at every size. Set by the owner.
 - **Sheets that fill their height** (Changelog, App icon, the list of apps to back up or restore) have the fade of 40 under buttons that are always
   there.
-- **What is drawn while they fade,** such as their shadow and a message over them that comes down with them, is Derived.
+- **What is drawn while they fade,** such as their shadow and a message over them that comes down with them, is Default.
 
 ### General's sections
 
@@ -185,9 +185,9 @@ The Badge theme setting (R2.5) changes badges and status buttons, never notices 
 ### Rebuild
 
 - **Rebuild ready** (R2.2) is the state of an app with changes a restore left for its next build (R11.12): Success, like Update ready,
-  as both build the app again. (Derived)
+  as both build the app again. (Default)
 - **Its symbol** is Material's "refresh", with the outline of Reinstall's "replay". Fix keeps the wrench: red and green alone wouldn't tell the
-  two apart. (Derived)
+  two apart. (Default)
 - **Another Shrimpl's app** (R11.14) is Info, with Material's "swap_horiz" (the owner's). Nothing is wrong with it, so it opens as any other.
 - **The mark of an app update** in the Changelog is a ring of 10, its line 2 (R14.7).
 
@@ -196,10 +196,10 @@ The Badge theme setting (R2.5) changes badges and status buttons, never notices 
 - **The icon is a puzzle piece in the top bar of Settings, before Backup or restore,** and always there. It has a dot of 8 in `primary` with a
   ring of 2 cut out around it while a plugin needs the user's permission. Its tooltip and spoken name say so in words. Set by the owner.
 - **A plugin's settings look like Shrimpl's.** The plugin gives the texts and picks from Shrimpl's kinds of rows and section icons. It can't
-  choose a color, a size or a component (Derived).
+  choose a color, a size or a component (Default).
 - **A plugin's card stands over the rows of the section it is about,** as Shrimpl's own notices do: the section of the row that its button selects.
-  Without one it is at the top of the page. What came of a row stands there too (Derived, from the owner's rule for notices and messages).
-- **A message that stays is over the notices of My Apps,** as it is the newest (Derived).
+  Without one it is at the top of the page. What came of a row stands there too (Default, from the owner's rule for notices and messages).
+- **A message that stays is over the notices of My Apps,** as it is the newest (Default).
 - **What needs the user is a status button** in the Info colors on the plugin's row: Allow, Review or Try again. Set by the owner.
 - **A button too long for its row goes under the text,** at the end, 12 under it, once it takes more than half of the row's width (the owner's, from the
   pictures; the half is Derived). This goes for a button in any setting, as a plugin can write what it likes on its own.
@@ -212,7 +212,7 @@ The Badge theme setting (R2.5) changes badges and status buttons, never notices 
   plugin's card stays for its own apps alone, and can be selected again (Derived).
 - **What a plugin does is said in the build sheet** in one gray line under the title, not in a notice: nothing is wrong (the owner's).
 - **A plugin that Shrimpl has no need for** says so in its row, "Not needed, as Shrimpl already includes it", and has no button there (the owner's).
-- **A plugin the user has stopped gives the icon no dot,** as they have answered already (Derived).
+- **A plugin the user has stopped gives the icon no dot,** as they have answered already (Default).
 - **A row that opens the plugin's own page, or Android's App info, ends in "open in new"** instead of a chevron, as it leaves Shrimpl. The row
   says whose page it is, unless the plugin describes it (the icon at App info is the owner's, the rest Derived).
 
@@ -222,7 +222,7 @@ Folded categories in this order: Already installed, Pending creation, Requires p
 
 - **A category** is an item with a chevron at the start, a title with its number of apps, a text that says what happens, and a checkbox for all its apps. Its apps are
   joined to it as they unfold, and have only their icon, name and checkbox. Categories are 8 apart. There is no Select all over them.
-- **Selecting the item folds or unfolds it,** and only the checkbox selects. Opening one doesn't close another. One that is alone is open (Derived).
+- **Selecting the item folds or unfolds it,** and only the checkbox selects. Opening one doesn't close another. One that is alone is open (Default).
 - **The chevron is centered in the 32 of an app's icon,** so titles and names start at the same place.
 - **Requires plugin has the Caution icon** in place of the checkbox. The text keeps its usual color, as the icon says enough.
 - **What nothing can be done with** isn't in the button's number, and with nothing else there is only Close.

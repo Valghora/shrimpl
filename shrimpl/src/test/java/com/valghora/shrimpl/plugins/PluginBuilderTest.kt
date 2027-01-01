@@ -130,7 +130,7 @@ class PluginBuilderTest {
 
     private val plugin = builder()
 
-    /** Lets work go that doesn't stop when it is told to; the next test's would wait for it. */
+    /** Lets work go that doesn't stop when it is told to. */
     private val release = CompletableDeferred<Unit>()
 
     @After
@@ -139,6 +139,15 @@ class PluginBuilderTest {
         work = {}
         signer = sha256(certificate)
         release.complete(Unit)
+        // The plugin's work belongs to the process, so the next test would follow what is left of this one's under the same name.
+        soon {
+            val client = PluginClient(service.connection())
+            client.unfinished().forEach { id ->
+                client.cancel(id)
+                while (!client.progress(id).over) delay(10)
+                client.acknowledge(id)
+            }
+        }
     }
 
     private fun install(number: Int) =
