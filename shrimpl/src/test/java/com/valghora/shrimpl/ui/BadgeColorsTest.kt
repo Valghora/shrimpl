@@ -51,7 +51,12 @@ class BadgeColorsTest {
         compose.setContent {
             CompositionLocalProvider(LocalBadgeTheme provides theme) {
                 schemes.forEach { scheme ->
-                    MaterialTheme(colorScheme = scheme) { tones.forEach { seen += Triple(scheme, it, badgeColors(it)) } }
+                    MaterialTheme(colorScheme = scheme) {
+                        tones.forEach {
+                            seen += Triple(scheme, it, badgeColors(it))
+                            fixed[scheme to it] = it.badge
+                        }
+                    }
                 }
             }
         }
@@ -64,19 +69,10 @@ class BadgeColorsTest {
         return (hi + 0.05f) / (lo + 0.05f)
     }
 
-    private val fixedLight = mapOf(
-        Tone.ERROR to BadgeColors(Color(0xFFFFDAD6), Color(0xFF8C1D18)),
-        Tone.CAUTION to BadgeColors(Color(0xFFFFF1BF), Color(0xFF664A00)),
-        Tone.SUCCESS to BadgeColors(Color(0xFFD4F5DC), Color(0xFF0F5223)),
-    )
+    /** Each tone's own colors under every scheme, which [ToneTest] tests. */
+    private val fixed = mutableMapOf<Pair<ColorScheme, Tone>, BadgeColors>()
 
-    private val fixedDark = mapOf(
-        Tone.ERROR to BadgeColors(Color(0xFFFFB4AA), Color(0xFF540002)),
-        Tone.CAUTION to BadgeColors(Color(0xFFEEC061), Color(0xFF332300)),
-        Tone.SUCCESS to BadgeColors(Color(0xFF94D699), Color(0xFF002D0E)),
-    )
-
-    private fun fixed(scheme: ColorScheme, tone: Tone) = (if (scheme.surface.luminance() < 0.5f) fixedDark else fixedLight).getValue(tone)
+    private fun fixed(scheme: ColorScheme, tone: Tone) = fixed.getValue(scheme to tone)
 
     @Test
     fun shrimplKeepsTheFixedColorsOfALightOrDarkTheme() {

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.ui.TestApps.awaitHome
@@ -20,6 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -42,7 +44,7 @@ class HomeOpeningTest {
 
     private fun open() {
         compose.setContent {
-            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onEdit = {}) }
+            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onPlugin = {}, onEdit = {}) }
         }
         compose.awaitHome()
         compose.waitForIdle()
@@ -90,6 +92,7 @@ class HomeOpeningTest {
     }
 
     @Test
+    @Category(NeedsBuilder::class)
     fun theNoticeAndTheInstalledAppsShowFirst() {
         open()
         assertTrue("the notice is under the title bar", top(string(R.string.action_open_settings)) > barBottom())

@@ -1,12 +1,12 @@
 package com.valghora.shrimpl
 
 import android.app.Activity
-import android.app.ActivityOptions
 import android.app.Instrumentation.ActivityMonitor
 import android.app.Instrumentation.ActivityResult
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -15,25 +15,26 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
-import com.valghora.shrimpl.build.BuildOutcome
+import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.AppBackup
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.LiveChanges
 import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.SettingsBackup
-import com.valghora.shrimpl.data.AppScreen
+import com.valghora.shrimpl.build.BuildState
 import java.io.File
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,13 +42,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-
-/** Opens [screen] as the web app it is for does (docs/SHRIMPL_SPEC.md R11.11), from this window. */
-internal fun ShrimplActivity.open(screen: AppScreen) {
-    val page = (application as ShrimplApp).container.appScreens.pendingIntent(this, screen)
-    val options = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE)
-    startIntentSender(page.intentSender, null, 0, 0, 0, options.toBundle())
-}
 
 /**
  * The backup page's steps for an app that is really installed (docs/SHRIMPL_SPEC.md R11.12), each under the
@@ -77,9 +71,9 @@ class BackupStepsTest {
         robot.allowInstalls(context.packageName)
         val confirmer = robot.acceptSystemDialogs()
         val request = BuildRequest(profile, IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('C')), emptyMap(), existing = null)
-        val outcome = runBlocking { withTimeout(150_000) { container.factory.build(request, container.installers.preferred()) {} } }
+        val outcome = container.build(BuildOrder.create(request, backend = BackendRef.APK_BUILDER))
         confirmer.stop()
-        assertTrue("the build ended with $outcome", outcome is BuildOutcome.Installed)
+        assertTrue("the build ended with $outcome", outcome is BuildState.Done)
         file.writeText(SettingsBackup.write(listOf(AppBackup(profile.appId, LiveChanges(darkMode = DarkMode.DARK), RebuildChanges(allowCamera = true)))))
         instrumentation.addMonitor(picker)
         compose.enableAccessibilityChecks()
@@ -92,6 +86,8 @@ class BackupStepsTest {
         file.delete()
         runBlocking { container.store.get(profile.appId)?.let { device.executeShellCommand("pm uninstall ${it.packageName}") } }
         runBlocking { container.store.delete(profile.appId) }
+        // The reminder to back up the key (R5.3) stays until it is answered, and would open over the next tests' screens.
+        container.settings.setBackupAnswered()
     }
 
     /** Waits for the step that shows [text] and checks its window. */
@@ -106,13 +102,22 @@ class BackupStepsTest {
     @Test
     fun aRestoresStepsPassTheChecksAndImportReachesTheApp() {
         try {
-            compose.activity.open(AppScreen.Backup(profile.appId, restore = true, shrimpl = false))
+            compose.onNodeWithContentDescription(context.getString(R.string.settings_title)).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription(context.getString(R.string.backup_or_restore)).performClick()
+            check(context.getString(R.string.backup_restore_title))
+            click(context.getString(R.string.backup_restore_title))
+            check(context.getString(R.string.backup_apps))
+            click(context.getString(R.string.backup_apps))
             check(profile.name)
             click(context.getString(R.string.backup_next, 1))
             check(context.getString(R.string.backup_import))
             click(context.getString(R.string.action_rebuild))
-            check(context.resources.getQuantityString(R.plurals.backup_rebuild_count, 1, 1))
-            compose.onNode(hasContentDescription(context.getString(R.string.action_back)) and hasClickAction()).performClick()
+            val rebuilds = context.resources.getQuantityString(R.plurals.backup_rebuild_count, 1, 1)
+            check(rebuilds)
+            // The sheet's, not that of Settings under it.
+            val inSheet = hasAnyAncestor(isRoot() and hasAnyDescendant(hasText(rebuilds)))
+            compose.onNode(hasContentDescription(context.getString(R.string.action_back)) and hasClickAction() and inSheet).performClick()
             click(context.getString(R.string.backup_import))
             check(context.resources.getQuantityString(R.plurals.backup_restored, 1, 1))
             val record = requireNotNull(container.store.get(profile.appId))

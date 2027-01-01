@@ -4,12 +4,17 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.valghora.shrimpl.AppContainer
+import com.valghora.shrimpl.R
+import com.valghora.shrimpl.backend.DirectBackend
 import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
+import com.valghora.shrimpl.core.records.WebAppRecord
 import com.valghora.shrimpl.discovery.Discovered
 import com.valghora.shrimpl.discovery.SearchFailure
 import com.valghora.shrimpl.discovery.SiteDiscovery
-import com.valghora.shrimpl.ui.common.BuildController
+import com.valghora.shrimpl.ui.common.AppMessage
+import com.valghora.shrimpl.ui.common.BackupReminder
+import com.valghora.shrimpl.build.BuildController
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.core.MinDuration
@@ -21,6 +26,10 @@ import com.valghora.shrimpl.core.profile.AppIds
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.records.IconRecord
+import com.valghora.shrimpl.ui.common.Tone
+import com.valghora.shrimpl.ui.common.canHaveApp
+import com.valghora.shrimpl.ui.form.atHome
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -37,8 +46,8 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         /** Searching, at [stage] (R3.2). */
         data class Discovering(val stage: SiteDiscovery.Stage) : Step
 
-        /** The search stopped at [stage] with [message]. */
-        data class Failed(val stage: SiteDiscovery.Stage, val message: String) : Step
+        /** The search stopped at [stage] with [message]. The site can't be used [outOfReach], so there is no going on without a search. */
+        data class Failed(val stage: SiteDiscovery.Stage, val message: String, val outOfReach: Boolean = false) : Step
 
         /** Continue after a failed search: only the brand icon is looked up. */
         data object Continuing : Step
@@ -60,6 +69,17 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
     private val _draft = MutableStateFlow<WebAppDraft?>(null)
     val draft: StateFlow<WebAppDraft?> = _draft.asStateFlow()
 
+    /** The site is on the local network, which rules out a window of Shrimpl's (R16.7). */
+    val atHome: StateFlow<Boolean> = container.discovery.atHome(_draft, viewModelScope)
+
+    /** A new app opens the first way there is (R3.3). */
+    private val firstBackend = container.backends.all.first().ref
+
+    private val _created = MutableStateFlow<WebAppRecord?>(null)
+
+    /** The app made in a window of Shrimpl's (R3.4), after which the page closes. */
+    val created: StateFlow<WebAppRecord?> = _created.asStateFlow()
+
     /** Field key -> where discovery got a low- or medium-confidence value (R3.3). */
     var hints: Map<String, String> = emptyMap()
         private set
@@ -73,18 +93,20 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
     /** What went wrong, shown over the page (R1.7). */
     val messages = MessageState()
 
-    /** After the first web app (R5.3), ask once to back up the signing key. */
-    private val _showBackupPrompt = MutableStateFlow(false)
-    val showBackupPrompt: StateFlow<Boolean> = _showBackupPrompt.asStateFlow()
+    val backupReminder = BackupReminder(container.settings)
 
-    val build = BuildController(container, viewModelScope).apply {
-        onInstalled = {
-            if (!container.settings.keyBackedUp.value && !container.settings.backupPromptShown) {
-                container.settings.backupPromptShown = true
-                _showBackupPrompt.value = true
-            }
-        }
+    val build = BuildController(container, viewModelScope).apply { onInstalled = { backupReminder.created() } }
+
+    /** The app IDs besides the list's that are taken (R11.2); read as the search ends, and again as the app is created. */
+    private var otherIds = emptySet<String>()
+
+    private suspend fun readOtherIds() {
+        otherIds = container.otherIds()
     }
+
+    private fun takenIds() = container.store.takenIds() + otherIds
+
+    private fun newId(name: String) = AppIds.unique(name, takenIds())
 
     private var discovery: Job? = null
 
@@ -122,11 +144,12 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
                     pacer.shown()
                     _step.value = Step.Discovering(it)
                 }
+                readOtherIds()
                 delay(pacer.remaining())
                 apply(found)
             } catch (e: SearchFailure) {
                 delay(pacer.remaining())
-                _step.value = Step.Failed(e.stage, e.message.orEmpty())
+                _step.value = Step.Failed(e.stage, e.message.orEmpty(), e.outOfReach)
             } catch (e: DiscoveryException) {
                 delay(pacer.remaining())
                 _step.value = Step.Failed(stage, e.message.orEmpty())
@@ -174,9 +197,10 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         _step.value = Step.Continuing
         discovery = viewModelScope.launch {
             val brand = container.discovery.simpleIcon(name)
+            readOtherIds()
             val profile = Profile(
                 name = brand?.title ?: name,
-                appId = AppIds.unique(brand?.title ?: name, container.store.takenIds()),
+                appId = newId(brand?.title ?: name),
                 startUrl = url,
                 internalDomains = listOf(host),
                 iconBackground = brand?.color ?: Discovery.DEFAULT_BRAND,
@@ -187,7 +211,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
             val brandIcon = brand?.let { IconRecord.glyph(it.svg, "simple-icons '${it.slug}'") }
             _draft.value = WebAppDraft.create(
                 ProfileForm.from(profile.forNewApp(), container.largeOrPc), brandIcon, website = null,
-                SiteColors(iconBackground = brand?.color),
+                SiteColors(iconBackground = brand?.color), firstBackend,
             )
             _step.value = Step.Review
         }
@@ -195,14 +219,14 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun apply(discovered: Discovered) {
         val found = discovered.draft
-        val profile = found.toProfile().copy(appId = AppIds.unique(found.name.value, container.store.takenIds()))
+        val profile = found.toProfile().copy(appId = newId(found.name.value))
         hints = found.hints()
         notes = found.notes.map(Notice::of)
         unsearched = false
         // R10.1: the brand glyph (when found) and the site's own icon (else a letter) are both offered.
         _draft.value = WebAppDraft.create(
-            ProfileForm.from(profile.forNewApp(), container.largeOrPc), WebAppDraft.brandOf(found.icon), discovered.websiteIcon,
-            SiteColors(iconBackground = found.iconBackground.value, header = found.themeColor),
+            ProfileForm.from(profile.forNewApp(), container.largeOrPc), discovered.brandIcon, discovered.websiteIcon,
+            SiteColors(iconBackground = found.iconBackground.value, header = found.themeColor), firstBackend,
         )
         _step.value = Step.Review
     }
@@ -215,21 +239,38 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         val current = _draft.value ?: return
         val form = draft.form
         // The app id follows the name until the web app is created (R3.3).
-        val appId = if (form.name != current.form.name) AppIds.unique(form.name, container.store.takenIds()) else form.appId
+        val appId = if (form.name != current.form.name) newId(form.name) else form.appId
         _draft.value = draft.copy(form = form.copy(appId = appId))
     }
 
-    /** Builds and installs; false if the form has errors (they are shown next to the fields). */
+    private var creating: Job? = null
+
+    /** Builds and installs, or adds the app's window; false if the form has errors (they are shown next to the fields). */
     fun create(): Boolean {
         val draft = _draft.value ?: return false
         val profile = draft.form.result().profile ?: return false
-        build.start(BuildOrder.create(BuildRequest(profile, draft.icons, draft.newImages, existing = null, siteColors = draft.siteColors)))
+        val backend = container.backends.of(draft.backend)
+        if (!backend.opensLocalNetwork && atHome.value) return false
+        if (creating?.isActive == true || _created.value != null) return true
+        messages.clearError()
+        creating = viewModelScope.launch {
+            if (!container.canHaveApp(backend, messages, profile.startUrl)) return@launch
+            // Another window can have made an app of this name since the form opened.
+            readOtherIds()
+            val appId = if (profile.appId in takenIds()) newId(profile.name) else profile.appId
+            if (backend !is DirectBackend) {
+                val request = BuildRequest(profile.copy(appId = appId), draft.icons, draft.newImages, existing = null, siteColors = draft.siteColors)
+                build.start(BuildOrder.create(request, draft.backend))
+                return@launch
+            }
+            try {
+                _created.value = container.directApps.create(backend, profile.copy(appId = appId), draft.icons, draft.newImages, draft.siteColors)
+            } catch (_: IOException) {
+                // Full storage, say. What was entered stays.
+                messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.web_app_not_saved, profile.name) })
+            }
+        }
         return true
-    }
-
-    /** The backup prompt was answered or dismissed (R5.3). */
-    fun backupPromptHandled() {
-        _showBackupPrompt.value = false
     }
 
     private companion object {

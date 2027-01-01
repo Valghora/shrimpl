@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +23,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.container
+import com.valghora.shrimpl.core.MenuAction
+import com.valghora.shrimpl.core.profile.MenuLayout
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.AdBlocking
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.AppOptionGroup
@@ -60,9 +64,9 @@ import com.valghora.shrimpl.ui.icons.CustomIconSheet
 import com.valghora.shrimpl.ui.icons.IconTiles
 
 /**
- * The settings of a web app that isn't built yet (docs/SHRIMPL_SPEC.md R3.3), every category's on the
- * configuration page. [hints] are discovery sources shown under low- and medium-confidence values; [messages] are
- * the page's.
+ * The settings of a web app that isn't built yet (docs/SHRIMPL_SPEC.md R3.3), every category's but Menu on the
+ * configuration page: what to leave out of a menu shows once the app is used. [hints] are discovery sources shown under low- and medium-confidence values; [messages] are
+ * the page's. [atHome]: the site is on the local network.
  * Wide enough (R3.5), they form the settings column ([FormColumnLayout]).
  */
 @Composable
@@ -74,12 +78,14 @@ fun ProfileFormFields(
     messages: MessageState,
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
+    atHome: Boolean = false,
 ) {
     // Nothing is stored yet: every image is in the draft.
-    val settings = rememberAppSettings(draft, onChange, storedImage = null, hints = hints)
+    val settings = rememberAppSettings(draft, onChange, storedImage = null, hints = hints, atHome = atHome)
     FormColumnLayout(modifier, scrollState) {
-        Notes(notes, messages)
-        AppOptionGroup.entries.forEach { CategorySettings(it, settings, titled = true) }
+        Notes(notes, messages, under = 4.dp)
+        settings.OpensAsCards()
+        (AppOptionGroup.entries - AppOptionGroup.MENU).forEach { CategorySettings(it, settings, title = it.itemsTitle ?: it.title) }
     }
 }
 
@@ -93,18 +99,27 @@ internal class AppSettings(
     val result: ProfileForm.Result,
     /** Applies a change to the form: the same on each recomposition, so an item whose value is unchanged skips. */
     val update: FormUpdate,
-    /** Whether the custom header color's dialog opens, and what hears that it did (R11.11). */
-    val openColor: Boolean,
-    val onColorOpened: () -> Unit,
     /** Shows every hidden element again, with an Undo. */
     val onShowAll: () -> Unit,
-)
+    val opensAs: OpensAs,
+) {
+    /** Whether the app's context menus are arranged here (R3.3): one whose builder doesn't follow that has a greyed item. */
+    val arrangesMenus get() = opensAs.supports(AppOption.CONTEXT_MENU)
+
+    /** Changes the app's context menus, unless they would be none that an app can have. */
+    val updateMenus: (MenuLayout) -> Unit = { now -> if (now.isValid) update { it.copy(menu = now) } }
+
+    /** The cards that pick how the app opens (R3.3). */
+    @Composable
+    fun OpensAsCards() = opensAs.Cards { onChange(draft.copy(backend = it)) }
+}
 
 /**
  * The settings of [draft], whose changes go to [onChange]. [storedImage] reads the images of the saved record
  * named by [storedVersion], so icon previews of another app or an earlier save aren't reused; null while
- * nothing is saved. [openColor] opens the custom header color's dialog, which [onColorOpened] then hears. [onShowAll]
- * shows every hidden element again; an app that isn't built yet hides none.
+ * nothing is saved. [onShowAll]
+ * shows every hidden element again; an app that isn't built yet hides none. [atHome]: the site is on the local network.
+ * [own] is as in [OpensAs].
  */
 @Composable
 internal fun rememberAppSettings(
@@ -113,10 +128,14 @@ internal fun rememberAppSettings(
     storedImage: ((String) -> ByteArray)?,
     storedVersion: Any? = null,
     hints: Map<String, String> = emptyMap(),
-    openColor: Boolean = false,
-    onColorOpened: () -> Unit = {},
     onShowAll: () -> Unit = {},
+    atHome: Boolean = false,
+    own: BackendRef = draft.backend,
 ): AppSettings {
+    val backends = LocalContext.current.container.backends
+    // Again whenever a plugin comes or goes. Invariant: no key() around it, which would take the page's saved state with it (EditChangesTest).
+    val change by backends.changes.collectAsStateWithLifecycle(null)
+    val opensAs = remember(change, draft.backend, atHome, own) { OpensAs(backends, draft.backend, atHome, own) }
     val form = draft.form
     // Validating parses every field: once per change to the form, not on every recomposition.
     val result = remember(form) { form.result() }
@@ -126,22 +145,25 @@ internal fun rememberAppSettings(
     val update: FormUpdate = remember { { change -> latestOnChange(latestDraft.withForm(change(latestDraft.form))) } }
     // Images not yet saved are in the draft; the rest are read from the stored record.
     val loadImage: (String) -> ByteArray = { file -> draft.newImages[file] ?: requireNotNull(storedImage) { "no image $file" }(file) }
-    return AppSettings(draft, onChange, hints, loadImage, storedVersion, result, update, openColor, onColorOpened, onShowAll)
+    return AppSettings(draft, onChange, hints, loadImage, storedVersion, result, update, onShowAll, opensAs)
 }
 
 /**
- * [group]'s [options], in order (R3.3): one group of items, under the category's title when [titled], then the
- * icon's options as a section of their own. Nothing for a category without settings.
+ * [group]'s [options], in order (R3.3): one group of items, under [title] if they have one, then the
+ * menu's arrangement and the icon's options as sections of their own. Nothing for a category without settings. Those the app can't have the way it opens
+ * are greyed out, or left out where no other way has them either. The menu is arranged only with its [menuPages].
  */
 @Composable
-internal fun CategorySettings(group: AppOptionGroup, settings: AppSettings, titled: Boolean, options: List<AppOption> = group.settings) {
-    val items = options - AppOption.ICON
+internal fun CategorySettings(group: AppOptionGroup, settings: AppSettings, title: Int?, options: List<AppOption> = group.settings, menuPages: MenuPages? = null) {
+    val arranges = AppOption.CONTEXT_MENU in options && settings.arrangesMenus
+    val items = options.filter { it != AppOption.ICON && !(it == AppOption.CONTEXT_MENU && arranges) && settings.opensAs.shows(it) }
     val rows: @Composable () -> Unit = { items.forEach { option -> key(option) { Setting(option, settings) } } }
     when {
         items.isEmpty() -> Unit
-        titled -> SettingsSection(stringResource(group.title), group.icon, content = rows)
-        else -> SettingsGroup(Modifier.padding(top = 8.dp), rows)
+        title != null -> SettingsSection(stringResource(title), group.icon, content = rows)
+        else -> SettingsGroup(Modifier.padding(top = 8.dp), content = rows)
     }
+    if (arranges && menuPages != null) MenuArrangement(settings.draft.form.menu, settings.updateMenus, menuPages)
     if (AppOption.ICON in options) {
         IconSection(settings.draft, settings.onChange, settings.loadImage, settings.storedVersion, settings.result::errorFor, settings.hints)
     }
@@ -154,13 +176,15 @@ private fun Setting(option: AppOption, settings: AppSettings) {
     val update = settings.update
     val error = settings.result::errorFor
     val hints = settings.hints
+    val opensAs = settings.opensAs
+    val needs = opensAs.needs(option)
     when (option) {
         AppOption.NAME -> TextValueItem(
             stringResource(R.string.field_name), form.name, { value -> update { it.copy(name = value) } }, error("name"), hints["name"],
         )
         AppOption.ADDRESS -> TextValueItem(
             stringResource(R.string.field_start_url), form.startUrl, { value -> update { it.copy(startUrl = value.trim()) } },
-            error("startUrl"), hints["startUrl"], keyboardType = KeyboardType.Uri,
+            error("startUrl") ?: opensAs.addressError(), hints["startUrl"], keyboardType = KeyboardType.Uri,
         )
         AppOption.DOMAINS -> DomainsItem(form.internalDomains, error("internalDomains"), update)
         AppOption.SITE_LAYOUT -> SiteLayoutItem(form.userAgentMode, update)
@@ -171,8 +195,6 @@ private fun Setting(option: AppOption, settings: AppSettings) {
             reset = settings.draft.siteColors.headerOrDefault,
             enabled = form.headerMode == HeaderMode.CUSTOM,
             disabledSummary = stringResource(R.string.field_custom_header_needs),
-            open = settings.openColor,
-            onOpened = settings.onColorOpened,
         )
         // T6.21: one switch, for the site alone and apart from the device's theme.
         AppOption.DARK_MODE -> SwitchItem(
@@ -187,14 +209,14 @@ private fun Setting(option: AppOption, settings: AppSettings) {
             summary = stringResource(R.string.field_app_banners_detail),
         )
         // T5.10: hidden in the app; these pages only show elements again.
-        AppOption.HIDDEN_ELEMENTS -> HiddenElementsItem(form.hiddenElements, settings.onShowAll) { list -> update { it.copy(hiddenElements = list) } }
+        AppOption.HIDDEN_ELEMENTS -> HiddenElementsItem(form.hiddenElements, inMenu = form.menu.has(MenuAction.HIDE_ELEMENT), settings.onShowAll) { list -> update { it.copy(hiddenElements = list) } }
         AppOption.MICROPHONE -> SwitchItem(
             stringResource(R.string.field_microphone), form.allowMicrophone, { on -> update { it.copy(allowMicrophone = on) } },
-            summary = stringResource(R.string.field_microphone_detail), hint = hints["allowMicrophone"],
+            summary = needs ?: stringResource(R.string.field_microphone_detail), hint = hints["allowMicrophone"], enabled = needs == null,
         )
         AppOption.CAMERA -> SwitchItem(
             stringResource(R.string.field_camera), form.allowCamera, { on -> update { it.copy(allowCamera = on) } },
-            summary = stringResource(R.string.field_camera_detail), hint = hints["allowCamera"],
+            summary = needs ?: stringResource(R.string.field_camera_detail), hint = hints["allowCamera"], enabled = needs == null,
         )
         AppOption.NOTIFICATIONS -> SwitchItem(
             stringResource(R.string.field_notifications), form.allowNotifications, { on -> update { it.copy(allowNotifications = on) } },
@@ -202,19 +224,22 @@ private fun Setting(option: AppOption, settings: AppSettings) {
         )
         AppOption.LOCATION -> SwitchItem(
             stringResource(R.string.field_location), form.allowLocation, { on -> update { it.copy(allowLocation = on) } },
-            summary = stringResource(R.string.field_location_detail), hint = hints["allowLocation"],
+            summary = needs ?: stringResource(R.string.field_location_detail), hint = hints["allowLocation"], enabled = needs == null,
         )
         // T8.5: the only Power setting that needs a rebuild, since it adds the service's permissions.
         AppOption.STAY_CONNECTED -> SwitchItem(
             stringResource(R.string.field_stay_connected), form.stayConnected, { on -> update { it.copy(stayConnected = on) } },
-            summary = stringResource(R.string.field_stay_connected_detail),
+            summary = needs ?: stringResource(R.string.field_stay_connected_detail), enabled = needs == null,
         )
         // R1.6: without Stay connected a hidden app is paused anyway, so this waits, greyed, for it.
-        AppOption.PAUSE_SCREEN_OFF -> SwitchItem(
-            stringResource(R.string.field_pause_screen_off), form.pauseWhenScreenOff, { on -> update { it.copy(pauseWhenScreenOff = on) } },
-            summary = stringResource(if (form.stayConnected) R.string.field_pause_screen_off_detail else R.string.field_pause_screen_off_needs),
-            enabled = form.stayConnected,
-        )
+        AppOption.PAUSE_SCREEN_OFF -> {
+            val stays = form.stayConnected && opensAs.supports(AppOption.STAY_CONNECTED)
+            SwitchItem(
+                stringResource(R.string.field_pause_screen_off), form.pauseWhenScreenOff, { on -> update { it.copy(pauseWhenScreenOff = on) } },
+                summary = stringResource(if (stays) R.string.field_pause_screen_off_detail else R.string.field_pause_screen_off_needs),
+                enabled = stays,
+            )
+        }
         AppOption.PAUSE_POWER_SAVE -> SwitchItem(
             stringResource(R.string.field_pause_power_save), form.pauseOnPowerSave, { on -> update { it.copy(pauseOnPowerSave = on) } },
             summary = stringResource(R.string.field_pause_power_save_detail),
@@ -229,10 +254,12 @@ private fun Setting(option: AppOption, settings: AppSettings) {
         )
         AppOption.MIN_WINDOW -> SizeItem(
             stringResource(R.string.field_window_min), form.minWidth, form.minHeight,
-            { w, h -> update { it.copy(minWidth = w, minHeight = h) } }, error("minWindowDp"),
+            { w, h -> update { it.copy(minWidth = w, minHeight = h) } }, error("minWindowDp"), needs,
         )
+        // Where the app can have it, a MenuArrangement stands in its place.
+        AppOption.CONTEXT_MENU -> SettingsItem(stringResource(R.string.field_context_menu), summary = needs, enabled = false)
         // The icon is a section (IconSection), and the zoom the app's own (T5.7).
-        AppOption.ICON, AppOption.ZOOM -> Unit
+        AppOption.ICON -> Unit
     }
 }
 
@@ -243,7 +270,7 @@ private fun Setting(option: AppOption, settings: AppSettings) {
  * Chrome, or Open in browser when Chrome isn't installed; one of the page's [messages] says when there is no browser.
  */
 @Composable
-internal fun Notes(notes: List<Notice>, messages: MessageState, under: Dp = 0.dp) {
+internal fun Notes(notes: List<Notice>, messages: MessageState, under: Dp = 0.dp, action: Pair<String, () -> Unit>? = null) {
     var dismissed by rememberSaveable(notes, stateSaver = NoticeSetSaver) { mutableStateOf(emptySet<Notice>()) }
     val context = LocalContext.current
     val chrome = remember(context) { Browser.hasChrome(context) }
@@ -267,7 +294,7 @@ internal fun Notes(notes: List<Notice>, messages: MessageState, under: Dp = 0.dp
                         messages.clearError()
                         if (!Browser.open(context, it, chrome)) messages.show(AppMessage(Tone.ERROR) { it.getString(R.string.no_browser) })
                     }
-                },
+                } ?: action,
             )
         }
     }
@@ -413,11 +440,11 @@ private fun AdBlockingItem(level: AdBlocking, update: FormUpdate) = DropdownItem
     ),
 )
 
-/** A window size as "1280 x 800 dp", which opens the dialog that edits it. */
+/** A window size as "1280 x 800 dp", which opens the dialog that edits it, or is greyed out and says what it [needs]. */
 @Composable
-private fun SizeItem(title: String, width: String, height: String, onChange: (String, String) -> Unit, error: String?) {
+private fun SizeItem(title: String, width: String, height: String, onChange: (String, String) -> Unit, error: String?, needs: String? = null) {
     var editing by rememberSaveable { mutableStateOf(false) }
-    NavigationItem(title, { editing = true }, summary = stringResource(R.string.window_size, width, height), error = error)
+    NavigationItem(title, { editing = true }, summary = needs ?: stringResource(R.string.window_size, width, height), error = error, enabled = needs == null)
     if (editing) {
         SizeDialog(title, width, height, onDone = { w, h ->
             editing = false
@@ -444,17 +471,8 @@ private fun ColorItem(
     enabled: Boolean = true,
     /** What a disabled item says in place of its value: what to change above to use it (R1.6). */
     disabledSummary: String? = null,
-    /** Opens the dialog, which [onOpened] then hears (R11.11). */
-    open: Boolean = false,
-    onOpened: () -> Unit = {},
 ) {
-    var editing by rememberSaveable { mutableStateOf(open) }
-    LaunchedEffect(open) {
-        if (open) {
-            editing = true
-            onOpened()
-        }
-    }
+    var editing by rememberSaveable { mutableStateOf(false) }
     SettingsItem(
         title = title,
         summary = when {

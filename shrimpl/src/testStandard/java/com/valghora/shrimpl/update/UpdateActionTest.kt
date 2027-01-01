@@ -8,6 +8,7 @@ import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.ShrimplActivity
+import com.valghora.shrimpl.backend.Installers
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ShrimplApp
 import com.valghora.shrimpl.core.update.Release
@@ -57,7 +58,7 @@ class UpdateActionTest {
     @Test
     fun theNotificationsActionAsksFirst() {
         app.getSharedPreferences("shrimpl_updates", Context.MODE_PRIVATE).edit(commit = true) { remove("allowed") }
-        val updates = Updates(app, app.container.installers, installedCode = 102, debug = true)
+        val updates = Updates(app, Installers(app, app.container.settings), installedCode = 102, debug = true)
         val release = (updates.status.value.result as UpdateResult.Available).release
         updates.install(release)
         ShadowLooper.idleMainLooper()

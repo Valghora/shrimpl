@@ -19,10 +19,11 @@ import kotlinx.coroutines.withContext
 /**
  * The web apps Shrimpl built (docs/SHRIMPL_SPEC.md R11.1): one directory per app under
  * `files/webapps/<appId>/` with `record.json` (written atomically) and the images of image icons.
- * Saves come from the UI and from web apps' binder calls at once (R11.9), so writes take turns.
+ * Saves come from the UI and from web apps' binder calls at once (R11.9), so writes take turns. Another [folder] holds
+ * records that aren't in the list, such as [com.valghora.shrimpl.backend.DirectApps] has.
  */
-class WebAppStore(context: Context) {
-    private val root = File(context.filesDir, "webapps")
+class WebAppStore(context: Context, folder: String = FOLDER) {
+    private val root = File(context.filesDir, folder)
     private val _records = MutableStateFlow(load())
 
     /** Held for each write, so two saves of one app's files can't interleave. */
@@ -42,6 +43,9 @@ class WebAppStore(context: Context) {
         require(IMAGE_NAME.matches(file)) { "invalid image name $file" }
         return File(directory(appId), file).readBytes()
     }
+
+    /** Whether [image] has the stored image [file]. */
+    fun hasImage(appId: String, file: String): Boolean = IMAGE_NAME.matches(file) && File(directory(appId), file).exists()
 
     /**
      * Saves [record], and [images] (file name to bytes) next to it. Icon images no option uses any more
@@ -70,9 +74,10 @@ class WebAppStore(context: Context) {
             require(IMAGE_NAME.matches(file)) { "invalid image name $file" }
             write(File(dir, file), bytes)
         }
+        // Invariant: before anything is deleted, as a record that can't be written leaves the one that names the old images (WebAppStoreTest).
+        write(File(dir, RECORD), WebAppRecord.encode(record).toByteArray())
         val used = record.iconOptions.imageFiles
         dir.listFiles { file -> IMAGE_NAME.matches(file.name) && file.name !in used }?.forEach(File::delete)
-        write(File(dir, RECORD), WebAppRecord.encode(record).toByteArray())
         _records.update { records -> (records.filter { it.appId != record.appId } + record).sortedBy { it.profile.name.lowercase() } }
     }
 
@@ -116,10 +121,42 @@ class WebAppStore(context: Context) {
         }
         .sortedBy { it.profile.name.lowercase() }
 
-    private companion object {
-        const val TAG = "Shrimpl"
-        const val RECORD = "record.json"
-        val APP_ID = Regex("[a-z][a-z0-9]*")
-        val IMAGE_NAME = Regex("icon-[a-z]+")
+    companion object {
+        private const val TAG = "Shrimpl"
+        private const val RECORD = "record.json"
+        private val APP_ID = Regex("[a-z][a-z0-9]*")
+        private val IMAGE_NAME = Regex("icon-[a-z]+")
+
+        /**
+         * The record of [appId] as it is saved now, or null, for the process of the site windows (R16.3), which only reads:
+         * the store belongs to Shrimpl's main process.
+         */
+        // Invariant: not through AtomicFile, which throws away what another process is writing as it opens the file (R16.3).
+        fun read(context: Context, appId: String): WebAppRecord? {
+            val file = file(context, appId, RECORD) ?: return null
+            return try {
+                WebAppRecord.decode(file.readText())
+            } catch (_: IOException) {
+                null
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "Can't read $appId: ${e.message}")
+                null
+            }
+        }
+
+        /** The keys of all apps in windows of Shrimpl's (R16.2), for the same process, or null when a record can't be read, which may have one. */
+        fun windowKeys(context: Context): Set<String>? {
+            val apps = File(context.filesDir, FOLDER).listFiles().orEmpty().filter { File(it, RECORD).exists() }.map { read(context, it.name) }
+            return if (null in apps) null else apps.mapNotNullTo(mutableSetOf()) { it?.windowKey }
+        }
+
+        /** An image icon's stored image, as [image] gives it, for the same process. */
+        fun readImage(context: Context, appId: String, name: String): ByteArray =
+            requireNotNull(file(context, appId, name.takeIf(IMAGE_NAME::matches).orEmpty())).readBytes()
+
+        private fun file(context: Context, appId: String, name: String): File? =
+            if (APP_ID.matches(appId)) File(File(File(context.filesDir, FOLDER), appId), name) else null
+
+        private const val FOLDER = "webapps"
     }
 }

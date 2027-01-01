@@ -1,5 +1,6 @@
 package com.example.app.ui.design
 
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -187,7 +188,7 @@ fun OptionCard(
     }
 }
 
-/** The one button a page is about: an icon and what it does. [secondary] for another that floats over it. */
+/** The one button a list is about: an icon and what it does. [secondary] for another that floats over it. */
 @Composable
 fun MainButton(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, secondary: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
@@ -205,6 +206,26 @@ fun MainButton(text: String, icon: ImageVector, onClick: () -> Unit, modifier: M
     }
 }
 
+/**
+ * The one that carries on, on a page (Save, Create): as tall as a sheet's, with an icon, and floating. It fades in and out with the
+ * [buttonFade] under it, both by one [actionFading].
+ */
+@Composable
+fun ActionButton(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) = Button(
+    onClick = onClick,
+    modifier = modifier.heightIn(min = Sizes.actionButton),
+    shape = DesignShapes.Pill,
+    contentPadding = PaddingValues(start = Sizes.mainButtonStart, end = Sizes.actionButtonEnd),
+    elevation = ButtonDefaults.buttonElevation(defaultElevation = Sizes.mainButtonShadow),
+) {
+    Icon(icon, contentDescription = null, modifier = Modifier.size(Sizes.smallIcon))
+    Spacer(Modifier.width(Space.space8))
+    Text(text)
+}
+
+/** How a page's action buttons and their fade come and go: Material's default for fades, at a third of its speed. */
+val actionFading = spring<Float>(stiffness = 178f)
+
 /** An icon-only button: [label] names the action to screen readers and in the tooltip, which [tooltip] can add a shortcut to. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -219,9 +240,9 @@ fun TooltipIconButton(label: String, icon: ImageVector, onClick: () -> Unit, too
     }
 }
 
-/** What fades out under floating buttons: clear [Sizes.buttonFade] above them, solid [color] from [Sizes.buttonMargin] below their upper edge. */
-fun Modifier.buttonFade(color: Color): Modifier = drawBehind {
-    val end = (Sizes.buttonFade + Sizes.buttonMargin).toPx()
+/** What fades out under floating buttons: clear [fade] above them ([Sizes.mainButtonFade] for a list's main button), solid [color] from [Sizes.buttonMargin] below their upper edge. */
+fun Modifier.buttonFade(color: Color, fade: Dp = Sizes.buttonFade): Modifier = drawBehind {
+    val end = (fade + Sizes.buttonMargin).toPx()
     drawRect(Brush.verticalGradient(0f to color.copy(alpha = 0f), 0.7f to color.copy(alpha = 0.94f), 1f to color, endY = end))
 }
 

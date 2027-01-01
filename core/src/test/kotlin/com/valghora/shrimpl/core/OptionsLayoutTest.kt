@@ -3,26 +3,28 @@ package com.valghora.shrimpl.core
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** docs/TEMPLATE_SPEC.md T5.8: the window's size picks how App options shows (docs/WINDOW_SIZES.md). */
+/** docs/TEMPLATE_SPEC.md T5.8: the window's size picks what App options shows in (docs/WINDOW_SIZES.md). */
 class OptionsLayoutTest {
     @Test
-    fun aPhoneFillsItsWindowBothWaysUp() {
-        assertEquals(OptionsLayout.FULL_WINDOW, OptionsLayout.of(411, 891))
-        assertEquals(OptionsLayout.FULL_WINDOW, OptionsLayout.of(915, 412))
+    fun aPhoneHasTheSheetBothWaysUp() {
+        assertEquals(OptionsLayout.SHEET, OptionsLayout.of(411, 891, shares = false))
+        assertEquals(OptionsLayout.SHEET, OptionsLayout.of(915, 412, shares = false))
     }
 
     @Test
-    fun aPopupStartsAt600By480Dp() {
-        assertEquals(OptionsLayout.FULL_WINDOW, OptionsLayout.of(599, 900))
-        assertEquals(OptionsLayout.ONE_PAGE, OptionsLayout.of(600, 900))
-        assertEquals(OptionsLayout.FULL_WINDOW, OptionsLayout.of(900, 479))
-        assertEquals(OptionsLayout.ONE_PAGE, OptionsLayout.of(900, 480))
+    fun theDialogStartsAt600By480Dp() {
+        assertEquals(OptionsLayout.SHEET, OptionsLayout.of(599, 900, shares = true))
+        assertEquals(OptionsLayout.DIALOG, OptionsLayout.of(600, 900, shares = true))
+        assertEquals(OptionsLayout.SHEET, OptionsLayout.of(900, 479, shares = true))
+        assertEquals(OptionsLayout.DIALOG, OptionsLayout.of(900, 480, shares = true))
     }
 
     @Test
-    fun twoPanesStartAt1200Dp() {
-        assertEquals(OptionsLayout.ONE_PAGE, OptionsLayout.of(1199, 900))
-        assertEquals(OptionsLayout.TWO_PANES, OptionsLayout.of(1200, 900))
-        assertEquals("too short for any popup", OptionsLayout.FULL_WINDOW, OptionsLayout.of(1920, 479))
+    fun thePopupStartsWhereShrimplShowsItsOwn() {
+        assertEquals(OptionsLayout.DIALOG, OptionsLayout.of(839, 900, shares = false))
+        assertEquals(OptionsLayout.POPUP, OptionsLayout.of(840, 900, shares = false))
+        assertEquals(OptionsLayout.DIALOG, OptionsLayout.of(1199, 900, shares = true))
+        assertEquals(OptionsLayout.POPUP, OptionsLayout.of(1200, 480, shares = true))
+        assertEquals(OptionsLayout.SHEET, OptionsLayout.of(1200, 479, shares = true))
     }
 }

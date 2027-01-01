@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.WebAppDraft
@@ -40,6 +41,7 @@ class IconSettingsTest {
             ProfileForm.from(Profile(name = "Example", appId = "example", startUrl = "https://example.com/", internalDomains = listOf("example.com"), iconBackground = "#3367D6")),
             brand = null,
             website = null,
+            backend = BackendRef.APK_BUILDER,
         )
         assertEquals(IconOptions.Option.WEBSITE, draft.icons.selected)
         assertEquals(IconRecord.Kind.LETTER, draft.icons.website.kind)

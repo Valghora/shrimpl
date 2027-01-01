@@ -1,16 +1,18 @@
 package com.valghora.shrimpl.ui
 
 import com.valghora.shrimpl.build.BuildOrder
-import com.valghora.shrimpl.ui.common.BatchApp
-import com.valghora.shrimpl.ui.common.BuildController
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BatchApp
+import com.valghora.shrimpl.build.BuildController
+import com.valghora.shrimpl.build.BuildState
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -25,9 +27,12 @@ import org.robolectric.shadows.ShadowLooper
  * they end, and Try again builds the ones that aren't done. Builds play back through the test tags (R13.2): an app named
  * "fail …" fails.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class BuildRetryTest {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    /** Its clock moves on only in [await], so the pace of the played-back builds takes no time. */
+    private val clock = TestCoroutineScheduler()
+    private val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(clock))
 
     @After
     fun tearDown() = scope.cancel()
@@ -36,7 +41,10 @@ class BuildRetryTest {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (!done(state.value) && System.currentTimeMillis() < deadline) {
             ShadowLooper.idleMainLooper()
-            Thread.sleep(20)
+            clock.advanceTimeBy(100)
+            clock.runCurrent()
+            // Files are read and written on other threads, which take real time.
+            Thread.sleep(2)
         }
         assertTrue("state ${state.value}", done(state.value))
     }

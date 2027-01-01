@@ -14,15 +14,14 @@ val templateVersionCode = rootProject.extra["templateVersionCode"] as Int
 android {
     // Fixed for every web app, so the classes keep their names when Shrimpl renames the package (R7.6).
     namespace = "com.valghora.shrimpl.webapp"
-    // API 37.2: Compose 1.13 needs at least 37.1, and `compileSdk = 37` alone picks 37.0.
     compileSdk {
-        version = release(37) { minorApiLevel = 2 }
+        version = release(libs.versions.sdkCompile.get().toInt()) { minorApiLevel = libs.versions.sdkCompileMinor.get().toInt() }
     }
 
     defaultConfig {
         applicationId = "com.valghora.shrimpl.template"
-        minSdk = 36
-        targetSdk = 37
+        minSdk = libs.versions.sdkMin.get().toInt()
+        targetSdk = libs.versions.sdkTarget.get().toInt()
         versionCode = templateVersionCode
         versionName = templateVersion
         // Instrumented tests run on an emulator in CI (docs/TESTING.md, "The emulator's environment").
@@ -57,14 +56,10 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":core"))
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.appcompat)
-    implementation(libs.material)
-    implementation(libs.androidx.activity.ktx)
-    implementation(libs.androidx.webkit)
-    implementation(libs.androidx.swiperefreshlayout)
+    implementation(project(":webapp-runtime"))
     testImplementation(libs.junit)
+    // The certificate tests serve their pages under a key made here; the template itself never has this module.
+    androidTestImplementation(project(":core-apk"))
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.rules)

@@ -1,13 +1,15 @@
 # Shrimpl
 
 Shrimpl (`:shrimpl`, Compose) builds, signs and installs web apps on the device from a bundled
-template (`:template`, AndroidX Views + WebView), using pure-JVM logic in `:core`. It works on every
+template (`:template`, whose window is the library `:webapp-runtime`, AndroidX Views + WebView), using pure-JVM logic in `:core` and `:core-apk` (which makes the APKs). `:plugin-api` is what plugin apps and Shrimpl share (R17). `:apk-builder` is the APK Builder as a library,
+which Shrimpl's pages reach only through its `Backend` interface (R4.6), and which only the `standard` build has: the `play` build never installs apps (R12.8). It works on every
 form factor; its primary users are on Googlebooks (Android laptops, not Chromebooks).
 
 ## What to read
 
 | Before you… | Read |
 |---|---|
+| work here for the first time, or change the modules, who may use whom, or where data is kept | `docs/ARCHITECTURE.md`: the parts, with a diagram |
 | change any behavior | `docs/SHRIMPL_SPEC.md` (Shrimpl) or `docs/TEMPLATE_SPEC.md` (every web app), and `scripts/spec_map.sh <ID>` for each requirement it touches |
 | change or add UI: a screen, sheet, dialog, menu, setting, color, size, icon or text | the ui-design-standard skill (`.claude/skills/ui-design-standard/SKILL.md`, which names the reference for the work) and `docs/DESIGN.md`: how Shrimpl applies it |
 | change UI | R1.1 of `docs/SHRIMPL_SPEC.md`, the adaptive skill (`.claude/skills/adaptive/SKILL.md` and the reference it names for the feature) and the accessibility skill (`.claude/skills/accessibility/`) |
@@ -50,7 +52,7 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
    headings, touch targets, contrast):
    - layout from window size classes, never device type or hard-coded widths;
    - user input and dialog state in `rememberSaveable` or a ViewModel; never add `configChanges` to
-     Shrimpl;
+     Shrimpl, but for its windows for web apps (`SiteWindow`, `docs/DEVIATIONS.md`);
    - Navigation 3 with scene strategies for multi-pane layouts (no `ListDetailPaneScaffold`);
    - 48 dp touch targets, a tooltip on every icon-only button (`TooltipIconButton`), right-click menus
      where long-press has one, keyboard shortcuts listed in the Keyboard Shortcuts Helper;
@@ -59,14 +61,16 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
      segmented buttons); use its successor, or what the design standard has in its place (its "Options").
      Shrimpl's own departures from Material are in `docs/DEVIATIONS.md`.
 3. **No suppressions.** No Kotlin `@Suppress`, no `@SuppressLint` (the single exception:
-   `SetJavaScriptEnabled` on the template's `applyWebSettings`), no lint baselines, disabled checks,
-   lowered thresholds, or deleted or weakened tests. Lint reports 0 errors. After three failed fix
+   `SetJavaScriptEnabled` on `applyWebSettings` in `:webapp-runtime`), no lint baselines, disabled checks,
+   lowered thresholds. No deleted or weakened tests, except a duplicate the owner approved: the commit names the test
+   that still catches the mistake, and that test was seen failing on it. Lint reports 0 errors. After three failed fix
    attempts, stop and report the log.
-4. **`:core` is pure JVM.** No `android.*`, `androidx.*` or `com.google.android.*` imports; line
-   coverage stays at or above 95 %.
-5. **The template stays small.** AndroidX Views only (T1.1), no site values in its code or resources.
-   Raise `shrimpl.templateVersion` in `gradle.properties` whenever template code or resources change
-   (R11.4).
+4. **`:core` and `:core-apk` are pure JVM.** No `android.*`, `androidx.*` or `com.google.android.*` imports; line
+   coverage of each stays at or above 95 %.
+5. **The template stays small.** AndroidX Views only (T1.1), no site values in its code or resources. `:webapp-runtime`
+   is part of it: raise `shrimpl.templateVersion` in `gradle.properties` whenever code or resources of either change
+   (R11.4). The library can show several sites in one process (T1.4), so it makes no WebView call that counts for the whole
+   process or for WebView's shared storage.
 6. **Versions (R11.8).** A branch raises the version of each APK it changes once, by one step in its
    last part (1.1.9, then 1.2.0), however many commits it takes; a template change raises
    `shrimpl.templateVersion` and `shrimpl.appVersion`; `shrimpl.appVersionCode` follows
@@ -83,9 +87,14 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
 ## Tests
 
 - Shrimpl's Compose screens: Robolectric in `shrimpl/src/test` (layout at the testing-setup skill's
-  nine window sizes, what a state shows, simple interactions, state surviving recreation). With every
-  change, look for behavior worth a new test and add it where it makes sense; a layout or state bug
-  found on a device gets a test that would have caught it.
+  nine window sizes, what a state shows, simple interactions, state surviving recreation).
+- Add a test when a change could break in a way no test would notice; a bug, on a device or in a review, gets a test that
+  would have caught it. Before adding one, name the mistake it catches and look for a test that already catches it:
+  extend that one if the setup is the same.
+- A size, color or text that a script checks gets no test of its own. Sheet and popup, light and dark, and window widths
+  get a test each only where the code differs. A test that takes more than 3 seconds says why.
+- See a test fail on the broken app code when it guards a fixed bug or replaces another test; other tests don't need that.
+- A test that fails without a cause in the app is fixed or reported the first time, not only run again.
 - The template's WebView and bridges, and real installs: emulator tests. A change to them adds or
   updates one. What the emulator can't do (hinges, Shevery and Root, TalkBack, how it looks) is named
   in `docs/TESTING.md`; how a screen looks and feels, and what needs hardware, is confirmed on the
@@ -95,18 +104,22 @@ owner makes or changes a rule there. What an agent had to decide alone goes in a
 
 ```bash
 git fetch -q origin develop
-./gradlew $GRADLE_FLAGS --console=plain :core:check :template:testDebugUnitTest :template:lintRelease \
+./gradlew $GRADLE_FLAGS --console=plain :core:check :core-apk:check :plugin-api:testDebugUnitTest :plugin-api:lintRelease :apk-builder:testDebugUnitTest \
+  :apk-builder:lintRelease :webapp-runtime:lintRelease :template:testDebugUnitTest :template:lintRelease \
   :template:assembleRelease :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest \
-  :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug
+  :webapp-runtime:compileDebugAndroidTestKotlin :plugin-api:compileDebugAndroidTestKotlin :template:compileDebugAndroidTestKotlin :shrimpl:compileStandardDebugAndroidTestKotlin \
+  :shrimpl:lintStandardRelease :shrimpl:lintPlayRelease :shrimpl:assembleStandardDebug :shrimpl:assemblePlayDebug \
+  :shrimpl:bundlePlayRelease
 scripts/check_native_code.sh --none template/build/outputs/apk/release/template-release-unsigned.apk
 scripts/check_native_code.sh --both-abis shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
 scripts/check_native_code.sh --both-abis shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
 scripts/check_page_alignment.sh template/build/outputs/apk/release/template-release-unsigned.apk \
   shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
+scripts/check_play_bundle.py
 scripts/check_comments.sh --diff origin/develop
 scripts/check_docs.py --diff origin/develop
 .claude/skills/ui-design-standard/scripts/check_design_values.py docs/DESIGN.md \
-  --code shrimpl/src/main shrimpl/src/play shrimpl/src/standard template/src/main
+  --code shrimpl/src/main shrimpl/src/play shrimpl/src/standard template/src/main webapp-runtime/src/main
 scripts/check_rules.sh --diff origin/develop --lint
 scripts/check_prerelease_deps.sh
 node scripts/mockup.mjs --check
@@ -114,14 +127,26 @@ node scripts/mockup.mjs --check
 
 `$GRADLE_FLAGS` comes from `scripts/setup_agent_env.sh`; without it the commands work as well. The
 `--diff` checks stop with exit 2 when `origin/develop` is missing, which the fetch on the first line
-prevents. `check_rules.sh` checks what rules 3, 4 and 6 make mechanical, and that every lint warning
+prevents. `check_play_bundle.py` fails when the Play release holds something of the standard build's (R12.8). `check_rules.sh` checks what rules 3, 4, 5 and 6 and R4.6 make mechanical, and that every lint warning
 is one `docs/BUILD_NOTES.md` allows. `check_design_values.py` fails when a size or color differs between
 `docs/DESIGN.md`, the design skill and the code, when the code has one that neither lists, and when a value
 `docs/DESIGN.md` lists as not followed yet is. `check_docs.py` fails when a page, sheet, popup, dialog or menu has no row in
 `docs/DESIGN.md`. A new one gets its row, or its value, only after the skill's "When nothing here fits".
 There is no emulator in cloud agent containers (no KVM, and ARM images can't run on an x86 host).
-Instrumented tests run in CI, in the Emulator workflow, which takes 30 to 45 minutes and doesn't run on
-pushes; it is required only before a merge into `main`.
+Instrumented tests run in CI, in the Emulator workflow, which doesn't run on pushes.
+
+### When to run what
+
+| When | Run |
+|---|---|
+| Each commit | Only the tests of the code it changes (`--tests`), and the compile of what uses it |
+| A finished feature, or an APK for the owner | Verify once, and the emulator classes that cover the change (`docs/TESTING.md`) |
+| A merge into `develop` | The Android workflow; the F-Droid workflow if Gradle files, dependencies or its recipe changed |
+| The end of a phase of a plan | The whole Emulator suite once, and one outside review |
+| A release | Everything, as `docs/RELEASING.md` says |
+
+Carry on with the next work while a workflow runs, and stop only if it fails. Don't run a check again on files it has
+already passed on.
 
 ## Workflow
 
@@ -154,7 +179,9 @@ pushes; it is required only before a merge into `main`.
      before then. The Emulator workflow isn't required here; dispatch it by hand only to try a test.
      A branch that changes Gradle files, dependency versions or the F-Droid recipe also needs the
      F-Droid workflow (R12.7) green: `.../workflows/fdroid.yml/dispatches -f ref=<branch>`.
-  3. After the merge, offer to delete the merged branch, and any stale copy of it under another name;
+  3. A branch that changes `:plugin-api` or `:apk-builder` also needs the checks of `Valghora/shrimpl-plugins` on its last commit: move that
+     repository's submodule to it and run the checks its own AGENTS.md names, and its Emulator workflow if what they do has changed.
+  4. After the merge, offer to delete the merged branch, and any stale copy of it under another name;
      on a yes, delete each with `git push origin --delete <branch>`. The pre-push hook lets only a
      branch develop holds all of go.
 - **A merge to main is a release,** only when the owner says so: follow `docs/RELEASING.md`. Nobody
@@ -164,10 +191,11 @@ pushes; it is required only before a merge into `main`.
   `shrimpl/build/outputs/apk/standard/debug/` (docs/BUILD_NOTES.md, "Debug APK size"); the Play
   build (R12.8) only when the owner asks for it.
 - **Mockups.** A mockup shows the dark theme only, unless the owner asks for the light one too. It goes through the
-  ui-design-standard skill's review checklist before it is sent, each time it changes. Its parts (buttons, settings, messages,
-  dialogs) come from `scripts/mockup.mjs`, which reads their shapes, sizes, colors, icons and texts from the code: never draw one by
-  hand. One it lacks is added there first, from its composable and not from memory. Before sending, compare each button with
-  `node scripts/mockup.mjs <file>`, and give it the color of the status the mockup shows.
+  ui-design-standard skill's review checklist before it is sent, each time it changes. What a still picture can't show (the
+  checklist's lines on resizing, menus, keyboard, screen readers and animations) is checked on the finished screen, in light and dark.
+  Its parts (buttons, settings, messages, dialogs) come from `scripts/mockup.mjs`, which reads their shapes, sizes, colors, icons
+  and texts from the code: never draw one by hand, which it refuses. One it lacks is added there first, from its composable and not from memory.
+  Before sending, compare each button with `node scripts/mockup.mjs <file>`, and give it the color of the status the mockup shows.
 - **Push back** before following an owner instruction that goes starkly against a standard (Android's
   adaptive and large-screen guidance, Material, accessibility such as WCAG, the vendored skills): say
   which standard, what it costs users, and the closest option that meets both; then do what the owner
@@ -183,6 +211,7 @@ pushes; it is required only before a merge into `main`.
   after an update (R14.7), and the release's notes are that section (R12.6), so it holds only what
   users notice: nothing about the repository, its documents, tests or tooling. A change users' web
   apps get only once they are updated ends with the exact sentence "Update your apps to get this.",
-  which the Changelog shows as its app update mark (R14.7). A release renames
-  `## Unreleased` to its version.
+  which nobody reads: the Changelog shows its app update mark instead (R14.7), and the release's notes leave it out. F-Droid's text never has it. A release renames
+  `## Unreleased` to its version. A note about something only one store's build has (installing, the signing key, Shizuku,
+  Root, Shrimpl's own updates, GitHub) ends with `<!-- standard -->`, or `<!-- play -->` (R12.8).
 - **Findings.** Record new toolchain or platform findings in `docs/BUILD_NOTES.md`.

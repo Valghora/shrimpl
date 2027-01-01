@@ -5,7 +5,7 @@ import android.content.Context
 import com.google.android.material.color.DynamicColors
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.records.BuilderIdentity
-import com.valghora.shrimpl.core.records.LiveSettings
+import com.valghora.shrimpl.runtime.SiteSession
 import com.valghora.shrimpl.core.profile.ProfileCodec
 import com.valghora.shrimpl.core.profile.ProfileException
 import java.io.FileNotFoundException
@@ -18,8 +18,11 @@ import java.io.IOException
 class WebApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        profile = loadProfile(this)
         builder = loadBuilder(this)
+        val profile = loadProfile(this)
+        val host = InstalledApp(this, profile.appId, builder)
+        session = sessionOf(this, profile, builder, host)
+        host.startsAt(session.startHost)
         // Without this, menus, dialogs and the App options panel use Material's baseline purple, not the
         // wallpaper colors Shrimpl and the header already use.
         DynamicColors.applyToActivitiesIfAvailable(this)
@@ -29,29 +32,23 @@ class WebApp : Application() {
         const val PROFILE_ASSET = "shrimpl/profile.json"
         const val BUILDER_ASSET = "shrimpl/builder.json"
 
-        /**
-         * The Shrimpl that built this app (T5.9), the only one it takes live settings and filter lists
-         * from; null when the APK doesn't name one, and then it takes them from none.
-         */
-        @Volatile
-        var builder: BuilderIdentity? = null
+        /** The one site this app is, for all of its windows (T1.4). */
+        lateinit var session: SiteSession
             private set
 
         /**
-         * The site this app wraps. Replaced on the main thread (T5.9) and read on WebView's network
-         * thread and the ad blocker's, so it is volatile.
+         * The Shrimpl that built this app (T5.9), the only one it takes live settings and filter lists from; null when the
+         * APK doesn't name one, and then it takes them from none.
          */
-        @Volatile
-        lateinit var profile: Profile
+        internal var builder: BuilderIdentity? = null
             private set
 
-        /**
-         * Takes the live settings Shrimpl has now (docs/TEMPLATE_SPEC.md T5.9); everything else stays as
-         * this build's profile has it.
-         */
-        fun takeLiveSettings(settings: LiveSettings) {
-            profile = settings.applyTo(profile)
-        }
+        /** The site and its settings as they are now. */
+        val profile: Profile get() = session.profile
+
+        /** The app as the site of [profile]. */
+        internal fun sessionOf(app: Context, profile: Profile, builder: BuilderIdentity?, host: InstalledApp = InstalledApp(app, profile.appId, builder)) =
+            SiteSession(app, profile, host)
 
         private fun loadBuilder(context: Context): BuilderIdentity? = try {
             context.assets.open(BUILDER_ASSET).bufferedReader().use { BuilderIdentity.decode(it.readText()) }

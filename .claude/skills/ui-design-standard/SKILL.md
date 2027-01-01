@@ -42,7 +42,7 @@ A table or section with one label has it for all its rows.
 
 | Size | Window width | Panes | What covers a page |
 |---|---|---|---|
-| S | under 600 | one | bottom sheet |
+| S | under 600 | one | bottom sheet, 24 below the status or title bar |
 | M | 600 up to the two-pane threshold | one, its column at most 924 | bottom sheet, 56 below the title bar |
 | L | the threshold to 1599 | two: a list of 412 and a page with a column of at most 720 | popup |
 | XL | from 1600 | two: a list of 540, the same page | popup |
@@ -99,8 +99,8 @@ dark. For each line answer yes, no or doesn't apply, with where you looked.
 2. The page's column is at most 924 with one pane and 720 beside the list, centered.
 3. Every page has a back arrow with one pane, and with two only where there is a page to go back to in the pane. No X closes a page.
 4. The top bar has the title, then icon buttons, with "more" or Settings last. It keeps its height as the page scrolls, except with large text.
-5. The main button floats at the bottom end, of the list or of the page's column, 16 from the bottom, over a fade of 56, and the page's
-   end scrolls clear of it. Only in a page pane that is empty or couldn't load it is under the text in
+5. The main button of a list (56 tall, over a fade of 56) and the action buttons of a page (40 tall, over a fade of 40, which comes and goes with
+   them) float at the bottom end, of the list or of the page's column, 16 from the bottom, and the end scrolls clear of them. Only in a page pane that is empty or couldn't load it is under the text in
    the middle.
 6. A task over a page is a sheet with one pane, a popup with two, a sheet under 480 tall, with the same contents and buttons. A
    question or a single value is a dialog at every size.

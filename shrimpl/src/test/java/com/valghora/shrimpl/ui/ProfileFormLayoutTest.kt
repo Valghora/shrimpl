@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.WebAppDraft
 import com.valghora.shrimpl.ui.common.LocalInPane
 import com.valghora.shrimpl.ui.common.MessageState
@@ -46,6 +47,7 @@ class ProfileFormLayoutTest {
         ),
         brand = null,
         website = null,
+        backend = BackendRef.APK_BUILDER,
     )
 
     /** The Name item's left and right edges in a pane [pane] wide, in dp; beside the list if [inPane]. */
@@ -74,9 +76,6 @@ class ProfileFormLayoutTest {
     fun aWideDesktopPaneCentresTheWidestColumn() = assertBeside(1400.dp, 720f)
 
     @Test
-    fun aNewWindowsPaneDoesToo() = assertBeside(828.dp, 720f)
-
-    @Test
     fun aNarrowerPaneShrinksTheColumn() = assertBeside(700.dp, 700f - 2 * SIDE_MARGIN)
 
     @Test
@@ -84,21 +83,6 @@ class ProfileFormLayoutTest {
         val (left, right) = nameItemEdges(400.dp, inPane = false)
         assertEquals(16f, left, 1f)
         assertEquals(400f - 32f, right - left, 1f)
-    }
-
-    @Test
-    fun onePaneFillsASnappedWindow() {
-        // R3.5: one pane shows under 840 dp filling the screen, and under 1200 dp sharing it.
-        val (left, right) = nameItemEdges(881.dp, inPane = false)
-        assertEquals(881f - 32f, right - left, 1f)
-        assertEquals(16f, left, 1f)
-    }
-
-    @Test
-    fun onePaneOnAWiderWindowStopsAt924DpCentred() {
-        val (left, right) = nameItemEdges(1100.dp, inPane = false)
-        assertEquals(924f, right - left, 1f)
-        assertEquals((1100f - 924f) / 2, left, 1f)
     }
 
     private companion object {

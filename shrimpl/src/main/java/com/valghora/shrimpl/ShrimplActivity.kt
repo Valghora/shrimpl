@@ -23,23 +23,22 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavKey
-import com.valghora.shrimpl.data.AppScreen
 import com.valghora.shrimpl.data.ChangelogNotes
 import com.valghora.shrimpl.ui.CreateKey
 import com.valghora.shrimpl.ui.EditKey
-import com.valghora.shrimpl.ui.edit.EditRequest
 import com.valghora.shrimpl.ui.SettingsKey
 import com.valghora.shrimpl.ui.ShrimplNavigation
 import com.valghora.shrimpl.ui.common.ChangelogSheet
 import com.valghora.shrimpl.ui.common.LocalSharingScreen
 import com.valghora.shrimpl.ui.backup.BackupPage
 import com.valghora.shrimpl.ui.backup.BackupViewModel
+import com.valghora.shrimpl.ui.common.LocalBuildSheets
 import com.valghora.shrimpl.ui.common.LocalMessages
 import com.valghora.shrimpl.ui.common.LocalPageShortcuts
 import com.valghora.shrimpl.ui.common.PageShortcuts
-import com.valghora.shrimpl.ui.common.UpdateQuestion
-import com.valghora.shrimpl.ui.rebuild.RebuildPage
-import com.valghora.shrimpl.ui.rebuild.RebuildViewModel
+import com.valghora.shrimpl.ui.interrupted.InterruptedBuilds
+import com.valghora.shrimpl.ui.interrupted.InterruptedViewModel
+import com.valghora.shrimpl.ui.settings.StoreSettings
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
 import com.valghora.shrimpl.ui.theme.isDark
 import kotlinx.coroutines.channels.Channel
@@ -56,14 +55,14 @@ class ShrimplActivity : ComponentActivity() {
      */
     private val pages = Channel<NavKey>(capacity = Channel.BUFFERED)
 
-    /** The rebuild page a web app opened (R11.11), over whatever screen shows. */
-    private val rebuild: RebuildViewModel by viewModels {
-        viewModelFactory { initializer { RebuildViewModel(container, createSavedStateHandle()) } }
-    }
-
     /** Backing up and restoring apps (R11.12), over whatever screen shows. */
     private val backup: BackupViewModel by viewModels {
         viewModelFactory { initializer { BackupViewModel(container, application.contentResolver, createSavedStateHandle()) } }
+    }
+
+    /** The builds whose end hasn't been seen (R11.13), over whatever screen shows. */
+    private val interrupted: InterruptedViewModel by viewModels {
+        viewModelFactory { initializer { InterruptedViewModel(container) } }
     }
 
     /** What Ctrl+F and Ctrl+S do on the page that is open (R1.1). */
@@ -93,11 +92,12 @@ class ShrimplActivity : ComponentActivity() {
                     LocalSharingScreen provides sharingScreen.value,
                     LocalMessages provides backup.messages,
                     LocalPageShortcuts provides shortcuts,
+                    LocalBuildSheets provides interrupted.sheets,
                 ) {
                     ShrimplNavigation(pages.receiveAsFlow(), onBackup = backup::start)
-                    RebuildPage(rebuild, onLeave = { moveTaskToBack(true) })
-                    BackupPage(backup, onLeave = { moveTaskToBack(true) })
-                    container.updates?.let { UpdateQuestion(it) }
+                    BackupPage(backup)
+                    InterruptedBuilds(interrupted, onBackUpKey = { pages.trySend(SettingsKey.toBackUp(container.backends)) })
+                    StoreSettings.Questions()
                     // R14.7: the Changelog after an update, once, over whatever screen opened first.
                     val unseen by container.changelogNotes.pending.collectAsStateWithLifecycle()
                     if (unseen) {
@@ -116,21 +116,18 @@ class ShrimplActivity : ComponentActivity() {
 
     /**
      * Opens the page an intent asks for: Settings from the update notification (docs/SHRIMPL_SPEC.md
-     * R14.5), whose Update action goes through UpdateActionActivity instead, or a page a web app was let
-     * open (R11.11, R11.12). Any app can send this activity an intent through the launcher entries, so none may
-     * start an update, and a web app's page opens only for the token of an [AppScreen] Shrimpl made.
+     * R14.5), whose Update action goes through UpdateActionActivity instead, or a web app's edit page that
+     * it was let open (R11.11). Any app can send this activity an intent through the launcher entries, so none may
+     * start an update, and an edit page opens only for a token Shrimpl made.
      */
     private fun handlePageIntent(intent: Intent) {
         when (intent.action) {
-            ACTION_SHOW_UPDATES -> pages.trySend(SettingsKey)
+            ACTION_SHOW_UPDATES -> pages.trySend(SettingsKey())
+            // R16.9: the notification's Reopen. Another app can ask for it too, which opens only what the user had open.
+            ACTION_REOPEN -> container.windowsWatch.reopen(this)
             ACTION_OPEN_SCREEN -> {
                 val token = intent.getStringExtra(EXTRA_SCREEN) ?: return
-                when (val screen = container.appScreens.take(token)) {
-                    is AppScreen.Rebuild -> rebuild.open(screen.appId, screen.changes)
-                    is AppScreen.Edit -> pages.trySend(EditKey(screen.appId, EditRequest(token, screen.headerColor)))
-                    is AppScreen.Backup -> backup.open(screen.restore, screen.shrimpl)
-                    null -> Unit
-                }
+                container.appScreens.take(token)?.let { appId -> pages.trySend(EditKey(appId, request = token)) }
             }
         }
     }
@@ -145,7 +142,7 @@ class ShrimplActivity : ComponentActivity() {
         if (event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed && event.repeatCount == 0) {
             val done = when (keyCode) {
                 KeyEvent.KEYCODE_N -> pages.trySend(CreateKey).isSuccess
-                KeyEvent.KEYCODE_COMMA -> pages.trySend(SettingsKey).isSuccess
+                KeyEvent.KEYCODE_COMMA -> pages.trySend(SettingsKey()).isSuccess
                 KeyEvent.KEYCODE_F -> shortcuts.search()
                 KeyEvent.KEYCODE_S -> shortcuts.save()
                 else -> false
@@ -174,6 +171,9 @@ class ShrimplActivity : ComponentActivity() {
     companion object {
         /** The update notification opens Settings (R14.5). */
         const val ACTION_SHOW_UPDATES = "com.valghora.shrimpl.action.SHOW_UPDATES"
+
+        /** Reopens the web apps that closed (R16.9). */
+        const val ACTION_REOPEN = "com.valghora.shrimpl.action.REOPEN"
 
         /** A web app opens the page that [EXTRA_SCREEN]'s token stands for (R11.11). */
         const val ACTION_OPEN_SCREEN = "com.valghora.shrimpl.action.OPEN_SCREEN"

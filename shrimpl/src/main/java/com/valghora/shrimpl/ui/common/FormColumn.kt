@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,10 +22,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -35,6 +38,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.lerp
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
@@ -48,26 +52,28 @@ import com.valghora.shrimpl.R
  * A scrolling page of settings sections in the settings column. With one pane, or
  * in a pane too narrow for the column, the sections take the full width with a 16 dp margin. [scrollState]
  * is shared with the page's [PageTopBar], which collapses as the page scrolls. It goes in a [PageScaffold]: the last
- * section ends [bottom] above the navigation bar, or higher where the page's buttons and their fade are, or a message, and
+ * section ends [bottom] above the navigation bar, or higher where the page's [ActionButtons] and their shade come, or a message, and
  * keyboard focus stays clear of them (R1.3). In a low page the buttons come after the last section instead of floating. A
- * page that never has buttons doesn't fade ([fades]).
+ * page that never has buttons keeps no room for them ([acts]). A message that stays comes first (R1.7), if what it is about is this page as a
+ * whole ([about]) and not a section of it, which has its own place for one.
  */
 @Composable
 fun FormColumnLayout(
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
     bottom: Dp = 32.dp,
-    fades: Boolean = true,
+    acts: Boolean = true,
+    about: (Any?) -> Boolean = { it == null },
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val inPane = LocalInPane.current
     val room = LocalPageRoom.current
-    val fade = if (fades) pageFade(room) else 0.dp
+    val end = if (acts) actionRoom(room) else 0.dp
     BoxWithConstraints(modifier.fillMaxSize()) {
         val column = formColumn(maxWidth, inPane)
         val margin = if (inPane) FULL_WIDTH_MARGIN else onePaneMargin(maxWidth)
         val usual = LocalBringIntoViewSpec.current
-        ScrollsClearOf(fade, room) {
+        ScrollsClearOf(end, room) {
             // The scroll area fills the pane; the column inside it gets its own width (a width set after
             // fillMaxSize on the same modifier can't shrink it).
             Column(Modifier.fillMaxSize().focusStaysClearOf(room, scrollState).verticalScroll(scrollState)) {
@@ -77,9 +83,12 @@ fun FormColumnLayout(
                     Modifier.padding(start = column.start).width(column.width)
                 }
                 val buttons = room.buttons
-                Column(if (buttons == null) sections.endsAbove(room, maxOf(fade, bottom + room.inset)) else sections) {
+                Column(if (buttons == null) sections.endsAbove(room, maxOf(end, bottom + room.inset)) else sections) {
                     // Only the page itself is under the button, not a row in it that scrolls sideways.
-                    CompositionLocalProvider(LocalBringIntoViewSpec provides usual) { content() }
+                    CompositionLocalProvider(LocalBringIntoViewSpec provides usual, LocalPageScroll provides scrollState) {
+                        StayingMessage(Modifier.padding(top = NOTICE_MARGIN, bottom = NOTICE_UNDER), bring = { scrollState.animateScrollTo(0) }, holds = about)
+                        content()
+                    }
                 }
                 if (buttons != null) {
                     // As far from the edges as the scaffold has a floating one.
@@ -90,11 +99,17 @@ fun FormColumnLayout(
                 }
             }
         }
-        if (fade > 0.dp) {
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(fade).buttonFade(MaterialTheme.colorScheme.surface))
+        if (end > 0.dp) {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(end).graphicsLayer { alpha = room.shade() }.buttonFade(MaterialTheme.colorScheme.surface))
         }
     }
 }
+
+/** Over a notice or a message on a page, and under one that has another or a list under it. */
+val NOTICE_MARGIN = 12.dp
+
+/** Under one, before what brings at least 8 dp of its own. */
+val NOTICE_UNDER = 4.dp
 
 /**
  * The widest the settings grow beside the list (R3.5): a description beside a value then runs about 70
@@ -145,8 +160,48 @@ fun formColumn(paneWidth: Dp, inPane: Boolean): FormColumn? {
 fun Modifier.atContentEnd(paneWidth: Dp): Modifier {
     val inPane = LocalInPane.current
     val side = formColumn(paneWidth, inPane)?.start ?: if (inPane) FULL_WIDTH_MARGIN else onePaneMargin(paneWidth)
-    return padding(end = (side - SCAFFOLD_BUTTON_MARGIN).coerceAtLeast(0.dp))
+    // At the start as well, so buttons that need all the width end at the column's other edge.
+    return padding(start = side + SCAFFOLD_BUTTON_MARGIN, end = (side - SCAFFOLD_BUTTON_MARGIN).coerceAtLeast(0.dp))
 }
+
+/**
+ * One of the pages that slide within a [PageScaffold], from which its buttons and messages float over each of them: a settings column
+ * ([FormColumnLayout], which says what [about] is) under its [title]. [onBack] and [onClose] are those of [PageTopBar].
+ */
+@Composable
+fun FormPage(
+    title: String,
+    onBack: (() -> Unit)?,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    lastIconHalfWidth: Dp = MORE_ICON_HALF_WIDTH,
+    acts: Boolean = true,
+    about: (Any?) -> Boolean = { it == null },
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) = BarredPage(title, onBack, onClose, lastIconHalfWidth, actions) { padding, scroll ->
+    FormColumnLayout(Modifier.padding(padding).then(modifier), scroll, acts = acts, about = about, content = content)
+}
+
+/** [FormPage] with any [content], which gets the space of the bar over it, and what its bar collapses with. */
+@Composable
+fun BarredPage(
+    title: String,
+    onBack: (() -> Unit)?,
+    onClose: () -> Unit,
+    lastIconHalfWidth: Dp = MORE_ICON_HALF_WIDTH,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable (PaddingValues, ScrollState) -> Unit,
+) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val paneWidth = maxWidth
+    val scroll = rememberScrollState()
+    Scaffold(topBar = { PageTopBar(title, paneWidth, onBack, onClose, scroll = scroll, lastIconHalfWidth = lastIconHalfWidth, actions = actions) }) { padding ->
+        content(padding.withoutBottom(), scroll)
+    }
+}
+
+/** What the page, sheet, popup or dialog around scrolls with, for what is dragged in it to scroll it; null where it doesn't. */
+val LocalPageScroll = compositionLocalOf<ScrollState?> { null }
 
 /** The space Material's scaffold leaves beside a floating button. */
 private val SCAFFOLD_BUTTON_MARGIN = 16.dp

@@ -44,8 +44,9 @@ log "emulator $(revision "$ANDROID_HOME/emulator"), image $(revision "$ANDROID_H
 
 log "creating the AVD"
 echo no | "$AVDMANAGER" create avd -n ci -k "$IMAGE" -d pixel_6 --force 2>&1 | grep -v '^Picked up JAVA_TOOL_OPTIONS' | tail -2
+# Android 17 kills apps with less memory, also the one a test has just started (docs/BUILD_NOTES.md).
 cat >> "$ANDROID_AVD_HOME/ci.avd/config.ini" <<'INI'
-hw.ramSize=3072
+hw.ramSize=6144
 disk.dataPartition.size=3G
 hw.keyboard=yes
 INI

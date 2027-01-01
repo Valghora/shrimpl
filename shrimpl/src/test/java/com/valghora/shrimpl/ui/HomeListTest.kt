@@ -1,9 +1,11 @@
 package com.valghora.shrimpl.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -20,15 +22,21 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import com.valghora.shrimpl.BothStores
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.common.AppMessage
+import com.valghora.shrimpl.ui.common.LocalMessages
+import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.home.HomeScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -36,15 +44,22 @@ import org.robolectric.annotation.Config
 /** The app list (docs/SHRIMPL_SPEC.md R2.2, R11.7), with [TestApps]: Example installed, Squoosh not. */
 @Config(qualifiers = "w420dp-h900dp")
 @RunWith(RobolectricTestRunner::class)
+@Category(BothStores::class)
 class HomeListTest {
     @get:Rule
     val compose = createComposeRule()
+
+    private val messages = MessageState()
 
     @Before
     fun setUp() {
         TestApps.save()
         compose.setContent {
-            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onEdit = {}) }
+            MaterialTheme {
+                CompositionLocalProvider(LocalMessages provides messages) {
+                    HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onPlugin = {}, onEdit = {})
+                }
+            }
         }
         compose.awaitHome()
     }
@@ -65,6 +80,7 @@ class HomeListTest {
 
     /** R2.2: rows show no status text; accessibility services hear the status as the row's state. */
     @Test
+    @Category(NeedsBuilder::class)
     fun rowsSayTheirStatusOnlyToAccessibilityServices() {
         compose.onNode(hasText("Example") and hasStateDescription(string(R.string.status_fix_required))).assertExists()
         compose.onNode(hasText("Squoosh") and hasStateDescription(string(R.string.home_not_installed))).assertExists()
@@ -78,6 +94,7 @@ class HomeListTest {
 
     /** R2.2, R11.7: the pending action first, then Edit and Remove. */
     @Test
+    @Category(NeedsBuilder::class)
     fun installedAppWithAnotherKeyOffersFixEditAndRemove() {
         compose.onNodeWithContentDescription(string(R.string.action_fix_app, "Example")).assertExists()
         compose.onNodeWithContentDescription(string(R.string.action_app_options, "Example")).performClick()
@@ -102,6 +119,18 @@ class HomeListTest {
         compose.onNodeWithText(string(R.string.action_edit)).performClick()
         compose.onNodeWithText("Squoosh").performTouchInput { longClick() }
         assertEquals("the long-press menu", expected, menuItems())
+    }
+
+    /** R1.7: what waits for the user is over the apps, to which a scrolled list goes back. */
+    @Test
+    fun aMessageThatStaysIsOverTheApps() {
+        TestApps.saveMany(20)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Fillera")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasScrollAction()).performScrollToIndex(15)
+        compose.runOnIdle { messages.show(AppMessage.error("It failed")) }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onNodeWithText("It failed").assertIsDisplayed()
+        assertTrue("the message is under the first app", top("It failed") < top("Example"))
     }
 
     /** R2.1: with one pane the large title shrinks to the usual bar size as the list scrolls. */

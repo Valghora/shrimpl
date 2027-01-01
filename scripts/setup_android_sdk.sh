@@ -11,7 +11,7 @@ set -euo pipefail
 
 CMDLINE_TOOLS_BUILD="16111833"
 CMDLINE_TOOLS_SHA256="0877a1d048fe4a24efe2eff536ca4223f7adeb58648bb81909d33c446918cfa8"
-# The modules' compileSdk (37 with minorApiLevel 2).
+# The modules' compileSdk, gradle/libs.versions.toml's sdkCompile and sdkCompileMinor (check_rules.sh compares them).
 PLATFORM="android-37.2"
 # Ours (zipalign, aapt2 for the checks) and the one AGP builds with by default, which it would
 # otherwise download during the build.

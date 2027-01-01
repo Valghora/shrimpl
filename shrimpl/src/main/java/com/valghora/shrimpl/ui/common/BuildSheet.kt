@@ -1,7 +1,11 @@
 package com.valghora.shrimpl.ui.common
 
-import android.content.Intent
-import android.provider.Settings
+import com.valghora.shrimpl.core.records.BackendRef
+import com.valghora.shrimpl.build.BuildState
+import com.valghora.shrimpl.build.BuildKind
+import com.valghora.shrimpl.build.Batch
+import com.valghora.shrimpl.build.BatchApp
+import com.valghora.shrimpl.build.BuildActions
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -30,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,27 +42,34 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.valghora.shrimpl.container
+import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.R
-import com.valghora.shrimpl.build.WebAppFactory
 import com.valghora.shrimpl.data.InstalledApps
+import com.valghora.shrimpl.store.InstallHelp
+import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.theme.AppShapes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /**
@@ -65,32 +77,29 @@ import kotlinx.coroutines.withContext
  * the current one spinning, then the app with Open and Done, or the failure with what can be done about it.
  * Update all and Fix all (R2.4) show one list of their apps from the first build to the end instead. A bottom
  * sheet, or a popup where the window shows two panes (R1.1). While it builds, only Cancel ends it.
- * [actions] is what the buttons do, except Open. [fromApp]: the rebuild page a web app opened (R11.11), which starts
- * with the Confirmation step, for [onConfirm], and says what becomes of the app.
+ * [actions] is what the buttons do; Open also starts the app.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BuildSheet(
     state: BuildState,
     actions: BuildActions,
-    onOpen: (String) -> Unit,
-    fromApp: Boolean = false,
-    onConfirm: () -> Unit = {},
 ) {
+    HoldsBackEarlierBuilds()
     val running = state is BuildState.Running
     // Back, Esc and a tap outside do what the button that ends it does.
     val dismiss = {
         when (state) {
             is BuildState.Running -> Unit
-            is BuildState.Confirming, BuildState.NeedsUnknownSources -> actions.cancel()
+            BuildState.NeedsUnknownSources -> actions.cancel()
             is BuildState.Done, is BuildState.BatchDone, is BuildState.Failed -> actions.dismiss()
         }
     }
     // Both are held above the sheet and the popup, so they survive a resize that swaps the two.
     val waiting = state is BuildState.Running && state.waitingForUser && leftUnfinished()
-    val openPermission = if (state is BuildState.NeedsUnknownSources) permissionRequest { actions.retry() } else null
+    val openPermission = if (state is BuildState.NeedsUnknownSources) Store.installHelp?.let { permissionRequest(it) { actions.retry() } } else null
     val buttons: @Composable RowScope.(popup: Boolean) -> Unit = { popup ->
-        BuildButtons(state, popup, waiting, openPermission, actions, onOpen, onConfirm)
+        BuildButtons(state, popup, waiting, openPermission, actions)
     }
     if (showsPopups()) {
         CenteredPopup(
@@ -101,7 +110,7 @@ fun BuildSheet(
             buttons = { buttons(true) },
         ) {
             // Only a change of state changes the height, and it eases there, as in the sheet.
-            Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { BuildDetail(state, waiting, fromApp) }
+            Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) { BuildDetail(state, waiting) }
         }
     } else {
         FullSheet(onDismiss = dismiss, dismissible = !running) {
@@ -121,9 +130,47 @@ fun BuildSheet(
                 FadingColumn(
                     sheetColor(), Modifier.fillMaxWidth().weight(1f, fill = false),
                     padding = PaddingValues(start = side, end = side, bottom = BUTTON_MARGIN), verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) { BuildDetail(state, waiting, fromApp) }
+                ) { BuildDetail(state, waiting) }
                 ButtonRow(Modifier.padding(horizontal = 24.dp)) { buttons(false) }
             }
+        }
+    }
+}
+
+/**
+ * How many build sheets the pages of a window show, and reminders to back up the key that follow one, so that the end of an earlier build waits for them (docs/SHRIMPL_SPEC.md
+ * R11.13): two at once would hide each other.
+ */
+class BuildSheets {
+    private val open = MutableStateFlow(0)
+
+    fun opened() = open.update { it + 1 }
+
+    fun closed() = open.update { it - 1 }
+
+    /** Returns once none is open. A window that is made again, as when it is turned, closes its sheet and opens it at once. */
+    suspend fun awaitNone() {
+        while (open.value > 0) {
+            open.first { it == 0 }
+            delay(MADE_AGAIN_MS)
+        }
+    }
+
+    private companion object {
+        const val MADE_AGAIN_MS = 500L
+    }
+}
+
+/** The [BuildSheets] of the window; null where nothing waits for them. */
+val LocalBuildSheets = staticCompositionLocalOf<BuildSheets?> { null }
+
+/** Has the end of an earlier build wait for as long as this is shown, as a part of the sheet or dialog that it waits for. */
+@Composable
+fun HoldsBackEarlierBuilds() {
+    LocalBuildSheets.current?.let { sheets ->
+        DisposableEffect(sheets) {
+            sheets.opened()
+            onDispose(sheets::closed)
         }
     }
 }
@@ -138,7 +185,6 @@ private fun ResultIcon(tone: Tone) =
 
 @Composable
 private fun buildTitle(state: BuildState): String = when (state) {
-    is BuildState.Confirming -> stringResource(R.string.rebuild_title, state.name)
     is BuildState.Running -> if (state.batch != null) {
         stringResource(if (state.batch.fixing) R.string.batch_fixing else R.string.batch_updating)
     } else {
@@ -164,11 +210,12 @@ private fun buildTitle(state: BuildState): String = when (state) {
             },
         )
     }
-    BuildState.NeedsUnknownSources -> stringResource(R.string.build_title_permission)
+    BuildState.NeedsUnknownSources -> Store.installHelp?.let { stringResource(it.permissionTitle) }.orEmpty()
     is BuildState.Failed -> stringResource(
         when {
             state.otherKey -> R.string.build_title_other_key
-            state.message == null -> R.string.build_title_not_fixed
+            state.message == null && !state.interrupted && state.migrating -> R.string.build_title_not_migrated
+            state.message == null && !state.interrupted -> R.string.build_title_not_fixed
             else -> R.string.build_title_failed
         },
     )
@@ -176,53 +223,52 @@ private fun buildTitle(state: BuildState): String = when (state) {
 
 /** What shows between the title and the buttons: the stages, the apps, or what came of the build. */
 @Composable
-private fun BuildDetail(state: BuildState, waiting: Boolean, fromApp: Boolean) {
+private fun BuildDetail(state: BuildState, waiting: Boolean) {
+    // The rows of a sheet stand further out than its text.
+    val besideRows = Modifier.padding(horizontal = if (showsPopups()) 0.dp else 8.dp)
+    (state as? BuildState.Running)?.note?.let { Explanation(it(LocalResources.current), if (state.batch != null) besideRows else Modifier) }
     when (state) {
-        is BuildState.Confirming -> {
-            RebuildText(state.name)
-            ConfirmationRow(done = false)
-            WebAppFactory.Stage.entries.forEach { StageRow(it, current = null) }
-        }
         is BuildState.Running -> if (state.batch != null) {
             BatchList(state.batch, building = state, waiting)
         } else {
-            // The rebuild page's text and first step stay, so it keeps its height as the build starts.
-            if (fromApp) {
-                RebuildText(state.name)
-                ConfirmationRow(done = true)
-            }
             // What the step that is Android's says in place of its name.
             val label = if (state.withSystem) systemStep(state, waiting) else null
             // Fix (R11.7) uninstalls the old copy first; the build's stages wait until it's gone.
             state.uninstalling?.let { inProgress ->
                 StepLine(label.takeIf { inProgress } ?: stringResource(R.string.stage_uninstalling), if (inProgress) StepState.CURRENT else StepState.DONE)
             }
-            WebAppFactory.Stage.entries.forEach { stage ->
+            BuildStage.entries.forEach { stage ->
                 val current = if (state.uninstalling == true) null else state.stage
                 StageRow(stage, current, label.takeIf { stage == current })
             }
         }
         is BuildState.Done -> SettingsGroup { AppRow(state.record.profile.name, state.record.packageName) { ResultIcon(Tone.SUCCESS) } }
         is BuildState.BatchDone -> {
-            // The rows of a sheet stand further out than its text.
-            if (state.offerSystemInstaller) Explanation(stringResource(R.string.batch_method_unavailable), Modifier.padding(horizontal = if (showsPopups()) 0.dp else 8.dp))
+            if (state.offerSystemInstaller) Store.installHelp?.let { help ->
+                Explanation(stringResource(help.methodStoppedForList), besideRows)
+            }
             BatchList(state.batch, building = null, waiting = false)
         }
-        BuildState.NeedsUnknownSources -> Explanation(stringResource(R.string.build_permission_detail))
+        BuildState.NeedsUnknownSources -> Store.installHelp?.let { Explanation(stringResource(it.permissionDetail)) }
         is BuildState.Failed -> {
             // Android's own message names a code, not what to do; for another key the sheet says both.
             val detail = when {
+                state.interrupted -> stringResource(R.string.build_interrupted)
                 !state.otherKey -> state.message
+                state.plugin != null -> stringResource(if (state.canFix) R.string.build_other_key_plugin else R.string.build_other_key_plugin_no_fix, keeperOf(state.plugin))
                 state.canFix -> stringResource(R.string.build_other_key_detail)
                 else -> stringResource(R.string.build_other_key_detail_no_fix)
             }
             detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            if (fromApp && !state.uninstalled) state.name?.let { Explanation(stringResource(R.string.rebuild_page_failed, it)) }
             if (state.uninstalled) Explanation(stringResource(R.string.build_uninstalled))
-            if (state.offerSystemInstaller) Explanation(stringResource(R.string.build_method_unavailable))
+            if (state.offerSystemInstaller) Store.installHelp?.let { Explanation(stringResource(it.methodStopped)) }
         }
     }
 }
+
+/** The name of the plugin that keeps the key of [backend]. */
+@Composable
+private fun keeperOf(backend: BackendRef): String = LocalContext.current.container.backends.builder(backend).key.keptBy(LocalResources.current)
 
 /**
  * Every app of [batch] and what has come of it, one list from the first build to the end, so its height stays. The
@@ -312,17 +358,10 @@ private fun AppRow(
     )
 }
 
-/** What rebuilding does to the app [name], which is open while its Settings ask for it (R11.11). */
-@Composable
-private fun RebuildText(name: String) = Explanation(stringResource(R.string.rebuild_page_text, name))
-
 /** What a step means or what to do about it, under or beside what it is about. */
 @Composable
 private fun Explanation(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-@Composable
-private fun ConfirmationRow(done: Boolean) = StepLine(stringResource(R.string.stage_confirmation), if (done) StepState.DONE else StepState.CURRENT)
 
 /** The buttons of [state], one row at every step of a build, so the sheet or popup keeps its height (R6.5). */
 @Composable
@@ -332,22 +371,18 @@ private fun BuildButtons(
     waiting: Boolean,
     openPermission: (() -> Unit)?,
     actions: BuildActions,
-    onOpen: (String) -> Unit,
-    onConfirm: () -> Unit,
 ) {
+    val context = LocalContext.current
     when (state) {
-        is BuildState.Confirming -> {
-            TextButton(onClick = actions::cancel) { Text(stringResource(R.string.action_cancel)) }
-            MainButton(R.string.action_rebuild, popup, onConfirm)
-        }
         is BuildState.Running -> {
-            // While the system is in charge, Cancel waits until the user has left its screen unfinished.
-            TextButton(onClick = actions::cancel, enabled = !state.withSystem || waiting) { Text(stringResource(R.string.action_cancel)) }
+            // While the system is in charge, Cancel waits until the user has left its screen unfinished, if there is one.
+            TextButton(onClick = actions::cancel, enabled = !state.withSystem || waiting || state.agreed && !state.cancelling) { Text(stringResource(R.string.action_cancel)) }
             AnimatedVisibility(waiting, enter = fadeIn(), exit = fadeOut()) { MainButton(R.string.action_show_installer, popup, actions::showInstaller) }
         }
         is BuildState.Done -> {
             TextButton(onClick = actions::dismiss) { Text(stringResource(R.string.action_done)) }
-            MainButton(R.string.action_open, popup) { onOpen(state.record.packageName) }
+            // Whoever comes back from the app is done with the sheet. It stays only where nothing opened.
+            MainButton(R.string.action_open, popup) { if (context.container.backends.of(state.record).open(context, state.record)) actions.dismiss() }
         }
         is BuildState.BatchDone -> if (state.batch.apps.any { it.canTryAgain }) {
             TextButton(onClick = actions::dismiss) { Text(stringResource(R.string.action_done)) }
@@ -358,7 +393,7 @@ private fun BuildButtons(
         }
         BuildState.NeedsUnknownSources -> {
             TextButton(onClick = actions::cancel) { Text(stringResource(R.string.action_cancel)) }
-            MainButton(R.string.action_open_settings, popup) { openPermission?.invoke() }
+            openPermission?.let { MainButton(R.string.action_open_settings, popup, it) }
         }
         is BuildState.Failed -> {
             TextButton(onClick = actions::dismiss) { Text(stringResource(R.string.action_close)) }
@@ -375,8 +410,9 @@ private fun BuildButtons(
 
 /** Goes on with the system installer where the chosen method stopped working (R6.2). */
 @Composable
-private fun SystemInstallerButton(actions: BuildActions) =
-    TextButton(onClick = { actions.retry(withSystemInstaller = true) }) { Text(stringResource(R.string.action_use_system_installer)) }
+private fun SystemInstallerButton(actions: BuildActions) {
+    Store.installHelp?.let { help -> TextButton(onClick = { actions.retry(withSystemInstaller = true) }) { Text(stringResource(help.systemInstaller)) } }
+}
 
 /** The button that carries on: filled in a sheet, a text button in a popup as in Material's dialogs. */
 @Composable
@@ -389,11 +425,11 @@ private fun MainButton(label: Int, popup: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * One build stage; [current] null: the build hasn't started (Fix is still uninstalling, or the rebuild page asks). [label]
+ * One build stage; [current] null: the build hasn't started (Fix is still uninstalling). [label]
  * replaces the stage's name, for Installing while the system waits for the user.
  */
 @Composable
-private fun StageRow(stage: WebAppFactory.Stage, current: WebAppFactory.Stage?, label: String? = null) = StepLine(
+private fun StageRow(stage: BuildStage, current: BuildStage?, label: String? = null) = StepLine(
     label ?: stageName(stage),
     when {
         current == null || stage.ordinal > current.ordinal -> StepState.WAITING
@@ -403,13 +439,13 @@ private fun StageRow(stage: WebAppFactory.Stage, current: WebAppFactory.Stage?, 
 )
 
 @Composable
-private fun stageName(stage: WebAppFactory.Stage): String = stringResource(
+private fun stageName(stage: BuildStage): String = stringResource(
     when (stage) {
-        WebAppFactory.Stage.RENDERING_ICON -> R.string.stage_rendering_icon
-        WebAppFactory.Stage.BUILDING -> R.string.stage_building
-        WebAppFactory.Stage.SIGNING -> R.string.stage_signing
-        WebAppFactory.Stage.VERIFYING -> R.string.stage_verifying
-        WebAppFactory.Stage.INSTALLING -> R.string.stage_installing
+        BuildStage.RENDERING_ICON -> R.string.stage_rendering_icon
+        BuildStage.BUILDING -> R.string.stage_building
+        BuildStage.SIGNING -> R.string.stage_signing
+        BuildStage.VERIFYING -> R.string.stage_verifying
+        BuildStage.INSTALLING -> R.string.stage_installing
     },
 )
 
@@ -421,7 +457,7 @@ private fun stageName(stage: WebAppFactory.Stage): String = stringResource(
  * Shrimpl (a window beside it). The screen opening, which takes a moment, doesn't count.
  */
 @Composable
-private fun leftUnfinished(): Boolean {
+fun leftUnfinished(): Boolean {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Composed as the wait starts, often just as the screen covers Shrimpl: start from where it stands.
     var resumed by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
@@ -446,17 +482,17 @@ private fun leftUnfinished(): Boolean {
 private const val RETURN_MS = 1500L
 private const val UNCOVERED_MS = 3000L
 
-/** Asks for the permission to install apps (R6.3): the result opens its settings page, and [onGranted] runs on return with it. */
+/** Asks for the permission to install apps (R6.3) with [help]: the result opens its settings page, and [onGranted] runs on return with it. */
 @Composable
-private fun permissionRequest(onGranted: () -> Unit): () -> Unit {
+private fun permissionRequest(help: InstallHelp, onGranted: () -> Unit): () -> Unit {
     val context = LocalContext.current
     var opened by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
-        if (opened && context.packageManager.canRequestPackageInstalls()) onGranted()
+        if (opened && help.isAllowed(context)) onGranted()
         onPauseOrDispose { }
     }
     return {
         opened = true
-        context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()))
+        help.openSettings(context)
     }
 }

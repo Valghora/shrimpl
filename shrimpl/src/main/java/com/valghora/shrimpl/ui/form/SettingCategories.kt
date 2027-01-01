@@ -6,8 +6,11 @@ import androidx.annotation.StringRes
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.AppOption
 import com.valghora.shrimpl.core.AppOptionGroup
+import com.valghora.shrimpl.core.MenuAction
 import com.valghora.shrimpl.core.OptionSearch
 import com.valghora.shrimpl.core.profile.ProfileForm
+import com.valghora.shrimpl.runtime.R.string as MenuText
+import com.valghora.shrimpl.runtime.label
 
 // The categories of a web app's settings in Shrimpl (docs/SHRIMPL_SPEC.md R3.3): those of the app's own
 // Settings (docs/TEMPLATE_SPEC.md T5.8), with the same names and icons.
@@ -24,6 +27,9 @@ internal val AppOptionGroup.title: Int
         AppOptionGroup.WINDOW -> R.string.section_window
     }
 
+/** The title of the category's items where other sections of it stand beside them, as in General; null where they are all of it. */
+internal val AppOptionGroup.itemsTitle: Int? get() = if (this == AppOptionGroup.GENERAL) R.string.section_identity else null
+
 /** The category's icon, decorative beside its title. */
 internal val AppOptionGroup.icon: Int
     @DrawableRes get() = when (this) {
@@ -36,21 +42,25 @@ internal val AppOptionGroup.icon: Int
         AppOptionGroup.WINDOW -> R.drawable.ic_section_window
     }
 
-/** The category's settings in Shrimpl, in order: all but the zoom, which only the app has (T5.7). */
-internal val AppOptionGroup.settings: List<AppOption> get() = AppOption.entries.filter { it.group == this && it != AppOption.ZOOM }
+/** The category's settings, in order. */
+internal val AppOptionGroup.settings: List<AppOption> get() = AppOption.entries.filter { it.group == this }
 
 /**
- * The settings [query] finds (R2.3), by category, as the search of the app's own Settings does (T5.8): in their
+ * The settings [query] finds (R2.3), by category: in their
  * titles, descriptions, menu values and category's title. Every description a setting can have counts, so
- * changing one that was found keeps it found.
+ * changing one that was found keeps it found. Only what [shows] counts.
  */
-internal fun findSettings(context: Context, query: String): Map<AppOptionGroup, List<AppOption>> = AppOptionGroup.entries
+internal fun findSettings(context: Context, query: String, shows: (AppOption) -> Boolean = { true }): Map<AppOptionGroup, List<AppOption>> = AppOptionGroup.entries
     .associateWith { group ->
         val title = context.getString(group.title)
-        group.settings.filter { option -> OptionSearch.matches(query, option.words().map(context::getString) + title) }
+        group.settings.filter { option -> shows(option) && OptionSearch.matches(query, option.words().map(context::getString) + title) }
     }
     .filterValues { it.isNotEmpty() }
 
+/** What the pages call the setting. */
+internal val AppOption.title: Int get() = words().first()
+
+/** What a search finds it by, its [title] first. */
 private fun AppOption.words(): List<Int> = when (this) {
     AppOption.NAME -> listOf(R.string.field_name)
     AppOption.ADDRESS -> listOf(R.string.field_start_url)
@@ -62,7 +72,6 @@ private fun AppOption.words(): List<Int> = when (this) {
     AppOption.SITE_LAYOUT -> listOf(
         R.string.field_user_agent, R.string.ua_desktop, R.string.ua_mobile, R.string.ua_desktop_detail, R.string.ua_mobile_detail,
     )
-    AppOption.ZOOM -> emptyList()
     AppOption.HEADER_COLOR -> listOf(
         R.string.field_header_color, R.string.header_system, R.string.header_dynamic, R.string.header_custom,
         R.string.header_system_detail, R.string.header_dynamic_detail, R.string.header_custom_detail,
@@ -76,6 +85,7 @@ private fun AppOption.words(): List<Int> = when (this) {
     )
     AppOption.APP_BANNERS -> listOf(R.string.field_app_banners, R.string.field_app_banners_detail)
     AppOption.HIDDEN_ELEMENTS -> listOf(R.string.field_hidden_elements)
+    AppOption.CONTEXT_MENU -> listOf(R.string.field_context_menu, MenuText.site_menu_icons, MenuText.site_menu_widget_colors, MenuText.site_menu_submenu, MenuText.site_menu_separator) + MenuAction.entries.map { it.label }
     AppOption.MICROPHONE -> listOf(R.string.field_microphone, R.string.field_microphone_detail)
     AppOption.CAMERA -> listOf(R.string.field_camera, R.string.field_camera_detail)
     AppOption.NOTIFICATIONS -> listOf(R.string.field_notifications, R.string.field_notifications_detail)

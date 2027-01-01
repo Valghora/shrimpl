@@ -8,18 +8,18 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
-import com.valghora.shrimpl.build.BuildOutcome
+import com.valghora.shrimpl.build.BuildOrder
 import com.valghora.shrimpl.build.BuildRequest
 import com.valghora.shrimpl.core.build.SigningKey
 import com.valghora.shrimpl.core.build.SigningKeys
-import com.valghora.shrimpl.core.build.WebAppBuilder
+import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
-import com.valghora.shrimpl.install.SessionInstaller
+import com.valghora.shrimpl.build.BuildState
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -53,17 +53,17 @@ class FixFlowTest {
         internalDomains = listOf("example.com"),
         iconBackground = "#3367D6",
     )
-    private val packageName = WebAppBuilder.packageNameFor(profile.appId)
+    private val packageName = WebAppApk.packageNameFor(profile.appId)
     private var originalKey: SigningKey? = null
 
     @After
     fun cleanUp() {
         robot.stopAll()
-        (container.installers.preferred() as? SessionInstaller)?.cancelConfirmation()
+        container.builder.session.run { questions.value.forEach(::cancel) }
         device.executeShellCommand("pm uninstall $packageName")
         runBlocking { container.store.delete(profile.appId) }
         // Other tests expect the key they started with.
-        originalKey?.let { container.keys.replace(it) }
+        originalKey?.let { container.builder.keys.replace(it) }
     }
 
     private fun signerOf(pkg: String): String? = try {
@@ -78,19 +78,19 @@ class FixFlowTest {
     fun fixReplacesAnAppSignedWithAnotherKey() {
         try {
             robot.allowInstalls(context.packageName)
-            val current = container.keys.getOrCreate().also { originalKey = it }
+            val current = container.builder.keys.getOrCreate().also { originalKey = it }
 
             // An app signed with the key Shrimpl has now.
             val icons = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter('C'))
             val installing = robot.acceptSystemDialogs()
-            val built = runBlocking { withTimeout(150_000) { container.factory.build(BuildRequest(profile, icons, emptyMap(), existing = null), container.installers.preferred()) {} } }
+            val built = container.build(BuildOrder.create(BuildRequest(profile, icons, emptyMap(), existing = null), backend = BackendRef.APK_BUILDER))
             installing.stop()
-            assertTrue("the first install ended with $built", built is BuildOutcome.Installed)
+            assertTrue("the first install ended with $built", built is BuildState.Done)
             assertEquals(current.fingerprint, signerOf(packageName))
 
             // The user imports a backup of a different key: the installed app is now signed with one Shrimpl doesn't have.
             val other = SigningKeys.generate()
-            container.keys.replace(other)
+            container.builder.keys.replace(other)
             compose.activityRule.scenario.recreate()
             val fix = context.getString(R.string.action_fix_app, profile.name)
             compose.waitUntil(30_000) { compose.onAllNodesWithContentDescription(fix).fetchSemanticsNodes().isNotEmpty() }

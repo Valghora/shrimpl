@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.install
 
+import com.valghora.shrimpl.apkbuilder.InstallResult
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit

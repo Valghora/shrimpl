@@ -42,6 +42,8 @@ data class ProfileForm(
     val pullToRefresh: Boolean?,
     /** What the app hides (T5.10): the edit page can show elements again, never add one. */
     val hiddenElements: List<HiddenElement>,
+    /** The context menu's arrangement (T5.13). */
+    val menu: MenuLayout,
     val defaultWidth: String,
     val defaultHeight: String,
     val minWidth: String,
@@ -52,7 +54,7 @@ data class ProfileForm(
 ) {
     /**
      * This form with what changed [from] one saved form to another, [to], over its own values
-     * (R11.9, R11.11): the settings a web app can change itself. The rest of the edits stay.
+     * (R11.9): the settings a web app can change itself. The rest of the edits stay.
      */
     fun withChanges(from: ProfileForm, to: ProfileForm): ProfileForm {
         fun <T> pick(value: (ProfileForm) -> T): T = value(if (value(from) == value(to)) this else to)
@@ -68,6 +70,7 @@ data class ProfileForm(
             adBlocking = pick { it.adBlocking },
             hideAppBanners = pick { it.hideAppBanners },
             hiddenElements = pick { it.hiddenElements },
+            menu = menu.withChanges(from.menu, to.menu),
             allowMicrophone = pick { it.allowMicrophone },
             allowCamera = pick { it.allowCamera },
             allowNotifications = pick { it.allowNotifications },
@@ -126,6 +129,7 @@ data class ProfileForm(
             hideAppBanners = hideAppBanners,
             pullToRefresh = pullToRefresh,
             hiddenElements = hiddenElements,
+            menu = menu,
             defaultWindowDp = WindowSize(
                 dimension("defaultWindowDp", defaultWidth, base.defaultWindowDp.width),
                 dimension("defaultWindowDp", defaultHeight, base.defaultWindowDp.height),
@@ -180,6 +184,7 @@ data class ProfileForm(
             hideAppBanners = profile.hideAppBanners,
             pullToRefresh = profile.pullToRefresh,
             hiddenElements = profile.hiddenElements,
+            menu = profile.menu,
             defaultWidth = profile.defaultWindowDp.width.toString(),
             defaultHeight = profile.defaultWindowDp.height.toString(),
             minWidth = profile.minWindowDp.width.toString(),

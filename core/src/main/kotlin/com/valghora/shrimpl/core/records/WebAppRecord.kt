@@ -1,6 +1,6 @@
 package com.valghora.shrimpl.core.records
 
-import com.valghora.shrimpl.core.build.WebAppBuilder
+import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.discovery.IconChooser
 import com.valghora.shrimpl.core.icons.IconSource
 import com.valghora.shrimpl.core.icons.SvgGlyph
@@ -128,11 +128,11 @@ data class IconOptions(
 data class WebAppRecord(
     val schemaVersion: Int = SCHEMA_VERSION,
     val profile: Profile,
-    /** The icon the last build used. */
+    /** The icon the last build used, unless another [iconWaits]. */
     val icon: IconRecord,
     /** Every icon option; null in records saved before options existed (see [iconOptions]). */
     val icons: IconOptions? = null,
-    /** The build installed last; the next build is [nextBuildNumber]. */
+    /** The build installed last; the next build's is [nextBuildNumber]. */
     val buildNumber: Int,
     /** The template version that build used (R11.4). */
     val templateVersion: Int,
@@ -148,14 +148,22 @@ data class WebAppRecord(
     val unverified: Boolean = false,
     /** The colors found on the site when the app was created (R3.3); null in records saved before they were kept. */
     val siteColors: SiteColors? = null,
-    /** The changes waiting for a rebuild in the app (R11.12), as it last said or as a restore left them; null when none do. */
+    /** What a restore changed that the app gets with its next build (R11.12); null when nothing waits. */
     val waiting: RebuildChanges? = null,
-    /** The restore [waiting] is of, until the app has taken it (R11.12); null when the app's own word counts. */
-    val restored: Long? = null,
+    /** The icon was changed while nothing could build the app (R17.10): it gets it with its next build. */
+    val iconWaits: Boolean = false,
+    /** What made the app and builds it again (R4.6); records from before there was a choice name none. */
+    val backend: BackendRef = BackendRef.APK_BUILDER,
+    /**
+     * For an app in Shrimpl's own window (R16.2): the random name its data is kept under, never used for another app, so
+     * that one made later with the same [appId] doesn't find it. Null for an installed app.
+     */
+    val windowKey: String? = null,
+    /** What plugins keep about the app, each under its ID, as a backup had it (R11.12): Shrimpl passes it on and never reads it. */
+    val plugins: Map<String, String> = emptyMap(),
 ) {
     val appId: String get() = profile.appId
-    val packageName: String get() = WebAppBuilder.packageNameFor(profile.appId)
-    val nextBuildNumber: Int get() = buildNumber + 1
+    val packageName: String get() = WebAppApk.packageNameFor(profile.appId)
 
     /** The icon options, upgraded from [icon] for older records. */
     val iconOptions: IconOptions get() = icons ?: IconOptions.legacy(icon, profile.name)
@@ -167,33 +175,70 @@ data class WebAppRecord(
      */
     fun trusted(currentKey: String?): Boolean = !unverified || signerFingerprint == currentKey
 
-    /** The app's settings with the changes that wait (R11.12), unless they make no valid app. */
+    /** Something waits for the app's next build. */
+    val waits: Boolean get() = waiting != null || iconWaits
+
+    /** The app's settings with the changes that wait (R11.12), which its next build has, unless they make no valid app. */
     val wanted: Profile get() = waiting?.applyTo(profile)?.takeIf { ProfileValidator.validate(it).isEmpty() } ?: profile
 
-    /** The app's settings for a backup (R11.12). */
-    fun backup(): AppBackup = AppBackup.of(wanted)
+    /** The app's settings for a backup (R11.12), its icon with the pictures [picture] gives. */
+    fun backup(picture: (file: String) -> ByteArray?): AppBackup =
+        AppBackup.of(wanted).copy(icon = IconBackup.of(this, picture), backend = backend, plugins = plugins)
 
     /**
-     * The record after a restore of [backup] in Shrimpl, numbered [id] (R11.12): the app takes its live
-     * settings and [waiting] the next time it opens. Null when the backup makes no valid app.
+     * The record after a restore of [backup] (R11.12): the app takes its live settings the next time it comes to the
+     * front, and the rest with its next build, or at once when nothing [builds] it (R4.6). Null when the backup makes no valid app.
      */
-    fun restored(backup: AppBackup, id: Long): WebAppRecord? =
-        backup.planFor(profile)?.let { copy(profile = it.applied, waiting = it.waiting.takeIf { changes -> changes != RebuildChanges() }, restored = id) }
+    fun restored(backup: AppBackup, builds: Boolean): WebAppRecord? = backup.planFor(profile)?.let {
+        val kept = plugins + backup.plugins
+        if (builds) copy(profile = it.applied, waiting = it.waiting.orNull(), plugins = kept) else copy(profile = it.waiting.applyTo(it.applied), plugins = kept)
+    }
 
     /**
-     * The record after the app said that [changes] wait in it (R11.12), having taken the restore [taken], if
-     * any. One it hasn't taken yet stays: what the app says is from before it.
+     * Whether saving [edited] on the edit page needs a build (R2.3): not when only live settings differ, from the app as
+     * it is or from what it is [wanted] to be, as what waits goes on waiting.
      */
-    fun appWaits(changes: RebuildChanges, taken: Long?): WebAppRecord =
-        if (restored != null && restored != taken) this else copy(waiting = changes.takeIf { it != RebuildChanges() }, restored = null)
+    fun needsBuild(edited: Profile): Boolean = LiveSettings.needsRebuild(profile, edited) && LiveSettings.needsRebuild(wanted, edited)
+
+    /**
+     * The record with [edited] saved without a build, when it doesn't [needsBuild]. It was made of the record as [shown];
+     * what the app or a restore changed since stays.
+     */
+    fun saved(edited: Profile, shown: WebAppRecord = this) = copy(
+        profile = LiveChanges.between(shown.profile, edited).applyTo(profile),
+        waiting = if (waiting == shown.waiting) RebuildChanges.between(shown.profile, edited).orNull() else waiting,
+    )
+
+    /** The record with [icons], which the app gets with its next build. */
+    fun withIcons(icons: IconOptions) = if (icons == iconOptions) this else copy(icon = icons.icon, icons = icons, iconWaits = true)
+
+    /**
+     * The record with [profile] and [icons] for an app of [by], which builds nothing, whether it was one before or not: nothing waits
+     * for a build, and what it was signed with no longer counts.
+     */
+    fun unbuilt(profile: Profile, icons: IconOptions, by: BackendRef, now: Long) = copy(
+        profile = profile, icon = icons.icon, icons = icons, signerFingerprint = "", unverified = false, waiting = null, iconWaits = false,
+        updatedAt = now, backend = by, windowKey = windowKey.takeIf { backend == by },
+    )
+
+    /** [unbuilt] for a window of Shrimpl's that keeps its data under [key] (R16.2). */
+    fun inWindow(profile: Profile, icons: IconOptions, key: String, now: Long) = unbuilt(profile, icons, BackendRef.SITE_WINDOW, now).copy(windowKey = key)
 
     /** True when [bundledTemplateVersion] is newer than the template this app was built with. */
     fun updateAvailable(bundledTemplateVersion: Int) = templateVersion < bundledTemplateVersion
 
     /**
+     * The record of an app that another Shrimpl may have built since (R11.14), as the [installed] app says it is. One that was changed
+     * here after that build, as by a restore, stays as it is.
+     */
+    fun caughtUp(installed: WebAppRecord): WebAppRecord =
+        if (installed.updatedAt < updatedAt) this else installed.copy(createdAt = createdAt, siteColors = siteColors, plugins = plugins, backend = backend)
+
+    /**
      * The record after a successful install of build [built] of [profile] (R11.3: failed installs never get here).
-     * The live settings changed since the build began, when the record had [before], stay: the app has them
-     * already (R11.9), and takes the record's word for them.
+     * What changed since the build began, when the record was [before], stays: the app has the live settings already
+     * (R11.9), and takes the record's word for them, and a restore waits for the next build. The build has what waited
+     * [before], or what the user made of that on the edit page.
      */
     fun installed(
         profile: Profile,
@@ -202,11 +247,11 @@ data class WebAppRecord(
         templateVersion: Int,
         signerFingerprint: String,
         now: Long,
-        before: Profile = this.profile,
+        before: WebAppRecord = this,
     ) = copy(
-        profile = LiveChanges.between(before, this.profile).applyTo(profile), icon = icons.icon, icons = icons, buildNumber = built,
-        templateVersion = templateVersion, signerFingerprint = signerFingerprint, updatedAt = now, unverified = false,
-        waiting = waiting?.against(profile)?.takeIf { it != RebuildChanges() },
+        profile = LiveChanges.between(before.profile, this.profile).applyTo(profile), icon = icons.icon, icons = icons, buildNumber = built,
+        templateVersion = templateVersion, signerFingerprint = signerFingerprint, updatedAt = now, unverified = false, iconWaits = false,
+        waiting = waiting.takeIf { it != before.waiting }?.against(profile)?.orNull(),
     )
 
     companion object {
@@ -228,17 +273,28 @@ data class WebAppRecord(
             signerFingerprint: String,
             now: Long,
             siteColors: SiteColors? = null,
+            buildNumber: Int = FIRST_BUILD,
+            backend: BackendRef,
         ) = WebAppRecord(
             profile = profile,
             icon = icons.icon,
             icons = icons,
-            buildNumber = FIRST_BUILD,
+            buildNumber = buildNumber,
             templateVersion = templateVersion,
             signerFingerprint = signerFingerprint,
             createdAt = now,
             updatedAt = now,
             siteColors = siteColors,
+            backend = backend,
         )
+
+        /**
+         * The number of an app's next build (R11.3): one more than its [record]'s, if it has one, or than the
+         * [installed] copy's version code, whichever is higher. Another Shrimpl can have built it since, and Android
+         * refuses a lower one.
+         */
+        fun nextBuildNumber(record: WebAppRecord?, installed: Long?): Int =
+            maxOf(record?.buildNumber?.toLong() ?: 0L, installed ?: 0L).coerceAtMost(Int.MAX_VALUE - 1L).toInt() + 1
 
         fun encode(record: WebAppRecord): String = json.encodeToString(serializer(), record)
 
@@ -252,3 +308,6 @@ data class WebAppRecord(
         }
     }
 }
+
+/** These changes, or null when there are none. */
+private fun RebuildChanges.orNull() = takeIf { it != RebuildChanges() }

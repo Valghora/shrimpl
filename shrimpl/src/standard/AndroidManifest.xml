@@ -1,13 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What only the standard build has (docs/SHRIMPL_SPEC.md R12.8): Shevery installs and Shrimpl's own updates. -->
+<!-- What only the standard build has (docs/SHRIMPL_SPEC.md R12.8): the APK Builder's and
+     Shevery's installs, Shrimpl's own updates, and sites at home. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The update notification (R14.5). -->
+    <!-- The update notification (R14.5); the web apps in Shrimpl's own windows notify in every build (R16.5). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Shevery's API (R6.1). -->
     <uses-permission android:name="com.hamondev.shevery.permission.PRIVILEGED_API" />
 
+    <!-- R9.4: searching a site on the local network, asked for only then. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
     <queries>
+        <!-- The web apps Shrimpl built: their install state, icon and launcher entry (R2.2). -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <!-- The Shevery manager. -->
         <package android:name="com.hamondev.shevery" />
     </queries>

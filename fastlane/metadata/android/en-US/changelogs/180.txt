@@ -1,0 +1,1 @@
+Your apps have Quick Settings, and context menus you can customize. Restoring a backup shows what will happen to each app, and adds missing ones. Shrimpl supports plugins, separate apps that add to what it can do. A new architecture lets an app be a native app, or a web app that opens in Shrimpl's own windows. Sites such as Discord no longer reject the Desktop site layout.

@@ -17,7 +17,7 @@ import org.junit.Test
 /** Profile validation, derived values and the JSON codec. */
 class ProfileTest {
     private val exampleJson = javaClass.getResource("/profiles/example.json")!!.readText()
-    private val example = ProfileCodec.decode(exampleJson)
+    private val example = ProfileCodec.decodeStrict(exampleJson)
 
     private val minimal = Profile(
         name = "Example",
@@ -110,9 +110,16 @@ class ProfileTest {
     @Test
     fun rejectsUnknownKeys() {
         val e = assertThrows(ProfileException::class.java) {
-            ProfileCodec.decode(exampleJson.replace("\"allowCamera\"", "\"allowCamra\""))
+            ProfileCodec.decodeStrict(exampleJson.replace("\"allowCamera\"", "\"allowCamra\""))
         }
         assertTrue(e.message!!, e.message!!.contains("allowCamra"))
+    }
+
+    /** R4.6: a later version, another Shrimpl or a plugin can have written it. */
+    @Test
+    fun readsWhatAnotherVersionWrote() {
+        val later = exampleJson.replaceFirst("{", "{\"pictureInPicture\": true,").replace("\"userAgentMode\": \"auto\"", "\"userAgentMode\": \"tablet\"")
+        assertEquals(example, ProfileCodec.decode(later))
     }
 
     @Test
@@ -124,7 +131,7 @@ class ProfileTest {
     @Test
     fun rejectsBadEnumValueAndMalformedJson() {
         assertThrows(ProfileException::class.java) {
-            ProfileCodec.decode(exampleJson.replace("\"userAgentMode\": \"auto\"", "\"userAgentMode\": \"tablet\""))
+            ProfileCodec.decodeStrict(exampleJson.replace("\"userAgentMode\": \"auto\"", "\"userAgentMode\": \"tablet\""))
         }
         assertThrows(ProfileException::class.java) { ProfileCodec.decode("{not json") }
     }

@@ -1,75 +1,122 @@
 package com.valghora.shrimpl.ui.settings
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
 import com.valghora.shrimpl.data.BadgeTheme
 import com.valghora.shrimpl.data.ClickAction
-import com.valghora.shrimpl.data.InstallMethod
 import com.valghora.shrimpl.data.ThemeSetting
-import com.valghora.shrimpl.ui.common.AppSecureTextField
 import com.valghora.shrimpl.ui.common.BACKUP_ICON_HALF_WIDTH
 import com.valghora.shrimpl.ui.common.BackupButton
-import com.valghora.shrimpl.ui.common.BadgeColors
-import com.valghora.shrimpl.ui.common.DialogBody
 import com.valghora.shrimpl.ui.common.DropdownItem
-import com.valghora.shrimpl.ui.common.FormColumnLayout
-import com.valghora.shrimpl.ui.common.NavigationItem
+import com.valghora.shrimpl.ui.common.FormPage
+import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.PageScaffold
-import com.valghora.shrimpl.ui.common.PageTopBar
 import com.valghora.shrimpl.ui.common.SettingsItem
 import com.valghora.shrimpl.ui.common.SettingsSection
-import com.valghora.shrimpl.ui.common.StatusButton
 import com.valghora.shrimpl.ui.common.SwitchItem
-import com.valghora.shrimpl.ui.common.Symbols
-import com.valghora.shrimpl.ui.common.Tone
-import com.valghora.shrimpl.ui.common.TooltipIconButton
-import com.valghora.shrimpl.ui.common.launch
-import com.valghora.shrimpl.ui.common.withoutBottom
-import kotlinx.coroutines.flow.StateFlow
+import com.valghora.shrimpl.ui.plugins.IncludedPluginPage
+import com.valghora.shrimpl.ui.plugins.PluginAppPage
+import com.valghora.shrimpl.ui.plugins.PluginsButton
+import com.valghora.shrimpl.ui.plugins.PluginsPage
+import com.valghora.shrimpl.ui.plugins.PluginsViewModel
+import com.valghora.shrimpl.ui.rememberPageMotion
+import kotlinx.serialization.Serializable
+
+// Invariant: these keys aren't private, as the saved back stack finds their serializers by reflection.
+
+/** Shrimpl's settings themselves. */
+@Serializable
+internal data object SettingsListKey : NavKey
+
+/** The Plugins page. */
+@Serializable
+internal data object PluginsKey : NavKey
+
+/** The page of one plugin, by the ID of one that is part of Shrimpl or the package name of one that is an app. */
+@Serializable
+internal data class PluginKey(val id: String) : NavKey
 
 /**
- * Shrimpl's settings page (docs/SHRIMPL_SPEC.md R2.5), with [onBack] and [onClose] as in [PageTopBar]. [onBackup]
- * opens the page that backs up or restores settings (R11.12).
+ * Shrimpl's settings (docs/SHRIMPL_SPEC.md R2.5), and over them the Plugins page and a plugin's own (R17.9), which slide as pages do (R1.1).
+ * [onBack] and [onClose] are those of [com.valghora.shrimpl.ui.common.PageTopBar]. [onBackup] opens the page that backs up or restores settings
+ * (R11.12). Each new [request] opens the page of [plugin].
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackup: () -> Unit) {
+fun SettingsScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackup: () -> Unit, plugin: String? = null, request: String? = null) {
+    val context = LocalContext.current
+    val plugins = viewModel { PluginsViewModel(context.container.includedPlugins, context.container.plugins) }
+    val messages = plugins.messages
+    val installed by plugins.installed.collectAsStateWithLifecycle()
+    val pages = rememberNavBackStack(*listOfNotNull(SettingsListKey, PluginsKey.takeIf { plugin != null }, plugin?.let(::PluginKey)).toTypedArray())
+    // Saved, so a request is answered once, not again when the window is recreated.
+    var answered by rememberSaveable { mutableStateOf(request) }
+    LaunchedEffect(request) {
+        if (request == answered) return@LaunchedEffect
+        answered = request
+        while (pages.size > 1) pages.removeAt(pages.lastIndex)
+        if (plugin != null) pages.addAll(listOf(PluginsKey, PluginKey(plugin)))
+    }
+    // A plugin that is uninstalled takes its page with it.
+    LaunchedEffect(installed) {
+        plugins.ready()
+        val there = plugins.included.map { it.id } + plugins.installed.value.map { it.packageName }
+        pages.removeAll { it is PluginKey && it.id !in there }
+    }
+    PageScaffold(messages, topBar = {}) {
+        val motion = rememberPageMotion()
+        val back: () -> Unit = { if (pages.size > 1) pages.removeAt(pages.lastIndex) }
+        // The pages keep the callbacks they were made with, so they get the current ones here.
+        val currentOnBack by rememberUpdatedState(onBack)
+        val currentOnClose by rememberUpdatedState(onClose)
+        NavDisplay(
+            backStack = pages,
+            onBack = back,
+            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
+            transitionSpec = { motion.forward },
+            popTransitionSpec = { motion.back },
+            predictivePopTransitionSpec = { motion.back },
+            entryProvider = entryProvider {
+                entry<SettingsListKey> {
+                    SettingsList(messages, currentOnBack, currentOnClose) {
+                        PluginsButton(installed.count { it.state.asks && !it.stopped }) { pages.add(PluginsKey) }
+                        BackupButton(onBackup)
+                    }
+                }
+                entry<PluginsKey> { PluginsPage(plugins, onOpen = { pages.add(PluginKey(it)) }, back, currentOnClose) }
+                entry<PluginKey> { key ->
+                    val included = plugins.included.firstOrNull { it.id == key.id }
+                    val app = installed.firstOrNull { it.packageName == key.id }
+                    if (included != null) IncludedPluginPage(included, messages, back, currentOnClose)
+                    if (app != null) PluginAppPage(app, plugins, back, currentOnClose)
+                }
+            },
+        )
+    }
+}
+
+/** The settings themselves, with [actions] in their top bar. */
+@Composable
+private fun SettingsList(messages: MessageState, onBack: (() -> Unit)?, onClose: () -> Unit, actions: @Composable RowScope.() -> Unit) {
     val context = LocalContext.current
     val model = viewModel { SettingsViewModel(context.container) }
-    val method by model.installMethod.collectAsStateWithLifecycle()
     val theme by model.theme.collectAsStateWithLifecycle()
     val clickAction by model.clickAction.collectAsStateWithLifecycle()
     val resolveOnTap by model.resolveOnTap.collectAsStateWithLifecycle()
@@ -77,149 +124,85 @@ fun SettingsScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackup: () -> U
     val badgeTheme by model.badgeTheme.collectAsStateWithLifecycle()
     val appIcon by model.appIcon.collectAsStateWithLifecycle()
     var pickingIcon by rememberSaveable { mutableStateOf(false) }
-    val fingerprint by model.fingerprint.collectAsStateWithLifecycle()
-    val pendingRestore by model.pendingRestore.collectAsStateWithLifecycle()
-
-    // Export: password first, then where to save. Restore: the file first, then its password.
-    var askExportPassword by rememberSaveable { mutableStateOf(false) }
-    var restoreUri by rememberSaveable { mutableStateOf<Uri?>(null) }
-    val createFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PKCS12_TYPE)) { uri ->
-        val password = model.takeExportPassword()
-        if (uri != null && password != null) model.export(context.contentResolver, uri, password) else password?.fill('\u0000')
-    }
-    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoreUri = uri }
 
     // The same column, title and top bar layout as an app's settings page (R2.5, R3.5).
-    val scroll = rememberScrollState()
-    PageScaffold(
-        model.messages,
-        topBar = { paneWidth ->
-            PageTopBar(
-                title = stringResource(R.string.settings_title),
-                paneWidth = paneWidth,
-                scroll = scroll,
-                onBack = onBack,
-                onClose = onClose,
-                lastIconHalfWidth = BACKUP_ICON_HALF_WIDTH,
-                actions = { BackupButton(onBackup) },
-            )
-        },
-    ) { padding ->
-        FormColumnLayout(Modifier.padding(padding.withoutBottom()), scroll, fades = false) {
-            SettingsSection(stringResource(R.string.settings_appearance), R.drawable.ic_section_appearance) {
-                DropdownItem(
-                    stringResource(R.string.theme_mode),
-                    theme,
-                    listOf(
-                        ThemeSetting.SYSTEM to stringResource(R.string.theme_system),
-                        ThemeSetting.LIGHT to stringResource(R.string.theme_light),
-                        ThemeSetting.DARK to stringResource(R.string.theme_dark),
-                    ),
-                    model::setTheme,
-                    summary = stringResource(
-                        when (theme) {
-                            ThemeSetting.SYSTEM -> R.string.theme_system_detail
-                            ThemeSetting.DARK -> R.string.theme_dark_detail
-                            ThemeSetting.LIGHT -> R.string.theme_light_detail
-                        },
-                    ),
-                )
-                DropdownItem(
-                    stringResource(R.string.badge_theme),
-                    badgeTheme,
-                    listOf(
-                        BadgeTheme.SHRIMPL to stringResource(R.string.badge_theme_shrimpl),
-                        BadgeTheme.HARMONY to stringResource(R.string.badge_theme_harmony),
-                        BadgeTheme.MONO to stringResource(R.string.badge_theme_mono),
-                    ),
-                    model::setBadgeTheme,
-                    summary = stringResource(
-                        when (badgeTheme) {
-                            BadgeTheme.SHRIMPL -> R.string.badge_theme_shrimpl_detail
-                            BadgeTheme.HARMONY -> R.string.badge_theme_harmony_detail
-                            BadgeTheme.MONO -> R.string.badge_theme_mono_detail
-                        },
-                    ),
-                )
-                SettingsItem(
-                    stringResource(R.string.app_icon),
-                    summary = stringResource(appIcon.label),
-                    onClick = { pickingIcon = true },
-                    trailing = { AppIconImage(appIcon, APP_ICON_PREVIEW) },
-                )
-            }
-
-            // R6.2, R12.8: a build with only the system installer has nothing to choose.
-            if (model.installMethods.size > 1) {
-                SettingsSection(stringResource(R.string.settings_install), R.drawable.ic_section_install) {
-                    DropdownItem(
-                        stringResource(R.string.install_method),
-                        method,
-                        model.installMethods.map { it to stringResource(methodLabel(it)) },
-                        model::selectMethod,
-                        summary = stringResource(methodDetail(method)),
-                    )
-                    when (method) {
-                        InstallMethod.SESSION -> Unit
-                        InstallMethod.SHEVERY -> AccessItem(R.string.request_shevery, R.string.request_shevery_detail, R.string.request_shevery_failed, model.access(method)) {
-                            model.requestAccess(InstallMethod.SHEVERY)
-                        }
-                        InstallMethod.ROOT -> AccessItem(R.string.request_root, null, R.string.request_root_failed, model.access(method)) {
-                            model.requestAccess(InstallMethod.ROOT)
-                        }
-                    }
-                }
-            }
-
-            SettingsSection(stringResource(R.string.section_browser), R.drawable.ic_section_behavior) {
-                DropdownItem(
-                    stringResource(R.string.click_action),
-                    clickAction,
-                    listOf(
-                        ClickAction.OPEN to stringResource(R.string.action_open),
-                        ClickAction.EDIT to stringResource(R.string.action_edit),
-                    ),
-                    model::setClickAction,
-                    summary = stringResource(
-                        when (clickAction) {
-                            ClickAction.OPEN -> R.string.click_action_open_detail
-                            ClickAction.EDIT -> R.string.click_action_edit_detail
-                        },
-                    ),
-                )
-                SwitchItem(
-                    stringResource(R.string.resolve_on_tap),
-                    resolveOnTap,
-                    model::setResolveOnTap,
-                    summary = stringResource(R.string.resolve_on_tap_detail),
-                )
-                SwitchItem(
-                    stringResource(R.string.haptic_feedback),
-                    hapticFeedback,
-                    model::setHapticFeedback,
-                    summary = stringResource(R.string.haptic_feedback_detail),
-                )
-            }
-
-            SettingsSection(stringResource(R.string.settings_signing), R.drawable.ic_section_signing) {
-                // R5.4: the SHA-256 fingerprint of the key's certificate, with a copy button.
-                SettingsItem(
-                    stringResource(R.string.signing_key),
-                    summary = if (fingerprint == null) stringResource(R.string.signing_none) else null,
-                    trailing = fingerprint?.let { value ->
-                        {
-                            TooltipIconButton(stringResource(R.string.action_copy_fingerprint), { copyFingerprint(context, value) }) {
-                                Icon(Symbols.ContentCopy, contentDescription = stringResource(R.string.action_copy_fingerprint))
-                            }
-                        }
+    FormPage(stringResource(R.string.settings_title), onBack, onClose, lastIconHalfWidth = BACKUP_ICON_HALF_WIDTH, acts = false, actions = actions) {
+        SettingsSection(stringResource(R.string.settings_appearance), R.drawable.ic_section_appearance) {
+            DropdownItem(
+                stringResource(R.string.theme_mode),
+                theme,
+                listOf(
+                    ThemeSetting.SYSTEM to stringResource(R.string.theme_system),
+                    ThemeSetting.LIGHT to stringResource(R.string.theme_light),
+                    ThemeSetting.DARK to stringResource(R.string.theme_dark),
+                ),
+                model::setTheme,
+                summary = stringResource(
+                    when (theme) {
+                        ThemeSetting.SYSTEM -> R.string.theme_system_detail
+                        ThemeSetting.DARK -> R.string.theme_dark_detail
+                        ThemeSetting.LIGHT -> R.string.theme_light_detail
                     },
-                )
-                NavigationItem(stringResource(R.string.action_export_key), { askExportPassword = true }, enabled = fingerprint != null)
-                NavigationItem(stringResource(R.string.action_restore_key), { openFile.launch(arrayOf(PKCS12_TYPE, "application/octet-stream"), onNoApp = model::noPicker) })
-            }
-
-            AboutSection(model)
+                ),
+            )
+            DropdownItem(
+                stringResource(R.string.badge_theme),
+                badgeTheme,
+                listOf(
+                    BadgeTheme.SHRIMPL to stringResource(R.string.badge_theme_shrimpl),
+                    BadgeTheme.HARMONY to stringResource(R.string.badge_theme_harmony),
+                    BadgeTheme.MONO to stringResource(R.string.badge_theme_mono),
+                ),
+                model::setBadgeTheme,
+                summary = stringResource(
+                    when (badgeTheme) {
+                        BadgeTheme.SHRIMPL -> R.string.badge_theme_shrimpl_detail
+                        BadgeTheme.HARMONY -> R.string.badge_theme_harmony_detail
+                        BadgeTheme.MONO -> R.string.badge_theme_mono_detail
+                    },
+                ),
+            )
+            SettingsItem(
+                stringResource(R.string.app_icon),
+                summary = stringResource(appIcon.label),
+                onClick = { pickingIcon = true },
+                trailing = { AppIconImage(appIcon, APP_ICON_PREVIEW) },
+            )
         }
+
+        StoreSettings.Installation(messages)
+
+        SettingsSection(stringResource(R.string.section_browser), R.drawable.ic_section_behavior) {
+            DropdownItem(
+                stringResource(R.string.click_action),
+                clickAction,
+                listOf(
+                    ClickAction.OPEN to stringResource(R.string.action_open),
+                    ClickAction.EDIT to stringResource(R.string.action_edit),
+                ),
+                model::setClickAction,
+                summary = stringResource(
+                    when (clickAction) {
+                        ClickAction.OPEN -> R.string.click_action_open_detail
+                        ClickAction.EDIT -> R.string.click_action_edit_detail
+                    },
+                ),
+            )
+            SwitchItem(
+                stringResource(R.string.resolve_on_tap),
+                resolveOnTap,
+                model::setResolveOnTap,
+                summary = stringResource(R.string.resolve_on_tap_detail),
+            )
+            SwitchItem(
+                stringResource(R.string.haptic_feedback),
+                hapticFeedback,
+                model::setHapticFeedback,
+                summary = stringResource(R.string.haptic_feedback_detail),
+            )
+        }
+
+        AboutSection(messages)
     }
 
     if (pickingIcon) {
@@ -232,157 +215,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackup: () -> U
             onDismiss = { pickingIcon = false },
         )
     }
-    if (askExportPassword) {
-        PasswordDialog(
-            model = model,
-            title = R.string.export_title,
-            text = R.string.export_text,
-            confirm = true,
-            onDone = { password ->
-                askExportPassword = false
-                model.holdExportPassword(password)
-                createFile.launch("shrimpl-signing-key.p12", onNoApp = model::noPicker)
-            },
-            onDismiss = { askExportPassword = false },
-        )
-    }
-    restoreUri?.let { uri ->
-        PasswordDialog(
-            model = model,
-            title = R.string.restore_title,
-            text = R.string.restore_text,
-            confirm = false,
-            onDone = { password ->
-                restoreUri = null
-                model.restore(context.contentResolver, uri, password)
-            },
-            onDismiss = { restoreUri = null },
-        )
-    }
-    if (pendingRestore != null) {
-        AlertDialog(
-            onDismissRequest = model::cancelRestore,
-            title = { Text(stringResource(R.string.restore_replace_title)) },
-            text = { DialogBody { Text(stringResource(R.string.restore_replace_text)) } },
-            confirmButton = { TextButton(onClick = model::confirmRestore) { Text(stringResource(R.string.action_replace_key)) } },
-            dismissButton = { TextButton(onClick = model::cancelRestore) { Text(stringResource(R.string.action_cancel)) } },
-        )
-    }
 }
-
-/**
- * "Request Root" or "Request Shizuku" (R6.2): a Request button that turns into Success (success tone), or
- * Retry (error tone) with the failure described below the title. [detail], when set, describes the
- * Request before it succeeds. The button keeps one size in every
- * state, so it doesn't move.
- */
-@Composable
-private fun AccessItem(title: Int, detail: Int?, failed: Int, state: StateFlow<SettingsViewModel.Access>, onRequest: () -> Unit) {
-    val access by state.collectAsStateWithLifecycle()
-    val (background, content) = when (access) {
-        SettingsViewModel.Access.GRANTED -> Tone.SUCCESS.badge
-        SettingsViewModel.Access.FAILED -> Tone.ERROR.badge
-        else -> BadgeColors(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
-    }
-    val request = stringResource(R.string.action_request_access)
-    val success = stringResource(R.string.access_success)
-    val retry = stringResource(R.string.action_retry)
-    SettingsItem(
-        stringResource(title),
-        summary = when (access) {
-            SettingsViewModel.Access.NOT_REQUESTED, SettingsViewModel.Access.REQUESTING -> detail?.let { stringResource(it) }
-            SettingsViewModel.Access.FAILED -> stringResource(failed)
-            SettingsViewModel.Access.GRANTED -> null
-        },
-        summaryColor = if (access == SettingsViewModel.Access.FAILED) Tone.ERROR.text else null,
-        trailing = {
-            StatusButton(
-                label = when (access) {
-                    SettingsViewModel.Access.GRANTED -> success
-                    SettingsViewModel.Access.FAILED -> retry
-                    else -> request
-                },
-                labels = listOf(request, success, retry),
-                busy = access == SettingsViewModel.Access.REQUESTING,
-                busyDescription = stringResource(title),
-                container = background,
-                content = content,
-                onClick = onRequest,
-            )
-        },
-    )
-}
-
-/** Copies the SHA-256 fingerprint of the key's certificate; Android confirms the copy itself. */
-private fun copyFingerprint(context: Context, fingerprint: String) {
-    val clipboard = context.getSystemService(ClipboardManager::class.java)
-    clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.signing_key), fingerprint))
-}
-
-private fun methodLabel(method: InstallMethod) = when (method) {
-    InstallMethod.SESSION -> R.string.install_session
-    InstallMethod.SHEVERY -> R.string.install_shevery
-    InstallMethod.ROOT -> R.string.install_root
-}
-
-private fun methodDetail(method: InstallMethod) = when (method) {
-    InstallMethod.SESSION -> R.string.install_session_detail
-    InstallMethod.SHEVERY -> R.string.install_shevery_detail
-    InstallMethod.ROOT -> R.string.install_root_detail
-}
-
-/**
- * Asks for the password of a signing key backup; with [confirm], twice. The typed text lives in [model], so it
- * survives rotation and resizing without being written to saved state. The array is the caller's
- * to clear.
- */
-@Composable
-private fun PasswordDialog(model: SettingsViewModel, title: Int, text: Int, confirm: Boolean, onDone: (CharArray) -> Unit, onDismiss: () -> Unit) {
-    DisposableEffect(Unit) { onDispose(model::clearPasswordDrafts) }
-    val repeat = model.passwordRepeat.takeIf { confirm }
-    val usable = SettingsViewModel.usable(model.password.text, repeat?.text)
-    val done = { onDone(model.password.text.toString().toCharArray()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(title)) },
-        text = {
-            DialogBody(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(text))
-                PasswordFields(model.password, repeat, onDone = { if (usable) done() })
-            }
-        },
-        confirmButton = { TextButton(onClick = done, enabled = usable) { Text(stringResource(R.string.action_continue)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
-}
-
-/** A password's field, and with [repeat] one to type it again. Enter goes on from the first to the second, and from the last is [onDone]. */
-@Composable
-internal fun PasswordFields(password: TextFieldState, repeat: TextFieldState?, onDone: () -> Unit) {
-    val focus = LocalFocusManager.current
-    AppSecureTextField(
-        state = password,
-        label = stringResource(R.string.field_password),
-        supportingText = if (repeat != null) pluralStringResource(R.plurals.password_min, SettingsViewModel.MIN_PASSWORD, SettingsViewModel.MIN_PASSWORD) else null,
-        inDialog = true,
-        imeAction = if (repeat != null) ImeAction.Next else ImeAction.Done,
-        onImeAction = { if (repeat != null) focus.moveFocus(FocusDirection.Next) else onDone() },
-    )
-    if (repeat != null) {
-        val mismatch = repeat.text.isNotEmpty() && !repeat.text.contentEquals(password.text)
-        AppSecureTextField(
-            state = repeat,
-            label = stringResource(R.string.field_password_repeat),
-            isError = mismatch,
-            supportingText = if (mismatch) stringResource(R.string.password_mismatch) else null,
-            inDialog = true,
-            imeAction = ImeAction.Done,
-            onImeAction = onDone,
-        )
-    }
-}
-
-private const val PKCS12_TYPE = "application/x-pkcs12"
 
 /** The App icon item's preview of the current icon (R2.7). */
 private val APP_ICON_PREVIEW = 40.dp

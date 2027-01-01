@@ -9,9 +9,9 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.core.graphics.PathParser
 import androidx.core.graphics.createBitmap
-import com.valghora.shrimpl.core.build.IconSet
 import com.valghora.shrimpl.core.icons.IconException
 import com.valghora.shrimpl.core.icons.IconLayout
+import com.valghora.shrimpl.core.icons.IconSet
 import com.valghora.shrimpl.core.icons.IconSource
 import java.io.ByteArrayOutputStream
 
@@ -32,30 +32,29 @@ object IconRenderer {
         val size = IconLayout.LAYER_PX
         val backgroundLayer = createBitmap(size, size).apply { eraseColor(background) }
         val monochromeLayer = createBitmap(size, size)
-        val notification = createBitmap(IconLayout.NOTIFICATION_PX, IconLayout.NOTIFICATION_PX)
 
         when (source) {
-            is IconSource.Glyph -> {
-                val path = glyphPath(source)
-                val box = viewBoxRect(source)
-                drawPath(monochromeLayer, path, box, IconLayout.GLYPH_FRACTION, WHITE)
-                drawPath(notification, path, box, IconLayout.NOTIFICATION_GLYPH_FRACTION, WHITE)
-            }
-            is IconSource.Raster -> {
-                drawLetter(monochromeLayer, letter, IconLayout.LETTER_FRACTION, WHITE)
-                drawLetter(notification, letter, IconLayout.NOTIFICATION_LETTER_FRACTION, WHITE)
-            }
-            is IconSource.Letter -> {
-                drawLetter(monochromeLayer, source.letter, IconLayout.LETTER_FRACTION, WHITE)
-                drawLetter(notification, source.letter, IconLayout.NOTIFICATION_LETTER_FRACTION, WHITE)
-            }
+            is IconSource.Glyph -> drawPath(monochromeLayer, glyphPath(source), viewBoxRect(source), IconLayout.GLYPH_FRACTION, WHITE)
+            is IconSource.Raster -> drawLetter(monochromeLayer, letter, IconLayout.LETTER_FRACTION, WHITE)
+            is IconSource.Letter -> drawLetter(monochromeLayer, source.letter, IconLayout.LETTER_FRACTION, WHITE)
         }
         return IconSet(
             background = png(backgroundLayer),
             foreground = png(foreground(source, foreground)),
             monochrome = png(monochromeLayer),
-            notification = png(notification),
+            notification = png(notification(source, letter)),
         )
+    }
+
+    /** The white notification icon of [source]; [letter] stands in for a raster image. */
+    fun notification(source: IconSource, letter: Char): Bitmap {
+        val icon = createBitmap(IconLayout.NOTIFICATION_PX, IconLayout.NOTIFICATION_PX)
+        when (source) {
+            is IconSource.Glyph -> drawPath(icon, glyphPath(source), viewBoxRect(source), IconLayout.NOTIFICATION_GLYPH_FRACTION, WHITE)
+            is IconSource.Raster -> drawLetter(icon, letter, IconLayout.NOTIFICATION_LETTER_FRACTION, WHITE)
+            is IconSource.Letter -> drawLetter(icon, source.letter, IconLayout.NOTIFICATION_LETTER_FRACTION, WHITE)
+        }
+        return icon
     }
 
     /**

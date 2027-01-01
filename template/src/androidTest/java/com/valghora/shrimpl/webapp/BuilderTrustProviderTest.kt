@@ -24,7 +24,7 @@ class BuilderTrustProviderTest {
     private val target = instrumentation.targetContext
     private val testPackage = instrumentation.context.packageName
     private val rogue = "com.valghora.shrimpl.template.test.rogue"
-    private val sender = AppOptionsSender(target)
+    private val sender = AppOptionsSender(WebApp.session, builder = null, CopiedLists(target))
 
     @After
     fun stopSender() = sender.shutdown()

@@ -69,8 +69,10 @@ data class Profile(
      * setting (R11.10).
      */
     val hiddenElements: List<HiddenElement> = emptyList(),
+    /** The context menu as the user arranged it (T5.13); a live setting (R11.10). */
+    val menu: MenuLayout = MenuLayout(),
     val defaultWindowDp: WindowSize = WindowSize(1280, 800),
-    val minWindowDp: WindowSize = WindowSize(400, 500),
+    val minWindowDp: WindowSize = DEFAULT_MIN_WINDOW,
     /** The site's own shortcuts, listed in the Keyboard Shortcuts Helper; the keys still reach the page. */
     val appShortcuts: List<ShortcutSpec> = emptyList(),
     /** Opens a new window (needs [enableMultiWindow]). */
@@ -97,6 +99,7 @@ data class Profile(
         const val SYSTEM = "system"
         const val DEFAULT_HEADER_COLOR = "#202124"
         const val DEFAULT_ICON_FOREGROUND = "#FFFFFF"
+        val DEFAULT_MIN_WINDOW = WindowSize(400, 500)
 
         /**
          * Pull to refresh where the user hasn't chosen (T5.12), from the input, as the adaptive guidance

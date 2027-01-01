@@ -51,6 +51,8 @@ Contents: [Which component](#which-component) · [Which kind of message](#which-
 | A task has steps, or goes over several things | Its own sheet or popup ("Progress") | until done |
 | The app isn't on screen | System notification | the system's |
 
+- **Where it shows follows from how long.** If it stays until the user acts, it is at the top: of the page, or under the heading of the
+  section it is about. If it goes by itself, it is at the bottom. The same at every size (`layout.md`, "Where each element sits").
 - What the screen shows by itself (a switch that moves, a row that goes, a new name) needs no message, unless it offers Undo. **Default.**
 - What can be undone asks nothing first. What can't be undone asks.
 - If the app itself can hold on to what goes for 10 seconds, it does, and offers Undo instead of asking. It asks where it
@@ -132,7 +134,8 @@ Without a status button the text ends 16 before "more".
   by Back or by opening another. Both say "Changes discarded", with Undo. **Default.**
 - A setting that depends on another always shows. While it can't be used it is at 38 %, and its description says what to
   change: "Turn on Sync to use this". **Fixed.**
-- Nothing is collapsed, and there are no nested groups. A page that is too long gets categories, each a page of its own.
+- Nothing is collapsed, and there are no nested groups. The exception is a list where several of many are picked and what happens to them differs: it may
+  have folded categories, each an item with a chevron at the start, its number of things, what happens to them, and a checkbox for all of them. A page that is too long gets categories, each a page of its own.
   They are items with an icon of 24 in `primary` before the title, and a chevron. Beside their settings they are separate cards
   ([Options](#options)). **Default.**
 - A value that is wrong stays, with the error under the description, in Body Medium and the Error color for surfaces. A status button's
@@ -222,22 +225,24 @@ group has the corners of its place there, which cut into its color.
 
 | Button | Looks | Where | Label |
 |---|---|---|---|
-| Main button | filled, 56 tall, an icon and a verb, or "New" and the thing, shadow 3 | floats at the bottom end of a page or list | Fixed |
+| Main button of a list | filled, 56 tall, an icon and a verb, or "New" and the thing, shadow 3 | floats at the bottom end of the list | Fixed |
 | Another floating button for the whole list | the same in `secondaryContainer` | above the main button, 12 apart, all as wide as the widest | Fixed |
-| The way out beside a main button (Discard, Cancel) | a text button, 56 tall, 20 at its sides | before the main button, 8 apart. Alone, it stands where the main button would | Fixed |
+| Action button of a page (Save, Create, Continue) | filled, 40 tall as in a sheet, an icon and a verb, 16 before the icon and 24 after the label, shadow 3 | floats at the bottom end of the page | Fixed |
+| The way out beside an action button (Discard, Cancel) | a text button, 40 tall, Material's 12 at its sides | before the action button, 8 apart. Alone, it stands where the action button would | Fixed |
 | The one that carries on in a sheet | filled, Material's 40 tall, verb only | last in the sheet's row | Fixed |
 | All others in a sheet, and all in popups, dialogs and cards | text buttons | before it, or in a row at the end | Fixed |
 | Beside a field | round and tonal | | Fixed |
 | Icon alone | no container, 24 in a touch area of 48 | top bars, rows | Fixed |
 
 - **The one that carries on is last**, at the end. Cancel, Dismiss, Discard, Done come before it. **Fixed.**
-- One main button to a page at a time. As a form moves on, it changes its label and stays in place. **Fixed.**
+- One main or action button to a page at a time, besides the way out. As a form moves on, it changes its label and stays in place. **Fixed.**
 - No outlined and no elevated buttons. **Fixed.**
 - In a sheet, popup or dialog, a button that can't do anything yet is off (38 %). On a page it isn't there until it can: Save
   shows with the first change. **Default.**
 - Okay stays on in a dialog that edits a setting: a wrong value is kept, and its error shows under the setting. It is off only where
   there is nothing to show the error on, such as a password that is too short. **Default.**
-- Buttons fade in and out where they stand, and nothing else moves for them. **Default.**
+- Action buttons fade in and out where they stand, with the fade under them, and nothing else moves for them. A button that is
+  fading out can't be selected any more, and the keyboard focus stays on the page. **Fixed.**
 
 ## Sheets, popups and dialogs
 
@@ -245,7 +250,7 @@ group has the corners of its place there, which cut into its color.
 |---|---|---|---|
 | Used | with one pane, or under 480 tall | with two panes | questions and single values, at every size |
 | Width | the window's, at most 640 | 720 for lists and settings, 480 for a few short lines | at most 560. One that edits a value is always 560, or 24 from the window's sides where that is less |
-| Height | as tall as its contents. One that fills (a long list, a changelog) goes up to the status bar, or to 56 below the title bar from 600 wide and 480 tall | as tall as its contents, at most 800, at least 56 from every side of the window | as tall as its contents |
+| Height | as tall as its contents. One that fills (a long list, a changelog) stops 24 below the status or title bar, 56 below it from 600 wide, and right at it under 480 tall | as tall as its contents, at most 800, at least 56 from every side of the window | as tall as its contents |
 | Color, corners | `surfaceContainer`, 28 | the same | `surfaceContainerHigh`, 28 |
 | Title | Title Large, 24 in, 12 under it | Headline Small, 24 in and 24 from the top, 16 under it | Material's: Headline Small, 24 in, 16 under it. One that edits has the setting's name, or the words of the menu item that opened it |
 | Contents | text 24 from the sides, cards and rows 16 | 24 from the sides | 24 from the sides |
@@ -256,6 +261,7 @@ group has the corners of its place there, which cut into its color.
 | Name | Value | Where |
 |---|---|---|
 | `sheetTopGap` | 56 | above a full sheet, from 600 wide and 480 tall |
+| `sheetTopGapSmall` | 24 | above a full sheet under 600 wide, from 480 tall. Under 480 tall there is no gap. **Fixed** |
 | `sheetMax` | 640 | a sheet's width |
 | `popupWidth` | 720 | a popup with lists or settings: the page column's own width |
 | `smallPopupWidth` | 480 | a popup with a few short lines, where 720 would be mostly empty |
@@ -266,6 +272,8 @@ group has the corners of its place there, which cut into its color.
 
 - **The same thing in both.** A sheet and the popup that stands in for it have the same title, contents, steps and buttons. **Fixed.**
 - **A sheet opens fully**, with a drag handle and no half-open stop. **Fixed.**
+- **A short sheet of settings that apply at once** opens as tall as they are and can be dragged taller, up to the same
+  gap below the status or title bar as a full sheet. Its contents end at the window's end at both heights. **Fixed.**
 - **Whatever asks something has Cancel**, though a swipe closes it too. **Fixed.**
 - **A question with two answers that both count** (Allow or Disallow) has Cancel at the start, its word in line with the text, and the two
   answers at the end, the one that carries on last. Cancel, like closing it, gives no answer, so it is asked again. Where the three don't
@@ -281,6 +289,35 @@ A dialog's question: the title asks it with the thing's name, however long, and 
 what isn't, a checkbox may offer one choice (the row 48 tall and 8 under the text, 12 between box and words, the whole row selects it), then
 Cancel and the verb. The verb is a plain text button, not red.
 
+## Lists the user changes
+
+**A list the user adds to, takes from or puts in order isn't a group:** every row has an item's 20 on all its corners, whatever its place, and stands
+4 from the next. A row then keeps its shape as others come, go and move. This holds in a dialog as on a page. What only shows things, or offers them to pick, stays a group
+(`size-shape-type.md`, "Shape"). **Fixed.**
+
+**An X at a row's end takes it out,** at once, with a tooltip and a spoken name that say what it does to which row. The focus goes to the next
+row's X. **Default.**
+
+### Lists the user puts in order
+
+All rows here are **Derived**, from the first such list.
+
+- **A handle at the row's start** (six dots, 24, `onSurfaceVariant`, a target of 48) drags the row. The rest of the row scrolls, so nothing is
+  moved by accident.
+- **While it is dragged** the row is `surfaceContainerHighest` and lifted by 4; a dashed outline of 1 in
+  `outline` shows the place it would take, and the others slide out of its way with the usual spring (200 ms in Android Views). Near an edge the page scrolls along.
+- **Selecting the handle opens a menu** with Move up and Move down, each only where the row can go, then "Move to" and each submenu's name. A drag is never the
+  only way. A screen reader hears the row's place ("2 of 5").
+- **What has to stay** has a lock in the X's place, in `onSurfaceVariant`, with a tooltip and a spoken name that say so. (The owner's.)
+- **Add** (a plus icon) is the page's main button. It opens a page with everything the list can have, under headers: a plus adds it, and a
+  check shows that it is there. (The owner's.)
+- **Reset** is a text button beside the main button, off while nothing is changed. It doesn't ask. On a page that also has Discard and Save it is
+  an icon in the top bar, before the gear, and the buttons are Discard, Add (tonal) and Save, together at the end at every size. (The owner's.)
+- **A submenu** is a row with its name, how many items it has and a chevron, and opens as a page of its own. While a row that is dragged is over its middle half
+  it is `primaryContainer` with an outline of 2 in `primary`, and takes the row. Submenus don't go in submenus. (A page of its own is the owner's.)
+- **Rows are 56 tall** and hold an icon and a name, and at most one line about it. A separator is a line in a row as tall as the others, 120 long from where the icons start, never across the row (the owner's).
+- **Settings of the whole list,** not of one row, are behind a gear at the end of the title. (The owner's.)
+
 ## Menus
 
 | What | Value | Label |
@@ -289,8 +326,14 @@ Cancel and the verb. The verb is a plain text button, not red.
 | Items | 48 tall, Label Large in `onSurface`, 18 from the menu's sides. Highlight with corners of 12, 6 in from the sides | Fixed |
 | Width | as the longest item, 112 to 280 | Default |
 | Order | what the thing needs now first, then open, change, anything else (rebuild, share), and what removes it last | Fixed |
-| Divider | only in a menu over content, above what belongs to the app and not to the thing under the pointer (Settings), and only from three items on. `outlineVariant`, 1 | Default |
+| Divider | only in a menu over content, above what belongs to the app and not to the thing under the pointer (Settings), and only from three items on. In a menu whose order the user sets, where the user puts one. `outlineVariant`, 1, 12 in from the menu's sides, so it never reaches the edge | Default |
 | Place | under its button, on the side where Material finds room. At the pointer or finger for a right-click or long-press | Fixed |
+
+**A submenu** opens by the input in use: a finger gets its items in the place of the menu's, under a back arrow with its name; a mouse resting on it or a keyboard opens it
+beside the menu, which grows by it: one shape with one shadow, no line or gap where they meet, and there an inner corner as round as the menu's own. **Fixed** (the owner's).
+
+**A row of buttons in a menu** is for a few actions that belong together, such as back, forward and reload: 40 tall, 8 apart, as wide as each other, with icons
+alone, `primaryContainer`, or `surfaceContainerHighest` on `surfaceContainer` where the user wants them gray. One that can't be used stays, off, so the others keep their place. **Default.**
 
 An action that can't be used now isn't in the menu. On the thing's own page neither is the one that opens that page. **Default.**
 
@@ -320,10 +363,12 @@ longer, or two buttons       ( (i)  Version 2 is available                      
 - One button stands beside a text of at most two lines. One button of a longer text, and two of any, stand under it.
 - Buttons that don't fit beside each other stack, the one that acts first.
 - Paragraphs in a notice are 8 apart. Text is Body Medium, buttons Label Large. Only the icon has the status's color (`color.md`).
-- **A notice** is the first thing on its page, as wide as the column, 12 over and under. It has Dismiss, and stays away until what it says
-  is new again.
-- **A message** stands over the page at the bottom, above the floating buttons, centered. One at a time: a new one replaces it,
-  and the old one doesn't come back.
+- **A notice** is the first thing on its page, or under the heading of the section it is about, as wide as the column, 12 over and under. It
+  has Dismiss, and stays away until what it says is new again.
+- **A message that stays** takes a notice's place, over the notices that are there. The page scrolls to it once, as it comes.
+- **A message that goes by itself** stands over the page at the bottom, above the floating buttons, centered, and covers no notice.
+- One message at a time, wherever it shows: a new one replaces it, and the old one doesn't come back.
+- **Over a page that isn't the app's own,** such as a website, every message is at the bottom, as the top is the site's.
 - A message about a page goes with that page, an error too: the user saw it there. An error also goes as what failed is tried again.
 - One whose page is gone (a deleted thing, changes dropped by leaving), or that never had
   one, belongs to the app: it shows on the page in front at S and M, and on the list at L and XL, and stays when another page opens.

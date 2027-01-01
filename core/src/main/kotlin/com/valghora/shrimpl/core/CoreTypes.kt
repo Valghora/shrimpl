@@ -1,7 +1,6 @@
 package com.valghora.shrimpl.core
 
 import com.valghora.shrimpl.core.records.LiveChanges
-import com.valghora.shrimpl.core.records.RebuildChanges
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -74,21 +73,45 @@ enum class KeyAction { RELOAD, ZOOM_IN, ZOOM_OUT, ZOOM_RESET, NEW_WINDOW, PRINT,
 /** What a long press or right-click landed on, for the native context menu (T5.5). */
 enum class HitType { ANCHOR, IMAGE_ANCHOR, IMAGE, OTHER }
 
-/** An item of the native context menu (T5.5); HIDE_ELEMENT starts Hide element (T5.10). */
-enum class MenuAction { APP_OPTIONS, COPY_LINK, OPEN_LINK, SAVE_IMAGE, HIDE_ELEMENT }
+/** What a press can be on that has a context menu of its own, which the user arranges (T5.13), in the order of their buttons: a link, an image, or [EMPTY], anything else. */
+enum class MenuPress { EMPTY, LINK, IMAGE }
 
 /**
- * One of App options' settings (T5.8), in the order they show, with its category; HIDDEN_ELEMENTS stands
- * for the list of what the user hid (T5.11). [rebuild]: a change waits until the app is rebuilt (T5.13);
- * the others apply at once.
+ * An item of the native context menu (T5.5), in the order the Add page lists it in (T5.13). [id] is what a stored
+ * [com.valghora.shrimpl.core.profile.MenuLayout] knows it by, so it never changes. HIDE_ELEMENT starts Hide element (T5.10), and APP_OPTIONS
+ * is called Settings. A [widget] is a row of buttons.
  */
-enum class AppOption(val group: AppOptionGroup, val rebuild: Boolean = false) {
-    NAME(AppOptionGroup.GENERAL, rebuild = true),
-    ADDRESS(AppOptionGroup.GENERAL, rebuild = true),
-    DOMAINS(AppOptionGroup.GENERAL, rebuild = true),
-    ICON(AppOptionGroup.GENERAL, rebuild = true),
+enum class MenuAction(val id: String, val widget: Boolean = false) {
+    NAVIGATION("navigation", widget = true),
+    ZOOM("zoom", widget = true),
+    COPY_LINK("copy-link"),
+    OPEN_LINK("open-link"),
+    SAVE_IMAGE("save-image"),
+    HIDE_ELEMENT("hide-element"),
+    BACK("back"),
+    FORWARD("forward"),
+    RELOAD("reload"),
+    COPY_PAGE_LINK("copy-page-link"),
+    SHARE_PAGE("share-page"),
+    PRINT("print"),
+    APP_OPTIONS("settings"),
+    ;
+
+    companion object {
+        fun of(id: String): MenuAction? = entries.firstOrNull { it.id == id }
+    }
+}
+
+/**
+ * One of an app's settings, in the order Shrimpl's edit page shows them (docs/SHRIMPL_SPEC.md R3.3), with its category;
+ * HIDDEN_ELEMENTS stands for the list of what the user hid (docs/TEMPLATE_SPEC.md T5.11), CONTEXT_MENU for the arrangement of the menu (T5.13).
+ */
+enum class AppOption(val group: AppOptionGroup) {
+    NAME(AppOptionGroup.GENERAL),
+    ADDRESS(AppOptionGroup.GENERAL),
+    DOMAINS(AppOptionGroup.GENERAL),
+    ICON(AppOptionGroup.GENERAL),
     SITE_LAYOUT(AppOptionGroup.PAGE),
-    ZOOM(AppOptionGroup.PAGE),
     HEADER_COLOR(AppOptionGroup.PAGE),
     CUSTOM_HEADER_COLOR(AppOptionGroup.PAGE),
     DARK_MODE(AppOptionGroup.PAGE),
@@ -96,22 +119,20 @@ enum class AppOption(val group: AppOptionGroup, val rebuild: Boolean = false) {
     AD_BLOCKING(AppOptionGroup.BLOCKING),
     APP_BANNERS(AppOptionGroup.BLOCKING),
     HIDDEN_ELEMENTS(AppOptionGroup.BLOCKING),
-    MICROPHONE(AppOptionGroup.PERMISSIONS, rebuild = true),
-    CAMERA(AppOptionGroup.PERMISSIONS, rebuild = true),
-    NOTIFICATIONS(AppOptionGroup.PERMISSIONS, rebuild = true),
-    LOCATION(AppOptionGroup.PERMISSIONS, rebuild = true),
-    STAY_CONNECTED(AppOptionGroup.POWER, rebuild = true),
+    CONTEXT_MENU(AppOptionGroup.MENU),
+    MICROPHONE(AppOptionGroup.PERMISSIONS),
+    CAMERA(AppOptionGroup.PERMISSIONS),
+    NOTIFICATIONS(AppOptionGroup.PERMISSIONS),
+    LOCATION(AppOptionGroup.PERMISSIONS),
+    STAY_CONNECTED(AppOptionGroup.POWER),
     PAUSE_SCREEN_OFF(AppOptionGroup.POWER),
     PAUSE_POWER_SAVE(AppOptionGroup.POWER),
-    MULTI_WINDOW(AppOptionGroup.WINDOW, rebuild = true),
-    DEFAULT_WINDOW(AppOptionGroup.WINDOW, rebuild = true),
-    MIN_WINDOW(AppOptionGroup.WINDOW, rebuild = true),
+    MULTI_WINDOW(AppOptionGroup.WINDOW),
+    DEFAULT_WINDOW(AppOptionGroup.WINDOW),
+    MIN_WINDOW(AppOptionGroup.WINDOW),
 }
 
-/**
- * The categories of App options (T5.8) and of Shrimpl's edit page (docs/SHRIMPL_SPEC.md R2.3), in order. MENU has no
- * settings yet.
- */
+/** The categories of Shrimpl's edit page (docs/SHRIMPL_SPEC.md R2.3), in order. */
 enum class AppOptionGroup { GENERAL, PAGE, BLOCKING, MENU, PERMISSIONS, POWER, WINDOW }
 
 /** A change of the workspace's wake state (T8.3); NONE when nothing changed. */
@@ -155,9 +176,6 @@ interface OptionStore {
     /** The live settings it changed, until Shrimpl's answer replaces them (T5.9). */
     var liveChoices: LiveChanges
 
-    /** The changes waiting for a rebuild (T5.13). */
-    var waiting: RebuildChanges
-
     /** The build [liveChoices] were made in; a new build brings the settings Shrimpl has now. */
     var optionsBuild: Long?
 }
@@ -166,7 +184,6 @@ interface OptionStore {
 class UnsavedOptions(
     override var optionsBuild: Long? = null,
     override var liveChoices: LiveChanges = LiveChanges(),
-    override var waiting: RebuildChanges = RebuildChanges(),
 ) : OptionStore
 
 /** The config values the controller depends on, injectable so tests can cover every branch. */

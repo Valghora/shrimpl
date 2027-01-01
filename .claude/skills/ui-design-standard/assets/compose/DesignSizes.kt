@@ -42,6 +42,7 @@ object Sizes {
 
     // Sheets, popups, dialogs and messages
     val sheetTopGap = 56.dp
+    val sheetTopGapSmall = 24.dp
     val sheetMax = 640.dp
     val popupWidth = 720.dp
     val smallPopupWidth = 480.dp
@@ -58,7 +59,12 @@ object Sizes {
     val mainButtonStart = 16.dp
     val mainButtonEnd = 20.dp
     val mainButtonShadow = 3.dp
-    val buttonFade = 56.dp
+    val mainButtonFade = 56.dp
+    val actionButton = 40.dp
+    val actionButtonEnd = 24.dp
+    val buttonFade = 40.dp
+    /** Free at the end of a page that can have action buttons: the fade, a button's touch target and the space under it. */
+    val actionRoom = 104.dp
     val floatsFrom = 320.dp
     val buttonMargin = 16.dp
     val buttonGap = 8.dp

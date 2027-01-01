@@ -2,11 +2,14 @@
 
 <ul>
 <li><b>Built on your device:</b> builds, signs, installs and updates apps right on your device. Shevery or Root installs skip Android's confirmation prompts.</li>
+<li><b>Installed or not:</b> make a native app that Android installs, or a web app that opens in Shrimpl's own windows with nothing to install.</li>
 <li><b>Desktop-class apps:</b> each app gets its own windows, launcher icon and dock pin, keyboard shortcuts, notifications, downloads and file access.</li>
 <li><b>Customize everything:</b> brand glyphs, icon packs and themed icons, plus headers that follow your system theme, the site's colors or a color you choose.</li>
-<li><b>Ad blocking:</b> blocks ads in any app, with an optional Strict level that blocks trackers too. Ad spaces are hidden, ad popups are closed, and the block lists stay up to date on their own. A separate switch hides the banners and popups that push a site's own app.</li>
+<li><b>Quick Settings and menus:</b> change settings within an app, and arrange its context menus your way.</li>
+<li><b>Remove anything:</b> blocks ads and trackers, and lets you hide any other element yourself.</li>
 <li><b>Dark mode:</b> shows any site in dark mode, using its own dark design where it has one, or Dark Reader when it doesn't.</li>
 <li><b>Edit anytime:</b> change anything later and keep your sign-ins and data intact.</li>
+<li><b>Plugins:</b> other apps can add new ways to build your apps, and only work once you allow them.</li>
 <li><b>Every form factor:</b> designed for Googlebooks and adaptive on phones, tablets and foldables.</li>
 <li><b>Accessible:</b> screen reader labels, easy touch targets, full keyboard use, and WCAG AAA contrast.</li>
 <li><b>Privacy-first:</b> no accounts, analytics or ads, ever.</li>

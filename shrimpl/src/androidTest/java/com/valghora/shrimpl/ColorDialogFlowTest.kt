@@ -14,14 +14,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.core.profile.HeaderMode
 import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
 import com.valghora.shrimpl.core.records.SiteColors
 import com.valghora.shrimpl.core.records.WebAppRecord
-import com.valghora.shrimpl.data.AppScreen
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -51,7 +50,7 @@ class ColorDialogFlowTest {
                 iconBackground = "#3367D6", headerMode = HeaderMode.CUSTOM, headerColor = "#123456",
             )
             val icons = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter(name.first()))
-            val record = WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA:BB", now = 0L, siteColors = SiteColors(header = siteHeader))
+            val record = WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA:BB", now = 0L, siteColors = SiteColors(header = siteHeader), backend = BackendRef.APK_BUILDER)
             container.store.save(record, emptyMap())
         }
     }
@@ -68,37 +67,27 @@ class ColorDialogFlowTest {
 
     @Test
     fun typingThenResettingThenOkay() {
-        compose.waitUntil(20_000) { shown(name) }
-        compose.onNodeWithContentDescription(context.getString(R.string.action_app_options, name)).performClick()
-        compose.onNodeWithText(context.getString(R.string.action_edit)).performClick()
-        compose.waitUntil(10_000) { shown(context.getString(R.string.section_page)) }
-        compose.onNodeWithText(context.getString(R.string.section_page)).performClick()
-        compose.waitUntil(10_000) { shown(context.getString(R.string.field_custom_header)) }
-        compose.onNodeWithText(context.getString(R.string.field_custom_header)).performScrollTo().performClick()
-        compose.waitUntil(10_000) { fieldShows("#123456") }
+        try {
+            compose.waitUntil(20_000) { shown(name) }
+            compose.onNodeWithContentDescription(context.getString(R.string.action_app_options, name)).performClick()
+            compose.onNodeWithText(context.getString(R.string.action_edit)).performClick()
+            compose.waitUntil(10_000) { shown(context.getString(R.string.section_page)) }
+            compose.onNodeWithText(context.getString(R.string.section_page)).performClick()
+            compose.waitUntil(10_000) { shown(context.getString(R.string.field_custom_header)) }
+            compose.onNodeWithText(context.getString(R.string.field_custom_header)).performScrollTo().performClick()
+            compose.waitUntil(10_000) { fieldShows("#123456") }
 
-        compose.onNode(hasSetTextAction() and hasText("#123456"), useUnmergedTree = true).performTextReplacement("#CC5500")
-        compose.waitUntil(10_000) { fieldShows("#CC5500") }
-        compose.onNodeWithContentDescription(context.getString(R.string.action_reset_color)).performClick()
-        compose.waitUntil(10_000) { fieldShows(siteHeader) }
+            compose.onNode(hasSetTextAction() and hasText("#123456"), useUnmergedTree = true).performTextReplacement("#CC5500")
+            compose.waitUntil(10_000) { fieldShows("#CC5500") }
+            compose.onNodeWithContentDescription(context.getString(R.string.action_reset_color)).performClick()
+            compose.waitUntil(10_000) { fieldShows(siteHeader) }
 
-        compose.onNodeWithText(context.getString(R.string.action_ok)).performClick()
-        compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
-        compose.waitUntil(10_000) { shown(siteHeader) }
-    }
-
-    /** R11.11: the app's request opens the dialog over the category it is in, once: not again when the window is recreated. */
-    @Test
-    fun anAppsRequestOpensTheDialogOnce() {
-        compose.waitUntil(20_000) { shown(name) }
-        container.appScreens.pendingIntent(context, AppScreen.Edit(appId, headerColor = true)).send()
-        compose.waitUntil(10_000) { fieldShows("#123456") }
-        compose.onNodeWithText(context.getString(R.string.action_cancel)).performClick()
-        compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
-
-        compose.activityRule.scenario.recreate()
-        compose.waitUntil(10_000) { shown(context.getString(R.string.field_custom_header)) }
-        compose.waitForIdle()
-        assertTrue("the dialog opened again", compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty())
+            compose.onNodeWithText(context.getString(R.string.action_ok)).performClick()
+            compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+            compose.waitUntil(10_000) { shown(siteHeader) }
+        } catch (e: Throwable) {
+            Evidence.capture("color-dialog")
+            throw e
+        }
     }
 }

@@ -1,5 +1,51 @@
 # Changelog
 
+## 1.8.0
+
+### New
+
+- **Quick Settings:** Settings in your apps are now Quick Settings, tiles for what you change most. Update your apps to get this. <!-- standard -->
+- **Customizable context menus:** Choose what your apps' right-click and long-press menus show, and in what order. Update your apps to get this. <!-- standard -->
+- **Backup and restore:** Restoring a backup shows what will happen to each app first, and adds the apps this device doesn't have.
+- **Plugins:** Shrimpl supports plugins, separate apps that add to what it can do.
+- **New architecture:** Shrimpl is redesigned so that an app can be a native app that Android installs, or a web app that opens in Shrimpl's own windows. <!-- standard -->
+- **New architecture:** Shrimpl is redesigned so that your apps are web apps that open in its own windows. <!-- play -->
+
+### Changed
+
+- Save, Create and the other buttons at the bottom of an app's settings are smaller, and fade in and out with the shade under them.
+- An app's General settings have titles: Variant over Native app and Web app, and Identity over the name, address and domains. <!-- standard -->
+- The signing key is on the page of the APK Builder, under Plugins at the top of Settings. <!-- standard -->
+- What waits for you is at the top of the page or of its section, and what goes by itself is at the bottom.
+- Apps ask for the camera, microphone, location and notifications again after you change their address. Update your apps to get this. <!-- standard -->
+- The menus in your apps show more of your theme's colors. Update your apps to get this. <!-- standard -->
+- Hide app banners is now only in Shrimpl, on the app's edit page. Update your apps to get this. <!-- standard -->
+- Settings that turn on or off grow and shrink smoothly.
+- Bottom sheets stop a little below the status bar or title bar, so the page stays in sight.
+
+### Fixed
+
+- Sites such as Discord no longer reject the Desktop site layout with a temporary network error. Update your apps to get this.
+- The Mobile site layout presents your apps to sites the same way Chrome on Android does. Update your apps to get this.
+- Fix no longer uninstalls an app whose signing key you just imported. <!-- standard -->
+- An import of a signing key that is cut short no longer loses the current one. <!-- standard -->
+- Import a copy of the signing key when the current one can't be read. <!-- standard -->
+- Selecting Open after an app is installed or updated closes the message, so it no longer waits for you in Shrimpl. <!-- standard -->
+- A file one of your apps is saving stays whole when you open another window of that app. Update your apps to get this. <!-- standard -->
+- An app you closed while the screen was off no longer opens with its page partly frozen. Update your apps to get this. <!-- standard -->
+- Shrimpl no longer says "Waiting for you" while Android installs an app you agreed to. <!-- standard -->
+- Cancel works while Android is still installing an app. <!-- standard -->
+- An app keeps your own icon when its settings can't be saved because storage is full.
+- Building again after you left Android's install question open shows the new question instead of the old one, which did nothing. <!-- standard -->
+- "Webpage not available" and pages without a background of their own can be read when the device or the header is dark. Update your apps to get this. <!-- standard -->
+- Updating Shrimpl no longer hangs at Installing when Android's question was closed without an answer. <!-- standard -->
+- The reminder to back up your signing key comes back if Shrimpl closed before you answered it. <!-- standard -->
+- A check for updates that loses its connection no longer stays at "Checking…". <!-- standard -->
+- Settings you change in an app are no longer lost when Android ends the app while they are open. Update your apps to get this.
+- Right-clicking an app in My Apps no longer opens it as well.
+- Swipe notices and messages away with two fingers on a trackpad.
+- Your apps keep the settings you changed when Shrimpl is uninstalled. Update your apps to get this. <!-- standard -->
+
 ## 1.7.1
 
 ### New
@@ -147,7 +193,7 @@
 - Shrimpl's bottom sheets open at full height with a handle.
 - App options and Hidden elements open at full height with a handle. Update your apps to get this.
 - Selecting Shrimpl's version in Settings opens the Changelog.
-- The Shevery install method is now called Shizuku.
+- The Shevery install method is now called Shizuku. <!-- standard -->
 - Pages slide in and out, following your finger on the back gesture.
 - Dialogs say Okay instead of OK.
 - An app's power settings have their own Power section on its edit page.
@@ -222,20 +268,20 @@
 - An app's edit page shows its own icon, and the new one right after you save, instead of another app's or the old one.
 - Uninstalling an app from its edit page no longer closes Shrimpl when the uninstall fails, and an app kept in the list offers Reinstall.
 - Searching for a site no longer hangs on a page that stays busy, and keeps no cookies or site data afterwards.
-- Only Shrimpl's own update notification can start an update of Shrimpl.
+- Only Shrimpl's own update notification can start an update of Shrimpl. <!-- standard -->
 - After Shrimpl is reinstalled, it asks before rebuilding an app it found but can't tell it made.
 - Your apps take settings and ad blocking lists only from the Shrimpl that made them. Update your apps to get this.
 - Zooming an app's text with Ctrl and a trackpad moves one step at a time instead of racing.
 - Your apps no longer close when a page opens a link or starts a download they can't handle.
 - The app list no longer stutters while apps build or update.
-- Shrimpl no longer closes when an install, uninstall, icon pack or website redirect fails, or when its signing key can't be read; it shows what went wrong instead.
+- Shrimpl no longer closes when an install, uninstall, icon pack or website redirect fails, or when its signing key can't be read; it shows what went wrong instead. <!-- standard -->
 
 ## 1.3.1
 
 ### Changed
 
-- Shrimpl's own update offers say the update comes from GitHub.
-- Shrimpl no longer checks for its own updates unless you choose how often in Settings.
+- Shrimpl's own update offers say the update comes from GitHub. <!-- standard -->
+- Shrimpl no longer checks for its own updates unless you choose how often in Settings. <!-- standard -->
 - New apps block ads (Standard) and keep Dark mode off by default.
 
 ### Fixed
@@ -247,21 +293,21 @@
 ### Changed
 
 - No changes you'll notice: Shrimpl's release builds now come out the same every time, which F-Droid
-  needs to offer the same app as GitHub.
+  needs to offer the same app as GitHub. <!-- standard -->
 
 ## 1.2.7
 
 ### Changed
 
 - No changes you'll notice: the release APK no longer carries a list of the libraries it was built
-  with, which F-Droid needs.
+  with, which F-Droid needs. <!-- standard -->
 
 ## 1.2.6
 
 ### Changed
 
 - Shrimpl can now come to F-Droid as the same signed app as on GitHub, so installs from either
-  can update each other once it's listed there.
+  can update each other once it's listed there. <!-- standard -->
 
 ## 1.2.5
 
@@ -316,7 +362,7 @@
 
 ### Fixed
 
-- Only Shrimpl can use its connection to Shevery.
+- Only Shrimpl can use its connection to Shevery. <!-- standard -->
 - After Shrimpl updates, web apps are always built with the newest template.
 
 ## 1.0.9

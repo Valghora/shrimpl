@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
@@ -16,6 +17,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performTrackpadInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Dp
@@ -71,29 +74,6 @@ class NoticeCardTest {
 
     private fun bounds(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
 
-    @Test
-    fun dismissButtonDismisses() {
-        show()
-        compose.onNodeWithText(string(R.string.action_dismiss)).performClick()
-        compose.onNodeWithText(text).assertDoesNotExist()
-    }
-
-    @Test
-    fun swipingLeftDismisses() {
-        show()
-        compose.onNodeWithText(text).performTouchInput { swipeLeft() }
-        compose.waitForIdle()
-        compose.onNodeWithText(text).assertDoesNotExist()
-    }
-
-    @Test
-    fun swipingRightDismisses() {
-        show()
-        compose.onNodeWithText(text).performTouchInput { swipeRight() }
-        compose.waitForIdle()
-        compose.onNodeWithText(text).assertDoesNotExist()
-    }
-
     private var holds by mutableStateOf(true)
     private var dismissals = 0
 
@@ -135,6 +115,35 @@ class NoticeCardTest {
 
     @Test
     fun whatFollowsSlidesUpIntoTheSwipedNoticesPlace() = assertSlidesUp { compose.onNodeWithText(text).performTouchInput { swipeRight() } }
+
+    /** Compose hands on two fingers on a trackpad as an event of their own, which Material's swipe doesn't follow. */
+    @Test
+    @OptIn(ExperimentalTestApi::class)
+    fun twoFingersOnATrackpadSwipeANoticeAway() {
+        showOverText()
+        val start = bounds(text).left
+        fun pan(by: Offset) = compose.onNodeWithText(text).performTrackpadInput {
+            moveTo(center)
+            panStart()
+            repeat(10) { panMoveBy(by) }
+        }
+        fun end() = compose.onNodeWithText(text).performTrackpadInput { panEnd() }
+        // Up or down is the page's, and a little way isn't a swipe.
+        for (by in listOf(Offset(1f, 20f), Offset(4f, 0f))) {
+            pan(by)
+            end()
+            compose.waitForIdle()
+            assertEquals(0, dismissals)
+            assertEquals("it stays off its place", start, bounds(text).left, 0.5f)
+        }
+        pan(Offset(-20f, 0f))
+        compose.waitForIdle()
+        assertTrue("it doesn't follow the fingers", bounds("Below").top > 0f && dismissals == 0)
+        end()
+        compose.waitForIdle()
+        assertEquals(1, dismissals)
+        compose.onNodeWithText(text).assertDoesNotExist()
+    }
 
     /** A notice can also end on its own, as when the apps it is about are fixed. */
     @Test

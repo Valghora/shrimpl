@@ -3,13 +3,11 @@ package com.valghora.shrimpl.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
-import com.valghora.shrimpl.R
 import com.valghora.shrimpl.data.HomeLayout
-import com.valghora.shrimpl.ui.TestApps.string
+import com.valghora.shrimpl.ui.TestApps.awaitInstalledState
 import com.valghora.shrimpl.ui.home.HomeScreen
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
@@ -36,11 +34,9 @@ class TileNameTest {
         TestApps.save()
         TestApps.app.container.settings.setHomeLayout(HomeLayout.TILES)
         compose.setContent {
-            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onEdit = {}) }
+            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onPlugin = {}, onEdit = {}) }
         }
-        compose.waitUntil(LOAD_TIMEOUT_MS) {
-            compose.onAllNodes(hasStateDescription(string(R.string.status_fix_required))).fetchSemanticsNodes().isNotEmpty()
-        }
+        compose.awaitInstalledState()
         val density = Density(TestApps.app)
         val tile = compose.onNode(hasText("Example") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).fetchSemanticsNode().boundsInRoot
         val name = compose.onNode(hasText("Example"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -53,9 +49,5 @@ class TileNameTest {
         assertTrue("the space above ($above) matches the space below ($below)", abs(above - below) <= 1f)
         val squoosh = compose.onNode(hasText("Squoosh") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).fetchSemanticsNode().boundsInRoot
         assertEquals("tiles side by side match", tile.height, squoosh.height, 0.5f)
-    }
-
-    private companion object {
-        const val LOAD_TIMEOUT_MS = 5_000L
     }
 }

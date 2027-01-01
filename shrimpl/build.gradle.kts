@@ -6,30 +6,19 @@ plugins {
     jacoco
 }
 
-/** Copies the neutral template release APK and its version into the generated assets (R8.1). */
-abstract class BundleTemplate : DefaultTask() {
-    @get:InputFile
-    @get:PathSensitive(PathSensitivity.NONE)
-    abstract val templateApk: RegularFileProperty
+/**
+ * Puts CHANGELOG.md into the generated assets, for What's new after an update (R14.7), without the items of another
+ * [store]: one that ends with `<!-- standard -->` or `<!-- play -->` is for that store's build alone. Releases older than
+ * [since], the first one of that store, are left out.
+ */
+abstract class BundleChangelog : DefaultTask() {
+    @get:Input
+    abstract val store: Property<String>
 
     @get:Input
-    abstract val templateVersion: Property<Int>
+    @get:Optional
+    abstract val since: Property<String>
 
-    @get:OutputDirectory
-    abstract val outputDir: DirectoryProperty
-
-    @TaskAction
-    fun bundle() {
-        val out = outputDir.get().asFile.resolve("template")
-        out.deleteRecursively()
-        out.mkdirs()
-        templateApk.get().asFile.copyTo(out.resolve("template.apk"))
-        out.resolve("version").writeText(templateVersion.get().toString())
-    }
-}
-
-/** Copies CHANGELOG.md into the generated assets, for What's new after an update (R14.7). */
-abstract class BundleChangelog : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val changelog: RegularFileProperty
@@ -42,24 +31,38 @@ abstract class BundleChangelog : DefaultTask() {
         val out = outputDir.get().asFile
         out.deleteRecursively()
         out.mkdirs()
-        changelog.get().asFile.copyTo(out.resolve("CHANGELOG.md"))
+        val mark = Regex(" <!-- (standard|play) -->$")
+        val blocks = mutableListOf<String>()
+        val first = since.orNull?.let(::code)
+        val lines = changelog.get().asFile.readLines()
+        val older = lines.indexOfFirst { line -> first != null && RELEASE.matchEntire(line)?.let { code(it.groupValues[1]) < first } == true }
+        (if (older < 0) lines else lines.take(older)).forEach { line ->
+            // An item can go on in indented lines.
+            if (line.startsWith("  ") && blocks.isNotEmpty()) blocks += blocks.removeLast() + "\n" + line else blocks += line
+        }
+        val kept = blocks.filter { block -> mark.find(block)?.let { it.groupValues[1] == store.get() } ?: true }.joinToString("\n") { it.replace(mark, "") }
+        check("<!--" !in kept) { "CHANGELOG.md has a comment that isn't a store's mark at the end of an item" }
+        out.resolve("CHANGELOG.md").writeText(kept.trimEnd() + "\n")
+    }
+
+    /** R11.8: each part of a version after the first is one digit. */
+    private fun code(version: String) = version.replace(".", "").toInt()
+
+    private companion object {
+        val RELEASE = Regex("""## (\d+\.\d\.\d)""")
     }
 }
 
-val neutralTemplateApk: RegularFile =
-    rootProject.layout.projectDirectory.file("template/build/outputs/apk/release/template-release-unsigned.apk")
-
 android {
     namespace = "com.valghora.shrimpl"
-    // API 37.2: Compose 1.13 needs at least 37.1, and `compileSdk = 37` alone picks 37.0.
     compileSdk {
-        version = release(37) { minorApiLevel = 2 }
+        version = release(libs.versions.sdkCompile.get().toInt()) { minorApiLevel = libs.versions.sdkCompileMinor.get().toInt() }
     }
 
     defaultConfig {
         applicationId = "com.valghora.shrimpl"
-        minSdk = 36
-        targetSdk = 37
+        minSdk = libs.versions.sdkMin.get().toInt()
+        targetSdk = libs.versions.sdkTarget.get().toInt()
         // R11.8: shrimpl.appVersion, as its code; the code only ever rises, so Shrimpl always updates in place.
         versionCode = rootProject.extra["shrimplVersionCode"] as Int
         versionName = providers.gradleProperty("shrimpl.appVersion").get()
@@ -72,14 +75,17 @@ android {
         }
     }
 
-    // R12.8: one app, built for each store. standard (GitHub, Obtainium, F-Droid) adds Shevery and root
-    // installs and Shrimpl's own updates in src/standard; play leaves them out, since Google Play updates
-    // Shrimpl and its policy allows no other updater. Both keep one app ID and version, signed with the
-    // same key, so either can update the other.
+    // R12.8: one app, built for each store. standard (GitHub, Obtainium, F-Droid) adds the APK Builder with every
+    // install method and Shrimpl's own updates in src/standard; play leaves them out, since Google Play's policy allows
+    // no app that installs others or updates itself. Each has an app ID and a signing key of its own, so both fit on one
+    // device and neither can replace the other.
     flavorDimensions += "store"
     productFlavors {
         create("standard") { dimension = "store" }
-        create("play") { dimension = "store" }
+        create("play") {
+            dimension = "store"
+            applicationId = "com.valghora.shrimpl.play"
+        }
     }
 
     // R12.3: the Release workflow passes the release key in these variables. Without them a release
@@ -154,13 +160,9 @@ android {
 
 androidComponents {
     onVariants { variant ->
-        val bundle = tasks.register<BundleTemplate>("bundle${variant.name.replaceFirstChar { it.uppercase() }}Template") {
-            dependsOn(":template:assembleRelease")
-            templateApk.set(neutralTemplateApk)
-            templateVersion.set(rootProject.extra["templateVersionCode"] as Int)
-        }
-        variant.sources.assets?.addGeneratedSourceDirectory(bundle, BundleTemplate::outputDir)
         val changelog = tasks.register<BundleChangelog>("bundle${variant.name.replaceFirstChar { it.uppercase() }}Changelog") {
+            store.set(variant.flavorName)
+            if (variant.flavorName == "play") since.set(providers.gradleProperty("shrimpl.playSince"))
             changelog.set(rootProject.layout.projectDirectory.file("CHANGELOG.md"))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(changelog, BundleChangelog::outputDir)
@@ -185,6 +187,10 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    // The connection to plugins (docs/SHRIMPL_SPEC.md R17).
+    implementation(project(":plugin-api"))
+    // The window of a web app, for those that Shrimpl shows itself (docs/SHRIMPL_SPEC.md R16.4).
+    implementation(project(":webapp-runtime"))
     implementation(libs.androidx.core.ktx)
     // Keeps a pre-release from Shevery's requests out of the standard build (gradle/libs.versions.toml).
     implementation(libs.androidx.annotation)
@@ -205,7 +211,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
-    // Shevery installs (R6.1) are in the standard build only (R12.8).
+    // The APK Builder, with its install permissions and the template, and Shevery installs (R6.1) are in the standard build
+    // only (R12.8).
+    "standardImplementation"(project(":apk-builder"))
     "standardImplementation"(libs.shevery.api)
     "standardImplementation"(libs.shevery.provider)
     testImplementation(libs.junit)
@@ -227,25 +235,22 @@ dependencies {
     androidTestImplementation(libs.androidx.test.uiautomator)
 }
 
-// Robolectric's Android runtime comes through Gradle (cached, retried, the same repositories as every
-// other dependency) and the tests run Robolectric offline against it, so they never download at test
-// time (docs/TESTING.md, "Robolectric").
-val robolectricRuntime: Configuration = configurations.create("robolectricRuntime")
-dependencies { robolectricRuntime(libs.robolectric.android.all) { isTransitive = false } }
-val robolectricRuntimeDir = layout.buildDirectory.dir("robolectric-runtime")
-val prepareRobolectricRuntime = tasks.register<Sync>("prepareRobolectricRuntime") {
-    from(robolectricRuntime)
-    into(robolectricRuntimeDir)
-}
+apply(from = rootProject.layout.projectDirectory.file("gradle/robolectric.gradle.kts"))
+
 tasks.withType<Test>().configureEach {
-    dependsOn(prepareRobolectricRuntime)
-    systemProperty("robolectric.offline", "true")
-    systemProperty("robolectric.dependency.dir", robolectricRuntimeDir.get().asFile.absolutePath)
-    // Robolectric reaches into these JDK internals to emulate Android's file descriptors (Java 17+).
-    jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED", "--add-opens=java.base/java.io=ALL-UNNAMED")
     // Coverage of classes Robolectric loads through its own class loader, without the JDK's internals.
     extensions.configure<JacocoTaskExtension> {
         isIncludeNoLocationClasses = true
         excludes = listOf("jdk.internal.*")
+    }
+}
+
+// The Play build runs only the shared tests that reach what differs with the store, and its own (docs/TESTING.md,
+// "Robolectric"). -Pshrimpl.allPlayTests=true runs all it can, as the Android workflow does.
+val allPlayTests = providers.gradleProperty("shrimpl.allPlayTests").orNull == "true"
+tasks.withType<Test>().matching { it.name.startsWith("testPlay") }.configureEach {
+    useJUnit {
+        if (!allPlayTests) includeCategories("com.valghora.shrimpl.BothStores")
+        excludeCategories("com.valghora.shrimpl.NeedsBuilder")
     }
 }

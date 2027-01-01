@@ -14,7 +14,7 @@ class DiscardedChanges(val draft: WebAppDraft, val saved: WebAppDraft) {
      */
     fun over(now: WebAppDraft): WebAppDraft {
         fun <T> pick(value: (WebAppDraft) -> T): T = value(if (value(saved) == value(now)) draft else now)
-        val sameIcon = now.copy(form = saved.form, siteColors = saved.siteColors) == saved
+        val sameIcon = now.copy(form = saved.form, siteColors = saved.siteColors, backend = saved.backend) == saved
         val icon = if (sameIcon) draft else now
         return WebAppDraft(
             form = draft.form.withChanges(saved.form, now.form).copy(
@@ -26,6 +26,7 @@ class DiscardedChanges(val draft: WebAppDraft, val saved: WebAppDraft) {
             icons = icon.icons,
             newImages = icon.newImages,
             siteColors = now.siteColors,
+            backend = pick { it.backend },
         )
     }
 }

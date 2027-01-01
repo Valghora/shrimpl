@@ -1,6 +1,7 @@
 package com.valghora.shrimpl.core
 
-import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.profile.MenuEntry
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.records.LiveChanges
 import java.net.URI
 import java.net.URISyntaxException
@@ -65,10 +66,6 @@ class DesktopSessionController(
     /** The page zoom the user picked (T5.7), one of [ZOOM_LEVELS]; 100 until they zoom. */
     var zoom: Int = snapZoom(zoomStore.load())
         private set
-
-    /** Whether [zoomIn] and [zoomOut] would change [zoom]; at a limit, they don't. */
-    val canZoomIn: Boolean get() = zoom < ZOOM_LEVELS.last()
-    val canZoomOut: Boolean get() = zoom > ZOOM_LEVELS.first()
 
     /**
      * The text zoom for a page laid out in a window-width viewport, or in a wide overview ([overview],
@@ -158,31 +155,34 @@ class DesktopSessionController(
 
     // ----- Context menu -----
 
+    /** What the page showing can do now, for the items that are about it: whether it can go [back] and [forward], and has a [link] of its own. */
+    data class PageNow(val back: Boolean, val forward: Boolean, val link: Boolean)
+
     /**
-     * The context menu items for what was pressed (T5.5): link actions on links and Save image on
-     * images, then Hide element (T5.10), and App options last. Elsewhere there are none, so
-     * the press reaches the page first: text selection, the site's own menu, or [plainMenuActions].
+     * The context menu for what was pressed (T5.5), as the user arranged it in [menu] (T5.13): the link items only on a link, Save image only on
+     * an image, and Back, Forward and the items for the page's link only where they do something. On anything but a link or an image
+     * the press reaches the page first: text selection, or the site's own menu.
      */
-    fun contextMenuActions(hit: HitType): List<MenuAction> {
-        val actions = when (hit) {
-            HitType.ANCHOR -> listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK)
-            HitType.IMAGE_ANCHOR -> listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE)
-            HitType.IMAGE -> listOf(MenuAction.SAVE_IMAGE)
-            HitType.OTHER -> emptyList()
+    fun contextMenu(hit: HitType, menu: MenuLayout, page: PageNow): List<MenuEntry> {
+        val press = when (hit) {
+            HitType.ANCHOR -> MenuPress.LINK
+            HitType.IMAGE_ANCHOR, HitType.IMAGE -> MenuPress.IMAGE
+            HitType.OTHER -> MenuPress.EMPTY
         }
-        return if (actions.isEmpty()) actions else actions + plainMenuActions()
+        val can = MenuAction.entries.filter { action ->
+            when (action) {
+                MenuAction.COPY_LINK, MenuAction.OPEN_LINK -> hit == HitType.ANCHOR || hit == HitType.IMAGE_ANCHOR
+                MenuAction.SAVE_IMAGE -> hit == HitType.IMAGE_ANCHOR || hit == HitType.IMAGE
+                MenuAction.BACK -> page.back
+                MenuAction.FORWARD -> page.forward
+                MenuAction.COPY_PAGE_LINK, MenuAction.SHARE_PAGE -> page.link
+                else -> true
+            }
+        }
+        return menu[press].shown(can.toSet())
     }
 
-    /** The menu of every press nothing else shows a menu for (T5.5): Hide element (T5.10) and App options. */
-    fun plainMenuActions(): List<MenuAction> = listOf(MenuAction.HIDE_ELEMENT, MenuAction.APP_OPTIONS)
-
     // ----- App options (T5.8) -----
-
-    /**
-     * The settings App options shows, in its order: all of them, Site layout only when the profile allows
-     * the desktop/mobile toggle ([uaToggle], T6.11).
-     */
-    fun appOptions(uaToggle: Boolean): List<AppOption> = AppOption.entries.filter { it != AppOption.SITE_LAYOUT || uaToggle }
 
     /** Pause in battery saver, changed while the app runs (T5.9); the next wake event uses it. */
     fun pauseOnPowerSave(on: Boolean) {
@@ -195,16 +195,14 @@ class DesktopSessionController(
     }
 
     /**
-     * Starts [build] of the app (T5.8), whose profile is [built]: live choices made in another build are
+     * Starts [build] of the app (T5.8): live choices made in another build are
      * forgotten. Shrimpl saved them to the app's edit page (docs/SHRIMPL_SPEC.md R11.9), so a rebuild
-     * already carries them, or carries what the user changed there since. Changes waiting for a rebuild
-     * (T5.13) stay until a build has them, so one made for another reason doesn't lose them.
+     * already carries them, or carries what the user changed there since.
      */
-    fun startBuild(build: Long, built: Profile) {
+    fun startBuild(build: Long) {
         if (optionStore.optionsBuild == build) return
         uaStore.userChoice = null
         optionStore.liveChoices = LiveChanges()
-        optionStore.waiting = optionStore.waiting.against(built)
         optionStore.optionsBuild = build
     }
 
@@ -257,20 +255,9 @@ class DesktopSessionController(
         return if (override.isNotEmpty()) resolution.copy(reason = UaReason.OVERRIDE) else resolution
     }
 
-    /** The mode of [resolveUa] without an override. */
-    fun resolveUaMode(configMode: UaMode, isLargeOrPc: Boolean, userChoice: UaMode?, learnedDesktop: Boolean): UaMode =
-        resolveUa(configMode, isLargeOrPc, userChoice, learnedDesktop, override = "").mode
-
-    /**
-     * The user agent string for [mode]: [override] if set; else the WebView's own without its
-     * WebView markers, or for desktop a Linux Chrome string with the same Chrome version.
-     */
-    fun buildUserAgent(defaultUa: String, mode: UaMode, override: String): String {
-        if (override.isNotEmpty()) return override
-        val mobile = defaultUa.replace("; wv", "").replace(VERSION_TOKEN, "")
-        if (mode != UaMode.DESKTOP) return mobile
-        val chrome = CHROME_VERSION.find(defaultUa)?.groupValues?.get(1) ?: return mobile
-        return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$chrome Safari/537.36"
+    /** The user agent string for [mode]: [override] if set, else [chromeUserAgent], or without a Chrome version the WebView's own without its WebView markers. */
+    fun buildUserAgent(defaultUa: String, mode: UaMode, override: String): String = override.ifEmpty {
+        chromeUserAgent(defaultUa, desktop = mode == UaMode.DESKTOP) ?: defaultUa.replace("; wv", "").replace(VERSION_TOKEN, "")
     }
 
     /**
@@ -286,10 +273,6 @@ class DesktopSessionController(
             else -> false
         }
     }
-
-    /** The mode the desktop/mobile toggle switches to from [current] (T6.11). */
-    fun toggleTarget(current: UaMode): UaMode =
-        if (current == UaMode.DESKTOP) UaMode.MOBILE else UaMode.DESKTOP
 
     // ----- Shortcut validation -----
 
@@ -321,8 +304,20 @@ class DesktopSessionController(
         private val ZOOM_RESET_KEYS = setOf("KEYCODE_0", "KEYCODE_NUMPAD_0")
         private val KEY_NAME = Regex("^KEYCODE_[A-Z0-9_]+$")
         private val VERSION_TOKEN = Regex(" Version/\\d+(\\.\\d+)*")
-        private val CHROME_VERSION = Regex("Chrome/(\\d[\\d.]*)")
+        private val CHROME_MAJOR = Regex("Chrome/(\\d+)")
         private val FALLBACK_URL = Regex("S\\.browser_fallback_url=([^;]*)")
+
+        /**
+         * Chrome's user agent, with the major version of the WebView whose own is [defaultUa]; null if that has none. For [desktop] Chrome on Windows, as
+         * sites behind Cloudflare such as Discord block Chromium on Linux; else Chrome on Android, for a phone if [defaultUa] is a phone's. Both are
+         * reduced as Chrome's are, to the major version and a fixed Android version and model: such sites also block one that has more.
+         */
+        fun chromeUserAgent(defaultUa: String, desktop: Boolean): String? {
+            val major = CHROME_MAJOR.find(defaultUa)?.groupValues?.get(1) ?: return null
+            val system = if (desktop) "Windows NT 10.0; Win64; x64" else "Linux; Android 10; K"
+            val phone = if (!desktop && " Mobile" in defaultUa) " Mobile" else ""
+            return "Mozilla/5.0 ($system) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$major.0.0.0$phone Safari/537.36"
+        }
 
         /** The zoom level nearest [value], the lower on a tie; null, nothing stored, is 100 %. */
         fun snapZoom(value: Int?): Int {

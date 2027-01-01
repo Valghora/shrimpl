@@ -14,13 +14,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,15 +37,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.container
-import com.valghora.shrimpl.data.InstalledApps
 import com.valghora.shrimpl.discovery.SiteDiscovery
 import com.valghora.shrimpl.ui.common.AppTextField
+import com.valghora.shrimpl.ui.common.BackupReminderDialog
 import com.valghora.shrimpl.ui.common.BuildSheet
-import com.valghora.shrimpl.ui.common.BuildState
-import com.valghora.shrimpl.ui.common.DialogBody
+import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
 import com.valghora.shrimpl.ui.common.FormColumnLayout
-import com.valghora.shrimpl.ui.common.MainActionButton
+import com.valghora.shrimpl.ui.common.LocalMessages
+import com.valghora.shrimpl.ui.common.ActionButton
+import com.valghora.shrimpl.ui.common.ActionButtons
 import com.valghora.shrimpl.ui.common.AppMessage
 import com.valghora.shrimpl.ui.common.Notice
 import com.valghora.shrimpl.ui.common.PageFocus
@@ -76,8 +75,11 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
     val context = LocalContext.current
     val model = viewModel { CreateViewModel(context.container) }
     val draft by model.draft.collectAsStateWithLifecycle()
+    val atHome by model.atHome.collectAsStateWithLifecycle()
+    val created by model.created.collectAsStateWithLifecycle()
+    val sharedMessages = LocalMessages.current
     val buildState by model.build.state.collectAsStateWithLifecycle()
-    val backupPrompt by model.showBackupPrompt.collectAsStateWithLifecycle()
+    val backupPrompt by model.backupReminder.showing.collectAsStateWithLifecycle()
     // Every step takes controls of the last one away: a search turns the address field off, and Cancel and
     // Continue go with their steps. The page takes the focus before they do (R1.1).
     val focus = remember { PageFocus() }
@@ -123,24 +125,19 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
         },
         focus = focus,
         buttons = { paneWidth ->
-            val button = Modifier.atContentEnd(paneWidth)
-            if (reviewing) {
-                MainActionButton(
-                    text = stringResource(R.string.action_create),
-                    icon = Symbols.Check,
-                    onClick = { if (!model.create()) model.messages.show(AppMessage.fixFirst()) },
-                    modifier = button,
-                )
-            } else if (step is CreateViewModel.Step.Failed) {
-                // R3.2: after a failed search, Continue is the one next step (Retry is the search button).
-                MainActionButton(
-                    text = stringResource(R.string.action_continue),
-                    icon = Symbols.ArrowForward,
-                    onClick = model::continueWithoutDiscovery,
-                    modifier = button,
-                )
-            } else if (step is CreateViewModel.Step.Discovering) {
-                SideActionButton(stringResource(R.string.action_cancel), model::cancelSearch, button)
+            // R3.2: after a failed search, Continue is the one next step (Retry is the search button).
+            val action = when {
+                reviewing -> CreateAction.CREATE
+                (step as? CreateViewModel.Step.Failed)?.outOfReach == false -> CreateAction.CONTINUE
+                step is CreateViewModel.Step.Discovering -> CreateAction.CANCEL
+                else -> null
+            }
+            ActionButtons(action, Modifier.atContentEnd(paneWidth)) {
+                when (it) {
+                    CreateAction.CREATE -> ActionButton(stringResource(R.string.action_create), Symbols.Check) { if (!model.create()) model.messages.show(AppMessage.fixFirst()) }
+                    CreateAction.CONTINUE -> ActionButton(stringResource(R.string.action_continue), Symbols.ArrowForward, onClick = model::continueWithoutDiscovery)
+                    CreateAction.CANCEL -> SideActionButton(stringResource(R.string.action_cancel), model::cancelSearch)
+                }
             }
         },
     ) { padding ->
@@ -155,12 +152,19 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
                 messages = model.messages,
                 modifier = page,
                 scrollState = scroll,
+                atHome = atHome,
             )
         } else {
             UrlStep(model, step, page)
         }
     }
 
+    // R3.4: one in a window of Shrimpl's is there at once, and the list says so.
+    LaunchedEffect(created) {
+        val name = created?.profile?.name ?: return@LaunchedEffect
+        sharedMessages.show(AppMessage(Tone.SUCCESS) { it.getString(R.string.web_app_created, name) })
+        onClose()
+    }
     // R3.4: a new app that installed drops the user back on the app list, without the Done sheet
     // (the one-time backup prompt, R5.3, still comes first).
     LaunchedEffect(buildState) {
@@ -171,31 +175,15 @@ fun CreateScreen(onBack: (() -> Unit)?, onClose: () -> Unit, onBackUpKey: () -> 
     }
     buildState?.takeIf { it !is BuildState.Done }?.let { state ->
         // Closed without an app made, the page and what was entered on it stay.
-        BuildSheet(state, model.build, onOpen = { InstalledApps.open(context, it) })
+        BuildSheet(state, model.build)
     }
     if (backupPrompt && buildState == null) {
-        AlertDialog(
-            onDismissRequest = {
-                model.backupPromptHandled()
-                onClose()
-            },
-            title = { Text(stringResource(R.string.backup_prompt_title)) },
-            text = { DialogBody { Text(stringResource(R.string.backup_prompt_text)) } },
-            confirmButton = {
-                TextButton(onClick = {
-                    model.backupPromptHandled()
-                    onBackUpKey()
-                }) { Text(stringResource(R.string.action_back_up_now)) }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    model.backupPromptHandled()
-                    onClose()
-                }) { Text(stringResource(R.string.action_not_now)) }
-            },
-        )
+        BackupReminderDialog(model.backupReminder, onBackUpKey, onNotNow = onClose)
     }
 }
+
+/** What the page's button does at its step. */
+private enum class CreateAction { CREATE, CONTINUE, CANCEL }
 
 @Composable
 private fun UrlStep(model: CreateViewModel, step: CreateViewModel.Step, modifier: Modifier) {

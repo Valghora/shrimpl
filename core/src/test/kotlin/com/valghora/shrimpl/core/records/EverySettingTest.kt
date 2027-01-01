@@ -5,13 +5,14 @@ import com.valghora.shrimpl.core.DarkMode
 import com.valghora.shrimpl.core.UaMode
 import com.valghora.shrimpl.core.adblock.HiddenElement
 import com.valghora.shrimpl.core.profile.HeaderMode
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.profile.Profile
 import com.valghora.shrimpl.core.profile.ProfileForm
 import com.valghora.shrimpl.core.profile.WindowSize
+import java.lang.reflect.Modifier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
-import java.lang.reflect.Modifier
 
 /**
  * Every setting a web app or a restore can change (R11.9 to R11.12) goes through several lists of
@@ -39,6 +40,7 @@ class EverySettingTest {
         "pauseWhenScreenOff" to { it.copy(pauseWhenScreenOff = false) },
         "pauseOnPowerSave" to { it.copy(pauseOnPowerSave = true) },
         "hiddenElements" to { it.copy(hiddenElements = listOf(HiddenElement("#banner", "Banner"))) },
+        "menu" to { it.copy(menu = MenuLayout(icons = false)) },
     )
 
     /** The settings in the APK, which need a rebuild, each changed by itself. */
@@ -91,12 +93,11 @@ class EverySettingTest {
         assertNotEquals(name, profile, changed)
         val changes = RebuildChanges.between(profile, changed)
         assertEquals(name, changed, changes.applyTo(profile))
-        assertEquals("$name is one of the settings waiting", 1, changes.options.size)
         assertEquals("$name in a backup", changed, RebuildChanges.of(changed).applyTo(profile))
         assertEquals("$name doesn't apply at once", LiveChanges(), LiveChanges.between(profile, changed))
     }
 
-    /** What the app or a restore changes joins an edit page open with edits of its own (R11.9, R11.11). */
+    /** What the app or a restore changes joins an edit page open with edits of its own (R11.9, R11.12). */
     @Test
     fun everySettingJoinsAnOpenForm() {
         val saved = ProfileForm.from(profile)

@@ -13,13 +13,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.core.AdBlocking
 import java.io.File
 import java.security.MessageDigest
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.TimeUnit
 import org.junit.After
-import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,23 +37,11 @@ class AdBlockingTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val dir = File(context.noBackupFilesDir, "adblock")
 
-    /** The thread that builds the filter. */
-    private val builder = AdBlocker::class.java.getDeclaredField("io").apply { isAccessible = true }.get(null) as ExecutorService
-
-    /**
-     * The ad blocker is one per process and builds its filter once, so each test starts it afresh: the
-     * fields are cleared through reflection, as withProfile swaps the profile, leaving production code as
-     * it is.
-     */
+    /** The filter needs nothing: [withProfile] starts it afresh. */
     @Before
     @After
-    fun forgetTheListAndTheFilter() {
-        // A filter the test before left building would come back after it was cleared.
-        builder.submit {}.get(60, TimeUnit.SECONDS)
+    fun forgetTheList() {
         dir.deleteRecursively()
-        for (name in listOf("engine", "hidingScript")) {
-            AdBlocker::class.java.getDeclaredField(name).apply { isAccessible = true }.set(null, null)
-        }
     }
 
     @Test
@@ -84,7 +70,7 @@ class AdBlockingTest {
         writeList(SelfSignedSites.AD)
         val site = WebApp.profile.copy(startUrl = "https://192.168.7.7${SelfSignedSites.WITH_AD}", internalDomains = listOf("192.168.7.7"), adBlocking = AdBlocking.ADS)
         withProfile(site) {
-            builder.execute { Thread.sleep(BUILD_MS) }
+            WebApp.session.host.shared.lists.run { Thread.sleep(BUILD_MS) }
             ActivityScenario.launch(MainActivity::class.java).use {
                 awaitUntil("the page's picture", 30_000) { SelfSignedSites.PICTURE in sites.asked }
                 assertFalse("the ad was asked for", SelfSignedSites.AD in sites.asked)

@@ -2,20 +2,15 @@ package com.valghora.shrimpl.ui.edit
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,27 +42,34 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.valghora.shrimpl.R
+import com.valghora.shrimpl.runtime.R.string as MenuText
 import com.valghora.shrimpl.core.AppOptionGroup
 import com.valghora.shrimpl.ui.common.AppTextField
 import com.valghora.shrimpl.ui.common.FIELD_HEIGHT
-import com.valghora.shrimpl.ui.common.FormColumnLayout
+import com.valghora.shrimpl.ui.common.FormPage
 import com.valghora.shrimpl.ui.common.LocalInPane
 import com.valghora.shrimpl.ui.common.NavigationItem
 import com.valghora.shrimpl.ui.common.MessageState
 import com.valghora.shrimpl.ui.common.Notice
-import com.valghora.shrimpl.ui.common.PageScaffold
-import com.valghora.shrimpl.ui.common.PageTopBar
+import com.valghora.shrimpl.ui.common.PageFocus
 import com.valghora.shrimpl.ui.common.SECTION_LABEL_INSET
 import com.valghora.shrimpl.ui.common.SettingsGroup
 import com.valghora.shrimpl.ui.common.Symbols
 import com.valghora.shrimpl.ui.common.WithTooltip
-import com.valghora.shrimpl.ui.common.withoutBottom
 import com.valghora.shrimpl.ui.form.AppSettings
 import com.valghora.shrimpl.ui.form.CategorySettings
+import com.valghora.shrimpl.ui.form.MenuAdditions
+import com.valghora.shrimpl.ui.form.MenuArranging
+import com.valghora.shrimpl.ui.form.MenuPages
+import com.valghora.shrimpl.ui.form.MenuRenameButton
+import com.valghora.shrimpl.ui.form.MenuResetButton
+import com.valghora.shrimpl.ui.form.MenuSettings
+import com.valghora.shrimpl.ui.form.MenuSettingsButton
 import com.valghora.shrimpl.ui.form.Notes
+import com.valghora.shrimpl.ui.form.SubmenuLines
 import com.valghora.shrimpl.ui.form.findSettings
 import com.valghora.shrimpl.ui.form.icon
-import com.valghora.shrimpl.ui.form.settings
+import com.valghora.shrimpl.ui.form.itemsTitle
 import com.valghora.shrimpl.ui.form.title
 import com.valghora.shrimpl.ui.theme.AppShapes
 
@@ -88,6 +90,7 @@ internal fun CategoriesPage(
     title: String,
     settings: AppSettings,
     notes: List<Notice>,
+    noteAction: Pair<String, () -> Unit>?,
     messages: MessageState,
     toSearch: Boolean,
     onAtSearch: () -> Unit,
@@ -123,14 +126,23 @@ internal fun CategoriesPage(
         clears
     }
     val page = Modifier.onFocusChanged { hasFocus = it.hasFocus }.then(escEndsSearch)
-    EditPage(title, if (searching && !LocalInPane.current) endSearch else onBack, onClose, actions, page) {
+    FormPage(title, if (searching && !LocalInPane.current) endSearch else onBack, onClose, page, actions = actions) {
         // With the 8 dp the search brings itself, 12 dp under a note.
-        Notes(notes, messages, under = 4.dp)
+        Notes(notes, messages, under = 4.dp, noteAction)
         SearchField(query, field, onChange = { query = it }, onClear = clear)
         if (searching) {
             val context = LocalContext.current
-            val found = remember(query) { findSettings(context, query) }
-            found.forEach { (group, options) -> key(group) { CategorySettings(group, settings, titled = true, options) } }
+            val found = findSettings(context, query, settings.opensAs::shows)
+            found.forEach { (group, options) ->
+                key(group) {
+                    // The menus are arranged on their own page only, whose bar and buttons are theirs.
+                    if (group == AppOptionGroup.MENU && settings.arrangesMenus) {
+                        SettingsGroup(Modifier.padding(top = 16.dp)) { NavigationItem(stringResource(group.title), { onOpen(group) }, icon = group.icon) }
+                    } else {
+                        CategorySettings(group, settings, group.title, options)
+                    }
+                }
+            }
             if (found.isEmpty()) Line(R.string.settings_search_empty, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         } else {
             SettingsGroup(Modifier.padding(top = 16.dp)) {
@@ -140,36 +152,54 @@ internal fun CategoriesPage(
     }
 }
 
-/** One category's settings, under its title. */
+/** One category's settings, under its title; General has [notes] about how the app opens over them. [messages] are the page's. */
 @Composable
 internal fun CategoryPage(
     group: AppOptionGroup,
     settings: AppSettings,
+    notes: List<Notice>,
+    noteAction: Pair<String, () -> Unit>?,
+    messages: MessageState,
+    menuPages: MenuPages,
+    focus: PageFocus,
     onBack: () -> Unit,
     onClose: () -> Unit,
 ) {
-    EditPage(stringResource(group.title), onBack, onClose, actions = {}) {
-        CategorySettings(group, settings, titled = false)
-        if (group.settings.isEmpty()) Line(R.string.section_empty)
+    val actions: @Composable RowScope.() -> Unit = {
+        if (group == AppOptionGroup.MENU && settings.arrangesMenus) {
+            MenuResetButton(settings.draft.form.menu, menuPages.arranging.press, focus::hold, settings.updateMenus)
+            MenuSettingsButton(menuPages.onSettings)
+        }
+    }
+    FormPage(stringResource(group.title), onBack, onClose, actions = actions) {
+        if (group == AppOptionGroup.GENERAL) {
+            Notes(notes, messages, under = 4.dp, noteAction)
+            settings.OpensAsCards()
+        }
+        CategorySettings(group, settings, group.itemsTitle, menuPages = menuPages)
     }
 }
 
-/** A page of the settings column under its [title]. Save and the messages float over it from the edit page's own [PageScaffold]. */
+/** The page of the open submenu of one of the app's menus (T5.13), with its name as the title. */
 @Composable
-private fun EditPage(
-    title: String,
-    onBack: (() -> Unit)?,
-    onClose: () -> Unit,
-    actions: @Composable RowScope.() -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) = BoxWithConstraints(Modifier.fillMaxSize()) {
-    val paneWidth = maxWidth
-    val scroll = rememberScrollState()
-    Scaffold(topBar = { PageTopBar(title, paneWidth, onBack, onClose, scroll = scroll, actions = actions) }) { padding ->
-        FormColumnLayout(Modifier.padding(padding.withoutBottom()).then(modifier), scroll, content = content)
+internal fun SubmenuPage(settings: AppSettings, arranging: MenuArranging, onBack: () -> Unit, onClose: () -> Unit) {
+    val menus = settings.draft.form.menu
+    FormPage(arranging.submenuName, onBack, onClose, actions = { MenuRenameButton(menus, arranging, settings.updateMenus) }) {
+        SubmenuLines(menus, arranging, settings.updateMenus)
     }
 }
+
+/** The page of what the menu, or with [inSubmenu] its open submenu, can have (T5.13). [onSubmenu] opens a new submenu. */
+@Composable
+internal fun MenuAddPage(settings: AppSettings, arranging: MenuArranging, inSubmenu: Boolean, onSubmenu: () -> Unit, onBack: () -> Unit, onClose: () -> Unit) =
+    FormPage(stringResource(MenuText.site_menu_add), onBack, onClose) {
+        MenuAdditions(settings.draft.form.menu, arranging, inSubmenu, settings.updateMenus, onSubmenu, onBack)
+    }
+
+/** The page of what counts for all of the app's menus (T5.13). */
+@Composable
+internal fun MenuSettingsPage(settings: AppSettings, onBack: () -> Unit, onClose: () -> Unit) =
+    FormPage(stringResource(MenuText.site_menu_page_settings), onBack, onClose) { MenuSettings(settings.draft.form.menu, settings.updateMenus) }
 
 /** The search of the settings: a pill, and a round button of its height, a magnifier until there is something to clear, as on Create (R3.1). */
 @Composable

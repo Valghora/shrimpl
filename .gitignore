@@ -13,7 +13,7 @@ __pycache__/
 *.keystore
 # The shared debug key (R12.3, docs/BUILD_NOTES.md "Debug signing key"); never a release key.
 !shrimpl/debug.keystore
-# "build" is also a source package name (core/.../build/); keep sources tracked.
+# "build" is also a source package name (in core-apk/ and shrimpl/); keep sources tracked.
 !**/src/**/build/
 
 # Dependency verification, copied into place only by the workflows (docs/BUILD_NOTES.md).

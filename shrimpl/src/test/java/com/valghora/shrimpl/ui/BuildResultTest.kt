@@ -1,5 +1,9 @@
 package com.valghora.shrimpl.ui
 
+import android.app.Application
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
@@ -25,16 +29,18 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
-import com.valghora.shrimpl.build.WebAppFactory
+import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.data.ThemeSetting
+import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.TestApps.string
-import com.valghora.shrimpl.ui.common.Batch
-import com.valghora.shrimpl.ui.common.BatchApp
-import com.valghora.shrimpl.ui.common.BatchApp.Result
-import com.valghora.shrimpl.ui.common.BuildKind
+import com.valghora.shrimpl.build.Batch
+import com.valghora.shrimpl.build.BatchApp
+import com.valghora.shrimpl.build.BatchApp.Result
+import com.valghora.shrimpl.build.BuildKind
 import com.valghora.shrimpl.ui.common.BuildSheet
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.common.LocalSharingScreen
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
 import org.junit.After
@@ -42,9 +48,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
@@ -75,7 +83,7 @@ class BuildResultTest {
             it.setContent {
                 CompositionLocalProvider(LocalSharingScreen provides true) {
                     ShrimplTheme(ThemeSetting.DARK) {
-                        BuildSheet(state, actions, onOpen = {})
+                        BuildSheet(state, actions)
                     }
                 }
             }
@@ -96,7 +104,7 @@ class BuildResultTest {
     private fun batch(vararg results: Result, fixing: Boolean = false) =
         Batch(results.mapIndexed { i, result -> BatchApp("App ${i + 1}", "com.example.app$i", result) }, fixing)
 
-    private fun running(batch: Batch, stage: WebAppFactory.Stage = WebAppFactory.Stage.BUILDING) =
+    private fun running(batch: Batch, stage: BuildStage = BuildStage.BUILDING) =
         BuildState.Running(stage, batch.apps.first { it.result == Result.Building }.name, BuildKind.UPDATE, batch)
 
     private fun shown(text: String) = compose.onNodeWithText(text).assertIsDisplayed()
@@ -113,10 +121,19 @@ class BuildResultTest {
             compose.onNodeWithText(string(button)).getUnclippedBoundsInRoot().bottom,
         )
         val start = places(updating, R.string.action_cancel)
-        change(running(batch(Result.Done, Result.Done, Result.Building), WebAppFactory.Stage.INSTALLING))
+        change(running(batch(Result.Done, Result.Done, Result.Building), BuildStage.INSTALLING))
         assertEquals("the last app moved the list", start, places(updating, R.string.action_cancel))
         change(BuildState.BatchDone(batch(Result.Done, Result.Done, Result.Done)))
         assertEquals("the end moved the list", start, places(string(R.string.batch_updated), R.string.action_done))
+    }
+
+    /** R11.13: Shrimpl's process ended during the build, which the sheet says in place of a reason. */
+    @Test
+    fun aBuildThatShrimplsEndInterruptedSaysSo() {
+        show(BuildState.Failed(null, name = "Example", interrupted = true))
+        compose.onNodeWithText(string(R.string.build_title_failed)).assertExists()
+        compose.onNodeWithText(string(R.string.build_interrupted)).assertExists()
+        compose.onNodeWithText(string(R.string.action_try_again)).assertExists()
     }
 
     @Test
@@ -128,7 +145,7 @@ class BuildResultTest {
     /** Each app is one item for a screen reader: its name with its state. */
     @Test
     fun everyAppSaysWhereItIs() {
-        show(running(batch(Result.Done, Result.Failed("No space left"), Result.Building, Result.Waiting), WebAppFactory.Stage.SIGNING))
+        show(running(batch(Result.Done, Result.Failed("No space left"), Result.Building, Result.Waiting), BuildStage.SIGNING))
         fun assertSays(app: String, state: String) = compose.onNode(hasText(app) and hasText(state)).assertIsDisplayed()
         assertSays("App 1", string(R.string.batch_app_updated))
         assertSays("App 2", string(R.string.batch_app_update_failed))
@@ -167,13 +184,15 @@ class BuildResultTest {
 
     /** R6.2: where the chosen method stopped working, the list says so once and offers the way on. */
     @Test
+    @Category(NeedsBuilder::class)
     fun aMethodThatStoppedWorkingOffersTheSystemInstaller() {
+        val help = requireNotNull(Store.installHelp)
         show(BuildState.BatchDone(batch(Result.Failed("no", methodUnavailable = true), Result.Failed("no"))))
-        shown(string(R.string.batch_method_unavailable))
-        shown(string(R.string.action_use_system_installer)).performClick()
+        shown(string(help.methodStoppedForList))
+        shown(string(help.systemInstaller)).performClick()
         assertEquals(listOf(FakeBuildActions.RETRY_WITH_SYSTEM), actions.pressed)
         change(BuildState.BatchDone(batch(Result.Failed("no"), Result.Failed("no"))))
-        missing(R.string.action_use_system_installer)
+        missing(help.systemInstaller)
     }
 
     /** R2.4: cancelled where Android's permission is missing, the run still ends on its list, which only its cancel shows. */
@@ -209,7 +228,7 @@ class BuildResultTest {
     /** R6.5: Android's answer to a cancel can take a while, in which the sheet says that Cancel is at work. */
     @Test
     fun aCancelThatWaitsForAndroidShows() {
-        val apps = running(batch(Result.Building, Result.Waiting), WebAppFactory.Stage.INSTALLING).copy(cancelling = true)
+        val apps = running(batch(Result.Building, Result.Waiting), BuildStage.INSTALLING).copy(cancelling = true)
         show(apps)
         shown(string(R.string.step_cancelling))
         listOf(null to R.string.stage_installing, true to R.string.stage_uninstalling).forEach { (uninstalling, step) ->
@@ -228,7 +247,7 @@ class BuildResultTest {
         val apps = batch(Result.Done, Result.Failed("no"), Result.Building, Result.Waiting)
         show(running(apps))
         assertEquals(listOf(1, 2), announced())
-        change(running(apps, WebAppFactory.Stage.INSTALLING).copy(waitingForUser = true))
+        change(running(apps, BuildStage.INSTALLING).copy(waitingForUser = true))
         compose.mainClock.advanceTimeBy(5_000)
         settle()
         assertEquals("waiting for the user", listOf(1, 2, 3), announced())
@@ -317,5 +336,22 @@ class BuildResultTest {
         shown(string(R.string.build_title_installed))
         change(BuildState.Done(TestApps.squoosh, BuildKind.REINSTALL, fixed = true))
         shown(string(R.string.build_title_fixed))
+    }
+
+    /** Open starts the app and closes the sheet, which would otherwise wait for the user in Shrimpl; it stays when nothing opened. */
+    @Test
+    fun openStartsTheAppAndClosesTheSheet() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
+        show(BuildState.Done(TestApps.squoosh, BuildKind.UPDATE))
+        compose.onNodeWithText(string(R.string.action_open)).performClick()
+        assertEquals("closed without an app to open", emptyList<String>(), actions.pressed)
+
+        val packageName = TestApps.squoosh.packageName
+        val launcher = ComponentName(packageName, "$packageName.Main")
+        shadowOf(app.packageManager).addActivityIfNotPresent(launcher)
+        shadowOf(app.packageManager).addIntentFilterForActivity(launcher, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        compose.onNodeWithText(string(R.string.action_open)).performClick()
+        assertEquals(packageName, shadowOf(app).nextStartedActivity?.component?.packageName)
+        assertEquals(listOf(FakeBuildActions.DISMISS), actions.pressed)
     }
 }

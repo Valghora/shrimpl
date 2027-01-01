@@ -16,7 +16,7 @@ can't push them; docs/BUILD_NOTES.md, "CI decisions").
      change or drop it, and write down what they decide. Without any, say so. They are in
      `git diff origin/main -- .claude/skills/ui-design-standard docs/DESIGN.md | grep -i '^+.*derived'`.
    - Run the skill's review checklist on every screen the release changes
-     (`git diff --stat origin/main -- shrimpl/src/main/java/com/valghora/shrimpl/ui template/src/main`). What doesn't follow
+     (`git diff --stat origin/main -- shrimpl/src/main/java/com/valghora/shrimpl/ui template/src/main webapp-runtime/src/main`). What doesn't follow
      is fixed, or gets a row under "Where the code doesn't follow yet" in `docs/DESIGN.md`.
 3. Dispatch the Android, the Emulator and the F-Droid workflow on `develop` (pushes never run CI):
 
@@ -27,6 +27,8 @@ can't push them; docs/BUILD_NOTES.md, "CI decisions").
    ```
 
    `docs/TESTING.md` says how to read a failure.
+   Until a version is published on Google Play, set `shrimpl.playSince` in `gradle.properties` to this one: that build's
+   Changelog starts there (R14.7).
 4. Merge `develop` into `main` only with the Android, the Emulator and the F-Droid workflow green on
    develop's last commit, the Emulator one with `tests` left empty (the whole suite). Main takes
    changes only through a pull request with the Build check passing, so open one from `develop` once

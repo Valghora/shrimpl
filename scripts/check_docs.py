@@ -40,7 +40,8 @@ DOTTED = re.compile(r"\b([RT]\d+(?:\.\d+)+)\b")
 # Text the specs quote that is Android's, not ours, so no resource of ours has it.
 PLATFORM_TEXT = {"Install unknown apps", "Don't allow"}
 STRING_RESOURCES = ["shrimpl/src/main/res/values/strings.xml", "shrimpl/src/standard/res/values/strings.xml",
-                    "shrimpl/src/play/res/values/strings.xml", "template/src/main/res/values/strings.xml"]
+                    "shrimpl/src/play/res/values/strings.xml", "template/src/main/res/values/strings.xml",
+                    "webapp-runtime/src/main/res/values/strings.xml", "apk-builder/src/main/res/values/strings.xml"]
 # Dates belong in these documents (when a finding was made, a decision taken, a figure researched).
 DATED_DOCS = {"docs/BUILD_NOTES.md", "docs/TODO.md", "docs/GOOGLEBOOKS.md"}
 NARRATION = re.compile(
@@ -49,12 +50,12 @@ NARRATION = re.compile(
     r"instead of the old|as requested)\b", re.I)
 DESIGN = "docs/DESIGN.md"
 # What opens a page, sheet, popup, dialog or menu in Shrimpl and in the template: Compose's, Android's and our own.
-WINDOW = re.compile(r"(?<![\w.])(entry<(?P<key>\w+)>|(?P<dialog>AlertDialog|AlertDialog\.Builder|BasicAlertDialog|WideDialog|SettingDialog|MaterialAlertDialogBuilder|TimePickerDialog|DatePickerDialog)"
+WINDOW = re.compile(r"(?<![\w.])(entry<(?P<key>\w+)>(?=\s*[({])|(?:(?P<dialog>AlertDialog|AlertDialog\.Builder|BasicAlertDialog|WideDialog|SettingDialog|MaterialAlertDialogBuilder|TimePickerDialog|DatePickerDialog)"
                     r"|Dialog|Popup|PopupWindow|CenteredPopup|ModalBottomSheet|FullSheet|BottomSheetDialog|ComponentDialog|ListPopupWindow"
-                    r"|PopupMenu|DropdownMenu|DropdownMenuPopup|ExposedDropdownMenu|AppMenu)\(")
+                    r"|PopupMenu|DropdownMenu|DropdownMenuPopup|ExposedDropdownMenu|AppMenu)(?=\())")
 # Our own that only pass on what their caller shows, and the class behind a site's windows, which opens them in `show`.
 WINDOW_HELPERS = {"FullSheet", "CenteredPopup", "PopupWindow", "WideDialog", "SettingDialog", "AppMenu"}
-NOT_A_WINDOW = {("template/src/main/java/com/valghora/shrimpl/webapp/MainActivity.kt", "Popup")}
+NOT_A_WINDOW = {("webapp-runtime/src/main/java/com/valghora/shrimpl/runtime/SiteActivity.kt", "Popup")}
 DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b")
 # Paths the documents name on purpose although they aren't in the repository, each with why.
 # The checking tools name sample IDs, paths and sections in their own usage text.
@@ -125,7 +126,7 @@ for spec in SPECS:
 
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 CODE = re.compile(r"`([^`]+)`")
-ROOTED = ("docs/", "scripts/", ".github/", ".claude/", "shrimpl/", "template/", "core/", "gradle/")
+ROOTED = ("docs/", "scripts/", ".github/", ".claude/", "shrimpl/", "template/", "webapp-runtime/", "core/", "core-apk/", "plugin-api/", "apk-builder/", "gradle/")
 # A partial path or file name of the repository's own sources. Not .md, .json or .txt: documents name
 # upstream files, files inside a built APK and CI artifacts by those.
 FILE_LIKE = re.compile(r"^(\.\./)*[\w.-]+(/[\w.-]+)*\.(kt|kts|sh|py|yml|yaml|xml|toml|properties|keep)$")
@@ -294,7 +295,7 @@ def holder_of(code, n):
 
 opened, dialogs = {}, {}
 untracked = subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
-for rel in [t for t in tracked + untracked if re.match(r"(shrimpl|template)/src/(main|play|standard)/.*\.kt$", t) and (ROOT / t).is_file()]:
+for rel in [t for t in tracked + untracked if re.match(r"(shrimpl|template|webapp-runtime)/src/(main|play|standard)/.*\.kt$", t) and (ROOT / t).is_file()]:
     # A comment starts after a space, unlike the "/*" in the text "image/*".
     source = re.sub(r"(?<!\S)/\*.*?\*/", lambda m: "\n" * m.group().count("\n"), (ROOT / rel).read_text(encoding="utf-8"), flags=re.S)
     code = [re.sub(r"(?<!:)//.*", "", line) for line in source.split("\n")]

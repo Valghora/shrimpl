@@ -1,19 +1,20 @@
 name: Emulator
 
 # Instrumented tests on a real Android system (docs/SHRIMPL_SPEC.md R12.4, docs/TESTING.md, "The emulator's environment"): the template's WebView
-# and its bridges, and Shrimpl building, installing and launching a web app. GitHub's Linux runners
+# and its bridges, two sites in one app, and Shrimpl building, installing and launching a web app. GitHub's Linux runners
 # expose KVM, so the x86_64 emulator runs at hardware speed; the cloud containers coding agents work in
 # has no KVM and can't run one.
 #
-# By hand only (workflow_dispatch), on a branch that is ready to merge: it is the slowest check, so it
-# doesn't run on every push. Main only fast-forwards to a commit it passed on.
+# By hand only (workflow_dispatch): it is the slowest check. When to run it: AGENTS.md, "When to run what".
 on:
   workflow_dispatch:
     inputs:
       tests:
         description: >-
           Only these tests, as module:class (shrimpl:com.valghora.shrimpl.WindowSizesTest), for trying new
-          tests quickly. Leave empty before a merge: a merge needs the whole suite.
+          tests quickly, "ended-builds" for scripts/test_ended_builds.py, or "sites" for the tests of several sites
+          in one app and of the connection to a plugin, on Android 16 and 17. Leave empty for the whole suite, which a
+          merge into main needs.
         required: false
         default: ""
 
@@ -34,10 +35,19 @@ env:
 
 jobs:
   instrumented:
-    name: Instrumented tests
+    name: Instrumented tests (${{ matrix.part }})
     runs-on: ubuntu-latest
-    # Full runs take 30 to 44 minutes (docs/TESTING.md, "Run time"); a test that hangs runs into this limit.
-    timeout-minutes: 60
+    # The whole suite runs on five emulators at once, each on a machine of its own: the web apps' tests in two halves,
+    # Shrimpl's, and those of several sites in one app and of the connection to a plugin on Android 16 and 17 (docs/TESTING.md, "The Emulator workflow").
+    # A run counts as passed only when all of them have.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: >-
+          ${{ fromJSON(inputs.tests == '' && '["web-apps-1", "web-apps-2", "shrimpl", "sites-android-16", "sites-android-17"]'
+          || inputs.tests == 'sites' && '["sites-android-16", "sites-android-17"]' || '["chosen"]') }}
+    # A test that hangs runs into this limit.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -65,14 +75,18 @@ jobs:
       # Gradle daemons stopped before the emulator starts; the test step then only installs and runs. The app
       # APKs are built here too: the connected-test tasks would otherwise build them with the emulator running.
       - name: Build the APKs and test APKs
-        run: >-
-          ./gradlew --console=plain :template:assembleDebug :shrimpl:assembleStandardDebug
-          :template:assembleDebugAndroidTest :shrimpl:assembleStandardDebugAndroidTest
-          -x :template:lintVitalRelease
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          tasks=()
+          [[ $PART == web-apps-* || $PART == chosen ]] && tasks+=(:template:assembleDebug :template:assembleDebugAndroidTest)
+          [[ $PART == shrimpl || $PART == chosen ]] && tasks+=(:shrimpl:assembleStandardDebug :shrimpl:assembleStandardDebugAndroidTest)
+          [[ $PART == sites-* || $PART == chosen ]] && tasks+=(:webapp-runtime:assembleDebugAndroidTest :plugin-api:assembleDebugAndroidTest)
+          ./gradlew --console=plain "${tasks[@]}" -x :template:lintVitalRelease
 
       # The minified releases, for the smoke launch below; a run of chosen tests skips them (R8 takes minutes).
       - name: Build the release APKs
-        if: inputs.tests == ''
+        if: matrix.part == 'shrimpl'
         run: >-
           ./gradlew --console=plain :shrimpl:assembleStandardRelease :shrimpl:assemblePlayRelease
           -Pshrimpl.signWithDebugKey=true
@@ -83,19 +97,31 @@ jobs:
           pkill -f KotlinCompileDaemon || true
           free -m | head -2
 
+      # The newest Android, except where a part names another (scripts/start_emulator.sh).
       - name: Start the emulator
+        env:
+          EMULATOR_IMAGE: ${{ matrix.part == 'sites-android-16' && 'system-images;android-36;google_apis;x86_64' || '' }}
         run: scripts/start_emulator.sh
 
-      # One Gradle run for both modules, which continues past a failure so a run shows every failure at once;
-      # a module that reports no tests at all is retried alone and then fails the job.
+      # Continues past a failure, so a run shows every failure at once; a module that reports no tests at all is
+      # retried and then fails the job.
       - name: Instrumented tests
+        if: inputs.tests != 'ended-builds'
         env:
-          ONLY_TESTS: ${{ inputs.tests }}
+          ONLY_TESTS: ${{ inputs.tests != 'sites' && inputs.tests || '' }}
+          PART: ${{ matrix.part }}
         run: scripts/run_instrumented_tests.sh
+
+      # R11.13: the tests above run inside Shrimpl's process, so this one ends it from outside.
+      - name: Builds that outlive Shrimpl
+        if: ${{ !cancelled() && (matrix.part == 'shrimpl' || inputs.tests == 'ended-builds') }}
+        run: >-
+          scripts/test_ended_builds.py shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk
+          ${{ inputs.tests == 'ended-builds' && '5' || '1' }}
 
       # Runs after failed tests as well, so one run reports both.
       - name: Launch the release APKs
-        if: ${{ !cancelled() && inputs.tests == '' }}
+        if: ${{ !cancelled() && matrix.part == 'shrimpl' }}
         run: >-
           scripts/smoke_release.sh shrimpl/build/outputs/apk/standard/release/shrimpl-standard-release.apk
           shrimpl/build/outputs/apk/play/release/shrimpl-play-release.apk
@@ -108,11 +134,15 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: instrumented-results
+          name: instrumented-results-${{ matrix.part }}
           path: |
             emulator-out/
             template/build/reports/androidTests/
             template/build/outputs/androidTest-results/
+            plugin-api/build/reports/androidTests/
+            plugin-api/build/outputs/androidTest-results/
+            webapp-runtime/build/reports/androidTests/
+            webapp-runtime/build/outputs/androidTest-results/
             shrimpl/build/reports/androidTests/
             shrimpl/build/outputs/androidTest-results/
           if-no-files-found: ignore

@@ -212,7 +212,7 @@ private fun FadingContent(modifier: Modifier, content: @Composable ColumnScope.(
         modifier
             .drawWithContent {
                 drawContent()
-                val height = minOf(Sizes.buttonFade.toPx(), size.height / 4)
+                val height = minOf(Sizes.mainButtonFade.toPx(), size.height / 4)
                 val strength = ((scroll.maxValue - scroll.value) / height).coerceIn(0f, 1f)
                 if (strength > 0f) {
                     drawRect(

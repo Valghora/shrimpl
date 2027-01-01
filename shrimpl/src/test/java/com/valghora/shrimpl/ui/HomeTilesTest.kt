@@ -17,8 +17,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.data.HomeLayout
+import com.valghora.shrimpl.ui.TestApps.awaitInstalledState
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.home.HomeScreen
 import org.junit.Assert.assertEquals
@@ -26,6 +28,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -42,12 +45,9 @@ class HomeTilesTest {
         TestApps.save()
         TestApps.app.container.settings.setHomeLayout(HomeLayout.TILES)
         compose.setContent {
-            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onEdit = {}) }
+            MaterialTheme { HomeScreen(selected = null, showCreateButton = true, onCreate = {}, onSettings = {}, onPlugin = {}, onEdit = {}) }
         }
-        // Example shows as installed: its tile says it needs a fix.
-        compose.waitUntil(LOAD_TIMEOUT_MS) {
-            compose.onAllNodes(hasStateDescription(string(R.string.status_fix_required))).fetchSemanticsNodes().isNotEmpty()
-        }
+        compose.awaitInstalledState()
     }
 
     private fun bounds(name: String) = compose.onAllNodes(hasText(name) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
@@ -80,6 +80,7 @@ class HomeTilesTest {
 
     /** R3.3: the tiles slide up under a notice that goes, and the space between tiles doesn't go in one step at the end. */
     @Test
+    @Category(NeedsBuilder::class)
     fun theTilesSlideUpUnderADismissedNotice() {
         // Each of the notice's paragraphs is a text of its own.
         val notice = string(R.string.other_key_notice).substringBefore("\n\n")
@@ -100,6 +101,7 @@ class HomeTilesTest {
 
     /** R2.2, R11.7: the pending action first, then Edit and Remove. */
     @Test
+    @Category(NeedsBuilder::class)
     fun aTileSignedWithAnotherKeyOffersFixEditAndRemove() {
         compose.onNodeWithText("Example").performTouchInput { longClick() }
         assertEquals(listOf(R.string.action_fix, R.string.action_edit, R.string.action_remove).map { string(it) }, menuItems())

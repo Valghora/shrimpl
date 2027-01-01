@@ -1,35 +1,36 @@
 package com.valghora.shrimpl.core
 
 /**
- * How App options (docs/TEMPLATE_SPEC.md T5.8) shows in a window of a given size. The thresholds and
- * their reasons are in docs/WINDOW_SIZES.md.
+ * What App options (docs/TEMPLATE_SPEC.md T5.8) and its list of hidden elements (T5.11) show in, in a window of a given
+ * size. The thresholds and their reasons are in docs/WINDOW_SIZES.md.
  */
 enum class OptionsLayout {
-    /** Fills the window, one level at a time: a phone, or a window too short for a popup. */
-    FULL_WINDOW,
+    /** A bottom sheet: a phone, or a window too short for a dialog. */
+    SHEET,
 
-    /** A popup, one level at a time. */
-    ONE_PAGE,
+    /** A dialog in the middle of the window. */
+    DIALOG,
 
-    /** A larger popup with the categories beside their settings. */
-    TWO_PANES,
+    /** A larger dialog, which grows with what it holds: a window that has two panes in Shrimpl. */
+    POPUP,
     ;
 
     companion object {
-        /** Material's Medium width class: the narrowest window with a popup. */
-        const val POPUP_MIN_WIDTH_DP = 600
+        /** Material's Medium width class: the narrowest window with a dialog. */
+        const val DIALOG_MIN_WIDTH_DP = 600
 
         /** Material's Medium height class; a phone on its side is shorter. */
-        const val POPUP_MIN_HEIGHT_DP = 480
+        const val DIALOG_MIN_HEIGHT_DP = 480
 
-        /** Material's Large width class, where Shrimpl shows two panes in a desktop window too. */
-        const val TWO_PANE_MIN_WIDTH_DP = 1200
+        /** Material's Expanded width class, for a window that fills the screen, and its Large one for a window that shares it. */
+        const val POPUP_MIN_WIDTH_DP = 840
+        const val SHARED_POPUP_MIN_WIDTH_DP = 1200
 
-        /** The layout for a window [widthDp] by [heightDp]. */
-        fun of(widthDp: Int, heightDp: Int): OptionsLayout = when {
-            widthDp < POPUP_MIN_WIDTH_DP || heightDp < POPUP_MIN_HEIGHT_DP -> FULL_WINDOW
-            widthDp < TWO_PANE_MIN_WIDTH_DP -> ONE_PAGE
-            else -> TWO_PANES
+        /** What it shows in, in a window [widthDp] by [heightDp], which [shares] the screen or fills it. */
+        fun of(widthDp: Int, heightDp: Int, shares: Boolean): OptionsLayout = when {
+            widthDp < DIALOG_MIN_WIDTH_DP || heightDp < DIALOG_MIN_HEIGHT_DP -> SHEET
+            widthDp < (if (shares) SHARED_POPUP_MIN_WIDTH_DP else POPUP_MIN_WIDTH_DP) -> DIALOG
+            else -> POPUP
         }
     }
 }

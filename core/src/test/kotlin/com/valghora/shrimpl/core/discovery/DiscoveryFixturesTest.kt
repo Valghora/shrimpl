@@ -32,7 +32,7 @@ class DiscoveryFixturesTest {
     private val psl = PublicSuffixList(resource("public_suffix_list.dat"))
     private val brands = Json.parseToJsonElement(resource("simple-icons.json")).jsonArray.associate { entry ->
         val o = entry.jsonObject
-        SimpleIcons.titleToSlug(o.getValue("title").jsonPrimitive.content) to (o.getValue("title").jsonPrimitive.content to o.getValue("hex").jsonPrimitive.content)
+        Slug.of(o.getValue("title").jsonPrimitive.content) to (o.getValue("title").jsonPrimitive.content to o.getValue("hex").jsonPrimitive.content)
     }
 
     private fun resource(name: String) = javaClass.getResource("/discovery/$name")!!.readText()

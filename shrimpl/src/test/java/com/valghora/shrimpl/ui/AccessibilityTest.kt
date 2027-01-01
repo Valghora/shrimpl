@@ -12,21 +12,24 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performTextInput
+import com.valghora.shrimpl.BothStores
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
-import com.valghora.shrimpl.build.WebAppFactory
+import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.ui.TestApps.awaitHome
 import com.valghora.shrimpl.ui.TestApps.string
 import com.valghora.shrimpl.ui.common.AppSecureTextField
 import com.valghora.shrimpl.ui.common.AppTextField
-import com.valghora.shrimpl.ui.common.BuildKind
+import com.valghora.shrimpl.build.BuildKind
 import com.valghora.shrimpl.ui.common.BuildSheet
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.home.HomeScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -37,6 +40,7 @@ import org.robolectric.annotation.Config
  */
 @Config(qualifiers = "w420dp-h900dp")
 @RunWith(RobolectricTestRunner::class)
+@Category(BothStores::class)
 class AccessibilityTest {
     @get:Rule
     val compose = createComposeRule()
@@ -44,7 +48,7 @@ class AccessibilityTest {
     private fun home(selected: String? = null) {
         TestApps.save()
         compose.setContent {
-            MaterialTheme { HomeScreen(selected = selected, showCreateButton = true, onCreate = {}, onSettings = {}, onEdit = {}) }
+            MaterialTheme { HomeScreen(selected = selected, showCreateButton = true, onCreate = {}, onSettings = {}, onPlugin = {}, onEdit = {}) }
         }
         compose.awaitHome()
     }
@@ -61,6 +65,7 @@ class AccessibilityTest {
     }
 
     @Test
+    @Category(NeedsBuilder::class)
     fun rowsThatOnlyOpenAMenuOfferNoTap() {
         home()
         val showOptions = string(R.string.action_show_options)
@@ -83,7 +88,7 @@ class AccessibilityTest {
     fun buildStepsSayTheirState() {
         compose.setContent {
             MaterialTheme {
-                BuildSheet(BuildState.Running(WebAppFactory.Stage.SIGNING, "Example", BuildKind.CREATE), FakeBuildActions(), onOpen = {})
+                BuildSheet(BuildState.Running(BuildStage.SIGNING, "Example", BuildKind.CREATE), FakeBuildActions())
             }
         }
         fun state(label: Int) = compose.onNode(hasText(string(label))).fetchSemanticsNode().config[SemanticsProperties.StateDescription]

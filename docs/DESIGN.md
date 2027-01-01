@@ -22,7 +22,7 @@ Sizes are in dp. "Web app" is an app Shrimpl builds. Its own screens are Android
 | Light and dark | Shrimpl: its Theme setting (System, Light, Dark). Web apps: the device's |
 | Rows or tiles | both, with a switch in the list's top bar |
 | Second task over the list | Update all, or Fix all when an app needs a fix |
-| Web apps' settings | "Settings over one full-window content", as a web app is one web page |
+| Web apps' settings | a few that change the page, in a sheet or dialog over it (the owner's); all the others are on the app's page in Shrimpl. The standard's "Settings over one full-window content" isn't used |
 
 ## Screens in Shrimpl
 
@@ -37,9 +37,15 @@ page, sheet, popup, dialog or menu that has no row here, and when a row names on
 | Nothing open | the empty page pane | none | New app, in the middle | "Select an app to edit it", or with no apps what Shrimpl is for | R1.1 | in the same place as My Apps |
 | Create app: address | page | none | Cancel while it searches, then Continue | no back arrow | R3.1, R3.2 | `CreateKey` in `ShrimplNavigation.kt` |
 | Create app: configuration | page under a page | none | Create | back arrow | R3.3, R3.4 | the same |
-| An app's settings: categories | page | Backup or restore, "more" | Discard, Save, once something changed | no back arrow | R2.3 | `EditKey` in `ShrimplNavigation.kt` |
-| An app's settings: one category | page under a page | none | the same | back arrow | R2.3 | the same |
-| Settings | page | Backup or restore | none, all applies at once | no back arrow | R2.5 | `SettingsKey` in `ShrimplNavigation.kt` |
+| An app's settings: categories | page | Backup or restore, "more" | Discard, Save, once something changed | no back arrow | R2.3 | `EditKey` in `ShrimplNavigation.kt`, `CategoriesKey` in `EditScreen.kt` |
+| An app's settings: one category | page under a page | none | the same | back arrow | R2.3 | `CategoryKey` in `EditScreen.kt` |
+| An app's settings: Menu | the same page: Empty, Link and Image as options over the lines of that menu | Reset, off while the menu is as it comes, then the gear of Menu settings (the owner's) | Add, tonal. Discard, Add, Save once something changed (the owner's) | back arrow | R3.3, T5.13 | the same |
+| A submenu of an app's context menu | page under Menu | a pencil that renames it | the same as Menu | back arrow | R3.3, T5.13 | `SubmenuKey` in `EditScreen.kt` |
+| Add to an app's context menu | page under Menu or a submenu: a plus or a check at each | none | Discard, Save, once something changed | back arrow | R3.3, T5.13 | `MenuAddKey` in `EditScreen.kt` |
+| Menu settings | page under Menu: Icons, Widget colors | none | the same as Add | back arrow | R3.3, T5.13 | `MenuSettingsKey` in `EditScreen.kt` |
+| Settings | page | Plugins, Backup or restore | none, all applies at once | no back arrow | R2.5 | `SettingsKey` in `ShrimplNavigation.kt`, `SettingsListKey` in `SettingsScreen.kt` |
+| Plugins | page under Settings | none | none, each plugin has a button of its own where it needs the user | back arrow | R17.9 | `PluginsKey` in `SettingsScreen.kt` |
+| A plugin's page | page under Plugins | none | none, all applies at once | back arrow | R17.9 | `PluginKey` in `SettingsScreen.kt` |
 
 ## Sheets and popups in Shrimpl
 
@@ -50,7 +56,7 @@ page, sheet, popup, dialog or menu that has no row here, and when a row names on
 | Custom icon | sheet | popup | 480 | Cancel | R10.1 | `CustomIconSheet` in `CustomIconSheet.kt` |
 | Build progress, one app | sheet | popup | 480 | Cancel. Then Done and Open, or Close and Try again or Fix | R3.4 | `BuildSheet` in `BuildSheet.kt` |
 | Build progress, Update all and Fix all | sheet | popup | 480 | Cancel. Then Done, and Try again while an app isn't updated | R2.4 | the same |
-| Rebuild, asked for by a web app | sheet | popup | 480 | Cancel, Rebuild | R11.11 | the same, from `RebuildPage.kt` |
+| A build whose end nobody has seen, over any page | sheet | popup | 480 | as the build's own end: Close and Try again | R11.13 | the same, from `InterruptedBuilds.kt` |
 | Backup or restore | sheet | popup | 480 | Cancel, then what the step does | R11.12 | `BackupWindow` in `backup/BackupPage.kt` |
 
 Under 480 tall all of them are sheets.
@@ -60,45 +66,55 @@ Under 480 tall all of them are sheets.
 | Dialog | Asks or edits | Buttons | Spec | In the code |
 |---|---|---|---|---|
 | Uninstall | asks, with "Keep in app list" | Cancel, Uninstall | R2.2 | `UninstallDialog` in `UninstallDialog.kt` |
+| Remove a web app in a window of Shrimpl's | asks | Cancel, Remove | R2.2 | `ConfirmDialog` in `UninstallDialog.kt` |
+| Save after another way to open was picked | asks | Cancel, Convert | R2.3 | `ConfirmDialog` in `UninstallDialog.kt` |
+| Build with something else, where the app's plugin was uninstalled | asks | Cancel, Change | R17.10 | `ConfirmDialog` in `UninstallDialog.kt` |
 | Allow updates from GitHub? | asks for one of two answers, over any screen | Cancel, apart at the start, then Disallow, Allow | R14.9 | `UpdateQuestion` in `UpdateQuestion.kt`, `AnswerButtons` |
 | Rebuild after changes | asks | Cancel, Rebuild | R2.3 | `EditScreen` in `EditScreen.kt` |
 | Update all with the System method | asks | Cancel, Update all | R2.4 | `UpdateAllDialog` in `HomeScreen.kt` |
+| Migrate apps of another Shrimpl's | asks | Cancel, Migrate | R11.14 | `ConfirmDialog` in `UninstallDialog.kt` |
 | Rebuild of apps found after a reinstall | asks | Cancel, Rebuild | R11.6 | `RecoveredAppsConfirmation` in `RecoveredAppsConfirmation.kt` |
-| Password of a signing key backup | asks for a value, before a longer step | Cancel, Continue | R5 | `PasswordDialog` in `SettingsScreen.kt` |
-| Replace the signing key? | asks | Cancel, Replace key | R5 | `SettingsScreen` in `SettingsScreen.kt` |
-| Back up your signing key, after the first app | offers | Not now, Back up now | R5 | `CreateScreen` in `CreateScreen.kt` |
+| Allow a plugin, or allow it more | asks, with what it can do and who made it | Cancel, Allow | R17.7 | `AllowDialog` in `PluginQuestions.kt` |
+| Stop using a plugin | asks | Cancel, Stop | R17.9 | `ConfirmDialog` in `UninstallDialog.kt` |
+| Password of a plugin's file, such as the signing key's backup | asks for a value, before a longer step | Cancel, and Continue or the verb the plugin gives | R5, R17.6 | `PasswordDialog` in `PasswordDialog.kt` |
+| A plugin's own question, such as "Replace the signing key?" | asks | Cancel, and the verb the plugin gives | R17.6 | `ConfirmDialog` in `UninstallDialog.kt` |
+| Back up your signing key, after the first app | offers | Not now, Back up now | R5 | `BackupReminderDialog` in `BackupReminder.kt` |
 | A text value, domains, window size | edits, 560 wide | Cancel, Okay | R3.3 | `TextDialog` in `SettingsItems.kt`; `DomainsDialog` in `DomainsDialog.kt`; `SizeDialog` in `ProfileFormFields.kt` |
 | Color | edits: Hues, Grid and Slider as option buttons | Cancel, Okay | R10.1 | `ColorDialog` in `ColorDialog.kt` |
-| Hidden elements | a list | Show all again, Done | R3.3 | `HiddenElementsDialog` in `HiddenElementsItem.kt` |
+| Hidden elements | a list, as large as a popup where those show | Show all again, Done | R3.3 | `HiddenElementsDialog` in `HiddenElementsItem.kt` |
+| New submenu, Rename submenu | edits | Cancel, Okay | R3.3, T5.13 | `NameDialog` in `MenuArrangement.kt` |
 
 | Menu | Opens with | Items, in order | Spec | In the code |
 |---|---|---|---|---|
 | An app's | "more" on its row, right-click, long-press | what it needs now, Open, Edit, Rebuild, Uninstall or Remove | R2.2 | `AppItem` in `HomeScreen.kt` |
+| A web app's in a window of Shrimpl's | the same | Open, Edit, Add shortcut, Remove | R2.2 | `AppItem` in `HomeScreen.kt` |
 | An app's, on its own page | "more" in the top bar | the same without Edit | R2.3 | `EditScreen` in `EditScreen.kt` |
+| An item's, on the Menu page of an app's settings and in the app itself | selecting its handle | Move up, Move down, each only where the item can go, then Move to and each submenu's name | R3.3, T5.13 | `Handle` in `MenuLines.kt`; `MenuRows.kt` |
 | A setting's values | selecting the setting | the values, a check at the selected one | R3.3 | `DropdownItem` in `SettingsItems.kt` |
 
 ## Web apps
 
-| What | S, or under 480 tall | 600 to 1199 | From 1200 | Spec | In the code |
+| What | S, or under 480 tall | M | L and XL | Spec | In the code |
 |---|---|---|---|---|---|
-| Settings | fills the window, its categories first | popup, 720 x 480 | popup, 1040 x 720, categories 328 beside one category | T5.8 | `AppOptionsPanel` in `AppOptionsPanel.kt` |
-| Its bottom end | Discard, Rebuild, while changes wait | the same | the same, at the end of the category's card | T5.13 | the same |
-| Backup or restore | sheet | popup, 480 x 393 | the same | T5.14 | `sheet` in `BackupWindow.kt`; `popup` in `BackupWindow.kt` |
-| A setting's dialog | 24 from the window's sides | 560 wide | the same | T5.8 | `dialog` in `OptionDialogs.kt` |
+| Quick Settings: tiles, with All settings at the end of the title | sheet, as tall as its tiles, and can be dragged taller. No Done | dialog, 560 wide, as tall as its tiles. Done | popup, 720 wide, as tall as its tiles. Done | T5.8 | `sheet` in `AppOptionsPanel.kt`; `dialog` in `AppOptionsPanel.kt` |
+| Hidden: the hidden elements | the same, in the place of Quick Settings: as tall as its contents, at least as Quick Settings, at most up to 24 below the status or title bar; then it scrolls. A back arrow to Quick Settings at every size (the owner's) | the same, exactly as large as Quick Settings; a longer list scrolls | popup, as tall as its contents, at least as Quick Settings, at most 800; then it scrolls | T5.11 | the same |
+| Menu, with a back arrow as Hidden: Empty, Link and Image as options, the lines of that menu 16 under them, without a heading (the owner's). A gear at the end of the title. A line that isn't available here says so in the Error color, as status text (the owner's). Reset and Add at the bottom over a fade | the same as Hidden | the same as Hidden | the same popup | T5.13 | the same, with `MenuPages.kt` and `MenuRows.kt` |
+| Menu settings, a submenu of the menu, and Add: pages under Menu, with a back arrow. A submenu has a pencil at the end of its title and Add at the bottom | in the place of Menu, never shorter | in the place of Menu, as large, without Done | in the place of Menu, never shorter, without Done | T5.13 | the same |
 
 | What | Where, at every size | Spec | In the code |
 |---|---|---|---|
 | The site | the whole window. No bar of the app's own | T3.1 | not a window of its own |
-| Messages | bottom, 16 from the edges, at most 600. With Settings open, over the bottom of its page. An error there goes on over the site as Settings closes | T3.5 | the same |
+| Title bar of a web app's window | only in Shrimpl's own windows on a desktop, after Android's icon and arrow: 8, the site's icon 24 and round, 8, its name in `titleSmall`, cut off with an ellipsis. `onSurface`, or `onSurfaceVariant` while the window isn't in front; black or white on a Custom color. Default | R16.4 | `SiteTitleBar.kt` |
+| Messages, those that stay too | bottom, 16 from the edges, at most 600, as the top is the website's (the owner's). One that comes while Quick Settings is open shows once it closes | T3.5 | the same |
 | The hint on first start | a message that stays: Info, Dismiss. It comes back after another message took its place | T5.8 | the same |
-| "Shrimpl isn't installed" | the same, pinned under the settings that need Shrimpl | T5.13 | the same |
-| Right-click menu | at the pointer or finger, Settings last, under a divider | T5.5 | `show` in `ContextMenuPopup.kt` |
+| "Shrimpl isn't installed" | under the title Quick Settings, with All settings greyed out | T5.8 | not a window of its own |
+| Right-click menu | at the pointer or finger, in the user's order. A submenu opens in its place for a finger, and for a mouse and a keyboard beside it, as a part of the menu that sticks out | T5.5, T5.13 | `show` in `ContextMenuPopup.kt` |
+| New submenu, Rename submenu | dialog with a field: Cancel, Okay | T5.13 | `askName` in `MenuPages.kt` |
 | "Hide this?" bar | bottom, 16 from the edges, at most 600. Smaller and Larger, under them Cancel and Hide | T5.10 | not a window of its own |
-| Questions of the site and permissions | dialogs with an icon before the title | T6.5, T6.24 | `askOverPage` in `MainActivity.kt` |
+| Questions of the site and permissions | dialogs with an icon before the title. In Shrimpl's own windows, the one for the site first: Don't allow, Allow (Default) | T6.5, T6.24 | `askOverPage` in `SiteActivity.kt` |
 | "Continue to 192.168.0.1?" | the same, its icon a shield with an exclamation mark (Material's `gpp_maybe`): Cancel, Continue | T6.25 | the same |
 | A site that didn't open for its certificate | a message: Info with Try again after Cancel, Error with Dismiss and Try again on the internet | T6.25 | not a window of its own |
-| A window the site opens | over the site, 90 % of its width and height | T6.6 | `show` in `MainActivity.kt` |
-| The values of a setting | a menu under the value | T5.8 | `menu` in `OptionRows.kt` |
+| A window the site opens | over the site, 90 % of its width and height | T6.6 | `show` in `SiteActivity.kt` |
 
 **The header** isn't a surface of the standard: the status bar, the title bar and the space behind the page take the site's color, a color
 the user picks, or the system's `surfaceContainer` (T3.3).
@@ -113,6 +129,8 @@ One at a time. The first that applies wins.
 
 | State | Symbol | Status | What fixes it |
 |---|---|---|---|
+| Built by a different Shrimpl version | arrows to both sides ("swap_horiz") | Info | Migrate |
+| Plugin unavailable (R17.10) | puzzle piece | Caution | allow, update or install the plugin |
 | Fix required | wrench | Error | Fix |
 | Not installed | arrow circling to the start ("replay") | Caution. Icon and name at 65 %, last in the list | Reinstall |
 | Update ready | arrow up | Success | Update |
@@ -131,12 +149,13 @@ The standard's options (the skill's `references/components.md`, "Options"), and 
 | Where | Is | Selected |
 |---|---|---|
 | Color dialog: Hues, Grid, Slider | option buttons | yes |
-| Backup or restore, in Shrimpl and in web apps: every step with two or three rows | option cards that act at once | no, each opens the next step or starts |
-| A web app's Settings from 1200: its categories | separate cards | yes, one always is |
-| Categories that open a page: that Settings under 1200, an app's settings in Shrimpl | items of a group, joined | no |
+| Create, and General of an app's settings: Native app, Web app | option cards, a radio group | yes: `primaryContainer`, a bold name and a check. One alone isn't shown |
+| Backup or restore: every step with two or three rows | option cards that act at once | no, each opens the next step or starts |
+| Categories that open a page: an app's settings | items of a group, joined | no |
 | Theme, Badge theme, Method, Site layout, Header color, Ad blocking and the like | a setting with a menu | a check in the menu |
 | App icon, a web app's icon | pictures with a ring | the ring |
-| Apps to back up or restore | a list to check off, joined | checkboxes |
+| Apps to back up | a list to check off, joined, under Select all | checkboxes |
+| Apps to restore | the same in categories that fold | checkboxes, a dash on a category with only some selected |
 
 ### Badge themes
 
@@ -148,31 +167,107 @@ The Badge theme setting (R2.5) changes badges and status buttons, never notices 
 | Harmony | the standard's, each hue turned up to 15 degrees toward `primary` (Material's harmonize). The tone stays, so 7:1 does too |
 | Mono | `primaryContainer` with `onPrimaryContainer` for every status. The symbols tell them apart |
 
-### Marks for a rebuild
+### Action buttons
 
-A setting that is part of a web app's APK has a mark of 10 after its title: a ring of 2, or a filled dot once a change waits (T5.13). A
-legend over the settings says what they mean. The Changelog uses the same mark for changes that need an app update.
+- **Only My Apps has main buttons:** New app, Update all and Fix all are 56 tall, over a fade of 56 that is always there. Set by the owner.
+- **Save, Discard, Create, Continue and Cancel are action buttons,** 40 tall as in the sheets. They and their fade of 40 come with the first
+  change and go together, over about 0.45 s, at every size. Set by the owner.
+- **Sheets that fill their height** (Changelog, App icon, the list of apps to back up or restore) have the fade of 40 under buttons that are always
+  there.
+- **What is drawn while they fade,** such as their shadow and a message over them that comes down with them, is Default.
+
+### General's sections
+
+- **Variant** is the title over the cards Native app and Web app, and **Identity** over Name, Address and Domains, in an app's General and on Create.
+  Variant has Material's "category" as its icon, Identity the person of General. With one way to open an app alone there is no Variant. Set by the owner.
+- A setting that search finds stands under General still, as the other categories' do under theirs (Derived).
+
+### Rebuild
+
+- **Rebuild ready** (R2.2) is the state of an app with changes a restore left for its next build (R11.12): Success, like Update ready,
+  as both build the app again. (Default)
+- **Its symbol** is Material's "refresh", with the outline of Reinstall's "replay". Fix keeps the wrench: red and green alone wouldn't tell the
+  two apart. (Default)
+- **Another Shrimpl's app** (R11.14) is Info, with Material's "swap_horiz" (the owner's). Nothing is wrong with it, so it opens as any other.
+- **The mark of an app update** in the Changelog is a ring of 10, its line 2 (R14.7).
+
+### Plugins
+
+- **The icon is a puzzle piece in the top bar of Settings, before Backup or restore,** and always there. It has a dot of 8 in `primary` with a
+  ring of 2 cut out around it while a plugin needs the user's permission. Its tooltip and spoken name say so in words. Set by the owner.
+- **A plugin's settings look like Shrimpl's.** The plugin gives the texts and picks from Shrimpl's kinds of rows and section icons. It can't
+  choose a color, a size or a component (Default).
+- **A plugin's card stands over the rows of the section it is about,** as Shrimpl's own notices do: the section of the row that its button selects.
+  Without one it is at the top of the page. What came of a row stands there too (Default, from the owner's rule for notices and messages).
+- **A message that stays is over the notices of My Apps,** as it is the newest (Default).
+- **What needs the user is a status button** in the Info colors on the plugin's row: Allow, Review or Try again. Set by the owner.
+- **A button too long for its row goes under the text,** at the end, 12 under it, once it takes more than half of the row's width (the owner's, from the
+  pictures; the half is Derived). This goes for a button in any setting, as a plugin can write what it likes on its own.
+- **A question a plugin asks says whose it is** in its first line, with the package, as a plugin can call itself anything (the owner's, from the pictures).
+- **Plugins with the same name show their packages** as the row's text, and how they stand under it (the owner's, from the pictures).
+- **An app whose plugin can't be used** (R17.10) has the puzzle piece of Plugins, filled, as its row button and tile badge, of the size, shape and colors of
+  every other one (the owner's). It is Caution and not Error, as the app still opens (the owner's). The button opens the plugin's page, or an Info message
+  when the plugin isn't on the device (Derived).
+- **Where cards pick how an app opens, those that install it come first,** whichever is selected (the owner's, from the pictures of Create). A missing
+  plugin's card stays for its own apps alone, and can be selected again (Derived).
+- **What a plugin does is said in the build sheet** in one gray line under the title, not in a notice: nothing is wrong (the owner's).
+- **A plugin that Shrimpl has no need for** says so in its row, "Not needed, as Shrimpl already includes it", and has no button there (the owner's).
+- **A plugin the user has stopped gives the icon no dot,** as they have answered already (Default).
+- **A row that opens the plugin's own page, or Android's App info, ends in "open in new"** instead of a chevron, as it leaves Shrimpl. The row
+  says whose page it is, unless the plugin describes it (the icon at App info is the owner's, the rest Derived).
+
+### The list of a restore
+
+Folded categories in this order: Already installed, Pending creation, Requires plugin (R11.12). All of this is the owner's, from the pictures, unless it says Derived.
+
+- **A category** is an item with a chevron at the start, a title with its number of apps, a text that says what happens, and a checkbox for all its apps. Its apps are
+  joined to it as they unfold, and have only their icon, name and checkbox. Categories are 8 apart. There is no Select all over them.
+- **Selecting the item folds or unfolds it,** and only the checkbox selects. Opening one doesn't close another. One that is alone is open (Default).
+- **The chevron is centered in the 32 of an app's icon,** so titles and names start at the same place.
+- **Requires plugin has the Caution icon** in place of the checkbox. The text keeps its usual color, as the icon says enough.
+- **What nothing can be done with** isn't in the button's number, and with nothing else there is only Close.
+- **Apps come and go at once** as a category unfolds, as rows do everywhere (Derived).
+
+### Settings that are greyed out
+
+An item that turns on or off, such as Custom header color, eases to its new height when what it says takes more or fewer lines (the owner's),
+on Material's default spatial spring. Nothing else about it moves, and a resize or a new value applies at once, so text never
+lags behind the window (Derived).
 
 ### Shrimpl's own words
 
 All other text follows the skill's `references/wording.md`.
 
 - **"App"** on screen is an app Shrimpl builds (R1.6).
+- **"Convert"** is what makes a native app a web app, or the other way around. "Change" is for a value. Set by the owner.
+- **"Quick Settings"** is a web app's own sheet, with both words capitalized: it is a name, as My Apps is. The item that opens it in the context menus is "Settings". "All settings" there and "Settings" in
+  Shrimpl are other places. Set by the owner.
+- **"Plugin", never "addon":** an app of its own that does something for Shrimpl, or the APK Builder in it. "Addon" is Stremio's word for its own
+  extensions. Set by the owner.
 - **"Signing key", never "certificate":** the key that signs web apps. A certificate is a website's.
 - **The change log** follows the wording rules too, "select" and few commas included, as Shrimpl shows it after an
   update (R14.7).
+- **"Shrimpl closed before the build was done. Your choices are saved until you close this."** (the owner's): why a build
+  failed that the end of Shrimpl's process or window interrupted, under "Something went wrong" (R11.13). It says what
+  happened, not why: Shrimpl can't know whether Android or the user ended it. The sheet closes as every sheet does, also
+  with a tap outside, and that forgets the choices, so the text says how long they stay.
 - **The specs quote every setting's text exactly.** `scripts/check_docs.py` reports a quote that no string resource has.
 
 ### Other departures
 
 | What | Shrimpl | The standard | Why |
 |---|---|---|---|
-| Right-click menu in web apps | `surfaceContainer`, icons before the items, shadow 3 | `surfaceContainerHigh`, no icons, shadow 8 | It takes the place of Android's own menu over the site (T5.5) |
-| Icon of Reinstall | Material's older "replay" | the drawing of its Material Symbol | with the outline that makes it as heavy as the wrench beside it, the arrow of the current one is hard to make out |
+| Right-click menu in web apps | `surfaceContainer`, icons in `primary` before the items, a highlight in `secondaryContainer`, shadow 3 | `surfaceContainerHigh`, no icons, shadow 8 | It takes the place of Android's own menu over the site (T5.5). The colors are the owner's: the menu shows the wallpaper's theme |
+| Icons of Reinstall and Rebuild | Material's older "replay" and "refresh" | the drawings of their Material Symbols | with the outline that makes them as heavy as the wrench beside them, the arrow of the current ones is hard to make out |
 | The "Hide this?" bar | `surfaceContainerHigh`, shadow 3 | a card has no shadow | not recorded. It floats over a site |
-| Zoom row in web apps' settings | its text wraps before its own three controls | one line for the group | docs/DEVIATIONS.md |
+| Rows of an app's context menu, where it is arranged | 56 tall, a separator's too, the X and the plus without a color of their own | items of settings are 72 | The owner's: a name alone, and as many as possible in sight to drag |
+| The highlight of an item in an app's context menu | a pill | corners of 12 | The owner's choice, as the buttons of Navigation and Zoom over it are |
+| Navigation and Zoom in web apps' menus | buttons 40 tall and 8 apart in one row, always with icons, `primaryContainer`, or `surfaceContainerHighest` with Widget colors on Tonal | a menu has items only | The owner's choice: what is used most in one press, and one line |
+| Quick Settings in web apps | tiles, two to a row, each with an icon; one that is on has `primaryContainer` | rows without icons, with the control at the end | The owner's choice: six settings in sight without scrolling, over as much of the page as can stay |
+| Site layout and Ad blocking in Quick Settings | a press takes the next value: the other of Desktop and Mobile, or the next of Off, Standard and Strict | one of a few is picked from a menu or options | The owner's choice: one press in place of two |
+| Done in Quick Settings in web apps | only in the dialog and the popup, and not on its pages, which have a back arrow | a sheet and what stands in for it have the same buttons | The owner's choice: the sheet has a handle to swipe, and stays shorter |
 | Pre-release builds | the description changes with the switch | it stays | docs/DEVIATIONS.md |
-| Tabs of the color dialog | shrink to 11 sp before they are cut off | text keeps its size | R3.3 |
+| Options beside each other, such as the tabs of the color dialog | shrink to 11 sp before they are cut off | text keeps its size | R3.3 |
 | Failed install or uninstall of one app | shows Android's reason. In the list of Update all and Fix all: only which apps failed | a fixed sentence | Shrimpl can't know it otherwise |
 
 ### App icon
@@ -217,52 +312,55 @@ sees that the number is in a table, not that it is the right one in that place. 
 
 | Standard | Value | In the code |
 |---|---|---|
-| `mediumWidth` | 600 | `POPUP_MIN_WIDTH_DP` in `OptionsLayout.kt` |
-| `twoPaneSharingWidth` | 1200 | `SHARED_TWO_PANE_MIN_WIDTH` in `Adaptive.kt`; `TWO_PANE_MIN_WIDTH_DP` in `OptionsLayout.kt` |
+| `mediumWidth` | 600 | `DIALOG_MIN_WIDTH_DP` in `OptionsLayout.kt` |
+| `twoPaneSharingWidth` | 1200 | `SHARED_TWO_PANE_MIN_WIDTH` in `Adaptive.kt` |
 | `extraLargeWidth` | 1600 | `EXTRA_LARGE_WIDTH` in `ShrimplNavigation.kt` |
-| `popupMinHeight` | 480 | `POPUP_MIN_HEIGHT_DP` in `OptionsLayout.kt` |
+| `popupMinHeight` | 480 | `DIALOG_MIN_HEIGHT_DP` in `OptionsLayout.kt` |
 | `listPane` | 412 | `LIST_PANE_WIDTH` in `ShrimplNavigation.kt` |
 | `wideListPane` | 540 | `WIDE_LIST_PANE_WIDTH` in `ShrimplNavigation.kt` |
-| `paneGap` | 24 | `PANE_GAP` in `ShrimplNavigation.kt`; `PANE_GAP_DP` in `AppOptionsPanel.kt` |
-| `paneMargin` | 16 | `PANE_MARGIN` in `PaneCard.kt`; `PANE_BORDER_DP` in `AppOptionsPanel.kt` |
+| `paneGap` | 24 | `PANE_GAP` in `ShrimplNavigation.kt` |
+| `paneMargin` | 16 | `PANE_MARGIN` in `PaneCard.kt` |
 | `paneTopMargin` | 8 | `PANE_TOP_MARGIN` in `PaneCard.kt` |
 | `columnBesideList` | 720 | `MAX_COLUMN` in `FormColumn.kt` |
-| `columnOnePane` | 924 | `MAX_ONE_PANE_COLUMN` in `FormColumn.kt`; `PAGE_MAX_WIDTH_DP` in `AppOptionsPanel.kt` |
+| `columnOnePane` | 924 | `MAX_ONE_PANE_COLUMN` in `FormColumn.kt` |
 | `columnMin` | 360 | `MIN_COLUMN` in `FormColumn.kt` |
 | `columnSide` | 24 | `SIDE_MARGIN` in `FormColumn.kt` |
 | `pageMargin` | 16 | `FULL_WIDTH_MARGIN` in `FormColumn.kt` |
 | `topBar` | 64 | `BAR_HEIGHT` in `FormColumn.kt` |
-| `titleCollapse` | 56 | `COLLAPSE_DISTANCE` in `FormColumn.kt`; `COLLAPSE_DISTANCE_DP` in `AppOptionsPanel.kt` |
+| `titleCollapse` | 56 | `COLLAPSE_DISTANCE` in `FormColumn.kt` |
 | `titleInset` | 4 | `SECTION_LABEL_INSET` in `FormColumn.kt` |
 | `sheetTopGap` | 56 | `SHEET_TOP_GAP` in `Sheets.kt` |
-| `popupWidth` | 720 | `POPUP_WIDTH` in `Sheets.kt` |
-| `smallPopupWidth` | 480 | `SMALL_POPUP_WIDTH` in `Sheets.kt`; `POPUP_WIDTH_DP` in `BackupWindow.kt` |
-| `popupMaxHeight` | 800 | `POPUP_MAX_HEIGHT` in `Sheets.kt` |
-| `popupMargin` | 56 | `POPUP_MARGIN` in `Sheets.kt`; `POPUP_MARGIN_DP` in `AppOptionsPanel.kt` |
-| `dialogWidth` | 560 | `DIALOG_WIDTH` in `SettingsItems.kt`; `WIDTH_DP` in `OptionDialogs.kt` |
-| `dialogMargin` | 24 | `DIALOG_MARGIN` in `SettingsItems.kt`; `MARGIN_DP` in `OptionDialogs.kt` |
-| `messageWidth` | 600 | `MESSAGE_WIDTH` in `common/MessageCard.kt`; `MAX_WIDTH_DP` in `webapp/MessageCard.kt`; `MAX_WIDTH_DP` in `ElementHider.kt` |
-| `messageMargin` | 16 | `MESSAGE_MARGIN` in `common/MessageCard.kt`; `MARGIN_DP` in `webapp/MessageCard.kt` |
+| `sheetTopGapSmall` | 24 | `SMALL_SHEET_TOP_GAP` in `Sheets.kt`; `SHEET_TOP_GAP_DP` in `AppOptionsPanel.kt` |
+| `popupWidth` | 720 | `POPUP_WIDTH` in `Sheets.kt`; `POPUP_WIDTH_DP` in `DialogWidth.kt` |
+| `smallPopupWidth` | 480 | `SMALL_POPUP_WIDTH` in `Sheets.kt` |
+| `popupMaxHeight` | 800 | `POPUP_MAX_HEIGHT` in `Sheets.kt`; `POPUP_MAX_HEIGHT_DP` in `DialogWidth.kt` |
+| `popupMargin` | 56 | `POPUP_MARGIN` in `Sheets.kt`; `POPUP_MARGIN_DP` in `DialogWidth.kt` |
+| `dialogWidth` | 560 | `DIALOG_WIDTH` in `SettingsItems.kt`; `DIALOG_WIDTH_DP` in `DialogWidth.kt` |
+| `dialogMargin` | 24 | `DIALOG_MARGIN` in `SettingsItems.kt`; `DIALOG_MARGIN_DP` in `DialogWidth.kt` |
+| `messageWidth` | 600 | `MESSAGE_WIDTH` in `common/MessageCard.kt`; `MAX_WIDTH_DP` in `runtime/MessageCard.kt`; `MAX_WIDTH_DP` in `ElementHider.kt` |
+| `messageMargin` | 16 | `MESSAGE_MARGIN` in `common/MessageCard.kt`; `MARGIN_DP` in `runtime/MessageCard.kt` |
 | `touchTarget` | 48 | `TOUCH` in `ColorDialog.kt`; `TOUCH_TARGET_DP` in `ElementHider.kt` |
 | `mainButton` | 56 | `NEW_APP_BUTTON_HEIGHT` in `NewWebAppButton.kt` |
-| `buttonFade` | 56 | `BUTTON_FADE` in `Sheets.kt`; `FADE_DP` in `AppOptionsPanel.kt` |
-| `floatsFrom` | 320 | `FLOATING_MIN_HEIGHT` in `PageScaffold.kt`; `FLOATS_FROM_DP` in `AppOptionsPanel.kt` |
-| `buttonMargin` | 16 | `BUTTON_MARGIN` in `Sheets.kt`; `FLOATING_BOTTOM_DP` in `AppOptionsPanel.kt` |
-| `field` | 56 | `FIELD_HEIGHT` in `AppTextField.kt`; `FIELD` in `ColorDialog.kt`; `HEIGHT_DP` in `OptionField.kt` |
+| `mainButtonFade` | 56 | `LONG_FADE` in `Sheets.kt`; `FADE_DP` in `FadingScroll.kt` |
+| `buttonFade` | 40 | `BUTTON_FADE` in `Sheets.kt` |
+| `floatsFrom` | 320 | `FLOATING_MIN_HEIGHT` in `PageScaffold.kt` |
+| `buttonMargin` | 16 | `BUTTON_MARGIN` in `Sheets.kt`; `SHEET_BOTTOM_DP` in `AppOptionsPanel.kt` |
+| `field` | 56 | `FIELD_HEIGHT` in `AppTextField.kt`; `FIELD` in `ColorDialog.kt` |
+| `fieldEdge` | 2 | `EDGE_DP` in `DialogField.kt` |
 | `areaOutline` | 2 | `FOCUS_LINE` in `Sheets.kt` |
 | `areaOutlineSide` | 10 | `FOCUS_SIDE` in `Sheets.kt` |
 | `areaOutlineRoom` | 6 | `FOCUS_ROOM` in `Sheets.kt` |
 | `areaOutlineCorner` | 26 | `FOCUS_CORNER` in `Sheets.kt` |
-| `space8` | 8 | `OPTION_GAP` in `SettingsItems.kt`; `OPTION_GAP_DP` in `OptionRows.kt` |
+| `space8` | 8 | `OPTION_GAP` in `SettingsItems.kt`; `GAP_DP` in `OptionTiles.kt` |
 | `itemGap` | 3 | `ITEM_GAP` in `SettingsItems.kt`; `ITEM_GAP_DP` in `OptionRows.kt` |
 | `textToControl` | 24 | `TEXT_GAP` in `SettingsItems.kt`; `TEXT_GAP_DP` in `OptionRows.kt` |
-| `card` | 56 | `MIN_HEIGHT` in `ToneCard.kt`; `HEIGHT_DP` in `webapp/MessageCard.kt` |
-| `cardSide` | 16 | `SIDE` in `ToneCard.kt`; `SIDE_DP` in `webapp/MessageCard.kt` |
-| `cardGap` | 12 | `GAP` in `ToneCard.kt`; `GAP_DP` in `webapp/MessageCard.kt` |
-| `cardVertical` | 12 | `VERTICAL` in `ToneCard.kt`; `VERTICAL_DP` in `webapp/MessageCard.kt` |
+| `card` | 56 | `MIN_HEIGHT` in `ToneCard.kt`; `HEIGHT_DP` in `runtime/MessageCard.kt` |
+| `cardSide` | 16 | `SIDE` in `ToneCard.kt`; `SIDE_DP` in `runtime/MessageCard.kt` |
+| `cardGap` | 12 | `GAP` in `ToneCard.kt`; `GAP_DP` in `runtime/MessageCard.kt` |
+| `cardVertical` | 12 | `VERTICAL` in `ToneCard.kt`; `VERTICAL_DP` in `runtime/MessageCard.kt` |
 | `cardTextTop` | 3 | `TEXT_TOP` in `ToneCard.kt` |
-| `cardIconDrop` | 1 | `ICON_DROP` in `ToneCard.kt`; `ICON_DROP_DP` in `webapp/MessageCard.kt` |
-| `cardButtonsEnd` | 16 | `BUTTONS_END` in `ToneCard.kt`; `BUTTON_END_DP` in `webapp/MessageCard.kt` |
+| `cardIconDrop` | 1 | `ICON_DROP` in `ToneCard.kt`; `ICON_DROP_DP` in `runtime/MessageCard.kt` |
+| `cardButtonsEnd` | 16 | `BUTTONS_END` in `ToneCard.kt`; `BUTTON_END_DP` in `runtime/MessageCard.kt` |
 | `cardButtonGap` | 16 | `BUTTON_GAP` in `ToneCard.kt` |
 | `cardButtonGapTwoPanes` | 24 | `TWO_PANE_BUTTON_GAP` in `ToneCard.kt` |
 | `rowIcon` | 48 | `ROW_ICON_SIZE` in `HomeScreen.kt` |
@@ -270,7 +368,7 @@ sees that the number is in a table, not that it is the right one in that place. 
 | `tileMin` | 100 | `MIN_TILE_WIDTH` in `HomeScreen.kt` |
 | `tileMinMedium` | 118 | `WIDE_MIN_TILE_WIDTH` in `HomeScreen.kt` |
 | `tileInset` | 12 | `TILE_INSET` in `HomeScreen.kt` |
-| `icon` | 24 | `ICON_SIZE` in `ToneCard.kt`; `ICON_DP` in `webapp/MessageCard.kt` |
+| `icon` | 24 | `ICON_SIZE` in `ToneCard.kt`; `ICON_DP` in `runtime/MessageCard.kt` |
 | `badge` | 28 | `BADGE_SIZE` in `HomeScreen.kt` |
 | `badgeRing` | 2 | `BADGE_RING` in `HomeScreen.kt` |
 | `badgeSymbol` | 16 | `BADGE_SYMBOL` in `HomeScreen.kt` |
@@ -282,31 +380,40 @@ sees that the number is in a table, not that it is the right one in that place. 
 | `spinnerLine` | 3 | `SPINNER_LINE` in `StepLine.kt` |
 | `smallSpinner` | 18 | `SPINNER_SIZE` in `SettingsItems.kt` |
 | `Pill` | fully round | `Search` in `theme/Shapes.kt`; `Control` in `theme/Shapes.kt`; `Row` in `theme/Shapes.kt`; `NoticeOneLine` in `theme/Shapes.kt`; `Round` in `theme/Shapes.kt` |
-| `Item` | 20 | `ItemRadius` in `theme/Shapes.kt`; `OUTER_RADIUS_DP` in `OptionRows.kt` |
-| `Card` | 28 | `Notice` in `theme/Shapes.kt`; `CORNER_DP` in `webapp/MessageCard.kt`; `CORNER_DP` in `ElementHider.kt` |
-| `Surface` | 28 | `Surface` in `theme/Shapes.kt`; `CARD_RADIUS_DP` in `AppOptionsPanel.kt`; `POPUP_RADIUS_DP` in `BackupWindow.kt` |
-| `Pane` | 16 | `Pane` in `theme/Shapes.kt`; `PANE_RADIUS_DP` in `AppOptionsPanel.kt` |
+| `Item` | 20 | `ItemRadius` in `theme/Shapes.kt`; `OUTER_RADIUS_DP` in `OptionRows.kt`; `RADIUS_DP` in `OptionTiles.kt` |
+| `Card` | 28 | `Notice` in `theme/Shapes.kt`; `CORNER_DP` in `runtime/MessageCard.kt`; `CORNER_DP` in `ElementHider.kt` |
+| `Surface` | 28 | `Surface` in `theme/Shapes.kt` |
+| `Pane` | 16 | `Pane` in `theme/Shapes.kt` |
 | `Picker` | 16 | `Picker` in `theme/Shapes.kt` |
 | `Menu` | 16 | `Menu` in `theme/Shapes.kt`; `CORNER_DP` in `ContextMenuPopup.kt` |
-| `MenuItem` | 12 | `MenuItem` in `theme/Shapes.kt`; `ITEM_CORNER_DP` in `ContextMenuPopup.kt` |
+| `MenuItem` | 12 | `MenuItem` in `theme/Shapes.kt` |
 
 Shrimpl's own values:
 
 | Shrimpl only | Value | In the code |
 |---|---|---|
+| The line that stands for a separator, where the menu is arranged | 120 | `SEPARATOR_WIDTH` in `MenuLines.kt`; `SEPARATOR_DP` in `MenuRows.kt` |
+| Between the rows of a list the user changes (domains, hidden elements, a menu's lines): the owner's | 4 | `LIST_GAP` in `SettingsItems.kt`; `LIST_GAP_DP` in `OptionRows.kt` |
+| An app's context menu: the corners of an item's highlight, a pill | 24 | `ITEM_CORNER_DP` in `ContextMenuPopup.kt` |
+| Over the first item's highlight there, and under the last one's | 8 | `END_DP` in `ContextMenuPopup.kt` |
+| Beside an item's highlight there | 6 | `ITEM_INSET_DP` in `ContextMenuPopup.kt` |
+| From the menu's sides to an item's icon there, or its name without one: the owner's, so an icon has 12 to the highlight on three sides | 18 | `SIDE_DP` in `ContextMenuPopup.kt` |
+| Between an item's icon and its name there | 12 | `ICON_GAP_DP` in `ContextMenuPopup.kt` |
+| Beside a separator in an app's context menu | 12 | `SEPARATOR_INSET_DP` in `ContextMenuPopup.kt` |
 | Corners where items meet | 4 | `ItemInnerRadius` in `theme/Shapes.kt`; `INNER_RADIUS_DP` in `OptionRows.kt` |
-| List of apps to back up or restore: sheet, at most | 600 | `LIST_SHEET_HEIGHT` in `BackupPage.kt` |
-| The same as a popup | 520 | `LIST_POPUP_HEIGHT` in `BackupPage.kt` |
-| Every other step of a backup, as a popup | 393 | `STEP_POPUP_HEIGHT` in `BackupPage.kt`; `POPUP_HEIGHT_DP` in `BackupWindow.kt` |
-| Web apps' settings, one page: width | 720 | `ONE_PAGE_WIDTH_DP` in `AppOptionsPanel.kt` |
-| Its height | 480 | `ONE_PAGE_HEIGHT_DP` in `AppOptionsPanel.kt` |
-| Web apps' settings, two panes: width | 1040 | `TWO_PANE_WIDTH_DP` in `AppOptionsPanel.kt` |
-| Its height, two panes | 720 | `TWO_PANE_HEIGHT_DP` in `AppOptionsPanel.kt` |
-| Its categories | 328 | `CATEGORIES_WIDTH_DP` in `AppOptionsPanel.kt` |
+| Space at the sides of an item in the list of apps to back up or restore | 20 | `ROW_SIDE` in `BackupPage.kt` |
+| Between the parts of such an item | 16 | `ROW_GAP` in `BackupPage.kt` |
+| An app's icon in it | 32 | `APP_ICON` in `BackupPage.kt` |
+| How much further a category's checkbox reaches than an app's, as it is a target of 48 of its own | 12 | `CHECK_INSET` in `BackupPage.kt` |
+| List of apps to back up or restore, as a popup | 520 | `LIST_POPUP_HEIGHT` in `BackupPage.kt` |
+| Every other step of a backup, as a popup, at least | 393 | `STEP_POPUP_HEIGHT` in `BackupPage.kt` |
 | Columns of rows on My Apps, at least | 360 | `MIN_CELL_WIDTH` in `HomeScreen.kt` |
 | Between tiles | 8 | `GRID_GAP` in `HomeScreen.kt` |
 | Over the first app on My Apps | 8 | `LIST_TOP` in `HomeScreen.kt` |
-| Over and under a notice there | 12 | `NOTICE_MARGIN` in `HomeScreen.kt` |
+| Over and under a notice or a message that stays | 12 | `NOTICE_MARGIN` in `FormColumn.kt` |
+| Under one on My Apps and over the first setting, where the next row has a gap of its own | 4 | `NOTICE_UNDER` in `FormColumn.kt` |
+| Between a setting's text and a button that goes under it | 12 | `BUTTON_UNDER` in `SettingsItems.kt` |
+| Kept in sight over a message that the page scrolls to, for the heading of its section | 60 | `HEADING_ROOM` in `common/MessageCard.kt` |
 | Beside the text of an empty page | 32 | `EMPTY_SIDE` in `NewWebAppButton.kt` |
 | Between that text and its button | 24 | `EMPTY_GAP` in `NewWebAppButton.kt` |
 | Icon of a web app, in a row of three | 96 | `TILE_WIDTH` in `IconTiles.kt` |
@@ -314,12 +421,16 @@ Shrimpl's own values:
 | A control that is off | 0.38 | `DISABLED_ALPHA` in `SettingsItems.kt` |
 | Selected or hovered row | 0.08 | `HOVER_ALPHA` in `HomeScreen.kt` |
 | App icon in Settings | 40 | `APP_ICON_PREVIEW` in `SettingsScreen.kt` |
+| Dot on the Plugins icon | 8 | `DOT` in `PluginsPage.kt` |
+| Space around that dot | 2 | `DOT_RING` in `PluginsPage.kt` |
+| What the icon and its dot are drawn in | 32 | `DOTTED` in `PluginsPage.kt` |
+| From its corner to the dot | 3 | `DOT_INSET` in `PluginsPage.kt` |
 | Handle of the color picker | 28 | `HANDLE` in `ColorDialog.kt` |
-| Least text of its tabs | 11 | `MIN_TAB_TEXT` in `ColorDialog.kt` |
-| Over and under the handle of a sheet in web apps, as Material has it in Shrimpl's | 22 | `HANDLE_ROOM_DP` in `BackupWindow.kt` |
-| Swiping a message away in web apps: distance | 56 | `FAR_DP` in `webapp/SwipeAway.kt` |
-| Swiping a message away in web apps: speed a second | 125 | `FLING_DP` in `webapp/SwipeAway.kt` |
-| Over a message's text with its button under it, in web apps: `cardVertical` and `cardTextTop` | 15 | `TEXT_TOP_DP` in `webapp/MessageCard.kt` |
+| Least text of options beside each other | 11 | `MIN_TEXT` in `OptionButtons.kt` |
+| Over and under the handle of a sheet in web apps, as Material has it in Shrimpl's | 22 | `HANDLE_ROOM_DP` in `AppOptionsPanel.kt` |
+| Swiping a message away in web apps: distance | 56 | `FAR_DP` in `runtime/SwipeAway.kt` |
+| Swiping a message away in web apps: speed a second | 125 | `FLING_DP` in `runtime/SwipeAway.kt` |
+| Over a message's text with its button under it, in web apps: `cardVertical` and `cardTextTop` | 15 | `TEXT_TOP_DP` in `runtime/MessageCard.kt` |
 | Under the last app while the list has no buttons over it | 168 | `NO_BUTTONS_END` in `HomeScreen.kt` |
 | From the middle of the backup icon to the end of its circle, which lines up with the column | 9 | `BACKUP_ICON_HALF_WIDTH` in `FormColumn.kt` |
 | Gaps in the dashed ring around "Custom", with dashes of 6 | 5 | without a name, in `IconTiles.kt` |
@@ -338,12 +449,11 @@ Colors of statuses, in the standard's order of shades:
 
 | Shrimpl only | Value | In the code |
 |---|---|---|
-| Icon of a Success message in a web app, light | `#0F5223` | `SUCCESS_LIGHT` in `webapp/MessageCard.kt` |
-| The same, dark | `#94D699` | `SUCCESS_DARK` in `webapp/MessageCard.kt` |
-| Icon of an Error message in a web app, light | `#8C1D18` | `ERROR_LIGHT` in `webapp/MessageCard.kt` |
-| The same, dark | `#FFB4AA` | `ERROR_DARK` in `webapp/MessageCard.kt` |
-| Error under a web app's setting, dark | `#FFDAD6` | `ERROR_PASTEL` in `OptionRows.kt` |
-| Error under a web app's setting, light | `#8C1D18` | `ERROR_DEEP` in `OptionRows.kt` |
+| Icon of a Success message in a web app, light | `#0F5223` | `SUCCESS_LIGHT` in `runtime/MessageCard.kt` |
+| The same, dark | `#94D699` | `SUCCESS_DARK` in `runtime/MessageCard.kt` |
+| Icon of an Error message in a web app, light | `#8C1D18` | `ERROR_LIGHT` in `runtime/MessageCard.kt` |
+| The same, dark | `#FFB4AA` | `ERROR_DARK` in `runtime/MessageCard.kt` |
+| Text of an Error in a web app, dark; in the light theme it is the icon's color | `#FFDAD6` | `ERROR_TEXT_DARK` in `runtime/MessageCard.kt` |
 | Squares behind an icon without a background, darker | `#3C4043` | `CHECKER_DARK` in `AppIconPicker.kt` |
 | The same, lighter | `#5F6368` | `CHECKER_LIGHT` in `AppIconPicker.kt` |
 | Cover over a page until it is dark | `#181A1B` | without a name, in the page's script in `DarkTheme.kt` |

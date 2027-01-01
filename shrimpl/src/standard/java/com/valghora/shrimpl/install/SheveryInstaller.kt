@@ -1,5 +1,8 @@
 package com.valghora.shrimpl.install
 
+import com.valghora.shrimpl.apkbuilder.Availability
+import com.valghora.shrimpl.apkbuilder.InstallResult
+import com.valghora.shrimpl.apkbuilder.Installer
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
@@ -7,7 +10,6 @@ import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.RemoteException
-import com.valghora.shrimpl.data.InstallMethod
 import java.io.File
 import java.io.IOException
 import kotlin.concurrent.thread
@@ -29,8 +31,6 @@ import com.hamondev.shevery.api.SheveryPrivilege
  * shell user, and streams the APK into `pm install`. No prompt per install.
  */
 class SheveryInstaller(private val context: Context) : Installer {
-    override val method = InstallMethod.SHEVERY
-
     // Live availability: Shevery's binder arrives after app start, and permission can change.
     private val state = MutableStateFlow(currentAvailability())
 
@@ -62,7 +62,7 @@ class SheveryInstaller(private val context: Context) : Installer {
         }
     }
 
-    override suspend fun install(apk: File): InstallResult = withService { service ->
+    override suspend fun install(apk: File, work: String?, onSession: suspend (Int) -> Unit): InstallResult = withService { service ->
         val (read, write) = ParcelFileDescriptor.createPipe()
         // Write the APK into the pipe while the service reads it into `pm install`. When pm stops
         // reading early the write fails; pm's own result says why, so the write error is dropped.
@@ -81,7 +81,7 @@ class SheveryInstaller(private val context: Context) : Installer {
         }
     }
 
-    override suspend fun uninstall(packageName: String): InstallResult = withService { service ->
+    override suspend fun uninstall(packageName: String, work: String?): InstallResult = withService { service ->
         PmShell.result(service.uninstall(packageName))
     }
 

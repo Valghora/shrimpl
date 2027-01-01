@@ -36,20 +36,32 @@ class RecordsAndFormTest {
 
     // ----- Records -----
 
+    /** R17.10: an icon that nothing could build waits, over a restart too, until a build has it or the app needs none. */
+    @Test
+    fun aChangedIconWaitsForTheNextBuild() {
+        val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100, backend = BackendRef.APK_BUILDER)
+        assertFalse(record.withIcons(record.iconOptions).waits)
+        val icons = IconOptions.of(null, IconRecord.letter('x'))
+        val changed = WebAppRecord.decode(WebAppRecord.encode(record.withIcons(icons)))
+        assertEquals(true to icons, changed.waits to changed.iconOptions)
+        assertFalse(changed.installed(profile, icons, 2, 1, "AA", 200).waits)
+        assertFalse(changed.inWindow(profile, icons, "key", 200).waits)
+    }
+
     @Test
     fun siteColorsAreKeptForReset() {
         val found = SiteColors(iconBackground = "#5865F2", header = "#FFFFFF")
-        val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100, siteColors = found)
+        val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100, siteColors = found, backend = BackendRef.APK_BUILDER)
         assertEquals(record, WebAppRecord.decode(WebAppRecord.encode(record)))
         // A rebuild keeps them; a record saved before they were kept has none.
         assertEquals(found, record.installed(profile, record.iconOptions, 2, 1, "AA", 200).siteColors)
-        val older = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100)
+        val older = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100, backend = BackendRef.APK_BUILDER)
         assertNull(WebAppRecord.decode(WebAppRecord.encode(older)).siteColors)
         assertEquals("#5865F2", found.iconBackgroundOrDefault)
         assertEquals("#FFFFFF", found.headerOrDefault)
         assertEquals(com.valghora.shrimpl.core.discovery.Discovery.DEFAULT_BRAND, SiteColors().iconBackgroundOrDefault)
         assertEquals(Profile.DEFAULT_HEADER_COLOR, SiteColors().headerOrDefault)
-        val draft = WebAppDraft.create(ProfileForm.from(profile), null, null, found)
+        val draft = WebAppDraft.create(ProfileForm.from(profile), null, null, found, backend = BackendRef.APK_BUILDER)
         assertEquals(found, draft.siteColors)
         assertFalse(draft == draft.copy(siteColors = SiteColors()))
         assertFalse(draft.hashCode() == draft.copy(siteColors = SiteColors()).hashCode())
@@ -68,11 +80,23 @@ class RecordsAndFormTest {
         assertEquals(editing, editing.withChanges(saved, saved))
     }
 
+    /** R4.6: a record from before there were other backends names none, and its app is the included APK Builder's. */
+    @Test
+    fun aRecordWithoutABackendIsTheApkBuilders() {
+        val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100, backend = BackendRef.APK_BUILDER)
+        val saved = WebAppRecord.encode(record)
+        val older = saved.replace(Regex(""",\s*"backend":\s*\{[^}]*}"""), "")
+        assertTrue("the record names its backend", older.length < saved.length)
+        assertEquals(BackendRef.APK_BUILDER, WebAppRecord.decode(older).backend)
+        assertEquals(record, WebAppRecord.decode(older))
+    }
+
     @Test
     fun recordRoundTripAndBuildNumbers() {
-        val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100)
+        val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100, backend = BackendRef.APK_BUILDER)
         assertEquals(1, record.buildNumber)
-        assertEquals(2, record.nextBuildNumber)
+        // The installed copy counts too: another Shrimpl can have built it since.
+        assertEquals(listOf(1, 2, 8, 2), listOf(null to null, record to null, record to 7L, record to 1L).map { (known, installed) -> WebAppRecord.nextBuildNumber(known, installed) })
         assertEquals("com.valghora.shrimpl.app.example", record.packageName)
         assertEquals(record, WebAppRecord.decode(WebAppRecord.encode(record)))
         val updated = record.installed(profile.copy(name = "Ex"), IconOptions.of(null, IconRecord.letter('x')), built = 2, templateVersion = 2, signerFingerprint = "AA", now = 200)
@@ -94,7 +118,7 @@ class RecordsAndFormTest {
     /** R11.6: a recovered record signed with another key is unverified until Shrimpl builds it or has that key. */
     @Test
     fun recoveredRecordsAreTrustedOnlyOnceVerified() {
-        val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100)
+        val record = WebAppRecord.create(profile, IconOptions.of(null, IconRecord.letter('e')), templateVersion = 1, signerFingerprint = "AA", now = 100, backend = BackendRef.APK_BUILDER)
         assertFalse(record.unverified)
         assertTrue(record.trusted(currentKey = null))
         // Records saved before the flag existed read as built by Shrimpl.
@@ -107,6 +131,22 @@ class RecordsAndFormTest {
         val built = recovered.installed(profile, IconOptions.of(null, IconRecord.letter('e')), built = 2, templateVersion = 1, signerFingerprint = "BB", now = 200)
         assertFalse(built.unverified)
         assertTrue(built.trusted(currentKey = "BB"))
+    }
+
+    /** R16.2: a window of Shrimpl's needs no build, so nothing waits for one. */
+    @Test
+    fun anAppInAWindowWaitsForNoBuild() {
+        val icons = IconOptions.of(null, IconRecord.letter('e'))
+        val installed = WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA", now = 100, backend = BackendRef.APK_BUILDER)
+            .copy(waiting = RebuildChanges(stayConnected = true), unverified = true)
+        val window = installed.inWindow(profile.copy(name = "Ex"), icons, key = "key1", now = 200)
+        assertEquals(listOf("Ex", "key1", "", 200L, 100L), listOf(window.profile.name, window.windowKey, window.signerFingerprint, window.updatedAt, window.createdAt))
+        assertEquals(BackendRef.SITE_WINDOW, window.backend)
+        assertNull(window.waiting)
+        assertFalse(window.unverified)
+        val draft = WebAppDraft.create(ProfileForm.from(profile), null, null, backend = BackendRef.APK_BUILDER)
+        assertFalse(draft == draft.copy(backend = BackendRef.SITE_WINDOW))
+        assertFalse(draft.hashCode() == draft.copy(backend = BackendRef.SITE_WINDOW).hashCode())
     }
 
     @Test
@@ -146,7 +186,7 @@ class RecordsAndFormTest {
         assertEquals(setOf("icon-image"), IconOptions.legacy(siteImage, "Example").imageFiles)
         assertEquals(IconOptions(IconOptions.Option.WEBSITE, website = letter), IconOptions.legacy(letter, "Example"))
 
-        val record = WebAppRecord.create(profile, IconOptions.of(glyph, letterE), templateVersion = 1, signerFingerprint = "AA", now = 100)
+        val record = WebAppRecord.create(profile, IconOptions.of(glyph, letterE), templateVersion = 1, signerFingerprint = "AA", now = 100, backend = BackendRef.APK_BUILDER)
         assertEquals(record.icons, record.iconOptions)
         // Saved before icon sets: no "icons" key, just the one icon.
         val old = WebAppRecord.decode(WebAppRecord.encode(record.copy(icons = null)))
@@ -182,14 +222,14 @@ class RecordsAndFormTest {
         assertEquals(IconRecord.Kind.GLYPH, brand?.kind)
         assertNull(WebAppDraft.brandOf(raster))
 
-        val withBrand = WebAppDraft.create(form, brand, raster)
+        val withBrand = WebAppDraft.create(form, brand, raster, backend = BackendRef.APK_BUILDER)
         assertEquals(IconOptions.Option.BRAND, withBrand.icons.selected)
         assertEquals(IconRecord.image(true, raster.source, IconOptions.WEBSITE_IMAGE), withBrand.icons.website)
         assertArrayEquals(raster.bytes, withBrand.newImages.getValue(IconOptions.WEBSITE_IMAGE))
         assertEquals(setOf(IconOptions.WEBSITE_IMAGE), withBrand.icons.imageFiles)
 
         // No brand glyph and no image: a letter of the name, selected.
-        val bare = WebAppDraft.create(form, null, null)
+        val bare = WebAppDraft.create(form, null, null, backend = BackendRef.APK_BUILDER)
         assertEquals(IconOptions.Option.WEBSITE, bare.icons.selected)
         assertEquals(IconRecord.letter('E'), bare.icons.website)
         assertEquals(emptyMap<String, ByteArray>(), bare.newImages)
@@ -199,7 +239,7 @@ class RecordsAndFormTest {
     @Test
     fun draftEdits() {
         val form = ProfileForm.from(profile)
-        val draft = WebAppDraft.create(form, null, null)
+        val draft = WebAppDraft.create(form, null, null, backend = BackendRef.APK_BUILDER)
 
         // The letter follows a new name, and only then.
         assertEquals(IconRecord.letter('Z'), draft.withForm(form.copy(name = "Zed")).icons.website)
@@ -207,7 +247,7 @@ class RecordsAndFormTest {
         val picked = draft.copy(icons = draft.icons.copy(website = IconRecord.letter('Q')))
         assertEquals(IconRecord.letter('Q'), picked.withForm(form.copy(startUrl = "https://example.com/x")).icons.website)
         // An image website icon doesn't follow the name.
-        val withImage = WebAppDraft.create(form, null, raster)
+        val withImage = WebAppDraft.create(form, null, raster, backend = BackendRef.APK_BUILDER)
         assertEquals(withImage.icons, withImage.withForm(form.copy(name = "Zed")).icons)
 
         val filled = withImage.withWebsiteFill(false)

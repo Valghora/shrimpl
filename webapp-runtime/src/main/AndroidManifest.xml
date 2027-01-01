@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app decides which permissions its sites can have, and declares its activities: this has only what the library's
+     own calls name. No activity belongs here, as Shrimpl's patcher changes the first one it finds
+     (docs/SHRIMPL_SPEC.md R7.1). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+</manifest>

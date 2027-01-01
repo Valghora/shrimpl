@@ -1,6 +1,8 @@
 package com.valghora.shrimpl.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,14 +13,24 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.Lifecycle
 import com.valghora.shrimpl.R
-import com.valghora.shrimpl.build.WebAppFactory
+import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.data.ThemeSetting
 import com.valghora.shrimpl.ui.TestApps.string
-import com.valghora.shrimpl.ui.common.BuildKind
+import com.valghora.shrimpl.ui.common.BackupReminder
+import com.valghora.shrimpl.ui.common.BackupReminderDialog
+import com.valghora.shrimpl.build.BuildKind
 import com.valghora.shrimpl.ui.common.BuildSheet
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.ui.common.BuildSheets
+import com.valghora.shrimpl.build.BuildState
+import com.valghora.shrimpl.ui.common.LocalBuildSheets
 import com.valghora.shrimpl.ui.theme.ShrimplTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,20 +48,20 @@ class BuildSheetHeightTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private var state by mutableStateOf<BuildState>(running(WebAppFactory.Stage.BUILDING))
+    private var state by mutableStateOf<BuildState>(running(BuildStage.BUILDING))
 
-    private fun running(stage: WebAppFactory.Stage, waiting: Boolean = false) =
+    private fun running(stage: BuildStage, waiting: Boolean = false) =
         BuildState.Running(stage, "Wikipedia", BuildKind.UPDATE, waitingForUser = waiting)
 
     private val title get() = string(R.string.build_title_updating_one, "Wikipedia")
     private val waitingLabel get() = string(R.string.step_waiting_for_you)
     private val showInstaller get() = string(R.string.action_show_installer)
 
-    private fun show(fromApp: Boolean = false) {
+    private fun show() {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             ShrimplTheme(ThemeSetting.DARK) {
-                BuildSheet(state, FakeBuildActions(), onOpen = {}, fromApp = fromApp)
+                BuildSheet(state, FakeBuildActions())
             }
         }
         settle(1000)
@@ -68,7 +80,7 @@ class BuildSheetHeightTest {
         val top = titleTop()
         compose.onNodeWithText(string(R.string.action_cancel)).assertIsEnabled()
 
-        state = running(WebAppFactory.Stage.INSTALLING, waiting = true)
+        state = running(BuildStage.INSTALLING, waiting = true)
         settle(500)
         assertEquals("the system's screen opening moved the sheet", top, titleTop())
         compose.onNodeWithText(string(R.string.action_cancel)).assertIsNotEnabled()
@@ -83,7 +95,7 @@ class BuildSheetHeightTest {
 
     @Test
     fun returningAfterTheConfirmationCoveredShrimplWaitsBeforeOffering() {
-        state = running(WebAppFactory.Stage.INSTALLING, waiting = true)
+        state = running(BuildStage.INSTALLING, waiting = true)
         show()
         val scenario = compose.activityRule.scenario
         scenario.moveToState(Lifecycle.State.STARTED)
@@ -99,20 +111,47 @@ class BuildSheetHeightTest {
         compose.onNodeWithText(showInstaller).assertExists()
     }
 
-    /** R11.11: the rebuild page starts by asking, at the height it keeps through the build. */
+    /** R11.13: nothing of Android's is open over an install that went on while Shrimpl was closed, so Cancel is Shrimpl's. */
     @Test
-    fun theRebuildPageKeepsItsHeightFromTheQuestionOn() {
-        state = BuildState.Confirming("Wikipedia")
-        show(fromApp = true)
-        val asked = compose.onNodeWithText(string(R.string.rebuild_title, "Wikipedia")).getUnclippedBoundsInRoot().top
-        val confirmation = compose.onNodeWithText(string(R.string.stage_confirmation)).getUnclippedBoundsInRoot().top
-        compose.onNodeWithText(string(R.string.action_rebuild)).assertIsEnabled()
+    fun anInstallThatWentOnCanBeCancelled() {
+        state = running(BuildStage.INSTALLING)
+        show()
+        compose.onNodeWithText(string(R.string.action_cancel)).assertIsNotEnabled()
+        state = BuildState.Running(BuildStage.INSTALLING, "Wikipedia", BuildKind.UPDATE, agreed = true)
+        settle(500)
+        compose.onNodeWithText(string(R.string.action_cancel)).assertIsEnabled()
+        compose.onNodeWithText(showInstaller).assertDoesNotExist()
+        state = BuildState.Running(BuildStage.INSTALLING, "Wikipedia", BuildKind.UPDATE, agreed = true, cancelling = true)
+        settle(500)
+        compose.onNodeWithText(string(R.string.action_cancel)).assertIsNotEnabled()
+    }
 
-        state = running(WebAppFactory.Stage.RENDERING_ICON)
-        settle(1000)
-        assertEquals("the build starting moved the sheet", asked, titleTop())
-        assertEquals("the first step moved", confirmation, compose.onNodeWithText(string(R.string.stage_confirmation)).getUnclippedBoundsInRoot().top)
-        compose.onNodeWithText(string(R.string.rebuild_page_text, "Wikipedia")).assertExists()
-        compose.onNodeWithText(string(R.string.action_rebuild)).assertDoesNotExist()
+    /** R11.13: the window knows that it shows a build, for as long as its sheet is there. */
+    @Test
+    fun theWindowKnowsOfItsSheet() = holdsBack { BuildSheet(state, FakeBuildActions()) }
+
+    /** R5.3, R11.13: the reminder follows a build's sheet, and an earlier build waits for it too. */
+    @Test
+    fun theWindowKnowsOfItsReminder() {
+        val settings = TestApps.app.container.settings
+        settings.askForBackup()
+        holdsBack { BackupReminderDialog(BackupReminder(settings), onBackUp = {}, onNotNow = {}) }
+    }
+
+    private fun holdsBack(content: @Composable () -> Unit) {
+        val sheets = BuildSheets()
+        var shows by mutableStateOf(true)
+        compose.setContent {
+            CompositionLocalProvider(LocalBuildSheets provides sheets) {
+                ShrimplTheme(ThemeSetting.DARK) { if (shows) content() }
+            }
+        }
+        compose.waitForIdle()
+        val closed = CoroutineScope(Dispatchers.Default).async { sheets.awaitNone() }
+        Thread.sleep(1_000)
+        assertFalse("the sheet is open", closed.isCompleted)
+        shows = false
+        compose.waitForIdle()
+        runBlocking { withTimeout(10_000) { closed.await() } }
     }
 }

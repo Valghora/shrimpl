@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An app as a plugin makes one, for PluginTesterTest, which reads the APK of these tests. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <activity
+            android:name="com.valghora.shrimpl.plugin.MadeActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.valghora.shrimpl.action.WEB_APP" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

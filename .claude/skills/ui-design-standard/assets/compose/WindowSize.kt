@@ -34,8 +34,11 @@ fun windowSize(width: Dp, sharesScreen: Boolean, separatingHinge: Boolean = fals
 fun showsPopups(size: WindowSize, height: Dp): Boolean = size.twoPanes && height >= Sizes.popupMinHeight
 
 /** How far a full-height sheet stops below the status or title bar. */
-fun sheetTopGap(width: Dp, height: Dp): Dp =
-    if (width >= Sizes.mediumWidth && height >= Sizes.popupMinHeight) Sizes.sheetTopGap else Dp(0f)
+fun sheetTopGap(width: Dp, height: Dp): Dp = when {
+    height < Sizes.popupMinHeight -> Dp(0f)
+    width >= Sizes.mediumWidth -> Sizes.sheetTopGap
+    else -> Sizes.sheetTopGapSmall
+}
 
 /** The window's width and height. */
 @Composable

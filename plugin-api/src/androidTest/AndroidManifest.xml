@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A plugin in a process of its own, as a plugin app is for Shrimpl. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="Test plugin">
+        <service
+            android:name="com.valghora.shrimpl.plugin.ProcessPlugin"
+            android:exported="true"
+            android:process=":plugin">
+            <intent-filter>
+                <action android:name="com.valghora.shrimpl.action.PLUGIN" />
+            </intent-filter>
+            <meta-data
+                android:name="com.valghora.shrimpl.plugin"
+                android:resource="@xml/test_plugin" />
+        </service>
+    </application>
+</manifest>

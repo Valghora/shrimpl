@@ -1,5 +1,6 @@
 package com.valghora.shrimpl.update
 
+import androidx.annotation.StringRes
 import com.valghora.shrimpl.core.update.Release
 import com.valghora.shrimpl.core.update.UpdateFrequency
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,7 +34,8 @@ sealed interface UpdateRequest {
 /**
  * The update status (R14.3): the latest check's [result] and when it ran ([lastChecked], epoch ms), a
  * check or update in progress ([work]), why the last update didn't install ([installError]), the
- * version whose Home notice was dismissed, whether the user [allowed] updates from GitHub or [refused] them, neither before
+ * version whose Home notice was dismissed, whether Android asks the user about the update's install ([asking]), which Update
+ * brings back (R14.6), whether the user [allowed] updates from GitHub or [refused] them, neither before
  * they answered, and the request that waits for the answer ([question], R14.9).
  */
 data class UpdateStatus(
@@ -42,6 +44,7 @@ data class UpdateStatus(
     val work: UpdateWork? = null,
     val installError: String? = null,
     val dismissedCode: Int = 0,
+    val asking: Boolean = false,
     val allowed: Boolean = false,
     val refused: Boolean = false,
     val question: UpdateRequest? = null,
@@ -63,6 +66,10 @@ data class UpdateStatus(
  */
 interface SelfUpdates {
     val status: StateFlow<UpdateStatus>
+
+    /** The text of the Home notice (R14.4), which takes the release's version. */
+    @get:StringRes
+    val notice: Int
 
     /** Check (R14.3): a check by hand. */
     fun checkNow()
@@ -88,14 +95,9 @@ interface SelfUpdates {
     /** Dismiss on the Home notice: hidden until a newer release (R14.4). */
     fun dismiss(release: Release)
 
-    /** Update (R14.6): downloads, checks and installs [release]. */
+    /** Update (R14.6): downloads, checks and installs [release], or brings back Android's question about it. */
     fun install(release: Release)
 
     /** Schedules the background check for [frequency] (R14.2), or cancels it, as it does while updates are refused. */
     fun schedule(frequency: UpdateFrequency)
-
-    companion object {
-        /** The background check's unique work name, also cancelled by a build without self-updates. */
-        const val WORK = "update-check"
-    }
 }

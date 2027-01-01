@@ -17,7 +17,7 @@ import org.junit.runner.RunWith
 /**
  * The hidden WebView of discovery (docs/SHRIMPL_SPEC.md R9.3, R9.4) on a real WebView: a page that
  * keeps its renderer busy ends the visit instead of hanging the search, two visits can run at once,
- * and a search leaves no cookies.
+ * a search leaves no cookies, and one that may not reach the local network asks nothing there.
  */
 @RunWith(AndroidJUnit4::class)
 class RenderedPassTest {
@@ -42,6 +42,14 @@ class RenderedPassTest {
         val phone = async { rendered.visit(page("<title>Phone</title>"), RenderedPass.Mode.WEBVIEW, timeoutMs = 10_000) }
         assertEquals("Dark", dark.await()?.page?.title)
         assertEquals("Phone", phone.await()?.page?.title)
+    }
+
+    /** The refusal answers at once; an address that nobody has would never answer. */
+    @Test
+    fun anAddressAtHomeIsRefused() = runBlocking {
+        val asking = page("<title>Asking</title><script>fetch('https://10.99.0.1/', { mode: 'no-cors' }).then(() => { document.title = 'Answered' })</script>")
+        val visit = RenderedPass(context, localNetwork = false).visit(asking, RenderedPass.Mode.WEBVIEW, timeoutMs = 10_000)
+        assertEquals("Answered", visit?.page?.title)
     }
 
     @Test

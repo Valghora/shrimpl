@@ -1,23 +1,37 @@
 package com.valghora.shrimpl.webapp
 
 import android.graphics.Insets
-import android.view.KeyEvent
+import android.graphics.Point
+import android.graphics.drawable.InsetDrawable
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.EditText
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
-import androidx.core.widget.NestedScrollView
+import androidx.core.view.descendants
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
-import com.google.android.material.button.MaterialButton
+import androidx.test.uiautomator.Until
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.shape.MaterialShapeDrawable
-import com.valghora.shrimpl.core.records.AppBackup
+import com.google.android.material.textfield.TextInputLayout
+import com.valghora.shrimpl.core.MenuAction.HIDE_ELEMENT
+import com.valghora.shrimpl.core.MenuPress
+import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.core.adblock.HiddenElement
+import com.valghora.shrimpl.core.profile.MenuEntry
+import com.valghora.shrimpl.core.profile.MenuLayout
+import com.valghora.shrimpl.core.profile.WidgetColors
+import com.valghora.shrimpl.core.records.LiveChanges
+import com.valghora.shrimpl.runtime.AppOptions
+import com.valghora.shrimpl.runtime.AppOptionsPanel
+import com.valghora.shrimpl.runtime.FadingScroll
+import com.valghora.shrimpl.runtime.R
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,10 +42,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * How App options (docs/TEMPLATE_SPEC.md T5.8) shows in windows of several sizes: what fills the window or how large
- * the popup is (docs/WINDOW_SIZES.md), its colors, where a search shows what it finds, and that a resize changes the
- * layout and keeps the category or the search on screen. The display takes each size at 160 dpi, so its pixels are
- * dp.
+ * How App options (docs/TEMPLATE_SPEC.md T5.8) show in windows of several sizes: as a sheet or a dialog, how tall
+ * (docs/WINDOW_SIZES.md), how the tiles sit, what stays while they scroll, their colors, and where All settings, Hidden and
+ * Menu (T5.13) lead. The display takes each size at 160 dpi, so its pixels are dp. The test stands in for the app around them, as no
+ * Shrimpl built this one.
  */
 @RunWith(AndroidJUnit4::class)
 class AppOptionsLookTest {
@@ -39,34 +53,33 @@ class AppOptionsLookTest {
     private val context = instrumentation.targetContext
     private val device = UiDevice.getInstance(instrumentation)
 
-    private val categories = listOf(
-        OptionCategory("First", R.drawable.ic_section_page, listOf(OptionSwitch(OptionLabel("Switch", "Says what it does"), true) {})),
-        OptionCategory("Second", R.drawable.ic_section_blocking, listOf(OptionSwitch(OptionLabel("Other", "Says something else"), false) {})),
-    )
-
-    /** How many changes wait for a rebuild. */
-    private var changes = 0
-
-    private val source = object : OptionsSource {
-        override val appName = "Name of the app"
-        override fun categories() = categories
-        override val waiting get() = changes
-        override fun discard(): () -> Unit = {}
-        override fun rebuild() = Unit
-        override val backups = object : BackupActions {
-            override val appName = "Name of the app"
-            override val shrimplInstalled = true
-            override fun saveThisApp() = Unit
-            override fun openForThisApp() = Unit
-            override fun openInShrimpl(restore: Boolean, itsOwn: Boolean) = Unit
-            override fun restore(backup: AppBackup, rebuild: Boolean) = Unit
+    private val app = object : AppOptions.App {
+        /** The context menu as the Menu page has arranged it. */
+        var menu = MenuLayout()
+        override val profile get() = WebApp.profile.copy(menu = menu)
+        var opened = 0
+        override val offersSiteLayout = true
+        override val siteLayout = UaMode.MOBILE
+        override val zoom = 100
+        override val pullsToRefresh = true
+        override var shrimplInstalled = true
+        override fun zoomBy(direction: Int) = Unit
+        override fun change(changes: LiveChanges) {
+            changes.menu?.let { menu = it }
+        }
+        override fun openShrimpl() {
+            opened++
         }
     }
+
+    /** How often the options that opened last said that they closed. */
+    private var closed = 0
 
     @After
     fun restoreTheDisplay() {
         device.executeShellCommand("wm size reset")
         device.executeShellCommand("wm density reset")
+        device.executeShellCommand("settings put system font_scale 1.0")
     }
 
     /** Resizes the display, and with it the app's window, to [width] by [height] dp. */
@@ -81,15 +94,17 @@ class AppOptionsLookTest {
         instrumentation.waitForIdleSync()
     }
 
-    /** Shows App options with [categories] over the app and runs [block] with it, then closes it. */
+    /** Shows App options over the app and runs [block] with them, then closes them. */
     private fun withOptions(width: Int, height: Int, block: (ActivityScenario<MainActivity>, AppOptionsPanel) -> Unit) {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             answerPermissionPrompt("^allow$", 5_000)
             resize(scenario, width, height)
+            closed = 0
             lateinit var panel: AppOptionsPanel
-            scenario.onActivity { panel = AppOptionsPanel(it, source) {}.also { options -> options.show() } }
+            scenario.onActivity { panel = AppOptionsPanel(it, AppOptions(it, app)) { closed++ }.also { options -> options.show() } }
             try {
-                awaitRow("First")
+                awaitText(R.string.site_app_options)
+                awaitStill()
                 block(scenario, panel)
             } finally {
                 scenario.onActivity { panel.dismiss() }
@@ -97,327 +112,508 @@ class AppOptionsLookTest {
         }
     }
 
-    /** The views of App options' window, the last one opened, found by what [matches] on the main thread. */
+    /** The first view that [matches] in the window opened last, which isn't the app's own. */
     private fun find(matches: (View) -> Boolean): View? {
         var found: View? = null
         instrumentation.runOnMainSync {
-            val windows = android.view.inspector.WindowInspector.getGlobalWindowViews()
-            found = windows.last().firstMatch(matches)
+            val top = android.view.inspector.WindowInspector.getGlobalWindowViews().last() as ViewGroup
+            found = top.descendants.firstOrNull { it.isShown && it.width > 0 && matches(it) }
         }
         return found
     }
 
-    private fun View.firstMatch(matches: (View) -> Boolean): View? =
-        if (matches(this)) this else (this as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { group.getChildAt(it).firstMatch(matches) } }
+    private fun string(id: Int) = context.getString(id)
 
-    private fun row(description: String) = find { it.contentDescription?.toString() == description && it.isShown && it.width > 0 }
+    private fun textView(text: Int) = find { it is TextView && it.text.toString() == string(text) }
 
-    private fun awaitRow(description: String): View {
-        awaitUntil("\"$description\"", 10_000) { row(description) != null }
-        return requireNotNull(row(description))
+    private fun awaitText(text: Int): View {
+        awaitUntil("\"${string(text)}\"", 10_000) { textView(text) != null }
+        return requireNotNull(textView(text))
+    }
+
+    private fun row(title: Int, says: String = "") = requireNotNull(find { it.contentDescription?.toString() == string(title) + says }) { "no \"${string(title)}$says\"" }
+
+    private fun scroll() = requireNotNull(find { it is FadingScroll }) { "nothing scrolls" } as FadingScroll
+
+    /** The title, what scrolls and any Done: all of the sheet or the dialog. */
+    private fun content() = scroll().parent as View
+
+    private fun top(view: View) = IntArray(2).also(view::getLocationOnScreen)[1]
+
+    private fun start(view: View) = IntArray(2).also(view::getLocationOnScreen)[0]
+
+    private fun bottom(view: View) = top(view) + view.height
+
+    /** Waits until they are where they stay: a sheet slides up, and a resized display's bars change their size for a while. */
+    private fun awaitStill() {
+        var place = Int.MIN_VALUE to 0
+        var since = SystemClock.uptimeMillis()
+        awaitUntil("them to stay in one place", 15_000) {
+            val now = content().let { top(it) to it.height }
+            if (now != place) {
+                place = now
+                since = SystemClock.uptimeMillis()
+            }
+            SystemClock.uptimeMillis() - since > 1_000
+        }
+    }
+
+    private fun scrollToEnd() {
+        val scroll = scroll()
+        instrumentation.runOnMainSync { scroll.scrollTo(0, scroll.getChildAt(0).height) }
+        instrumentation.waitForIdleSync()
+    }
+
+    /** Doubles the device's text size. */
+    private fun enlargeText(scenario: ActivityScenario<MainActivity>, panel: AppOptionsPanel) {
+        device.executeShellCommand("settings put system font_scale 2.0")
+        awaitUntil("the larger text", 10_000) {
+            var scale = 1f
+            scenario.onActivity { scale = it.resources.configuration.fontScale }
+            scale == 2f
+        }
+        scenario.onActivity { panel.onConfigurationChanged() }
     }
 
     private fun click(view: View) = instrumentation.runOnMainSync { view.performClick() }
 
-    /** The popup's rounded card, which takes the clicks its contents don't; null when App options fills the window. */
-    private fun card(): View? = find { it.background is MaterialShapeDrawable && it.isClickable && !it.isFocusable }
+    /** The shape [view] is drawn on, which Material insets in a dialog's window. */
+    private fun shape(view: View) = view.background.let { if (it is InsetDrawable) it.drawable else it } as? MaterialShapeDrawable
 
-    private fun type(text: String) {
-        val field = requireNotNull(find { it is EditText && it.isShown } as EditText?) { "no search field" }
-        instrumentation.runOnMainSync { field.setText(text) }
+    private fun fill(view: View) = requireNotNull(shape(view)?.fillColor).defaultColor
+
+    private fun color(view: View, attribute: Int) = MaterialColors.getColor(view.context, attribute, 0)
+
+    /** The sheet's or the dialog's own background, behind its contents. */
+    private fun container(): View = generateSequence(content()) { it.parent as? View }.first { shape(it) != null }
+
+    /** Waits until the sheet has come up. */
+    private fun awaitAtBottom(height: Int) {
+        awaitStill()
+        // The sheet itself goes on under the window's end, for when it is dragged taller.
+        assertEquals("where the sheet's contents end", height, bottom(content()) + container().paddingBottom)
     }
 
-    private fun shows(text: String) = find { it is TextView && it.isShown && it.text.toString() == text } != null
-
-    private fun string(id: Int) = context.getString(id)
-
-    private fun assertPopup(width: Int, height: Int) {
-        val card = requireNotNull(card()) { "no popup" }
-        assertEquals("the popup's size", width to height, card.width to card.height)
-        assertEquals("the popup's color", color(card, com.google.android.material.R.attr.colorSurfaceContainer), fill(card))
+    /** Drags the sheet by its handle until its top is at [y]. */
+    private fun dragTo(y: Int) {
+        val x = start(content()) + content().width / 2
+        device.swipe(x, top(content()) + HANDLE_MIDDLE, x, y + HANDLE_MIDDLE, 40)
+        awaitStill()
     }
 
-    private fun fill(view: View) = (view.background as MaterialShapeDrawable).fillColor?.defaultColor?.let { "#%08X".format(it) }
+    private val siteLayoutTile get() = row(R.string.site_option_site_layout)
 
-    /** The space between the first two categories, and the first one's corners at its top and bottom, in dp. */
-    private fun gapAndCorners(): Triple<Int, Float, Float> {
-        val (first, second) = awaitRow("First") to awaitRow("Second")
-        lateinit var found: Triple<Int, Float, Float>
-        instrumentation.runOnMainSync {
-            val shape = first.background as MaterialShapeDrawable
-            found = Triple(second.top - first.bottom, shape.topLeftCornerResolvedSize, shape.bottomLeftCornerResolvedSize)
-        }
-        return found
+    private fun canScroll() = scroll().run { canScrollVertically(1) || canScrollVertically(-1) }
+
+    @Test
+    fun aPhoneHasASheetAsTallAsItsTilesWithoutDone() = withOptions(411, 891) { _, _ ->
+        awaitAtBottom(891)
+        assertEquals("the sheet's width", 411, content().width)
+        assertFalse("something is cut off", canScroll())
+        assertNull("Done shows", textView(R.string.site_action_done))
+        val dark = row(R.string.site_option_dark_mode)
+        val pull = row(R.string.site_option_pull_to_refresh)
+        assertEquals("half of what 16 dp each side and 8 dp between leave", (411 - 32 - 8) / 2, dark.width)
+        assertEquals("Site layout and Pull to refresh aren't beside each other", top(siteLayoutTile), top(pull))
+        assertEquals("Dark mode and Ad blocking aren't beside each other", top(dark), top(row(R.string.site_option_ad_blocking)))
+        assertTrue("Dark mode isn't under Site layout", top(dark) >= bottom(siteLayoutTile))
+        assertEquals("Hidden and Menu aren't beside each other", top(row(R.string.site_hidden_elements)), top(row(R.string.site_menu)))
+        assertEquals("the color of one that is off", color(dark, com.google.android.material.R.attr.colorSurfaceContainerHigh), fill(dark))
+        assertEquals("the color of one that is on", color(pull, com.google.android.material.R.attr.colorPrimaryContainer), fill(pull))
+        assertNotNull("On isn't said in words", (pull as ViewGroup).descendants.firstOrNull { it is TextView && it.text.toString() == string(R.string.site_option_on) })
     }
 
-    /** T5.8: beside their settings the categories are cards of their own; those that open a page are one group. */
+    /** With larger text a small phone has no room for them all. */
     @Test
-    fun categoriesBesideTheirSettingsStandApart() = withOptions(1280, 1000) { _, _ -> assertEquals(Triple(8, 20f, 20f), gapAndCorners()) }
-
-    @Test
-    fun categoriesThatOpenAPageAreOneGroup() = withOptions(411, 891) { _, _ -> assertEquals(Triple(3, 20f, 4f), gapAndCorners()) }
-
-    private fun color(view: View, attribute: Int) = "#%08X".format(MaterialColors.getColor(view.context, attribute, 0))
-
-    @Test
-    fun aPhonesWindowIsFilledOneLevelAtATime() = withOptions(411, 891) { _, _ ->
-        val first = awaitRow("First")
-        assertNull("a popup on a phone", card())
-        assertEquals("16 dp each side", 411 - 32, first.width)
-        val title = requireNotNull(find { it is TextView && it.text.toString() == source.appName } as TextView?) { "the title isn't the app's name" }
-        assertEquals("the title's color", color(title, com.google.android.material.R.attr.colorOnSurface), "#%08X".format(title.currentTextColor))
-        val back = awaitRow(string(R.string.action_back)) as MaterialButton
-        assertEquals("the back arrow's icon isn't Shrimpl's 24 dp", 24, back.iconSize)
-        assertEquals("the back arrow isn't in the title's color", title.currentTextColor, back.iconTint?.defaultColor)
-        assertEquals(color(first, com.google.android.material.R.attr.colorSurfaceContainer), fill(first))
-        click(first)
-        awaitRow("Switch, Says what it does")
-        awaitUntil("the categories to go", 10_000) { row("First") == null }
-        assertNotNull("the switch shows no icon", (find { it is MaterialSwitch } as MaterialSwitch).thumbIconDrawable)
+    fun aSmallPhoneShowsEveryTileUntilLargerTextMakesThemScrollUnderTheTitle() = withOptions(320, 640) { scenario, panel ->
+        awaitAtBottom(640)
+        assertFalse("something is cut off", canScroll())
+        assertTrue("the last tile is cut off", bottom(row(R.string.site_hidden_elements)) <= 640 - 16)
+        enlargeText(scenario, panel)
+        awaitUntil("more than fits", 10_000) { canScroll() }
+        val title = top(awaitText(R.string.site_app_options))
+        scrollToEnd()
+        assertTrue("nothing scrolled", scroll().scrollY > 0)
+        assertEquals("the title moved", title, top(awaitText(R.string.site_app_options)))
+        assertTrue("the last tile is cut off", bottom(row(R.string.site_hidden_elements)) <= 640)
     }
 
     @Test
-    fun aPhoneOnItsSideIsFilledToo() = withOptions(915, 412) { _, _ -> assertNull("a popup in a short window", card()) }
+    fun textTooLargeForTwoColumnsGetsOne() = withOptions(411, 891) { scenario, panel ->
+        enlargeText(scenario, panel)
+        awaitUntil("one column", 10_000) { find { it.contentDescription?.toString() == string(R.string.site_option_dark_mode) }?.width == 411 - 32 }
+        // The sheet moves for a moment as it takes its new height, between one look at it and the next.
+        awaitStill()
+        assertTrue("Dark mode isn't under Pull to refresh", top(row(R.string.site_option_dark_mode)) >= bottom(row(R.string.site_option_pull_to_refresh)))
+    }
 
-    /** The keyboard leaves such a window less than the bar, the buttons and their fade take. */
     @Test
-    fun onAPhoneOnItsSideNothingCoversTheSearchWhileItIsTypedIn() {
-        changes = 2
+    fun aLargeWindowHasAPopupInItsMiddleWithDone() = withOptions(1280, 1000) { scenario, _ ->
+        assertEquals("the popup's width", 720, content().width)
+        assertFalse("something is cut off", canScroll())
+        assertInTheMiddle(scenario, 1280, 1000)
+        assertTrue("Done isn't under the tiles", top(awaitText(R.string.site_action_done)) >= bottom(row(R.string.site_hidden_elements)))
+        val item = row(R.string.site_option_dark_mode)
+        assertEquals("the dialog's color", color(item, com.google.android.material.R.attr.colorSurfaceContainer), fill(container()))
+    }
+
+    @Test
+    fun aPhoneOnItsSideHasThreeTilesInARowAndTheHiddenElementsAsLarge() = withProfile(manyHidden) {
         withOptions(915, 412) { _, _ ->
-            val field = requireNotNull(find { it is EditText && it.isShown }) { "no search field" }
-            fun rebuild() = find { it is MaterialButton && it.isShown && it.text.toString() == context.getString(R.string.action_rebuild_count, 2) }
-            fun keyboard(height: Int) = instrumentation.runOnMainSync {
-                val shown = WindowInsets.Builder().setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, height)).setVisible(WindowInsets.Type.ime(), height > 0).build()
-                field.rootView.dispatchApplyWindowInsets(shown)
-            }
-            assertNotNull("no Rebuild without the keyboard", rebuild())
-            keyboard(210)
-            awaitUntil("Rebuild to go", 5_000) { rebuild() == null }
-            val place = IntArray(2)
-            instrumentation.runOnMainSync { field.getLocationInWindow(place) }
-            assertTrue("the search ends at ${place[1] + field.height}, under the keyboard", place[1] + field.height <= 412 - 210)
-            keyboard(0)
-            awaitUntil("Rebuild to come back", 5_000) { rebuild() != null }
+            awaitAtBottom(412)
+            assertFalse("something is cut off", canScroll())
+            assertEquals("Site layout and Dark mode aren't in one row", top(siteLayoutTile), top(row(R.string.site_option_dark_mode)))
+            assertEquals("Ad blocking and Menu aren't in one row", top(row(R.string.site_option_ad_blocking)), top(row(R.string.site_menu)))
+            val (options, list) = sizes()
+            assertEquals("the width", options.first, list.first)
+            assertEquals("the list isn't as tall as the window has room for", topInset(), top(content()))
         }
     }
 
     @Test
-    fun aSnappedWindowHasAPopupOfOneSizeOnEveryPage() = withOptions(881, 1015) { _, _ ->
-        assertPopup(720, 480)
-        click(awaitRow("First"))
-        val switch = awaitRow("Switch, Says what it does")
-        assertPopup(720, 480)
-        assertEquals("the rows' color", color(switch, com.google.android.material.R.attr.colorSurfaceContainerHigh), fill(switch))
-    }
-
-    @Test
-    fun aLargeWindowHasTwoPanesWithTheFirstCategorySelected() = withOptions(1280, 1000) { _, _ ->
-        assertPopup(1040, 720)
-        val first = awaitRow("First")
-        assertTrue("the first category isn't selected", first.isSelected)
-        assertEquals("the selection's color", color(first, com.google.android.material.R.attr.colorPrimaryContainer), fill(first))
-        awaitRow("Switch, Says what it does")
-        click(awaitRow("Second"))
-        awaitRow("Other, Says something else")
-        assertTrue("the second category isn't selected", awaitRow("Second").isSelected)
-    }
-
-    @Test
-    fun aSearchShowsTheSettingsItFindsInPlaceOfTheCategories() = withOptions(411, 891) { _, _ ->
-        type("something")
-        awaitRow("Other, Says something else")
-        assertNull("a setting without the word shows", row("Switch, Says what it does"))
-        assertNull("the categories still show", row("First"))
-        assertTrue("no category title over the setting", shows("Second"))
-        type("first")
-        awaitRow("Switch, Says what it does")
-        type("nothing says this")
-        awaitUntil("the line saying there are none") { shows(string(R.string.search_empty)) }
-        click(awaitRow(string(R.string.action_clear)))
-        awaitRow("First")
-        type("something")
-        awaitRow("Other, Says something else")
-        // The first Back may only hide the keyboard.
-        awaitUntil("Back to return to the categories", 10_000) {
-            if (row("First") == null) device.pressBack()
-            instrumentation.waitForIdleSync()
-            row("First") != null
-        }
-    }
-
-    /** T5.8: Esc clears a search, then closes App options. */
-    @Test
-    fun escClearsTheSearchFirst() = withOptions(411, 891) { _, _ ->
-        type("something")
-        awaitRow("Other, Says something else")
-        device.pressKeyCode(KeyEvent.KEYCODE_ESCAPE)
-        awaitRow("First")
-        instrumentation.waitForIdleSync()
-        assertNotNull("Esc closed App options too", row("First"))
-        device.pressKeyCode(KeyEvent.KEYCODE_ESCAPE)
-        awaitUntil("a second Esc to close App options", 10_000) { row("First") == null }
-    }
-
-    private fun assertCtrlFGoesToTheSearch(width: Int, height: Int, from: String) = withOptions(width, height) { _, _ ->
-        click(awaitRow("First"))
-        awaitRow(from)
-        device.pressKeyCode(KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON)
-        awaitUntil("the search to have the focus", 10_000) { find { it is EditText && it.isFocused && it.isShown } != null }
-        awaitRow("First")
-    }
-
-    /** T5.8: from a category's settings it goes back to the categories, which the search is over. */
-    @Test
-    fun ctrlFGoesToTheSearchOfAPhone() = assertCtrlFGoesToTheSearch(411, 891, "Switch, Says what it does")
-
-    @Test
-    fun ctrlFGoesToTheSearchWithTwoPanes() = assertCtrlFGoesToTheSearch(1280, 1000, "Switch, Says what it does")
-
-    /**
-     * T5.8: the search field takes the keyboard focus [from] the setting found, which goes away with the search, or
-     * Clear, which is turned off.
-     */
-    private fun assertFocusStaysInTheSearch(width: Int, height: Int, key: Int, from: String = "Other, Says something else") = withOptions(width, height) { _, _ ->
-        instrumentation.setInTouchMode(false)
-        try {
-            awaitUntil("the window to leave touch mode", 10_000) { find { it.isInTouchMode } == null }
-            type("something")
-            awaitRow("Other, Says something else")
-            val focus = awaitRow(from)
-            instrumentation.runOnMainSync { assertTrue("\"$from\" takes no focus", focus.requestFocus()) }
-            device.pressKeyCode(key)
-            awaitUntil("the search to end", 10_000) { row("Other, Says something else") == null }
-            instrumentation.waitForIdleSync()
-            val focused = find { it.isFocused }
-            assertTrue("the focus went to $focused", focused is EditText)
-        } finally {
-            instrumentation.resetInTouchMode()
-        }
-    }
-
-    @Test
-    fun escKeepsFocusInTheSearchOfAPhone() = assertFocusStaysInTheSearch(411, 891, KeyEvent.KEYCODE_ESCAPE)
-
-    @Test
-    fun backKeepsFocusInTheSearchOfAPhone() = assertFocusStaysInTheSearch(411, 891, KeyEvent.KEYCODE_BACK)
-
-    @Test
-    fun escKeepsFocusInTheSearchWithTwoPanes() = assertFocusStaysInTheSearch(1280, 1000, KeyEvent.KEYCODE_ESCAPE)
-
-    @Test
-    fun escOnClearKeepsFocusInTheSearchOfAPhone() = assertFocusStaysInTheSearch(411, 891, KeyEvent.KEYCODE_ESCAPE, string(R.string.action_clear))
-
-    @Test
-    fun backOnClearKeepsFocusInTheSearchWithTwoPanes() = assertFocusStaysInTheSearch(1280, 1000, KeyEvent.KEYCODE_BACK, string(R.string.action_clear))
-
-    @Test
-    fun withTwoPanesASearchShowsBesideTheCategoriesAndStaysThroughAResize() = withOptions(1280, 1000) { scenario, panel ->
-        type("something")
-        awaitRow("Other, Says something else")
-        assertTrue("the categories aren't under the app's name", shows(source.appName))
-        assertTrue("the results have no title", shows(string(R.string.search_results)))
-        assertTrue("a category is selected", !awaitRow("First").isSelected && !awaitRow("Second").isSelected)
+    fun aResizeTakesTheOtherFormAndKeepsThePlace() = withOptions(320, 640) { scenario, panel ->
+        enlargeText(scenario, panel)
+        awaitUntil("more than fits", 10_000) { canScroll() }
+        scrollToEnd()
+        resize(scenario, 700, 500)
+        // The app tells its own App options of a new size; these are the test's.
+        scenario.onActivity { panel.onConfigurationChanged() }
+        awaitUntil("a dialog", 10_000) { content().width == 560 }
+        awaitUntil("the place it was scrolled to", 5_000) { scroll().scrollY > 0 }
         resize(scenario, 881, 1000)
         scenario.onActivity { panel.onConfigurationChanged() }
-        awaitUntil("the categories to make way", 10_000) { row("Second") == null }
-        awaitRow("Other, Says something else")
-        assertPopup(720, 480)
-        resize(scenario, 1280, 1000)
+        awaitUntil("a popup", 10_000) { content().width == 720 }
+        awaitUntil("room for all", 5_000) { !canScroll() }
+        resize(scenario, 411, 891)
         scenario.onActivity { panel.onConfigurationChanged() }
-        click(awaitRow("First"))
-        awaitRow("Switch, Says what it does")
-        assertTrue("the category isn't selected", awaitRow("First").isSelected)
-        assertNull("the search stayed", row("Other, Says something else"))
-        assertEquals("the field kept its text", "", (find { it is EditText } as EditText).text.toString())
+        awaitUntil("the sheet again", 10_000) { content().width == 411 }
+        assertEquals("a new size closed it", 0, closed)
     }
 
-    /** Shows App options as [withOptions] does and runs [block] with animations [scale] times as long as usual. */
-    private fun withAnimations(scale: Int, width: Int, height: Int, block: () -> Unit) =
-        withOptions(width, height) { _, _ -> withAnimatorScale(scale, block) }
-
-    /** How many pixels the row [description] is from where it rests, to the right; null without such a row. */
-    private fun away(description: String): Float? {
-        val row = find { it.contentDescription?.toString() == description } ?: return null
-        return generateSequence(row) { it.parent as? View }.map { it.translationX }.sum()
+    private fun bars(scenario: ActivityScenario<MainActivity>): Insets {
+        var bars = Insets.NONE
+        scenario.onActivity { bars = it.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.systemBars()) }
+        return bars
     }
 
-    /** T5.8: pages slide as Shrimpl's do, the one opened from the end over the one it leaves, and Back takes it out again. */
+    /** Between the bars, as Shrimpl's popups are. */
+    private fun assertInTheMiddle(scenario: ActivityScenario<MainActivity>, width: Int, height: Int) {
+        val content = content()
+        val bars = bars(scenario)
+        assertEquals("not in the middle", width / 2f, start(content) + content.width / 2f, 1f)
+        assertEquals("not in the middle from top to bottom", (bars.top + height - bars.bottom) / 2f, top(content) + content.height / 2f, 1f)
+    }
+
+    private val manyHidden get() = WebApp.profile.copy(hiddenElements = List(20) { HiddenElement("#e$it", "Element $it") })
+
+    private fun openHidden() {
+        click(row(R.string.site_hidden_elements))
+        awaitUntil("the list", 10_000) { textView(R.string.site_app_options) == null }
+        awaitText(R.string.site_hidden_elements)
+        instrumentation.waitForIdleSync()
+        awaitStill()
+    }
+
+    /** How far the status bar reaches down. */
+    private fun topInset(): Int {
+        val content = content()
+        var bar = 0
+        instrumentation.runOnMainSync { bar = content.rootWindowInsets.getInsets(WindowInsets.Type.systemBars()).top }
+        return bar
+    }
+
+    /** The size of App options, then of the hidden elements in their place (T5.11). */
+    private fun sizes(): List<Pair<Int, Int>> {
+        val options = content().width to content().height
+        openHidden()
+        return listOf(options, content().width to content().height)
+    }
+
     @Test
-    fun aCategorySlidesInFromTheEndAndBackOut() = withAnimations(10, 411, 891) {
-        val setting = "Switch, Says what it does"
-        click(awaitRow("First"))
-        awaitUntil("the settings on their way in", 3_000) { away(setting)?.let { it in 20f..390f } == true }
-        val under = requireNotNull(away("First")) { "the categories are gone" }
-        assertTrue("the categories don't drift toward the start: $under", under < 0f && under > -411 / 4f)
-        awaitUntil("the settings to arrive", 10_000) { away(setting) == 0f && row("First") == null }
-
-        click(awaitRow(string(R.string.action_back)))
-        awaitUntil("the settings on their way out", 3_000) { away(setting)?.let { it in 20f..390f } == true }
-        awaitUntil("the settings to be gone", 10_000) { away(setting) == null }
-        assertEquals("the categories aren't at rest", 0f, away("First"))
+    fun theHiddenElementsAreAsTallAsTheListUpToTheTop() {
+        withProfile(manyHidden) {
+            withOptions(411, 891) { _, _ ->
+                openHidden()
+                assertEquals("where the sheet stops", topInset() + 24, top(content()))
+                assertTrue("the list doesn't scroll", canScroll())
+                awaitAtBottom(891)
+            }
+        }
+        withProfile(WebApp.profile.copy(hiddenElements = List(1) { HiddenElement("#e$it", "Element $it") })) {
+            withOptions(411, 891) { _, _ ->
+                val (options, list) = sizes()
+                assertEquals("a short one isn't as large as App options", options, list)
+            }
+        }
     }
 
-    /** T5.8: beside the categories, a category's settings slide in within their pane. */
+    /** T5.8: in a dialog a long list scrolls instead. */
     @Test
-    fun withTwoPanesACategorySlidesInWithinItsPane() = withAnimations(10, 1280, 1000) {
-        assertEquals("the first category slides in as App options opens", 0f, away("Switch, Says what it does"))
-        click(awaitRow("Second"))
-        awaitUntil("the settings on their way in", 3_000) { away("Other, Says something else")?.let { it > 20f } == true }
-        assertEquals("the categories moved", 0f, away("First"))
-        awaitUntil("the settings to arrive", 10_000) { away("Other, Says something else") == 0f }
+    fun aDialogWithALongListIsAsLargeAsAppOptions() = withProfile(manyHidden) {
+        withOptions(700, 1000) { _, _ ->
+            val (options, list) = sizes()
+            assertEquals("the width", 560, options.first)
+            assertEquals(options, list)
+            assertTrue("the list doesn't scroll", canScroll())
+        }
     }
 
-    /** T5.8: with the system's Remove animations, pages switch at once. */
+    /** T5.8: a popup grows with a long list as far as Shrimpl's do, 56 dp clear of the window's edges. */
     @Test
-    fun withoutAnimationsPagesSwitchAtOnce() = withAnimations(0, 411, 891) {
-        click(awaitRow("First"))
-        assertEquals("the settings aren't at rest", 0f, away("Switch, Says what it does"))
-        assertNull("the categories still show", row("First"))
+    fun aPopupGrowsWithALongList() = withProfile(manyHidden) {
+        withOptions(1280, 1000) { scenario, _ ->
+            assertEquals(720 to 800, sizes()[1])
+            assertInTheMiddle(scenario, 1280, 1000)
+            assertTrue("the list doesn't scroll", canScroll())
+        }
+        withOptions(1280, 800) { scenario, _ ->
+            openHidden()
+            val bars = bars(scenario)
+            assertEquals("the space over it", bars.top + 56, top(content()))
+            assertEquals("the space under it", 800 - bars.bottom - 56, bottom(content()))
+        }
     }
 
-    /** T3.1: App options opened before the device turns dark, or after it, are dark then. */
     @Test
-    fun theDevicesThemeAppliesWhileTheAppIsOpen() = withDeviceTheme(dark = false) {
+    fun aPopupWithNothingHiddenIsAsLargeAsAppOptions() = withProfile(WebApp.profile.copy(hiddenElements = emptyList())) {
+        withOptions(1280, 800) { _, _ ->
+            val (options, list) = sizes()
+            assertEquals(options, list)
+            assertNotNull("it doesn't say how to hide something", textView(R.string.site_hidden_empty))
+        }
+        app.menu = MenuPress.entries.fold(MenuLayout()) { layout, press -> layout.with(press, layout[press].without(HIDE_ELEMENT)) }
+        withOptions(1280, 800) { _, _ ->
+            openHidden()
+            assertNotNull("it doesn't say how to get Hide element back", textView(R.string.site_hidden_empty_not_in_menu))
+        }
+    }
+
+    /** T5.8: the sheet and the hidden elements in its place can be dragged taller, and stop 24 dp below the status bar. */
+    @Test
+    fun theSheetCanBeDraggedTallerAndBack() = withProfile(manyHidden) {
+        withOptions(411, 891) { _, _ ->
+            val opened = top(content())
+            val bar = topInset()
+            dragTo(0)
+            assertEquals("where it stops", bar + 24, top(content()))
+            awaitAtBottom(891)
+            click(row(R.string.site_hidden_elements))
+            awaitUntil("the list", 10_000) { textView(R.string.site_app_options) == null }
+            awaitAtBottom(891)
+            assertEquals("the list isn't as tall", bar + 24, top(content()))
+            scrollToEnd()
+            assertTrue("the last element is cut off", bottom(requireNotNull(find { it is TextView && it.text.toString() == "Element 19" })) <= 891)
+        }
+        withOptions(411, 891) { _, _ ->
+            val opened = top(content())
+            dragTo(0)
+            dragTo(opened)
+            assertEquals("the height it opened with", opened, top(content()))
+            awaitAtBottom(891)
+            assertEquals("dragging it back closed it", 0, closed)
+        }
+    }
+
+    /** What the button of the Menu page's item, or its handle, is heard as. */
+    private fun named(label: Int, item: Int) = named(label, string(item))
+
+    private fun named(label: Int, item: String) = requireNotNull(find { it.contentDescription?.toString() == context.getString(label, item) }) { "no ${context.getString(label, item)}" }
+
+    /** Opens the Menu page with the menu of a link, which has a line of every kind. */
+    private fun openMenuPage() {
+        click(row(R.string.site_menu))
+        select(R.string.site_menu_press_link)
+        awaitStill()
+    }
+
+    /** Drags [item] by its handle to the middle of [to]. */
+    private fun dragItem(item: Int, to: Int) {
+        val handle = named(R.string.site_menu_move_named, item)
+        device.swipe(start(handle) + handle.width / 2, top(handle) + handle.height / 2, start(handle) + handle.width / 2, to, 60)
+        awaitStill()
+    }
+
+    /** The menu for [press], by its entries' ids. */
+    private fun ids(press: MenuPress) = app.menu[press].entries.map { it.id }
+
+    /** Selects what shows [text] on the page, once it is there. */
+    private fun select(text: Int) {
+        val shown = awaitText(text)
+        click(generateSequence(shown) { it.parent as? View }.first { it.hasOnClickListeners() })
+        instrumentation.waitForIdleSync()
+    }
+
+    private fun awaitIds(press: MenuPress, vararg ids: String) {
+        awaitUntil("$press to be ${ids.toList()}", 5_000) { ids(press) == ids.toList() }
+        awaitStill()
+    }
+
+    /** T5.13: every way to arrange a menu, each kind of press with its own, on a sheet that is as tall as they need. */
+    @Test
+    fun aMenusItemsAreDraggedMovedTakenOutAndAdded() = withOptions(411, 891) { _, _ ->
+        val options = content().height
+        openMenuPage()
+        assertTrue("the sheet didn't grow", content().height > options)
+        assertFalse("something is cut off", canScroll())
+        val height = content().height
+        assertFalse("Reset is on with nothing to reset", awaitText(R.string.site_action_reset).isEnabled)
+
+        dragItem(R.string.site_menu_hide_element, top(textView(R.string.site_menu_copy_link)!!))
+        awaitIds(MenuPress.LINK, "hide-element", "copy-link", "open-link", "separator", "settings")
+        click(named(R.string.site_menu_remove_named, R.string.site_menu_copy_link))
+        awaitIds(MenuPress.LINK, "hide-element", "open-link", "separator", "settings")
+        assertNull("Settings can be taken out", find { it.contentDescription?.toString() == context.getString(R.string.site_menu_remove_named, string(R.string.site_menu_settings)) })
+        click(named(R.string.site_menu_move_named, R.string.site_menu_settings))
+        val up = requireNotNull(device.wait(Until.findObject(By.text(string(R.string.site_menu_move_up))), 5_000)) { "no Move up" }
+        assertFalse("Settings can move down", device.hasObject(By.text(string(R.string.site_menu_move_down))))
+        up.click()
+        awaitIds(MenuPress.LINK, "hide-element", "open-link", "settings", "separator")
+        assertEquals("the sheet moved", height, content().height)
+
+        awaitUntil("the page alone", 5_000) { textView(R.string.site_action_reset) != null }
+        select(R.string.site_menu_press_empty)
+        assertFalse("another press's menu can be reset", awaitText(R.string.site_action_reset).isEnabled)
+        select(R.string.site_menu_add)
+        select(R.string.site_shortcut_print)
+        awaitIds(MenuPress.EMPTY, "navigation", "share-page", "hide-element", "print", "settings")
+        device.pressBack()
+        awaitText(R.string.site_menu_press_empty)
+        select(R.string.site_menu_press_link)
+        select(R.string.site_action_reset)
+        awaitIds(MenuPress.LINK, "copy-link", "open-link", "separator", "hide-element", "settings")
+        assertEquals("Reset undid another menu too", 5, ids(MenuPress.EMPTY).size)
+    }
+
+    /** T5.13: left alone, Android makes a dialog a share of its window, which is far too wide in a large one. */
+    @Test
+    fun aSubmenusNameIsAskedInADialogAsWideAsTheOthers() = withOptions(1280, 1000) { _, _ ->
+        openMenuPage()
+        select(R.string.site_menu_add)
+        select(R.string.site_menu_submenu)
+        val field = awaitUntilFound("the field") { it is EditText }
+        val box = generateSequence(field.parent) { it.parent }.filterIsInstance<TextInputLayout>().first()
+        assertEquals("the dialog less the 24 beside the field", 560 - 2 * 24, box.width)
+    }
+
+    /** T5.13: a submenu is made with a name, has a page of its own, and takes what is dropped on it. */
+    @Test
+    fun aSubmenuTakesItems() = withOptions(411, 891) { _, _ ->
+        openMenuPage()
+        select(R.string.site_menu_add)
+        select(R.string.site_menu_submenu)
+        val field = awaitUntilFound("the field") { it is EditText } as EditText
+        val box = generateSequence(field.parent) { it.parent }.filterIsInstance<TextInputLayout>().first()
+        assertEquals("the field is no pill", listOf(28f, 28f), listOf(box.boxCornerRadiusTopStart, box.boxCornerRadiusBottomEnd))
+        assertFalse("a submenu needs no name", awaitText(R.string.site_action_okay).isEnabled)
+        instrumentation.runOnMainSync { field.setText("Tools") }
+        select(R.string.site_action_okay)
+        awaitText(R.string.site_menu_submenu_empty)
+        awaitIds(MenuPress.LINK, "copy-link", "open-link", "separator", "hide-element", "submenu", "settings")
+        device.pressBack()
+        awaitText(R.string.site_menu_press_empty)
+        awaitStill()
+
+        // Half a row down it is over the middle of the submenu under it.
+        val handle = named(R.string.site_menu_move_named, R.string.site_menu_hide_element)
+        dragItem(R.string.site_menu_hide_element, top(handle) + handle.height / 2 + 32)
+        awaitIds(MenuPress.LINK, "copy-link", "open-link", "separator", "submenu", "settings")
+        assertEquals(listOf(MenuEntry("hide-element")), app.menu[MenuPress.LINK].entries[3].items)
+        click(named(R.string.site_menu_remove_named, "Tools"))
+        awaitIds(MenuPress.LINK, "copy-link", "open-link", "separator", "hide-element", "settings")
+    }
+
+    /** T5.13: what counts for all menus is on a page of its own. */
+    @Test
+    fun theMenusLooksAreSetOnTheirPage() = withOptions(411, 891) { _, _ ->
+        openMenuPage()
+        click(awaitUntilFound("the settings button") { it.contentDescription?.toString() == string(R.string.site_menu_page_settings) })
+        select(R.string.site_menu_icons)
+        awaitUntil("the icons to go", 5_000) { !app.menu.icons }
+        select(R.string.site_menu_widget_colors)
+        val menu = By.text(string(R.string.site_menu_widget_colors_tonal))
+        requireNotNull(device.wait(Until.findObject(menu), 5_000)) { "no colors to pick" }.click()
+        awaitUntil("the other colors", 5_000) { app.menu.widgets == WidgetColors.TONAL }
+        device.wait(Until.gone(menu), 5_000)
+        device.pressBack()
+        awaitText(R.string.site_menu_press_empty)
+        device.pressBack()
+        awaitText(R.string.site_app_options)
+        assertEquals("Back closed the sheet", 0, closed)
+    }
+
+    private fun awaitUntilFound(what: String, matches: (View) -> Boolean): View {
+        awaitUntil(what, 10_000) { find(matches) != null }
+        return requireNotNull(find(matches))
+    }
+
+    /** T5.13: in a popup, where the page scrolls, a drag to its end scrolls it. */
+    @Test
+    fun aDragScrollsThePopup() = withOptions(1280, 500) { _, _ ->
+        openMenuPage()
+        assertTrue("there is room for all", canScroll())
+        val handle = named(R.string.site_menu_move_named, R.string.site_menu_copy_link)
+        val x = start(handle) + handle.width / 2
+        val end = bottom(scroll()) - 4
+        // Held at the end for a while, as the page scrolls under it.
+        device.swipe(arrayOf(Point(x, top(handle) + handle.height / 2), Point(x, end), Point(x, end - 1), Point(x, end), Point(x, end - 1)), 60)
+        awaitStill()
+        assertTrue("the page didn't scroll", scroll().scrollY > 0)
+        assertEquals("copy-link", ids(MenuPress.LINK).last())
+    }
+
+    /** T3.1: App options opened before the device turns dark are dark then. */
+    @Test
+    fun theDevicesThemeAppliesWhileTheyAreOpen() = withDeviceTheme(dark = false) {
         withOptions(881, 1015) { scenario, panel ->
-            fun isDark() = ColorUtils.calculateLuminance(requireNotNull((card()?.background as MaterialShapeDrawable).fillColor).defaultColor) < 0.5
+            fun isDark() = ColorUtils.calculateLuminance(fill(container())) < 0.5
             awaitDeviceTheme(scenario, dark = false)
             assertFalse("dark in a light theme", isDark())
             setDeviceTheme(dark = true)
             awaitDeviceTheme(scenario, dark = true)
-            // The app tells its own App options of the change; this one is the test's.
             scenario.onActivity { panel.onConfigurationChanged() }
             awaitUntil("App options to turn dark", 10_000) { isDark() }
         }
     }
 
-    /** T3.5: the room a message takes at the end of a popup's page goes little by little, so a page scrolled there slides. */
     @Test
-    fun aPagesEndSlidesDownAsItsMessageGoes() = withOptions(881, 1015) { scenario, panel ->
-        fun room() = (find { it is NestedScrollView && it.isShown } as NestedScrollView).getChildAt(0).paddingBottom
-        assertEquals("the page's end with nothing over it", 24, room())
-        withAnimatorScale(10) {
-            scenario.onActivity { panel.tell(AppMessage("It failed", MessageTone.ERROR)) }
-            // The fade, the card and the space under it.
-            awaitUntil("room for the message", 10_000) { room() == 56 + 56 + 16 }
-            click(requireNotNull(find { it is MaterialButton && it.isShown && it.text.toString() == string(R.string.action_dismiss) }) { "no Dismiss" })
-            awaitUntil("the room to be on its way out", 3_000) { room() in 30..120 }
-            awaitUntil("the page's end to be back", 10_000) { room() == 24 }
+    fun hiddenElementsOpenInTheirPlaceAndGoBackToThem() = withProfile(WebApp.profile.copy(hiddenElements = listOf(HiddenElement("#banner", "Banner")))) {
+        withOptions(881, 891) { _, _ ->
+            click(row(R.string.site_hidden_elements))
+            awaitUntil("the hidden element", 10_000) { find { it is TextView && it.text.toString() == "Banner" } != null }
+            assertNull("App options still show", textView(R.string.site_app_options))
+            awaitText(R.string.site_hidden_elements)
+            assertEquals("App options say they closed", 0, closed)
+            assertNull("Done beside the back arrow", textView(R.string.site_action_done))
+            device.pressBack()
+            awaitText(R.string.site_app_options)
+            assertEquals("Back closed them", 0, closed)
+            click(awaitText(R.string.site_action_done))
+            awaitUntil("Done to close them", 10_000) { closed == 1 }
         }
     }
 
     @Test
-    fun resizingKeepsTheCategoryOnScreen() = withOptions(1280, 1000) { scenario, panel ->
-        click(awaitRow("Second"))
-        awaitRow("Other, Says something else")
-        resize(scenario, 881, 1000)
-        // The app tells its own App options of a new size; this one is the test's.
-        scenario.onActivity { panel.onConfigurationChanged() }
-        awaitUntil("the categories to make way", 10_000) { row("Second") == null }
-        awaitRow("Other, Says something else")
-        assertPopup(720, 480)
-        resize(scenario, 1280, 1000)
-        scenario.onActivity { panel.onConfigurationChanged() }
-        assertTrue("the category wasn't kept", awaitRow("Second").isSelected)
-        assertPopup(1040, 720)
+    fun allSettingsClosesThemAndOpensShrimpl() = withOptions(411, 891) { _, _ ->
+        click(row(R.string.site_option_all_settings))
+        awaitUntil("them to close", 10_000) { closed == 1 }
+        assertEquals("how often Shrimpl opened", 1, app.opened)
+    }
+
+    @Test
+    fun withoutShrimplAllSettingsIsOffAndSaysWhy() {
+        app.shrimplInstalled = false
+        withOptions(411, 891) { scenario, panel ->
+            assertNotNull("nothing says why", textView(R.string.site_option_all_settings_needs))
+            assertFalse("it can be selected", row(R.string.site_option_all_settings, ", ${string(R.string.site_option_all_settings_needs)}").isEnabled)
+            app.shrimplInstalled = true
+            scenario.onActivity { panel.refresh() }
+            assertTrue("it is still off with Shrimpl back", row(R.string.site_option_all_settings).isEnabled)
+            assertNull("it still says why", textView(R.string.site_option_all_settings_needs))
+        }
+    }
+
+    private companion object {
+        /** From the top of a sheet to the middle of its handle, at 160 dpi. */
+        const val HANDLE_MIDDLE = 24
     }
 }

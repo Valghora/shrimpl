@@ -11,6 +11,7 @@ import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import com.valghora.shrimpl.runtime.SiteActivity
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
@@ -30,7 +31,7 @@ class PageDriver(private val scenario: ActivityScenario<MainActivity>) {
         // every test's page: deal with it as the user would, so it goes and never shows again here.
         // OptionsHintTest clears this to see it. Through reflection, as production code has no test hook.
         scenario.onActivity { activity ->
-            MainActivity::class.java.getDeclaredMethod("optionsHintSeen").apply { isAccessible = true }.invoke(activity)
+            SiteActivity::class.java.getDeclaredMethod("optionsHintSeen").apply { isAccessible = true }.invoke(activity)
         }
     }
 

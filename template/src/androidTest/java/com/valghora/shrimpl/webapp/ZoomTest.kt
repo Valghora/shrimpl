@@ -9,6 +9,8 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.valghora.shrimpl.core.UaMode
+import com.valghora.shrimpl.runtime.R
+import com.valghora.shrimpl.runtime.SessionPrefs
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import org.junit.Assert.assertTrue
@@ -28,9 +30,8 @@ class ZoomTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val context = instrumentation.targetContext
 
-    /** Every test starts at 100 %: the zoom is kept across launches, and a failed test may leave one. */
     /**
-     * Each test starts at 100 % and with the profile's own layout: a Site layout choice another test left
+     * Each test starts at 100 %, as the zoom is kept across launches, and with the profile's own layout: a Site layout choice another test left
      * (AppOptionsTest) would otherwise override it, and the overview test would get the window-width layout.
      */
     @Before
@@ -57,21 +58,16 @@ class ZoomTest {
         }
     }
 
-    private fun openPage(scenario: ActivityScenario<MainActivity>) {
-        openAppOptions(scenario)
-        openAppOptionsCategory(R.string.option_section_page)
-    }
-
     private fun webViewIn(view: android.view.View): android.webkit.WebView? = when (view) {
         is android.webkit.WebView -> view
         is android.view.ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { webViewIn(view.getChildAt(it)) }
         else -> null
     }
 
-    private fun percent(zoom: Int) = context.getString(R.string.option_zoom_percent, zoom)
+    private fun percent(zoom: Int) = context.getString(R.string.site_option_zoom_percent, zoom)
 
     private fun tapZoomIn() {
-        requireNotNull(device.wait(Until.findObject(By.desc(context.getString(R.string.shortcut_zoom_in))), 10_000)) { "no Zoom in button" }.click()
+        requireNotNull(device.wait(Until.findObject(By.desc(context.getString(R.string.site_shortcut_zoom_in))), 10_000)) { "no Zoom in button" }.click()
     }
 
     /** Waits for the page's layout width to be [expected] CSS pixels, give or take rounding. */
@@ -100,7 +96,7 @@ class ZoomTest {
                 answerPermissionPrompt("^allow$", 5_000)
                 val page = PageDriver(scenario).also { it.loadTestPage() }
                 full = page.width()
-                openPage(scenario)
+                openAppOptions(scenario)
                 assertTrue("the zoom doesn't start at 100%", awaitText(percent(100)))
                 tapZoomIn()
                 assertTrue(awaitText(percent(110)))
@@ -119,7 +115,7 @@ class ZoomTest {
                 // A pinch, like a reload, leaves the page at a scale of its own; zooming out must still shrink it.
                 scenario.onActivity { activity -> webViewIn(activity.window.decorView)?.zoomBy(1.5f) }
                 page.awaitJs("visualViewport.scale > 1.5", "the pinch to magnify the page")
-                openPage(scenario)
+                openAppOptions(scenario)
                 tapText(percent(125))
                 assertTrue("the percentage doesn't reset the zoom", awaitText(percent(100)))
                 closeAppOptions(scenario)

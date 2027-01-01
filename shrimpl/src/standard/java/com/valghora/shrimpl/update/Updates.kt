@@ -1,13 +1,12 @@
 package com.valghora.shrimpl.update
 
+import com.valghora.shrimpl.apkbuilder.InstallResult
 import android.content.Context
 import androidx.core.content.edit
 import com.valghora.shrimpl.R
 import com.valghora.shrimpl.core.update.Release
-import com.valghora.shrimpl.core.update.Releases
 import com.valghora.shrimpl.core.update.UpdateFrequency
-import com.valghora.shrimpl.install.InstallResult
-import com.valghora.shrimpl.install.Installers
+import com.valghora.shrimpl.backend.Installers
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -48,6 +47,16 @@ class Updates(
     private val _status = MutableStateFlow(load())
 
     override val status: StateFlow<UpdateStatus> = _status.asStateFlow()
+    override val notice = R.string.update_notice
+
+    init {
+        scope.launch {
+            installers.session.questions.collect { questions ->
+                val asking = questions.any { it.work == INSTALL }
+                _status.update { it.copy(asking = asking) }
+            }
+        }
+    }
 
     /** The version code the background check last notified about, so each release notifies once (R14.5). */
     var notifiedCode: Int
@@ -56,30 +65,35 @@ class Updates(
 
     /**
      * Asks GitHub for the latest release, or the newest one with pre-releases (R14.8), and records what it found
-     * (R14.1); returns it.
+     * (R14.1); returns it. One that is stopped, as Android does with a background check once the connection is lost, records
+     * nothing, and the next can start.
      */
     suspend fun check(): UpdateResult {
         if (_status.value.refused) return UpdateResult.UpToDate
         // The background check and the UI can both call this: only the one that claims CHECKING looks up.
         val before = _status.getAndUpdate { if (it.work == null) it.copy(work = UpdateWork.CHECKING) else it }
         if (before.work != null) return before.result ?: UpdateResult.UpToDate
-        val result = withContext(Dispatchers.IO) {
-            var counted = preReleases()
-            var found = lookUp(counted)
-            // The setting changed meanwhile, so the answer is to the wrong question.
-            while (counted != preReleases()) {
-                counted = !counted
-                found = lookUp(counted)
+        var recorded = false
+        try {
+            val result = withContext(Dispatchers.IO) {
+                var counted = preReleases()
+                var found = lookUp(counted)
+                // The setting changed meanwhile, so the answer is to the wrong question.
+                while (counted != preReleases()) {
+                    counted = !counted
+                    found = lookUp(counted)
+                }
+                found
             }
-            found
+            // Refused while this looked: what it found is never offered.
+            if (_status.value.refused) return UpdateResult.UpToDate
+            record(result, System.currentTimeMillis())
+            recorded = true
+            return result
+        } finally {
+            // Recording a result ends the work as well, and by now another check may have begun.
+            if (!recorded) _status.update { it.copy(work = null) }
         }
-        // Refused while this looked: what it found is never offered.
-        if (_status.value.refused) {
-            _status.update { it.copy(work = null) }
-            return UpdateResult.UpToDate
-        }
-        record(result, System.currentTimeMillis())
-        return result
     }
 
     override fun checkNow() = request(UpdateRequest.Check)
@@ -146,8 +160,11 @@ class Updates(
     /**
      * Downloads [release], checks it against its published SHA-256, and installs it with the chosen
      * method (R14.6). Shrimpl is replaced when the install succeeds; a failure is kept in [UpdateStatus.installError].
+     * While Android asks about it, its question comes back instead: another one of Shrimpl's can have closed it, or
+     * the user, which Android tells nobody (R6.5).
      */
     private fun update(release: Release) {
+        installers.session.questions.value.firstOrNull { it.work == INSTALL }?.let { return installers.session.show(it) }
         val before = _status.getAndUpdate { if (it.work == null) it.copy(work = UpdateWork.DOWNLOADING, installError = null) else it }
         if (before.work != null) return
         UpdateNotification.withdraw(appContext)
@@ -176,7 +193,7 @@ class Updates(
     // This scope has no exception handler, so an installer's exception would end the process: it
     // becomes the failure shown under the release instead (R14.6).
     private suspend fun installSafely(apk: java.io.File): InstallResult = try {
-        installers.preferred().install(apk)
+        installers.preferred().install(apk, INSTALL)
     } catch (e: kotlin.coroutines.cancellation.CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -289,6 +306,9 @@ class Updates(
     }
 
     companion object {
+        /** What Android's question about an update is known by, among those of the builds (R6.5). */
+        internal const val INSTALL = "shrimpl-update"
+
         /** GitHub's API asks clients to name themselves; a generic name, as no user detail is sent. */
         private const val USER_AGENT = "Shrimpl"
         private const val TIMEOUT_MS = 15_000

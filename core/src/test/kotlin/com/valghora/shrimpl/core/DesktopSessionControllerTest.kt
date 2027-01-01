@@ -1,9 +1,9 @@
 package com.valghora.shrimpl.core
 
 import com.valghora.shrimpl.core.adblock.HiddenElement
-import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.profile.MenuEntry
+import com.valghora.shrimpl.core.profile.MenuLayout
 import com.valghora.shrimpl.core.records.LiveChanges
-import com.valghora.shrimpl.core.records.RebuildChanges
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -146,7 +146,7 @@ class DesktopSessionControllerTest {
     fun theZoomLevelsAreADesktopBrowsers() {
         val c = controller(FakeZoomStore(50))
         val levels = mutableListOf(c.zoom)
-        while (c.canZoomIn) levels += c.zoomIn()
+        while (c.zoom < 300) levels += c.zoomIn()
         assertEquals(listOf(50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300), levels)
     }
 
@@ -172,11 +172,8 @@ class DesktopSessionControllerTest {
     @Test
     fun zoomStopsAtTheLimits() {
         val high = controller(FakeZoomStore(300))
-        assertFalse(high.canZoomIn)
-        assertTrue(high.canZoomOut)
         assertEquals(300, high.zoomIn())
         val low = controller(FakeZoomStore(50))
-        assertFalse(low.canZoomOut)
         assertEquals(50, low.zoomOut())
     }
 
@@ -278,28 +275,25 @@ class DesktopSessionControllerTest {
 
     // ----- Context menu -----
 
+    /** T5.5: a menu has what the press and the page have something for. */
     @Test
-    fun mapsHitTypesToMenuActions() {
+    fun eachPressHasItsMenu() {
         val c = controller()
-        val options = MenuAction.APP_OPTIONS
-        val hide = MenuAction.HIDE_ELEMENT
-        assertEquals(listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, hide, options), c.contextMenuActions(HitType.ANCHOR))
-        assertEquals(
-            listOf(MenuAction.COPY_LINK, MenuAction.OPEN_LINK, MenuAction.SAVE_IMAGE, hide, options),
-            c.contextMenuActions(HitType.IMAGE_ANCHOR),
-        )
-        assertEquals(listOf(MenuAction.SAVE_IMAGE, hide, options), c.contextMenuActions(HitType.IMAGE))
-        assertTrue("no menu, so the page has the press", c.contextMenuActions(HitType.OTHER).isEmpty())
-        assertEquals(listOf(hide, options), c.plainMenuActions())
+        fun ids(hit: HitType, menu: MenuLayout = MenuLayout(), page: DesktopSessionController.PageNow = DesktopSessionController.PageNow(back = false, forward = false, link = true)) =
+            c.contextMenu(hit, menu, page).map { it.id }
+        assertEquals(listOf("copy-link", "open-link", "separator", "hide-element", "settings"), ids(HitType.ANCHOR))
+        assertEquals(listOf("save-image", "copy-link", "open-link", "separator", "hide-element", "settings"), ids(HitType.IMAGE_ANCHOR))
+        assertEquals(listOf("save-image", "separator", "hide-element", "settings"), ids(HitType.IMAGE))
+        assertEquals(listOf("navigation", "share-page", "hide-element", "settings"), ids(HitType.OTHER))
+        val arranged = MenuLayout(empty = listOf("back", "forward", "copy-page-link", "settings").map(::MenuEntry))
+        assertEquals(listOf("copy-page-link", "settings"), ids(HitType.OTHER, arranged))
+        assertEquals(listOf("back", "forward", "settings"), ids(HitType.OTHER, arranged, DesktopSessionController.PageNow(back = true, forward = true, link = false)))
     }
 
-    // ----- App options (T5.8) -----
+    // ----- The app's settings (T5.8) -----
 
     @Test
-    fun appOptionsOfferEverySettingAndSiteLayoutOnlyWithTheToggle() {
-        val c = controller()
-        assertEquals(AppOption.entries, c.appOptions(uaToggle = true))
-        assertEquals(AppOption.entries - AppOption.SITE_LAYOUT, c.appOptions(uaToggle = false))
+    fun theSettingsOfACategorySitTogether() {
         assertEquals("the settings of a category sit together", AppOption.entries.sortedBy { it.group }, AppOption.entries)
     }
 
@@ -316,18 +310,14 @@ class DesktopSessionControllerTest {
     fun aNewBuildForgetsTheLiveChoicesAndTheChangesItHas() {
         val ua = FakeUaStore(userChoice = UaMode.DESKTOP)
         val live = LiveChanges(adBlocking = AdBlocking.ADS, hiddenElements = listOf(HiddenElement("#ad", "Ad")))
-        val built = Profile(name = "New", appId = "a", startUrl = "https://example.com/", internalDomains = listOf("example.com"), iconBackground = "#123456")
-        val waiting = RebuildChanges(name = "New", allowCamera = !built.allowCamera)
-        val options = UnsavedOptions(optionsBuild = 3, liveChoices = live, waiting = waiting)
+        val options = UnsavedOptions(optionsBuild = 3, liveChoices = live)
         val c = DesktopSessionController(FakeZoomStore(), ua, fixture, optionStore = options)
-        c.startBuild(3, built)
+        c.startBuild(3)
         assertEquals(UaMode.DESKTOP, ua.userChoice)
         assertEquals(live, options.liveChoices)
-        assertEquals("the same build started again keeps what waits", waiting, options.waiting)
-        c.startBuild(4, built)
+        c.startBuild(4)
         assertNull(ua.userChoice)
         assertEquals(LiveChanges(), options.liveChoices)
-        assertEquals("the name is in the new build; the camera still waits", setOf(AppOption.CAMERA), options.waiting.options)
         assertEquals(4L, options.optionsBuild)
     }
 
@@ -384,43 +374,26 @@ class DesktopSessionControllerTest {
 
     // ----- User agent -----
 
+    /** T6.12: the user's choice, then a learned desktop preference, then the profile's mode, then the device. */
     @Test
-    fun userChoiceHasTopPriority() {
-        val c = controller()
-        assertEquals(UaMode.DESKTOP, c.resolveUaMode(UaMode.MOBILE, false, UaMode.DESKTOP, false))
-        assertEquals(UaMode.MOBILE, c.resolveUaMode(UaMode.DESKTOP, true, UaMode.MOBILE, true))
-        assertEquals(UaReason.USER, c.resolveUa(UaMode.AUTO, true, UaMode.MOBILE, true, "").reason)
-    }
-
-    @Test
-    fun autoUserChoiceIsTreatedAsUnset() {
-        val c = controller()
-        assertEquals(UaMode.DESKTOP, c.resolveUaMode(UaMode.MOBILE, false, UaMode.AUTO, true))
-        assertEquals(UaMode.MOBILE, c.resolveUaMode(UaMode.MOBILE, true, UaMode.AUTO, false))
-        assertEquals(UaMode.MOBILE, c.resolveUaMode(UaMode.AUTO, false, null, false))
-    }
-
-    @Test
-    fun learnedDesktopBeatsConfig() {
-        val c = controller()
-        assertEquals(UaMode.DESKTOP, c.resolveUaMode(UaMode.MOBILE, false, null, true))
-        assertEquals(UaReason.LEARNED, c.resolveUa(UaMode.MOBILE, false, null, true, "").reason)
-        assertEquals(UaMode.MOBILE, c.resolveUaMode(UaMode.MOBILE, true, null, false))
-    }
-
-    @Test
-    fun configModeAppliesWhenNothingStored() {
-        val c = controller()
-        assertEquals(UaMode.DESKTOP, c.resolveUaMode(UaMode.DESKTOP, false, null, false))
-        assertEquals(UaMode.MOBILE, c.resolveUaMode(UaMode.MOBILE, true, null, false))
-        assertEquals(UaReason.CONFIG, c.resolveUa(UaMode.DESKTOP, false, null, false, "").reason)
-    }
-
-    @Test
-    fun autoResolvesByDeviceClass() {
-        val c = controller()
-        assertEquals(UaResolution(UaMode.DESKTOP, UaReason.AUTO_LARGE), c.resolveUa(UaMode.AUTO, true, null, false, ""))
-        assertEquals(UaResolution(UaMode.MOBILE, UaReason.AUTO_COMPACT), c.resolveUa(UaMode.AUTO, false, null, false, ""))
+    fun theUserAgentModeComesFromTheFirstThatSays() {
+        val (auto, desktop, mobile) = listOf(UaMode.AUTO, UaMode.DESKTOP, UaMode.MOBILE)
+        fun check(expected: UaMode, reason: UaReason, config: UaMode, large: Boolean, user: UaMode?, learned: Boolean) = assertEquals(
+            "config $config, large $large, user $user, learned $learned",
+            UaResolution(expected, reason),
+            controller().resolveUa(config, large, user, learned, override = ""),
+        )
+        check(desktop, UaReason.USER, mobile, large = false, user = desktop, learned = false)
+        check(mobile, UaReason.USER, desktop, large = true, user = mobile, learned = true)
+        check(mobile, UaReason.USER, auto, large = true, user = mobile, learned = true)
+        // A choice of Auto is no choice.
+        check(desktop, UaReason.LEARNED, mobile, large = false, user = auto, learned = true)
+        check(mobile, UaReason.CONFIG, mobile, large = true, user = auto, learned = false)
+        check(desktop, UaReason.LEARNED, mobile, large = false, user = null, learned = true)
+        check(desktop, UaReason.CONFIG, desktop, large = false, user = null, learned = false)
+        check(mobile, UaReason.CONFIG, mobile, large = true, user = null, learned = false)
+        check(desktop, UaReason.AUTO_LARGE, auto, large = true, user = null, learned = false)
+        check(mobile, UaReason.AUTO_COMPACT, auto, large = false, user = null, learned = false)
     }
 
     @Test
@@ -442,7 +415,7 @@ class DesktopSessionControllerTest {
     @Test
     fun buildsDesktopUserAgentFromChromeVersion() {
         assertEquals(
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.7390.54 Safari/537.36",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
             controller().buildUserAgent(webViewUa, UaMode.DESKTOP, ""),
         )
     }
@@ -456,16 +429,12 @@ class DesktopSessionControllerTest {
         )
     }
 
+    /** T6.1: as Chrome on Android has it, where a tablet's lacks "Mobile". */
     @Test
-    fun mobileUserAgentDropsWebViewMarkers() {
-        val mobile = controller().buildUserAgent(webViewUa, UaMode.MOBILE, "")
-        assertEquals(
-            "Mozilla/5.0 (Linux; Android 17; Pixel 10 Build/AP4A) AppleWebKit/537.36 " +
-                "(KHTML, like Gecko) Chrome/141.0.7390.54 Mobile Safari/537.36",
-            mobile,
-        )
-        assertFalse(mobile.contains("; wv"))
-        assertFalse(mobile.contains("Version/"))
+    fun mobileUserAgentIsChromesOwn() {
+        val chrome = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0"
+        assertEquals("$chrome Mobile Safari/537.36", controller().buildUserAgent(webViewUa, UaMode.MOBILE, ""))
+        assertEquals("$chrome Safari/537.36", controller().buildUserAgent(webViewUa.replace(" Mobile", ""), UaMode.MOBILE, ""))
     }
 
     @Test
@@ -498,13 +467,6 @@ class DesktopSessionControllerTest {
         assertFalse(c.isStoreRedirect("https://exa mple.com/"))
         assertFalse(c.isStoreRedirect("mailto:a@b.c"))
         assertFalse(c.isStoreRedirect("not a url"))
-    }
-
-    @Test
-    fun togglesBetweenDesktopAndMobile() {
-        val c = controller()
-        assertEquals(UaMode.MOBILE, c.toggleTarget(UaMode.DESKTOP))
-        assertEquals(UaMode.DESKTOP, c.toggleTarget(UaMode.MOBILE))
     }
 
     // ----- Shortcut validation -----
@@ -544,13 +506,5 @@ class DesktopSessionControllerTest {
         )
         val errors = controller(config = config).validateShortcuts()
         assertEquals(listOf("APP_SHORTCUTS 'Window clash' collides with built-in NEW_WINDOW"), errors)
-    }
-
-    @Test
-    fun exposesUaStore() {
-        val store = FakeUaStore(userChoice = UaMode.DESKTOP, learnedDesktop = true)
-        val c = DesktopSessionController(FakeZoomStore(), store, fixture)
-        assertEquals(UaMode.DESKTOP, c.uaStore.userChoice)
-        assertTrue(c.uaStore.learnedDesktop)
     }
 }

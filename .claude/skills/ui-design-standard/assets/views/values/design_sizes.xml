@@ -33,6 +33,7 @@
 
     <!-- Sheets, popups, dialogs and messages -->
     <dimen name="design_sheet_top_gap">56dp</dimen>
+    <dimen name="design_sheet_top_gap_small">24dp</dimen>
     <dimen name="design_sheet_max">640dp</dimen>
     <dimen name="design_popup_width">720dp</dimen>
     <dimen name="design_small_popup_width">480dp</dimen>
@@ -49,7 +50,11 @@
     <dimen name="design_main_button_start">16dp</dimen>
     <dimen name="design_main_button_end">20dp</dimen>
     <dimen name="design_main_button_shadow">3dp</dimen>
-    <dimen name="design_button_fade">56dp</dimen>
+    <dimen name="design_main_button_fade">56dp</dimen>
+    <dimen name="design_action_button">40dp</dimen>
+    <dimen name="design_action_button_end">24dp</dimen>
+    <dimen name="design_button_fade">40dp</dimen>
+    <dimen name="design_action_room">104dp</dimen>
     <dimen name="design_floats_from">320dp</dimen>
     <dimen name="design_button_margin">16dp</dimen>
     <dimen name="design_button_gap">8dp</dimen>

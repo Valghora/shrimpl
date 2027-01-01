@@ -13,7 +13,7 @@ fun AppContainer.shrimplBackup() = ShrimplBackup(
     theme = settings.theme.value.name,
     badgeTheme = settings.badgeTheme.value.name,
     appIcon = launcherIcons.current.value.name,
-    installMethod = settings.installMethod.value.name.takeIf { installers.methods.size > 1 },
+    installMethod = settings.installMethod.value.name.takeIf { installMethods.methods.size > 1 },
     clickAction = settings.clickAction.value.name,
     resolveOnTap = settings.resolveOnTap.value,
     hapticFeedback = settings.hapticFeedback.value,
@@ -31,7 +31,7 @@ fun AppContainer.restoreShrimpl(backup: ShrimplBackup): Boolean {
     named<ThemeSetting>(backup.theme)?.let(settings::setTheme)
     named<BadgeTheme>(backup.badgeTheme)?.let(settings::setBadgeTheme)
     named<AppIcon>(backup.appIcon)?.let(launcherIcons::set)
-    named<InstallMethod>(backup.installMethod)?.takeIf { it in installers.methods }?.let(settings::setInstallMethod)
+    named<InstallMethod>(backup.installMethod)?.takeIf { it in installMethods.methods }?.let(settings::setInstallMethod)
     named<ClickAction>(backup.clickAction)?.let(settings::setClickAction)
     backup.resolveOnTap?.let(settings::setResolveOnTap)
     backup.hapticFeedback?.let(settings::setHapticFeedback)

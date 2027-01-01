@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** A profile can't be read: not JSON, an unknown field, or values that fail validation ([errors]). */
+/** A profile can't be read: not JSON, or values that fail validation ([errors]). */
 class ProfileException(message: String, val errors: List<FieldError> = emptyList()) : Exception(message)
 
 /** Reads and writes profiles as JSON (docs/SHRIMPL_SPEC.md R7.1, R11.1). */
@@ -15,12 +15,26 @@ object ProfileCodec {
         encodeDefaults = true
         explicitNulls = false
         prettyPrint = true
-        // Unknown keys are errors: a typo must not silently fall back to a default.
-        ignoreUnknownKeys = false
+        ignoreUnknownKeys = true
+        coerceInputValues = true
     }
 
-    /** Parses and validates; throws [ProfileException] describing every problem. */
-    fun decode(text: String): Profile {
+    /** For what a person wrote: a typo must not silently fall back to a default. */
+    private val strict = Json(json) {
+        ignoreUnknownKeys = false
+        coerceInputValues = false
+    }
+
+    /**
+     * Parses and validates; throws [ProfileException] describing every problem. Another version of Shrimpl can have written it, so a
+     * setting this one doesn't know is left out, and a choice it doesn't know becomes the default.
+     */
+    fun decode(text: String): Profile = decode(json, text)
+
+    /** [decode], for which an unknown setting or choice is a problem too. */
+    fun decodeStrict(text: String): Profile = decode(strict, text)
+
+    private fun decode(json: Json, text: String): Profile {
         val profile = try {
             json.decodeFromJsonElement(Profile.serializer(), upgrade(json.parseToJsonElement(text)))
         } catch (e: SerializationException) {

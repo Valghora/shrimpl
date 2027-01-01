@@ -33,6 +33,7 @@ verification metadata ("Dependency verification").
 | `:shrimpl` | `SetJavaScriptEnabled` | The hidden discovery WebView must run page scripts, and `@SuppressLint` is allowed only in the template (AGENTS.md rule 3). |
 | `:shrimpl` | `ExportedContentProvider` | `AppOptionsProvider` is exported by design and checks each caller's UID and signer; `InitializationProvider` is a false positive (the merged manifest has `exported="false"`); `SheveryProvider` (standard only) is the Shevery library's. |
 | `:shrimpl` | `UnusedResources` | Play only: `ic_stat_shrimpl` is used by the standard flavor's update notifications. |
+| `:plugin-api` | `QueryPermissionsNeeded` | `PluginTester` looks for the service in its own package, which every app sees; a `<queries>` in the library would go into every plugin. |
 
 ## Toolchain findings
 
@@ -41,23 +42,33 @@ verification metadata ("Dependency verification").
   installs and checks the cmdline-tools zip's SHA-256: a new platform or build-tools changes that file,
   and with it the CI cache keys. It also installs build-tools 36.0.0, which AGP 9.5 builds with when
   no `buildToolsVersion` is set and would otherwise download during the build. API 37 platforms have minor versions (android-37.0,
-  37.1, ...); `compileSdk = 37` alone builds against 37.0, so the modules name the minor version
-  (`compileSdk { version = release(37) { minorApiLevel = 2 } }`). Compose 1.13 (BOM 2026.12.00)
+  37.1, ...); `compileSdk = 37` alone builds against 37.0, so the version catalog names the minor version too
+  (R4.5; `compileSdk { version = release(…) { minorApiLevel = … } }`). Compose 1.13 (BOM 2026.12.00)
   needs 37.1 or later: AGP's `checkDebugAarMetadata` fails on 37.0.
 - **JDK.** Only JDK 21 is installed in the cloud container; every module uses `jvmToolchain(21)`
   and Java 17 bytecode so `:core` is consumable by the Android modules.
-- **AGP 9 built-in Kotlin.** Apply only `com.android.application`, never `kotlin-android`.
+- **AGP 9 built-in Kotlin.** Apply only `com.android.application` or `com.android.library`, never `kotlin-android`.
+- **`:apk-builder` from another project (2026-12-26).** With Shrimpl as a Git submodule and `includeBuild("shrimpl")`, a
+  throwaway app built with the library and got the template APK, with no change to Shrimpl's build files: its modules still
+  find their own root project, which holds the version codes. The outer project reads `gradle/libs.versions.toml` as its
+  catalog and names the library in a `dependencySubstitution`. It also has to name the catalog's Kotlin plugin
+  (`apply false`), or AGP brings an older Kotlin that can't read the library.
+- **Memory.** Two Gradle builds at once ran the 15 GB cloud container out of memory, and one ended with "Gradle build
+  daemon disappeared unexpectedly". Run one at a time, and `./gradlew --stop` before building another project.
 - **Maven Central rate limits.** Parallel downloads through the session proxy got HTTP 429;
   `settings.gradle.kts` lists Google's Central mirror first.
 - **Configuration cache.** Gradle can't serialize a `doFirst` that reads a build-script value; copy
   it into a local `val` first.
-- **`.gitignore` and `build/`.** `core/.../build/` is a source package; `!**/src/**/build/` keeps it
+- **`.gitignore` and `build/`.** `core-apk/.../build/` and `shrimpl/.../build/` are source packages; `!**/src/**/build/` keeps it
   tracked.
 - **KDoc gotcha.** `https://*.d` inside `/** */` opens a nested comment in Kotlin.
 - **Git remote.** The cloud session's git remote uses the repository's former URL; GitHub redirects
   it to `Valghora/shrimpl` ("This repository moved" on every push is expected).
 - **Library sources.** The Maven sources jars of some AndroidX KMP libraries lack `androidMain`;
   inspect the AAR's `classes.jar` with `javap` instead.
+- **2026-12-29** Android tells no intent filters of an app that isn't installed. `getPackageArchiveInfo` and then `getResourcesForApplication`, with the
+  APK as `sourceDir` and `publicSourceDir`, open its binary manifest (`openXmlResourceParser` with each cookie, as Android's own files have one too), on a
+  device and in Robolectric. For an APK with the test's own package Robolectric answers with the test's resources instead.
 
 ## Platform findings
 
@@ -74,7 +85,7 @@ verification metadata ("Dependency verification").
   X.509 v3 certificate itself (30 years, GeneralizedTime after 2049); identical on Android.
 - **aapt2 37 badging.** The min SDK line is `minSdkVersion:'36'`; the release build's shortened paths
   show in badging too (`icon='res/E4.xml'`), so a test compares the icon with the file the resource
-  table names for `mipmap/ic_launcher`. Core's aapt2 checks run only with `ANDROID_HOME` set, and skip
+  table names for `mipmap/ic_launcher`. `:core-apk`'s aapt2 checks run only with `ANDROID_HOME` set, and skip
   without it (as in a shell the setup script didn't prepare); CI sets it.
 - **WebView features.** webkit 1.18.0 has `USER_AGENT_METADATA`, `WEB_MESSAGE_LISTENER` and
   `DOCUMENT_START_SCRIPT`. Lint's RequiresFeature doesn't follow `a && b`, or early returns; nest
@@ -83,8 +94,30 @@ verification metadata ("Dependency verification").
   hold ACCESS_LOCAL_NETWORK: a socket to another device times out, and a WebView's page fails at once with error -1 and
   the description `net::ERR_LOCAL_NETWORK_PERMISSION_MISSING`, which no constant names. The device's own addresses,
   127.0.0.1 included, need no permission, and once it is granted the next connection works without a restart.
+  Local means the subnet the device itself is on (`ConnectivityService.getEffectiveLocalPrefixes`), not every private
+  address. A Pixel at 192.168.0.180 got the same error for its router at 192.168.0.1, and connected 10 ms after the
+  permission was given. While its connections left from 172.18.11.218, probably a VPN's address, it reached the router
+  without the permission.
+- **Android's install question stays after its session (2026-12-26).** Abandoning a session leaves its question open. The next
+  one started with `FLAG_ACTIVITY_NEW_TASK` only brings that old one to the front, as the two intents differ in their extras
+  alone, and Install on it does nothing (Android 17 emulator). `FLAG_ACTIVITY_CLEAR_TASK` replaces it. Android's source has
+  the same task for every such question, whichever app asked, so that flag closes another app's open question too, without
+  an answer to it.
+- **An install session is active while Android works on it (2026-12-27, from the source of Android 16).** A committed session
+  becomes inactive when Android asks the user, and active again once the user has agreed, which is the only sign of it: the
+  app hears nothing until the install has ended. Abandoning a session in that time stops one that is still being verified,
+  so `SessionInstaller.giveUp` leaves an active one alone. Closing the question's screen after that aborts the install too,
+  so Shrimpl drops a question once its session, inactive since it was asked, is active again. A question can also come while
+  the session is active (Android 17's check of an app's developer), so an active session alone doesn't mean that it was
+  answered. A session given up and one the user turned down end with the same status, `STATUS_FAILURE_ABORTED`. Android can
+  start the process only to deliver a status, which is why the receiver keeps what nobody waits for yet. `getMySessions`
+  promises no order, so a build remembers its own session's number. Android's answers go to a receiver of the
+  manifest, with that number, so a new process of Shrimpl that registers for that number still hears how the install ends
+  (`SessionInstaller.goOn`). Robolectric never changes `SessionInfo.active` or `isCommitted`: its `setSessionActiveState`
+  only tells listeners, so tests set the fields. Its `commit` answers with a failure at once.
 - **Certificates in WebView (2026-12-26).** Without `onReceivedSslError`, WebView cancels a load whose certificate it can't
-  confirm: the page stays blank, and `onReceivedError` isn't called.
+  confirm, as many routers and NAS devices have one: the page stays blank, and `onReceivedError` isn't called. After
+  `proceed()`, the login page of a Verizon Fios router loaded.
 - **Desktop windowing.** Every app gets a caption bar; transparent caption appearance and
   caption-bar insets give the header color (T3). From API 36, `resizeableActivity` is ignored on
   displays of 600 dp and wider, and API 37 ignores orientation and aspect ratio limits on large
@@ -95,7 +128,7 @@ verification metadata ("Dependency verification").
   `REPOSITION_SELF_WINDOWS`, which only the system and apps with certain roles hold. A default width in dp counts only while
   it is less than the screen's height in dp, else the window is three quarters of the screen wide: 1280
   by 800 dp opens 1280 dp wide on a 1707 dp screen and 1440 dp on a 1920 dp one. The height is as asked.
-- **Dark Reader (T6.21).** `template/src/main/assets/darkreader/darkreader.js` is the npm package's
+- **Dark Reader (T6.21).** `webapp-runtime/src/main/assets/darkreader/darkreader.js` is the npm package's
   own `darkreader.js` 4.9.135, unchanged (tarball sha1 `2dbcb11b6eb0eae383af28a9b214eb1caa24064c`,
   as the registry lists it), with its `LICENSE`. It is plain JavaScript, so R0 holds; 362 KB, about
   70 KB compressed in the APK. Its UMD wrapper takes the `exports` and `module` the app's script
@@ -103,6 +136,12 @@ verification metadata ("Dependency verification").
   hence the app's fetch bridge. WebView reports `prefers-color-scheme` from the theme's
   `isLightTheme`, so AppCompat's local night mode sets it; to update it later, update the copy with
   its license and `shrimpl.templateVersion`.
+- **Several sites in one process (2026-12-27).** androidx.webkit 1.18.0 gives each `Profile` its own cookies, storage,
+  service workers and location answers, but no pause of its own for the timers: `WebView.pauseTimers` stops those of every
+  page in the process. `WebView.onPause` is each WebView's own, and slows down its timers without stopping them. A WebView
+  can take a profile only before it is used for anything else, so also before its settings are set.
+- **Resource names in a library.** `resourcePrefix = "site_"` has Lint check them (ResourceName): it also takes styles that
+  start with the prefix in capitals and without the underscore, such as `SiteTheme`.
 - **`prefers-color-scheme` after a theme change (2026-12-17).** WebView 149 reads its context's
   `isLightTheme` again on a configuration change, not on a reload: changing the theme and reloading
   left the page on the old scheme until the app restarted (DarkModeTest found it). `DarkTheme.apply`
@@ -111,7 +150,12 @@ verification metadata ("Dependency verification").
   the styles its theme resolved as it opened, so what it shows later is still light on a dark device
   (OptionsHintTest found it). `Theme.rebase()` isn't enough: `DynamicColors` applied the light overlay by its
   own ID, which a rebase applies again. The app applies its theme and then the dynamic colors anew
-  (`MainActivity.renewTheme`).
+  (`SiteActivity.renewTheme`).
+- **Two fingers on a trackpad aren't a drag (2026-12-31).** Compose hands them on as `PanStart`, `PanMove` and `PanEnd`, which its scrolling follows and
+  its `draggable` doesn't, nor what is built on that, such as Material's `SwipeToDismissBox`. `panOffset` is how far the content goes. `SwipeAway` follows them itself.
+- **A theme over the dynamic colors (2026-12-31).** A `ContextThemeWrapper` with a whole Material theme over an activity
+  covers the wallpaper's colors with Material's own purple: the context menu, opened from the WebView's context, had them.
+  A context that changes one thing gets an overlay with only that (`DarkTheme.siteContext`, `WebPageThemeTest`).
 - **Package visibility.** `<queries>` (launcher apps, icon packs, Shevery) instead of
   `QUERY_ALL_PACKAGES` (R6.1): narrower, and enough, since every web app has a launcher entry.
 - **Network state.** `ACCESS_NETWORK_STATE` (a normal permission) lets discovery tell "No internet
@@ -151,6 +195,9 @@ verification metadata ("Dependency verification").
   test and tapped dialogs in later ones, until a vanishing dialog crashed it inside an unrelated test
   (`WindowSnappingTest`, 2026-11-14). The confirmer stops on a flag, `stop()` waits for it, and
   tests stop every confirmer in `@After`.
+- **A deleted preferences file comes back.** `SharedPreferences.apply()` writes its file up to 100 ms later, also when
+  `deleteSharedPreferences` has deleted the file in between. `SessionPrefsTest` left "learned desktop mode" to the tests
+  after it that way, and `ZoomTest` failed on it (2026-12-28). Tests clear the file with `commit` instead (`forgetSession`).
 - **The full-screen confirmation.** The first time an app hides the system bars, Android shows its
   own "Viewing full screen" confirmation, and that window takes focus, so a Back key goes to it, not
   the app (`FullScreenVideoTest` in a full run, 2026-11-10: `mCurrentFocus` was
@@ -170,6 +217,71 @@ verification metadata ("Dependency verification").
 - **WebView drops a scale set too early.** `setInitialScale` while the page is still laying out the scale
   before it does nothing, so a web app applies one zoom at a time (docs/TEMPLATE_SPEC.md T5.7; found on
   the emulator, 2026-12-17).
+- **Plugins and site windows, tried with a throwaway app** on the owner's Pixel 11 Pro with Android 17, and on GitHub's
+  emulators with Android 16 (a tablet, WebView 133) and Android 17's desktop image (WebView 149) (2026-12-26). WebView
+  doesn't start on an emulator without hardware support, so pages need GitHub's. The same day also on the owner's
+  Googlebook (HP Googlebook 14, Android 17, WebView 159): what it showed is under "On a Googlebook".
+  - *Several sites in one process,* each with its own WebView profile (WebView 159). At one and the same address they
+    kept their storage, cookies and databases apart, also from a WebView in the app's main process,
+    and a popup given the profile of its site had that site's data. `deleteProfile` returned true at the process's next
+    start and the profile was off the list. The files on disk weren't looked at. Each site's service worker was fetched
+    through its own profile's client. On both emulators, four sites at one address also kept what their service workers
+    store and their HTTP caches apart, on the desktop with all four windows visible.
+  - *Crashes.* With eight real sites open, a crashed page took down its own window's page only. A crash of the process
+    closed all site windows, and the app's main process stayed up. Android brings back only a window that had been stopped
+    before, so on a desktop those on screen are gone (`ActivityRecord`): four visible windows all closed, and only the
+    main process's window was left.
+  - *Memory.* Eight real sites took about 0.8 GB more of the device's free memory than none, which includes the pages'
+    own processes, and the site process itself 170 to 340 MB. That is one run on a phone, with seven of the windows
+    covered and without ad blocking. On the desktop, four real sites in visible windows took about 340 MB (PSS): the site
+    process 116 MB, their pages' processes 37 to 64 MB each.
+  - *A frozen plugin.* Once a full screen of another app covered the caller for about a minute, the Android 16
+    emulator froze a plugin app too, even with its provider connection held. The desktop didn't within four minutes,
+    the longest tried, and the plugin's work went on there. A Googlebook didn't in almost nine (below). Android
+    17's code (`OomAdjuster`, behind the flag `perceptibleTasks`) protects an app the user has had in front for five
+    minutes after its window is hidden, and less after that. A call to a frozen plugin ends its process (`unstable
+    content provider`). Without a call it lives on, and carries on with its work when the caller is visible again.
+    Android's install question is a dialog, so the plugin keeps working behind it. On the Pixel the caller was covered
+    for 11 seconds at most and nothing froze: Android waits about 70 seconds there (`ActivityManagerConstants`,
+    `config_defaultFreezerDebounceTimeout`).
+  - *Descriptors.* A file or a pipe handed over in `ContentProvider.call()` can still be read after the call returned
+    (50 apps, 2.9 MB on the Pixel and 1.2 MB on the emulator).
+  - *A plugin that ends* gives a caller with an unstable connection a `DeadObjectException`, and the caller stays up.
+  - *No launcher icon.* An app without a launcher activity gets no entry from `LauncherApps` either.
+  - *Pinned shortcuts.* Android 16's launcher puts the asking app's icon on the shortcut as a badge, the Pixel's with
+    Android 17 doesn't. Asking again for a pinned ID fires the callback at once on both. Android 16 then shows its
+    question again and still had one icon after a second yes. The Pixel added a second icon without a question.
+  - *The desktop's taskbar and title bar* (Android 17's own, on an emulator with desktop windowing). A Googlebook groups
+    an app's windows under one icon too, and a click there shows them all (Google's help, "Customize your Taskbar on your
+    Googlebook"). The taskbar shows one icon per app, not per window: `TaskbarRecentAppsController` keeps one task per
+    package, with the flag `enable_multi_instance_menu_taskbar`, on since Android 16. Four sites had one icon, the app's
+    or that of one of the sites, and which one changed. With several windows open, a click shows a picture of each, the
+    app's own included, without names or icons. A picture can be older than the window: when four sites were opened in quick
+    succession, three of the pictures were blank although the pages had long loaded. On an earlier image it brought up
+    one site only. With
+    `PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI` its menu also has New Window, which opens what the icon itself opens,
+    not the site (`NewWindowTaskbarShortcut`). The pictures come without that property too. Close in that menu ends every
+    window of the app (`CloseAppTaskbarShortcut`).
+  - *The site in the title bar.* Android's part of the bar has the app's name, or only its icon where the bar is
+    transparent, from the manifest (`WindowDecorTaskResourceLoaderImpl`), so `TaskDescription` changes neither. An app can
+    draw beside it, as web apps color it (`APPEARANCE_TRANSPARENT_CAPTION_BAR_BACKGROUND`): a site's icon and name fit
+    there in light and dark, at 1000 and 600 dp. `WindowInsets.getBoundingRects` gives Android's parts, first none and
+    then the real ones, after 1 to 7 seconds on the slow emulator. After a resize they come before the view has its new
+    width, so measure with the window's (`currentWindowMetrics`). The view's old width put the name out of sight.
+  - *A window's size.* A site window opened from the app without a size got 1000 x 700 dp, the default size in its
+    manifest, and one with launch bounds got those (600 x 800 dp).
+  - *One app, several windows.* `TaskDescription` gives each its own icon in Recents, but not its own name: the
+    launcher shows the label from the manifest, on the phone and on the desktop. Notifications with a tag per site
+    stay apart, and each opened its own site's window. Android groups them under the app's name, unless each site has a
+    notification group of its own (the Pixel).
+  - *On a Googlebook.* Four sites and the app had one taskbar icon, and a click showed a picture of each window, all with
+    the right page and none blank. Android adds no names, but the site's name drawn in the title bar could be read in
+    the pictures. The overview showed no site names. Android's parts of the title bar came within a second. All windows
+    report a bar of no height again from time to time, for less than a second, so keep the last one. A pinned shortcut can sit
+    in the taskbar. It opened its own site with others open, at the manifest's 1000 x 700 dp. A window moved to
+    another desktop could still be reached. A plugin's work never paused: 519 seconds with the window minimized, longest
+    step 1014 ms, on power. A window behind another app's was never reported as stopped, so that part says nothing
+    about pausing. `WebAppManager.isAvailable()` is false. Four real sites took 186 to 195 MB in the site process.
 - **A regular expression per line is slow at a cold start** (2026-12-29): a web app reads about 140,000 filter list lines
   before its first page may load the rest (T6.19). On the CI emulator that took about 14 s in the debug build, and 2.9 s once
   the tests nearly every line goes through read characters instead (`core/src/main/kotlin/com/valghora/shrimpl/core/adblock/LineShapes.kt`).
@@ -208,6 +320,9 @@ change to its code or resources.
 
 ## CI decisions
 
+- **The emulator has 6 GB of memory** (2026-12-28). With 3 GB, which the emulator itself raises to 4, Android 17's image was short
+  of it as soon as it had started: it killed 50 processes in a minute, in the end the test's own as that began, and the run said only
+  "Process crashed". Android 16's killed none.
 - **Lint vital is skipped** (`-x :template:lintVitalRelease`): it checks a subset of what `lintRelease`,
   which runs for both apps, finds on the same variant.
 - **One Build job, a step per stage.** Parallel jobs would shorten a run to about 6 minutes, but each pays

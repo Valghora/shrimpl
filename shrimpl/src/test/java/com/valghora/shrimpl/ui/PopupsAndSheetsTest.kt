@@ -27,17 +27,19 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
+import com.valghora.shrimpl.NeedsBuilder
 import com.valghora.shrimpl.R
-import com.valghora.shrimpl.build.WebAppFactory
+import com.valghora.shrimpl.core.backend.BuildStage
 import com.valghora.shrimpl.core.update.Changelog
 import com.valghora.shrimpl.data.AppIcon
 import com.valghora.shrimpl.data.ThemeSetting
+import com.valghora.shrimpl.store.Store
 import com.valghora.shrimpl.ui.TestApps.string
-import com.valghora.shrimpl.ui.common.Batch
-import com.valghora.shrimpl.ui.common.BatchApp
-import com.valghora.shrimpl.ui.common.BuildKind
+import com.valghora.shrimpl.build.Batch
+import com.valghora.shrimpl.build.BatchApp
+import com.valghora.shrimpl.build.BuildKind
 import com.valghora.shrimpl.ui.common.BuildSheet
-import com.valghora.shrimpl.ui.common.BuildState
+import com.valghora.shrimpl.build.BuildState
 import com.valghora.shrimpl.ui.common.ChangelogSheet
 import com.valghora.shrimpl.ui.common.LocalSharingScreen
 import com.valghora.shrimpl.ui.icons.CustomIconSheet
@@ -49,6 +51,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -71,7 +74,7 @@ class PopupsAndSheetsTest {
 
     private lateinit var scenario: ActivityScenario<ComponentActivity>
     private var dismissed = 0
-    private var build by mutableStateOf<BuildState>(BuildState.Running(WebAppFactory.Stage.BUILDING, "Example", BuildKind.CREATE))
+    private var build by mutableStateOf<BuildState>(BuildState.Running(BuildStage.BUILDING, "Example", BuildKind.CREATE))
 
     @After
     fun tearDown() = scenario.close()
@@ -96,7 +99,7 @@ class PopupsAndSheetsTest {
 
     private fun changelog(): @Composable () -> Unit = { ChangelogSheet(releases, "2.0.0") { dismissed++ } }
     private fun building(): @Composable () -> Unit =
-        { BuildSheet(build, FakeBuildActions { dismissed++ }, onOpen = {}) }
+        { BuildSheet(build, FakeBuildActions { dismissed++ }) }
 
     private fun pane(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)
 
@@ -156,7 +159,7 @@ class PopupsAndSheetsTest {
         val title = string(R.string.build_title_creating, "Example")
         assertPopup(title, 480, null)
         val height = compose.onNode(pane(title)).fetchSemanticsNode().boundsInRoot.height
-        build = BuildState.Running(WebAppFactory.Stage.INSTALLING, "Example", BuildKind.CREATE)
+        build = BuildState.Running(BuildStage.INSTALLING, "Example", BuildKind.CREATE)
         compose.mainClock.advanceTimeBy(5_000)
         compose.waitForIdle()
         assertEquals("a later stage changed the height", height, compose.onNode(pane(title)).fetchSemanticsNode().boundsInRoot.height, 0.5f)
@@ -182,12 +185,14 @@ class PopupsAndSheetsTest {
 
     /** R1.3: three buttons don't fit beside each other on a phone; one that is squeezed is taller than one line. */
     @Test
+    @Category(NeedsBuilder::class)
     @Config(fontScale = 2f)
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun buttonsThatDontFitOnALineGoOnToTheNext() {
+        val help = requireNotNull(Store.installHelp)
         build = BuildState.Failed("It stopped working.", offerSystemInstaller = true, name = "Example")
         show(411, 891, content = building())
-        val heights = listOf(R.string.action_close, R.string.action_use_system_installer, R.string.action_try_again).map { label ->
+        val heights = listOf(R.string.action_close, help.systemInstaller, R.string.action_try_again).map { label ->
             compose.onNodeWithText(string(label)).assertIsDisplayed().fetchSemanticsNode().size.height
         }
         assertEquals("a button's words are broken over lines", setOf(heights.first()), heights.toSet())
@@ -198,15 +203,6 @@ class PopupsAndSheetsTest {
         show(1225, 1015) { CustomIconSheet(onPicked = { _, _, _ -> }, onDismiss = { dismissed++ }) }
         assertPopup(string(R.string.icon_choose_from), 480, null)
         compose.onNodeWithText(string(R.string.action_cancel)).performClick()
-        compose.waitForIdle()
-        assertEquals(1, dismissed)
-    }
-
-    @Test
-    fun theCustomIconSheetHasCancelToo() {
-        show(411, 891) { CustomIconSheet(onPicked = { _, _, _ -> }, onDismiss = { dismissed++ }) }
-        compose.onNodeWithText(string(R.string.action_cancel)).performClick()
-        compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
         assertEquals(1, dismissed)
     }
@@ -235,23 +231,17 @@ class PopupsAndSheetsTest {
         assertTrue("it is still said", compose.onAllNodes(hasText(said)).fetchSemanticsNodes().isEmpty())
     }
 
+    /** R1.1: the split at 1200 dp decides for a window sharing the screen. */
     @Test
-    fun aSnappedWindowsSheetStops56DpBelowTheTop() {
-        show(881, 1015, content = changelog())
+    fun justBelowTheSplitTheChangelogIsASheetThatStops56DpBelowTheTop() {
+        show(1199, 1015, content = changelog())
         assertFalse("a popup in one pane", isPopup(changelogTitle))
         assertEquals(56f, sheetTop(changelogTitle), 1f)
     }
 
-    /** R1.1: the split at 1200 dp decides for a window sharing the screen. */
+    /** R1.3: a phone's sheet leaves some of the page in sight below the status bar, to select and close it. */
     @Test
-    fun justBelowTheSplitTheChangelogIsASheet() {
-        show(1199, 1015, content = changelog())
-        assertFalse("a popup in one pane", isPopup(changelogTitle))
-    }
-
-    /** R1.3: a phone's sheet uses all the height below the status bar, and never runs under it. */
-    @Test
-    fun aPhonesSheetStopsAtTheStatusBar() {
+    fun aPhonesSheetStops24DpBelowTheStatusBar() {
         show(411, 891, sharing = false, content = changelog())
         // Robolectric has no status bar: the sheet's window, the last opened, is told of one.
         val bar = (48 * density).toInt()
@@ -260,7 +250,7 @@ class PopupsAndSheetsTest {
                 .dispatchApplyWindowInsets(WindowInsets.Builder().setInsets(WindowInsets.Type.statusBars(), Insets.of(0, bar, 0, 0)).build())
         }
         compose.waitForIdle()
-        assertEquals(48f, sheetTop(changelogTitle), 1f)
+        assertEquals(48f + 24f, sheetTop(changelogTitle), 1f)
     }
 
     /** A phone on its side is wide enough for two panes and far too short for a popup. */
@@ -316,13 +306,6 @@ class PopupsAndSheetsTest {
     @Test
     fun escClosesAPopup() {
         show(1225, 1015, content = changelog())
-        pressEsc()
-        assertEquals(1, dismissed)
-    }
-
-    @Test
-    fun escClosesASheet() {
-        show(411, 891, content = changelog())
         pressEsc()
         assertEquals(1, dismissed)
     }

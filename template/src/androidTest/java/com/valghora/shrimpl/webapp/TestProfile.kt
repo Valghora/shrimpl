@@ -1,35 +1,44 @@
 package com.valghora.shrimpl.webapp
 
+import android.content.Context
 import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.annotation.StringRes
+import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.runtime.R
+import com.valghora.shrimpl.runtime.SessionPrefs
 import java.util.regex.Pattern
 import org.junit.Assert.assertTrue
 
 /**
  * Runs [block] with the template using [profile] instead of the neutral one it ships with, then puts the
  * neutral one back. The template reads its profile once, at application start (R7.1), into
- * [WebApp.profile], and everything else reads it from there, so swapping it before an activity starts
- * gives that activity, its bridges and its permission checks the test's profile. Production code is left
- * as it is: the swap goes through reflection on the property's backing field.
+ * [WebApp.session], and every window takes it from there, so swapping it before an activity starts
+ * gives that activity, its bridges and its permission checks the test's profile, with a filter of its own. Production
+ * code is left as it is: the swap goes through reflection on the property's backing field.
  */
 fun <T> withProfile(profile: Profile, block: () -> T): T {
-    val field = WebApp::class.java.getDeclaredField("profile").apply { isAccessible = true }
-    val shipped = field.get(null)
-    field.set(null, profile)
+    val field = WebApp::class.java.getDeclaredField("session").apply { isAccessible = true }
+    val shipped = WebApp.session
+    field.set(null, WebApp.sessionOf(shipped.appContext, profile, WebApp.builder))
     try {
         return block()
     } finally {
         field.set(null, shipped)
     }
 }
+
+/** The app's own settings of its site (T6.1), as the next window reads them. */
+fun SessionPrefs(context: Context) = SessionPrefs(context, WebApp.session.name)
 
 /** The neutral profile with every capability a page can ask for allowed (T6.5, T7). */
 fun profileAllowingEverything(): Profile = WebApp.profile.copy(
@@ -71,30 +80,27 @@ fun openAppOptions(scenario: ActivityScenario<MainActivity>) {
     val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
     instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COMMA, 0, meta))
     instrumentation.sendKeySync(KeyEvent(now, now + 50, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_COMMA, 0, meta))
-    assertTrue("Ctrl+, didn't open App options", UiDevice.getInstance(instrumentation).wait(Until.hasObject(optionRow(instrumentation.targetContext.getString(R.string.option_section_general))), 10_000) == true)
+    assertTrue("Ctrl+, didn't open App options", UiDevice.getInstance(instrumentation).wait(Until.hasObject(optionRow(instrumentation.targetContext.getString(R.string.site_option_dark_mode))), 10_000) == true)
 }
 
 /**
- * A row of App options titled [name], a category or a setting: screen readers hear the title, then, after a
- * comma, whatever else it says.
+ * A row of App options titled [name]: screen readers hear the title, then, after a comma, whatever else it says. The
+ * zoom's isn't one, as its buttons are heard on their own.
  */
 fun optionRow(name: String): BySelector = By.desc(Pattern.compile("${Pattern.quote(name)}(, .+)?", Pattern.DOTALL))
 
-/**
- * Opens the category of App options titled [title] (T5.8), whose settings show in the categories' place
- * or beside them. It waits for the screen to be still, or the tap lands where the row was a moment before,
- * and again once the page has slid in.
- */
-fun openAppOptionsCategory(@StringRes title: Int) {
+/** The row of App options titled [title], scrolled to if it is further down. */
+fun findOptionRow(@StringRes title: Int): UiObject2 {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val device = UiDevice.getInstance(instrumentation)
-    val name = instrumentation.targetContext.getString(title)
+    val row = optionRow(instrumentation.targetContext.getString(title))
     device.waitForIdle()
-    requireNotNull(device.wait(Until.findObject(optionRow(name).clickable(true)), 10_000)) { "the $name category isn't on screen" }.click()
+    val found = device.findObject(row) ?: device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(row))
     device.waitForIdle()
+    return requireNotNull(found) { "${instrumentation.targetContext.getString(title)} isn't on screen" }
 }
 
-/** Closes App options with Esc, whatever page it is on (T5.8). */
+/** Closes App options with Esc, as any page of theirs (T5.8). */
 fun closeAppOptions(scenario: ActivityScenario<MainActivity>) {
     UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressKeyCode(KeyEvent.KEYCODE_ESCAPE)
     awaitAppFocus(scenario)
@@ -105,3 +111,10 @@ private fun awaitAppFocus(scenario: ActivityScenario<MainActivity>) = awaitUntil
     scenario.onActivity { focused = it.hasWindowFocus() }
     focused
 }
+
+/**
+ * Forgets what the app keeps of its session (zoom, learned desktop mode, live settings). Not by deleting its file: a write
+ * still on its way would bring that back for the tests that follow (docs/BUILD_NOTES.md, "A deleted preferences file comes back").
+ */
+fun forgetSession() = InstrumentationRegistry.getInstrumentation().targetContext
+    .getSharedPreferences("${WebApp.profile.appId}_session", Context.MODE_PRIVATE).edit(commit = true) { clear() }

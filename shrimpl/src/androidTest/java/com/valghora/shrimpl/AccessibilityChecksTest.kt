@@ -19,11 +19,10 @@ import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.valghora.shrimpl.core.profile.Profile
+import com.valghora.shrimpl.core.records.BackendRef
 import com.valghora.shrimpl.core.records.IconOptions
 import com.valghora.shrimpl.core.records.IconRecord
-import com.valghora.shrimpl.core.records.RebuildChanges
 import com.valghora.shrimpl.core.records.WebAppRecord
-import com.valghora.shrimpl.data.AppScreen
 import com.valghora.shrimpl.data.HomeLayout
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -53,7 +52,7 @@ class AccessibilityChecksTest {
             seeded.forEach { name ->
                 val profile = Profile(name = name, appId = "a11y${name.lowercase()}", startUrl = "https://${name.lowercase()}.example/", internalDomains = listOf("${name.lowercase()}.example"), iconBackground = "#3367D6")
                 val icons = IconOptions(IconOptions.Option.WEBSITE, website = IconRecord.letter(name.first()))
-                container.store.save(WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA:BB", now = 0L), emptyMap())
+                container.store.save(WebAppRecord.create(profile, icons, templateVersion = 1, signerFingerprint = "AA:BB", now = 0L, backend = BackendRef.APK_BUILDER), emptyMap())
             }
         }
         compose.enableAccessibilityChecks()
@@ -89,6 +88,18 @@ class AccessibilityChecksTest {
         compose.onNodeWithContentDescription(context.getString(R.string.settings_title)).performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText(context.getString(R.string.settings_install)).fetchSemanticsNodes().isNotEmpty() }
         compose.onRoot().tryPerformAccessibilityChecks()
+    }
+
+    /** R17.9: the Plugins page, and the APK Builder's with the key. */
+    @Test
+    fun pluginPages() {
+        waitForApps()
+        compose.onNodeWithContentDescription(context.getString(R.string.settings_title)).performClick()
+        await(context.getString(R.string.settings_appearance))
+        compose.onNodeWithContentDescription(context.getString(R.string.plugins_title)).performClick()
+        checkWindowWith(context.getString(R.string.plugin_included))
+        compose.onNodeWithText(context.getString(R.string.plugin_included)).performClick()
+        checkWindowWith(context.getString(R.string.plugin_included_about))
     }
 
     @Test
@@ -152,13 +163,5 @@ class AccessibilityChecksTest {
         compose.onNodeWithText(context.getString(R.string.backup_title)).performClick()
         // The seeded apps aren't installed, so the page offers no "This app".
         checkWindowWith(context.getString(R.string.backup_apps))
-    }
-
-    /** R11.11. */
-    @Test
-    fun rebuildPage() {
-        waitForApps()
-        compose.activity.open(AppScreen.Rebuild("a11y${seeded.first().lowercase()}", RebuildChanges(allowCamera = true)))
-        checkWindowWith(context.getString(R.string.rebuild_title, seeded.first()))
     }
 }

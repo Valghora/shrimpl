@@ -19,8 +19,8 @@ object Changelog {
     data class Section(val heading: String, val items: List<String>)
 
     /**
-     * The sentence that ends an item web apps get only once they are updated (R14.7). The file keeps
-     * it, since the release notes are that file's text; Shrimpl shows a mark in its place.
+     * The sentence that ends an item web apps get only once they are updated (R14.7). Nobody reads
+     * it: Shrimpl shows a mark in its place, and the release notes leave it out (R12.6).
      */
     const val APP_UPDATE = "Update your apps to get this."
 

@@ -1,8 +1,8 @@
 package com.valghora.shrimpl.core.records
 
 import com.valghora.shrimpl.core.Versions
-import com.valghora.shrimpl.core.build.BuildException
-import com.valghora.shrimpl.core.build.WebAppBuilder
+import com.valghora.shrimpl.core.apk.ResourceTableException
+import com.valghora.shrimpl.core.apk.WebAppApk
 import com.valghora.shrimpl.core.profile.ProfileCodec
 import com.valghora.shrimpl.core.profile.ProfileException
 import java.util.zip.ZipFile
@@ -15,11 +15,13 @@ import kotlinx.serialization.json.Json
  * it. [recover] turns an installed APK back into a record.
  */
 object EmbeddedRecord {
-    const val ICONS = "assets/shrimpl/icons.json"
-    private const val DIRECTORY = "assets/shrimpl/"
+    const val ICONS = "${WebAppApk.DIRECTORY}icons.json"
 
     /** The largest entry [recover] reads; the APK is another app's, so its sizes aren't trusted. */
     const val MAX_ENTRY_BYTES = 4 * 1024 * 1024
+
+    /** More than a package name and a fingerprint take. */
+    private const val MAX_BUILDER_BYTES = 4096
 
     /** Marks the icon of an app recovered from its drawn layers (one built before icons.json). */
     const val DRAWN_ORIGIN = "Installed app"
@@ -33,7 +35,12 @@ object EmbeddedRecord {
     /** The APK entries for [icons]; [image] reads an option's image by its file name. */
     fun entries(icons: IconOptions, image: (String) -> ByteArray): Map<String, ByteArray> =
         mapOf(ICONS to json.encodeToString(IconOptions.serializer(), icons).toByteArray()) +
-            icons.imageFiles.associate { DIRECTORY + it to image(it) }
+            icons.imageFiles.associate { WebAppApk.DIRECTORY + it to image(it) }
+
+    /** The Shrimpl that built [apk] last; null for an app from before they named it (docs/TEMPLATE_SPEC.md T5.9), or one that names none. */
+    fun builder(apk: ZipFile): BuilderIdentity? = apk.getEntry(BuilderIdentity.ASSET)?.let { entry ->
+        apk.getInputStream(entry).use { it.readNBytes(MAX_BUILDER_BYTES) }.decodeToString().let(BuilderIdentity::decode)
+    }
 
     /** What Android says about the installed package. */
     data class Installed(
@@ -62,11 +69,11 @@ object EmbeddedRecord {
         }
 
         val profile = try {
-            ProfileCodec.decode(read(WebAppBuilder.Paths.PROFILE)?.decodeToString() ?: throw RecoveryException("no profile"))
+            ProfileCodec.decode(read(WebAppApk.Paths.PROFILE)?.decodeToString() ?: throw RecoveryException("no profile"))
         } catch (e: ProfileException) {
             throw RecoveryException("invalid profile: ${e.message}", e)
         }
-        if (WebAppBuilder.packageNameFor(profile.appId) != installed.packageName) {
+        if (WebAppApk.packageNameFor(profile.appId) != installed.packageName) {
             throw RecoveryException("the profile is for ${profile.appId}, not ${installed.packageName}")
         }
         val templateVersion = Versions.templateCodeOf(installed.versionName)
@@ -83,17 +90,17 @@ object EmbeddedRecord {
             } catch (e: IllegalArgumentException) {
                 throw RecoveryException("invalid icons.json: ${e.message}", e)
             }
-            icons to icons.imageFiles.associateWith { read(DIRECTORY + it) ?: throw RecoveryException("missing icon image $it") }
+            icons to icons.imageFiles.associateWith { read(WebAppApk.DIRECTORY + it) ?: throw RecoveryException("missing icon image $it") }
         } ?: run {
             // The layers' files, wherever the template's release build put them (R7.4); without a
             // readable resource table there's nothing to draw, so the letter icon stays.
             val files = try {
-                WebAppBuilder.iconFiles(apk)
-            } catch (_: BuildException) {
+                WebAppApk.iconFiles(apk)
+            } catch (_: ResourceTableException) {
                 emptyMap()
             }
-            val background = files[WebAppBuilder.Icons.BACKGROUND]?.firstNotNullOfOrNull(::read)
-            val foreground = files[WebAppBuilder.Icons.FOREGROUND]?.firstNotNullOfOrNull(::read)
+            val background = files[WebAppApk.Icons.BACKGROUND]?.firstNotNullOfOrNull(::read)
+            val foreground = files[WebAppApk.Icons.FOREGROUND]?.firstNotNullOfOrNull(::read)
             val drawn = if (background != null && foreground != null) drawnIcon(background, foreground) else null
             if (drawn == null) {
                 IconOptions(IconOptions.Option.WEBSITE, website = letter) to emptyMap()

@@ -115,9 +115,9 @@ jobs:
       - name: Design values
         run: >-
           .claude/skills/ui-design-standard/scripts/check_design_values.py docs/DESIGN.md
-          --code shrimpl/src/main shrimpl/src/play shrimpl/src/standard template/src/main
+          --code shrimpl/src/main shrimpl/src/play shrimpl/src/standard template/src/main webapp-runtime/src/main
 
-      # AGENTS.md rules 3, 4 and 6: no suppressions or lint baselines, a pure-JVM :core, and a
+      # AGENTS.md rules 3, 4 and 6: no suppressions or lint baselines, a pure-JVM :core and :core-apk, and a
       # template change raises both versions by one step.
       - name: Project rules
         env:
@@ -160,20 +160,36 @@ jobs:
       # Lint vital, which each release build runs, is a subset of the full release lint run below on
       # the same variant, so these steps skip it rather than lint the same code twice.
 
-      # The core tests build real web apps from the template release APK; check includes the 95 %
-      # line-coverage rule.
+      # The core tests read the template release APK and build real web apps from it; check includes the
+      # 95 % line-coverage rule.
       - name: Core
-        run: ./gradlew --console=plain :core:check :core:jacocoTestReport -x :template:lintVitalRelease
+        run: ./gradlew --console=plain :core:check :core-apk:check :core:jacocoTestReport :core-apk:jacocoTestReport -x :template:lintVitalRelease
+
+      - name: Plugin library
+        run: ./gradlew --console=plain :plugin-api:testDebugUnitTest :plugin-api:lintRelease
+
+      - name: APK Builder
+        run: >-
+          ./gradlew --console=plain :apk-builder:testDebugUnitTest :apk-builder:lintRelease
+          -x :template:lintVitalRelease
 
       - name: Template
         run: >-
-          ./gradlew --console=plain :template:testDebugUnitTest :template:lintRelease :template:assembleRelease
+          ./gradlew --console=plain :webapp-runtime:lintRelease
+          :template:testDebugUnitTest :template:lintRelease :template:assembleRelease
           -x :template:lintVitalRelease
 
-      # R12.8: both store builds, so each runs the shared tests plus what it alone must (or must not) have.
+      # R12.8: both store builds. Both run every shared test they can (docs/TESTING.md).
       - name: Shrimpl tests
         run: >-
-          ./gradlew --console=plain :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest
+          ./gradlew --console=plain :shrimpl:testStandardDebugUnitTest :shrimpl:testPlayDebugUnitTest -Pshrimpl.allPlayTests=true
+          -x :template:lintVitalRelease
+
+      # They run only in the Emulator workflow, which a merge into develop doesn't need, so a change that breaks one shows here.
+      - name: Emulator tests compile
+        run: >-
+          ./gradlew --console=plain :webapp-runtime:compileDebugAndroidTestKotlin :plugin-api:compileDebugAndroidTestKotlin
+          :template:compileDebugAndroidTestKotlin :shrimpl:compileStandardDebugAndroidTestKotlin
           -x :template:lintVitalRelease
 
       # Release lint covers all of Shrimpl's code: it has no debug-only sources (test tags switch off
@@ -213,6 +229,12 @@ jobs:
           scripts/check_page_alignment.sh template/build/outputs/apk/release/template-release-unsigned.apk \
             shrimpl/build/outputs/apk/standard/debug/shrimpl-standard-debug.apk shrimpl/build/outputs/apk/play/debug/shrimpl-play-debug.apk
 
+      # R12.8: Play's reviewers read the bundle, so it is checked as it would be uploaded, after R8.
+      - name: Play bundle
+        run: |
+          ./gradlew --console=plain :shrimpl:bundlePlayRelease -x :shrimpl:lintVitalPlayRelease
+          scripts/check_play_bundle.py
+
       # Test and lint reports, to read what failed.
       - name: Upload reports
         if: failure()
@@ -222,6 +244,14 @@ jobs:
           path: |
             core/build/reports/
             core/build/test-results/
+            core-apk/build/reports/
+            core-apk/build/test-results/
+            plugin-api/build/reports/
+            plugin-api/build/test-results/
+            apk-builder/build/reports/
+            apk-builder/build/test-results/
+            webapp-runtime/build/reports/
+            webapp-runtime/build/test-results/
             template/build/reports/
             template/build/test-results/
             shrimpl/build/reports/

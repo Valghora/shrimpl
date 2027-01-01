@@ -31,7 +31,7 @@ they different blocks (24)? Never use a value between two of these.
 | `settingVertical` | 14 | over and under the text of a setting | not recorded | Fixed |
 | `titleToSummary` | 2 | between the title and description of a setting | not recorded | Fixed |
 | `sectionIconGap` | 10 | a section's icon and its title | not recorded | Fixed |
-| `mainButtonEnd` | 20 | after the label of the main button, 16 before its icon | not recorded | Fixed |
+| `mainButtonEnd` | 20 | after the label of a list's main button, 16 before its icon | not recorded | Fixed |
 | `menuItemInset` | 6 | a menu item's highlight from the menu's sides | not recorded | Fixed |
 | `cardTextTop` | 3 | over the first and under the last line of a card with more than one line, on top of its 12 | the text clears the corner's curve | Fixed |
 | `cardIconDrop` | 1 | how far a card's icon stands below the middle of its first line, in a card with more than one | letters sit a little below the middle of their line | Fixed |
@@ -42,7 +42,8 @@ they different blocks (24)? Never use a value between two of these.
 | Name | Value | Where | Why | Label |
 |---|---|---|---|---|
 | `touchTarget` | 48 | everything that can be selected, at least, also where less of it shows | Android's accessibility minimum | Fixed |
-| `mainButton` | 56 | the main button, at least | not recorded | Fixed |
+| `mainButton` | 56 | the main button of a list, at least | not recorded | Fixed |
+| `actionButton` | 40 | an action button of a page or sheet, at least, in a touch area of 48 | Material's button. One size on pages and in sheets | Fixed |
 | `field` | 56 | a text field, and the round button beside it | Material's text field | Fixed |
 | `setting` | 72 | a setting, at least | not recorded | Fixed |
 | `row` | 72 | a row of a list, at least, 10 over and under its picture | not recorded | Fixed |
@@ -60,7 +61,8 @@ they different blocks (24)? Never use a value between two of these.
 | `titleInset` | 4 | a section title and the page's title from the column's edge | not recorded | Fixed |
 | `textToControl` | 24 | a setting's text to the widest control of its group | descriptions keep clear of values and switches | Fixed |
 | `iconToText` | 16 | an icon at the start of a row or setting to its text | not recorded | Fixed |
-| `mainButtonStart` | 16 | before the icon of the main button | not recorded | Fixed |
+| `mainButtonStart` | 16 | before the icon of a main or action button | not recorded | Fixed |
+| `actionButtonEnd` | 24 | after the label of an action button | Material's button | Fixed |
 | `fieldEdge` | 2 | the edge of a field while typing, or when wrong | not recorded | Fixed |
 | `areaOutline` | 2 | the outline of a scrolling area that has the keyboard focus | a text field's edge | Default |
 | `areaOutlineSide` | 10 | that outline from the sides of its sheet, popup, dialog or page | 4 outside cards that are 16 in | Default |
@@ -99,7 +101,7 @@ The sizes of sheets, popups, dialogs and cards are in `components.md`, those of 
 | Name | Value | Where | Why |
 |---|---|---|---|
 | `menuShadow` | 8 | menus | they stand out from a dark list. 8 itself is not recorded |
-| `mainButtonShadow` | 3 | the main button and those above it | they float over what scrolls. 3 itself is not recorded |
+| `mainButtonShadow` | 3 | the main button, those above it, and the action button of a page | they float over what scrolls. 3 itself is not recorded |
 
 ## Shape
 
@@ -121,7 +123,8 @@ How the items of a group meet: the first is round at the top, the last at the bo
 one alone is round all around. They stand 3 apart, and there is no line between them. When an item comes or goes, the others take
 the corners of their new place.
 
-**Options aren't a group.** Where the user picks one of a few, every option has the same corners all around (`components.md`, "Options").
+**Options aren't a group.** Where the user picks one of a few, every option has the same corners all around (`components.md`, "Options"). Nor are the
+rows of a list that the user adds to, takes from or puts in order (`components.md`, "Lists the user changes").
 
 Why a card is a pill with one line and 28 with more: 28 is half its height of 56, so the ends look alike in both.
 
@@ -195,6 +198,8 @@ A section or category of settings has an icon of its own that shows its subject.
 | Try again | circling arrow |
 | Update, one or all | arrow up |
 | Bring back what is gone | arrow circling to the start (Material's "replay") |
+| Can't be taken out | lock |
+| Reset to how it comes | an open circle with its arrow to the start (Material's "restart_alt") |
 | Repair | wrench |
 | Copy | two sheets |
 | Show as a list, as tiles | rows, a grid: the icon of what it changes to |
