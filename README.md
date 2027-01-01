@@ -16,7 +16,7 @@ Shrimpl is a PWA generator and manager. Provide a website and it will pick a nam
 - **Desktop-class apps:** each app gets its own windows, launcher icon and dock pin, keyboard shortcuts, notifications, downloads and file access.
 - **Customize everything:** brand glyphs, icon packs and themed icons, plus headers that follow your system theme, the site's colors or a color you choose.
 - **Quick Settings and menus:** change settings within an app, and arrange its context menus your way.
-- **Remove anything:** blocks ads, trackers, and allows for manual hiding of any other elements.
+- **Remove anything:** blocks ads and trackers, and lets you hide any other element yourself.
 - **Dark mode:** shows any site in dark mode, using its own dark design where it has one, or Dark Reader when it doesn't.
 - **Edit anytime:** change anything later and keep your sign-ins and data intact.
 - **Plugins:** other apps can add new ways to build your apps, and only work once you allow them.
