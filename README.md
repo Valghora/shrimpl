@@ -24,14 +24,9 @@ Shrimpl is a PWA generator and manager. Provide a website and it will pick a nam
 - **Accessible:** screen reader labels, easy touch targets, full keyboard use, and WCAG AAA contrast.
 - **Privacy-first:** no accounts, analytics or ads, ever.
 
-<table>
-  <tr>
-    <td><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="My Apps, with the apps made from sites" width="210"></a></td>
-    <td><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Create app, while Shrimpl finds the settings of wikipedia.org" width="210"></a></td>
-    <td><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Quick Settings over a site" width="210"></a></td>
-    <td><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="The settings of an app" width="210"></a></td>
-  </tr>
-</table>
+<p align="center">
+  <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Shrimpl on a tablet, a Googlebook and a phone: creating an app, an app's settings, and Quick Settings over a site" width="860"></a>
+</p>
 
 ## How is Shrimpl different from installing apps via Chrome or another wrapper?
 
