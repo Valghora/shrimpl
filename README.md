@@ -12,12 +12,14 @@ Shrimpl is a PWA generator and manager. Provide a website and it will pick a nam
 ## Features
 
 - **Built on your device:** builds, signs, installs and updates apps right on your device, with no computer needed. Shevery or Root installs skip Android's confirmation prompts.
+- **Installed or not:** make a native app that Android installs, or a web app that opens in Shrimpl's own windows with nothing to install.
 - **Desktop-class apps:** each app gets its own windows, launcher icon and dock pin, keyboard shortcuts, notifications, downloads and file access.
 - **Customize everything:** brand glyphs, icon packs and themed icons, plus headers that follow your system theme, the site's colors or a color you choose.
-- **Ad blocking:** blocks ads in any app, with an optional Strict level that blocks trackers too. Ad spaces are hidden, ad popups are closed, and the block lists stay up to date on their own. A separate switch hides the banners and popups that push a site's own app.
-- **Element hiding:** hide any part of a site you don't want to see, and it stays hidden on every visit.
+- **Quick Settings and menus:** change settings within an app, and arrange its context menus your way.
+- **Block anything:** blocks ads and/or trackers in any app. Ad spaces are hidden, ad popups are closed, and the block lists stay up to date automatically.
 - **Dark mode:** shows any site in dark mode, using its own dark design where it has one, or Dark Reader when it doesn't.
 - **Edit anytime:** change anything later and keep your sign-ins and data intact.
+- **Plugins:** other apps can add new ways to build your apps, and only work once you allow them.
 - **Stays current:** Shrimpl checks for its own updates on your schedule and keeps your apps updated as Shrimpl improves.
 - **Every form factor:** designed for Googlebooks and adaptive on phones, tablets and foldables, following Google's Material 3 and adaptive design guidance.
 - **Native on ARM and x86:** runs on 64-bit processors of both kinds (arm64-v8a and x86_64), with no translation layer.
