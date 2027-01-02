@@ -7,22 +7,10 @@ don't have.
 
 ## Status
 
-Submitted to fdroiddata as merge request fdroid/fdroiddata!62141
-(https://gitlab.com/fdroid/fdroiddata/-/merge_requests/62141), from the public fork
-`Valghora/fdroiddata`, branch `com.valghora.shrimpl`. It builds v1.7.1, the `standard` flavor
-(R12.8), with reproducible builds (Signing, below); the F-Droid workflow's build of that release's
-code matched our release APK, and `fdroid lint` and the scanner passed. v1.7.1 is a pre-release on GitHub.
-
-- **Inclusion policy.** F-Droid's Inclusion Policy asks for six months of public development (as of
-  December 2026; the period has changed before). The repository became public on 24 October 2026, so
-  it meets that on 24 April 2027; the merge request says the policy isn't met yet and offers to wait.
-- **Pipeline.** The merge request's pipelines run in the fork on GitLab's shared runners: each push to
-  the branch starts one, and the merge request's Run pipeline starts another. A branch pipeline started
-  by hand runs only fdroiddata's general checks, without the build.
-- **Once Shrimpl is listed,** add F-Droid's badge to the README, between the GitHub and Obtainium
-  badges: `https://f-droid.org/badge/get-it-on.png`, linking to
-  `https://f-droid.org/packages/com.valghora.shrimpl/`, with the alt text "Get it on F-Droid" and
-  `height="60"` like the others.
+Listed on F-Droid at https://f-droid.org/packages/com.valghora.shrimpl/, added through merge request
+fdroid/fdroiddata!62141 (https://gitlab.com/fdroid/fdroiddata/-/merge_requests/62141). It builds the
+`standard` flavor (R12.8) with reproducible builds (Signing, below), and the README carries the
+F-Droid badge.
 
 ## Changing the recipe
 
@@ -37,10 +25,8 @@ the same branch of this repository.
    locally); `rewritemeta` must leave both files unchanged.
 3. Keep `commit` a full hash, not a tag: fdroiddata asks for it.
 
-While the merge request is open, each release moves its build entry to the new version (RELEASING.md,
-step 5): F-Droid's update check only runs for apps in fdroiddata. Once Shrimpl is listed, new
-releases need no change: F-Droid's update check finds each `v<version>` tag and adds its build
-(Update checks, below), copied from the last build entry, which builds the `standard` flavor
+New releases need no recipe change: F-Droid's update check finds each `v<version>` tag and adds its
+build (Update checks, below), copied from the last build entry, which builds the `standard` flavor
 (`gradle:` set to `standard`; `yes` would build every flavor, R12.8).
 
 ## The F-Droid workflow
