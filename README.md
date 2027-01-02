@@ -5,6 +5,10 @@
 Shrimpl is a PWA generator and manager. Provide a website and it will pick a name, generate an icon, determine the brand colors, and recommend the permissions the site needs. Modify anything to your liking, and let Shrimpl build you an APK straight from your device.
 
 <p align="center">
+  <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Shrimpl on a tablet, a Googlebook and a phone: creating an app, an app's settings, and Quick Settings over a site" width="860"></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/Valghora/shrimpl/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
   <a href="https://f-droid.org/packages/com.valghora.shrimpl/"><img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="60"></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Valghora/shrimpl"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60"></a>
@@ -26,10 +30,6 @@ Shrimpl is a PWA generator and manager. Provide a website and it will pick a nam
 - **Native on ARM and x86:** runs on 64-bit processors of both kinds (arm64-v8a and x86_64), with no translation layer.
 - **Accessible:** screen reader labels, easy touch targets, full keyboard use, and WCAG AAA contrast.
 - **Privacy-first:** no accounts, analytics or ads, ever.
-
-<p align="center">
-  <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Shrimpl on a tablet, a Googlebook and a phone: creating an app, an app's settings, and Quick Settings over a site" width="860"></a>
-</p>
 
 ## How is Shrimpl different from installing apps via Chrome or another wrapper?
 
